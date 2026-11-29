@@ -691,8 +691,10 @@ class CampaignTest(unittest.TestCase):
         variants.mkdir()
         (variants / "baseline.json").write_text(json.dumps({"name": "baseline", "ref": "HEAD", "env": WITHIN_CAP_ENV}), encoding="utf-8")
         self.cfg = HarnessConfig(run_root=self.root / "runs", tasks_root=tasks, variants_root=variants)
+        self.state_home = self.root / "state"
         patches = [mock.patch.object(campaign.plugin_export, "export_plugin", return_value={"ref": "HEAD", "sha": "abc", "path": "/tmp/p"}),
-                   mock.patch.object(campaign.environment, "capture_base", return_value={})]
+                   mock.patch.object(campaign.environment, "capture_base", return_value={}),
+                   mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.state_home), "CLAUDE_CODE_SESSION_ID": "demo-session"})]
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)
@@ -808,6 +810,43 @@ class CampaignTest(unittest.TestCase):
 
         # then
         self.assertEqual((code, calls), (0, ["T01-baseline-r1", "T02-baseline-r1", "T03-baseline-r1"]))
+
+    def job_files(self) -> list[dict[str, Any]]:
+        folder = self.state_home / "hei5enbug-agent-setup" / "jobs" / "demo-session"
+        return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("*.json"))]
+
+    def test_캠페인은_e2e_campaign_작업_파일_하나에_완료한_실행_수와_전체_수를_적는다(self):
+        """세 실행이 모두 끝나면 작업 파일 하나가 done, 종료 코드 0, 진행 3 of 3, 캠페인 이름 목적으로 남는다."""
+        # given
+        seen: list[Any] = []
+        base = fake_run_function({}, [])
+
+        def watching(spec, *args, **kwargs):
+            seen.append(self.job_files()[0]["progress"])
+            return base(spec, *args, **kwargs)
+
+        # when
+        code = campaign.run_campaign(self.cfg, "c1", ["T01", "T02", "T03"], ["baseline"], 1, 1, frozenset(), io.StringIO(), watching)
+
+        # then
+        jobs = self.job_files()
+        self.assertEqual(code, 0)
+        self.assertEqual(seen, [{"done": 0, "total": 3}, {"done": 1, "total": 3}, {"done": 2, "total": 3}])
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(
+            (jobs[0]["kind"], jobs[0]["purpose"], jobs[0]["state"], jobs[0]["exit"], jobs[0]["progress"], jobs[0]["last_line"]),
+            ("e2e_campaign", "c1", "done", 0, {"done": 3, "total": 3}, "T03-baseline-r1: complete"),
+        )
+
+    def test_사용량_한도로_멈춘_캠페인의_작업_파일은_failed와_종료_코드_75를_적는다(self):
+        """두 번째 실행이 usage_limited이면 작업 파일은 failed, exit 75, 완료 1 of 3이다."""
+        # given / when
+        code = self.run_all({"T02-baseline-r1": "usage_limited"}, [])
+
+        # then
+        job = self.job_files()[0]
+        self.assertEqual(code, 75)
+        self.assertEqual((job["state"], job["exit"], job["error"], job["progress"]), ("failed", 75, "usage limit reached", {"done": 1, "total": 3}))
 
     def test_드라이런은_계획과_전체_명령을_출력하고_아무것도_쓰지_않는다(self):
         """dry-run 출력에 run id와 필수 플래그가 있고 실행 루트에 파일이 생기지 않는다."""
@@ -2600,6 +2639,7 @@ class CampaignInputsTest(unittest.TestCase):
         self.sha = "a" * 40
         for patch in (mock.patch.object(campaign.plugin_export, "export_plugin", return_value={"ref": "HEAD", "sha": "a", "path": "/tmp/p"}),
                       mock.patch.object(campaign.environment, "capture_base", return_value={}),
+                      mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.root / "state")}),
                       mock.patch.object(inputs.plugin_export, "resolve_ref", side_effect=lambda repo, ref: self.sha)):
             patch.start()
             self.addCleanup(patch.stop)

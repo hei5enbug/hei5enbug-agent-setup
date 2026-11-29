@@ -33,6 +33,7 @@ from role_runner_evidence import (  # noqa: E402
 from role_runner_hooks import exchange_hooks, guard_ready, heal_hooks, hooks_for_cwd, is_guard_hook  # noqa: E402
 from role_runner_prompt import capability_sentence, compose, compose_capability_prompt, compose_prompt  # noqa: E402
 from role_runner_scratch import scratch_folder  # noqa: E402
+from role_runner_status import KIND_RUN, JobStatus, assignment_purpose  # noqa: E402
 from role_runner_validate import validate  # noqa: E402
 
 
@@ -180,12 +181,14 @@ def run_codex(args: argparse.Namespace, run: Run, prompt: str, cwd: str, mcp_off
     """Run a Codex child and verify it: a writing run in its workspace-write sandbox, a read-only run in a scratch folder
     that holds its only writable path and is removed on every exit."""
     if run.writing:
-        stdout = run_child(run.target, codex_command(run, cwd, args.result, mcp_off), prompt, cwd, args.timeout)
+        stdout = run_child(
+            run.target, codex_command(run, cwd, args.result, mcp_off), prompt, cwd, args.timeout, on_line=getattr(args, "on_line", None),
+        )
         return verify_codex(stdout, run.model, run.effort, sandbox_for(run))
     with scratch_folder(cwd, run.add_dirs) as scratch:
         since_turn = turns_before(run.resume) if run.resume is not None else 0
         command = codex_command(run, cwd, args.result, mcp_off, scratch)
-        stdout = run_child(run.target, command, prompt, cwd, args.timeout, scratch)
+        stdout = run_child(run.target, command, prompt, cwd, args.timeout, scratch, getattr(args, "on_line", None))
         return verify_codex(stdout, run.model, run.effort, sandbox_for(run), scratch, since_turn)
 
 
@@ -222,11 +225,12 @@ def run_claude(args: argparse.Namespace, run: Run, prompt: str, cwd: str) -> tup
     """Run a Claude child and return its result and verified evidence. A read-only run starts in a scratch folder under a
     sandbox that confines its writes to that folder, and the folder is removed on every exit."""
     if run.writing:
-        return claude_outcome(run, run_child(run.target, claude_command(run), prompt, cwd, args.timeout))
+        stdout = run_child(run.target, claude_command(run), prompt, cwd, args.timeout, on_line=getattr(args, "on_line", None))
+        return claude_outcome(run, stdout)
     session = run.resume or str(uuid.uuid4())
     with scratch_folder(cwd, run.add_dirs, session) as scratch:
         command = claude_command(run, scratch, session)
-        stdout = run_child(run.target, command, prompt, scratch.as_posix(), args.timeout, scratch)
+        stdout = run_child(run.target, command, prompt, scratch.as_posix(), args.timeout, scratch, getattr(args, "on_line", None))
         return claude_outcome(run, stdout, command, claude_init(stdout), scratch, session)
 
 
@@ -364,8 +368,21 @@ def plan(args: argparse.Namespace) -> Run:
 
 
 def run_pair(args: argparse.Namespace, run: Run, root: Path, cwd: str, assignment: str, result: str) -> tuple[int, str, str | None]:
-    """Run one assignment and result pair as a single run would, and return its exit code, status line, and error text."""
-    pair = argparse.Namespace(**{**vars(args), "assignment": assignment, "result": result})
+    """Run one assignment and result pair as a single run would, keeping its status file; return its exit code, status
+    line, and error text."""
+    job = JobStatus(KIND_RUN, run.agent or run.role or run.capability or run.target, run.model, run.effort,
+                    assignment_purpose(assignment, run.target))
+    job.start()
+    pair = argparse.Namespace(**{**vars(args), "assignment": assignment, "result": result, "on_line": job.line})
+    outcome = (EXIT_RUN, "", "the runner stopped before the run ended")
+    try:
+        outcome = settle_pair(pair, run, root, cwd)
+        return outcome
+    finally:
+        job.finish(outcome[0], outcome[2])
+
+
+def settle_pair(pair: argparse.Namespace, run: Run, root: Path, cwd: str) -> tuple[int, str, str | None]:
     try:
         evidence = execute(pair, run, root, cwd)
     except RunnerError as error:

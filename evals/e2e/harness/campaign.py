@@ -3,16 +3,21 @@
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import secrets
 import shlex
 import signal
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterator, TextIO
 
 from . import caps, codex_host, command, environment, inputs, plugin_export
-from .config import EXIT_INTERRUPTED, EXIT_USAGE_LIMIT, HOST_CLAUDE, STATUS_RUNNING, STATUS_USAGE_LIMITED, HarnessConfig
+from .config import (
+    AGENT_EFFORT, CODEX_EFFORT, EXIT_INTERRUPTED, EXIT_USAGE_LIMIT, FINISHED_STATUSES, HOST_CLAUDE, HOST_CODEX, REPO_ROOT, STATUS_RUNNING,
+    STATUS_USAGE_LIMITED, HarnessConfig,
+)
 from .matrix import (
     CampaignState, RunSpec, campaign_dir, make_spec, move_aside, parse_run_id, plan_runs, read_json, run_id_for, runs_to_start,
     write_json,
@@ -20,6 +25,25 @@ from .matrix import (
 from .runner import execute_run, regrade_run
 
 RunFunction = Callable[..., dict[str, Any]]
+STATUS_SCRIPT = REPO_ROOT / "scripts" / "role_runner_status.py"
+HOST_EFFORTS = {HOST_CLAUDE: AGENT_EFFORT, HOST_CODEX: CODEX_EFFORT}
+
+
+@lru_cache(maxsize=1)
+def status_module() -> Any:
+    """The role runner's status file script, loaded from its file so no folder joins `sys.path`."""
+    spec = importlib.util.spec_from_file_location("role_runner_status", STATUS_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def campaign_job(campaign: str, variants: dict[str, dict], hosts: list[str], done: int, total: int) -> Any:
+    """The status file of one campaign: the models and efforts its hosts start, and its finished and total runs."""
+    models = sorted({command.main_model(variant, host) for variant in variants.values() for host in hosts})
+    efforts = sorted({HOST_EFFORTS[host] for host in hosts})
+    module = status_module()
+    return module.JobStatus(module.KIND_CAMPAIGN, "e2e", ", ".join(models), ", ".join(efforts), campaign, total=total, done=done)
 
 
 def discover_tasks(cfg: HarnessConfig) -> list[str]:
@@ -101,6 +125,10 @@ def run_campaign(
     snapshot = environment.capture_base(cfg.claude_bin, cfg.repo_root)
     stop = threading.Event()
     interrupt = threading.Event()
+    finished = [len(skipped)]
+    counting = threading.Lock()
+    status = campaign_job(campaign, variants, hosts, finished[0], len(todo) + len(skipped))
+    status.start()
 
     def job(spec: RunSpec) -> None:
         if stop.is_set() or interrupt.is_set():
@@ -114,20 +142,31 @@ def run_campaign(
         except Exception as error:  # noqa: BLE001 - a crashed job must not take the rest of the matrix down
             out.write(f"{spec.run_id}: infra_failed ({error})\n")
             state.set(spec.run_id, "infra_failed")
+            status.line(f"{spec.run_id}: infra_failed")
             return
         state.set(spec.run_id, run["status"])
         out.write(f"{spec.run_id}: {run['status']}\n")
+        with counting:
+            finished[0] += run["status"] in FINISHED_STATUSES
+            status.advance(finished[0], f"{spec.run_id}: {run['status']}")
         if run["status"] == STATUS_USAGE_LIMITED:
             stop.set()
 
-    with interrupt_on_sigint(interrupt, out), ThreadPoolExecutor(max_workers=max(parallel, 1)) as pool:
-        list(pool.map(job, todo))
+    try:
+        with interrupt_on_sigint(interrupt, out), ThreadPoolExecutor(max_workers=max(parallel, 1)) as pool:
+            list(pool.map(job, todo))
+    except BaseException as error:
+        status.finish(1, f"{type(error).__name__}: {error}"[:200])
+        raise
     if interrupt.is_set():
         out.write(f"interrupted; resume with the same command: run --campaign {campaign}\n")
+        status.finish(EXIT_INTERRUPTED, "interrupted")
         return EXIT_INTERRUPTED
     if stop.is_set():
         out.write(f"usage limit reached; resume with the same command: run --campaign {campaign}\n")
+        status.finish(EXIT_USAGE_LIMIT, "usage limit reached")
         return EXIT_USAGE_LIMIT
+    status.finish(0, None)
     return 0
 
 

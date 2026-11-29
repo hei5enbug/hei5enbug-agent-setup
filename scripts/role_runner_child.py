@@ -4,6 +4,9 @@ import json
 import os
 import signal
 import subprocess
+import threading
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 from plugin_toggles import OFF_VALUES, variable_name
@@ -11,6 +14,7 @@ from role_runner_config import ASSIGNED_ROLE_ENV, EXIT_RUN, MCP_SERVER_NAME, PAR
 from role_runner_scratch import scratch_environment
 
 STDOUT_TAIL_LIMIT = 500
+PIPE_DRAIN_SECONDS = 5
 GUARD_SWITCHES = tuple(variable_name("approval_guard", host) for host in ("codex", "claude"))
 
 
@@ -54,24 +58,86 @@ def kill_group(pid: int) -> None:
         pass
 
 
-def run_child(marker: str, command: list[str], prompt: str, cwd: str, timeout: int, scratch: Path | None = None) -> str:
+def feed_stdin(stream, prompt: str) -> None:
+    """Write the prompt to the child and close its stdin; a child that stops reading ends the write quietly."""
+    try:
+        stream.write(prompt)
+    except OSError:
+        pass
+    finally:
+        try:
+            stream.close()
+        except OSError:
+            pass
+
+
+def read_stdout(stream, lines: list[str], on_line: Callable[[str], None] | None) -> None:
+    """Keep every stdout line of the child and hand each to on_line as it arrives; a failing callback never stops the read."""
+    for line in stream:
+        lines.append(line)
+        if on_line is not None:
+            try:
+                on_line(line)
+            except Exception:  # noqa: BLE001 - progress reporting must not end the run
+                pass
+
+
+def read_stderr(stream, chunks: list[str]) -> None:
+    chunks.append(stream.read())
+
+
+def close_pipes(child: subprocess.Popen, threads: list[threading.Thread]) -> None:
+    """Close the child's pipes once no thread is still reading them."""
+    if any(thread.is_alive() for thread in threads):
+        return
+    for stream in (child.stdout, child.stderr):
+        try:
+            stream.close()
+        except OSError:
+            pass
+
+
+def run_child(
+    marker: str, command: list[str], prompt: str, cwd: str, timeout: int, scratch: Path | None = None,
+    on_line: Callable[[str], None] | None = None,
+) -> str:
     environment = child_environment(marker, scratch)
     try:
         child = subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, encoding="utf-8", cwd=cwd, env=environment, start_new_session=True,
+            text=True, encoding="utf-8", errors="replace", cwd=cwd, env=environment, start_new_session=True,
         )
     except OSError as error:
         raise RunnerError(EXIT_RUN, f"Cannot start {command[0]}: {error}") from error
+    lines: list[str] = []
+    errors: list[str] = []
+    threads = [
+        threading.Thread(target=feed_stdin, args=(child.stdin, prompt), daemon=True),
+        threading.Thread(target=read_stdout, args=(child.stdout, lines, on_line), daemon=True),
+        threading.Thread(target=read_stderr, args=(child.stderr, errors), daemon=True),
+    ]
+    for thread in threads:
+        thread.start()
+    deadline = time.monotonic() + timeout
     try:
-        stdout, stderr = child.communicate(prompt, timeout=timeout)
+        child.wait(timeout=timeout)
+        for thread in threads:
+            thread.join(max(deadline - time.monotonic(), 0))
+        expired = any(thread.is_alive() for thread in threads)
     except subprocess.TimeoutExpired:
+        expired = True
+    if expired:
         kill_group(child.pid)
-        child.communicate()
+        child.wait()
+        for thread in threads:
+            thread.join(PIPE_DRAIN_SECONDS)
+        close_pipes(child, threads)
         raise RunnerError(EXIT_RUN, f"{command[0]} exceeded the {timeout} second timeout") from None
+    close_pipes(child, threads)
+    stdout, stderr = "".join(lines), "".join(errors)
     if child.returncode != 0:
-        tail = (stderr or "").strip()[-2000:]
-        output = (stdout or "").strip()[-STDOUT_TAIL_LIMIT:]
+        tail = stderr.strip()[-2000:]
+        output = stdout.strip()[-STDOUT_TAIL_LIMIT:]
         detail = f"{tail} | stdout: {output}" if tail and output else tail or output
         raise RunnerError(EXIT_RUN, f"{command[0]} exited with {child.returncode}: {detail}")
     return stdout

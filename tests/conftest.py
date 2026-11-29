@@ -7,3 +7,9 @@ HEALTHY_MACHINE = "1,8,0.5,0.5"
 def healthy_machine(monkeypatch):
     """한 컴퓨터의 실제 부하와 남은 공간이 프롬프트 맥락 줄을 바꾸지 않도록 모든 시험에서 건강한 값을 주입한다."""
     monkeypatch.setenv("HEI5ENBUG_MACHINE_COUNTERS_FOR_TESTS", HEALTHY_MACHINE)
+
+
+@pytest.fixture(autouse=True)
+def no_session_status_files(monkeypatch):
+    """역할 실행기와 캠페인이 시험 중에 실제 상태 폴더에 작업 상태 파일을 남기지 않도록 세션 ID를 지운다."""
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
