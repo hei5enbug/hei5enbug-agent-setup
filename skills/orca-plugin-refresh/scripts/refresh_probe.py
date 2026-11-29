@@ -70,9 +70,13 @@ def claude_draft_state(orca: Orca, handle: str, draft: str, sleep: Callable[[flo
         return "interrupted"
     if probe_position(draft, probed) is None:
         return left(probed)
-    orca.keys(handle, BACKSPACE)
     try:
-        restored = settle(lambda: orca.draft(handle), lambda value: value == draft, sleep)
+        orca.keys(handle, BACKSPACE)
+        wait = 3.0
+    except RefreshError:
+        wait = 0.0
+    try:
+        restored = settle(lambda: orca.draft(handle), lambda value: value == draft, sleep, wait)
     except RefreshError:
         return left(probed)
     if restored != draft:

@@ -338,14 +338,14 @@ def commit_apply(run_id: str, mode: str, sessions: list[dict], others: list[dict
     """Record this apply and hand its deferred sessions to the live helper or a new one, on the run state read afresh under its lock.
 
     Returns the questions this apply saved for sessions that wait for the user's answer."""
-    reuse_answers(load_run(run_id), others)
     own = next((entry for entry in sessions if entry["initiator"] and entry["status"] == "pending"), None)
-    deferred = [entry for entry in others if entry["status"] == "deferred"]
     initiator = next((entry for entry in sessions if entry["initiator"]), None)
     handed = time.time()
     created: list[dict] = []
 
     def change(state: dict) -> dict:
+        reuse_answers(state, others)
+        deferred = [entry for entry in others if entry["status"] == "deferred"]
         state["initiator"] = ({key: initiator.get(key) for key in ("handle", "host", "screen_identified")}
                               if initiator else None)
         state["compact_mode"] = mode
@@ -516,6 +516,8 @@ def decide_codex(run_id: str, known: dict, parsed: list[tuple[str, str]], orca: 
     skipped = "skip" in choices.values()
 
     def change(saved: dict) -> dict:
+        if any(saved["questions"][question_id].get("answer") for question_id, _ in parsed):
+            raise RefreshError("question_unknown", "An answer names a question that this run did not ask or that is already answered with another choice.")
         for question_id, choice in parsed:
             saved["questions"][question_id].update(answer=choice, answered_at=now())
         base = saved.get("codex_install") or {}

@@ -80,7 +80,7 @@ Before asking a question the script returns in `questions`, or running `decide`,
    Claude Code installs at any time, because an update adds the new version beside the old one and running
    sessions keep their loaded directory until `/reload-plugins`. A Codex update deletes the old install, so the
    script defers it with `update_deferred_active_session` when the caller is inside a Codex turn,
-   `codex_turn_in_progress` when a Codex session from the last 30 minutes has not ended its turn, or
+   `codex_turn_in_progress` when a Codex session has not ended its turn, or
    `update_deferred_unknown_session_state` when the Codex sessions cannot be read. Report a deferred Codex host
    with its `root`. For the first two codes `questions` holds one `codex_install` question per busy session that needs an
    answer, with the options the script chose: ask them as step 3 says, then run `decide`, which installs after the turns
@@ -121,7 +121,7 @@ Before asking a question the script returns in `questions`, or running `decide`,
      reached the deadline, or closed. `terminal_orphaned` means an orphaned terminal (its Orca tab was closed) is not
      connected or not writable; a refreshed orphaned session reports `orphaned`. `input_clear_failed` means the line could not be cleared, so nothing was sent
      (`input` is `clear_failed`), or that the script typed the text back. `orchestration_mail_pending` means Orca
-     still held unread orchestration mail for the session, or could not say, so nothing was typed or sent. `queued_unconfirmed` means queued commands were not confirmed within an hour and may still run. `probe_kept_interrupted` means every check of a clean input line was interrupted until the helper's limit. `ended_by_user` means the user answered `end`: the session was ended and not resumed.
+     still held unread orchestration mail for the session, or could not say, so nothing was typed or sent. `queued_unconfirmed` means queued commands were not confirmed within an hour and may still run. The other skipped details are `probe_kept_interrupted` and `ended_by_user`.
    - Every session also reports `ready_signal` (`host_record` or `tui_idle`, the signal that allowed the send) and,
      when it held input, `input` (`restored`, or `cleared` for input that could not be restored exactly).
      A Claude Code session also reports its `release`, and `host_release_outdated` with both versions when it runs

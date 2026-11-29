@@ -11,7 +11,8 @@
   the Claude Code mod files, and the instruction digest. A failed plugin does not hide another plugin's or host's
   successful result.
 - The Codex gate reads the Codex rollout files modified in the last 30 minutes and those a live Codex process holds open,
-  and counts a session as idle only when its last complete line ends a turn. A partial or unreadable last line defers. It
+  and counts a session as idle only when its last complete line ends a turn. A partial or unreadable last line defers, and
+  so does an unreadable process list, which keeps every rollout whose turn has not ended, whatever its age. It
   reads no prompt text; to judge staleness it reads only the times of the origin session's prompt records. It names every
   busy rollout, each matched to an Orca terminal through the Codex session markers' transcript path or reported as
   `outside_orca`, with its origin or `origin_unknown`. The script waits for a non-interactive run that is not stale
@@ -70,7 +71,8 @@
   of the draft the probe started from, never its text. The line is clean when the draft is empty, equals the draft
   read just before the probe, or contains no probe character at all.
   - The probe character is found on the line: the session ends `failed` with `probe_character_left` at once, and the
-    script types nothing more into it.
+    script types nothing more into it. A backspace that could not be typed counts the same way: the line is read again
+    at once, and a probe character still on it is never reported as refreshed.
   - The line is clean: the session stays pending, and the script probes again once the draft has stayed unchanged for
     five seconds, with no limit on the number of checks. At the end of the foreground pass the session goes to the
     helper as `deferred` and keeps waiting there.
@@ -81,6 +83,7 @@
     `probe_interrupted_check_input`: check its input line for a stray `x`, because the script never deletes input it
     did not type. A session whose line was clean when last read ends `skipped` with `probe_kept_interrupted`: every
     check was interrupted, and no character of the script's was found.
+- `ended_by_user` (`skipped`) means the user answered `end`: the session was ended and not resumed.
 - `/clear` runs only after Claude Code refuses to compact and the transcript, read again right before the send,
   holds no prompt.
 - Each result is confirmed from transcript records appended after the send, or from a marker rewritten after it,
@@ -91,7 +94,8 @@
 - A process claims a session from its first key until the results are confirmed or given up, and types nothing into a
   session another running process has claimed. A session claimed by a process of the same run is left to that run's
   helper; a session claimed by another run's process is deferred to the run's own helper, which types only after the
-  claim ends. A claim whose process is gone does not count.
+  claim ends. A claim whose process is gone does not count. Closing a terminal is refused like typing, and a saved
+  answer for a claimed session stays pending until the claim ends or the helper's limit passes.
 - The Codex marketplace update and installs run under a separate install lock, so two install jobs never overlap and an
   install never blocks session typing.
 - Each run starts at most one helper, which also carries a pending Codex install job for at most one hour. Sessions a later `apply` defers join the running helper. It ends every Orca wait it started before it exits, and its deferred

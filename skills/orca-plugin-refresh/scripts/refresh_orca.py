@@ -224,6 +224,7 @@ class Orca:
 
     def close(self, handle: str) -> None:
         with self.typing_lock():
+            claims.refuse(handle)
             self.call("terminal", "close", "--terminal", handle)
 
     def send(self, handle: str, text: str) -> None:

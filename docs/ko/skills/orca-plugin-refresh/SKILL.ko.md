@@ -81,7 +81,7 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
    해당 호스트의 세션은 건드리지 않는다.
    Claude Code는 업데이트가 옛 버전 옆에 새 버전을 추가하고 실행 중인 세션이 `/reload-plugins` 전까지 불러온
    디렉터리를 유지하므로 언제든 설치한다. Codex 업데이트는 옛 설치본을 삭제하므로, 호출자가 Codex 턴 안에
-   있으면 `update_deferred_active_session`, 최근 30분 안의 Codex 세션이 턴을 끝내지 않았으면
+   있으면 `update_deferred_active_session`, Codex 세션이 턴을 끝내지 않았으면
    `codex_turn_in_progress`, Codex 세션을 읽을 수 없으면 `update_deferred_unknown_session_state`로
    보류한다. 보류된 Codex 호스트는 `root`와 함께 보고한다. 처음 두 코드는 `questions`에 답이 필요한 바쁜 세션마다
    스크립트가 고른 선택지를 담은 `codex_install` 질문이 하나씩 있다. 3단계처럼 질문한 뒤 `decide`를 실행하면 턴이 끝난
@@ -119,7 +119,7 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
      뜻이며, 새로고침한 고아 세션은 `orphaned`를 보고한다. `input_clear_failed`는 입력 줄을 지우지 못해 아무것도 보내지 않았거나
      (`input`이 `clear_failed`), 스크립트가 글을 다시 입력했다는 뜻이다. `orchestration_mail_pending`은 Orca가
      그 세션 앞으로 읽지 않은 오케스트레이션 메일을 아직 갖고 있었거나 그 여부를 알 수 없어서, 아무것도 입력하거나 보내지
-     않았다는 뜻이다. `queued_unconfirmed`는 대기열의 명령이 한 시간 안에 확인되지 않았으며 여전히 실행될 수 있다는 뜻이다. `probe_kept_interrupted`는 깨끗한 입력 줄의 확인이 도우미의 한도까지 매번 끊겼다는 뜻이다. `ended_by_user`는 사용자가 `end`로 답해 세션을 종료했고 다시 재개하지 않았다는 뜻이다.
+     않았다는 뜻이다. `queued_unconfirmed`는 대기열의 명령이 한 시간 안에 확인되지 않았으며 여전히 실행될 수 있다는 뜻이다. 그 밖의 건너뜀 세부 사항은 `probe_kept_interrupted`와 `ended_by_user`이다.
    - 모든 세션은 `ready_signal`(전송을 허용한 신호인 `host_record` 또는 `tui_idle`)도 보고하고, 입력을 붙들었다면
      `input`(`restored`, 정확히 되돌릴 수 없는 입력이면 `cleared`)도 보고한다.
      Claude Code 세션은 `release`도 보고하며, 설치된 릴리스보다 오래된 릴리스로 실행 중이거나 실행 파일이 없어졌으면 두 버전과

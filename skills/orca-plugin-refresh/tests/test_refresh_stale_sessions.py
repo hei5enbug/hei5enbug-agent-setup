@@ -60,7 +60,8 @@ class ClaudeStaleCase(BusyCase):
         factory = patch.object(refresh_process, "ProcessOs", lambda: replace(self.procs.system(), started_at=lambda pid: self.started))
         factory.start()
         self.addCleanup(factory.stop)
-        for module, name, value in ((refresh_interrupt, "INTERRUPT_SECONDS", 0.05), (refresh_resume, "EXIT_TIMEOUT", 0.05), (refresh_resume, "POLL", 0)):
+        for module, name, value in ((refresh_interrupt, "INTERRUPT_SECONDS", 0.05), (refresh_resume, "EXIT_TIMEOUT", 0.05),
+                                    (refresh_resume, "LATE_EXIT_TIMEOUT", 0.05), (refresh_resume, "POLL", 0)):
             patcher = patch.object(module, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -73,7 +74,12 @@ class ClaudeStaleCase(BusyCase):
         """The transcript of a session whose turn is in progress and whose last prompt was typed `hours` ago."""
         path = self.running([*FINISHED_TURN, human(hours), assistant_record()] if records is None else records, digest="old")
         fake = self.orca([terminal(HANDLE, "claude")], busy={HANDLE: 10**6}, on_send=self.simulate, **kwargs)
-        fake.on_keys = lambda orca, handle, text: self.append(path, turn_end()) if text == ESC and self.stops else None
+        def escape(orca, handle, text):
+            if text == ESC:
+                orca.typed[handle] = ""
+                if self.stops:
+                    self.append(path, turn_end())
+        fake.on_keys = escape
         self.path = path
         return fake
 

@@ -46,7 +46,7 @@ def options_for(entry: dict) -> list[dict]:
     interrupt = (f"{stop}{then}and ask it to continue the work it was doing. "
                  "When the turn does not stop within 15 seconds, nothing more is sent.")
     options = [{"choice": "wait", "effect": wait}, {"choice": "interrupt", "effect": interrupt}]
-    if entry.get("stale"):
+    if entry.get("stale") and entry.get("process"):
         options.append({"choice": "end", "effect": end_effect(entry)})
     return [*options, {"choice": "skip", "effect": "Nothing is sent to this session."}]
 
@@ -57,18 +57,19 @@ def question_record(question_id: str, entry: dict) -> dict:
             "worktree": entry.get("worktree"), "title": entry.get("title"), "reason": entry["ask"],
             "background": entry.get("background"), "options": options_for(entry), "answer": None,
             "session": entry.get("asked_transcript"), "input_unrestorable": bool(entry.get("input_unrestorable")),
-            "stale": bool(entry.get("stale")), "last_prompt": entry.get("last_prompt")}
+            "stale": bool(entry.get("stale")), "last_prompt": entry.get("last_prompt"), "process": entry.get("process")}
 
 
 def side_question_record(question_id: str, entry: dict) -> dict:
-    """The saved question for a stale session whose refresh commands are already queued: `end` or `keep`, and the refresh
-    never waits for the answer."""
+    """The saved question for a stale session whose refresh commands are already queued, or that is refreshed after its turn
+    without being asked: `end` or `keep`, and the refresh never waits for the answer."""
     entry = {**entry, "ask": STALE_REASON}
-    keep = {"choice": "keep", "effect": "Nothing changes: the queued commands stay queued and the session keeps running."}
+    keep = {"choice": "keep", "effect": "Nothing changes: the refresh stays as it was and the session keeps running."}
     return {"id": question_id, "handle": entry["handle"], "terminal": f"…{entry['handle'][-6:]}", "host": entry["host"],
             "worktree": entry.get("worktree"), "title": entry.get("title"), "reason": STALE_REASON, "background": entry.get("background"),
-            "options": [{"choice": "end", "effect": end_effect(entry)}, keep], "answer": None, "session": entry.get("queue_transcript"),
-            "input_unrestorable": False, "stale": True, "last_prompt": entry.get("last_prompt")}
+            "options": [{"choice": "end", "effect": end_effect(entry)}, keep], "answer": None, "session": entry.get("queue_transcript") or entry.get("asked_transcript"),
+            "input_unrestorable": False, "stale": True, "last_prompt": entry.get("last_prompt"), "process": entry.get("process"),
+            "queued": bool(entry.get("queued"))}
 
 
 def serves_install(question: dict) -> bool:
@@ -79,7 +80,7 @@ def serves_install(question: dict) -> bool:
 def codex_options(session: dict) -> list[dict]:
     """The answers to a Codex install question. The session running the skill gets `wait` and `skip` only, and a session
     outside Orca no `interrupt`, because no Esc reaches them. `end` goes to a stale session that is not the one running the
-    skill: an Orca terminal, or a run whose one live process was found."""
+    skill, and only when the one live process that holds the rollout was found."""
     subject = "this session" if session["own"] else "the session"
     options = [{"choice": "wait", "effect": (
         f"Nothing is sent now. The helper installs the Codex update once {subject} and every other session answered wait has "
@@ -89,7 +90,7 @@ def codex_options(session: dict) -> list[dict]:
             "Once every session answered wait has ended its turn, press Esc once in the session and confirm its turn aborted, install the "
             "Codex update, resume the session, and ask it to continue the work it was doing. When no turn abort is recorded within "
             "15 seconds, nothing more is sent to it and the update waits for its turn to end.")})
-    if session.get("stale") and not session["own"] and (session["handle"] or session.get("process")):
+    if session.get("stale") and not session["own"] and session.get("process"):
         options.append({"choice": "end", "effect": (
             "Once every session answered wait has ended its turn, press Esc once in the session, confirm its turn aborted, send /exit, "
             "and confirm the process ended; it is never resumed and gets no continue prompt, and the install counts it idle. "

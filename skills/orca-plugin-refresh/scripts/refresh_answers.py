@@ -30,7 +30,8 @@ def decided_entry(orca: Orca, state: dict, question: dict, choice: str, system: 
     if choice == "skip":
         return result
     if choice == "end":
-        return end_entry(orca, result, question.get("session"), sleep, system)
+        return end_entry(orca, {**result, "process": question.get("process"), "queued": bool(question.get("queued"))},
+                         question.get("session"), sleep, system)
     planned = plan_sessions(orca, state, state.get("compact_mode", "auto"), [handle])
     if not planned:
         return {**result, "detail": "terminal_gone"}

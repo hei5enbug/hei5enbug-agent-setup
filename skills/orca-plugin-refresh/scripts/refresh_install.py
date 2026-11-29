@@ -299,17 +299,22 @@ def rollout_idle(path: Path) -> bool:
     return bool(record) and record.get("type") == "event_msg" and isinstance(payload, dict) and payload.get("type") in CODEX_IDLE_EVENTS
 
 
-def live_rollouts() -> dict[str, list[int]]:
-    """The rollout files a live Codex process holds open, whatever their age; empty when the process list is unreadable."""
+def held_rollouts() -> dict[str, list[int]] | None:
+    """The rollout files a live Codex process holds open, whatever their age; None when the process list is unreadable."""
     try:
         return processes.open_rollouts(processes.ProcessOs(), codex_home() / "sessions")
     except core.RefreshError:
-        return {}
+        return None
 
 
-def recent_rollouts(live: Container[str] = ()) -> list[Path]:
-    """Every Codex rollout file modified within ROLLOUT_RECENT_SECONDS, and every one whose resolved name is in `live`;
-    raises OSError when a folder is unreadable."""
+def live_rollouts() -> dict[str, list[int]]:
+    """`held_rollouts`, empty when the process list is unreadable."""
+    return held_rollouts() or {}
+
+
+def recent_rollouts(live: Container[str] = (), everything: bool = False) -> list[Path]:
+    """Every Codex rollout file modified within ROLLOUT_RECENT_SECONDS, and every one whose resolved name is in `live`, or every
+    one with `everything`; raises OSError when a folder is unreadable."""
     sessions = codex_home() / "sessions"
     errors: list[OSError] = []
     recent: list[Path] = []
@@ -324,7 +329,7 @@ def recent_rollouts(live: Container[str] = ()) -> list[Path]:
                 modified = path.stat().st_mtime
             except FileNotFoundError:
                 continue
-            if time.time() - modified <= ROLLOUT_RECENT_SECONDS or os.path.realpath(path) in live:
+            if everything or time.time() - modified <= ROLLOUT_RECENT_SECONDS or os.path.realpath(path) in live:
                 recent.append(path)
     if errors:
         raise errors[0]
@@ -354,19 +359,26 @@ def install_gate(host: str, ignore_env: bool = False, ended: Container[str] = ()
     The error's `details["rollouts"]` names every rollout that has not ended its turn and was modified recently or is held
     open by a live Codex process, and `details["holders"]` the pids that hold each such file open. A rollout named in `ended`,
     whose process the job ended, counts as idle while no live process holds it open. `ignore_env` skips the check of the
-    caller's own Codex turn, for the detached helper that inherited the variables of a session that ended."""
+    caller's own Codex turn, for the detached helper that inherited the variables of a session that ended. When the process
+    list cannot be read, no rollout can be ruled out by age or by its ended process, so every rollout that has not recorded
+    the end of its turn is named in `details["rollouts"]` with `details["process_list_failed"]`."""
     if host != "codex":
         return None
-    held = live_rollouts()
+    discovered = held_rollouts()
+    held = discovered or {}
+    unreadable = discovered is None
     try:
-        busy = [str(path) for path in recent_rollouts(held)
-                if not rollout_idle(path) and not (str(path) in ended and os.path.realpath(path) not in held)]
+        busy = [str(path) for path in recent_rollouts(held, everything=unreadable)
+                if not rollout_idle(path) and not (not unreadable and str(path) in ended and os.path.realpath(path) not in held)]
     except Exception:
         busy = None
     if not ignore_env and any(name in os.environ for name in CODEX_TURN_ENV):
         return RefreshError("update_deferred_active_session", "This command runs inside a Codex turn.", {"rollouts": busy or [], "holders": held})
     if busy is None:
         return RefreshError("update_deferred_unknown_session_state", "The Codex session state could not be read.")
+    if busy and unreadable:
+        return RefreshError("update_deferred_unknown_session_state", "The process list could not be read, so no Codex session with an unfinished turn can be ruled out.",
+                            {"rollouts": busy, "process_list_failed": True})
     if busy:
         return RefreshError("codex_turn_in_progress", "A recent Codex session has a turn in progress.", {"rollouts": busy, "holders": held})
     return None

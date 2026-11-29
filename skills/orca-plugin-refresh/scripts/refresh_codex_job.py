@@ -82,8 +82,8 @@ def interrupt_all(orca: Orca, run_id: str, sleep: Callable[[float], None]) -> No
         if path is None or not rollout_busy(path, live):
             set_state(run_id, index, "idle")
             continue
-        live = {terminal.get("handle"): terminal for terminal in orca.terminals()}
-        if driver.terminal_gone({"handle": item["handle"], "host": "codex"}, live) or (
+        terminals = {terminal.get("handle"): terminal for terminal in orca.terminals()}
+        if driver.terminal_gone({"handle": item["handle"], "host": "codex"}, terminals) or (
                 (driver.read_marker(item["handle"]) or {}).get("transcript_path") != item["rollout"]):
             set_state(run_id, index, "unconfirmed", wait=True)
             continue

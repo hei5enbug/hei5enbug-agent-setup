@@ -5,12 +5,13 @@ from typing import Callable, Sequence
 
 import refresh_claims as claims
 import refresh_codex_job as codex_job
+import refresh_sessions as driver
 from refresh_answers import checked_answers, checked_codex_answers, decided_entry, parse_answers
 from refresh_core import RefreshError, load_run, now, update_run
 from refresh_end import end_entry
 from refresh_follow import IdleWaiters
 from refresh_handoff import follow_item, hand_to_helper, handled, public
-from refresh_interrupt import ESCAPE_KEY, turn_record
+from refresh_interrupt import ESCAPE_KEY, INTERRUPT_SECONDS, turn_record
 from refresh_orca import LazyOrca, Orca
 from refresh_process import ProcessOs
 from refresh_questions import question_view, serves_install
@@ -78,7 +79,8 @@ def command_decide(run_id: str, answers: Sequence[str], spawn: Callable[[str], i
                     claims.transfer(entry["handle"], pid)
             if pending:
                 saved.setdefault("pending_answers", {})[question_id] = {"handle": entry["handle"], "choice": choice, "saved_at": now(),
-                                                                       "session": known[question_id].get("session")}
+                                                                       "session": known[question_id].get("session"),
+                                                                       "process": known[question_id].get("process")}
             saved["sessions"] = {**saved.get("sessions", {}), entry["handle"]: public(entry)}
             return saved
 
@@ -95,6 +97,7 @@ def command_decide(run_id: str, answers: Sequence[str], spawn: Callable[[str], i
             entries.append(decided_entry(orca, state, question, "wait" if saved_for_helper else choice, system, sleep))
             if saved_for_helper and choice == "end" and entries[-1]["status"] != "deferred":
                 pending = False
+                entries[-1]["process"] = question.get("process")
                 end_entry(orca, entries[-1], question.get("session"), sleep, system)
             pending = pending and (choice == "skip" or entries[-1]["status"] == "deferred")
             if pending and choice in ("interrupt", "end"):
@@ -123,18 +126,30 @@ def command_decide(run_id: str, answers: Sequence[str], spawn: Callable[[str], i
 
 
 def apply_answer(orca: Orca, entry: dict, choice: str, waiters: IdleWaiters, session: str | None = None,
-                 system: ProcessOs | None = None, sleep: Callable[[float], None] = time.sleep) -> None:
-    """Carry out one saved answer on the helper's own entry for the session."""
+                 system: ProcessOs | None = None, sleep: Callable[[float], None] = time.sleep, process: dict | None = None) -> None:
+    """Carry out one saved answer on the helper's own entry for the session, checked against the transcript and process the
+    question named. An `interrupt` presses Esc once and fails the entry unless the turn record leaves busy within the limit."""
     if choice == "skip":
         waiters.cancel(entry["handle"])
         entry.update(status="skipped", detail="skipped_by_user", actions=[])
     elif choice == "end":
         waiters.cancel(entry["handle"])
+        entry["process"] = process
         end_entry(orca, entry, session, sleep, system)
     elif choice == "interrupt":
+        if session is not None and session != (driver.read_marker(entry["handle"]) or {}).get("transcript_path"):
+            entry.update(status="failed", detail="session_replaced", actions=[])
+            return
         verdict = turn_record(entry)
         if verdict == "busy" or (verdict is None and not orca.idle(entry["handle"])):
             orca.keys(entry["handle"], ESCAPE_KEY)
+            deadline = time.time() + INTERRUPT_SECONDS
+            while verdict not in ("idle", "owing"):
+                if time.time() >= deadline:
+                    entry.update(status="failed", detail="interrupt_unconfirmed", actions=[])
+                    return
+                sleep(driver.POLL_SECONDS)
+                verdict = turn_record(entry)
             entry["compact_while_owing"] = True
         entry["owes_continue"] = True
 
@@ -160,7 +175,7 @@ def consume_answers(orca: Orca, run_id: str, active: list[dict], waiters: IdleWa
     update_run(run_id, change)
     for question_id, item in taken:
         try:
-            apply_answer(orca, handles[item["handle"]], item["choice"], waiters, item.get("session"), system, sleep)
+            apply_answer(orca, handles[item["handle"]], item["choice"], waiters, item.get("session"), system, sleep, item.get("process"))
         except RefreshError as error:
             if error.code not in claims.TRANSIENT:
                 handles[item["handle"]].update(status="failed", detail=error.code, actions=[])

@@ -53,7 +53,8 @@ Run `python3 <script> decide --run-id <run_id> --answer <question id>=<wait|inte
 with a shell timeout of at least 600 seconds, once for all answers. It records `wait` and `skip` answers first, under the run-state lock only and without the machine-wide
 typing lock, and returns at once when no other answer remains. An answer for a session another process has claimed or
 the helper holds types nothing: it is saved for the helper, which applies it once, so an `interrupt` is one Esc and,
-after the actions are confirmed, one continue prompt. It returns the sessions it handled. Each answer is saved right after its session is handled, so a rerun after a partial failure does not
+after the actions are confirmed, one continue prompt. The helper checks the saved question's conversation and the 15-second
+turn stop exactly as `decide` does, and keeps an `end` pending while another process holds the claim. It returns the sessions it handled. Each answer is saved right after its session is handled, so a rerun after a partial failure does not
 repeat an action. An unknown question id, or an answer that differs from the one already saved, returns `question_unknown`
 and does nothing; an answer that repeats the saved choice is ignored. A question records the conversation it was asked
 about: when the terminal runs another conversation by the time of an `interrupt` answer, nothing is sent and the session
@@ -74,7 +75,8 @@ to the install question too.
 |---|---|
 | A Claude Code session that can take queued commands | The commands are queued at once as above, and the refresh never waits for the answer. A second question, reason `stale_session`, offers `end` and `keep`. |
 | A session whose commands are not queued because of one of the five reasons | One question that keeps its reason and adds `end`. |
-| Any other session whose commands are not queued: a Codex session, or a Claude Code session another process claimed | One `stale_session` question with `wait`, `interrupt`, `end`, and `skip`. A Codex session on a replaced plugin folder is not marked for resume while the question is open. |
+| Any other session whose commands are not queued: a Codex session the Codex install holds back, or a Claude Code session another process claimed | One `stale_session` question with `wait`, `interrupt`, `end`, and `skip`. A Codex session on a replaced plugin folder is not marked for resume while the question is open. |
+| A Codex session the Codex install does not hold back, such as one on another profile | Refreshed as any busy session is, after its turn. A second question, reason `stale_session`, offers `end` and `keep`. |
 
 The question shows `stale` and `last_prompt` (its time, the age in hours, and its basis: `last_prompt` or
 `origin_process_start`). Nothing is typed before the answer, except the queued commands of the first row.
@@ -83,12 +85,14 @@ The question shows `stale` and `last_prompt` (its time, the age in hours, and it
 |---|---|
 | `keep` | Nothing changes; the queued commands stay. |
 | `wait`, `interrupt`, `skip` | As for the five reasons. A Codex session on a replaced plugin folder answered `wait` stays deferred with the action `resume`, which the helper carries out once its turn ends. |
-| `end` | One Esc, a turn stop confirmed within 15 seconds, then `/exit` and a process end confirmed within the resume's exit limit. The session is never resumed and gets no continue prompt. |
+| `end` | Offered only while the terminal's one agent process was found. It must still be that process, with its start time, when the answer is carried out. One Esc, a turn stop confirmed within 15 seconds (a Codex session: a recorded turn abort only), then `/exit` once the input line is empty, and a process end confirmed within the resume's exit limit; a session whose commands are queued gets 120 more seconds for a late exit before `exit_timeout`, because its queued commands run first. The session is never resumed and gets no continue prompt. |
 
 | `end` result | Status |
 |---|---|
 | The turn stopped and the process ended | `skipped` with `ended_by_user` |
-| The turn did not stop within 15 seconds; only the Esc was sent | `failed` with `interrupt_unconfirmed` |
+| The turn did not stop within 15 seconds, or a Codex rollout recorded no turn abort or was lost; only the Esc was sent | `failed` with `interrupt_unconfirmed` |
+| The input line held text, or could not be read; nothing but the Esc was sent | `failed` with `input_not_empty` or `input_unknown` |
+| The terminal runs another process than the one the question named; nothing was sent | `failed` with `process_changed` |
 | The turn stopped and the process did not end; only the Esc and `/exit` were sent | `failed` with `exit_timeout` |
 
 The effect sentence of `end` says that the Esc declines the open prompt under `dialog_open`, and that ending stops the
@@ -148,7 +152,7 @@ sessions are unaffected by every answer.
 |---|---|
 | `wait` | Nothing is sent now. The detached helper installs once every `wait` session and run has ended its turn, resumes the Codex sessions on replaced plugin folders, and needs no rerun. |
 | `interrupt` | Offered only for an Orca session other than the one running the skill. After every `wait` session is idle, the script presses Esc once, confirms the turn-abort record, installs, resumes the session, and asks it to continue. |
-| `end` | Offered only for a stale session or run other than the one running the skill: an Orca session, or a run whose one live process was found. It ends the session or run and never resumes it; see the end steps. |
+| `end` | Offered only for a stale session or run other than the one running the skill whose rollout one live process holds open, an Orca session included. It ends only that process and never resumes it; see the end steps. |
 | `skip` | No Codex update this run; nothing is sent to any Codex session. |
 
 A run outside Orca gets no `interrupt`, because no Esc reaches it. Under `wait`, the session running the skill is
@@ -184,8 +188,9 @@ The install job, in this order:
    confirm a turn-abort record. When none is recorded within 15 seconds, Orca rejects the Esc, or the terminal runs another
    conversation, send nothing more to that session and treat it as `wait`.
 3. Carry out each `end` answer:
-   - An Orca session is claimed, gets one Esc, and must record a turn abort within 15 seconds; then `/exit` is sent and the
-     process must end within the resume's exit limit. It gets no resume line and no continue prompt.
+   - An Orca session is claimed and must still run the process the question named. It gets one Esc and must record a turn
+     abort within 15 seconds; a lost rollout or a turn end without an abort does not count. `/exit` is sent only when the
+     input line is empty, and the process must end within the resume's exit limit. It gets no resume line and no continue prompt.
    - A run no marker names gets a termination signal for its one process only, after the process is checked again to be
      the one recorded for its rollout (pid, start time, and path); its origin session is left untouched. A process that is
      gone or replaced gets no signal.
@@ -196,6 +201,7 @@ The install job, in this order:
    | The turn abort is not confirmed | `failed` with `interrupt_unconfirmed` | Treats it as `wait`. |
    | The abort is confirmed and the exit is not | `failed` with `exit_timeout` | Treats it as `wait`. |
    | The process was replaced or gone before the signal | `failed` with `process_changed` | Treats it as `wait`. |
+   | The input line holds text or cannot be read | `failed` with `input_not_empty` or `input_unknown` | Treats it as `wait`. |
    | The terminal is gone, runs another conversation, or has no one agent process | `failed` with `terminal_gone`, `session_replaced`, or `session_process_unavailable` | Treats it as `wait`. |
    | The signal is refused or the process does not end | `failed` with `signal_refused` or `exit_timeout` | Treats it as `wait`. |
 

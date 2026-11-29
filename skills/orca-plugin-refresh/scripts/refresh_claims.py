@@ -10,6 +10,7 @@ from refresh_process import process_started_at
 
 CLAIMS_WAIT_SECONDS = 10.0
 START_TOLERANCE_SECONDS = 2.0
+START_TICK_SECONDS = 0.01
 TRANSIENT = frozenset({"already_running", "session_claimed"})
 CURRENT_RUN: dict[str, str | None] = {"id": None}
 IDENTITY: dict = {}
@@ -47,9 +48,17 @@ def alive(record: dict) -> bool:
     return actual is not None and abs(actual - started) < START_TOLERANCE_SECONDS
 
 
+def same_start(first: float | None, second: float | None) -> bool:
+    """True when two samples of one process's start time agree to within one clock tick, which absorbs the skew of the
+    two clocks a start time is computed from."""
+    if first is None or second is None:
+        return first is second
+    return abs(first - second) < START_TICK_SECONDS
+
+
 def mine(record: dict | None) -> bool:
     identity = me()
-    return bool(record) and record.get("pid") == identity["pid"] and record.get("started") == identity["started"]
+    return bool(record) and record.get("pid") == identity["pid"] and same_start(record.get("started"), identity["started"])
 
 
 def claims_path():

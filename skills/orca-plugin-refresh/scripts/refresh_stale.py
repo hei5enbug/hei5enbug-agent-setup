@@ -3,9 +3,11 @@ from __future__ import annotations
 import time
 from typing import Sequence
 
+import refresh_install as installs
 import refresh_origin as origins
 import refresh_process as processes
 import refresh_sessions as driver
+from refresh_codex_session import refreshable_now
 from refresh_core import RefreshError, load_run, update_run
 from refresh_handoff import public
 from refresh_host_record import background_pending, record_state
@@ -31,6 +33,16 @@ def prompt_time(entry: dict, system: processes.ProcessOs | None) -> tuple[float 
         return None, "origin_process_start"
 
 
+def terminal_process(entry: dict, system: processes.ProcessOs | None) -> dict | None:
+    """The pid and start time of the one agent process in the session's terminal; None when it is not found, so `end` is not offered."""
+    try:
+        process = processes.find_session_process(entry["handle"], system, entry["host"])
+        started = (system or processes.ProcessOs()).started_at(process.pid) if process else None
+    except RefreshError:
+        return None
+    return {"pid": process.pid, "started": started} if started is not None else None
+
+
 def stale_view(entry: dict, system: processes.ProcessOs | None, now: float) -> dict | None:
     """The last-prompt facts of a busy session other than the one running the skill whose last prompt is more than 24 hours
     old; None for any other session."""
@@ -48,15 +60,25 @@ def askable(entry: dict) -> bool:
         entry["host"] == "codex" and (entry["status"], entry.get("detail")) == ("skipped", "codex_plugin_folder_replaced")))
 
 
+def unaffected(entry: dict) -> bool:
+    """True for a Codex session the Codex install gate does not hold back, such as one on another profile: it is refreshed
+    after its turn like any busy session and only asked whether to end it."""
+    transcript = entry.get("asked_transcript")
+    return entry["host"] == "codex" and isinstance(transcript, str) and refreshable_now([transcript], installs.install_gate("codex", ignore_env=True))
+
+
 def mark(entries: Sequence[dict], system: processes.ProcessOs | None = None) -> None:
-    """Before anything is sent or queued: record the staleness of each busy session. A Codex session takes no queued command,
-    so it is asked at once; a Claude Code session is asked by `settle` once the ordinary path decided whether it can queue."""
+    """Before anything is sent or queued: record the staleness of each busy session. A Codex session the install holds back
+    takes no queued command, so it is asked at once; one the install does not hold back is refreshed as usual and gets the
+    separate `end` or `keep` question. A Claude Code session is asked by `settle` once the ordinary path decided whether it
+    can queue."""
     now = clock()
     for entry in entries:
         view = stale_view(entry, system, now) if askable(entry) else None
         if view:
-            entry.update(stale=True, last_prompt=view)
-            if entry["host"] == "codex":
+            entry.update(stale=True, last_prompt=view, process=terminal_process(entry, system),
+                         asked_transcript=(driver.read_marker(entry["handle"]) or {}).get("transcript_path"))
+            if entry["host"] == "codex" and not unaffected(entry):
                 driver.ask(entry, STALE_REASON)
 
 
@@ -74,14 +96,14 @@ def question_for(state: dict, handle: str) -> bool:
 
 
 def add_side_questions(state: dict, entries: Sequence[dict]) -> list[dict]:
-    """Save one `end` or `keep` question for each stale session whose commands were queued without a question; the refresh
-    never waits for its answer."""
+    """Save one `end` or `keep` question for each stale session whose commands were queued, or that a Codex install does not
+    hold back, without a question and whose one agent process was found; the refresh never waits for its answer."""
     created = []
     for entry in entries:
-        if not (entry.get("stale") and entry["status"] == "deferred" and entry.get("queued") and not entry.get("handled")
-                and not question_for(state, entry["handle"])):
+        if not (entry.get("stale") and entry.get("process") and entry["status"] == "deferred" and (entry.get("queued") or entry["host"] == "codex")
+                and not entry.get("handled") and not question_for(state, entry["handle"])):
             continue
-        entry["background"] = background_pending(entry.get("queue_transcript"))
+        entry["background"] = background_pending(entry.get("queue_transcript") or entry.get("asked_transcript"))
         state["question_seq"] = state.get("question_seq", 0) + 1
         record = state.setdefault("questions", {})[f"q{state['question_seq']}"] = side_question_record(f"q{state['question_seq']}", entry)
         created.append(record)
@@ -90,7 +112,8 @@ def add_side_questions(state: dict, entries: Sequence[dict]) -> list[dict]:
 
 def ask_deferred(run_id: str, entry: dict, system: processes.ProcessOs | None = None) -> bool:
     """The helper's check on each pass: a busy session that became stale while deferred, and was not asked in this run, gets
-    its question saved in the run state. True when the entry now waits for its answer."""
+    its question saved in the run state; a Codex session the install does not hold back gets the separate `end` or `keep`
+    question and keeps its place. True when the entry now waits for its answer."""
     if entry["status"] != "pending" or entry.get("queued") or not askable(entry):
         return False
     now = clock()
@@ -105,10 +128,18 @@ def ask_deferred(run_id: str, entry: dict, system: processes.ProcessOs | None = 
     def change(saved: dict) -> dict | None:
         if question_for(saved, entry["handle"]):
             return None
-        entry.update(stale=True, last_prompt=view)
-        driver.ask(entry, STALE_REASON)
+        entry.update(stale=True, last_prompt=view, process=terminal_process(entry, system),
+                     asked_transcript=(driver.read_marker(entry["handle"]) or {}).get("transcript_path"))
         saved["question_seq"] = saved.get("question_seq", 0) + 1
-        saved.setdefault("questions", {})[f"q{saved['question_seq']}"] = question_record(f"q{saved['question_seq']}", entry)
+        question_id = f"q{saved['question_seq']}"
+        if entry["host"] == "codex" and unaffected(entry):
+            if not entry["process"]:
+                return None
+            entry["background"] = background_pending(entry["asked_transcript"])
+            saved.setdefault("questions", {})[question_id] = side_question_record(question_id, entry)
+            return saved
+        driver.ask(entry, STALE_REASON)
+        saved.setdefault("questions", {})[question_id] = question_record(question_id, entry)
         saved["sessions"] = {**saved.get("sessions", {}), entry["handle"]: public(entry)}
         asked.append(True)
         return saved
