@@ -56,6 +56,14 @@ A process that is left keeps the worktree and its branch in place, and the repor
 finished or fails a check stays as it is, with no question, and the report lists it with the reason, such as a commit
 that is not pushed or the failed check.
 
+In a main clone that the session worked in, once its work is finished, meaning committed and pushed with nothing
+uncommitted, return the clone to its default state: `git switch main`, then `git merge --ff-only @{upstream}`, so the
+clone's workspace name, which stays automatic, reads `<repository folder> · main` again. Do this only when no other
+agent session runs in the clone: `orca terminal list --worktree id:<worktree id> --json` lists no terminal other than
+`$ORCA_TERMINAL_HANDLE` that runs an agent, and `lsof -d cwd -Fpn` shows no other agent process inside it. Otherwise
+leave the branch as it is and report that in the final report. A worktree created for the task is removed by the
+steps above instead.
+
 Then set `completed` with `orca worktree set --worktree id:<workspace id> --workspace-status completed --json` on each
 workspace in that scope that the session keeps and that has no terminal of any kind, so no Claude Code or Codex
 session and no shell, and no uncommitted or unpushed change, such as a main clone or the ticket's folder. Orca stores

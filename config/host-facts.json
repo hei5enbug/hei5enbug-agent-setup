@@ -846,6 +846,21 @@
           "contains": "content part also covers the install's `.git` folder, so any later rewrite of the install changes it."
         }
       ]
+    },
+    {
+      "id": "codex-bash-matcher-shell",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "Codex runs a plugin's PreToolUse hooks for shell commands under the `Bash` matcher, so the `^Bash$` group of `hooks/hooks.json` covers them.",
+      "doc_url": "https://learn.chatgpt.com/docs/hooks.md",
+      "quote": "Shell commands: Yes ... Match as `Bash`",
+      "verified_on": "2026-11-29",
+      "lines": [
+        {
+          "file": "docs/guards.md",
+          "contains": "whose `^Bash$` group Codex matches for shell commands"
+        }
+      ]
     }
   ]
 }

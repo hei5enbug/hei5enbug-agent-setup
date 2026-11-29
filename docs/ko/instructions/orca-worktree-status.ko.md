@@ -58,6 +58,13 @@ worktree가 완료된 것은, 기준 브랜치가 다른 해시로 적용된 커
 프로세스가 남아 있으면 worktree와 브랜치를 그대로 두고 보고에 그 프로세스를 적는다. 완료되지 않았거나 검사에 실패한 worktree는
 질문 없이 그대로 두고, 푸시하지 않은 커밋이나 실패한 검사 같은 이유와 함께 보고에 나열한다.
 
+세션이 작업한 주 클론은 작업이 끝났을 때, 즉 커밋하고 푸시했으며 커밋하지 않은 변경이 없을 때 기본 상태로 되돌린다.
+`git switch main`을 한 다음 `git merge --ff-only @{upstream}`을 실행하며, 그러면 자동으로 유지되는 그 클론의 workspace
+이름이 다시 `<repository folder> · main`으로 보인다. 다른 에이전트 세션이 그 클론에서 실행 중이지 않을 때만 이렇게
+한다. 즉 `orca terminal list --worktree id:<worktree id> --json`이 `$ORCA_TERMINAL_HANDLE` 외에 에이전트를 실행하는 터미널을
+나열하지 않고, `lsof -d cwd -Fpn`이 그 안에 다른 에이전트 프로세스를 보이지 않을 때다. 그렇지 않으면 브랜치를 그대로
+두고 최종 보고에 그 사실을 적는다. 작업을 위해 만든 worktree는 위 단계로 삭제한다.
+
 그다음 그 범위에서 세션이 유지하는 workspace 중 어떤 종류의 터미널도 없고, 즉 Claude Code나 Codex 세션도 셸도 없고,
 커밋하지 않았거나 푸시하지 않은 변경이 없는 것, 예를 들어 주 클론이나 티켓의 폴더마다
 `orca worktree set --worktree id:<workspace id> --workspace-status completed --json`으로 `completed`를 설정한다. Orca는

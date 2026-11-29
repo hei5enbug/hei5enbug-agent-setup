@@ -662,6 +662,87 @@ class EnterWorktreeGateTest(unittest.TestCase):
         self.assertFalse(any(re.fullmatch(group["matcher"], "Bash") for group in groups))
 
 
+class BranchWorktreeGateTest(unittest.TestCase):
+    """In an Orca terminal, `git worktree add` without `--detach` is denied with the `orca worktree create` command."""
+
+    REPO = "/tmp/work/demo-a"
+
+    def denial(self, command: str, cwd: str | None = None, orca_terminal: bool = True) -> str | None:
+        result = run_hook(bash_event(command, cwd), orca_terminal=orca_terminal)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        if not result.stdout:
+            return None
+        output = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(output["permissionDecision"], "deny")
+        return output["permissionDecisionReason"]
+
+    def test_오르카_터미널에서_브랜치를_만드는_워크트리_추가는_같은_저장소_경로_브랜치_기준의_오르카_명령과_함께_막는다(self):
+        # Regression: a worktree made with git is never listed by Orca, so the cleanup rules never see it
+        cases = [
+            (
+                f"git -C {self.REPO} worktree add /tmp/work/demo-a-wt -b feature/ABC-1 origin/main",
+                "orca worktree create --repo path:/tmp/work/demo-a --name demo-a-wt --branch feature/ABC-1 "
+                "--base-branch origin/main --parent-worktree path:/tmp/work/demo-a --json",
+            ),
+            (
+                f"git -C {self.REPO} worktree add /tmp/work/demo-a-wt feature/ABC-1",
+                "orca worktree create --repo path:/tmp/work/demo-a --name demo-a-wt --branch feature/ABC-1 "
+                "--parent-worktree path:/tmp/work/demo-a --json",
+            ),
+            (
+                f"git -C {self.REPO} worktree add /tmp/work/demo-a-wt",
+                "orca worktree create --repo path:/tmp/work/demo-a --name demo-a-wt "
+                "--parent-worktree path:/tmp/work/demo-a --json",
+            ),
+            (
+                f"git -C {self.REPO} worktree add -B feature/ABC-1 /tmp/work/demo-a-wt origin/feature/ABC-1",
+                "orca worktree create --repo path:/tmp/work/demo-a --name demo-a-wt --branch feature/ABC-1 "
+                "--base-branch origin/feature/ABC-1 --parent-worktree path:/tmp/work/demo-a --json",
+            ),
+            (
+                "cd /tmp/work/demo-a && git worktree add ../demo-a-wt -b feature/ABC-1",
+                None,
+            ),
+        ]
+        for command, expected in cases:
+            with self.subTest(command=command):
+                # When
+                reason = self.denial(command, cwd=self.REPO)
+
+                # Then
+                self.assertIsNotNone(reason)
+                self.assertIn("orca worktree create --repo path:", reason)
+                if expected:
+                    self.assertIn(f"`{expected}`", reason)
+
+    def test_상대_경로와_저장소_옵션과_감싼_명령도_같은_저장소로_풀어_막는다(self):
+        # Regression: a gate that a -C option, a wrapper, or a command substitution walks around
+        for command in (
+            "git -C demo-a worktree add -b feature/ABC-1 ../wt",
+            "env GIT_TERMINAL_PROMPT=0 git -c core.longpaths=true -C /tmp/work/demo-a worktree add -b feature/ABC-1 ../wt",
+            "echo $(git -C /tmp/work/demo-a worktree add -b feature/ABC-1 ../wt)",
+        ):
+            with self.subTest(command=command):
+                # When
+                reason = self.denial(command, cwd="/tmp/work")
+
+                # Then
+                self.assertIn("--repo path:/tmp/work/demo-a --name wt --branch feature/ABC-1", reason)
+
+    def test_분리된_임시_확인과_오르카_밖의_호출과_다른_git_명령은_허용한다(self):
+        # Regression: a gate that blocks the temporary check the cleanup rules remove, or any work outside Orca
+        for command, orca_terminal in (
+            (f"git -C {self.REPO} worktree add --detach /tmp/work/scratch/wt HEAD", True),
+            (f"git -C {self.REPO} worktree add /tmp/work/demo-a-wt -b feature/ABC-1 origin/main", False),
+            (f"git -C {self.REPO} worktree list", True),
+            (f"git -C {self.REPO} worktree remove /tmp/work/demo-a-wt", True),
+            ("echo git worktree add -b x ../wt", True),
+        ):
+            with self.subTest(command=command, orca_terminal=orca_terminal):
+                # When / Then
+                self.assertIsNone(self.denial(command, cwd=self.REPO, orca_terminal=orca_terminal))
+
+
 class SessionModelRuleTest(unittest.TestCase):
     """A session an agent starts names a model, and Fable or Astra only when the user's latest prompt names it."""
 

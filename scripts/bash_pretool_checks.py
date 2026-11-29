@@ -43,7 +43,7 @@ class Check:
 CHECKS = (
     Check("public_boundary_hook.py", "public_boundary_hook"),
     Check("required_checks_hook.py", "required_checks_hook"),
-    Check("orca_placement_hook.py", "orca_placement_hook", needs=("orca", "EnterWorktree")),
+    Check("orca_placement_hook.py", "orca_placement_hook", needs=("orca", "EnterWorktree", "worktree")),
 )
 
 

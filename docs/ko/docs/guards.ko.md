@@ -159,6 +159,14 @@ Codex에서는 `/hooks`에서 이 훅을 신뢰해야 합니다.
 - **호스트가 만드는 worktree.** Orca 터미널에서 `path` 없는 `EnterWorktree`는 Orca가 목록에 올리지 않는 worktree를
   만들므로, 대신 쓸 `orca worktree create` 명령을 알려 주며 거부합니다. 기존 `path`로 들어가는 호출과 Orca 밖의
   호출은 허용합니다.
+- **Git으로 만드는 브랜치 worktree.** Orca 터미널에서 `--detach` 없는 `git worktree add`는 `-b`, `-B`, 브랜치 인자,
+  브랜치 인자 없음 중 어느 것을 쓰든 거부합니다. Git이 Orca가 목록에 올리지 않는 worktree와 브랜치를 만들어
+  `instructions/orca-worktree-status.md`의 정리 규칙이 보지 못하기 때문입니다. 거부 사유에는 같은 저장소(`-C` 또는 현재
+  디렉터리), 경로의 폴더 이름을 `--name`으로, 브랜치, 기준으로 만든 `orca worktree create` 명령이 들어 있습니다.
+  `instructions/session-cleanup.md`가 삭제하는 임시 확인인 `git worktree add --detach`와 Orca 터미널 밖의 호출은
+  허용합니다. 디스패처는 `worktree`라는 단어가 든 명령마다 이 검사를 실행합니다. 2026-11-26에 한 세션이
+  `git worktree add -b`로 검토용 worktree를 만들었고 Orca 정리가 그것을 목록에서 보지 못했기 때문에 생겼습니다. Codex에서는
+  같은 훅이 `hooks/hooks.json`에서 실행되며, Codex는 셸 명령에 그 `^Bash$` 그룹을 매칭합니다.
 - **주 클론 이름.** 비어 있지 않은 이름을 주는 `orca worktree set --display-name`은 `--worktree` 선택자가 가리키는
   worktree가 모두 `orca worktree list`에서 저장소의 주 클론일 때 거부합니다. `active`와 `current`는
   `orca worktree current`로 읽습니다. 그대로 두면 주 클론의 모든 세션이 한 작업의 이름 아래 보이므로, 거부 사유는 세션에

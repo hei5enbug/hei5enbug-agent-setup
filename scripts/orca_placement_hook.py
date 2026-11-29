@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -84,6 +85,12 @@ MAIN_CLONE_REASON = (
     "stay automatic. Never rename it. Label this session with `orca terminal rename --terminal "
     "\"$ORCA_TERMINAL_HANDLE\" --title \"<ticket key> <short summary>\" --json` instead."
 )
+BRANCH_WORKTREE_REASON = (
+    "Blocked: `git worktree add` creates a worktree that Orca never lists, so the cleanup rules never see it. "
+    "Create it through Orca: `{command}`; Orca chooses the folder, so `{path}` is used only as the worktree name. "
+    "For a temporary check with no branch, use `git worktree add --detach <path> <commit>`."
+)
+GIT_OPTIONS_WITH_VALUE = frozenset({"-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix"})
 COMPLETED_REASON = (
     "Blocked: this worktree is not done, so it cannot be marked completed: {remaining}. Commit and push the work, "
     "or keep the status unchanged; set `completed` only when no change of the task is left."
@@ -410,6 +417,63 @@ def creates_worktree_through_host(raw: str) -> bool:
     return not (isinstance(path, str) and path.strip())
 
 
+def git_worktree_add(tokens: list[str], cwd: str) -> tuple[str, list[str]] | None:
+    """Return the repository and the arguments after `worktree add` of a `git` command, or None for any other command."""
+    index = 0
+    while index < len(tokens) and (ASSIGNMENT.match(tokens[index]) or tokens[index] in WRAPPERS):
+        index += 1
+    if index >= len(tokens) or os.path.basename(tokens[index]) != "git":
+        return None
+    repository, index = cwd, index + 1
+    while index < len(tokens) and tokens[index].startswith("-"):
+        if tokens[index] == "-C" and index + 1 < len(tokens):
+            repository = os.path.normpath(os.path.join(repository, tokens[index + 1]))
+        index += 2 if tokens[index] == "-C" or tokens[index] in GIT_OPTIONS_WITH_VALUE else 1
+    if tokens[index : index + 2] != ["worktree", "add"]:
+        return None
+    return repository, tokens[index + 2 :]
+
+
+def branch_worktree_denial(tokens: list[str], cwd: str) -> str | None:
+    """Return the denial for a `git worktree add` without `--detach`, naming the equivalent `orca worktree create`."""
+    parsed = git_worktree_add(tokens, cwd)
+    if parsed is None:
+        return None
+    repository, arguments = parsed
+    branch: str | None = None
+    positional: list[str] = []
+    index = 0
+    while index < len(arguments):
+        token = arguments[index]
+        if token == "--detach":
+            return None
+        if token == "--":
+            positional.extend(arguments[index + 1 :])
+            break
+        if token in ("-b", "-B") and index + 1 < len(arguments):
+            branch, index = arguments[index + 1], index + 1
+        elif token[:2] in ("-b", "-B") and len(token) > 2 and not token.startswith("--"):
+            branch = token[2:]
+        elif token == "--reason":
+            index += 1
+        elif not token.startswith("-"):
+            positional.append(token)
+        index += 1
+    if not positional:
+        return None
+    path, commit = positional[0], positional[1] if len(positional) > 1 else None
+    command = ["orca", "worktree", "create", "--repo", f"path:{repository}",
+               "--name", os.path.basename(path.rstrip("/")) or path]
+    if branch is None and commit is not None:
+        branch, commit = commit, None
+    if branch:
+        command += ["--branch", branch]
+    if commit:
+        command += ["--base-branch", commit]
+    command += ["--parent-worktree", f"path:{repository}", "--json"]
+    return BRANCH_WORKTREE_REASON.format(command=shlex.join(command), path=path)
+
+
 def split_heredocs(text: str) -> tuple[str, list[str]]:
     """Return the text without here-document bodies, and the bodies whose delimiter is unquoted."""
     kept: list[str] = []
@@ -513,6 +577,15 @@ def main() -> int:
     if "EnterWorktree" in raw and creates_worktree_through_host(raw):
         deny(ENTER_REASON)
         return 0
+    if "worktree" in raw and "add" in raw and os.environ.get("ORCA_TERMINAL_HANDLE"):
+        command = command_of(raw)
+        cwd = event_cwd(raw)
+        reason = command and next((
+            r for text in texts_to_check(command) for tokens in segments_of(text)
+            if (r := branch_worktree_denial(tokens, cwd))), None)
+        if reason:
+            deny(reason)
+            return 0
     if "orca" not in raw or not (
         any(word in raw for word in PREFILTER_WORDS) or ("agent" in raw and "launch" in raw)
     ):

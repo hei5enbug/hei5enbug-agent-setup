@@ -113,8 +113,10 @@ protected value into it; the session that needs the file reports it to the user.
 
 ## After the handoff
 
-- When the working repository has nothing left for the current request, recommend in one line that the user continue
-  in the target worktree's session and end this one. Never end a session yourself.
+- When the working repository has nothing left for the current request, check the session's remaining items as
+  [session cleanup](session-cleanup.md) says, and only when none remains recommend in one line that the user continue
+  in the target worktree's session and end this one; otherwise act on or ask about the items instead of recommending.
+  Never end a session yourself.
 - Otherwise continue the remaining work, and read the target with `orca terminal read --terminal <handle> --json` only
   when its result is needed.
 - When the task ends, finished child worktrees of this repository and of the task's ticket are removed as "Cleanup

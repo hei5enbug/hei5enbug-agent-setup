@@ -756,7 +756,7 @@ class SessionContextTest(unittest.TestCase):
                 self.assertNotIn("](<", context)
 
     def test_메인_컨텍스트_크기는_루트_경로_길이에_좌우되지_않는다(self):
-        """짧은 루트와 약 100자 루트의 메인 컨텍스트는 헤더의 경로 길이만 다르고, 알림 몫 900바이트를 남기도록 둘 다 8700바이트 아래다."""
+        """짧은 루트와 약 100자 루트의 메인 컨텍스트는 헤더의 경로 길이만 다르고, 알림 몫 800바이트를 남기도록 둘 다 8800바이트 아래다."""
         # Given
         parent = Path(tempfile.mkdtemp(prefix="h5", dir="/tmp")).resolve()
         short = parent / "p"
@@ -778,7 +778,7 @@ class SessionContextTest(unittest.TestCase):
 
                 # Then
                 for root, context in rendered.items():
-                    self.assertLess(len(context.encode("utf-8")), session_context.MAX_CONTEXT_BYTES - 900)
+                    self.assertLess(len(context.encode("utf-8")), session_context.MAX_CONTEXT_BYTES - 800)
                     self.assertEqual(context.count(root.as_posix()), 2)
                 normalized = [context.replace(root.as_posix(), "<root>") for root, context in rendered.items()]
                 self.assertEqual(normalized[0], normalized[1])

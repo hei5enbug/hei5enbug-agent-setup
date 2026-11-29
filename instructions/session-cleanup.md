@@ -2,7 +2,7 @@
 
 The [work efficiency](work-efficiency.md) rules link this file. Read it when the user's requested work is complete,
 or the session has no remaining work in its own scope, and the session created files that are not tracked project
-content.
+content, and before answering whether the session can end or recommending that the user end it.
 
 ## When to offer
 
@@ -18,7 +18,7 @@ Offer only an item this session created and can show it created: its own scratch
 folder whose creation appears in this session's commands or tool calls. Never offer another session's files, user
 files, tracked project files, shared host caches, configuration, or history. Keep task worktrees and their branches
 out of this file; [cross-repository work](cross-repository.md) covers removing those. A Git worktree this session
-added with `git worktree add` only for a temporary check is this session's item: remove it with
+added with `git worktree add --detach` only for a temporary check is this session's item: remove it with
 `git -C <repository> worktree remove <path>`, never by deleting its folder, which leaves a stale record. Remove it
 without asking when it has no uncommitted change; otherwise list it with its changes and ask.
 
@@ -28,8 +28,40 @@ Remove without asking the items whose loss cannot matter: regenerable caches, su
 `.pytest_cache`, and files in the session's own scratch or temporary folder that no reply presented as a result. Name
 them and the freed size in the report. For every other item, list it with its path, its size, and why it counts as
 this session's, such as the command that created it. Then ask once whether to remove them. This question is the approval that irreversible deletion needs. Delete only the
-items the user confirms. When the user declines or does not answer, keep everything and do not ask about the same
-items again.
+items the user confirms. When the user declines or does not answer, keep everything and do not repeat the offer
+unprompted. A later question about ending the session, or the session's own recommendation to end it, reopens an
+item that is still unanswered, once, as "Answering whether the session can end" says.
+
+## Answering whether the session can end
+
+When the user asks whether the session can end, be closed, or be stopped, and before the session recommends ending
+it, list its remaining items before answering, then act on each. A remaining item is one of:
+
+- a worktree, folder, or file the session created that this file or "Cleanup when the task ends" in
+  [Orca worktree status](orca-worktree-status.md) would remove or offer, including a Git worktree that Orca does not
+  list, which is removed when it passes the finished test of that cleanup; and a main clone the session worked in
+  that the same cleanup returns to `main`;
+- a write that a rule or a skill that ran requires and that has not happened;
+- a proposal the session made in this conversation that the user has neither accepted nor declined;
+- a process or background task the session started that still runs.
+
+Handle each item:
+
+- When the session can finish it within the approvals it already holds, finish it before answering.
+- When it needs the user's decision or an approval, ask about it in that reply, once, and do not say the session can
+  end.
+- When it is a result awaited from another session that still runs, or that has finished and whose result stays
+  readable outside this session, such as in that session's tab or on the tracker, it does not block ending; name where
+  to read the result.
+- When the rules say to report it and leave it, such as a main clone another agent session runs in, name it with the
+  reason; it does not block ending.
+- When a required write fails because the connected tool lacks the operation, it stays a remaining item until every
+  route the plugin offers for that operation has failed, such as `aside-browser-tasks` for a Jira or Confluence
+  operation. Hand it to the user only after that, naming each route tried and why it failed.
+
+Lead the reply with the items handled or asked about, not with "yes". Say the session can end only when no other item
+remains; with none remaining, say that it can and ask nothing. The recommendation to end after a handoff in
+[cross-repository work](cross-repository.md) follows the same check.
 
 ## Deleting
 
