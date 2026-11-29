@@ -101,8 +101,8 @@ choice would materially change the published result.
 | Navigation | Page title and table-of-contents depth. |
 | Language | Source language used for OCR, fonts, sentence boundaries, and text comparison. |
 
-Before running an adapted page, read `references/adapted-pages.md`; for that page it replaces the rules of steps 2, 5,
-7, and 9.
+Before running an adapted page, read `references/adapted-pages.md`; for that page it replaces only the parts of steps
+2, 5, 7, and 9 that it names, and the pre-save version check of step 9 still applies.
 
 Confirm the target before the first external write. For updates, confirm the requested update mode when
 replacing the whole page could discard content that has no source counterpart.

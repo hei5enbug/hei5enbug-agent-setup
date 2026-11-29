@@ -5,8 +5,9 @@
 An adapted page is the people-facing version of one or more agent-facing repository documents. Its words and form
 differ from those documents on purpose, and its decisions, conditions, goals, and direction stay the same. Run a page
 as an adapted page only when the run configuration's update mode is `adapted page`. For that page this reference
-replaces the rules of steps 2, 5, 7, and 9. Every other step, including `scripts/validate_body.py` in step 7 and the
-writing conventions in step 8, applies unchanged.
+replaces only the parts of steps 2, 5, 7, and 9 that the sections below name. Every other rule of those steps, including
+`scripts/validate_body.py` in step 7, the writing conventions in step 8, and the pre-save version check in step 9,
+applies unchanged.
 
 ### Sources and working source
 
@@ -36,16 +37,27 @@ Check fidelity by meaning, not by text parity with the agent-facing sources.
 2. Map each item to its place on the page, as a sentence, table, list, or figure, or to
    `left to the repository: <path> '<heading>'`. Before accepting the second form, check that the path exists and
    holds that heading.
-3. Report every item that has no place. Never report full fidelity while one remains.
+3. List every rule, requirement, condition, and constraint that the page states as a page item, and map each back to
+   an item of the agent-facing sources. Check the page text itself, not only the list from step 1.
+4. Report every source item that has no place on the page as missing, and every page rule or requirement that maps to
+   no source item as unsupported. Never report full fidelity while either remains.
 
 Run `scripts/text_parity.py` or the block inventory between the working source and the page body only.
 
-### Steps 2 and 9: baseline
+### Steps 2 and 9: baseline storage
+
+This section replaces only the choice of baseline in step 2 and the baseline storage at the end of step 9. It does not
+replace the rest of step 9.
 
 - Step 2 compares the page with the body saved by the last publish of this workflow, kept exactly as published,
   including every kept web edit. A web edit kept at that publish is not reported again. Keep each web edit as step 2
   says, with the working source as the source you may edit; never port one into an agent-facing source. When no saved
   body exists, use step 2's rule for a missing baseline.
+- Step 9 still applies in full before the save: immediately before saving, read the target page version again, and
+  when it differs from the version captured in step 2, return to step 2 and repeat the web-edit comparison with the
+  new page body. When this run already ported a web edit into the working source, stop and report both versions
+  instead of overwriting another editor's changes. Confirm that the source revision is unchanged, and send the
+  complete body with the version message step 9 describes.
 - After the save in step 9, keep the body exactly as published, including kept web edits, as the next baseline. Keep
   it with the working source and the figure sources, named by page ID and the new version, so the next run can
   rebuild the page.

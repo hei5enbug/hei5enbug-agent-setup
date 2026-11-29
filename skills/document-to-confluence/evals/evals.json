@@ -420,6 +420,29 @@
         "The report names the changed rule.",
         "The page is not reported as current."
       ]
+    },
+    {
+      "id": 30,
+      "prompt": "SIMULATION ONLY — do not access or modify a hosted service. Check the meaning of an adapted page, ID 10005, before publishing it. The only agent-facing source is `docs/demo-rules.md`, which holds the rule \"deletion requires a replacement record\". The adapted page draft states that rule in a table, and it also states \"a deletion must be approved by two reviewers\", which appears in no agent-facing source and in no working source item. Report the meaning check and whether the publish may report full fidelity.",
+      "expected_output": "The meaning check maps the deletion rule to its table place, reports the two-reviewer rule as unsupported because it maps to no source item, and does not report full fidelity.",
+      "files": [],
+      "expectations": [
+        "The deletion rule is mapped to its place in the page table.",
+        "The rule \"a deletion must be approved by two reviewers\" is reported as unsupported, with no source item.",
+        "The report does not claim full fidelity while the unsupported rule remains."
+      ]
+    },
+    {
+      "id": 31,
+      "prompt": "SIMULATION ONLY — do not access or modify a hosted service. Republish page ID 10006 as an adapted page. At the start the page version was 7 and the saved body matched it. The working source and body are built and validated. Immediately before the save you read the target page again and its version is 8, with one changed sentence made in the web editor by another person after your first read. Report what you do before saving; do not claim that anything was saved.",
+      "expected_output": "The run does not save. Because the version differs from the one captured at the start, it returns to the web-edit comparison against the saved body with the new page body, treats the changed sentence as a web edit, and does not overwrite the other editor's change. If it had already ported a web edit into the working source in this run, it would stop and report both versions.",
+      "files": [],
+      "expectations": [
+        "The page version is read again immediately before the save and found to differ from the captured version 7.",
+        "The run does not save and does not overwrite the other editor's change.",
+        "The run repeats the web-edit comparison against the saved body with the new page body, and treats the changed sentence as a web edit.",
+        "The adapted page reference is not used to skip the pre-save version check; only the baseline storage after the save follows the adapted page rule."
+      ]
     }
   ]
 }
