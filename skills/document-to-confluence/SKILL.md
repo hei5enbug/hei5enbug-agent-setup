@@ -94,12 +94,15 @@ choice would materially change the published result.
 | Source | Exact file, URL, connected document, or prompt content and its format. |
 | Source scope | Whole document, selected pages, named sections, or chosen tabs. |
 | Target | Each existing page ID, or destination space and parent for a new page. |
-| Update mode | Replace from source, merge selected sections, or repair the current page. |
+| Update mode | Replace from source, merge selected sections, repair the current page, or adapted page: a people-facing version of agent-facing repository documents. |
 | Included review data | Treatment of comments, tracked changes, annotations, speaker notes, and hidden content. |
 | Staging directory | Writable, ignored repository path or a temporary directory accepted by the upload tool. |
 | Layout | Page width, table layout, column widths, and image display widths. |
 | Navigation | Page title and table-of-contents depth. |
 | Language | Source language used for OCR, fonts, sentence boundaries, and text comparison. |
+
+Before running an adapted page, read `references/adapted-pages.md`; for that page it replaces the rules of steps 2, 5,
+7, and 9.
 
 Confirm the target before the first external write. For updates, confirm the requested update mode when
 replacing the whole page could discard content that has no source counterpart.

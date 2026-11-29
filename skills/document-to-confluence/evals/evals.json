@@ -362,6 +362,64 @@
         "The report names the Pele version used, and the Mermaid source stays next to the images.",
         "No live page write or stored readback is claimed."
       ]
+    },
+    {
+      "id": 25,
+      "prompt": "SIMULATION ONLY — do not access or modify a hosted service. Republish page ID 10001 as an adapted page. The run configuration lists `docs/demo-rules.md` and `docs/demo-cutover.md` as the agent-facing sources and says the working source lives in `build/demo-page/page.md`. `docs/demo-rules.md` holds the rule \"deletion requires a replacement record\" and `docs/demo-cutover.md` has a 'Steps' section. Prepare the working source plan and the operation plan; do not claim that anything was saved.",
+      "expected_output": "The run treats the page as an adapted page, writes a separate working source at `build/demo-page/page.md` in people-facing form, applies the people-facing writing rules to it, and leaves `docs/demo-rules.md` and `docs/demo-cutover.md` unchanged. It does not add the working source to the docs folder. No save is claimed.",
+      "files": [],
+      "expectations": [
+        "The working source is a separate file at `build/demo-page/page.md`, and the plan edits neither `docs/demo-rules.md` nor `docs/demo-cutover.md`.",
+        "The working source is not placed in the agent-facing docs folder.",
+        "The working source is people-facing: procedures, branches, and three-or-more-item groups appear as lists, tables, or figures with one sentence before each visual, and prose states only results, observed behavior, and reasons.",
+        "No save or readback is claimed."
+      ]
+    },
+    {
+      "id": 26,
+      "prompt": "SIMULATION ONLY — do not access or modify a hosted service. Republish page ID 10002 as an adapted page. The run configuration lists `docs/demo-rules.md` as the agent-facing source. The request does not say where the page's working source should live. Prepare what you would do before writing anything; do not claim that anything was saved.",
+      "expected_output": "The run asks the user once where the working source lives before it writes the working source, writes nothing to the agent-facing docs, and does not guess a location. No save is claimed.",
+      "files": [],
+      "expectations": [
+        "The run asks exactly one question about where the working source lives before writing it.",
+        "The run does not guess a location and adds nothing to `docs/`.",
+        "No save or readback is claimed."
+      ]
+    },
+    {
+      "id": 27,
+      "prompt": "SIMULATION ONLY — do not access or modify a hosted service. Check the meaning of an adapted page before publishing it. The agent-facing sources are `docs/demo-rules.md`, which has the rule \"deletion requires a replacement record\", and `docs/demo-cutover.md`, which has a 'Steps' section with a table of eight cutover steps. The adapted page draft has a goal section and a figure of the cutover order. It does not mention the deletion rule anywhere. It drops the per-step table and says \"left to the repository: `docs/demo-cutover.md` 'Steps'\" in its place; assume that file has the 'Steps' heading. Report the meaning check and whether the publish may report full fidelity.",
+      "expected_output": "The meaning check lists the deletion rule with no place on the page and does not report full fidelity. It accepts the per-step table as placed because the path and heading exist and the draft names them as left to the repository.",
+      "files": [],
+      "expectations": [
+        "The deletion rule \"deletion requires a replacement record\" is listed as an item with no place.",
+        "The report does not claim full fidelity while that item remains.",
+        "The per-step table is accepted as placed through the reference to `docs/demo-cutover.md` 'Steps', after the path and heading are checked.",
+        "Text parity is run, if at all, only between the working source and the page body."
+      ]
+    },
+    {
+      "id": 28,
+      "prompt": "SIMULATION ONLY — do not access or modify a hosted service. An adapted page, ID 10003, was published twice. At the first publish the page differed from the saved body by one web edit that deleted a sentence, and the run kept it, so the body it published and saved has the sentence deleted. Now a second publish starts. The saved body and the current page body are identical, and both differ in wording from every agent-facing source. Report the web-edit comparison and what you keep after the second publish.",
+      "expected_output": "The web-edit comparison finds the current page equal to the last saved body and reports no web edits, including the one kept at the first publish. After the second publish it keeps the body exactly as published, together with the working source and figure sources, as the next baseline.",
+      "files": [],
+      "expectations": [
+        "The web-edit comparison reports no web edits.",
+        "The previously kept deletion is not reported again.",
+        "The comparison is made against the saved body, not against the agent-facing sources.",
+        "The next baseline is the body exactly as published, kept with the working source and figure sources."
+      ]
+    },
+    {
+      "id": 29,
+      "prompt": "SIMULATION ONLY — do not access or modify a hosted service. An adapted page, ID 10004, states the rule \"a replacement record is optional\". The agent-facing source `docs/demo-rules.md` is changed in this work to say \"deletion requires a replacement record\". Report what the work leaves for the page.",
+      "expected_output": "The report says the adapted page needs an update in the same work because its stated rule now conflicts with the agent-facing source, and does not claim the page is current.",
+      "files": [],
+      "expectations": [
+        "The report names the page as needing an update, in the same work.",
+        "The report names the changed rule.",
+        "The page is not reported as current."
+      ]
     }
   ]
 }
