@@ -1,23 +1,29 @@
 import { atom, read, update } from "claude-code";
+import { rolePins } from "./agents.js";
+import {
+  agentJob, cleanText, countParts, displayWidth, fileJob, isActiveAgent, isShown, jobRow, ordered, readStatusFiles, SHELL_SHOW_MS,
+  shellJob, STATE_COLORS,
+} from "./band.js";
 
-const PANE = "work-board";
 const MAIN = "main";
 const EDIT_TOOLS = ["Edit", "Write", "NotebookEdit"];
-const ACTIVE = new Set(["pending", "running", "waiting"]);
-const STATUS_COLORS = { pending: "subtle", running: "suggestion", waiting: "warning", idle: "inactive", completed: "success", failed: "error", killed: "error" };
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const TICK_MS = 5 * SECOND;
+const TICK_MS = 2 * SECOND;
 const CODEX_TTL_MS = 5 * MINUTE;
 const WINDOWS = {
-  five_hour: { name: "Claude 5h", short: "5h", ms: 5 * HOUR },
-  seven_day: { name: "Claude weekly", short: "wk", ms: 7 * DAY },
+  five_hour: { short: "5h", ms: 5 * HOUR },
+  seven_day: { short: "wk", ms: 7 * DAY },
 };
-const PANE_COLUMNS = 40;
 const SEPARATOR = " · ";
-const KEEP_ORDER = ["conflict", "parallel", "ctx", "5h", "wk", "Codex", "cache"];
+const COUNT_GAP = "  ";
+const KEEP_ORDER = ["failed", "conflict", "running", "started", "done", "Codex", "ctx", "5h", "wk", "cache"];
+const MODES = ["collapsed", "expanded", "hidden"];
+const DISMISSED_KEY = "boardDismissed";
+const DISMISSED_LIMIT = 500;
+const RETENTION_MS = 7 * DAY;
 
 const edits = atom({ plugin: "hei5enbug-agent-setup", key: "boardEdits" }, {});
 const agentTimes = atom({ plugin: "hei5enbug-agent-setup", key: "boardAgents" }, {});
@@ -28,9 +34,21 @@ const codexUsage = atom({ plugin: "hei5enbug-agent-setup", key: "boardCodex" }, 
 const ticks = atom({ plugin: "hei5enbug-agent-setup", key: "boardTick" }, 0);
 const mainActive = atom({ plugin: "hei5enbug-agent-setup", key: "boardMainActive" }, false);
 const usageStale = atom({ plugin: "hei5enbug-agent-setup", key: "boardUsageStale" }, true);
+const bandMode = atom({ plugin: "hei5enbug-agent-setup", key: "boardMode" }, "collapsed");
+const fileJobs = atom({ plugin: "hei5enbug-agent-setup", key: "boardFiles" }, []);
+const shellJobs = atom({ plugin: "hei5enbug-agent-setup", key: "boardShell" }, {});
+const dismissed = atom({ plugin: "hei5enbug-agent-setup", key: "boardDismissed" }, { session: null, ids: [] });
 
+const pendingShell = new Map();
 let ticker;
 let codexPending = false;
+let lastSignature = "";
+let ticking = false;
+let storeQueue = Promise.resolve();
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
 
 export function forecast(limit, now) {
   const window = WINDOWS[limit?.kind]?.ms;
@@ -47,19 +65,6 @@ export function forecast(limit, now) {
 export function hitRate(totals) {
   const total = totals.read + totals.creation + totals.input;
   return total > 0 ? Math.round((100 * totals.read) / total) : undefined;
-}
-
-export function roughly(ms) {
-  if (ms < HOUR) return `~${Math.max(1, Math.round(ms / MINUTE))}m`;
-  return ms < 2 * DAY ? `~${Math.round(ms / HOUR)}h` : `~${Math.round(ms / DAY)}d`;
-}
-
-function clockText(ms) {
-  const seconds = Math.max(0, Math.floor(ms / SECOND));
-  const pad = (value) => String(value).padStart(2, "0");
-  if (seconds < 60) return `${seconds}s`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${pad(seconds % 60)}s`;
-  return `${Math.floor(seconds / 3600)}h ${pad(Math.floor(seconds / 60) % 60)}m`;
 }
 
 function tokens(value) {
@@ -95,17 +100,13 @@ async function fileIdentity($, path, cwd) {
   }
 }
 
-function isActive(agent, times) {
-  return ACTIVE.has(agent.status) && typeof times[agent.id]?.endedAt !== "number";
-}
-
 async function ownership($) {
   const [agents, files, times, isMainActive] = await Promise.all([$.agent.list(), read($, edits), read($, agentTimes), read($, mainActive)]);
   return { agents, files, times, isMainActive };
 }
 
 function owners(path, view) {
-  const active = new Set(view.agents.filter((agent) => isActive(agent, view.times)).map((agent) => agent.id));
+  const active = new Set(view.agents.filter((agent) => isActiveAgent(agent, view.times)).map((agent) => agent.id));
   return Object.entries(view.files)
     .filter(([owner, paths]) => paths.includes(path) && (owner === MAIN ? view.isMainActive : active.has(owner)))
     .map(([owner]) => owner);
@@ -137,11 +138,15 @@ async function seedUsage($) {
   return true;
 }
 
-async function markTurn($, agentId, ended) {
+async function markTurn($, agentId, ended, model) {
   const now = await $.clock.now();
   await update($, agentTimes, (times) => ({
     ...times,
-    [agentId]: { startedAt: times[agentId]?.startedAt ?? (ended ? null : now), endedAt: ended ? now : null },
+    [agentId]: {
+      startedAt: times[agentId]?.startedAt ?? (ended ? null : now),
+      endedAt: ended ? now : null,
+      model: (typeof model === "string" && model) || times[agentId]?.model || null,
+    },
   }));
 }
 
@@ -163,43 +168,128 @@ async function refreshCodex($) {
   await update($, codexUsage, () => ({ at: now, percent }));
 }
 
-async function tick($) {
-  try {
-    if (!(await $.ui.panes()).some((pane) => pane.id === PANE)) {
-      ticker?.cancel();
-      ticker = undefined;
-      return;
+async function collectJobs($, now, agents) {
+  const [times, files, shell, held] = await Promise.all([read($, agentTimes), read($, fileJobs), read($, shellJobs), read($, dismissed)]);
+  const pins = agents.length > 0 ? await rolePins($).catch(() => new Map()) : new Map();
+  const hidden = new Set(held.ids);
+  const jobs = [
+    ...agents.map((agent) => agentJob(agent, times, pins)),
+    ...files.map(fileJob),
+    ...Object.entries(shell).map(([id, record]) => shellJob(id, record)),
+  ];
+  return ordered(jobs.filter((job) => isShown(job, now, hidden)));
+}
+
+async function syncDismissed($) {
+  const session = await $.session.id();
+  const held = await read($, dismissed);
+  if (held.session === session) return held;
+  const stored = await $.store.get(DISMISSED_KEY);
+  const item = isRecord(stored) ? stored[session] : undefined;
+  const ids = isRecord(item) && Array.isArray(item.ids) ? item.ids.filter((id) => typeof id === "string") : [];
+  return update($, dismissed, () => ({ session, ids }));
+}
+
+function saveDismissed($, session, ids) {
+  const run = storeQueue.then(async () => {
+    const now = await $.clock.now();
+    const stored = await $.store.get(DISMISSED_KEY);
+    const kept = Object.entries(isRecord(stored) ? stored : {}).filter(([, item]) => isRecord(item) && typeof item.time === "number" && item.time >= now - RETENTION_MS);
+    await $.store.set(DISMISSED_KEY, { ...Object.fromEntries(kept), [session]: { ids, time: now } });
+  });
+  storeQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function clearEnded($) {
+  const [now, agents] = await Promise.all([$.clock.now(), $.agent.list()]);
+  await syncDismissed($);
+  const ended = (await collectJobs($, now, agents)).filter((job) => job.state !== "running").map((job) => job.id);
+  if (ended.length === 0) return 0;
+  const session = await $.session.id();
+  const held = await update($, dismissed, (value) => ({ session, ids: [...new Set([...value.ids, ...ended])].slice(-DISMISSED_LIMIT) }));
+  await saveDismissed($, session, held.ids);
+  return ended.length;
+}
+
+function sameJson(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+async function settleShell($, now, hidden) {
+  const current = await read($, shellJobs);
+  const due = [...pendingShell].some(([id, call]) => now - call.startedAt >= SHELL_SHOW_MS && current[id] === undefined);
+  const stale = Object.entries(current).some(([id, record]) => !isShown(shellJob(id, record), now, hidden));
+  if (!due && !stale) return;
+  await update($, shellJobs, (jobs) => {
+    const kept = Object.fromEntries(Object.entries(jobs).filter(([id, record]) => isShown(shellJob(id, record), now, hidden)));
+    for (const [id, call] of pendingShell) {
+      if (now - call.startedAt >= SHELL_SHOW_MS && kept[id] === undefined) kept[id] = { ...call, endedAt: null, isError: false, isBackground: false };
     }
-    await refreshCodex($);
-    const [agents, times] = await Promise.all([$.agent.list(), read($, agentTimes)]);
-    if (agents.some((agent) => isActive(agent, times))) await update($, ticks, (count) => count + 1);
+    return kept;
+  });
+}
+
+async function tick($) {
+  if (ticking) return;
+  ticking = true;
+  try {
+    const now = await $.clock.now();
+    const held = await syncDismissed($);
+    const files = await readStatusFiles($, now);
+    if (!sameJson(files, await read($, fileJobs))) await update($, fileJobs, () => files);
+    await settleShell($, now, new Set(held.ids));
+    const [mode, agents] = await Promise.all([read($, bandMode), $.agent.list()]);
+    const jobs = await collectJobs($, now, agents);
+    const signature = `${mode}|${countParts(jobs).map((part) => part.text).join(",")}`;
+    const moving = mode === "expanded" && jobs.some((job) => job.state === "running");
+    if (moving || signature !== lastSignature) await update($, ticks, (count) => count + 1);
+    lastSignature = signature;
   } catch {
     return;
+  } finally {
+    ticking = false;
   }
 }
 
-function limitRow(Text, limit, now) {
-  const window = WINDOWS[limit.kind];
-  if (window === undefined || typeof limit.percentUsed !== "number") return [];
-  const text = `${window.name} ${limit.percentUsed}%`;
-  const outlook = forecast(limit, now);
-  if (outlook === undefined) return [Text({ children: [text] })];
-  if (outlook.isOnTrack) return [Text({ dimColor: true, children: [`${text} · on track`] })];
-  const when = outlook.runsOutInMs > 0 ? `runs out in ${roughly(outlook.runsOutInMs)}, before reset` : "limit reached";
-  return [Text({ color: "warning", children: [`${text} · ${when}`] })];
+function shellPurpose(e) {
+  const described = cleanText(e.description, 120);
+  return described || cleanText(String(e.command ?? "").split("\n")[0], 120);
 }
 
-function usageRows(Text, usage, cache, codex, now) {
-  const head = [];
-  if (usage?.contextPercent !== null && usage?.contextPercent !== undefined) head.push(`context ${usage.contextPercent}%`);
-  const rate = hitRate(cache);
-  if (rate !== undefined) head.push(`cache hit ${rate}%`);
-  if (codex.percent !== null) head.push(`Codex weekly ${Math.round(codex.percent)}%`);
-  const limits = (usage?.rateLimits ?? []).flatMap((limit) => limitRow(Text, limit, now));
-  return [...(head.length > 0 ? [Text({ children: [head.join(" · ")] })] : []), ...limits];
+async function trackShell($, e, next) {
+  const startedAt = await $.clock.now().catch(() => undefined);
+  if (startedAt === undefined) return next(e);
+  const id = typeof e.tool_use_id === "string" && e.tool_use_id ? e.tool_use_id : `call-${startedAt}`;
+  const purpose = shellPurpose(e);
+  if (e.run_in_background === true) {
+    const result = await next(e);
+    if (result.deny === undefined && result.isError !== true) {
+      await update($, shellJobs, (jobs) => ({ ...jobs, [id]: { purpose, startedAt, endedAt: null, isError: false, isBackground: true } }));
+    }
+    return result;
+  }
+  pendingShell.set(id, { purpose, startedAt });
+  let result;
+  try {
+    result = await next(e);
+  } finally {
+    pendingShell.delete(id);
+  }
+  const endedAt = await $.clock.now();
+  const ran = result.deny === undefined;
+  await update($, shellJobs, (jobs) => {
+    if (!ran) {
+      const { [id]: _dropped, ...rest } = jobs;
+      return rest;
+    }
+    if (jobs[id] === undefined && endedAt - startedAt < SHELL_SHOW_MS) return jobs;
+    return { ...jobs, [id]: { purpose, startedAt, endedAt, isError: result.isError === true, isBackground: false } };
+  });
+  return result;
 }
 
-function compactParts(usage, cache, codex, running, conflicted, now) {
+function usageParts(usage, cache, codex, now) {
   const parts = [];
   if (typeof usage?.contextPercent === "number") parts.push({ id: "ctx", text: `ctx ${usage.contextPercent}%` });
   const rate = hitRate(cache);
@@ -211,13 +301,15 @@ function compactParts(usage, cache, codex, running, conflicted, now) {
     parts.push(forecast(limit, now)?.isOnTrack === false ? { id: window.short, text, color: "warning" } : { id: window.short, text });
   }
   if (typeof codex.percent === "number") parts.push({ id: "Codex", text: `Codex ${Math.round(codex.percent)}%` });
-  if (running > 0) parts.push({ id: "parallel", text: `parallel ${running}` });
-  if (conflicted > 0) parts.push({ id: "conflict", text: `conflict ${conflicted}`, color: "error" });
   return parts;
 }
 
+function separatorBefore(previous, part) {
+  return previous.group === "jobs" && part.group === "jobs" ? COUNT_GAP : SEPARATOR;
+}
+
 function lineWidth(parts) {
-  return parts.reduce((total, part) => total + part.text.length, 0) + SEPARATOR.length * Math.max(0, parts.length - 1);
+  return parts.reduce((total, part, index) => total + displayWidth(part.text) + (index === 0 ? 0 : separatorBefore(parts[index - 1], part).length), 0);
 }
 
 export function fitParts(parts, columns) {
@@ -231,37 +323,52 @@ export function fitParts(parts, columns) {
   return kept;
 }
 
-function truncating(Text) {
-  return (props) => Text({ wrap: "truncate-end", ...props });
-}
-
-function agentRow(Box, Text, agent, times, now) {
-  const { startedAt = null, endedAt = null } = times[agent.id] ?? {};
-  const end = isActive(agent, times) ? now : endedAt ?? now;
-  const cell = (flexShrink, props) => Box({ flexShrink, children: [Text(props)] });
+function partsLine(Box, Text, parts) {
   return Box({
     flexDirection: "row",
-    columnGap: 1,
-    children: [
-      cell(1, { children: [`${agent.type} · ${agent.description}`] }),
-      cell(0, { color: STATUS_COLORS[agent.status] ?? "text", children: [agent.status] }),
-      ...(startedAt === null ? [] : [cell(0, { dimColor: true, children: [clockText(end - startedAt)] })]),
-    ],
+    children: parts.map((part, index) => Text({
+      wrap: "truncate-end",
+      ...(part.color === undefined ? {} : { color: part.color }),
+      children: [index === 0 ? part.text : `${separatorBefore(parts[index - 1], part)}${part.text}`],
+    })),
   });
+}
+
+function rowStyle(job) {
+  if (job.state === "failed") return { color: STATE_COLORS.failed };
+  return job.state === "running" ? {} : { dimColor: true };
 }
 
 export function registerWorkBoard(on) {
   on("session.start", async ($, e, next) => {
-    await $.command.register({ name: "work-board", description: "Show subagents, the files they edit, edit conflicts, and usage in a pane", immediate: true });
+    if (e.isInteractive !== false) {
+      ticker?.cancel();
+      ticker = $.clock.every(TICK_MS, () => void tick($));
+    }
     await seedUsage($).catch(() => undefined);
+    await $.command.register({
+      name: "work-board",
+      description: "Cycle the work band above the prompt: collapsed, expanded, hidden; clear drops ended jobs",
+      argumentHint: "[clear]",
+      immediate: true,
+    });
     return next(e);
   }).catch(($, e, next) => next(e));
 
-  on("command.run", { command: "work-board" }, async ($) => {
-    await $.ui.open({ id: PANE, title: "Work board", columns: PANE_COLUMNS });
-    ticker ??= $.clock.every(TICK_MS, () => void tick($));
-    await seedUsage($);
-    await refreshCodex($);
+  on("command.run", { command: "work-board" }, async ($, e) => {
+    const asked = String(e.args ?? "").trim().toLowerCase();
+    if (asked === "clear") {
+      const count = await clearEnded($);
+      $.ui.toast(count === 0 ? "Work board: no ended jobs to clear" : `Work board: cleared ${count}`);
+      return {};
+    }
+    if (asked !== "") {
+      $.ui.toast("Work board: use /work-board or /work-board clear");
+      return {};
+    }
+    const mode = await update($, bandMode, (current) => MODES[(MODES.indexOf(current) + 1) % MODES.length]);
+    $.ui.toast(`Work board: ${mode}`);
+    void refreshCodex($).catch(() => undefined);
     return {};
   });
 
@@ -279,6 +386,8 @@ export function registerWorkBoard(on) {
     return result;
   }).catch(($, e, next) => next(e));
 
+  on("tool.call", { tool: "Bash" }, trackShell).catch(($, e, next) => next(e));
+
   on("turn.start", async ($, e, next) => {
     if (e.agentId !== undefined) await markTurn($, e.agentId, false);
     else {
@@ -290,7 +399,7 @@ export function registerWorkBoard(on) {
   });
 
   on("turn.complete", { turnId: /./ }, async ($, e, next) => {
-    if (e.agentId !== undefined) await markTurn($, e.agentId, true);
+    if (e.agentId !== undefined) await markTurn($, e.agentId, true, e.usage?.model);
     else {
       await update($, mainActive, () => false);
       void refreshCodex($).catch(() => undefined);
@@ -312,42 +421,21 @@ export function registerWorkBoard(on) {
 
   on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e);
-    const [view, cache, usage, codex, now] = await Promise.all([ownership($), read($, cacheTotals), read($, usageFigures), read($, codexUsage), $.clock.now()]);
-    const running = view.agents.filter((agent) => isActive(agent, view.times)).length;
-    const parts = fitParts(compactParts(usage, cache, codex, running, conflicts(view).size, now), e.props.bodyColumns);
-    if (parts.length === 0) return next(e);
-    const { Box, Text } = $.ui.resolve(e);
-    const theirs = await next(e);
-    const line = Box({
-      flexDirection: "row",
-      children: parts.map((part, index) =>
-        Text({ wrap: "truncate-end", ...(part.color === undefined ? {} : { color: part.color }), children: [index === 0 ? part.text : `${SEPARATOR}${part.text}`] })),
-    });
-    return Box({ flexDirection: "column", children: theirs ? [line, theirs] : [line] });
-  });
-
-  on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
-    const { Box, Text: plain } = $.ui.resolve(e);
-    const Text = truncating(plain);
-    const [view, cache, usage, codex, , now, cwd] = await Promise.all([
-      ownership($),
-      read($, cacheTotals),
-      read($, usageFigures),
-      read($, codexUsage),
-      read($, ticks),
-      $.clock.now(),
-      $.session.cwd(),
+    const [view, cache, usage, codex, now, mode] = await Promise.all([
+      ownership($), read($, cacheTotals), read($, usageFigures), read($, codexUsage), $.clock.now(), read($, bandMode), read($, ticks),
     ]);
-    const { agents, files, times } = view;
-    const conflicted = conflicts(view);
-    const fileRows = (owner) => (files[owner] ?? []).map((path) => (conflicted.has(path)
-      ? Text({ color: "error", children: [`  ${shortPath(path, cwd)} (conflict)`] })
-      : Text({ children: [`  ${shortPath(path, cwd)}`] })));
-    const rows = usageRows(Text, usage, cache, codex, now);
-    if (rows.length > 0) rows.push(Text({ children: [" "] }));
-    if (files[MAIN] !== undefined) rows.push(Text({ children: [MAIN] }), ...fileRows(MAIN));
-    for (const agent of agents) rows.push(agentRow(Box, Text, agent, times, now), ...fileRows(agent.id));
-    if (agents.length === 0 && files[MAIN] === undefined) rows.push(Text({ dimColor: true, children: ["No subagents in this session."] }));
-    return Box({ flexDirection: "column", children: rows });
+    const jobs = await collectJobs($, now, view.agents);
+    const counts = countParts(jobs);
+    const columns = e.props.bodyColumns;
+    const conflicted = conflicts(view).size;
+    const summary = mode === "hidden"
+      ? counts.filter((part) => part.id === "failed")
+      : fitParts([...counts, ...usageParts(usage, cache, codex, now), ...(conflicted > 0 ? [{ id: "conflict", text: `conflict ${conflicted}`, color: "error" }] : [])], columns);
+    if (summary.length === 0) return next(e);
+    const { Box, Text } = $.ui.resolve(e);
+    const width = typeof columns === "number" && Number.isFinite(columns) ? columns : Infinity;
+    const rows = mode === "expanded" ? jobs.map((job) => Text({ wrap: "truncate-end", ...rowStyle(job), children: [jobRow(job, now, width)] })) : [];
+    const theirs = await next(e);
+    return Box({ flexDirection: "column", children: [partsLine(Box, Text, summary), ...rows, ...(theirs ? [theirs] : [])] });
   });
 }

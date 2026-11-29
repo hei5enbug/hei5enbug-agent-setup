@@ -48,11 +48,23 @@ every-time call and yellow for a write. When it can be read safely within a few 
 also shows what the call would change, such as the files and lines `git reset --hard` would discard, the files `git
 clean` would delete, or the resources `kubectl delete` would remove. The preview appears on the collapsed row of the
 normal transcript too, follows the response language, and is cut at the row's edge instead of wrapping, as the label is.
-The decision stays in the permission prompt. With `work_board` on, a one-line summary above the prompt shows context
-use, the prompt-cache hit rate, the Claude 5-hour and weekly use, and the Codex weekly use, with a limit colored when it
-would run out before it resets, plus the running subagents and edit conflicts when there are any. `/work-board` opens a
-pane, 40 columns wide unless you resized it, with each subagent's status, elapsed time, and edited files, marks a file
-red when two of them edit it, and shows the full usage rows with a pace forecast.
+The decision stays in the permission prompt.
+
+With `work_board` on, a band above the prompt shows the jobs of the session: Claude subagents, role runner runs, e2e
+measurement campaigns, and Bash calls that have run for more than 5 seconds. Collapsed, the default, it is one line: the
+jobs counted by state, such as `● 3 running  ✓ 1 done  ✗ 1 failed`, then context use, the prompt-cache hit rate, the
+Claude 5-hour and weekly use, and the Codex weekly use, with a limit colored when it would run out before it resets, and
+the edit conflict count when there is one. Expanded, it adds one row per job with its kind, model and effort, status,
+elapsed time, purpose, and progress or last output line. `/work-board` cycles the band through collapsed, expanded, and
+hidden for the session, and the hidden band still shows a failure count. A job that ends without an error leaves the
+band 60 seconds later. A failed job stays, with its exit code or error, until `/work-board clear` dismisses it. Each
+row ends at the last whole word that fits the band's width. A role runner run and an e2e campaign write a status file
+under `${XDG_STATE_HOME:-~/.local/state}/hei5enbug-agent-setup/jobs/<session>/`, and its purpose is the first line
+of the assignment or the campaign name. The mod lists that folder every 2 seconds and reads a file again only when its
+modification time or size changed; a running job whose process has ended shows as failed with `process ended`.
+Claude Code does not document a Bash call's live output, its exit code, or a background Bash call's completion event,
+so a Bash row shows no output line or exit code, and a background call shows only as started. The band makes no model
+call.
 
 With `secret_redaction` on, the mod masks well-known secret formats in Bash, Read, Grep, and MCP results before Claude
 reads them, such as cloud and service API keys, private key blocks, JWTs, and passwords in URLs, and leaves variable

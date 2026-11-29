@@ -861,6 +861,21 @@
           "contains": "whose `^Bash$` group Codex matches for shell commands"
         }
       ]
+    },
+    {
+      "id": "claude-mod-bash-output-undocumented",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code mods documentation describes no Bash call's live output, exit code, or background completion event; a tool call result only carries a refusal or isError.",
+      "doc_url": "https://code.claude.com/docs/en/plugins/mods/events.md",
+      "quote": "A refused call comes back as { deny }, and a failed one has isError set",
+      "verified_on": "2026-11-29",
+      "lines": [
+        {
+          "file": "docs/claude-code-mod.md",
+          "contains": "Claude Code does not document a Bash call's live output"
+        }
+      ]
     }
   ]
 }

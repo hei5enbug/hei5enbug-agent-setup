@@ -101,6 +101,15 @@ async function sessionEntries($) {
   return Array.isArray(entries) ? entries.filter(isRecord) : [];
 }
 
+export async function rolePins($) {
+  const pins = new Map();
+  for (const entry of await sessionEntries($)) {
+    if (typeof entry.agentId !== "string") continue;
+    pins.set(entry.agentId, { model: typeof entry.model === "string" ? entry.model : "", effort: typeof entry.effort === "string" ? entry.effort : "" });
+  }
+  return pins;
+}
+
 async function findByAgent($, agentId) {
   return (await sessionEntries($)).find((entry) => entry.agentId === agentId);
 }

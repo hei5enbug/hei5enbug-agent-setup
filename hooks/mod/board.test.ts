@@ -1,17 +1,11 @@
 import { expect, mock, test } from "claude-code/testing";
-import { forecast, hitRate, normalizedPath, roughly } from "./board.js";
+import { forecast, hitRate, normalizedPath } from "./board.js";
 
 const PLUGIN = "hei5enbug-agent-setup";
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const NOW = Date.parse("2026-10-22T00:00:00Z");
 const CWD = "/work";
-const PANE = {
-  plugin: PLUGIN,
-  component: "Pane",
-  requestId: "work-board",
-  props: { title: "Work board", isFocused: false, bodyColumns: 60, placement: "dock", scroll: { offset: 0, bodyRows: 30 }, view: {} },
-} as const;
 const BAND = {
   plugin: PLUGIN,
   component: "AbovePrompt",
@@ -31,9 +25,10 @@ function boardWorld(on, world = {}) {
   const toasts = [];
   const registered = [];
   const runs = [];
-  const opens = [];
-  const state = { agents: world.agents ?? [], panes: [{ id: "work-board", title: "Work board", isShown: true, isFocused: false, isPlaced: true }], lists: 0 };
+  const state = { agents: world.agents ?? [], lists: 0 };
   const clock = mock.clock(on, { now: NOW });
+  mock.env(on, { HOME: "/home/test" });
+  on("fs.list", () => ({ deny: "ENOENT" }));
   on("agent.list", () => {
     state.lists += 1;
     return { value: state.agents };
@@ -47,11 +42,6 @@ function boardWorld(on, world = {}) {
     toasts.push(e.text);
     return { value: undefined };
   });
-  on("ui.open", (_$, e) => {
-    opens.push(e);
-    return { value: { isPlaced: true } };
-  });
-  on("ui.panes", () => ({ value: state.panes }));
   on("session.measure", (_$, e) => ({ changed: e.changed }));
   on("classic.SessionStart", () => ({}));
   on("session.end", (_$, e) => ({ sessionId: e.sessionId ?? "session-test" }));
@@ -69,7 +59,7 @@ function boardWorld(on, world = {}) {
   on("command.run", () => ({ text: "engine command" }));
   on("tool.call", () => ({ result: { type: "update", filePath: "", content: "" }, text: "ok" }));
   on("ui.render", () => ({ type: "Text", props: {}, children: ["engine band"] }));
-  return { toasts, registered, runs, opens, state, clock };
+  return { toasts, registered, runs, state, clock };
 }
 
 function turnEnd(turnId, agentId = undefined, usage = null) {
@@ -100,7 +90,6 @@ test("한도 소진 예측은 사용률을 경과한 창 비율과 비교해 재
 
   // then
   expect(runsOut).toEqual({ isOnTrack: false, runsOutInMs: 21 * HOUR });
-  expect(roughly(runsOut.runsOutInMs)).toBe("~21h");
   expect(onTrack).toEqual({ isOnTrack: true });
   expect(skipped).toEqual([undefined, undefined]);
 });
@@ -116,7 +105,7 @@ test("캐시 적중률은 cache_read를 cache_read, cache_creation, input의 합
   expect(rates).toEqual([90, undefined]);
 });
 
-test("서로 다른 두 하위 에이전트가 같은 파일을 고치면 파일을 빨갛게 표시하고 그 파일마다 토스트를 한 번 띄운다", async ($, on) => {
+test("서로 다른 두 하위 에이전트가 같은 파일을 고치면 그 파일마다 토스트를 한 번 띄우고 띠에 충돌 수를 보인다", async ($, on) => {
   // given
   const { toasts } = boardWorld(on, { agents: [agent("a1"), agent("a2", "running", "hei5enbug-agent-setup:designer")] });
   await $.tool.call({ tool: "Edit", file_path: `${CWD}/src/app.ts`, old_string: "a", new_string: "b", agentId: "a1" });
@@ -125,17 +114,15 @@ test("서로 다른 두 하위 에이전트가 같은 파일을 고치면 파일
   // when
   await $.tool.call({ tool: "Edit", file_path: `${CWD}/src/app.ts`, old_string: "b", new_string: "c", agentId: "a2" });
   await $.tool.call({ tool: "Edit", file_path: `${CWD}/src/app.ts`, old_string: "c", new_string: "d", agentId: "a1" });
-  const pane = await texts($, PANE);
   const band = await texts($, BAND);
 
   // then
   expect(toasts).toEqual(["Edit conflict: src/app.ts (hei5enbug-agent-setup:worker, hei5enbug-agent-setup:designer)"]);
-  expect(pane.filter((item) => item.text.includes("(conflict)")).map((item) => [item.text, item.props.color])).toEqual([
-    ["  src/app.ts (conflict)", "error"],
-    ["  src/app.ts (conflict)", "error"],
+  expect(band.map((item) => [item.text, item.props.color])).toEqual([
+    ["● 2 running", "suggestion"],
+    [" · conflict 1", "error"],
+    ["engine band", undefined],
   ]);
-  expect(pane.some((item) => item.text === "  src/only-a1.ts")).toBe(true);
-  expect(band.map((item) => item.text)).toEqual(["parallel 2", " · conflict 1", "engine band"]);
 });
 
 test("파일 경로는 작업 폴더 기준 절대 경로로 바꾸고 . 과 .. 을 접는다", () => {
@@ -160,11 +147,11 @@ test("상대 경로, . 과 .. 이 섞인 경로, 심볼릭 링크 경로도 같�
   // when
   await $.tool.call({ tool: "Edit", file_path: "/work/./lib/../src/app.ts", old_string: "b", new_string: "c", agentId: "a2" });
   await $.tool.call({ tool: "Write", file_path: "/work/link/app.ts", content: "x", agentId: "a3" });
-  const pane = await texts($, PANE);
+  const band = await texts($, BAND);
 
   // then
   expect(toasts).toEqual(["Edit conflict: src/app.ts (hei5enbug-agent-setup:worker, hei5enbug-agent-setup:worker)"]);
-  expect(pane.filter((item) => item.text === "  src/app.ts (conflict)").length).toBe(3);
+  expect(band.map((item) => item.text)).toEqual(["● 3 running", " · conflict 1", "engine band"]);
 });
 
 test("메인 대화는 턴이 도는 동안에만 활성 소유자라서 턴 중 겹친 편집만 충돌이고 턴이 끝난 뒤 백그라운드 편집은 충돌이 아니다", async ($, on) => {
@@ -183,8 +170,8 @@ test("메인 대화는 턴이 도는 동안에만 활성 소유자라서 턴 중
 
   // then
   expect(toasts).toEqual(["Edit conflict: during.ts (main, hei5enbug-agent-setup:worker)"]);
-  expect(duringTurn.map((item) => item.text)).toEqual(["parallel 1", " · conflict 1", "engine band"]);
-  expect(afterTurn.map((item) => item.text)).toEqual(["parallel 1", "engine band"]);
+  expect(duringTurn.map((item) => item.text)).toEqual(["● 1 running", " · conflict 1", "engine band"]);
+  expect(afterTurn.map((item) => item.text)).toEqual(["● 1 running", "engine band"]);
 });
 
 test("끝난 하위 에이전트가 고친 파일은 충돌로 보지 않는다", async ($, on) => {
@@ -198,27 +185,28 @@ test("끝난 하위 에이전트가 고친 파일은 충돌로 보지 않는다"
 
   // then
   expect(toasts).toEqual([]);
-  expect(band.map((item) => item.text)).toEqual(["parallel 1", "engine band"]);
+  expect(band.map((item) => item.text)).toEqual(["● 1 running", "engine band"]);
 });
 
-test("하위 에이전트의 턴 시작과 끝은 메인 대화가 고친 파일과 캐시 적중률을 바꾸지 않고 메인 턴 시작만 메인 목록을 비운다", async ($, on) => {
+test("하위 에이전트의 턴은 캐시 적중률을 바꾸지 않고 메인 턴 시작이 메인 대화의 편집 목록을 비워 이전 편집과 충돌하지 않는다", async ($, on) => {
   // given
-  boardWorld(on, { agents: [agent("a1")] });
+  const { toasts } = boardWorld(on, { agents: [agent("a1"), agent("a2")] });
   await $.session.measure({ context: { window: 200000, tokens: 24000, percent: 12 }, rateLimits: [], changed: ["context"] });
   await $.turn.complete(turnEnd("main-1", undefined, usageOf(80, 10, 10)));
   await $.tool.call({ tool: "Edit", file_path: `${CWD}/README.md`, old_string: "a", new_string: "b" });
-
-  // when
   await $.turn.start({ turnId: "sub-1", text: "", agentId: "a1" });
   await $.turn.complete(turnEnd("sub-1", "a1", usageOf(0, 500, 500)));
-  const afterSubagent = await texts($, PANE);
+  const afterSubagent = await texts($, BAND);
   await $.turn.start({ turnId: "main-2", text: "next" });
-  const afterMain = await texts($, PANE);
+
+  // when
+  await $.tool.call({ tool: "Edit", file_path: `${CWD}/README.md`, old_string: "b", new_string: "c", agentId: "a2" });
+  const afterMain = await texts($, BAND);
 
   // then
-  expect(afterSubagent.some((item) => item.text === "  README.md")).toBe(true);
-  expect(afterSubagent[0].text).toBe("context 12% · cache hit 80%");
-  expect(afterMain.some((item) => item.text === "  README.md")).toBe(false);
+  expect(afterSubagent.map((item) => item.text)).toEqual(["● 1 running", "  ✓ 1 done", " · ctx 12%", " · cache 80%", "engine band"]);
+  expect(toasts).toEqual([]);
+  expect(afterMain.some((item) => item.text.includes("conflict"))).toBe(false);
 });
 
 test("하위 에이전트가 없고 충돌도 없으면 띠에는 다른 Mod의 출력만 남긴다", async ($, on) => {
@@ -232,106 +220,21 @@ test("하위 에이전트가 없고 충돌도 없으면 띠에는 다른 Mod의 
   expect(band.map((item) => item.text)).toEqual(["engine band"]);
 });
 
-test("/work-board는 창을 열고 에이전트 상태와 경과 시간, Claude 한도 예측, Codex 주간 사용률, 캐시 적중률을 보여준다", async ($, on) => {
+test("띠를 마운트해 둔 채 두 하위 에이전트가 같은 파일을 고치면 다시 마운트하지 않아도 충돌 수를 그린다", async ($, on) => {
   // given
-  const usage = {
-    startedAt: NOW,
-    context: { window: 200000, tokens: 24000, percent: 12 },
-    rateLimits: [
-      { kind: "five_hour", percentUsed: 10, resetsAt: iso(NOW + 4 * HOUR) },
-      { kind: "seven_day", percentUsed: 80, resetsAt: iso(NOW + 3.5 * DAY) },
-    ],
-  };
-  const { registered, runs, clock } = boardWorld(on, { agents: [agent("a1"), agent("a2", "failed")], usage, codex: '{"weekly_used_percent": 42.4}' });
-  await $.session.start({ cwd: CWD, surface: "terminal", isInteractive: true });
-  await $.turn.complete(turnEnd("main-1", undefined, usageOf(300, 50, 50)));
-  await $.turn.start({ turnId: "sub-1", text: "", agentId: "a1" });
-  await clock.advance(65 * 1000);
-
-  // when
-  const answer = await $.command.run({ command: "work-board", args: "" });
-  const pane = await texts($, PANE);
-
-  // then
-  expect(registered).toEqual(["work-board"]);
-  expect(answer.text).toBeUndefined();
-  expect(runs.length).toBe(1);
-  expect([runs[0][0], runs[0][1].endsWith("/scripts/hook_python.sh"), runs[0][2]]).toEqual(["sh", true, "codex_usage.py"]);
-  expect(pane.map((item) => [item.text, item.props.color ?? (item.props.dimColor ? "dim" : undefined)]).slice(0, 3)).toEqual([
-    ["context 12% · cache hit 75% · Codex weekly 42%", undefined],
-    ["Claude 5h 10% · on track", "dim"],
-    ["Claude weekly 80% · runs out in ~21h, before reset", "warning"],
-  ]);
-  expect(pane.map((item) => item.text)).toContain("1m 05s");
-  expect(pane.filter((item) => ["running", "failed"].includes(item.text)).map((item) => [item.text, item.props.color])).toEqual([
-    ["running", "suggestion"],
-    ["failed", "error"],
-  ]);
-});
-
-test("창의 모든 줄은 단어 중간에서 꺾지 않고 끝을 자르며 에이전트 행은 설명만 줄이고 상태와 경과 시간은 줄이지 않는다", async ($, on) => {
-  // given
-  const usage = { startedAt: NOW, context: { window: 200000, tokens: 24000, percent: 12 }, rateLimits: [{ kind: "seven_day", percentUsed: 80, resetsAt: iso(NOW + 3.5 * DAY) }] };
-  const { state } = boardWorld(on, { usage, agents: [{ ...agent("a1"), description: "a long task description that cannot fit in a narrow pane" }, agent("a2")] });
-  await $.session.start({ cwd: CWD, surface: "terminal", isInteractive: true });
-  await $.turn.start({ turnId: "sub-1", text: "", agentId: "a1" });
-  await $.tool.call({ tool: "Edit", file_path: `${CWD}/src/app.ts`, old_string: "a", new_string: "b", agentId: "a1" });
-  await $.tool.call({ tool: "Edit", file_path: `${CWD}/src/app.ts`, old_string: "b", new_string: "c", agentId: "a2" });
-  await $.tool.call({ tool: "Write", file_path: `${CWD}/src/only-a1.ts`, content: "x", agentId: "a1" });
-  const narrow = { ...PANE, props: { ...PANE.props, bodyColumns: 40 } };
-  const shrinkOf = (boxes, text) => boxes.find((box) => box.children.length === 1 && box.children[0]?.type === "Text" && box.children[0].children.join("") === text)?.props.flexShrink;
-
-  // when
-  const ui = await $.ui.mount({ ...narrow, surface: "terminal" });
-  const [pane, boxes] = [await ui.findAll({ type: "Text" }), await ui.findAll({ type: "Box" })];
-  await ui.unmount();
-  state.agents = [];
-  const empty = await texts($, narrow);
-
-  // then
-  expect(pane.map((item) => item.text)).toEqual(expect.arrayContaining(["Claude weekly 80% · runs out in ~21h, before reset", "  src/app.ts (conflict)", "  src/only-a1.ts", "0s"]));
-  expect([...pane, ...empty].filter((item) => item.props.wrap !== "truncate-end").map((item) => item.text)).toEqual([]);
-  expect(empty.map((item) => item.text)).toEqual(["context 12%", "Claude weekly 80% · runs out in ~21h, before reset", " ", "No subagents in this session."]);
-  expect(shrinkOf(boxes, "hei5enbug-agent-setup:worker · a long task description that cannot fit in a narrow pane")).toBe(1);
-  expect([shrinkOf(boxes, "running"), shrinkOf(boxes, "0s")]).toEqual([0, 0]);
-});
-
-test("열린 창은 다시 마운트하지 않아도 상태가 바뀌면 새 편집 파일을 그린다", async ($, on) => {
-  // given
-  boardWorld(on, { agents: [agent("a1")] });
-  const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
-  const before = await ui.find({ type: "Text", text: "src/new.ts" });
-
-  // when
+  boardWorld(on, { agents: [agent("a1"), agent("a2")] });
   await $.tool.call({ tool: "Write", file_path: `${CWD}/src/new.ts`, content: "x", agentId: "a1" });
-  const after = await ui.find({ type: "Text", text: "src/new.ts" });
+  const ui = await $.ui.mount({ ...BAND, surface: "terminal" });
+  const before = await ui.find({ type: "Text", text: / · conflict \d+$/ });
+
+  // when
+  await $.tool.call({ tool: "Edit", file_path: `${CWD}/src/new.ts`, old_string: "x", new_string: "y", agentId: "a2" });
+  const after = await ui.find({ type: "Text", text: / · conflict \d+$/ });
   await ui.unmount();
 
   // then
   expect(before).toBeUndefined();
-  expect(after?.text).toBe("  src/new.ts");
-});
-
-test("5초 갱신은 창이 열려 있고 활성 하위 에이전트가 있을 때만 경과 시간을 다시 그리고 창이 닫히면 멈춘다", async ($, on) => {
-  // given
-  const { state, clock } = boardWorld(on, { agents: [agent("a1")], codex: '{"weekly_used_percent": 10}' });
-  await $.turn.start({ turnId: "sub-1", text: "", agentId: "a1" });
-  await $.command.run({ command: "work-board", args: "" });
-  const ui = await $.ui.mount({ ...PANE, surface: "terminal" });
-  const first = await ui.find({ type: "Text", text: /^\d+s$/ });
-
-  // when
-  await clock.advance(5000);
-  const second = await ui.find({ type: "Text", text: /^\d+s$/ });
-  state.panes = [];
-  await clock.advance(5000);
-  const listsAfterClose = state.lists;
-  await clock.advance(20000);
-  await ui.unmount();
-
-  // then
-  expect([first?.text, second?.text]).toEqual(["0s", "5s"]);
-  expect(state.lists).toBe(listsAfterClose);
+  expect(after?.text).toBe(" · conflict 1");
 });
 
 test("/clear와 /resume 뒤에는 캐시 적중률과 사용량을 비우고 다음 메인 턴 시작에 한도와 예측을 다시 채운다", async ($, on) => {
@@ -342,28 +245,27 @@ test("/clear와 /resume 뒤에는 캐시 적중률과 사용량을 비우고 다
   boardWorld(on, world);
   await $.session.start({ cwd: CWD, surface: "terminal", isInteractive: true });
   await $.turn.complete(turnEnd("main-1", undefined, usageOf(80, 10, 10)));
-  const seeded = await texts($, PANE);
+  const seeded = await texts($, BAND);
 
   // when
   world.usage = after;
   await $.session.end({ reason: "clear" });
-  const cleared = await texts($, PANE);
+  const cleared = await texts($, BAND);
   await $.turn.start({ turnId: "sub-1", text: "", agentId: "a1" });
-  const afterSubagent = await texts($, PANE);
+  const afterSubagent = await texts($, BAND);
   await $.turn.start({ turnId: "main-2", text: "next" });
-  const reseeded = await texts($, PANE);
+  const reseeded = await texts($, BAND);
   world.usage = before;
   await $.session.end({ reason: "resume" });
   await $.turn.start({ turnId: "main-3", text: "next" });
-  const resumed = await texts($, PANE);
+  const resumed = await texts($, BAND);
 
   // then
-  expect(seeded[0].text).toBe("context 12% · cache hit 80%");
-  expect(cleared[0].text).toBe("No subagents in this session.");
-  expect(afterSubagent[0].text).toBe("No subagents in this session.");
-  expect(reseeded[0].text).toBe("context 1%");
-  expect(reseeded[1].text).toBe("Claude 5h 10% · on track");
-  expect(resumed[0].text).toBe("context 12%");
+  expect(seeded.map((item) => [item.text, item.props.color])).toEqual([["ctx 12%", undefined], [" · cache 80%", undefined], [" · 5h 40%", "warning"], ["engine band", undefined]]);
+  expect(cleared.map((item) => item.text)).toEqual(["engine band"]);
+  expect(afterSubagent.map((item) => item.text)).toEqual(["engine band"]);
+  expect(reseeded.map((item) => [item.text, item.props.color])).toEqual([["ctx 1%", undefined], [" · 5h 10%", undefined], ["engine band", undefined]]);
+  expect(resumed.map((item) => item.text)).toEqual(["ctx 12%", " · 5h 40%", "engine band"]);
 });
 
 test("session.end가 다른 사유로 오면 사용량을 비우지 않고 session.start가 처음 사용량을 채운다", async ($, on) => {
@@ -374,10 +276,10 @@ test("session.end가 다른 사유로 오면 사용량을 비우지 않고 sessi
 
   // when
   await $.session.end({ reason: "logout" });
-  const pane = await texts($, PANE);
+  const band = await texts($, BAND);
 
   // then
-  expect(pane[0].text).toBe("context 12%");
+  expect(band.map((item) => item.text)).toEqual(["ctx 12%", "engine band"]);
 });
 
 test("사용량을 읽지 못해도 시작과 메인 턴 시작은 실패하지 않고 읽을 수 있게 되면 다음 메인 턴 시작에 채운다", async ($, on) => {
@@ -386,16 +288,16 @@ test("사용량을 읽지 못해도 시작과 메인 턴 시작은 실패하지 
   boardWorld(on, world);
   await $.session.start({ cwd: CWD, surface: "terminal", isInteractive: true });
   await $.turn.start({ turnId: "main-1", text: "go" });
-  const missing = await texts($, PANE);
+  const missing = await texts($, BAND);
 
   // when
   world.usage = { startedAt: NOW, context: { window: 200000, tokens: 24000, percent: 12 }, rateLimits: [] };
   await $.turn.start({ turnId: "main-2", text: "go" });
-  const found = await texts($, PANE);
+  const found = await texts($, BAND);
 
   // then
-  expect(missing[0].text).toBe("No subagents in this session.");
-  expect(found[0].text).toBe("context 12%");
+  expect(missing.map((item) => item.text)).toEqual(["engine band"]);
+  expect(found.map((item) => item.text)).toEqual(["ctx 12%", "engine band"]);
 });
 
 test("classic.SessionStart 훅은 등록하지 않아 /clear 뒤에도 엔진 이벤트만 지나간다", async ($, on) => {
@@ -405,22 +307,11 @@ test("classic.SessionStart 훅은 등록하지 않아 /clear 뒤에도 엔진 �
 
   // when
   const answer = await $.classic.SessionStart({ source: "clear" });
-  const pane = await texts($, PANE);
+  const band = await texts($, BAND);
 
   // then
   expect(answer).toEqual({});
-  expect(pane[0].text).toBe("No subagents in this session.");
-});
-
-test("/work-board는 창 너비를 40칸으로 요청하고 다른 크기 옵션은 넘기지 않는다", async ($, on) => {
-  // given
-  const { opens } = boardWorld(on);
-
-  // when
-  await $.command.run({ command: "work-board", args: "" });
-
-  // then
-  expect(opens).toEqual([{ id: "work-board", title: "Work board", columns: 40 }]);
+  expect(band.map((item) => item.text)).toEqual(["engine band"]);
 });
 
 test("띠는 평소에도 컨텍스트, 캐시, Claude 5시간과 주간, Codex 사용률을 한 줄로 보이고 예측이 막히는 한도만 경고 색으로 칠한다", async ($, on) => {
@@ -454,7 +345,7 @@ test("띠는 평소에도 컨텍스트, 캐시, Claude 5시간과 주간, Codex 
   expect(band.slice(0, 5).map((item) => item.text).join("").length).toBeLessThan(60);
 });
 
-test("띠는 알려진 값만 줄이고 parallel과 conflict는 0이 아닐 때만 덧붙이며 서베이 중에는 건드리지 않는다", async ($, on) => {
+test("띠는 알려진 값만 보이고 작업 수와 conflict는 0이 아닐 때만 덧붙이며 서베이 중에는 건드리지 않는다", async ($, on) => {
   // given
   const usage = { startedAt: NOW, context: { window: 200000, tokens: 1, percent: 5 }, rateLimits: [] };
   boardWorld(on, { usage, agents: [agent("a1"), agent("a2")] });
@@ -468,15 +359,15 @@ test("띠는 알려진 값만 줄이고 parallel과 conflict는 0이 아닐 때�
 
   // then
   expect(band.map((item) => [item.text, item.props.color])).toEqual([
-    ["ctx 5%", undefined],
-    [" · parallel 2", undefined],
+    ["● 2 running", "suggestion"],
+    [" · ctx 5%", undefined],
     [" · conflict 1", "error"],
     ["engine band", undefined],
   ]);
   expect(survey.map((item) => item.text)).toEqual(["engine band"]);
 });
 
-test("띠는 bodyColumns에 맞춰 우선순위가 낮은 항목부터 덜어내고 conflict와 parallel을 남기며 넓으면 모두 보인다", async ($, on) => {
+test("띠는 bodyColumns에 맞춰 우선순위가 낮은 항목부터 덜어내 실행 수와 conflict를 먼저, Codex 사용률을 그다음으로 남기며 넓으면 모두 보인다", async ($, on) => {
   // given
   const usage = {
     startedAt: NOW,
@@ -504,11 +395,11 @@ test("띠는 bodyColumns에 맞춰 우선순위가 낮은 항목부터 덜어내
 
   // then
   const width = (items) => items.map((item) => item.text).join("").length;
-  expect(narrow.map((item) => item.text)).toEqual(["parallel 2", " · conflict 1"]);
+  expect(narrow.map((item) => item.text)).toEqual(["● 2 running", " · conflict 1"]);
   expect(width(narrow)).toBeLessThanOrEqual(30);
-  expect(medium.map((item) => item.text)).toEqual(["ctx 34%", " · parallel 2", " · conflict 1"]);
+  expect(medium.map((item) => item.text)).toEqual(["● 2 running", " · Codex 51%", " · conflict 1"]);
   expect(width(medium)).toBeLessThanOrEqual(40);
-  expect(wide.map((item) => item.text)).toEqual(["ctx 34%", " · cache 92%", " · 5h 10%", " · wk 80%", " · Codex 51%", " · parallel 2", " · conflict 1"]);
+  expect(wide.map((item) => item.text)).toEqual(["● 2 running", " · ctx 34%", " · cache 92%", " · 5h 10%", " · wk 80%", " · Codex 51%", " · conflict 1"]);
   expect(narrow.every((item) => item.props.wrap === "truncate-end")).toBe(true);
 });
 

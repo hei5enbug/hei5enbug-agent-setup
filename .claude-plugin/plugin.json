@@ -49,7 +49,7 @@
     "work_board": {
       "type": "boolean",
       "title": "Work board",
-      "description": "Add the /work-board pane that lists subagents with their status, elapsed time, and edited files, marks files two active owners edit, and shows context, Claude and Codex usage, limit pace, and the prompt-cache hit rate; while subagents run or files conflict, show a one-line summary above the prompt.",
+      "description": "Show a band above the prompt with the session's subagents, role runner runs, e2e campaigns, and Bash calls over 5 seconds, counted by state, plus context, Claude and Codex usage, limit pace, the prompt-cache hit rate, and edit conflicts; /work-board cycles collapsed, expanded, and hidden, and /work-board clear drops ended jobs.",
       "default": true
     },
     "secret_redaction": {
