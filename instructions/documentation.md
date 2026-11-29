@@ -11,6 +11,47 @@ design, data design, API design, or design outline, or directly invokes that ski
 modes load the design-document workflow and the shared independent model validation rules. Do not load or
 invoke the skill for ordinary documentation.
 
+When you write or restructure a document, decide its reader first:
+
+- A person: the document is published to a wiki, a site, or another place people read, or the repository marks it as
+  written for people.
+- A coding agent: the document is a repository document that the repository's agent instructions point to as
+  working guidance.
+- A document that meets neither definition, meets both, or is covered by a repository rule that says otherwise: ask
+  once which reader it is before writing. For a document that meets both, offer to split it into a people-facing
+  version and an agent-facing version.
+
+For a document read by a person, express as a figure, table, or list everything that one of them shows more clearly
+than prose:
+
+- An ordered procedure as a numbered list or a flow figure.
+- A branch as a decision figure or a condition table.
+- A before-and-after state or a state change as a figure.
+- Relationships between systems or tables as a diagram.
+- Three or more items of one kind as a list or a table.
+
+Put one sentence before each visual that says what it shows. Write prose only for the results, observed behavior, and
+reasons the visual does not show, and no sentence that repeats what the visual shows.
+
+For a document read by a coding agent, organize it as a rule reference:
+
+- Open with what the document decides and what it leaves to which other document.
+- Write one rule per list item, with its conditions and exceptions in the same item. Write combinations of
+  conditions as a condition table.
+- Keep a reason only when not knowing it could lead an agent to change the rule wrongly, as one line under the rule.
+- Move measured evidence that applying the rule does not need, such as counts and samples, to an evidence table at
+  the end of the section. Keep rule constants, such as thresholds, in the rule.
+- Move dated decisions and superseded states to a final change-history section, and rejected options with their
+  reasons to the repository's rejected-options record when it has one. Keep a date next to a rule only when it
+  limits the rule's validity.
+- Delete prose that only orients a human reader, and do not restate in prose what a table or flow in the same
+  section shows.
+
+When one topic exists both as a document for people and as a document for a coding agent, keep their decisions,
+conditions, goals, and direction the same, though their wording and form differ. Before finishing a change to
+either, list the decisions and rules the change touches and confirm that each is in the other with the same meaning.
+When the other must change, change it in the same work, or report that it is missing the change.
+
 Apply these content rules to every documentation file, including technical design documents and Markdown or
 HTML that will later be published elsewhere:
 
@@ -47,10 +88,11 @@ For ordinary documentation, apply these writing mechanics directly:
 - Give each page one reader goal and each section one responsibility. Use at most three heading levels and
   keep Markdown prose lines within 120 characters, except for tables, URLs, code, and exact literals. Markdown
   that the line-break section of the shared text rules covers follows that section instead.
-- Use a table for three or more comparable items with stable fields. Use a diagram only when a complex
-  branch, state change, interaction, boundary, dependency, or data relationship becomes clearer visually.
-- Keep one detailed source for each topic. Use stable path-and-heading references and verify every link and
-  cited heading.
+- Use a table for three or more comparable items with stable fields. In a document for a coding agent, use a
+  diagram only when a complex branch, state change, interaction, boundary, dependency, or data relationship
+  becomes clearer visually.
+- Keep one detailed source for each topic, as one owner document. Elsewhere, refer to it by stable path and
+  heading instead of repeating the rule, and verify every link and cited heading.
 - Verify factual values, units, ranges, and guarantees against the source. An identifier or familiar
   convention is not evidence of a unit. Keep unspecified details unspecified, and label proposed choices
   separately from observed facts.
