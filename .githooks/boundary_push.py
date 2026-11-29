@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -105,12 +106,27 @@ def already_pushed(where: Path | str, context: PushContext, target: Target) -> l
     return ["--not", f"--remotes={name}"] if any(context.is_protected(url) for url in urls) else []
 
 
+def _runtime_call(name: str, *args: int) -> None:
+    """Tell the hook time limit which phase is running, when this process runs under it."""
+    call = getattr(sys.modules.get("hook_runtime"), name, None)
+    if call is not None:
+        call(*args)
+
+
 def push_findings(target: Target, top: Path, where: Path | str, words, context: PushContext) -> list[str]:
     findings: list[str] = []
     other_branches = sends_other_branches(where, context.destination, target.git_config)
     revisions = pushed_revisions(target, top, context.expand, other_branches)
     if revisions:
-        findings.extend(boundary_git.range_findings(top, revisions + already_pushed(where, context, target), words))
+        scanned = revisions + already_pushed(where, context, target)
+        scope = boundary_git.range_scope(top, scanned)
+        _runtime_call("push_scan_started", len(scope.shas), scope.size)
+        try:
+            findings.extend(boundary_git.range_findings(top, scanned, words, scope))
+        except Exception:
+            _runtime_call("push_scan_ended")
+            raise
+        _runtime_call("push_scan_ended")
     tags = boundary_git.local_tags(top)
     if target.has_option("--tags", "--follow-tags"):
         names = list(tags)

@@ -7,6 +7,7 @@ import re
 import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 from public_boundary import _decode_text, read_blobs, scan_identity, scan_text
@@ -186,12 +187,31 @@ def _introduced_blobs(top: Path, shas: list[str]) -> dict[str, str]:
     return entries
 
 
-def range_findings(top: Path, rev_args: list[str], words: Words) -> list[str]:
+@dataclass(frozen=True)
+class RangeScope:
+    """The commits a revision range holds, the blob versions they introduce, and those blobs' size in bytes."""
+
+    shas: list[str]
+    entries: dict[str, str]
+    size: int
+
+
+def range_scope(top: Path, rev_args: list[str]) -> RangeScope:
     shas = git(top, "rev-list", *rev_args).decode().split()
     if not shas:
+        return RangeScope([], {}, 0)
+    entries = _introduced_blobs(top, shas)
+    blobs = list(dict.fromkeys(entries.values()))
+    sizes = git(top, "cat-file", "--batch-check=%(objectsize)", stdin=("\n".join(blobs) + "\n").encode()) if blobs else b""
+    return RangeScope(shas, entries, sum(int(item) for item in sizes.split()))
+
+
+def range_findings(top: Path, rev_args: list[str], words: Words, scope: RangeScope | None = None) -> list[str]:
+    scope = scope or range_scope(top, rev_args)
+    if not scope.shas:
         return []
-    blobs = read_blobs(top, _introduced_blobs(top, shas))
-    return _commit_findings(top, shas, words) + _scan_blobs(blobs, words)
+    blobs = read_blobs(top, scope.entries)
+    return _commit_findings(top, scope.shas, words) + _scan_blobs(blobs, words)
 
 
 def local_tags(top: Path) -> dict[str, str]:

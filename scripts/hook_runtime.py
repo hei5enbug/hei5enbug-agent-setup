@@ -2,8 +2,9 @@
 
 Each hook gets half of the timeout its registration declares, counted from when its launcher started. A hook that
 runs out of time stops and answers on its own: a hook whose output can deny a call denies it with a message that
-says the machine is busy; every other hook ends with status 0 and no output so the agent's work continues. The
-declared timeouts live here once, and a test compares them with every hooks file.
+says the machine is busy, or that a push is too large to scan in time when the deadline passed while it scanned a
+push's commits; every other hook ends with status 0 and no output so the agent's work continues. The declared
+timeouts live here once, and a test compares them with every hooks file.
 """
 
 from __future__ import annotations
@@ -99,6 +100,7 @@ SKIPPED = {
 }
 
 _deadline: float | None = None
+_push_scan: tuple[int, int] | None = None
 
 
 class HookTimeout(BaseException):
@@ -122,12 +124,44 @@ def seconds_text(value: float) -> str:
     return f"{value:g}"
 
 
+def outcome_and_subject(event: object) -> tuple[str, str]:
+    if event == "PermissionRequest":
+        return "the request was denied", "permission request"
+    return "the call did not run", "tool call"
+
+
+def push_scan_started(commits: int, size: int) -> None:
+    """Mark that the push scan runs on `commits` commits that bring `size` bytes of changes."""
+    global _push_scan
+    _push_scan = (commits, size)
+
+
+def push_scan_ended() -> None:
+    global _push_scan
+    _push_scan = None
+
+
+def size_text(size: int) -> str:
+    if size >= 1_000_000:
+        return f"{size / 1_000_000:.1f} MB"
+    return f"{max(size, 1000) / 1000:.0f} KB"
+
+
+def too_large_message(script: str, event: object, budget: float, commits: int, size: int) -> str:
+    limit = seconds_text(budget)
+    outcome, subject = outcome_and_subject(event)
+    plural = "commit" if commits == 1 else "commits"
+    return (
+        f"{PLUGIN} {title_of(script)} could not finish checking this {subject} within {limit} seconds because the "
+        f"push sends {commits} {plural} with about {size_text(size)} of changes, which is too large to check in that "
+        f"time, so {outcome}. Push the history in smaller first-parent batches, for example the older commits of the "
+        f"branch first and then the rest."
+    )
+
+
 def busy_message(script: str, event: object, budget: float) -> str:
     limit = seconds_text(budget)
-    if event == "PermissionRequest":
-        outcome, subject = "the request was denied", "permission request"
-    else:
-        outcome, subject = "the call did not run", "tool call"
+    outcome, subject = outcome_and_subject(event)
     return (
         f"{PLUGIN} {title_of(script)} could not finish checking this {subject} within {limit} seconds because the "
         f"machine is busy, so {outcome}. Retry after the load drops, or check which sessions are using the machine."
@@ -152,7 +186,10 @@ def timeout_result(script: str, event: object, budget: float) -> tuple[str, str,
     """The stdout text, stderr text, and exit status of a hook that ran out of time."""
     if event not in DENY_EVENTS or script not in DENY_STYLES:
         return "", "", 0
-    message = busy_message(script, event, budget)
+    if _push_scan is None:
+        message = busy_message(script, event, budget)
+    else:
+        message = too_large_message(script, event, budget, *_push_scan)
     if DENY_STYLES[script] == "exit":
         return "", message + "\n", 2
     if event == "PermissionRequest":
@@ -284,7 +321,7 @@ def run(script: str, main) -> int:
     The input is read first so the event names the limit, then handed to `main` as its standard input. The output of
     `main` is held until it returns so a timeout never leaves half an answer.
     """
-    global _deadline
+    global _deadline, _push_scan
     raw = sys.stdin.buffer.read()
     event = _event_name(raw)
     verify_cache()
@@ -323,6 +360,7 @@ def run(script: str, main) -> int:
         return _emit(script, event, budget, real_out, real_err)
     finally:
         sys.stdout, sys.stderr = real_out, real_err
+        _push_scan = None
     _flush(out, real_out)
     _flush(err, real_err)
     return code if isinstance(code, int) else 0
@@ -365,7 +403,7 @@ def run_budgeted(script: str, main, raw: bytes, event: object, budget: float, st
     The result is what the script would have answered as a process of its own: its output and exit status, the
     one-line error report with status 1 when it raised, and its timeout answer when it ran out of its budget.
     """
-    global _deadline
+    global _deadline, _push_scan
     deadline = start + budget
     left = deadline - time.time()
     if left <= 0:
@@ -397,6 +435,7 @@ def run_budgeted(script: str, main, raw: bytes, event: object, budget: float, st
     finally:
         sys.stdin, sys.stdout, sys.stderr = real
         _deadline = None
+        _push_scan = None
     out.flush()
     err.flush()
     return CheckResult(

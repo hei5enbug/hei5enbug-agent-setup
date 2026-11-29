@@ -375,6 +375,11 @@ and answers on its own:
   names the plugin and the hook, says it could not finish because the machine is busy, and tells the agent to retry
   after the load drops or to check which sessions are using the machine; the public boundary hooks block with exit
   status 2 and the same text on stderr.
+- The one exception is a public boundary hook that runs out of time while it scans the commits a push sends. Its
+  message says the push is too large to check within the budget instead of blaming the machine, gives the number of
+  commits and the size of the changes in the range it was scanning, and tells the agent to push the history in smaller
+  first-parent batches. The range excludes the history of a protected remote that is already published. Every other
+  timeout, including one in the git steps that run before the scan, keeps the machine-busy message.
 - Every other hook, including a `Stop` hook that would otherwise continue the turn, exits with status 0 and no output,
   so the agent's work continues.
 

@@ -131,6 +131,67 @@ def test_공개_경계_훅의_시간_초과는_종료_코드_2와_표준_오류�
     assert PLUGIN in error and "public boundary hook" in error and "machine is busy" in error
 
 
+def run_marked(phase, budget=0.3):
+    """The answer of the budgeted runner to a hook body that runs `phase` and then stalls past its budget."""
+    def main():
+        phase()
+        time.sleep(30)
+        return 0
+
+    return hook_runtime.run_budgeted("public_boundary_hook.py", main, b"{}", "PreToolUse", budget, time.time())
+
+
+def test_푸시_검사_단계에서_시간이_다_되면_너무_크다는_이유에_커밋_수와_변경_크기를_담고_바쁨은_말하지_않는다():
+    # given
+    phase = lambda: hook_runtime.push_scan_started(62, 4_300_000)
+    # when
+    result = run_marked(phase)
+    # then
+    assert result.code == 2 and result.stdout == ""
+    assert PLUGIN in result.stderr and "public boundary hook" in result.stderr
+    assert "62 commits" in result.stderr and "4.3 MB" in result.stderr and "within 0.3 seconds" in result.stderr
+    assert "smaller first-parent batches" in result.stderr
+    assert "busy" not in result.stderr
+
+
+def test_푸시_검사_단계가_끝난_뒤나_다른_단계에서_시간이_다_되면_바쁨_이유를_낸다():
+    # given
+    def finished():
+        hook_runtime.push_scan_started(62, 4_300_000)
+        hook_runtime.push_scan_ended()
+
+    # when
+    results = [run_marked(finished), run_marked(lambda: None)]
+    # then
+    for result in results:
+        assert result.code == 2 and "machine is busy" in result.stderr
+        assert "too large" not in result.stderr
+
+
+def test_푸시_검사_표시는_다음_실행으로_넘어가지_않는다():
+    # given
+    run_marked(lambda: hook_runtime.push_scan_started(3, 5000))
+    # when
+    text, error, code = hook_runtime.timeout_result("public_boundary_hook.py", "PreToolUse", 15)
+    # then
+    assert code == 2 and "machine is busy" in error and text == ""
+
+
+def test_훅_실행기도_푸시_검사_단계의_시간_초과를_너무_크다는_이유로_막는다():
+    # given
+    event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "git push origin demo-a"}}
+    code = (
+        f"import sys, time\nsys.path.insert(0, {str(SCRIPTS)!r})\nimport hook_runtime\n"
+        "def main():\n    hook_runtime.push_scan_started(1, 2000)\n    time.sleep(30)\n    return 0\n"
+        "sys.exit(hook_runtime.run('public_boundary_hook.py', main))\n"
+    )
+    # when
+    result, elapsed = run_driver(code, event, {hook_runtime.STARTED_AT: repr(time.time() - 14.5)})
+    # then
+    assert result.returncode == 2 and elapsed < 3
+    assert "1 commit with" in result.stderr and "2 KB" in result.stderr and "busy" not in result.stderr
+
+
 def test_Linux_proc_값으로_프로세스_시작_시각을_부팅_시각과_틱에서_계산한다():
     # given
     stat_text = "1234 (py (x) thon) S " + " ".join(["0"] * 18 + ["500"]) + " 0 0\n"

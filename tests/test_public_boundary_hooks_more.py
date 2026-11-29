@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
+import json
+import sys
+import time
+
 from test_public_boundary_hooks import (
     OWN_ORIGIN,
+    REPO_ROOT,
     SECRET,
     ZERO_SHA,
     SandboxCase,
+    boundary_agent,
 )
+
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+import boundary_git  # noqa: E402
+import hook_runtime  # noqa: E402
 
 
 class RangeBlobTests(SandboxCase):
@@ -128,3 +138,53 @@ class VariableExpansionTests(SandboxCase):
         # then
         self.assertEqual(2, result.returncode)
         self.assertIn("github-token", result.stderr)
+
+
+class PushScanBudgetTests(SandboxCase):
+    def published_history_with_new_batch(self) -> None:
+        for index in range(4):
+            self.stage("history.txt", f"published {index}\n" * (400 + index * 100))
+            published = self.commit(f"published {index}")
+        self.git(self.repo, "update-ref", "refs/remotes/origin/main", published)
+        self.stage("b.txt", "alpha\n" * 500)
+        self.commit("first of the batch")
+        self.stage("c.txt", "beta\n" * 400)
+        self.commit("second of the batch")
+
+    def push_within_budget(self, budget: float, stall: str):
+        payload = {"tool_name": "Bash", "tool_input": {"command": "git push origin HEAD"}, "cwd": str(self.repo)}
+        original = getattr(boundary_git, stall)
+        setattr(boundary_git, stall, lambda *args, **kwargs: time.sleep(30))
+        self.addCleanup(setattr, boundary_git, stall, original)
+        main = lambda: boundary_agent.run(sys.stdin.read(), str(self.repo))
+        return hook_runtime.run_budgeted(
+            "public_boundary_hook.py", main, json.dumps(payload).encode(), "PreToolUse", budget, time.time()
+        )
+
+    def test_푸시_검사가_예산을_넘기면_보낼_범위의_커밋_수와_변경_크기를_담은_너무_크다는_이유로_막는다(self) -> None:
+        """이미 올라간 긴 기록은 세지 않고 새 커밋 두 개와 그 blob 크기만 알려야 하며 바쁨은 말하지 않는다."""
+        # given
+        self.published_history_with_new_batch()
+
+        # when
+        result = self.push_within_budget(1.0, "read_blobs")
+
+        # then
+        self.assertEqual(2, result.code)
+        self.assertIn("2 commits", result.stderr)
+        self.assertIn("about 5 KB", result.stderr)
+        self.assertIn("smaller first-parent batches", result.stderr)
+        self.assertNotIn("busy", result.stderr)
+
+    def test_푸시_검사_앞의_git_단계가_예산을_넘기면_바쁨_이유로_막는다(self) -> None:
+        """범위를 세기 전에 시간이 다 되면 커밋 수와 크기를 알 수 없으므로 기존 바쁨 이유를 내야 한다."""
+        # given
+        self.published_history_with_new_batch()
+
+        # when
+        result = self.push_within_budget(1.0, "range_scope")
+
+        # then
+        self.assertEqual(2, result.code)
+        self.assertIn("machine is busy", result.stderr)
+        self.assertNotIn("too large", result.stderr)
