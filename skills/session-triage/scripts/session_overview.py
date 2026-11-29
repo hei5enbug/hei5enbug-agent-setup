@@ -6,7 +6,8 @@ writes nothing.
 `worktrees_without_agent` lists every non-main worktree that no agent session runs in, with or without a terminal, and a
 main worktree only while it still has a live terminal.
 `renamed_main_worktrees` lists every main worktree that `worktree list` reports with a display name mode that is present
-and not `automatic`; when that read fails it is empty and a warning says so.
+and not `automatic` and a name other than `<repository folder> \u00b7 <current branch>`, each with that name as
+`recommended_name`, empty when the clone has no branch; when the read fails it is empty and a warning says so.
 Exit 0 on success, 2 with a one-line stderr reason when Orca is unreachable or a required read fails.
 """
 
@@ -25,6 +26,7 @@ PROMPT_LIMIT = 160
 READ_TIMEOUT_SECONDS = 60
 MIB = 1024 * 1024
 AUTOMATIC_NAME_MODE = "automatic"
+NAME_SEPARATOR = " \u00b7 "
 
 Runner = Callable[[Sequence[str]], "tuple[int, str, str]"]
 
@@ -130,20 +132,32 @@ def renamed_main_worktrees(runner: Runner, command: list[str], warnings: list[st
     except OverviewError as error:
         warnings.append(f"main-clone name check could not run: {error}")
         return []
-    return [
-        {
-            "worktree_id": row.get("id"),
-            "path": row.get("path"),
-            "display_name": row.get("displayName"),
-            "display_name_mode": row["displayNameMode"],
-            "branch": branch_name(row.get("branch")),
-        }
-        for row in listed
-        if isinstance(row, dict)
-        and row.get("isMainWorktree") is True
-        and isinstance(row.get("displayNameMode"), str)
-        and row["displayNameMode"] not in ("", AUTOMATIC_NAME_MODE)
-    ]
+    rows = []
+    for row in listed:
+        if not (
+            isinstance(row, dict)
+            and row.get("isMainWorktree") is True
+            and isinstance(row.get("displayNameMode"), str)
+            and row["displayNameMode"] not in ("", AUTOMATIC_NAME_MODE)
+        ):
+            continue
+        branch = branch_name(row.get("branch"))
+        path = row.get("path")
+        folder = os.path.basename(path.rstrip("/")) if isinstance(path, str) else ""
+        recommended = f"{folder}{NAME_SEPARATOR}{branch}" if folder and branch else ""
+        if recommended and row.get("displayName") == recommended:
+            continue
+        rows.append(
+            {
+                "worktree_id": row.get("id"),
+                "path": path,
+                "display_name": row.get("displayName"),
+                "display_name_mode": row["displayNameMode"],
+                "branch": branch,
+                "recommended_name": recommended,
+            }
+        )
+    return rows
 
 
 def build_overview(runner: Runner, now_ms: int, env: dict[str, str]) -> dict:

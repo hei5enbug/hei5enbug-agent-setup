@@ -27,7 +27,7 @@ that needs no user decision yourself: read, classify, draft, and verify. Ask onc
 - Never kill a process. A session ends only by its own exit command typed at an idle prompt, and a terminal closes
   only after its agent exited and nothing else runs in that worktree.
 - Never change a board status. Write only the comment a `sleep` needs, the tab title a
-  `retitle` sets, and the pinned display name a `restore name` clears.
+  `retitle` sets, and the display name a `set name` sets.
 - One approval covers only the actions listed in the question. Silence is not approval. Anything outside the list
   needs a new question.
 - A check that fails, or cannot be read, skips that session and says why. Do not retry around it.
@@ -85,12 +85,12 @@ Show one table sorted with `needs you` first, in the user's language: session, r
 what it waits for or did last in one line, minutes in state, memory, recommended action (for `retitle`, the
 proposed title). Add the host's total and available memory, the `worktrees_without_agent` rows with their terminal
 memory unknown, each with `clean up` or `keep` and the failed check, run before asking, and the warnings. Under the
-table, show each `renamed_main_worktrees` row (display name, path, mode) with the recommended action `restore name`:
-a main clone is shared by every session in it, so a pinned name misleads all of them.
+table, show each `renamed_main_worktrees` row (display name, path, mode) with the recommended action `set name
+<recommended_name>`: every session in a main clone shares its name, so any other name misleads them.
 
 Then ask one question that lists the proposed actions, `sleep`, `continue` (with the exact instruction), and
 `clean up`, preselected or individually selectable as the host's question tool allows, and any `retitle` and
-`restore name` items, individually selectable and never preselected. Wait for the answer. Run nothing before it.
+`set name` items, individually selectable and never preselected. Wait for the answer. Run nothing before it.
 When there is nothing to act on, say so and ask nothing.
 
 ### 5. Run the approved actions
@@ -108,10 +108,10 @@ delete the `x`, skip that session, and say the user's text is there. Recheck the
   in the note.
 - `retitle`: `orca terminal rename --terminal <handle> --title "<title>" --json`. It types nothing into the
   terminal, so it needs no screen check.
-- `restore name`: `orca worktree set --worktree "id:<worktree_id>" --display-name "" --json`. An empty name clears the
-  pinned name so Orca shows its automatic name again. Then read the worktree back with `orca worktree list --json` and
-  report it restored only when its entry shows `displayNameMode: automatic`; otherwise report the mode it shows. Never
-  run it without the user's approval in that question.
+- `set name`: `orca worktree set --worktree "id:<worktree_id>" --display-name "<recommended_name>" --json`. Then read
+  the worktree back with `orca worktree list --json` and report it set only when its entry shows that `displayName`
+  (for an empty one, `displayNameMode: automatic`); otherwise report what it shows. Never run it without the user's
+  approval in that question.
 - `clean up`: `<ref>` is the base branch of the repository, chosen as the work requires. Run it before step 4's question,
   and again for each approved candidate after its agent has exited:
 

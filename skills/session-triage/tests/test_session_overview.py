@@ -213,11 +213,35 @@ class RenamedMainCase(unittest.TestCase):
                     "display_name": "ABC-7 demo",
                     "display_name_mode": "fixed",
                     "branch": "feature/fixed-main",
+                    "recommended_name": "fixed-main \u00b7 feature/fixed-main",
                 }
             ],
             data["renamed_main_worktrees"],
         )
         self.assertEqual([], data["warnings"])
+
+    def test_이름이_저장소_폴더와_현재_브랜치_형식이면_나열하지_않고_다른_고정_이름은_그_형식을_권장한다(self) -> None:
+        """AC 5: `demo-web \u00b7 main`은 목록에서 빠지고 `ABC-7 demo`는 `demo-web \u00b7 main` 설정을 권장받는다."""
+        # given
+        current = self.listed("demo-web", isMainWorktree=True, displayName="demo-web \u00b7 main",
+                              displayNameMode="fixed", branch="refs/heads/main")
+        ticket = self.listed("demo-web", isMainWorktree=True, displayName="ABC-7 demo", displayNameMode="fixed",
+                             branch="refs/heads/main")
+        moved = self.listed("demo-api", isMainWorktree=True, displayName="demo-api \u00b7 main",
+                            displayNameMode="fixed", branch="refs/heads/release-1")
+        other_repo = self.listed("demo-docs", isMainWorktree=True, displayName="demo-web \u00b7 main",
+                                 displayNameMode="fixed", branch="refs/heads/main")
+        no_branch = self.listed("demo-plain", isMainWorktree=True, displayName="plain", displayNameMode="fixed",
+                                branch=None)
+        # when
+        _, data, _ = run(FakeOrca(listed=[current, moved, other_repo, no_branch]))
+        _, single, _ = run(FakeOrca(listed=[ticket]))
+        # then
+        self.assertEqual(
+            ["demo-api \u00b7 release-1", "demo-docs \u00b7 main", ""],
+            [row["recommended_name"] for row in data["renamed_main_worktrees"]],
+        )
+        self.assertEqual(["demo-web \u00b7 main"], [row["recommended_name"] for row in single["renamed_main_worktrees"]])
 
     def test_고정_이름_주_워크트리가_없으면_빈_목록이다(self) -> None:
         # given

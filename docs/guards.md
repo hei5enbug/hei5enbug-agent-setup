@@ -177,12 +177,15 @@ here-document body checks only such substitutions. On Codex, trust the hook in `
   the check for any command that holds the word `worktree`. It exists because on 2026-11-26 a session made a review
   worktree with `git worktree add -b`, and the Orca cleanup never listed it. On Codex the same hook runs from
   `hooks/hooks.json`, whose `^Bash$` group Codex matches for shell commands.
-- **Main clone name.** `orca worktree set --display-name` with a non-empty name is denied when every worktree its
-  `--worktree` selector names is a repository's main clone in `orca worktree list`; `active` and `current` are read
-  from `orca worktree current`. Every session in a main clone would otherwise show under one task's name, so the
-  reason names `orca terminal rename` for labeling the session. An empty name, which restores Orca's automatic name,
-  an unlisted target, and an unreadable Orca are allowed. It exists because on 2026-11-06 a session pinned a ticket
-  name on its repository's main clone, which a written rule already forbade.
+- **Main clone name.** `orca worktree set --display-name` is denied on a worktree that every `--worktree` selector
+  names as a repository's main clone in `orca worktree list`, unless the name is empty or exactly
+  `<repository folder> · <current branch>`; `active` and `current` are read from `orca worktree current`. The folder is
+  the last component of the clone's path and the branch is the one the record shows. The reason names the allowed
+  name and `orca terminal rename` for labeling the session. A selector that names several main clones is allowed only
+  when the name fits every one. A clone with no branch allows only the empty name. An unlisted target and an unreadable
+  Orca are allowed. It exists because on 2026-11-06 a session pinned a ticket name on its repository's main clone,
+  which a written rule already forbade, and because on 2026-11-26 workspaces of different repositories on one branch
+  looked alike.
 - **Model of the session.** The same four starts are denied when they name no model, or name `claude-fable-5-2`,
   `fable`, or `gpt-6.2-astra` while the user's latest prompt in the session does not name that model. The denial gives
   the model and effort for each role, as "Session placement" in `instructions/cross-repository.md` sets them, and the
@@ -258,15 +261,30 @@ removed worktree `feature/demo` of `demo-b`; its work is on `origin/feature/demo
 Kept `feature/spike` of `demo-c`: 1 commit is not pushed.", and the next `UserPromptSubmit` adds the same facts once to the
 session's context; it never keeps a turn going for this, so it costs no model turn.
 
-Two things still need the model, so the `Stop` hook keeps the turn going once per state with a reminder of at most two
-sentences that names the exact command and asks the model to end the turn without repeating the reply. Claude Code shows
-that reminder as `Stop hook feedback`, not as a hook error. A task worktree that is not the main clone, still shows its
-automatic name, and has a file edited or committed in this session is reminded of `orca worktree set --display-name`. A
-session that ran `orca worktree set` and never `orca terminal rename` is reminded of the tab title; when both apply, one
-reminder carries both commands. Each reminder fires at most once per session, and a stop that continues from a hook
-never gets another. One reminder costs about 265,000 cache-read and output tokens on one measured machine; apart from
-the tab title line, which adds about 300 characters to each prompt, these are the only recurring model cost. Orca
-cannot report a tab title, so the hook judges the title only by the session's own `orca terminal rename` commands.
+Three things still need the model, so the `Stop` hook keeps the turn going once per state with a reminder of at most
+two sentences that names the exact command and asks the model to end the turn without repeating the reply. Claude Code
+shows that reminder as `Stop hook feedback`, not as a hook error.
+
+- A task worktree that is not the main clone, still shows its automatic name, and has a file edited or committed in this
+  session is reminded of `orca worktree set --display-name "<repository folder> · <ticket key or branch>"`.
+- A session that ran any tool and never titled its tab is reminded of the tab title once, at the end of the first such
+  turn, whether or not it touched its workspace; a turn with no tool call, such as a greeting, gets none. A title the
+  hook recorded counts as set. When the name reminder applies at the same stop, one reminder carries both commands.
+- A turn that ran `git checkout`, `git switch`, `git commit`, or `git branch` makes the hook read the session's
+  workspace once. When its name is `<repository folder> · <suffix>` with the folder of its repository in `orca repo
+  list`, the suffix is not a ticket key, and the suffix differs from the workspace's current branch, the reminder
+  carries `orca worktree set --worktree id:<id> --display-name "<repository folder> · <branch>" --json`, once per
+  workspace and new name. A ticket-key suffix is never flagged, because the session renames only when it moves to
+  another ticket; a name in any other format, an automatic name, and a workspace with no branch are never touched. The
+  check compares strings in the script and makes no model call.
+
+Each reminder fires at most once per session, and a stop that continues from a hook never gets another. One reminder costs
+about 265,000 cache-read and output tokens on one measured machine; apart from the tab title line, which adds about 300
+characters to each prompt, these are the only recurring model cost. The stale name check adds no hook time to a turn
+without such a Git command; on a turn with one it adds one `orca worktree current` read and, when it would flag, one
+`orca repo list` read, about 15 to 20 ms with a stub Orca and about 0.4 and 0.14 seconds with the Orca CLI on one measured
+machine. Orca cannot report a tab title, so the hook judges the title only by the session's own `orca terminal rename`
+commands.
 
 ## Final report review
 

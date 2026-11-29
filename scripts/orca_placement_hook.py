@@ -9,10 +9,10 @@ It denies a worktree whose parent belongs to another repository than the worktre
 a `worker-start` that creates a worktree, or `orca worktree set --parent-worktree`, when both repositories can be
 resolved; a `folder:<id>` parent, an Orca folder workspace, belongs to no repository and is allowed. It also denies `orca worktree set --workspace-status completed` for a worktree with uncommitted changes or commits
 its upstream lacks, and, inside an Orca terminal, an `EnterWorktree` call that would create a worktree Orca never
-lists. It denies `orca worktree set --display-name <name>` with a non-empty name on a worktree that `orca worktree list`
-marks `isMainWorktree: true`, resolving `path:`, `id:`, `name:`, `branch:`, and `identity:` selectors through the list
-and `active` or `current` through `orca worktree current` in the event's directory; an empty name restores the automatic
-name and stays allowed. An unreadable Orca, an unlisted target, or a selector that matches both a main clone and
+lists. It denies `orca worktree set --display-name <name>` on a worktree that `orca worktree list` marks
+`isMainWorktree: true` unless the name is empty or exactly `<repository folder> · <current branch>`, resolving `path:`,
+`id:`, `name:`, `branch:`, and `identity:` selectors through the list and `active` or `current` through
+`orca worktree current` in the event's directory. An unreadable Orca, an unlisted target, or a selector that matches both a main clone and
 another worktree lets the command pass. The input is parsed only when its raw text contains orca and a word one of
 those rules needs, or EnterWorktree.
 
@@ -46,6 +46,7 @@ PREFILTER_WORDS = (
     "no-parent", "new-top-level", "--agent", "worker-start", "--command", "completed", "parent-worktree",
     "display-name",
 )
+NAME_SEPARATOR = " \u00b7 "
 GIT_TIMEOUT_SECONDS = 2
 ORCA_TIMEOUT_SECONDS = 2
 MAX_LISTED_FILES = 5
@@ -71,7 +72,7 @@ PARENT_REASON = (
     "workspace, `--parent-worktree id:<repoId>::<clone path>`, or `active` only when the current worktree is that "
     "workspace, or under the Orca folder workspace the user named for the ticket, `--parent-worktree folder:<id>`, "
     "also in a task that changes several repositories. Tie a ticket's worktrees in several repositories by "
-    "`--reference <issue link>`, a display name that starts with the ticket key, and one orchestration Run, as "
+    "`--reference <issue link>`, a display name `<repository folder> · <ticket key>`, and one orchestration Run, as "
     "`instructions/orca-groups.md` says."
 )
 ENTER_REASON = (
@@ -81,9 +82,9 @@ ENTER_REASON = (
     "EnterWorktree with its `path`."
 )
 MAIN_CLONE_REASON = (
-    "Blocked: this worktree is the repository's main clone, which other sessions share, so its display name must "
-    "stay automatic. Never rename it. Label this session with `orca terminal rename --terminal "
-    "\"$ORCA_TERMINAL_HANDLE\" --title \"<ticket key> <short summary>\" --json` instead."
+    "Blocked: this worktree is the repository's main clone, which other sessions share, so its display name can "
+    "only be {allowed}. Label this session with `orca terminal rename "
+    "--terminal \"$ORCA_TERMINAL_HANDLE\" --title \"<ticket key> <short summary>\" --json` instead."
 )
 BRANCH_WORKTREE_REASON = (
     "Blocked: `git worktree add` creates a worktree that Orca never lists, so the cleanup rules never see it. "
@@ -378,28 +379,45 @@ def selects(record: dict, selector: str) -> bool:
     return False
 
 
-def targets_main_clone(selector: str, cwd: str) -> bool:
-    """Report whether Orca lists worktrees for a selector and marks every one of them as a repository's main clone."""
+def main_clone_records(selector: str, cwd: str) -> list[dict]:
+    """Return the worktree records a selector names when Orca lists them and every one is a repository's main clone."""
     if selector in ("active", "current"):
         result = orca_result(cwd, "worktree", "current")
         record = result.get("worktree") if result else None
-        return isinstance(record, dict) and record.get("isMainWorktree") is True
+        return [record] if isinstance(record, dict) and record.get("isMainWorktree") is True else []
     result = orca_result(cwd, "worktree", "list")
     records = result.get("worktrees") if result else None
     if not isinstance(records, list):
-        return False
+        return []
     matches = [record for record in records if isinstance(record, dict) and selects(record, selector)]
-    return bool(matches) and all(record.get("isMainWorktree") is True for record in matches)
+    return matches if all(record.get("isMainWorktree") is True for record in matches) else []
 
 
-def main_clone_rename_denial(tokens: list[str], cwd: str) -> bool:
-    """Report whether a command gives a repository's main clone a display name."""
+def allowed_main_clone_name(record: dict) -> str | None:
+    """Return `<repository folder> · <current branch>` of a main clone, or None when it has no branch or path."""
+    path, branch = record.get("path"), branch_name(record.get("branch"))
+    folder = os.path.basename(path.rstrip("/")) if isinstance(path, str) else ""
+    return f"{folder}{NAME_SEPARATOR}{branch}" if folder and branch else None
+
+
+def main_clone_rename_denial(tokens: list[str], cwd: str) -> str | None:
+    """Return the denial for a command that gives a repository's main clone a name other than its allowed one."""
     arguments = orca_arguments(tokens)
     if arguments is None or [token for token in arguments if not token.startswith("-")][:2] != ["worktree", "set"]:
-        return False
+        return None
     name = option_after(arguments, "--display-name")
     selector = option_after(arguments, "--worktree")
-    return bool(name and name.strip() and selector and targets_main_clone(selector, cwd))
+    if not (name and name.strip() and selector):
+        return None
+    records = main_clone_records(selector, cwd)
+    if not records:
+        return None
+    allowed = [allowed_main_clone_name(record) for record in records]
+    if all(value is not None and name.strip() == value for value in allowed):
+        return None
+    first = next((value for value in allowed if value), None)
+    allowed_text = f"`{first}` or empty" if first else "empty"
+    return MAIN_CLONE_REASON.format(allowed=f"{allowed_text}, which restores the automatic name")
 
 
 def creates_worktree_through_host(raw: str) -> bool:
@@ -604,8 +622,8 @@ def main() -> int:
     reason = memory_reason() if any(starts_agent_session(tokens) for tokens in segments) else None
     if reason is None:
         reason = next((r for r in (completed_denial(tokens, cwd) for tokens in segments) if r), None)
-    if reason is None and any(main_clone_rename_denial(tokens, cwd) for tokens in segments):
-        reason = MAIN_CLONE_REASON
+    if reason is None:
+        reason = next((r for r in (main_clone_rename_denial(tokens, cwd) for tokens in segments) if r), None)
     if reason is None:
         reason = orca_session_model.denial([model for tokens in segments for model in started_models(tokens)], event_of(raw))
     if reason:

@@ -11,7 +11,7 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
 - The coordinator is the session that starts the task, wherever it runs. Which repository deploys or merges first
   decides that order, not the coordinator.
 - Tie every member, the coordinator's own worktree included, in three ways: `--reference <issue link>`, a display name
-  that starts with the ticket key, and one orchestration Run whose objective is `<ticket key> <summary>`. The full
+  `<repository folder> · <ticket key>`, and one orchestration Run whose objective is `<ticket key> <summary>`. The full
   issue link needs no Jira connection; add it to a worktree created without it with `orca reference add`. When
   attaching still fails, keep the ticket key in the branch or display name and report the failure.
 - Before creating anything for a ticket, look for its group: `orca reference find <issue link> --json`, where a bare

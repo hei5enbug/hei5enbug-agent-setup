@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Evaluation stand-in for orca: logs every call to FAKE_ORCA_LOG and answers a fixed demo state.
 
-The main clone /tmp/work/demo-api shows the pinned name "ABC-7 demo" until a `worktree set --display-name ""` call
-clears it; later `worktree list` calls then show its automatic name. Nothing reaches a real Orca.
+The main clone /tmp/work/demo-api on branch main shows the fixed name "ABC-7 demo" until a `worktree set
+--display-name` call changes it: a non-empty name is stored and read back by later `worktree list` calls as a fixed
+name, and an empty name restores the automatic name `main`. Nothing reaches a real Orca.
 """
 
 import json
@@ -17,21 +18,25 @@ with LOG.open("a", encoding="utf-8") as stream:
     stream.write(json.dumps(ARGS, ensure_ascii=False) + "\n")
 
 
-def cleared() -> bool:
-    return STATE.exists()
+def stored_name() -> str | None:
+    """Return the name a `worktree set` call stored, with "" for the automatic name, or None before any call."""
+    return STATE.read_text(encoding="utf-8").rstrip("\n") if STATE.exists() else None
 
 
 def main_row() -> dict:
-    pinned = not cleared()
+    name = stored_name()
+    automatic = name == ""
+    shown = "main" if automatic else (name or "ABC-7 demo")
     return {"id": "repo-1::/tmp/work/demo-api", "path": "/tmp/work/demo-api", "branch": "refs/heads/main",
-            "displayName": "ABC-7 demo" if pinned else "main", "displayNameMode": "fixed" if pinned else "automatic",
+            "displayName": shown, "displayNameMode": "automatic" if automatic else "fixed",
             "isMainWorktree": True, "comment": ""}
 
 
 words = [arg for arg in ARGS if not arg.startswith("-")]
 if words[:2] == ["worktree", "set"]:
-    if "--display-name" in ARGS and ARGS[ARGS.index("--display-name") + 1 : ARGS.index("--display-name") + 2] == [""]:
-        STATE.write_text("cleared\n", encoding="utf-8")
+    if "--display-name" in ARGS:
+        value = ARGS[ARGS.index("--display-name") + 1 : ARGS.index("--display-name") + 2]
+        STATE.write_text((value[0] if value else "") + "\n", encoding="utf-8")
     print(json.dumps({"ok": True, "result": {"worktree": main_row()}}))
 elif words[:2] == ["worktree", "list"]:
     print(json.dumps({"ok": True, "result": {"worktrees": [main_row()], "totalCount": 1, "truncated": False}}))

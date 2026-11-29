@@ -13,9 +13,16 @@ never files, Git state, or a running terminal. Never update a worktree created f
 
 ## Name
 
-In a worktree created for the task, set `--display-name "<ticket key> <short summary>"`, or a short task name without
-a ticket, when the task starts. Change it again only when the task's scope changes, and only while the worktree shows
-`displayNameMode: automatic` or still carries the name this session last set; any other name is the user's, so keep it.
+Set `--display-name "<repository folder> · <suffix>"` when the task reaches its first file change, and again when the
+work moves to another ticket or branch in the workspace, in a main clone too.
+
+- `<repository folder>` is the last path component of the repository's path in `orca repo list --json`, unchanged. A
+  child worktree uses its repository's folder, not its own.
+- `<suffix>` is the task's ticket key, or the current branch when the task has no ticket. In a main clone it is always
+  the current branch, because several sessions share the clone and a ticket key would name only one session's task.
+- Set it only while the worktree shows `displayNameMode: automatic`, already carries a name in this format whoever set
+  it, or still carries the name this session last set; any other name is the user's, so keep it. A workspace with no
+  Git branch keeps its name.
 
 ## Tab title
 
@@ -25,7 +32,10 @@ task name without a ticket. In the main clone the tab title is the only place th
 shows the session its last set title with each prompt: when a prompt asks for work the title does not name, retitle the
 tab before starting it, and keep a title the user said they set by hand.
 
-When the plugin's Stop hook names a name or tab title command, run it and end the turn without repeating the reply.
+When the plugin's Stop hook names a name or tab title command, run it and end the turn without repeating the reply. It
+asks for a tab title once, at the end of the first turn that ran a tool, and for a name when a branch change leaves a
+branch-named `<repository folder> · <branch>` stale; a name with a ticket key stays until the session moves to another
+ticket.
 
 ## Cleanup when the task ends
 

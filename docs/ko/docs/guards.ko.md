@@ -167,12 +167,14 @@ Codex에서는 `/hooks`에서 이 훅을 신뢰해야 합니다.
   허용합니다. 디스패처는 `worktree`라는 단어가 든 명령마다 이 검사를 실행합니다. 2026-11-26에 한 세션이
   `git worktree add -b`로 검토용 worktree를 만들었고 Orca 정리가 그것을 목록에서 보지 못했기 때문에 생겼습니다. Codex에서는
   같은 훅이 `hooks/hooks.json`에서 실행되며, Codex는 셸 명령에 그 `^Bash$` 그룹을 매칭합니다.
-- **주 클론 이름.** 비어 있지 않은 이름을 주는 `orca worktree set --display-name`은 `--worktree` 선택자가 가리키는
-  worktree가 모두 `orca worktree list`에서 저장소의 주 클론일 때 거부합니다. `active`와 `current`는
-  `orca worktree current`로 읽습니다. 그대로 두면 주 클론의 모든 세션이 한 작업의 이름 아래 보이므로, 거부 사유는 세션에
-  이름을 붙이는 `orca terminal rename`을 알려 줍니다. Orca의 자동 이름을 되돌리는 빈 이름, 목록에 없는 대상, Orca를 읽을
-  수 없는 경우는 허용합니다. 2026-11-06에 한 세션이 저장소의 주 클론에 티켓 이름을 고정했기 때문에 생겼습니다. 그때도
-  글로 된 규칙은 이미 이를 금지하고 있었습니다.
+- **주 클론 이름.** `orca worktree set --display-name`은 `--worktree` 선택자가 가리키는 worktree가 모두
+  `orca worktree list`에서 저장소의 주 클론일 때, 이름이 비어 있거나 정확히 `<repository folder> · <current branch>`가
+  아니면 거부합니다. `active`와 `current`는 `orca worktree current`로 읽습니다. 폴더는 클론 경로의 마지막 구성 요소이고
+  브랜치는 레코드가 보여 주는 브랜치입니다. 거부 사유는 허용되는 이름과, 세션에 이름을 붙이는 `orca terminal rename`을
+  알려 줍니다. 주 클론 여러 개를 가리키는 선택자는 이름이 그 모두에 맞을 때만 허용합니다. 브랜치가 없는 클론에는 빈 이름만
+  허용합니다. 목록에 없는 대상과 Orca를 읽을 수 없는 경우는 허용합니다. 2026-11-06에 한 세션이 저장소의 주 클론에 티켓
+  이름을 고정했고 그때도 글로 된 규칙은 이미 이를 금지하고 있었으며, 2026-11-26에 서로 다른 저장소의 작업 공간이 같은
+  브랜치에서 구별되지 않았기 때문에 생겼습니다.
 - **세션의 모델.** 같은 네 가지 시작은 모델을 적지 않았거나, 세션에서 사용자의 최신 프롬프트가 그 모델을 정하지
   않았는데 `claude-fable-5-2`, `fable`, `gpt-6.2-astra`를 적으면 거부합니다. 거부 사유는
   `instructions/cross-repository.md`의 "Session placement"가 정한 역할별 모델과 effort, 그리고 그것을 전달하는
@@ -200,7 +202,12 @@ Codex에서는 `/hooks`에서 이 훅을 신뢰해야 합니다.
 Orca에 보드 상태, worktree 설명, 읽지 않음 플래그는 쓰지 않습니다. 오래된 값이 되기 때문이며, 상태는
 사용자가 정하고 세션이 질문하면 Orca가 스스로 사용자에게 알립니다. Orca에 쓰는 것은 세션이 만든 끝난 자식 worktree를 삭제하는 것뿐이며, 아래에서 설명합니다. 이 훅은 `ORCA_TERMINAL_HANDLE`이 설정된 경우에만
 실행되고, 서브에이전트나 지정된 작업자에서는 실행되지 않으며, Orca, Git, 기록을 읽지 못하면 그 이벤트를 통과시킵니다.
-Codex는 도구 호출을 스크립트 텍스트로 기록하므로 Claude Code 기록만 읽습니다.
+Claude Code 기록과 Codex rollout을 읽으며, `hooks/hooks.json`이 두 호스트에 이 훅을 제공합니다. Codex rollout은 도구 호출마다
+`function_call`이나 `custom_tool_call`로 기록하고 그 스크립트나 인자 텍스트에 명령이 들어 있으므로, 거기서는 `git commit`,
+`git checkout`, `git switch`, `git branch`, `orca terminal rename`을 텍스트로 찾고 모든 호출을 도구 사용으로 셉니다.
+`# AGENTS.md instructions`와 `<environment_context>` 같은 rollout의 주입 컨텍스트는 프롬프트가 아닙니다. 두 호스트 모두
+기록 경로를 `transcript_path`로 넘기며, Codex 훅 문서는 그 형식이 안정된 인터페이스가 아니라고 하므로 읽기에 실패하면
+멈춤을 통과시킵니다.
 
 훅은 세션이 만든 자식 worktree를, 거기서 일한 에이전트 세션이 끝난 뒤에 모델 턴 없이 코드로 삭제합니다. Bash 명령의
 `PostToolUse`마다 도구 입력에서만(명령의 출력은 절대 읽지 않습니다) `orca worktree create`와
@@ -236,14 +243,28 @@ request를 바꾸지 않으며, 에이전트 세션이 돈 적 없는 worktree�
 commit is not pushed."), 다음 `UserPromptSubmit`이 같은 내용을 세션 컨텍스트에 한 번 더합니다. 이를 위해 턴을 이어 가게 하지
 않으므로 모델 턴 비용이 없습니다.
 
-두 가지는 아직 모델이 필요하므로, `Stop` 훅이 상태마다 한 번 턴을 이어 가게 하며, 정확한 명령을 알려 주고 답을 반복하지
+세 가지는 아직 모델이 필요하므로, `Stop` 훅이 상태마다 한 번 턴을 이어 가게 하며, 정확한 명령을 알려 주고 답을 반복하지
 않고 턴을 끝내라고 요청하는 두 문장 이하의 알림을 보냅니다. Claude Code는 이 알림을 훅 오류가 아니라
-`Stop hook feedback`으로 표시합니다. 주 클론이 아니고, 자동 이름을 그대로 쓰며, 이 세션에서 파일을 고치거나 커밋한 작업용
-worktree에는 `orca worktree set --display-name`을 알립니다. `orca worktree set`을 실행하고도 `orca terminal rename`을 한
-번도 실행하지 않은 세션에는 탭 제목을 알리며, 둘 다 해당하면 알림 하나에 두 명령을 담습니다. 각 알림은 세션당 최대 한 번
-일어나고, 훅 때문에 이어진 멈춤에서는 다시 일어나지 않습니다. 알림 한 번에 측정한 한 컴퓨터 기준 약 265,000 캐시 읽기와
-출력 토큰이 들며, 매 프롬프트에 약 300자를 더하는 탭 제목 줄을 빼면 이것이 반복되는 유일한 모델 비용입니다. Orca는 탭
-제목을 보고하지 않으므로 훅은 세션 자신의 `orca terminal rename` 명령만으로 제목을 판단합니다.
+`Stop hook feedback`으로 표시합니다.
+
+- 주 클론이 아니고, 자동 이름을 그대로 쓰며, 이 세션에서 파일을 고치거나 커밋한 작업용 worktree에는
+  `orca worktree set --display-name "<repository folder> · <ticket key or branch>"`를 알립니다.
+- 도구를 하나라도 실행하고 탭 제목을 한 번도 정하지 않은 세션에는 그런 첫 턴이 끝날 때 탭 제목을 한 번 알립니다. 작업
+  공간을 건드렸는지는 따지지 않으며, 인사처럼 도구 호출이 없는 턴에는 알리지 않습니다. 훅이 기록한 제목은 정한 것으로
+  봅니다. 같은 멈춤에서 이름 알림도 해당하면 알림 하나에 두 명령을 담습니다.
+- `git checkout`, `git switch`, `git commit`, `git branch`를 실행한 턴이면 훅이 세션의 작업 공간을 한 번 읽습니다. 이름이
+  `<repository folder> · <suffix>`이고 폴더가 `orca repo list`에 있는 그 저장소의 폴더이며, 접미사가 티켓 키가 아니고,
+  접미사가 작업 공간의 현재 브랜치와 다르면, 알림에 `orca worktree set --worktree id:<id> --display-name "<repository folder> · <branch>" --json`을
+  담고, 작업 공간과 새 이름마다 한 번만 보냅니다. 티켓 키 접미사는 세션이 다른 티켓으로 옮겨 갈 때만 이름을 바꾸므로 절대
+  알리지 않습니다. 다른 형식의 이름, 자동 이름, 브랜치가 없는 작업 공간은 건드리지 않습니다. 이 검사는 스크립트에서 문자열을
+  비교하며 모델을 호출하지 않습니다.
+
+각 알림은 세션당 최대 한 번 일어나고, 훅 때문에 이어진 멈춤에서는 다시 일어나지 않습니다. 알림 한 번에 측정한 한 컴퓨터
+기준 약 265,000 캐시 읽기와 출력 토큰이 들며, 매 프롬프트에 약 300자를 더하는 탭 제목 줄을 빼면 이것이 반복되는 유일한 모델
+비용입니다. 낡은 이름 검사는 이런 Git 명령이 없는 턴에는 훅 시간을 더하지 않습니다. 명령이 있는 턴에는 `orca worktree
+current` 읽기 한 번을, 알릴 상황이면 `orca repo list` 읽기 한 번을 더하며, 측정한 한 컴퓨터에서 Orca 대역을 쓰면 약 15~20ms,
+Orca CLI를 쓰면 약 0.4초와 0.14초입니다. Orca는 탭 제목을 보고하지 않으므로 훅은 세션 자신의 `orca terminal rename`
+명령만으로 제목을 판단합니다.
 
 ## 최종 보고 검토
 

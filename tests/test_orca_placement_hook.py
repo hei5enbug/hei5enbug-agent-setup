@@ -441,6 +441,8 @@ class ParentRepositoryGateTest(unittest.TestCase):
         reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
         self.assertIn("parent belongs to another repository", reason)
         self.assertIn("--reference <issue link>", reason)
+        self.assertIn("a display name `<repository folder> · <ticket key>`", reason)
+        self.assertNotIn("starts with the ticket key", reason)
 
     def assert_allowed(self, command: str, orca_json: str | None = "default") -> None:
         result = self.run_command(command, orca_json)
@@ -555,13 +557,14 @@ class MainCloneRenameGateTest(unittest.TestCase):
             orca_list=self.listing if listing == "default" else listing,
         )
 
-    def assert_denied(self, command: str, **options) -> None:
+    def assert_denied(self, command: str, allowed: str = "demo-a · main", **options) -> None:
         result = self.run_command(command, **options)
         self.assertEqual(result.returncode, 0, result.stderr)
         output = json.loads(result.stdout)["hookSpecificOutput"]
         self.assertEqual(output["permissionDecision"], "deny")
         reason = output["permissionDecisionReason"]
         self.assertIn("main clone", reason)
+        self.assertIn(f"`{allowed}`", reason)
         self.assertIn('orca terminal rename --terminal "$ORCA_TERMINAL_HANDLE" --title', reason)
 
     def assert_allowed(self, command: str, **options) -> None:
@@ -586,6 +589,52 @@ class MainCloneRenameGateTest(unittest.TestCase):
         self.assert_denied(f'orca worktree set --worktree path:{MAIN_CLONE} --display-name="ABC-1 demo"')
         self.assert_denied(f'x="$(orca worktree set --worktree path:{MAIN_CLONE} --display-name \'ABC-1 demo\')"')
         self.assert_denied(f'cd /tmp/work && orca worktree set --worktree path:{MAIN_CLONE} --comment c --display-name n')
+
+    def test_메인_클론은_저장소_폴더와_현재_브랜치로_된_이름만_허용하고_다른_이름은_허용_이름을_알려_주며_막는다(self):
+        # Regression: the clone was either pinned to one task's name or left unnamed, so repositories on one branch look alike
+        # Given
+        allowed = "demo-a · main"
+        command = 'orca worktree set --worktree {selector} --display-name "{name}" --json'
+
+        # When / Then
+        for selector in (f"path:{MAIN_CLONE}", f"id:repo-a::{MAIN_CLONE}", "name:main", "active", "current"):
+            with self.subTest(selector=selector):
+                self.assert_allowed(command.format(selector=selector, name=allowed))
+                self.assert_allowed(command.format(selector=selector, name=f"  {allowed} "))
+                for name in ("ABC-1 demo", "demo-a · ABC-1", "demo-a · release-1", "demo-a", "Demo-a · main"):
+                    self.assert_denied(command.format(selector=selector, name=name))
+        self.assert_denied(command.format(selector="branch:main", name=allowed))
+        self.assert_allowed(f'orca worktree set --worktree path:{MAIN_CLONE} --display-name="{allowed}" --json')
+        self.assert_allowed(f'orca worktree set --worktree path:{MAIN_CLONE} --comment c --display-name "{allowed}"')
+
+    def test_메인_클론이_다른_브랜치에_있으면_그_브랜치로_된_이름만_허용한다(self):
+        # Regression: a name that follows the branch is judged against main
+        # Given
+        record = listed(MAIN_CLONE, True, "demo-a · main", "release-1")
+        listing = self.write("moved.json", {"ok": True, "result": {"worktrees": [record]}})
+        current = self.write("moved-current.json", {"ok": True, "result": {"worktree": record}})
+        command = 'orca worktree set --worktree path:{path} --display-name "{name}" --json'
+
+        # When / Then
+        self.assert_allowed(command.format(path=MAIN_CLONE, name="demo-a · release-1"), current=current, listing=listing)
+        self.assert_denied(
+            command.format(path=MAIN_CLONE, name="demo-a · main"), "demo-a · release-1", current=current, listing=listing
+        )
+
+    def test_브랜치가_없는_메인_클론에는_빈_이름만_허용한다(self):
+        # Regression: a name is made up for a clone that has no branch to follow
+        # Given
+        record = {**listed(MAIN_CLONE, True, "demo-a", "x"), "branch": None}
+        listing = self.write("nobranch.json", {"ok": True, "result": {"worktrees": [record]}})
+        command = 'orca worktree set --worktree path:{path} --display-name "{name}" --json'
+
+        # When
+        result = self.run_command(command.format(path=MAIN_CLONE, name="demo-a · main"), listing=listing)
+
+        # Then
+        reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("can only be empty, which restores the automatic name", reason)
+        self.assert_allowed(command.format(path=MAIN_CLONE, name=""), listing=listing)
 
     def test_연결된_워크트리와_빈_이름과_이름이_아닌_변경은_메인_클론에도_허용한다(self):
         # Regression: a gate that blocks child worktrees, the restore of the automatic name, or other metadata

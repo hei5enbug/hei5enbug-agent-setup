@@ -13,7 +13,7 @@ workspace 아래에 두며, 다른 저장소의 worktree 아래에는 절대 두
 
 - 조정자는 작업을 시작하는 세션이며, 어디에서 실행되든 같다. 배포나 병합 순서는 어느 저장소가 먼저 배포되거나
   병합되어야 하는지에 따라 정하며, 조정자가 결정하지 않는다.
-- 조정자 자신의 worktree를 포함한 모든 구성원을 세 가지로 묶는다. `--reference <issue link>`, 티켓 키로 시작하는
+- 조정자 자신의 worktree를 포함한 모든 구성원을 세 가지로 묶는다. `--reference <issue link>`, `<repository folder> · <ticket key>` 형식의
   표시 이름, 목표가 `<ticket key> <summary>`인 orchestration Run 하나다. 전체 이슈 링크에는 Jira 연결이 필요 없으며,
   이 옵션 없이 만든 worktree에는 `orca reference add`로 추가한다. 그래도 연결에 실패하면 브랜치나 표시 이름에 티켓
   키를 남기고 실패를 보고한다.

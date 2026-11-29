@@ -17,10 +17,11 @@ way only, in code with no model turn: a detached run removes a finished child wo
   later prompt (UserPromptSubmit) gets one context line that names it, so the session can retitle when its work moves on.
 - At Stop it keeps the turn going once per state with a one-command instruction, which Claude Code shows as Stop hook
   feedback rather than a hook error, and which costs model tokens only then, when a task worktree the session changed
-  still has its automatic name, or when the session updated its worktree and never titled its tab.
+  still has its automatic name, when a turn that switched or committed on a branch leaves a workspace named
+  `<repository folder> · <branch>` for another branch, or when the session ran a tool and never titled its tab.
 
 A failed read of Orca, Git, or the transcript lets the event pass. A Codex transcript records tool calls as script
-text, so the Stop reminders read Claude Code transcripts only.
+text, so the Stop reminders find a Git or Orca command there by its text instead of by its parsed words.
 """
 
 from __future__ import annotations
@@ -46,17 +47,27 @@ import approval_state_store  # noqa: E402
 import hook_runtime  # noqa: E402
 import language_guard  # noqa: E402
 import orca_cleanup_state  # noqa: E402
-from orca_cleanup_state import has_option, option_values  # noqa: E402
+from orca_cleanup_state import option_values  # noqa: E402
 from orca_placement_hook import orca_arguments  # noqa: E402
 from required_checks_hook import git_subcommand, segments_of  # noqa: E402
 
 EDIT_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch"})
-NOT_A_PROMPT = ("<task-notification", "<local-command-", "<system-reminder")
+NOT_A_PROMPT = (
+    "<task-notification", "<local-command-", "<system-reminder", "<environment_context", "<user_instructions",
+    "<turn_aborted", "# AGENTS.md instructions",
+)
+NAME_SEPARATOR = " \u00b7 "
+TICKET_KEY = re.compile(r"[A-Z][A-Z0-9]{1,9}-[0-9]+")
+GIT_CHANGES = frozenset({"checkout", "switch", "commit", "branch"})
+UNSAFE_IN_NAME = re.compile(r'["$`\\]')
+CODEX_GIT = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?(commit|checkout|switch|branch)\b")
+CODEX_RENAME = re.compile(r"\borca\s+terminal\s+rename\b")
 READ_TIMEOUT_SECONDS = 3
 STATE_SUBDIRECTORY = "orca-status"
 PATCH_PATH = re.compile(r"^\*\*\* (?:Update|Add) File: (.+)$", re.MULTILINE)
 ASSISTANT_ENTRY = re.compile(rb'"type": ?"assistant"')
 USER_ENTRY = re.compile(rb'"type": ?"user"')
+RESPONSE_ITEM = re.compile(rb'"type": ?"response_item"')
 TOOL_RESULT_BLOCK = re.compile(rb'"type": ?"tool_result"')
 TAB_TITLE_LINE = (
     "Current Orca tab title: {title}. If this prompt asks about or for work the title does not name, such as another "
@@ -73,9 +84,9 @@ class Turn:
 
     commit: bool = False
     edits: set[str] = field(default_factory=set)
-    set_any: bool = False
-    named: bool = False
     rename: bool = False
+    tools: bool = False
+    git_change: bool = False
 
 
 def is_real_prompt(entry: dict, message: dict) -> bool:
@@ -100,15 +111,12 @@ def command_signals(command: str, turn: Turn) -> None:
     for tokens in segments_of(command):
         arguments = orca_arguments(tokens)
         if arguments is not None:
-            pair = [token for token in arguments if not token.startswith("-")][:2]
-            if pair == ["worktree", "set"]:
-                turn.set_any = True
-                turn.named = turn.named or has_option(arguments, "--display-name")
-            elif pair == ["terminal", "rename"]:
+            if [token for token in arguments if not token.startswith("-")][:2] == ["terminal", "rename"]:
                 turn.rename = True
             continue
-        if git_subcommand(tokens) == "commit":
-            turn.commit = True
+        subcommand = git_subcommand(tokens)
+        turn.commit = turn.commit or subcommand == "commit"
+        turn.git_change = turn.git_change or subcommand in GIT_CHANGES
 
 
 def edited_paths(name: str, tool_input: dict, cwd: str) -> set[str]:
@@ -122,6 +130,7 @@ def edited_paths(name: str, tool_input: dict, cwd: str) -> set[str]:
 
 
 def tool_signals(block: dict, turn: Turn, cwd: str) -> None:
+    turn.tools = True
     name = block.get("name")
     tool_input = block.get("input") if isinstance(block.get("input"), dict) else {}
     if name == "Bash" and isinstance(tool_input.get("command"), str):
@@ -135,16 +144,52 @@ def inside(path: str, base: str) -> bool:
     return path == base or path.startswith(base.rstrip(os.sep) + os.sep)
 
 
+def codex_call_text(payload: dict) -> str:
+    """Return the script or argument text of a Codex tool call, in which its commands appear as plain text."""
+    for name in ("arguments", "input"):
+        if isinstance(payload.get(name), str):
+            return payload[name]
+    action = payload.get("action")
+    return json.dumps(action) if isinstance(action, dict) else ""
+
+
+def codex_signals(payload: dict, turns: list[Turn]) -> None:
+    if payload.get("type") == "message":
+        if payload.get("role") == "user":
+            content = payload.get("content")
+            blocks = [block for block in content if isinstance(block, dict)] if isinstance(content, list) else []
+            text = "".join(block.get("text", "") for block in blocks if block.get("type") == "input_text")
+            if text.strip() and not text.lstrip().startswith(NOT_A_PROMPT):
+                turns.append(Turn())
+        return
+    if not language_guard.is_codex_call(payload):
+        return
+    if not turns:
+        turns.append(Turn())
+    turn, text = turns[-1], codex_call_text(payload)
+    turn.tools = True
+    commit = CODEX_GIT.findall(text)
+    turn.commit = turn.commit or "commit" in commit
+    turn.git_change = turn.git_change or bool(commit)
+    turn.rename = turn.rename or CODEX_RENAME.search(text) is not None
+
+
 def read_turns(path: str, cwd: str = "/") -> list[Turn]:
-    """Return the turns of a Claude Code transcript in order; a turn starts at each real user prompt."""
+    """Return the turns of a Claude Code transcript or a Codex rollout in order; a turn starts at each real user prompt."""
     turns: list[Turn] = []
     with open(path, "rb") as stream:
         for line in stream:
-            if not ASSISTANT_ENTRY.search(line) and (not USER_ENTRY.search(line) or TOOL_RESULT_BLOCK.search(line)):
+            codex = RESPONSE_ITEM.search(line) is not None
+            if not codex and not ASSISTANT_ENTRY.search(line) and (not USER_ENTRY.search(line) or TOOL_RESULT_BLOCK.search(line)):
                 continue
             try:
                 entry = json.loads(line)
             except ValueError:
+                continue
+            if codex:
+                payload = entry.get("payload") if isinstance(entry, dict) else None
+                if isinstance(payload, dict):
+                    codex_signals(payload, turns)
                 continue
             message = entry.get("message") if isinstance(entry, dict) else None
             if not isinstance(message, dict) or entry.get("isSidechain"):
@@ -331,17 +376,65 @@ END_TURN = "then end the turn without repeating the reply."
 R4_REASON = f"This session's terminal tab has no title for its task. Run {RENAME_COMMAND}, {END_TURN}"
 
 
+def set_name_command(worktree: dict, name: str) -> str:
+    return f'`orca worktree set --worktree id:{worktree["id"]} --display-name "{name}" --json`'
+
+
 def r3_reason(worktree: dict, rename: bool) -> str:
-    name = f'`orca worktree set --worktree id:{worktree["id"]} --display-name "<ticket key> <short summary>" --json`'
+    name = set_name_command(worktree, "<repository folder> \u00b7 <ticket key or branch>")
     commands = name + (f" and {RENAME_COMMAND}" if rename else "")
     return f"This task worktree still has its automatic name. Run {commands}, {END_TURN}"
 
 
+def repository_folder(worktree: dict) -> str | None:
+    """Return the last path component of the repository's registered path, or None when Orca cannot tell."""
+    payload = orca_run("repo", "list")
+    try:
+        repos = payload["result"]["repos"]
+        path = next(repo["path"] for repo in repos if repo.get("id") == worktree.get("repoId"))
+    except (KeyError, TypeError, StopIteration, AttributeError):
+        return None
+    return os.path.basename(path.rstrip("/")) if isinstance(path, str) and path else None
+
+
+def stale_name(worktree: dict, state: State) -> str | None:
+    """Return the command that renames a workspace named `<repository folder> \u00b7 <branch>` after its branch changed.
+
+    A name that is not in that format, whose suffix is a ticket key, or whose folder is not the repository's, is the
+    user's or another task's and is never flagged; each workspace and new name is flagged once.
+    """
+    name = worktree.get("displayName")
+    branch = worktree.get("branch")
+    if not isinstance(name, str) or not isinstance(branch, str):
+        return None
+    folder, separator, suffix = name.partition(NAME_SEPARATOR)
+    branch = branch.removeprefix("refs/heads/")
+    if not (separator and folder and suffix and branch) or suffix == branch or TICKET_KEY.fullmatch(suffix):
+        return None
+    new_name = f"{folder}{NAME_SEPARATOR}{branch}"
+    fingerprint = f"N:{worktree['id']}:{new_name}"
+    if UNSAFE_IN_NAME.search(new_name) or fingerprint in state.fired or repository_folder(worktree) != folder:
+        return None
+    return set_name_command(worktree, new_name) if state.mark(fingerprint) else None
+
+
 def evaluate(turns: list[Turn], state: State) -> str | None:
     """Return the reason to block the stop with, or None."""
-    needs_rename = not any(turn.rename for turn in turns) and "R4" not in state.fired
+    needs_rename = (
+        any(turn.tools for turn in turns)
+        and not state.tab_title
+        and not any(turn.rename for turn in turns)
+        and "R4" not in state.fired
+    )
+    reads: list[dict | None] = []
+
+    def current() -> dict | None:
+        if not reads:
+            reads.append(orca_worktree())
+        return reads[0]
+
     if any(turn.edits or turn.commit for turn in turns) and "R3" not in state.fired:
-        worktree = orca_worktree()
+        worktree = current()
         if worktree is None:
             return None
         base = worktree.get("path")
@@ -352,7 +445,15 @@ def evaluate(turns: list[Turn], state: State) -> str | None:
             state.mark("R3")
         elif in_worktree and state.mark("R3") and (not needs_rename or state.mark("R4")):
             return r3_reason(worktree, needs_rename)
-    if needs_rename and any(turn.set_any for turn in turns) and state.mark("R4"):
+    worktree = current() if turns[-1].git_change else None
+    command = stale_name(worktree, state) if worktree and worktree.get("displayNameMode") != "automatic" else None
+    if command:
+        both = needs_rename and state.mark("R4")
+        return (
+            f"This workspace's name still shows its earlier branch. Run {command}"
+            f"{f' and {RENAME_COMMAND}' if both else ''}, {END_TURN}"
+        )
+    if needs_rename and state.mark("R4"):
         return R4_REASON
     return None
 

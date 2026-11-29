@@ -24,12 +24,16 @@ RENAME = 'orca terminal rename --terminal "$ORCA_TERMINAL_HANDLE" --title "ABC-1
 
 
 def worktree_json(path: str = WORKTREE, main: bool = False, mode: str = "automatic", status: str | None = None,
-                  comment: str = "") -> str:
+                  comment: str = "", name: str = "abc-123-api", branch: str = "feature/ABC-123") -> str:
     record = {
-        "id": f"repo-id::{path}", "path": path, "isMainWorktree": main, "displayName": "abc-123-api",
-        "displayNameMode": mode, "workspaceStatus": status, "comment": comment,
+        "id": f"repo-id::{path}", "repoId": "repo-id", "path": path, "isMainWorktree": main, "displayName": name,
+        "displayNameMode": mode, "workspaceStatus": status, "comment": comment, "branch": f"refs/heads/{branch}",
     }
     return json.dumps({"ok": True, "result": {"worktree": record}})
+
+
+def repos_json(path: str = "/home/test/work/demo-api.dev") -> str:
+    return json.dumps({"ok": True, "result": {"repos": [{"id": "repo-id", "path": path, "displayName": "x"}]}})
 
 
 def entry(kind: str, message: dict, **extra) -> str:
@@ -65,6 +69,42 @@ def edit(path: str) -> dict:
     return tool("Edit", file_path=path, old_string="a", new_string="b")
 
 
+def read(path: str) -> dict:
+    return tool("Read", file_path=path)
+
+
+def codex_item(payload: dict) -> str:
+    return json.dumps({"type": "response_item", "payload": payload}, separators=(",", ":"))
+
+
+def codex_prompt(value: str = "do the task") -> str:
+    return codex_item({"type": "message", "role": "user", "content": [{"type": "input_text", "text": value}]})
+
+
+def codex_reply(value: str) -> str:
+    return codex_item({"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": value}]})
+
+
+def codex_script(command: str) -> str:
+    return f"const r = await tools.exec_command({{cmd: {json.dumps(command)}}}); text(r.output);"
+
+
+def codex_call(script: str) -> str:
+    return codex_item({"type": "custom_tool_call", "name": "exec", "call_id": "c1", "input": script})
+
+
+def codex_function_call(command: str) -> str:
+    return codex_item({"type": "function_call", "name": "exec_command", "call_id": "c1",
+                       "arguments": json.dumps({"cmd": command})})
+
+
+CODEX_CONTEXT = (
+    codex_item({"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "rules"}]}),
+    codex_prompt("# AGENTS.md instructions for /tmp/work\n\n<INSTRUCTIONS>x</INSTRUCTIONS>"),
+    codex_prompt("<environment_context>\n<cwd>/tmp/work</cwd>\n</environment_context>"),
+)
+
+
 class HookCase(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -79,17 +119,24 @@ class HookCase(unittest.TestCase):
         self.log = self.root / "orca.log"
         self.set_orca(worktree_json())
 
-    def set_orca(self, current: str | None) -> None:
+    def set_orca(self, current: str | None, repos: str | None = None) -> None:
         program = self.bin / "orca"
         if current is None:
             program.write_text("#!/bin/sh\nexit 1\n")
         else:
             (self.root / "orca.json").write_text(current)
+            (self.root / "repos.json").write_text(repos or repos_json())
             program.write_text(
                 f"#!/bin/sh\necho \"$@\" >> '{self.log}'\n"
-                f"case \"$1 $2\" in 'worktree current') cat '{self.root / 'orca.json'}';; *) echo '{{\"ok\":true}}';; esac\n"
+                f"case \"$1 $2\" in 'worktree current') cat '{self.root / 'orca.json'}';; "
+                f"'repo list') cat '{self.root / 'repos.json'}';; *) echo '{{\"ok\":true}}';; esac\n"
             )
         program.chmod(program.stat().st_mode | stat.S_IXUSR)
+
+    def set_title(self, title: str = "ABC-1 login fix") -> None:
+        output = json.dumps({"ok": True, "result": {"rename": {"handle": "term_test", "title": title}}})
+        command = f'orca terminal rename --terminal "$ORCA_TERMINAL_HANDLE" --title "{title}" --json'
+        self.tool_event("Bash", {"command": command}, {"stdout": output})
 
     def calls(self) -> list[str]:
         return self.log.read_text().splitlines() if self.log.exists() else []
@@ -381,13 +428,14 @@ class NameAndTitleRuleTest(HookCase):
                 self.state_reset()
                 self.set_orca(record)
                 self.write(*lines)
+                self.set_title()
                 self.assertIsNone(self.stop(**options))
 
     def test_커밋도_변경으로_보고_한_번만_막는다(self):
         # Regression: a committed-only session is never named, and a second stop repeats the cost
         # Given
         self.write(prompt(), assistant(bash("git commit -m work")))
-        self.assert_blocks(self.stop(), "--display-name")
+        self.assert_blocks(self.stop(), "--display-name", "<repository folder> \u00b7 <ticket key or branch>")
 
         # When / Then
         self.assertIsNone(self.stop())
@@ -397,6 +445,7 @@ class NameAndTitleRuleTest(HookCase):
         # Given
         self.set_orca(worktree_json(mode="manual"))
         self.write(prompt(), assistant(edit(f"{WORKTREE}/a.py")))
+        self.set_title()
         self.assertIsNone(self.stop())
         self.log.unlink()
 
@@ -407,30 +456,73 @@ class NameAndTitleRuleTest(HookCase):
         self.assertIsNone(self.stop())
         self.assertEqual(self.reads(), [])
 
-    def test_설정을_실행했는데_탭_제목을_한_번도_안_바꿨으면_제목을_바꾸라고_막는다(self):
-        # Regression: six tabs named only by a path stub
+    def test_탭_제목을_한_번도_안_정한_세션은_도구를_쓴_첫_턴이_끝날_때_한_번만_제목을_정하라고_막는다(self):
+        # Regression: tabs of sessions that never touched their workspace stayed at the default title
         # Given
         self.set_orca(worktree_json(main=True))
-        self.write(prompt(), assistant(bash(SET_NAME)), prompt("n"), assistant(text("fine.")))
+        self.write(prompt(), assistant(bash("ls")), tool_result(), assistant(text("fine.")))
 
         # When
         output = self.stop()
 
         # Then
-        self.assert_blocks(output, 'orca terminal rename --terminal "$ORCA_TERMINAL_HANDLE"')
+        reason = self.assert_blocks(output, 'orca terminal rename --terminal "$ORCA_TERMINAL_HANDLE"')
+        self.assertNotIn("--display-name", reason)
+        self.write(prompt(), assistant(bash("ls")), prompt("n"), assistant(read("/tmp/a")))
         self.assertIsNone(self.stop())
 
-    def test_제목을_바꿨거나_설정을_한_적이_없으면_제목_규칙은_발동하지_않는다(self):
-        # Regression: reminding a session that already titled its tab, or one that never touched Orca
+    def test_도구를_쓰지_않은_첫_턴은_요청이_없고_도구를_쓴_다음_턴에서_한_번_받는다(self):
+        # Regression: a greeting or a short answer is asked to title the tab
+        # Given
+        self.write(prompt("hi"), assistant(text("hello.")))
+
+        # When / Then
+        self.assertIsNone(self.stop())
+        self.write(prompt("hi"), assistant(text("hello.")), prompt("read it"), assistant(read("/tmp/a")))
+        self.assert_blocks(self.stop(), "orca terminal rename")
+        self.assertIsNone(self.stop())
+
+    def test_코덱스_기록에서도_도구를_쓴_첫_턴만_제목을_요청한다(self):
+        # Regression: the Codex rollout records calls as `custom_tool_call` and `function_call` script text
+        # Given
+        calls = {
+            "custom tool": codex_call(codex_script("ls")),
+            "function": codex_function_call("ls"),
+        }
+        for name, call in calls.items():
+            with self.subTest(name=name):
+                self.state_reset()
+                self.write(*CODEX_CONTEXT, codex_prompt("hi"), codex_reply("hello."))
+                self.assertIsNone(self.stop())
+
+                # When
+                self.write(*CODEX_CONTEXT, codex_prompt("hi"), codex_reply("hello."), codex_prompt("go"), call, codex_reply("ok."))
+
+                # Then
+                self.assert_blocks(self.stop(), "orca terminal rename")
+                self.assertIsNone(self.stop())
+
+    def test_제목을_바꿨거나_도구를_안_썼으면_제목_규칙은_발동하지_않는다(self):
+        # Regression: reminding a session that already titled its tab, or one that never ran a tool
         cases = {
             "renamed": [prompt(), assistant(bash(SET_NAME), bash(RENAME)), prompt("n"), assistant(text("ok."))],
-            "never set": [prompt(), assistant(text("ok."))],
+            "no tool": [prompt(), assistant(text("ok."))],
+            "codex renamed": [codex_prompt(), codex_call(codex_script(RENAME)), codex_reply("ok.")],
         }
         for name, lines in cases.items():
             with self.subTest(name=name):
                 self.state_reset()
                 self.write(*lines)
                 self.assertIsNone(self.stop())
+
+    def test_제목을_이미_기록한_세션은_도구를_써도_제목을_요청하지_않는다(self):
+        # Regression: a title the hook recorded is ignored when the transcript no longer shows the rename
+        # Given
+        self.set_title()
+        self.write(prompt(), assistant(bash("ls")))
+
+        # When / Then
+        self.assertIsNone(self.stop())
 
     def test_이름_안내가_제목_명령을_함께_주면_다음_멈춤에서_제목_규칙은_다시_막지_않는다(self):
         # Regression: two blocks in a row for what one command line can say
@@ -458,6 +550,132 @@ class NameAndTitleRuleTest(HookCase):
         self.assertIsNone(self.stop(transcript_path=str(self.root / "missing.jsonl")))
 
 
+class StaleNameTest(HookCase):
+    REPO = "/home/test/work/demo-api.dev"
+
+    def record(self, name: str, branch: str, main: bool = False, mode: str = "fixed") -> None:
+        self.set_orca(worktree_json(name=name, branch=branch, main=main, mode=mode), repos_json(self.REPO))
+
+    def stop_after(self, command: str, **options) -> dict | None:
+        self.write(prompt(), assistant(bash(command)), tool_result(), assistant(text("done.")))
+        return self.stop(**options)
+
+    def setUp(self):
+        super().setUp()
+        self.set_title()
+
+    def test_브랜치_이름으로_지은_이름은_브랜치를_바꾼_턴이_끝나면_한_번만_새_이름_명령과_함께_요청한다(self):
+        # Regression: a pinned name keeps showing the branch the workspace left
+        # Given
+        self.record("demo-api.dev \u00b7 spike/cache", "spike/other")
+
+        # When
+        output = self.stop_after("git switch spike/other")
+
+        # Then
+        reason = self.assert_blocks(
+            output, f'orca worktree set --worktree id:repo-id::{WORKTREE} --display-name "demo-api.dev \u00b7 spike/other" --json'
+        )
+        self.assertNotIn("orca terminal rename", reason)
+        self.assertIsNone(self.stop_after("git switch spike/other"))
+
+    def test_메인_클론의_이름도_브랜치가_바뀌면_새_브랜치_이름을_요청한다(self):
+        # Regression: the main clone named for main keeps that name on another branch
+        # Given
+        self.record("demo-api.dev \u00b7 main", "release-1", main=True)
+
+        # When
+        output = self.stop_after("git checkout release-1")
+
+        # Then
+        self.assert_blocks(output, '--display-name "demo-api.dev \u00b7 release-1"')
+
+    def test_같은_작업공간과_새_이름은_한_번만_요청하고_다른_브랜치는_다시_요청한다(self):
+        # Regression: a request repeated each turn, or never again after the first
+        # Given
+        self.record("demo-api.dev \u00b7 main", "release-1")
+        self.assert_blocks(self.stop_after("git switch release-1"), "release-1")
+
+        # When / Then
+        self.assertIsNone(self.stop_after("git commit -m x"))
+        self.record("demo-api.dev \u00b7 main", "release-2")
+        self.assert_blocks(self.stop_after("git switch release-2"), "release-2")
+
+    def test_이슈_키_접미사와_형식이_아닌_이름과_이미_맞는_이름은_요청하지_않는다(self):
+        # Regression: a ticket name is renamed behind the session's back, or a user's name is touched
+        cases = {
+            "ticket suffix": ("demo-api.dev \u00b7 ABC-1", "feature/ABC-7"),
+            "user name": ("my notes", "feature/ABC-7"),
+            "automatic-looking name": ("abc-123-api", "feature/ABC-7"),
+            "already current": ("demo-api.dev \u00b7 ABC-7", "ABC-7"),
+            "already current branch": ("demo-api.dev \u00b7 spike/cache", "spike/cache"),
+            "other folder": ("other \u00b7 spike/cache", "spike/other"),
+            "no suffix": ("demo-api.dev \u00b7 ", "spike/other"),
+        }
+        for name, (display, branch) in cases.items():
+            with self.subTest(name=name):
+                self.state_reset()
+                self.set_title()
+                self.record(display, branch)
+                self.assertIsNone(self.stop_after("git switch x"))
+
+    def test_자동_이름이거나_브랜치가_없으면_요청하지_않는다(self):
+        # Regression: a detached workspace or an automatic name is renamed
+        for mode, branch in (("automatic", "spike/other"), ("fixed", "")):
+            with self.subTest(mode=mode):
+                self.state_reset()
+                self.set_title()
+                self.record("demo-api.dev \u00b7 spike/cache", branch, mode=mode)
+                self.assertIsNone(self.stop_after("git switch x"))
+
+    def test_브랜치를_바꾸는_명령이_없는_턴은_오르카를_읽지_않는다(self):
+        # Regression: every stop reads Orca
+        # Given
+        self.record("demo-api.dev \u00b7 spike/cache", "spike/other")
+
+        # When
+        output = self.stop_after("git status")
+
+        # Then
+        self.assertIsNone(output)
+        self.assertEqual(self.reads(), [])
+
+    def test_저장소_폴더를_읽지_못하면_요청하지_않고_읽은_작업공간은_한_번이다(self):
+        # Regression: a name is made from a folder Orca could not confirm, or the workspace is read twice
+        # Given
+        self.set_orca(worktree_json(name="demo-api.dev \u00b7 spike/cache", branch="spike/other", mode="fixed"),
+                      json.dumps({"ok": True, "result": {"repos": []}}))
+
+        # When / Then
+        self.assertIsNone(self.stop_after("git commit -m x"))
+        self.assertEqual(len(self.reads()), 1)
+
+    def test_이름_안내와_제목_안내가_함께_필요하면_한_번에_두_명령을_준다(self):
+        # Regression: two blocks in a row for what one reminder can say
+        # Given
+        self.state_reset()
+        self.record("demo-api.dev \u00b7 spike/cache", "spike/other")
+
+        # When
+        output = self.stop_after("git switch spike/other")
+
+        # Then
+        self.assert_blocks(output, "--display-name", "orca terminal rename")
+        self.assertIsNone(self.stop_after("git switch spike/other"))
+
+    def test_코덱스_기록의_깃_명령도_찾는다(self):
+        # Regression: the Codex rollout holds the command only as script text
+        # Given
+        self.record("demo-api.dev \u00b7 spike/cache", "spike/other")
+
+        # When
+        self.write(*CODEX_CONTEXT, codex_prompt("go"), codex_call(codex_script("git switch spike/other")), codex_reply("ok."))
+        output = self.stop()
+
+        # Then
+        self.assert_blocks(output, '--display-name "demo-api.dev \u00b7 spike/other"')
+
+
 class SignalDetectionTest(unittest.TestCase):
     def signals(self, command: str) -> orca_status_hook.Turn:
         turn = orca_status_hook.Turn()
@@ -468,13 +686,13 @@ class SignalDetectionTest(unittest.TestCase):
         # Regression: a quoted or unrelated command counted as an event
         self.assertTrue(self.signals("git commit -m x").commit)
         self.assertTrue(self.signals("orca terminal rename --terminal t --title x").rename)
-        named = self.signals("orca worktree set --worktree active --display-name x")
-        self.assertTrue(named.set_any and named.named)
-        self.assertFalse(self.signals("orca worktree set --worktree active --comment x").named)
+        for command in ("git switch x", "git checkout -b y", "git -C /tmp/work branch z", "git commit -m x"):
+            with self.subTest(command=command):
+                self.assertTrue(self.signals(command).git_change)
         for command in ('echo "git commit"', "gh pr view 1", "git status", "orca worktree current --json"):
             with self.subTest(command=command):
                 turn = self.signals(command)
-                self.assertFalse(turn.commit or turn.set_any or turn.rename)
+                self.assertFalse(turn.commit or turn.git_change or turn.rename)
 
 
 if __name__ == "__main__":
