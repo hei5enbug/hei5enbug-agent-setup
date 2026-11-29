@@ -13,6 +13,11 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from text_review_retry import (  # noqa: E402
+    CAUSE_TIMEOUT, classify, review_with_retry, sections, shared_cause, unique,
+)
+
 KINDS = (
     "pr-description", "review-reply", "issue-body", "ticket-comment", "commit-message",
     "chat-message", "shared-document", "final-report", "other",
@@ -82,6 +87,15 @@ Answer with one JSON object in a ```json fence and nothing after it:
 {"findings": [{"type": "removable" | "missing" | "ambiguous", "quote": "...", "reason": "..."}], \
 "over_budget_facts": ["..."]}
 An empty findings list means the draft passes.
+"""
+
+PART_HEADING = "## Part of the draft to review\n"
+PART_TEXT = """\
+You review one part of this draft: lines {start} to {end}, counting its first line as line 1. Apply the two passes, \
+the sentence-by-sentence check, and the list of facts that cutting to the budget would lose, to these lines only, and \
+report no finding whose quote lies outside them. Another reviewer reads each other part. Content elsewhere in the \
+draft counts as present. Never report it as missing, and never report a sentence in these lines as a restatement of \
+it. The whole draft, the destination's writing rules, and the sources are given as reference.
 """
 
 TOOL_MARK_HEADING = "## Cut item: tool marks\n"
@@ -342,8 +356,12 @@ def flagged_section(advisories: list[dict]) -> list[str]:
 
 
 def build_assignment(kind: str, draft: str, rules: list, sources: list, notes: list[str], budget: int | None,
-                     advisories: list[dict]) -> str:
-    parts = [REVIEWER_INSTRUCTIONS, TOOL_MARK_HEADING, TOOL_MARK_ITEM]
+                     advisories: list[dict], section: tuple[int, int] | None = None) -> str:
+    parts = [REVIEWER_INSTRUCTIONS]
+    if section:
+        parts += [PART_HEADING, PART_TEXT.format(start=section[0], end=section[1])]
+        advisories = [item for item in advisories if section[0] <= item["line"] <= section[1]]
+    parts += [TOOL_MARK_HEADING, TOOL_MARK_ITEM]
     parts += [f"Text kind: {kind}\n", f"Reader: {READERS[kind]}\n"]
     parts += flagged_section(advisories)
     parts += named_files("Destination writing rules", rules)
@@ -386,16 +404,19 @@ def parse_result(text: str) -> dict:
     return {"findings": findings, "over_budget_facts": facts}
 
 
-def prepare_folder(work: Path, assignment: str) -> tuple[Path, Path]:
+def prepare_folder(work: Path, assignments: list[str]) -> list[tuple[Path, Path]]:
     try:
         started = subprocess.run(["git", "init", "-q", str(work)], capture_output=True, check=False)
         if started.returncode != 0:
             raise ReviewFailure("git init failed for the reviewer's folder", NO_RUNNER)
-        assignment_file = work / "assignment.md"
-        assignment_file.write_text(assignment, encoding="utf-8")
+        pairs = []
+        for index, assignment in enumerate(assignments):
+            assignment_file = work / f"assignment-{index}.md"
+            assignment_file.write_text(assignment, encoding="utf-8")
+            pairs.append((assignment_file, work / f"result-{index}.md"))
     except OSError as error:
         raise ReviewFailure(f"cannot prepare the reviewer's folder: {error}", NO_RUNNER) from error
-    return assignment_file, work / "result.md"
+    return pairs
 
 
 def failure_cause(done: subprocess.CompletedProcess) -> str:
@@ -404,34 +425,77 @@ def failure_cause(done: subprocess.CompletedProcess) -> str:
     return " | ".join(parts) if parts else "the runner gave no output"
 
 
-def run_reviewer(args: argparse.Namespace, assignment: str, model: str) -> dict:
+def failed_outcome(message: str, runner: dict = NO_RUNNER, cause: str | None = None, reason: str | None = None) -> dict:
+    return {"error": message, "cause": cause or classify(message), "runner": runner, **({"reason": reason} if reason else {})}
+
+
+def pair_statuses(done: subprocess.CompletedProcess, count: int) -> list[dict]:
+    """The runner's exit and verified flag of each pair: the call's own for one pair, else each status line it printed."""
+    if count == 1:
+        return [{"exit": done.returncode, "verified": parse_status(done.stdout)}]
+    lines = [line for line in done.stdout.splitlines() if line.strip()]
+    if len(lines) != count:
+        return [{"exit": done.returncode, "verified": None} for _ in range(count)]
+    statuses = []
+    for line in lines:
+        try:
+            code = json.loads(line).get("exit")
+        except (ValueError, AttributeError):
+            code = None
+        statuses.append({"exit": code if isinstance(code, int) else done.returncode, "verified": parse_status(line)})
+    return statuses
+
+
+def pair_causes(done: subprocess.CompletedProcess, statuses: list[dict]) -> list[str]:
+    """The runner's error text of each pair: its own error line for each failed pair of a call with several, else the whole output."""
+    failed = [index for index, status in enumerate(statuses) if status["exit"] != 0]
+    lines = [line.strip()[-FAILURE_TAIL_LIMIT:] for line in done.stderr.splitlines() if line.startswith("role_runner: ")]
+    if len(statuses) > 1 and len(lines) == len(failed):
+        return [lines[failed.index(index)] if index in failed else "" for index in range(len(statuses))]
+    return [failure_cause(done)] * len(statuses)
+
+
+def read_outcome(result_file: Path, runner: dict) -> dict:
+    if not result_file.is_file():
+        return failed_outcome("the runner wrote no result file", runner)
+    try:
+        return {**parse_result(result_file.read_text(encoding="utf-8")), "runner": runner}
+    except (TextReviewError, OSError, UnicodeDecodeError) as error:
+        return failed_outcome(str(error), runner)
+
+
+def run_attempt(args: argparse.Namespace, assignments: list[str], model: str) -> list[dict]:
+    """Run the reviewer once over every assignment in one runner call; return one outcome each, a result or a failure with its cause."""
     try:
         work = Path(tempfile.mkdtemp(prefix="text-review-"))
     except OSError as error:
-        raise ReviewFailure(f"cannot create the reviewer's folder: {error}", NO_RUNNER) from error
+        return [failed_outcome(f"cannot create the reviewer's folder: {error}") for _ in assignments]
     try:
-        assignment_file, result_file = prepare_folder(work, assignment)
+        try:
+            pairs = prepare_folder(work, assignments)
+        except ReviewFailure as failure:
+            return [failed_outcome(str(failure)) for _ in assignments]
         command = [sys.executable, str(Path(args.runner).resolve()), "reviewer", "--model", model, "--timeout", str(args.timeout),
-                   "--assignment", str(assignment_file), "--result", str(result_file),
+                   *[flag for assignment_file, result_file in pairs
+                     for flag in ("--assignment", str(assignment_file), "--result", str(result_file))],
                    *(["--service-tier", args.service_tier] if args.service_tier else [])]
         try:
             done = subprocess.run(command, cwd=work, capture_output=True, text=True,
                                   timeout=args.timeout * RUNNER_TIMEOUT_STAGES + RUNNER_GRACE_SECONDS)
-        except (OSError, subprocess.TimeoutExpired) as error:
-            raise TextReviewError(f"the runner did not finish: {error}", EXIT_REVIEW_FAILED) from error
-        runner = {"exit": done.returncode, "verified": parse_status(done.stdout)}
-        try:
-            if done.returncode != 0:
-                cause = failure_cause(done)
+        except subprocess.TimeoutExpired as error:
+            return [failed_outcome(f"the runner did not finish: {error}", cause=CAUSE_TIMEOUT) for _ in assignments]
+        except OSError as error:
+            return [failed_outcome(f"the runner did not finish: {error}") for _ in assignments]
+        statuses = pair_statuses(done, len(pairs))
+        causes = pair_causes(done, statuses)
+        outcomes = []
+        for (_, result_file), status, cause in zip(pairs, statuses, causes):
+            if status["exit"] == 0:
+                outcomes.append(read_outcome(result_file, status))
+            else:
                 reason = USAGE_LIMIT_REASON if USAGE_LIMIT_OUTPUT.search(cause) else None
-                raise ReviewFailure(f"the runner exited with {done.returncode}: {cause}", runner, reason)
-            if not result_file.is_file():
-                raise TextReviewError("the runner wrote no result file", EXIT_REVIEW_FAILED)
-            return {**parse_result(result_file.read_text(encoding="utf-8")), "runner": runner}
-        except ReviewFailure:
-            raise
-        except (TextReviewError, OSError, UnicodeDecodeError) as error:
-            raise ReviewFailure(str(error), runner) from error
+                outcomes.append(failed_outcome(f"the runner exited with {status['exit']}: {cause}", status, reason=reason))
+        return outcomes
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -503,44 +567,42 @@ def command_review(args: argparse.Namespace) -> int:
     model = args.model or REVIEW_MODELS[args.kind]
     base = {"stage": "review", "kind": args.kind, "model": model}
     assignment = build_assignment(args.kind, draft, rules, sources, args.note, args.budget, advisories)
+    spans = sections(prose_lines(draft), len(draft.splitlines()))
+
+    def part_assignments() -> list[str]:
+        return [build_assignment(args.kind, draft, rules, sources, args.note, args.budget, advisories, span) for span in spans]
+
+    def attempt(assignments: list[str]) -> list[dict]:
+        return run_attempt(args, assignments, model)
+
     with ThreadPoolExecutor(max_workers=args.reviews) as pool:
-        outcomes = list(pool.map(lambda _: review_once(args, assignment, model), range(args.reviews)))
+        outcomes = list(pool.map(lambda _: review_with_retry(attempt, assignment, part_assignments), range(args.reviews)))
     runners = [outcome["runner"] for outcome in outcomes]
     findings = unique(item for outcome in outcomes for item in outcome.get("findings", []))
     facts = unique(fact for outcome in outcomes for fact in outcome.get("over_budget_facts", []))
-    errors = [outcome["error"] for outcome in outcomes if "error" in outcome]
+    errors = [item for outcome in outcomes for item in error_items(outcome)]
+    partial = any(outcome.get("partial") for outcome in outcomes)
     limited = bool(errors) and all(outcome.get("reason") == USAGE_LIMIT_REASON for outcome in outcomes if "error" in outcome)
     status = {"runner": runners[0], "runners": runners}
-    if findings:
+    if findings and not partial:
         emit({**base, "findings": findings, "over_budget_facts": facts, **status, **({"errors": errors} if errors else {})})
         return EXIT_FINDINGS
     if limited:
-        emit({**base, "reason": USAGE_LIMIT_REASON, "error": "; ".join(errors), **status})
+        emit({**base, "reason": USAGE_LIMIT_REASON, "error": "; ".join(item["error"] for item in errors), **status})
         return EXIT_USAGE_LIMIT
     if errors:
-        emit({**base, "error": "; ".join(errors), **status})
+        found = {"findings": findings, "over_budget_facts": facts} if partial else {}
+        emit({**base, "error": "; ".join(item["error"] for item in errors), "cause": shared_cause([item["cause"] for item in errors]),
+              "errors": errors, **found, **status})
         return EXIT_REVIEW_FAILED
     emit({**base, "findings": [], "over_budget_facts": facts, **status, **passed_digest(args.kind, draft)})
     return EXIT_OK
 
 
-def review_once(args: argparse.Namespace, assignment: str, model: str) -> dict:
-    try:
-        return run_reviewer(args, assignment, model)
-    except ReviewFailure as failure:
-        return {"error": str(failure), "runner": failure.runner, **({"reason": failure.reason} if failure.reason else {})}
-    except (TextReviewError, OSError) as failure:
-        return {"error": str(failure), "runner": NO_RUNNER}
-
-
-def unique(items) -> list:
-    seen, kept = set(), []
-    for item in items:
-        key = (item.get("type"), item.get("quote")) if isinstance(item, dict) else item
-        if key not in seen:
-            seen.add(key)
-            kept.append(item)
-    return kept
+def error_items(outcome: dict) -> list[dict]:
+    if "errors" in outcome:
+        return outcome["errors"]
+    return [{"error": outcome["error"], "cause": outcome["cause"]}] if "error" in outcome else []
 
 
 def main(argv: list[str] | None = None) -> int:

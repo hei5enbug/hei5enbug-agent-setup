@@ -37,6 +37,8 @@ STUB_RUNNER = textwrap.dedent(
         sys.stderr.write("role_runner: codex exited with 1: authentication failed\\n")
     elif mode == "auth-stdout":
         print("authentication failed")
+    elif mode == "no-result":
+        sys.exit(0)
     sys.exit(1)
     """
 )
@@ -102,6 +104,25 @@ class StubRunnerFailureTest(FailureTestCase):
         self.assertIn("exited with 1: the runner gave no output", payload["error"])
         self.assertFalse(payload["error"].rstrip().endswith("exited with 1:"))
 
+    def test_러너가_0으로_끝나고_결과_파일을_쓰지_않으면_기존_오류_문구와_no_verdict_원인을_종료_코드_3으로_낸다(self):
+        # given
+        mode = "no-result"
+        # when
+        result = self.stub_review(mode)
+        # then
+        payload = json.loads(result.stdout)
+        self.assertEqual(EXIT_REVIEW_FAILED, result.returncode)
+        self.assertEqual("the runner wrote no result file", payload["error"])
+        self.assertEqual("no_verdict", payload["cause"])
+
+    def test_다른_이유의_실패도_no_verdict_원인을_가진다(self):
+        # given
+        mode = "auth"
+        # when
+        result = self.stub_review(mode)
+        # then
+        self.assertEqual("no_verdict", json.loads(result.stdout)["cause"])
+
     def test_검토자_둘이_모두_사용량_한도로_실패하면_4를_내고_하나라도_다른_이유로_실패하면_3을_낸다(self):
         # given
         reviews = ("--reviews", "2")
@@ -125,7 +146,7 @@ class FakeCodexRunnerTest(FailureTestCase):
         shutil.copy(FAKE_CODEX, self.bin / "codex")
         self.log = self.root / "codex-calls.jsonl"
 
-    def codex_review(self, message=None, stream="stderr"):
+    def codex_review(self, message=None, stream="stderr", sleep=None, extra=()):
         env = {
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "FAKE_CODEX_STREAM": stream,
             "FAKE_CODEX_LOG": str(self.log), "XDG_STATE_HOME": str(self.root / "state"),
@@ -133,7 +154,9 @@ class FakeCodexRunnerTest(FailureTestCase):
         }
         if message is not None:
             env["FAKE_CODEX_MESSAGE"] = message
-        return self.review(env=env)
+        if sleep is not None:
+            env["FAKE_CODEX_SLEEP"] = str(sleep)
+        return self.review(*extra, env=env)
 
     def calls(self):
         return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
@@ -148,6 +171,19 @@ class FakeCodexRunnerTest(FailureTestCase):
         self.assertEqual("usage_limit", payload["reason"])
         self.assertIn(USAGE_LIMIT_MESSAGE, payload["error"])
         self.assertEqual(1, sum(call[:1] == ["exec"] for call in self.calls()))
+
+    def test_자식_명령이_제한_시간보다_오래_걸리면_timeout_원인을_내고_통째로_한_번만_다시_돌리며_다른_원인과_구별된다(self):
+        # given
+        sleep = 5
+        # when
+        timed_out = self.codex_review(sleep=sleep, extra=("--timeout", "1"))
+        # then
+        payload = json.loads(timed_out.stdout)
+        self.assertEqual(EXIT_REVIEW_FAILED, timed_out.returncode)
+        self.assertEqual("timeout", payload["cause"])
+        self.assertIn("exceeded the 1 second timeout", payload["error"])
+        self.assertEqual(2, sum(call[:1] == ["exec"] for call in self.calls()))
+        self.assertNotEqual("no_verdict", payload["cause"])
 
     def test_가짜_codex가_표준_출력으로_사용량_한도를_내도_실제_러너를_거쳐_종료_코드_4와_그_메시지를_낸다(self):
         # given
@@ -187,6 +223,9 @@ class SharedTextRuleTest(unittest.TestCase):
         # then
         self.assertIn("ask before posting externally", exit3)
         self.assertIn("`error`", exit3)
+        for cause in ("`cause`", "`timeout`", "`limit`", "`no_verdict`", "`mixed`"):
+            self.assertIn(cause, exit3)
+        self.assertIn("do not rerun `review`", exit3)
         self.assertIn("usage limit", exit4)
         self.assertIn("without asking", exit4)
         self.assertIn("did not run because the reviewer's usage limit was reached", exit4)

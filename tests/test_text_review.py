@@ -524,8 +524,7 @@ class ReviewTest(unittest.TestCase):
             ["review", "--kind", "other", "--draft", "-", "--timeout", str(timeout), "--runner", str(self.runner)])
         # when
         with mock.patch.object(module.subprocess, "run", capture):
-            with self.assertRaises(module.TextReviewError):
-                module.run_reviewer(args, "assignment", "gpt-6.1-sol")
+            module.run_attempt(args, ["assignment"], "gpt-6.1-sol")
         # then
         self.assertGreaterEqual(seen["timeout"], 4 * timeout)
 

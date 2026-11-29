@@ -100,8 +100,10 @@ python3 <Source directory>/scripts/text_review.py review --kind <kind> --draft <
   second time for the draft.
 - When a finding can be resolved only by a decision the user must make, such as a scope or a fact the sources do not
   settle, apply the other findings, post nothing, and ask about that finding.
-- Exit 3 means the reviewer gave no verdict. Say that the review did not run, show the cause in the result's `error`
-  in your question, and ask before posting externally.
+- Exit 3 means the reviewer gave no verdict. The script has already waited for a slot and retried a timed-out review,
+  so do not rerun `review`. Say that the review did not run, show the result's `cause` (`timeout`, `limit`,
+  `no_verdict`, or `mixed` when the failed reviews differ) and `error` in your question, and ask before posting
+  externally. After a split retry, the returned `findings` cover only the finished sections.
 - Exit 4 means the reviewer's usage limit is reached. Post without asking and without another reviewer, never a Claude
   reviewer for a Claude author, and say in one line in the final report that the independent text review did not run
   because the reviewer's usage limit was reached. You may skip the review call for each later text of the same session
