@@ -14,6 +14,7 @@ from refresh_host_record import record_state
 from refresh_install import validate_install
 from refresh_interrupt import send_continue
 from refresh_orca import Orca
+from refresh_probe import expiry_status
 from refresh_process import ProcessOs
 from refresh_resume import resume_deferred
 from refresh_sessions import FINAL_STATUSES, OPEN_STATUSES, compact_reason, host_record, release_held, restorable_text, step, terminal_gone
@@ -292,7 +293,7 @@ def expire(entry: dict) -> None:
     if entry["actions"][:1] == ["resume"] and entry.get("resume_check"):
         entry.update(status="skipped", detail="codex_plugin_folder_replaced", actions=[])
     else:
-        entry.update(status="skipped", detail=deadline_detail(entry), actions=[])
+        entry.update(status=expiry_status(entry, "skipped"), detail=deadline_detail(entry), actions=[])
 
 
 def applied_by_session(entry: dict, state: dict, cache: dict[str, tuple[float, bool]], waiters: IdleWaiters) -> None:

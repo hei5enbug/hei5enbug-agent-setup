@@ -118,7 +118,7 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
      뜻이며, 새로고침한 고아 세션은 `orphaned`를 보고한다. `input_clear_failed`는 입력 줄을 지우지 못해 아무것도 보내지 않았거나
      (`input`이 `clear_failed`), 스크립트가 글을 다시 입력했다는 뜻이다. `orchestration_mail_pending`은 Orca가
      그 세션 앞으로 읽지 않은 오케스트레이션 메일을 아직 갖고 있었거나 그 여부를 알 수 없어서, 아무것도 입력하거나 보내지
-     않았다는 뜻이다. `queued_unconfirmed`는 대기열의 명령이 한 시간 안에 확인되지 않았으며 여전히 실행될 수 있다는 뜻이다.
+     않았다는 뜻이다. `queued_unconfirmed`는 대기열의 명령이 한 시간 안에 확인되지 않았으며 여전히 실행될 수 있다는 뜻이다. `probe_kept_interrupted`는 깨끗한 입력 줄의 확인이 도우미의 한도까지 매번 끊겼다는 뜻이다.
    - 모든 세션은 `ready_signal`(전송을 허용한 신호인 `host_record` 또는 `tui_idle`)도 보고하고, 입력을 붙들었다면
      `input`(`restored`, 정확히 되돌릴 수 없는 입력이면 `cleared`)도 보고한다.
      Claude Code 세션은 `release`도 보고하며, 설치된 릴리스보다 오래된 릴리스로 실행 중이거나 실행 파일이 없어졌으면 두 버전과
@@ -129,9 +129,9 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
      플러그인의 MCP 도구가 바뀌었다는 뜻이다. 사용자 승인 없이 강제로 진행하지 않는다.
      `compact_dialog_open`은 `/compact`가 "acts on the main conversation, not this
      agent" 대화상자가 아닌 다른 대화상자를 열었다는 뜻이며, 스크립트는 키를 보내지 않고 그대로 둔다. 그 대화상자는
-     선택을 `Run /compact on the main conversation`으로 옮겨 답하며 `Cancel`은 절대 확인하지 않는다. `probe_interrupted_check_input`은 스크립트가 입력 줄을 확인하는 동안 입력 줄이 바뀌고
-     원래 상태로 돌아오지 않았거나, 그런 확인 중단이 계속됐다는 뜻이다. 스크립트는 직접 입력하지 않은 내용을 지우지 않으므로, 해당 세션 입력 줄에 불필요한 `x`가 있는지
-     확인하라고 알린다. `probe_character_left`도 같은 뜻이며, 남은 `x`는 줄의 `probe_position`(1부터 시작) 위치에 있다.
+     선택을 `Run /compact on the main conversation`으로 옮겨 답하며 `Cancel`은 절대 확인하지 않는다. `probe_interrupted_check_input`은 입력 줄 확인이 끊긴 뒤 도우미의 한도까지
+     스크립트의 `x`가 줄에 남았는지 알 수 없었다는 뜻이다. 스크립트는 직접 입력하지 않은 내용을 지우지 않으므로, 해당 세션 입력 줄에 불필요한 `x`가 있는지
+     확인하라고 알린다. `probe_character_left`는 남은 `x`가 줄의 `probe_position`(1부터 시작) 위치에 있다는 뜻이다.
      `input_restore_unconfirmed`는 저장한 글이 입력 줄에 다시 있는지 확인되지 않았다는 뜻이고,
      `input_not_restored_line_in_use`는 사용자가 새 글을 입력해 저장한 글을 다시 입력하지 않았으며 그 글은 사라졌다는
      뜻이다. 해당 세션의 입력 줄을 확인하라고 알린다. `helper_start_failed`는 이 세션의 후속 작업을 시작하지

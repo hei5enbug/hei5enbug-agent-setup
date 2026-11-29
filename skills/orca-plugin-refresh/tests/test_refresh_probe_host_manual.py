@@ -15,6 +15,7 @@ from test_orca_plugin_refresh import CLAUDE_EMPTY, FakeOrca, refresh, terminal
 from test_refresh_resume import HANDLE, ResumeCase
 
 import refresh_core
+import refresh_probe
 import refresh_process
 import refresh_resume
 import refresh_sessions
@@ -71,9 +72,10 @@ class ProbeInterruptedTest(unittest.TestCase):
 
     def setUp(self):
         self.clock = FakeClock()
-        patcher = patch.object(refresh_sessions, "time", SimpleNamespace(time=self.clock.time, sleep=self.clock.sleep))
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for module in (refresh_sessions, refresh_probe):
+            patcher = patch.object(module, "time", SimpleNamespace(time=self.clock.time, sleep=self.clock.sleep))
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def test_커서가_글_중간이면_확인_글자만_지우고_입력은_그대로_둔다(self):
         """확인 글자가 글 중간에 끼어 들어가도 그 글자 하나만 백스페이스로 지우고, 쓰던 글을 입력으로 판정한다."""
@@ -108,12 +110,12 @@ class ProbeInterruptedTest(unittest.TestCase):
         self.assertEqual(6, refresh.public({**entry, "handle": "term_claude"})["probe_position"])
 
     def test_확인_중_초안이_다른_글로_바뀌면_위치를_주장하지_않고_지우지도_않는다(self):
-        """확인 글자 말고도 초안이 바뀌어 위치를 알 수 없으면 키를 더 보내지 않고 probe_interrupted_check_input으로 알린다."""
+        """확인 글자 말고도 초안이 바뀌어 위치를 알 수 없으면 키를 더 보내지 않고 세션을 기다리게 두며 probe_interrupted_check_input으로 알린다."""
         # Given
         fake = CursorOrca([terminal("term_claude", "claude")], typed={"term_claude": self.TYPED}, cursor=len(self.TYPED))
 
         def user_edits(fake, handle, text):
-            fake.typed[handle] = "다른 글"
+            fake.typed[handle] = "다른 글x"
         fake.on_keys = user_edits
         entry = {"handle": "term_claude", "host": "claude", "status": "pending", "actions": ["reload"], "draft_seen": (self.TYPED, 0.0)}
         live = {"term_claude": terminal("term_claude", "claude")}
@@ -123,7 +125,7 @@ class ProbeInterruptedTest(unittest.TestCase):
             refresh.step(fake, entry, {}, live)
 
         # Then
-        self.assertEqual(("failed", "probe_interrupted_check_input"), (entry["status"], entry["detail"]))
+        self.assertEqual(("pending", "probe_interrupted_check_input"), (entry["status"], entry["detail"]))
         self.assertNotIn("probe_position", entry)
         self.assertEqual([("term_claude", refresh.PROBE_KEY)], fake.keystrokes)
 

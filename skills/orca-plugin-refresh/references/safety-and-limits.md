@@ -49,9 +49,22 @@
   the helper, completing a line that a failed clear left partly cleared; a crash between the clear and the restore
   loses it. Input that cannot be restored exactly is cleared the same way before the refresh is applied, the
   report says `cleared`, and the cleared input is not kept anywhere.
-  When a check is interrupted but the draft then returns to its earlier state or empties, no character of the
-  script's remains, so it checks again later, up to three more times. The script checks the draft again just before
-  each send.
+  The script checks the draft again just before each send.
+- When a check is interrupted, the script reads the draft at once and at every later check, keeping only a digest
+  of the draft the probe started from, never its text. The line is clean when the draft is empty, equals the draft
+  read just before the probe, or contains no probe character at all.
+  - The probe character is found on the line: the session ends `failed` with `probe_character_left` at once, and the
+    script types nothing more into it.
+  - The line is clean: the session stays pending, and the script probes again once the draft has stayed unchanged for
+    five seconds, with no limit on the number of checks. At the end of the foreground pass the session goes to the
+    helper as `deferred` and keeps waiting there.
+  - The line is not clean and no probe character position is found, such as a changed draft that contains an `x`: the
+    script types nothing, keeps the session pending, hands it to the helper in the same way, and reads the line at
+    every check, probing again once it is clean.
+  - At the helper's one-hour limit, a session waiting on an unclean line ends `failed` with
+    `probe_interrupted_check_input`: check its input line for a stray `x`, because the script never deletes input it
+    did not type. A session whose line was clean when last read ends `skipped` with `probe_kept_interrupted`: every
+    check was interrupted, and no character of the script's was found.
 - `/clear` runs only after Claude Code refuses to compact and the transcript, read again right before the send,
   holds no prompt.
 - Each result is confirmed from transcript records appended after the send, or from a marker rewritten after it,

@@ -85,7 +85,7 @@ def follow_item(entry: dict, mode: str, handed: float) -> dict:
     queued = bool(entry.get("queued"))
     point = ({"handoff_transcript": entry.get("queue_transcript"), "handoff_offset": entry.get("queue_offset")}
              if queued else handoff_point(entry["handle"]))
-    return ({key: entry.get(key) for key in ("handle", "host", "actions", "planned", "title", "worktree", "compact_reason", "detail", "probe_retries",
+    return ({key: entry.get(key) for key in ("handle", "host", "actions", "planned", "title", "worktree", "compact_reason", "detail", "probe_before",
                                              "screen_identified", "input", "ready_signal", "release", "host_release_outdated", "orphaned")}
             | {key: entry[key] for key in ("completed", "note", "compact_after_resume", "queued", "queued_at", "queue_transcript", "queue_offset",
                                            "keep_unrestorable_input", "owes_continue", "compact_while_owing") if entry.get(key)}

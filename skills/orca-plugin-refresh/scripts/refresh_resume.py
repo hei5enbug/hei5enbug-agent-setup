@@ -285,6 +285,7 @@ def resume_outdated(orca: Orca, sessions: Sequence[dict], state: dict, run_id: s
 
 
 WAITING_REASONS = frozenset({"busy", "background_task", "host_record_unavailable", "unsent_input", "input_unknown", "probe_interrupted",
+                             "probe_kept_interrupted", "probe_interrupted_check_input",
                              "terminal_orphaned", "terminal_unavailable", "orchestration_mail_pending"})
 
 

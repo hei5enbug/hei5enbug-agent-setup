@@ -108,7 +108,7 @@ class ResumeCase(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         for module, name, value in ((refresh_sessions, "POLL_SECONDS", 0), (refresh_sessions, "DRAFT_STABLE_SECONDS", 0),
-                                    (refresh_sessions, "PROBE_RECHECK_SECONDS", 0), (refresh_sessions, "CLEAR_SETTLE_SECONDS", 0),
+                                    (refresh_sessions, "CLEAR_SETTLE_SECONDS", 0),
                                     (refresh_sessions, "TYPE_CONFIRM_SECONDS", 0), (refresh_resume, "EXIT_TIMEOUT", 0.05), (refresh_resume, "LATE_EXIT_TIMEOUT", 0.05),
                                     (refresh_sessions, "SCREEN_REREAD_SECONDS", 0),
                                     (refresh_resume, "MARKER_TIMEOUT", 0.05), (refresh_resume, "READY_TIMEOUT", 0.05),

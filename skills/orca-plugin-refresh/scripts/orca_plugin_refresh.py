@@ -61,12 +61,12 @@ from refresh_screen import (  # noqa: E402
 )
 from refresh_sessions import (  # noqa: E402
     BACKSPACE, CLAUDE_COMPACT_ERROR, CLAUDE_COMPACTED, CLAUDE_NOTHING_TO_COMPACT, CLEAR_TIMEOUT, CODEX_COMPACTED,
-    COMMAND_RECORD_PREFIXES, COMMANDS, COMPACT_TIMEOUT, DRAFT_STABLE_SECONDS, FINAL_STATUSES, POLL_SECONDS, PROBE_KEY,
-    PROBE_RECHECK_SECONDS, PROBE_RETRIES, RELOAD_DONE, RELOAD_REFUSED, RELOAD_TIMEOUT, TRANSCRIPT_TAIL_BYTES, agent_host,
-    claude_draft_state, claude_has_prompts, compact_reason, drive, finish, last_item_is, marker_host, newer_marker,
-    plan_sessions, probe_left_input_clean, read_marker, ready, result_counts, settle, step, terminal_gone, terminal_host,
-    transcript_outcome, transcript_records, transcript_size, verify,
+    COMMAND_RECORD_PREFIXES, COMMANDS, COMPACT_TIMEOUT, DRAFT_STABLE_SECONDS, FINAL_STATUSES, POLL_SECONDS, RELOAD_DONE,
+    RELOAD_REFUSED, RELOAD_TIMEOUT, TRANSCRIPT_TAIL_BYTES, agent_host, claude_has_prompts, compact_reason, drive, finish,
+    last_item_is, marker_host, newer_marker, plan_sessions, read_marker, ready, result_counts, settle, step, terminal_gone,
+    terminal_host, transcript_outcome, transcript_records, transcript_size, verify,
 )
+from refresh_probe import PROBE_KEY, claude_draft_state  # noqa: E402
 from refresh_sessions import HELD_INPUT, OPEN_STATUSES, host_record, release_held  # noqa: E402
 
 RUNTIME_PATHS = ("skills", "instructions", "scripts", "hooks", "config", "agents", "standalone-agents", ".claude-plugin", ".codex-plugin")

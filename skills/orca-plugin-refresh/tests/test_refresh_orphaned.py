@@ -58,7 +58,7 @@ class OrphanCase(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         for module, name, value in ((refresh_sessions, "POLL_SECONDS", 0), (refresh_sessions, "DRAFT_STABLE_SECONDS", 0),
-                                    (refresh_sessions, "PROBE_RECHECK_SECONDS", 0), (refresh_sessions, "CLEAR_SETTLE_SECONDS", 0),
+                                    (refresh_sessions, "CLEAR_SETTLE_SECONDS", 0),
                                     (refresh_sessions, "TYPE_CONFIRM_SECONDS", 0), (refresh_follow, "IDLE_CONFIRM_SECONDS", 0),
                                     (refresh_orphans, "READY_TIMEOUT", 0.05)):
             patcher = patch.object(module, name, value)

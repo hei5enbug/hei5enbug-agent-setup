@@ -12,6 +12,7 @@ from refresh_codex_session import replaced_before_start
 from refresh_dialog import answer_compact_dialog, dialog_open
 from refresh_host_record import COMMAND_RECORD_PREFIXES, TRANSCRIPT_TAIL_BYTES, background_pending, record_state
 from refresh_orca import Orca
+from refresh_probe import BACKSPACE, PROBE_UNJUDGED, after_interrupt, claude_draft_state, expiry_status, pending_reason, settle
 from refresh_outcome import (
     CLAUDE_COMPACT_ERROR, CLAUDE_COMPACTED, CLAUDE_NOTHING_TO_COMPACT, CODEX_COMPACTED, COMMANDS, RELOAD_DONE, RELOAD_REFUSED, claude_has_prompts,
     last_item_is,
@@ -23,10 +24,7 @@ from refresh_screen import composer_bounds, input_state, codex_fresh, screen_hos
 
 
 CLEAR_TIMEOUT = 60.0
-PROBE_KEY = "x"
 DRAFT_STABLE_SECONDS = 5.0
-PROBE_RETRIES = 3
-PROBE_RECHECK_SECONDS = 3.0
 SCREEN_REREADS = 2
 SCREEN_REREAD_SECONDS = 0.5
 CLEAR_SETTLE_SECONDS = 3.0
@@ -37,7 +35,6 @@ CLEAR_ROUNDS = 3
 RESTORE_WAIT_SECONDS = 120.0
 UNRESTORABLE_INPUT = re.compile(r"\[Pasted text #\d+|\[Image #\d+\]")
 HELD_INPUT: dict[str, str] = {}
-BACKSPACE = "\x7f"
 POLL_SECONDS = 2.0
 FINAL_STATUSES = frozenset({"done", "skipped", "failed"})
 OPEN_STATUSES = frozenset({"pending", "sent", "restoring"})
@@ -173,85 +170,10 @@ def plan_sessions(orca: Orca, state: dict, mode: str, only: Sequence[str]) -> li
     return sessions
 
 
-def settle(read: Callable[[], object], until: Callable[[object], bool], sleep: Callable[[float], None], seconds: float = 3.0) -> object:
-    deadline = time.time() + seconds
-    value = read()
-    while not until(value) and time.time() < deadline:
-        sleep(0.3)
-        value = read()
-    return value
-
-
-def probe_position(draft: str, shown: object) -> int | None:
-    """The offset at which `shown` is `draft` with one probe character inserted, else None."""
-    if shown == PROBE_KEY:
-        return 0
-    if not isinstance(shown, str) or len(shown) != len(draft) + 1:
-        return None
-    return next((index for index in range(len(draft) + 1) if shown == draft[:index] + PROBE_KEY + draft[index:]), None)
-
-
-def probe_location(draft: str, shown: object) -> int | None:
-    """The offset of the probe character in `shown` when other input was added around it: `shown` still holds all of
-    `draft`, and the one probe character sits in the added stretch; None when text was replaced or the character is
-    not the only one of its kind there."""
-    if not isinstance(shown, str):
-        return None
-    exact = probe_position(draft, shown)
-    if exact is not None:
-        return exact
-    limit = min(len(draft), len(shown))
-    head = next((index for index in range(limit) if draft[index] != shown[index]), limit)
-    tail = next((index for index in range(limit - head) if draft[-1 - index] != shown[-1 - index]), limit - head)
-    added = shown[head:len(shown) - tail]
-    return head + added.index(PROBE_KEY) if head + tail == len(draft) and added.count(PROBE_KEY) == 1 else None
-
-
-def claude_draft_state(orca: Orca, handle: str, draft: str, sleep: Callable[[float], None] = time.sleep,
-                       trace: dict | None = None) -> str:
-    """Tell typed text from Claude Code's ghost prompt suggestion; return `empty`, `text`, or `interrupted`.
-
-    Orca reports both as `draft`. Typing one character replaces a suggestion but is inserted into typed text at the
-    cursor, and one backspace removes it again. The backspace is sent only when the draft shows the probe's own
-    character and nothing else changed, so input that arrives during the probe is never deleted. When the character
-    stays on the line, `trace["probe_position"]` holds its 1-based position.
-    """
-    def left(shown: object) -> str:
-        position = probe_location(draft, shown)
-        if trace is not None and position is not None and shown != draft:
-            trace["probe_position"] = position + 1
-        return "interrupted"
-
-    orca.keys(handle, PROBE_KEY)
-    try:
-        probed = settle(lambda: orca.draft(handle), lambda value: value != draft, sleep)
-    except RefreshError:
-        return "interrupted"
-    if probe_position(draft, probed) is None:
-        return left(probed)
-    orca.keys(handle, BACKSPACE)
-    try:
-        restored = settle(lambda: orca.draft(handle), lambda value: value == draft, sleep)
-    except RefreshError:
-        return left(probed)
-    if restored != draft:
-        return left(restored)
-    return "empty" if probed == PROBE_KEY else "text"
-
-
 def terminal_gone(entry: dict, live: dict[str, dict]) -> bool:
     """True when the session's terminal left Orca's list or no longer runs the entry's agent host."""
     terminal = live.get(entry["handle"])
     return terminal is None or (marker_host(terminal) or agent_host(terminal)) != entry["host"]
-
-
-def probe_left_input_clean(orca: Orca, handle: str, draft: str) -> bool:
-    """True when the draft is back to its pre-probe value or empty, so no probe character of ours remains."""
-    try:
-        after = settle(lambda: orca.draft(handle), lambda value: value == draft or not (isinstance(value, str) and value.strip()), time.sleep, PROBE_RECHECK_SECONDS)
-    except RefreshError:
-        return False
-    return after == draft or not (isinstance(after, str) and after.strip())
 
 
 def restorable_text(draft: object) -> bool:
@@ -277,6 +199,7 @@ def input_ready(orca: Orca, entry: dict, known_text: bool = False) -> tuple[str 
     if entry.get("screen_identified") and screen_host(lines) != entry["host"]:
         return "input_unknown", lines
     entry["observed_draft"] = draft if isinstance(draft, str) else None
+    before = entry.pop("probe_before", None)
     if not (isinstance(draft, str) and draft.strip()):
         state = input_state(entry["host"], lines)
         return (None if state == "empty" else (unsent_input(entry, None, lines)[0] if state == "text" else "input_unknown")), lines
@@ -285,23 +208,20 @@ def input_ready(orca: Orca, entry: dict, known_text: bool = False) -> tuple[str 
     if (known_text or entry.get("keep_unrestorable_input")) and UNRESTORABLE_INPUT.search(draft):
         entry["typed_draft"] = draft
         return unsent_input(entry, draft, lines)
+    wait = pending_reason(entry, before, draft)
+    if wait == PROBE_UNJUDGED:
+        return wait, lines
     seen = entry.get("draft_seen")
     if not seen or seen[0] != draft:
         entry["draft_seen"] = (draft, time.time())
-        return "input_settling", lines
+        return wait or "input_settling", lines
     if time.time() - seen[1] < DRAFT_STABLE_SECONDS:
-        return "input_settling", lines
+        return wait or "input_settling", lines
     trace: dict = {}
     verdict = claude_draft_state(orca, entry["handle"], draft, trace=trace)
     if verdict == "interrupted":
-        retries = entry.get("probe_retries") or 0
-        if retries < PROBE_RETRIES and probe_left_input_clean(orca, entry["handle"], draft):
-            entry["probe_retries"] = retries + 1
-            entry.pop("draft_seen", None)
-            return "input_settling", lines
-        if "probe_position" in trace:
-            entry["probe_position"] = trace["probe_position"]
-        return "probe_interrupted", lines
+        return after_interrupt(orca, entry, draft, trace), lines
+    entry.pop("probe_before", None)
     if verdict == "text":
         entry["typed_draft"] = draft
         return unsent_input(entry, draft, lines)
@@ -659,7 +579,7 @@ def expire_entry(entry: dict, status: str) -> None:
     if entry.get("queueable") and entry.get("turn_unreadable"):
         ask(entry, "state_unreadable")
     else:
-        entry.update(status=status, detail=entry.get("detail") or "deadline_reached")
+        entry.update(status=expiry_status(entry, status), detail=entry.get("detail") or "deadline_reached")
 
 
 def step(orca: Orca, entry: dict, target: dict, live: dict[str, dict]) -> None:

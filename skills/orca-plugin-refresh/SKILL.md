@@ -120,7 +120,7 @@ Before asking a question the script returns in `questions`, or running `decide`,
      reached the deadline, or closed. `terminal_orphaned` means an orphaned terminal (its Orca tab was closed) is not
      connected or not writable; a refreshed orphaned session reports `orphaned`. `input_clear_failed` means the line could not be cleared, so nothing was sent
      (`input` is `clear_failed`), or that the script typed the text back. `orchestration_mail_pending` means Orca
-     still held unread orchestration mail for the session, or could not say, so nothing was typed or sent. `queued_unconfirmed` means queued commands were not confirmed within an hour and may still run.
+     still held unread orchestration mail for the session, or could not say, so nothing was typed or sent. `queued_unconfirmed` means queued commands were not confirmed within an hour and may still run. `probe_kept_interrupted` means every check of a clean input line was interrupted until the helper's limit.
    - Every session also reports `ready_signal` (`host_record` or `tui_idle`, the signal that allowed the send) and,
      when it held input, `input` (`restored`, or `cleared` for input that could not be restored exactly).
      A Claude Code session also reports its `release`, and `host_release_outdated` with both versions when it runs
@@ -132,10 +132,10 @@ Before asking a question the script returns in `questions`, or running `decide`,
      `compact_dialog_open` means `/compact` opened a dialog other than the
      "acts on the main conversation, not this agent" one, which the script leaves open without sending a key; that
      one it answers by moving the selection to `Run /compact on the main conversation` and never confirming
-     `Cancel`. `probe_interrupted_check_input` means the input line changed while the
-     script checked it and did not return to its earlier state, or such checks kept being interrupted; tell the
-     user to check that session's input line for a stray `x`, because the script never deletes input it did not
-     type. `probe_character_left` means the same with the stray `x` at `probe_position` (1-based) in the line.
+     `Cancel`. `probe_interrupted_check_input` means a check of the input line was interrupted
+     and, until the helper's limit, the script could not tell whether its `x` stayed on the line; tell the user to
+     check that session's input line for a stray `x`, because the script never deletes input it did not type.
+     `probe_character_left` means the stray `x` is at `probe_position` (1-based) in the line.
      `input_restore_unconfirmed` means the saved text was not confirmed back on the input line, and
      `input_not_restored_line_in_use` means the user typed new text, so the saved text was not typed back and is
      gone; tell the user to check that session's input line. `helper_start_failed` means this session's follow-up
