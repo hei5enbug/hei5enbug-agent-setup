@@ -46,10 +46,13 @@ STUB_RUNNER = textwrap.dedent(
         elif step == "timeout":
             sys.stderr.write(%(timeout)r + "\\n")
             code = max(code, 3)
+        elif step == "usage":
+            sys.stderr.write("role_runner: codex exited with 1: You have reached your usage limit\\n")
+            code = max(code, 3)
         else:
             open(result, "w").write("```json\\n" + json.dumps(step) + "\\n```\\n")
-        failed = step in ("limit", "timeout")
-        print(json.dumps({"verified": not failed, "exit": {"limit": 5, "timeout": 3}[step] if failed else 0}))
+        failed = step in ("limit", "timeout", "usage")
+        print(json.dumps({"verified": not failed, "exit": {"limit": 5, "timeout": 3, "usage": 3}[step] if failed else 0}))
     sys.exit(code)
     """
 ) % {"limit": LIMIT_TEXT, "timeout": TIMEOUT_TEXT}
@@ -194,6 +197,53 @@ class TimeoutRetryTest(StubRunnerCase):
         self.assertEqual("timeout", payload["cause"])
         self.assertEqual(2, len(runs))
 
+    def test_나눈_부분_하나가_한도에_걸리고_다른_부분이_발견을_냈으면_종료_코드_4가_아니라_3과_원인과_발견을_낸다(self):
+        # given
+        script = [["timeout"], [{"findings": [FINDING]}, "usage"]]
+        # when
+        code, payload = self.review(script, draft=TWO_SECTIONS)
+        # then
+        self.assertEqual(3, code)
+        self.assertEqual("no_verdict", payload["cause"])
+        self.assertEqual([FINDING], payload["findings"])
+        self.assertNotIn("reason", payload)
+
+    def test_나눈_부분이_모두_실패하고_모두_한도이면_종료_코드_4이다(self):
+        # given
+        script = [["timeout"], ["usage", "usage"]]
+        # when
+        code, payload = self.review(script, draft=TWO_SECTIONS)
+        # then
+        self.assertEqual(4, code)
+        self.assertEqual("usage_limit", payload["reason"])
+        self.assertNotIn("findings", payload)
+
+    def test_바깥_제한_시간이_끝나도_끝난_절의_결과는_남기고_끝나지_않은_절만_timeout으로_낸다(self):
+        # given
+        argv = ["review", "--kind", "pr-description", "--draft", str(self.draft), "--runner", str(self.runner)]
+        self.draft.write_text(TWO_SECTIONS, encoding="utf-8")
+        out = io.StringIO()
+        runs = []
+
+        def fake_run(command, **kwargs):
+            if command[0] == "git":
+                return subprocess.CompletedProcess(command, 0)
+            runs.append(command)
+            if len(runs) == 1:
+                raise subprocess.TimeoutExpired(command, 1)
+            Path(command[command.index("--result") + 1]).write_text("```json\n" + json.dumps({"findings": [FINDING]}) + "\n```\n", encoding="utf-8")
+            raise subprocess.TimeoutExpired(command, 1, output=(json.dumps({"verified": True, "exit": 0}) + "\n").encode())
+
+        # when
+        with mock.patch.object(text_review.subprocess, "run", fake_run), contextlib.redirect_stdout(out):
+            code = text_review.main(argv)
+        # then
+        payload = json.loads(out.getvalue())
+        self.assertEqual(3, code)
+        self.assertEqual([FINDING], payload["findings"])
+        self.assertEqual(["timeout"], [item["cause"] for item in payload["errors"]])
+        self.assertEqual(2, len(runs))
+
 
 class ErrorAggregateTest(StubRunnerCase):
     """Two reviews at once, each with its own scripted outcome, chosen by the thread that runs it."""
@@ -247,6 +297,19 @@ class ErrorAggregateTest(StubRunnerCase):
         self.assertEqual([FINDING], payload["findings"])
         self.assertEqual("timeout", payload["errors"][0]["cause"])
         self.assertNotIn("cause", payload)
+
+    def test_통째로_끝난_검토가_발견을_냈으면_다른_검토의_부분_실패가_있어도_종료_코드_1이고_부분_실패는_errors에_남는다(self):
+        # given
+        self.draft.write_text(TWO_SECTIONS, encoding="utf-8")
+        steps = iter([text_review.failed_outcome(TIMEOUT_TEXT), {"findings": [], "runner": {"exit": 0, "verified": True}},
+                      text_review.failed_outcome(TIMEOUT_TEXT)])
+        outcomes = (lambda: {"findings": [FINDING], "runner": {"exit": 0, "verified": True}}, lambda: next(steps))
+        # when
+        code, payload = self.review_pair(outcomes)
+        # then
+        self.assertEqual(1, code)
+        self.assertEqual([FINDING], payload["findings"])
+        self.assertEqual(["timeout"], [item["cause"] for item in payload["errors"]])
 
 
 class OutputUnchangedTest(StubRunnerCase):

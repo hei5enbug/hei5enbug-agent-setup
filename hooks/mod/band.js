@@ -204,8 +204,12 @@ export function shellJob(id, record) {
   return { id: `bash:${id}`, kind: "bash", model: "", effort: "", state, startedAt: record.startedAt, endedAt: record.endedAt, purpose: record.purpose, detail: "", failure: "failed" };
 }
 
+export function dismissKey(job) {
+  return `${job.id}@${job.endedAt ?? job.state}`;
+}
+
 export function isShown(job, now, dismissed) {
-  if (dismissed.has(job.id)) return false;
+  if (dismissed.has(dismissKey(job))) return false;
   if (job.state === "done") return job.endedAt !== null && now - job.endedAt < DONE_KEEP_MS;
   if (job.state === "started") return job.startedAt !== null && now - job.startedAt < DONE_KEEP_MS;
   return true;

@@ -25,6 +25,8 @@ STATE_FAILED = "failed"
 PURPOSE_LIMIT = 120
 LAST_LINE_LIMIT = 200
 RETENTION_SECONDS = 7 * 24 * 3600
+FOLDER_MODE = 0o700
+FILE_MODE = 0o600
 SESSION_ENV = "CLAUDE_CODE_SESSION_ID"
 PARENT_SESSION_ENV = "HEI5ENBUG_PARENT_SESSION"
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
@@ -86,7 +88,8 @@ class JobStatus:
             return
         with self.lock:
             try:
-                self.folder.mkdir(parents=True, exist_ok=True)
+                self.folder.mkdir(mode=FOLDER_MODE, parents=True, exist_ok=True)
+                os.chmod(self.folder, FOLDER_MODE)
                 self.prune()
             except OSError:
                 self.folder = None
@@ -134,7 +137,10 @@ class JobStatus:
         target = self.folder / f"{self.record['job_id']}.json"
         temporary = target.with_name(f".{target.name}.tmp")
         try:
-            temporary.write_text(json.dumps(self.record, ensure_ascii=False), encoding="utf-8")
+            descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, FILE_MODE)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.write(json.dumps(self.record, ensure_ascii=False))
+            os.chmod(temporary, FILE_MODE)
             os.replace(temporary, target)
         except OSError:
             pass

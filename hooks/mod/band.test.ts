@@ -215,14 +215,47 @@ test("/work-board clear는 실패한 작업을 띠에서 빼고 그 id를 세션
   expect(await lines($)).toEqual(["engine band"]);
   expect(answer.text).toBeUndefined();
   expect(toasts).toEqual(["Work board: cleared 1"]);
-  expect((saved.get("boardDismissed") as any)[SESSION].ids).toEqual(["file:job-bad"]);
+  expect((saved.get("boardDismissed") as any)[SESSION].ids).toEqual([`file:job-bad@${NOW}`]);
+});
+
+test("/work-board clear 뒤 같은 하위 에이전트가 다시 시작한 턴은 띠에 다시 보이고 그 턴이 끝나면 새 종료 시각으로 지울 수 있다", async ($, on) => {
+  // given
+  const agents = [agent("a9", "completed", "other-plugin:helper", "summarize the log")];
+  const { clock } = bandWorld(on, { agents });
+  const turn = (turnId) => ({ turnId, text: "", agentId: "a9" });
+  const complete = (turnId) => $.turn.complete({
+    turnId, agentId: "a9", answer: "", durationMs: TICK, isAborted: false, reason: "answer",
+    usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, model: "claude-haiku-5-5" },
+  });
+  await $.session.start(START);
+  await $.turn.start(turn("sub-1"));
+  await clock.advance(TICK);
+  await complete("sub-1");
+  await $.command.run({ command: "work-board", args: "clear" });
+  const cleared = await lines($);
+
+  // when
+  agents[0] = agent("a9", "running", "other-plugin:helper", "summarize the log");
+  await $.turn.start(turn("sub-2"));
+  await clock.advance(TICK);
+  const resumed = await lines($);
+  agents[0] = agent("a9", "completed", "other-plugin:helper", "summarize the log");
+  await complete("sub-2");
+  const again = await lines($);
+  await $.command.run({ command: "work-board", args: "clear" });
+
+  // then
+  expect(cleared).toEqual(["engine band"]);
+  expect(resumed[0]).toBe("● 1 running");
+  expect(again[0]).toBe("✓ 1 done");
+  expect(await lines($)).toEqual(["engine band"]);
 });
 
 test("$.store에 이 세션의 지운 id가 있으면 다시 불러온 뒤에도 그 실패를 띠에 보이지 않는다", async ($, on) => {
   // given
   const { clock } = bandWorld(on, {
     files: { "job-bad.json": { mtimeMs: NOW, body: status({ job_id: "job-bad", state: "failed", exit: 1, ended_at: iso(NOW) }) } },
-    stored: { boardDismissed: { [SESSION]: { ids: ["file:job-bad"], time: NOW } } },
+    stored: { boardDismissed: { [SESSION]: { ids: [`file:job-bad@${NOW}`], time: NOW } } },
   });
   await $.session.start(START);
 

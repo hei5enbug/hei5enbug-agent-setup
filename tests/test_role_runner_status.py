@@ -66,6 +66,23 @@ class JobStatusTest(unittest.TestCase):
         self.assertEqual((ended["started_at"], ended["ended_at"]), ("2027-01-15T08:00:00Z", "2027-01-15T08:00:05Z"))
         self.assertEqual([], list(self.folder.glob(".*")))
 
+    def test_세션_폴더와_상태_파일은_umask가_열려_있어도_사용자만_읽고_쓴다(self):
+        """umask 022에서 세션 폴더는 0700, 상태 파일은 0600이고 이미 열려 있던 폴더도 0700으로 좁힌다."""
+        # given
+        self.folder.mkdir(parents=True, mode=0o755)
+        job = self.job()
+        previous = os.umask(0o022)
+        self.addCleanup(os.umask, previous)
+
+        # when
+        job.start()
+        job.line("step one")
+        job.finish(0, None)
+
+        # then
+        self.assertEqual(0o700, self.folder.stat().st_mode & 0o777)
+        self.assertEqual([0o600], [path.stat().st_mode & 0o777 for path in self.folder.glob("*.json")])
+
     def test_실패로_끝나면_failed와_종료_코드와_오류_글을_쓰고_두_번째_finish는_무시한다(self):
         """finish(3, 글)은 failed로 남고 이어진 finish(0)과 line은 파일을 바꾸지 않는다."""
         # given

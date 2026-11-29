@@ -1,7 +1,7 @@
 import { atom, read, update } from "claude-code";
 import { rolePins } from "./agents.js";
 import {
-  agentJob, cleanText, countParts, displayWidth, fileJob, isActiveAgent, isShown, jobRow, ordered, readStatusFiles, SHELL_SHOW_MS,
+  agentJob, cleanText, countParts, dismissKey, displayWidth, fileJob, isActiveAgent, isShown, jobRow, ordered, readStatusFiles, SHELL_SHOW_MS,
   shellJob, STATE_COLORS,
 } from "./band.js";
 
@@ -204,7 +204,7 @@ function saveDismissed($, session, ids) {
 async function clearEnded($) {
   const [now, agents] = await Promise.all([$.clock.now(), $.agent.list()]);
   await syncDismissed($);
-  const ended = (await collectJobs($, now, agents)).filter((job) => job.state !== "running").map((job) => job.id);
+  const ended = (await collectJobs($, now, agents)).filter((job) => job.state !== "running").map(dismissKey);
   if (ended.length === 0) return 0;
   const session = await $.session.id();
   const held = await update($, dismissed, (value) => ({ session, ids: [...new Set([...value.ids, ...ended])].slice(-DISMISSED_LIMIT) }));

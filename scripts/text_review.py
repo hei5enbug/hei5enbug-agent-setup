@@ -464,6 +464,20 @@ def read_outcome(result_file: Path, runner: dict) -> dict:
         return failed_outcome(str(error), runner)
 
 
+def timeout_outcomes(error: subprocess.TimeoutExpired, pairs: list[tuple[Path, Path]]) -> list[dict]:
+    """After the outer deadline: keep each pair whose verified status line the runner already printed, and mark the rest timeout."""
+    printed = error.stdout.decode("utf-8", "replace") if isinstance(error.stdout, bytes) else (error.stdout or "")
+    lines = [line for line in printed.splitlines() if line.strip()]
+    outcomes = []
+    for index, (_, result_file) in enumerate(pairs):
+        status = pair_statuses(subprocess.CompletedProcess([], 0, lines[index] + "\n", ""), 1)[0] if index < len(lines) else None
+        if status and status["exit"] == 0 and status["verified"] is True:
+            outcomes.append(read_outcome(result_file, status))
+        else:
+            outcomes.append(failed_outcome(f"the runner did not finish: {error}", cause=CAUSE_TIMEOUT))
+    return outcomes
+
+
 def run_attempt(args: argparse.Namespace, assignments: list[str], model: str) -> list[dict]:
     """Run the reviewer once over every assignment in one runner call; return one outcome each, a result or a failure with its cause."""
     try:
@@ -483,7 +497,7 @@ def run_attempt(args: argparse.Namespace, assignments: list[str], model: str) ->
             done = subprocess.run(command, cwd=work, capture_output=True, text=True,
                                   timeout=args.timeout * RUNNER_TIMEOUT_STAGES + RUNNER_GRACE_SECONDS)
         except subprocess.TimeoutExpired as error:
-            return [failed_outcome(f"the runner did not finish: {error}", cause=CAUSE_TIMEOUT) for _ in assignments]
+            return timeout_outcomes(error, pairs)
         except OSError as error:
             return [failed_outcome(f"the runner did not finish: {error}") for _ in assignments]
         statuses = pair_statuses(done, len(pairs))
@@ -581,17 +595,17 @@ def command_review(args: argparse.Namespace) -> int:
     findings = unique(item for outcome in outcomes for item in outcome.get("findings", []))
     facts = unique(fact for outcome in outcomes for fact in outcome.get("over_budget_facts", []))
     errors = [item for outcome in outcomes for item in error_items(outcome)]
-    partial = any(outcome.get("partial") for outcome in outcomes)
+    whole_findings = any(outcome.get("findings") and "error" not in outcome for outcome in outcomes)
     limited = bool(errors) and all(outcome.get("reason") == USAGE_LIMIT_REASON for outcome in outcomes if "error" in outcome)
     status = {"runner": runners[0], "runners": runners}
-    if findings and not partial:
+    if whole_findings:
         emit({**base, "findings": findings, "over_budget_facts": facts, **status, **({"errors": errors} if errors else {})})
         return EXIT_FINDINGS
-    if limited:
+    if limited and not findings:
         emit({**base, "reason": USAGE_LIMIT_REASON, "error": "; ".join(item["error"] for item in errors), **status})
         return EXIT_USAGE_LIMIT
     if errors:
-        found = {"findings": findings, "over_budget_facts": facts} if partial else {}
+        found = {"findings": findings, "over_budget_facts": facts} if any(outcome.get("partial") for outcome in outcomes) else {}
         emit({**base, "error": "; ".join(item["error"] for item in errors), "cause": shared_cause([item["cause"] for item in errors]),
               "errors": errors, **found, **status})
         return EXIT_REVIEW_FAILED
