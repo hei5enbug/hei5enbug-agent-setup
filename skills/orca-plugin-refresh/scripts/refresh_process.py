@@ -4,6 +4,7 @@ import ctypes
 import os
 import re
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -116,6 +117,30 @@ def exe_path_lsof(pid: int) -> str | None:
     return None
 
 
+def open_files_lsof(pid: int) -> list[str]:
+    """The names of the files the process holds open, from `lsof -p`; empty when it cannot be read."""
+    try:
+        result = subprocess.run(["lsof", "-p", str(pid), "-Fn"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                timeout=COMMAND_TIMEOUT, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [line[1:] for line in result.stdout.splitlines() if line.startswith("n")]
+
+
+def parent_pid_ps(pid: int) -> int | None:
+    try:
+        result = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                timeout=COMMAND_TIMEOUT, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    value = result.stdout.strip()
+    return int(value) if result.returncode == 0 and value.isdigit() else None
+
+
+def terminate_process(pid: int) -> None:
+    os.kill(pid, signal.SIGTERM)
+
+
 def list_processes() -> list[tuple[int, str]]:
     """(pid, command name) pairs; only the name is read from `ps`, never the arguments."""
     try:
@@ -148,6 +173,9 @@ class ProcessOs:
     version_text: Callable[[str], str | None] = lambda path: command_output([path, "--version"])
     help_text: Callable[[str], str | None] = lambda path: command_output([path, "--help"])
     started_at: Callable[[int], float | None] = lambda pid: process_started_at(pid)
+    open_files: Callable[[int], list[str]] = open_files_lsof
+    parent_pid: Callable[[int], int | None] = parent_pid_ps
+    terminate: Callable[[int], None] = terminate_process
 
 
 def command_output(argv: Sequence[str]) -> str | None:
@@ -189,6 +217,15 @@ class SessionProcess:
         return self.env.get("CODEX_HOME" if self.host == "codex" else "CLAUDE_CONFIG_DIR") or None
 
 
+def interactive_agent(host: str, argv: Sequence[str], env: dict[str, str]) -> bool:
+    """True for an interactive agent process: a Claude Code process with the cli entry point and no print flag, or a Codex
+    process that is no exec, app-server, mcp-server, or turn child."""
+    if host == "claude":
+        return env.get("CLAUDE_CODE_ENTRYPOINT", "cli") == "cli" and not PRINT_FLAGS.intersection(argv)
+    return not (env.get("CODEX_THREAD_ID") or env.get("CODEX_SESSION_ID")
+                or any(arg in {"exec", "app-server", "mcp-server"} for arg in argv[1:]))
+
+
 def scan_session_processes(handle: str, system: ProcessOs | None = None, host: str = "claude") -> tuple[list[SessionProcess], list[int]]:
     """The matching processes and the pids of `claude` processes whose arguments could not be read.
 
@@ -205,12 +242,7 @@ def scan_session_processes(handle: str, system: ProcessOs | None = None, host: s
             unreadable.append(pid)
             continue
         argv, env = args
-        if env.get("ORCA_TERMINAL_HANDLE") != handle:
-            continue
-        if host == "claude" and (env.get("CLAUDE_CODE_ENTRYPOINT", "cli") != "cli" or PRINT_FLAGS.intersection(argv)):
-            continue
-        if host == "codex" and (env.get("CODEX_THREAD_ID") or env.get("CODEX_SESSION_ID")
-                                or any(arg in {"exec", "app-server", "mcp-server"} for arg in argv[1:])):
+        if env.get("ORCA_TERMINAL_HANDLE") != handle or not interactive_agent(host, argv, env):
             continue
         exe = system.exe_path(pid) or system.lsof_path(pid)
         found.append(SessionProcess(pid, tuple(argv), env, exe, host))
@@ -350,3 +382,45 @@ def session_release(handle: str, system: ProcessOs | None = None) -> dict:
     except RefreshError:
         return {}
     return release_report(process, system) if process else {}
+
+
+def agent_processes(system: ProcessOs, host: str) -> list[tuple[int, list[str], dict[str, str]]]:
+    """(pid, argv, environment) of every readable process named `host`; a failed process listing raises `RefreshError`."""
+    found = []
+    for pid, name in system.list_processes():
+        args = system.read_args(pid) if Path(name).name == host else None
+        if args is not None:
+            found.append((pid, *args))
+    return found
+
+
+def open_rollouts(system: ProcessOs, sessions_root: Path) -> dict[str, list[int]]:
+    """Each Codex rollout file under `sessions_root` that a live Codex process holds open, mapped to the pids that hold it.
+    Paths are compared by their resolved names; look one up with `holders`."""
+    held: dict[str, list[int]] = {}
+    root = Path(os.path.realpath(sessions_root))
+    for pid, _, _ in agent_processes(system, "codex"):
+        for name in system.open_files(pid):
+            resolved = os.path.realpath(name)
+            if Path(resolved).name.startswith("rollout-") and resolved.endswith(".jsonl") and Path(resolved).is_relative_to(root):
+                held.setdefault(resolved, [])
+                if pid not in held[resolved]:
+                    held[resolved].append(pid)
+    return held
+
+
+def holders(held: dict[str, list[int]], path: str | Path) -> list[int]:
+    return held.get(os.path.realpath(path), [])
+
+
+def ancestor_pids(system: ProcessOs, pid: int, limit: int = 32) -> list[int]:
+    """The parent chain of a process, nearest first, ending at the first missing parent or after `limit` steps."""
+    chain: list[int] = []
+    current = pid
+    while len(chain) < limit:
+        parent = system.parent_pid(current)
+        if not parent or parent <= 1 or parent in chain:
+            break
+        chain.append(parent)
+        current = parent
+    return chain

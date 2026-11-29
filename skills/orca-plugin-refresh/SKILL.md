@@ -82,8 +82,9 @@ Before asking a question the script returns in `questions`, or running `decide`,
    script defers it with `update_deferred_active_session` when the caller is inside a Codex turn,
    `codex_turn_in_progress` when a Codex session from the last 30 minutes has not ended its turn, or
    `update_deferred_unknown_session_state` when the Codex sessions cannot be read. Report a deferred Codex host
-   with its `root`. For the first two codes `questions` holds one `codex_install` question per busy session: ask them
-   as step 3 says, then run `decide`, which installs after the turns end with no rerun. For the third, give its
+   with its `root`. For the first two codes `questions` holds one `codex_install` question per busy session that needs an
+   answer, with the options the script chose: ask them as step 3 says, then run `decide`, which installs after the turns
+   end with no rerun. A Codex run that needs no answer is waited for and is listed in `codex_install.auto_wait`. For the third, give its
    `recovery_command` and tell the user to run `update` again; do not retry on your own. The gate is checked again right
    before each Codex install, so a turn that starts mid-run defers that plugin and every later Codex install; the
    companions it held back are `deferred`, and Claude Code is unaffected. Use the returned
@@ -181,7 +182,7 @@ only when the user explicitly asks for it. `plan` and `self-apply` are internal 
 itself; never run them by hand. Never send commands to Orca terminals by hand, except to finish a session the script
 skipped: only with the user's approval for that session and after the checks in `references/manual-finish.md`
 (read it first), and record every result with `record-manual`. Never end a session except through `resume`, for one
-the user approved in this request, through the resume in `apply` or in the Codex install `decide` starts, through `decide` with the interrupt answer, or by hand as `references/manual-finish.md`
+the user approved in this request, through the resume in `apply` or in the Codex install `decide` starts, through `decide` with the interrupt or the `end` answer, or by hand as `references/manual-finish.md`
 describes for a skipped session the user approved; never close a terminal except through `close`,
 for one the user approved in this request; and never pass `--force` on your own.
 

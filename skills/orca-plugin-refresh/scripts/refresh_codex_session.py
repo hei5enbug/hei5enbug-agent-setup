@@ -4,9 +4,12 @@ import json
 import os
 import re
 import shlex
+import time
 from pathlib import Path
 from typing import Mapping
 
+import refresh_origin as origin
+import refresh_process as processes
 from refresh_core import HANDLE, SESSION_CONTEXT, RefreshError
 from refresh_install import CODEX_TURN_ENV, codex_home
 from refresh_process import ProcessOs, find_session_process
@@ -140,12 +143,50 @@ def thread_rollout(thread: str | None) -> str | None:
     return max(found)[1] if found else None
 
 
-def gate_sessions(error: RefreshError, environ: Mapping[str, str] = os.environ) -> list[dict]:
-    """The Codex sessions an install gate names, one per busy rollout, matched to an Orca terminal through the Codex
-    markers' transcript paths. A rollout no marker names is `outside_orca`. The session running the command, when the
-    gate is `update_deferred_active_session`, comes first and is marked `own`."""
+def refreshable_now(rollouts: list[str], gate: RefreshError | None) -> bool:
+    """True when the install gate holds none of the session's rollouts and gives no other reason, so a busy session can be
+    refreshed without waiting for the install."""
+    if gate is None:
+        return True
+    if gate.code in {"update_deferred_unknown_session_state", "update_deferred_active_session"}:
+        return False
+    return not set(rollouts) & set(gate.details.get("rollouts", []))
+
+
+def gate_sessions(error: RefreshError, environ: Mapping[str, str] = os.environ, system: processes.ProcessOs | None = None,
+                  now: float | None = None) -> list[dict]:
+    """The Codex sessions an install gate names, one per Orca terminal, per markerless run, and per root thread whose
+    subagent rollouts are busy, each with the facts `refresh_origin.describe` finds. A rollout no marker names is
+    `outside_orca`. A markerless run that is not interactive and not stale is marked `auto_wait`. The session running the
+    command, when the gate is `update_deferred_active_session`, comes first and is marked `own`."""
     rollouts = [path for path in error.details.get("rollouts", []) if isinstance(path, str)]
     markers = marker_handles()
+    system = system or processes.ProcessOs()
+    held = error.details.get("holders")
+    if held is None:
+        try:
+            held = processes.open_rollouts(system, codex_home() / "sessions")
+        except RefreshError:
+            held = {}
+    now = time.time() if now is None else now
+
+    def find_thread(thread: str) -> str | None:
+        return next((path for path in rollouts if origin.rollout_meta(path).get("id") == thread or Path(path).name.endswith(f"-{thread}.jsonl")),
+                    None) or thread_rollout(thread)
+
+    groups: dict[str, list[str]] = {}
+    for path in rollouts:
+        groups.setdefault(origin.root_of(path, find_thread), []).append(path)
+
+    def session(root: str | None, own: bool, handle: str | None) -> dict:
+        members = groups.pop(root, []) if root else []
+        info = origin.describe(root, handle, held, system, now) if root and not own else {
+            "kind": None, "origin": None, "origin_unknown": False, "process": None, "stale": False, "last_prompt": None,
+            "cwd": rollout_cwd(root) if root else None}
+        return {"rollout": root, "rollouts": members or ([root] if root else []), "handle": handle, "outside_orca": handle is None,
+                "own": own, **info, "worktree": info["cwd"], "auto_wait": bool(
+                    not own and handle is None and info["kind"] != "interactive" and not info["stale"])}
+
     sessions: list[dict] = []
     own_rollout = None
     if error.code == "update_deferred_active_session":
@@ -155,11 +196,7 @@ def gate_sessions(error: RefreshError, environ: Mapping[str, str] = os.environ) 
         own_rollout = next((path for path in rollouts if thread and Path(path).name.endswith(f"-{thread}.jsonl")), None)
         own_rollout = own_rollout or next((path for path, owner in markers.items() if handle and owner == handle), None)
         own_rollout = own_rollout or thread_rollout(thread)
-        sessions.append({"rollout": own_rollout, "handle": handle, "outside_orca": handle is None, "own": True,
-                         "worktree": rollout_cwd(own_rollout) if own_rollout else None})
-    for path in rollouts:
-        if path == own_rollout:
-            continue
-        handle = markers.get(path)
-        sessions.append({"rollout": path, "handle": handle, "outside_orca": handle is None, "own": False, "worktree": rollout_cwd(path)})
+        sessions.append(session(own_rollout, True, handle))
+    for root in list(groups):
+        sessions.append(session(root, False, markers.get(root)))
     return sessions

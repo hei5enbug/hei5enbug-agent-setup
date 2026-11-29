@@ -6,7 +6,7 @@ from refresh_core import RefreshError
 from refresh_interrupt import interrupt_apply
 from refresh_orca import Orca
 from refresh_process import ProcessOs
-from refresh_questions import CHOICES, CODEX_INSTALL
+from refresh_questions import CHOICES, serves_install
 from refresh_sessions import plan_sessions, read_marker
 
 
@@ -15,7 +15,7 @@ def parse_answers(answers: Sequence[str]) -> list[tuple[str, str]]:
     for item in answers:
         question_id, _, choice = item.partition("=")
         if not question_id or choice not in CHOICES:
-            raise RefreshError("answer_invalid", "Give each answer as <question id>=<wait|interrupt|skip>.")
+            raise RefreshError("answer_invalid", "Give each answer as <question id>=<wait|interrupt|end|skip>.")
         parsed.append((question_id, choice))
     return parsed
 
@@ -43,13 +43,19 @@ def decided_entry(orca: Orca, state: dict, question: dict, choice: str, system: 
     return entry
 
 
+def checked_answers(known: dict, parsed: list[tuple[str, str]]) -> None:
+    """Each answer must be one of the options saved on its own question; a question saved without options offers the three
+    ordinary answers."""
+    for question_id, choice in parsed:
+        offered = [option["choice"] for option in known.get(question_id, {}).get("options") or []] or ["wait", "interrupt", "skip"]
+        if question_id in known and choice not in offered:
+            raise RefreshError("answer_invalid", f"Question {question_id} does not offer {choice}.")
+
+
 def checked_codex_answers(known: dict, parsed: list[tuple[str, str]]) -> None:
     """Each Codex answer must be one the question offers, and every unanswered Codex question needs its answer in the same call."""
-    for question_id, choice in parsed:
-        if choice not in [option["choice"] for option in known[question_id].get("options", [])]:
-            raise RefreshError("answer_invalid", f"Question {question_id} does not offer {choice}.")
     if "skip" not in {choice for _, choice in parsed} and any(not known[question_id].get("rollout") for question_id, _ in parsed):
         raise RefreshError("rollout_unknown", "The Codex rollout of a session is unknown, so it is unknown when its turn ends; answer skip, or run the update again from a session whose rollout is known.")
-    open_ids = {key for key, item in known.items() if item.get("reason") == CODEX_INSTALL and not item.get("answer")}
+    open_ids = {key for key, item in known.items() if serves_install(item) and not item.get("answer")}
     if open_ids - {question_id for question_id, _ in parsed}:
         raise RefreshError("answers_incomplete", "Answer every Codex install question in the same decide call.")

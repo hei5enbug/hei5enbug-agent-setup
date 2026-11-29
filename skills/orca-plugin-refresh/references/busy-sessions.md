@@ -49,7 +49,7 @@ No answer authorizes `--force`. A session with no answer stays `awaiting_answer`
 
 ## The decide command
 
-Run `python3 <script> decide --run-id <run_id> --answer <question id>=<wait|interrupt|skip> [--answer ...] --json`
+Run `python3 <script> decide --run-id <run_id> --answer <question id>=<wait|interrupt|end|skip> [--answer ...] --json`
 with a shell timeout of at least 600 seconds, once for all answers. It records `wait` and `skip` answers first, under the run-state lock only and without the machine-wide
 typing lock, and returns at once when no other answer remains. An answer for a session another process has claimed or
 the helper holds types nothing: it is saved for the helper, which applies it once, so an `interrupt` is one Esc and,
@@ -75,44 +75,107 @@ is `failed` with `session_replaced`.
 
 ## Codex sessions
 
-When the install gate finds Codex sessions with a turn in progress, `update` defers the Codex install with
+When the install gate finds Codex rollouts with a turn in progress, `update` defers the Codex install with
 `codex_turn_in_progress`, or with `update_deferred_active_session` when the session running the skill is in a turn,
-keeps `recovery_command` in the host result, and adds one `codex_install` question per busy rollout to `questions`. A
-question has the fields above with `reason` `codex_install`, the terminal and `worktree` of the session, and `background`
-null. A rollout that no Codex session marker names is `outside_orca`: `terminal` is null, `worktree` is its folder, and no
-prompt text is read. The session running the skill has `own_session`. Claude Code installs and sessions are unaffected by
-every answer.
+and keeps `recovery_command` in the host result. The gate names every rollout modified in the last 30 minutes and every
+rollout a live Codex process holds open, however long ago it was written. Each blocking run is reduced to one session,
+and the script finds the origin of each:
+
+| Run | Origin |
+|---|---|
+| A rollout an Orca session marker names | That Orca terminal. |
+| A rollout no marker names | The Orca agent process found by following the parent chain of the one live Codex process that holds the rollout open. |
+| A subagent rollout | The root thread, found through `parent_thread_id`. It counts as part of that root, gets no question of its own, and its end is waited for with the root's. |
+| Any other run | `origin_unknown`. |
+
+A run no marker names has `source` `exec` when it is non-interactive and any other `source` when it is interactive. A run
+is stale when the last prompt of its origin session is more than 24 hours old. A prompt is a user-prompt record of the
+origin's transcript or rollout, whoever sent it; tool results, task notifications, compaction summaries, and other records
+the host writes itself are not prompts, and only the record's time is read. When that prompt cannot be read, the start
+of the origin session's process judges the age, and a run with no origin is judged by its own start. An interactive
+session is judged by its own last prompt.
+
+| Blocking run | What `update` does |
+|---|---|
+| Non-interactive, no marker, not stale | Asks nothing. The run joins the install job as a `wait` session and is listed in `codex_install.auto_wait` with its origin and the note `auto_wait`. When only such runs block, `update` returns no question and the helper installs within its one-hour limit. |
+| An Orca session with a terminal, an interactive run, or a stale run | Asks one `codex_install` question. |
+| The session running the skill | Asks one question with `wait` and `skip` only. |
+
+A question has the fields above with `reason` `codex_install`, the terminal and `worktree` of the session, and `background`
+null. It also shows `origin` (terminal, host, and how it was found) or `origin_unknown`, `last_prompt` (its time, the age in
+hours, and its basis: `last_prompt`, `origin_process_start`, or `run_start`), and `stale`. A rollout that no Codex session
+marker names is `outside_orca`: `terminal` is null, `worktree` is its folder. The session running the skill has
+`own_session`. Any `skip` answer skips the Codex install for the run, auto-wait runs included. Claude Code installs and
+sessions are unaffected by every answer.
 
 | Option | Effect |
 |---|---|
-| `wait` | Nothing is sent now. The detached helper installs once every `wait` session has ended its turn, resumes the Codex sessions on replaced plugin folders, and needs no rerun. |
+| `wait` | Nothing is sent now. The detached helper installs once every `wait` session and run has ended its turn, resumes the Codex sessions on replaced plugin folders, and needs no rerun. |
 | `interrupt` | Offered only for an Orca session other than the one running the skill. After every `wait` session is idle, the script presses Esc once, confirms the turn-abort record, installs, resumes the session, and asks it to continue. |
+| `end` | Offered only for a stale session or run other than the one running the skill: an Orca session, or a run whose one live process was found. It ends the session or run and never resumes it; see the end steps. |
 | `skip` | No Codex update this run; nothing is sent to any Codex session. |
 
-A session outside Orca and the session running the skill get `wait` and `skip` only. Under `wait`, the session running the
-skill is resumed after its turn like any session on a replaced folder. The script types nothing else into a busy Codex
-session and never uses `codex queue`.
+A run outside Orca gets no `interrupt`, because no Esc reaches it. Under `wait`, the session running the skill is
+resumed after its turn like any session on a replaced folder. The script types nothing else into a busy Codex session and
+never uses `codex queue`.
+
+One question per session per run: a question is keyed by the Orca terminal, or by the rollout of a run no marker names, and
+its record carries every purpose it serves (the refresh reason or reasons, and `codex_install`). Its one answer applies to
+both the refresh and the install. A later `apply`, the helper, or the install job reuses the saved answer and never asks
+again; an `apply` that would ask a session whose question is still open adds its reason to that question, and one whose
+question is answered gets the answer (`skip` skips it, any other answer waits for the session to go idle).
+
+| Answer | Refresh | Install |
+|---|---|---|
+| `wait` | Waits for the turn to end. | Waits for that session. |
+| `interrupt` | Interrupts, then applies. | Proceeds once the turn has stopped. |
+| `skip` | Skips the session. | Skips the Codex install for the run. |
+| `end` | Ends the session. | Counts it idle once ended. |
 
 Run `decide` once for all Codex answers: every unanswered `codex_install` question needs an answer in that call
-(`answers_incomplete`), and a choice the question does not offer is `answer_invalid`. Any `skip` means no Codex update this
-run (`hosts.codex.decision` is `skip`, `codex_install.status` is `skipped_by_user`). With only `interrupt` answers the
-install runs in the foreground of `decide`; with any `wait` answer the detached helper carries it with a one-hour limit.
+(`answers_incomplete`). For every question, an answer that is not among the `options` saved on that question is
+`answer_invalid`. Any `skip` means no Codex update this run (`hosts.codex.decision` is `skip`, `codex_install.status` is
+`skipped_by_user`). With only `interrupt` and `end` answers and no run waited for, the install runs in the foreground of
+`decide`; with any `wait` answer or a run waited for, the detached helper carries it with a one-hour limit.
 
 The install job, in this order:
 
-1. Wait until every `wait` session's rollout has recorded the end of its turn in its own records, however long ago it was
-   written. The session running the skill counts with the rollout found from its thread id; when none is found, `decide`
-   refuses a `wait` or `interrupt` answer with `rollout_unknown`, and `skip` still works.
+1. Wait until every `wait` session's rollouts, and every waited-for run's, have recorded the end of their turns in their
+   own records, however long ago they were written. The session running the skill counts with the rollout found from its
+   thread id; when none is found, `decide` refuses a `wait` or `interrupt` answer with `rollout_unknown`, and `skip` still
+   works.
 2. Send one Esc to each `interrupt` session that is still busy and still runs the conversation its question named, and
    confirm a turn-abort record. When none is recorded within 15 seconds, Orca rejects the Esc, or the terminal runs another
    conversation, send nothing more to that session and treat it as `wait`.
-3. Recheck that the job is still pending and inside its limit and recheck the gate, then run the Codex
-   marketplace update and installs as `update` does under the install lock; one caller installs a job. A companion that reports `error` fails the job.
-4. Write the Codex host result without the error and save the new `script` path; use it for every later command, because
+3. Carry out each `end` answer:
+   - An Orca session is claimed, gets one Esc, and must record a turn abort within 15 seconds; then `/exit` is sent and the
+     process must end within the resume's exit limit. It gets no resume line and no continue prompt.
+   - A run no marker names gets a termination signal for its one process only, after the process is checked again to be
+     the one recorded for its rollout (pid, start time, and path); its origin session is left untouched. A process that is
+     gone or replaced gets no signal.
+
+   | Result | Status | Install |
+   |---|---|---|
+   | The session or process ended | `skipped` with `ended_by_user` | Counts the session idle. |
+   | The turn abort is not confirmed | `failed` with `interrupt_unconfirmed` | Treats it as `wait`. |
+   | The abort is confirmed and the exit is not | `failed` with `exit_timeout` | Treats it as `wait`. |
+   | The process was replaced or gone before the signal | `failed` with `process_changed` | Treats it as `wait`. |
+   | The terminal is gone, runs another conversation, or has no one agent process | `failed` with `terminal_gone`, `session_replaced`, or `session_process_unavailable` | Treats it as `wait`. |
+   | The signal is refused or the process does not end | `failed` with `signal_refused` or `exit_timeout` | Treats it as `wait`. |
+
+   `decide` counts `skipped` with `ended_by_user` as a success, as it does `skipped_by_user`, and a later `apply` leaves
+   the ended session alone.
+4. Recheck that the job is still pending and inside its limit and recheck the gate. A rollout whose process the job
+   ended is not busy on this and every later recheck of the run while no live process holds it open. Then run the Codex
+   marketplace update and installs as `update` does under the install lock; one caller installs a job. A companion that
+   reports `error` fails the job.
+5. Write the Codex host result without the error and save the new `script` path; use it for every later command, because
    the install deletes the old copy.
-5. Plan the Codex sessions and resume the ones on replaced folders, the session that ran the skill included.
-6. Send the continue prompt to the interrupted sessions only.
+6. Plan the Codex sessions and resume the ones on replaced folders, the session that ran the skill included, except a
+   session the job ended.
+7. Send the continue prompt to the interrupted sessions only.
 
 At the limit nothing is installed and `codex_install.status` is `not_idle_before_deadline`. The result in `decide` and
 `status` holds `codex_install` with `status` (`pending`, `done`, `failed`, `skipped_by_user`, or
-`not_idle_before_deadline`), the last gate `detail`, and each interrupted session's state.
+`not_idle_before_deadline`), the last gate `detail`, `auto_wait`, each interrupted session's state, and each `end` with
+its `status` and `detail`.

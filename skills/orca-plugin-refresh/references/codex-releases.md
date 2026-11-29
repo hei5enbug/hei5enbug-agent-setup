@@ -43,7 +43,11 @@ session with no turn are excluded.
 
 ## Busy sessions and the install gate
 
-The install gate names every Codex rollout modified in the last 30 minutes whose last complete line does not end a turn,
-and matches each to an Orca terminal through the Codex session markers' transcript path. `update` defers the Codex install
-and asks one `codex_install` question per busy session; `references/busy-sessions.md` holds the options and the install
-job that `decide` starts.
+The install gate names every Codex rollout whose last complete line does not end a turn and that was modified in the last 30
+minutes or is held open by a live Codex process, whatever its age. When the process list is unreadable, only the
+30-minute window applies. The script matches each rollout to an Orca terminal through the Codex session markers'
+transcript path, finds the origin of each run and whether it is stale (more than 24 hours since its origin's last prompt),
+and waits for non-interactive runs that are not stale without a question. `update` defers the Codex install and asks one
+`codex_install` question per other busy session; `references/busy-sessions.md` holds the options, the `end` steps, and the
+install job that `decide` starts. A rollout whose process the job ended no longer holds the install back while no live
+process holds it open.

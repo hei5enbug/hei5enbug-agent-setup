@@ -83,8 +83,9 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
    디렉터리를 유지하므로 언제든 설치한다. Codex 업데이트는 옛 설치본을 삭제하므로, 호출자가 Codex 턴 안에
    있으면 `update_deferred_active_session`, 최근 30분 안의 Codex 세션이 턴을 끝내지 않았으면
    `codex_turn_in_progress`, Codex 세션을 읽을 수 없으면 `update_deferred_unknown_session_state`로
-   보류한다. 보류된 Codex 호스트는 `root`와 함께 보고한다. 처음 두 코드는 `questions`에 바쁜 세션마다
-   `codex_install` 질문이 하나씩 있다. 3단계처럼 질문한 뒤 `decide`를 실행하면 턴이 끝난 뒤 재실행 없이 설치한다.
+   보류한다. 보류된 Codex 호스트는 `root`와 함께 보고한다. 처음 두 코드는 `questions`에 답이 필요한 바쁜 세션마다
+   스크립트가 고른 선택지를 담은 `codex_install` 질문이 하나씩 있다. 3단계처럼 질문한 뒤 `decide`를 실행하면 턴이 끝난
+   뒤 재실행 없이 설치한다. 답이 필요 없는 Codex 실행은 기다리며 `codex_install.auto_wait`에 나열한다.
    세 번째 코드는 `recovery_command`를 알려 주고 `update`를 다시 실행하라고 알린다. 스스로 다시 시도하지 않는다. 게이트는 Codex 설치 직전마다 다시 확인하므로 실행 도중 시작된 턴은 그 플러그인과 이후의 모든 Codex 설치를
    보류하고, 막힌 플러그인은 `deferred`가 되며 Claude Code는 영향받지 않는다. 이후 명령은 반환된 `script` 경로로 실행한다. Codex
    업데이트가 이 스킬을 불러온 설치 디렉터리를 삭제할 수 있기 때문이다. 모든 경고를 보고한다.
@@ -174,7 +175,7 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
 내부 하위 명령이므로 직접 실행하지 않는다. 스크립트가 건너뛴 세션을 마무리하는 경우 외에는 Orca 터미널에 명령을
 직접 보내지 않는다. 수동 마무리는 해당 세션에 대한 사용자 승인을 받고 `references/manual-finish.md`를 먼저 읽어
 그 확인을 통과한 뒤에만 하며, 모든 결과를 `record-manual`로 기록한다. 이 요청에서 사용자가 승인한 세션에
-`resume`을 실행하거나 `apply` 또는 Codex 설치를 시작하는 `decide`가 재개하는 경우, `interrupt` 답변으로 `decide`가 처리하는 경우, 또는 사용자가 승인한 건너뛴 세션을 `references/manual-finish.md`가
+`resume`을 실행하거나 `apply` 또는 Codex 설치를 시작하는 `decide`가 재개하는 경우, `interrupt` 또는 `end` 답변으로 `decide`가 처리하는 경우, 또는 사용자가 승인한 건너뛴 세션을 `references/manual-finish.md`가
 설명하는 대로 직접 마무리하는 경우 외에는 세션을 끝내지 않는다. 이 요청에서 사용자가 승인한 터미널에
 `close`를 실행하는 경우 외에는 터미널을 닫지 않는다. 스스로 `--force`를 전달하지 않는다.
 

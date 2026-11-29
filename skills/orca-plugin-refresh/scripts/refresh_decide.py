@@ -5,14 +5,17 @@ from typing import Callable, Sequence
 
 import refresh_claims as claims
 import refresh_codex_job as codex_job
-from refresh_answers import checked_codex_answers, decided_entry, parse_answers
+from refresh_answers import checked_answers, checked_codex_answers, decided_entry, parse_answers
 from refresh_core import RefreshError, load_run, now, update_run
 from refresh_follow import IdleWaiters
 from refresh_handoff import follow_item, hand_to_helper, handled, public
 from refresh_interrupt import ESCAPE_KEY, turn_record
 from refresh_orca import LazyOrca, Orca
 from refresh_process import ProcessOs
-from refresh_questions import CODEX_INSTALL, question_view
+from refresh_questions import question_view, serves_install
+
+
+SKIPPED_BY_USER = ("skipped_by_user", "ended_by_user")
 
 
 def held_elsewhere(state: dict, handle: str) -> bool:
@@ -53,9 +56,10 @@ def command_decide(run_id: str, answers: Sequence[str], spawn: Callable[[str], i
     if len({question_id for question_id, _ in parsed}) != len(parsed) or any(
             question_id not in known or (known[question_id].get("answer") or choice) != choice for question_id, choice in parsed):
         raise RefreshError("question_unknown", "An answer names a question that this run did not ask or that is already answered with another choice.")
+    checked_answers(known, parsed)
     repeated = [(question_id, choice) for question_id, choice in parsed if known[question_id].get("answer")]
     parsed = [item for item in parsed if item not in repeated]
-    codex = [(question_id, choice) for question_id, choice in parsed if known[question_id].get("reason") == CODEX_INSTALL]
+    codex = [(question_id, choice) for question_id, choice in parsed if serves_install(known[question_id])]
     parsed = [item for item in parsed if item not in codex]
     if codex:
         checked_codex_answers(known, codex)
@@ -94,14 +98,19 @@ def command_decide(run_id: str, answers: Sequence[str], spawn: Callable[[str], i
     claims.sweep(entries)
     if codex:
         decide_codex(run_id, known, codex, orca, spawn, system, sleep)
-    output = {"ok": all(entry["status"] in {"done", "deferred"} or entry.get("detail") == "skipped_by_user" for entry in entries), "run_id": run_id,
+    output = {"ok": all(entry["status"] in {"done", "deferred"} or entry.get("detail") in SKIPPED_BY_USER for entry in entries), "run_id": run_id,
               "sessions": [public(entry) for entry in entries],
               "questions": [question_view({**known[question_id], "answer": choice}) for question_id, choice in [*repeated, *parsed, *codex]]}
     if codex:
         saved = load_run(run_id)
         job = saved.get("codex_install") or {}
         output.update(codex_install=codex_job.job_view(job), **({"script": saved["script"]} if saved.get("script") else {}))
-        output["ok"] = output["ok"] and job.get("status") in {"pending", "done", "skipped_by_user"}
+        ended = [item for item in job.get("ends", []) if item.get("state") in {"done", "failed"}]
+        output["sessions"] = [*output["sessions"], *({"host": "codex", "status": item["status"], "detail": item["detail"],
+                                                      **({"terminal": f"…{item['handle'][-6:]}"} if item.get("handle") else {})}
+                                                     for item in ended)]
+        output["ok"] = output["ok"] and job.get("status") in {"pending", "done", "skipped_by_user"} and all(
+            item.get("detail") in SKIPPED_BY_USER for item in ended)
     return output
 
 

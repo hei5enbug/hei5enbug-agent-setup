@@ -44,12 +44,14 @@ import refresh_decide as decide  # noqa: E402
 from refresh_answers import checked_codex_answers, decided_entry, parse_answers  # noqa: E402
 from refresh_handoff import add_questions, alive, follow_item, hand_to_helper, handled, handoff_point, public  # noqa: E402
 from refresh_trust import CODEX_TRUST_TIMEOUT_SECONDS, settle_companion_trust, trust_codex_hooks  # noqa: E402
-from refresh_codex_session import gate_sessions  # noqa: E402
+from refresh_codex_session import gate_sessions, refreshable_now  # noqa: E402
 from refresh_orca import LazyOrca, Orca  # noqa: E402
 from refresh_orphans import run_close, run_orphans  # noqa: E402
 from refresh_interrupt import interrupt_apply, send_continue  # noqa: E402
 from refresh_manual import ACTIONS as MANUAL_ACTIONS, RESULTS as MANUAL_RESULTS, run_record_manual  # noqa: E402
-from refresh_questions import CHOICES, CODEX_INSTALL, codex_question_record, question_record, question_view  # noqa: E402
+from refresh_questions import (  # noqa: E402
+    CHOICES, CODEX_INSTALL, codex_question_record, merge_reasons, origin_view, question_record, question_view, reuse_answers,
+)
 from refresh_process import ProcessOs  # noqa: E402
 from refresh_resume import resume_outdated, run_resume  # noqa: E402
 from refresh_plugins import (  # noqa: E402
@@ -187,25 +189,33 @@ def host_failure(error: RefreshError) -> dict:
     return entry
 
 
-def refresh_report(run_id: str, hosts: dict[str, dict], extra: dict, questions: Sequence[dict] = (), codex_ids: Sequence[str] = ()) -> dict:
+def refresh_report(run_id: str, hosts: dict[str, dict], extra: dict, questions: Sequence[dict] = (), codex_ids: Sequence[str] = (),
+                   auto_wait: Sequence[dict] = ()) -> dict:
     saved = {"run_id": run_id, "created_at": now(), "hosts": hosts, "sessions": {}}
-    if questions:
-        saved.update(questions={item["id"]: item for item in questions}, question_seq=len(questions),
-                     codex_install={"status": "asked", "ids": list(codex_ids)})
+    if questions or auto_wait:
+        job = {"status": "asked", "ids": list(codex_ids), "auto_wait": list(auto_wait)}
+        if not questions:
+            job.update(status="pending", answers={}, requested_at=now(), deadline=time.time() + FOLLOW_UP_SECONDS,
+                       **codex_job.plan_job({}, [], job))
+        saved.update(questions={item["id"]: item for item in questions}, question_seq=len(questions), codex_install=job)
     save_json(run_path(run_id), saved)
     failed = any("error" in value or any(item["status"] == "error" for item in value["plugins"]) for value in hosts.values())
     asked = {"questions": [question_view(item) for item in questions]} if questions else {}
+    if auto_wait:
+        asked["codex_install"] = codex_job.job_view(saved["codex_install"])
     return {"ok": not failed, "run_id": run_id, "script": continuation_script(hosts), "hosts": hosts, **extra, **asked}
 
 
-def update_host_entry(host: str, ids: Sequence[str], ignore_env: bool = False) -> tuple[dict, RefreshError | None]:
+def update_host_entry(host: str, ids: Sequence[str], ignore_env: bool = False, ended: Sequence[str] = ()) -> tuple[dict, RefreshError | None]:
     """One host's update with its companions as a result entry, and the install gate that held an install back, if any.
 
-    `ignore_env` skips the check of the caller's own Codex turn, for the detached helper that runs the install later."""
-    context: dict = {"ids": ids, **({"ignore_env": True} if ignore_env else {})}
+    `ignore_env` skips the check of the caller's own Codex turn, for the detached helper that runs the install later. `ended`
+    names the rollouts of runs the job ended, which the gate counts idle while no live process holds them."""
+    extra = {"ended": ended} if ended else {}
+    context: dict = {"ids": ids, **({"ignore_env": True} if ignore_env else {}), **extra}
 
     def gate() -> RefreshError | None:
-        return installs.install_gate(host, ignore_env=True) if ignore_env else installs.install_gate(host)
+        return installs.install_gate(host, ignore_env=True, **extra) if ignore_env else installs.install_gate(host, **extra)
 
     try:
         if host == "codex":
@@ -236,14 +246,18 @@ def update_host_entry(host: str, ids: Sequence[str], ignore_env: bool = False) -
     return entry, context.get("blocked")
 
 
-def codex_questions(gate: RefreshError | None) -> list[dict]:
-    """One `codex_install` question for each busy Codex session an install gate names; ids continue from q1."""
+def codex_questions(gate: RefreshError | None) -> tuple[list[dict], list[dict]]:
+    """The `codex_install` questions for the busy Codex sessions an install gate names, ids from q1, and the runs that are
+    waited for without a question. A session the gate does not hold back is neither asked nor waited for."""
     if gate is None or gate.code not in {"codex_turn_in_progress", "update_deferred_active_session"}:
-        return []
-    return [codex_question_record(f"q{number}", session) for number, session in enumerate(gate_sessions(gate), 1)]
+        return [], []
+    sessions = [item for item in gate_sessions(gate) if item["own"] or not refreshable_now(item["rollouts"], gate)]
+    waited = [{"note": "auto_wait", "rollouts": item["rollouts"], "origin": origin_view(item["origin"]), "origin_unknown": item["origin_unknown"],
+               "worktree": item["worktree"], "last_prompt": item["last_prompt"]} for item in sessions if item["auto_wait"]]
+    return [codex_question_record(f"q{number}", item) for number, item in enumerate((item for item in sessions if not item["auto_wait"]), 1)], waited
 
 
-def command_update(also: Sequence[str] = ()) -> dict:
+def command_update(also: Sequence[str] = (), spawn: Callable[[str], int] | None = None) -> dict:
     ids, extra = companion_ids(also)
     run_id = uuid.uuid4().hex
     claude_step = run_claude_update()
@@ -252,7 +266,12 @@ def command_update(also: Sequence[str] = ()) -> dict:
     for host in HOSTS:
         hosts[host], held = update_host_entry(host, ids)
         gate = held if host == "codex" else gate
-    return refresh_report(run_id, attach_claude_update(hosts, claude_step), extra, codex_questions(gate), ids)
+    questions, waited = codex_questions(gate)
+    report = refresh_report(run_id, attach_claude_update(hosts, claude_step), extra, questions, ids, waited)
+    if waited and not questions:
+        hand_codex_job(run_id, spawn or spawn_self_apply)
+        report["codex_install"] = codex_job.job_view(load_run(run_id)["codex_install"])
+    return report
 
 
 def command_apply_installed(also: Sequence[str] = ()) -> dict:
@@ -318,6 +337,7 @@ def commit_apply(run_id: str, mode: str, sessions: list[dict], others: list[dict
     """Record this apply and hand its deferred sessions to the live helper or a new one, on the run state read afresh under its lock.
 
     Returns the questions this apply saved for sessions that wait for the user's answer."""
+    reuse_answers(load_run(run_id), others)
     own = next((entry for entry in sessions if entry["initiator"] and entry["status"] == "pending"), None)
     deferred = [entry for entry in others if entry["status"] == "deferred"]
     initiator = next((entry for entry in sessions if entry["initiator"]), None)
@@ -346,6 +366,7 @@ def commit_apply(run_id: str, mode: str, sessions: list[dict], others: list[dict
                 state["self"].update(compact_reason=own.get("compact_reason"), compact_mode=mode, helper_pid=pid, helper_started_at=now(), deferred_at=handed,
                                    **handoff_point(own["handle"]))
                 state.pop("self_finished_at", None)
+        merge_reasons(state, sessions)
         created[:] = add_questions(state, sessions)
         state["sessions"] = {**state.get("sessions", {}), **{entry["handle"]: public(entry) for entry in sessions if not entry.get("handled")}}
         state["applied_at"] = now()
@@ -367,6 +388,8 @@ def command_apply(run_id: str, mode: str, only: Sequence[str], seconds: int, spa
         previous = handled(state, entry["handle"])
         if previous:
             entry.update(status=previous, detail="skipped_by_user" if previous == "skipped" else "already_handled_in_this_run", actions=[], handled=True)
+        elif (state.get("sessions", {}).get(entry["handle"]) or {}).get("detail") == "ended_by_user":
+            entry.update(status="skipped", detail="ended_by_user", actions=[], handled=True)
     others = [entry for entry in sessions if not entry["initiator"] and not entry.get("handled")]
     for entry in others:
         entry["queueable"] = entry["host"] == "claude"
@@ -375,18 +398,19 @@ def command_apply(run_id: str, mode: str, only: Sequence[str], seconds: int, spa
     questions = commit_apply(run_id, mode, sessions, others, spawn)
     claims.sweep(others)
     summary = {status: sum(1 for entry in sessions if entry["status"] == status) for status in {entry["status"] for entry in sessions}}
-    return {"ok": all(entry["status"] in {"done", "queued_after_turn", "deferred", "awaiting_answer"} or entry.get("detail") == "skipped_by_user"
+    return {"ok": all(entry["status"] in {"done", "queued_after_turn", "deferred", "awaiting_answer"} or entry.get("detail") in decide.SKIPPED_BY_USER
                       for entry in sessions), "run_id": run_id,
             "summary": summary, "sessions": [public(entry) for entry in sessions], "questions": [question_view(item) for item in questions]}
 
 
 def apply_codex_sessions(run_id: str, orca: Orca, interrupted: set[str], spawn: Callable[[str], int], system: ProcessOs | None,
-                         sleep: Callable[[float], None]) -> None:
+                         sleep: Callable[[float], None], ended: set[str] = frozenset()) -> None:
     """After the Codex install: resume the Codex sessions on replaced folders, the session that ran the skill included, apply
-    to the other Codex sessions as `apply` does, and ask each interrupted session to continue. A busy session goes to the helper."""
+    to the other Codex sessions as `apply` does, and ask each interrupted session to continue. A busy session goes to the helper. A
+    session the job ended is left alone."""
     state = load_run(run_id)
     mode, handed = state.get("compact_mode", "auto"), time.time()
-    sessions = [entry for entry in plan_sessions(orca, state, mode, []) if entry["host"] == "codex"]
+    sessions = [entry for entry in plan_sessions(orca, state, mode, []) if entry["host"] == "codex" and entry["handle"] not in ended]
     for entry in sessions:
         entry["initiator"] = False
     resume_outdated(orca, sessions, state, run_id, system, sleep)
@@ -416,7 +440,7 @@ def codex_tick(run_id: str, orca: Orca, sleep: Callable[[float], None], system: 
     """One pass of the Codex install job saved in the run state; True while it is pending.
 
     The job waits until every session answered `wait` has ended its turn, presses Esc once in each session answered
-    `interrupt` that is still busy, then rechecks the gate and installs the way `update` does, under the install lock. It
+    `interrupt` that is still busy, carries out each `end` answer, then rechecks the gate and installs the way `update` does, under the install lock. It
     saves the new script path, resumes the Codex sessions on replaced folders, and sends the continue prompt to the
     interrupted sessions only. At its deadline it installs nothing."""
     job = codex_job.job_of(run_id)
@@ -427,12 +451,16 @@ def codex_tick(run_id: str, orca: Orca, sleep: Callable[[float], None], system: 
         return False
     if codex_job.waiting_on(job):
         return True
-    if any(item["state"] in {"queued", "esc_sent"} for item in job["interrupts"]):
+    if any(item["state"] in {"queued", "esc_sent"} for item in job["interrupts"]) or any(
+            item["state"] not in {"done", "failed"} for item in job.get("ends", [])):
         codex_job.interrupt_all(orca, run_id, sleep)
+        codex_job.end_all(orca, run_id, sleep, system)
         job = codex_job.job_of(run_id)
         if codex_job.waiting_on(job):
             return True
-    gate = installs.install_gate("codex", ignore_env=True) if ignore_env else installs.install_gate("codex")
+    ended = codex_job.ended_rollouts(job)
+    extra = {"ended": ended} if ended else {}
+    gate = installs.install_gate("codex", ignore_env=True, **extra) if ignore_env else installs.install_gate("codex", **extra)
     if gate:
         if job.get("detail") != gate.code:
             codex_job.change_job(run_id, detail=gate.code)
@@ -440,7 +468,7 @@ def codex_tick(run_id: str, orca: Orca, sleep: Callable[[float], None], system: 
     if codex_job.claim(run_id) != "claimed":
         return False
     try:
-        entry, blocked = update_host_entry("codex", job.get("ids", []), ignore_env)
+        entry, blocked = update_host_entry("codex", job.get("ids", []), ignore_env, ended)
     except BaseException:
         codex_job.change_job(run_id, status="pending")
         raise
@@ -460,7 +488,8 @@ def codex_tick(run_id: str, orca: Orca, sleep: Callable[[float], None], system: 
 
     update_run(run_id, installed)
     if "error" not in entry:
-        apply_codex_sessions(run_id, orca, {item["handle"] for item in job["interrupts"] if item["state"] == "interrupted"}, spawn, system, sleep)
+        apply_codex_sessions(run_id, orca, {item["handle"] for item in job["interrupts"] if item["state"] == "interrupted"}, spawn, system, sleep,
+                             {item["handle"] for item in codex_job.job_of(run_id).get("ends", []) if item.get("handle") and item.get("status") == "skipped"})
     return False
 
 
@@ -477,13 +506,11 @@ def hand_codex_job(run_id: str, spawn: Callable[[str], int]) -> None:
 
 def decide_codex(run_id: str, known: dict, parsed: list[tuple[str, str]], orca: Orca, spawn: Callable[[str], int],
                  system: ProcessOs | None, sleep: Callable[[float], None]) -> None:
-    """Resolve every Codex answer of the run together. Any `skip` means no Codex update. Otherwise the install job is saved
-    in the run state: with a `wait` answer the detached helper carries it, with only `interrupt` answers it runs here."""
+    """Resolve every Codex answer of the run together. Any `skip` means no Codex update, runs waited for without a question
+    included. Otherwise the install job is saved in the run state: with a `wait` answer or a run waited for, the detached
+    helper carries it, with only `interrupt` and `end` answers it runs here."""
     choices = dict(parsed)
     skipped = "skip" in choices.values()
-    waits = [known[question_id]["rollout"] for question_id, choice in parsed if choice == "wait" and known[question_id].get("rollout")]
-    interrupts = [{"handle": known[question_id]["handle"], "rollout": known[question_id].get("rollout"), "state": "queued"}
-                  for question_id, choice in parsed if choice == "interrupt"]
 
     def change(saved: dict) -> dict:
         for question_id, choice in parsed:
@@ -494,15 +521,16 @@ def decide_codex(run_id: str, known: dict, parsed: list[tuple[str, str]], orca: 
             saved.get("hosts", {}).get("codex", {})["decision"] = "skip"
             return saved
         saved["codex_install"] = {**base, "status": "pending", "answers": choices, "requested_at": now(),
-                                  "deadline": time.time() + FOLLOW_UP_SECONDS, "waits": waits, "interrupts": interrupts}
-        if "wait" in choices.values():
+                                  "deadline": time.time() + FOLLOW_UP_SECONDS, **codex_job.plan_job(known, parsed, base)}
+        if "wait" in choices.values() or base.get("auto_wait"):
             handed_off, _ = hand_to_helper(saved, run_id, [], spawn, bool(saved.get("self")))
             if not handed_off:
                 saved["codex_install"].update(status="failed", detail="helper_start_failed")
         return saved
 
     state = update_run(run_id, change)
-    if codex_job.pending(state) and "wait" not in choices.values() and codex_tick(run_id, orca, sleep, system, spawn, False):
+    if codex_job.pending(state) and not ("wait" in choices.values() or state["codex_install"].get("auto_wait")) and codex_tick(
+            run_id, orca, sleep, system, spawn, False):
         hand_codex_job(run_id, spawn)
 
 
@@ -680,7 +708,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("self-apply").add_argument("--run-id", required=True)
     decide = commands.add_parser("decide")
     decide.add_argument("--run-id", required=True)
-    decide.add_argument("--answer", action="append", required=True, metavar="QUESTION=wait|interrupt|skip")
+    decide.add_argument("--answer", action="append", required=True, metavar="QUESTION=wait|interrupt|end|skip")
     decide.add_argument("--json", action="store_true")
     resume = commands.add_parser("resume")
     resume.add_argument("--run-id", required=True)

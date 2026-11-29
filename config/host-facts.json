@@ -876,6 +876,21 @@
           "contains": "Claude Code does not document a Bash call's live output"
         }
       ]
+    },
+    {
+      "id": "codex-rollout-source-exec",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "A Codex rollout's first `session_meta` record names a non-interactive `codex exec` run with `originator` `codex_exec` and `source` `exec`, an interactive TUI with `source` `cli`, and a subagent with `source` `{\"subagent\": {\"thread_spawn\": {\"parent_thread_id\": ...}}}`.",
+      "doc_url": "https://learn.chatgpt.com/docs/cli/reference",
+      "quote": "Local evidence: on codex-cli 0.172.0 the rollouts under ~/.codex/sessions of 2026-11-27 to 2026-11-29 hold `session_meta` with `originator` `codex_exec` and `source` `exec` for `codex exec` runs, `originator` `codex-tui` and `source` `cli` for the TUI, and a `subagent.thread_spawn.parent_thread_id` source for subagents; the rollout format is not documented as a stable interface.",
+      "verified_on": "2026-11-29",
+      "lines": [
+        {
+          "file": "skills/orca-plugin-refresh/references/busy-sessions.md",
+          "contains": "has `source` `exec` when it is non-interactive"
+        }
+      ]
     }
   ]
 }

@@ -7,8 +7,10 @@ import re
 import shlex
 import time
 from pathlib import Path
+from typing import Container
 
 import refresh_core as core
+import refresh_process as processes
 from refresh_core import MARKETPLACE, PLUGIN, PLUGIN_ID, SESSION_CONTEXT, RefreshError, run_json
 
 
@@ -297,8 +299,17 @@ def rollout_idle(path: Path) -> bool:
     return bool(record) and record.get("type") == "event_msg" and isinstance(payload, dict) and payload.get("type") in CODEX_IDLE_EVENTS
 
 
-def recent_rollouts() -> list[Path]:
-    """Every Codex rollout file modified within ROLLOUT_RECENT_SECONDS; raises OSError when a folder is unreadable."""
+def live_rollouts() -> dict[str, list[int]]:
+    """The rollout files a live Codex process holds open, whatever their age; empty when the process list is unreadable."""
+    try:
+        return processes.open_rollouts(processes.ProcessOs(), codex_home() / "sessions")
+    except core.RefreshError:
+        return {}
+
+
+def recent_rollouts(live: Container[str] = ()) -> list[Path]:
+    """Every Codex rollout file modified within ROLLOUT_RECENT_SECONDS, and every one whose resolved name is in `live`;
+    raises OSError when a folder is unreadable."""
     sessions = codex_home() / "sessions"
     errors: list[OSError] = []
     recent: list[Path] = []
@@ -313,17 +324,18 @@ def recent_rollouts() -> list[Path]:
                 modified = path.stat().st_mtime
             except FileNotFoundError:
                 continue
-            if time.time() - modified <= ROLLOUT_RECENT_SECONDS:
+            if time.time() - modified <= ROLLOUT_RECENT_SECONDS or os.path.realpath(path) in live:
                 recent.append(path)
     if errors:
         raise errors[0]
     return recent
 
 
-def rollout_busy(path: Path) -> bool:
-    """True while a recent rollout file has not recorded the end of its turn."""
+def rollout_busy(path: Path, live: Container[str] = ()) -> bool:
+    """True while a rollout file that was modified recently, or that a live process holds open, has not recorded the end of its turn."""
     try:
-        return time.time() - path.stat().st_mtime <= ROLLOUT_RECENT_SECONDS and not rollout_idle(path)
+        recent = time.time() - path.stat().st_mtime <= ROLLOUT_RECENT_SECONDS
+        return (recent or os.path.realpath(path) in live) and not rollout_idle(path)
     except OSError:
         return False
 
@@ -336,23 +348,27 @@ def rollout_open(path: Path) -> bool:
         return False
 
 
-def install_gate(host: str, ignore_env: bool = False) -> RefreshError | None:
+def install_gate(host: str, ignore_env: bool = False, ended: Container[str] = ()) -> RefreshError | None:
     """Why an install on `host` must wait, or None. A Codex update deletes the old install, so no Codex turn may run.
 
-    The error's `details["rollouts"]` names every recent rollout that has not ended its turn. `ignore_env` skips the
-    check of the caller's own Codex turn, for the detached helper that inherited the variables of a session that ended."""
+    The error's `details["rollouts"]` names every rollout that has not ended its turn and was modified recently or is held
+    open by a live Codex process, and `details["holders"]` the pids that hold each such file open. A rollout named in `ended`,
+    whose process the job ended, counts as idle while no live process holds it open. `ignore_env` skips the check of the
+    caller's own Codex turn, for the detached helper that inherited the variables of a session that ended."""
     if host != "codex":
         return None
+    held = live_rollouts()
     try:
-        busy = [str(path) for path in recent_rollouts() if not rollout_idle(path)]
+        busy = [str(path) for path in recent_rollouts(held)
+                if not rollout_idle(path) and not (str(path) in ended and os.path.realpath(path) not in held)]
     except Exception:
         busy = None
     if not ignore_env and any(name in os.environ for name in CODEX_TURN_ENV):
-        return RefreshError("update_deferred_active_session", "This command runs inside a Codex turn.", {"rollouts": busy or []})
+        return RefreshError("update_deferred_active_session", "This command runs inside a Codex turn.", {"rollouts": busy or [], "holders": held})
     if busy is None:
         return RefreshError("update_deferred_unknown_session_state", "The Codex session state could not be read.")
     if busy:
-        return RefreshError("codex_turn_in_progress", "A recent Codex session has a turn in progress.", {"rollouts": busy})
+        return RefreshError("codex_turn_in_progress", "A recent Codex session has a turn in progress.", {"rollouts": busy, "holders": held})
     return None
 
 
@@ -378,7 +394,8 @@ def install_commands(host: str, plugin_id: str, context: dict) -> RefreshError |
 
     def blocked() -> RefreshError | None:
         if not context.get("blocked"):
-            context["blocked"] = install_gate(host, ignore_env=True) if context.get("ignore_env") else install_gate(host)
+            extra = {"ended": context["ended"]} if context.get("ended") else {}
+            context["blocked"] = install_gate(host, ignore_env=True, **extra) if context.get("ignore_env") else install_gate(host, **extra)
         return context["blocked"]
 
     marketplace = plugin_id.partition("@")[2]

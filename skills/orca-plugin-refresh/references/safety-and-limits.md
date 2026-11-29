@@ -10,11 +10,20 @@
   hook target that points into the plugin directory. For this plugin it also checks every required hook target,
   the Claude Code mod files, and the instruction digest. A failed plugin does not hide another plugin's or host's
   successful result.
-- The Codex gate reads only Codex rollout files modified in the last 30 minutes and counts a session as idle
-  only when its last complete line ends a turn. A partial or unreadable last line defers. It reads no prompt text. It names every busy rollout, each matched to an Orca
-  terminal through the Codex session markers' transcript path or reported as `outside_orca`, and the script asks one
-  `codex_install` question per busy session; it presses Esc in a Codex session only after an `interrupt` answer, once, after
-  every `wait` session is idle, and types nothing else into a busy Codex session.
+- The Codex gate reads the Codex rollout files modified in the last 30 minutes and those a live Codex process holds open,
+  and counts a session as idle only when its last complete line ends a turn. A partial or unreadable last line defers. It
+  reads no prompt text; to judge staleness it reads only the times of the origin session's prompt records. It names every
+  busy rollout, each matched to an Orca terminal through the Codex session markers' transcript path or reported as
+  `outside_orca`, with its origin or `origin_unknown`. The script waits for a non-interactive run that is not stale
+  without a question, and asks one `codex_install` question per other busy session, once per run. It presses Esc in a
+  Codex session only after an `interrupt` or `end` answer, once, after every `wait` session is idle, and types nothing else
+  into a busy Codex session.
+- An `end` answer ends an Orca Codex session with one Esc, a confirmed turn abort within 15 seconds, `/exit`, and a confirmed
+  process end, and never resumes it or sends it a continue prompt. For a run no marker names it sends a termination signal
+  to that run's one process only, after checking again, right before the signal, that the process still holds that rollout
+  with the recorded start time; an ambiguous or changed match gets no signal and no `end` option. The session running the
+  skill never gets `end`. Any step not confirmed stops the sequence with nothing more sent, and the install treats the
+  session as `wait`.
 - A command goes only to a connected, writable terminal whose input line is empty or was cleared as below, and that
   is idle or is a Claude Code session in a turn in progress other than the one running the skill. For such a busy
   session the script types `/reload-plugins`, and `/compact` when stale, as queued commands after the same input
@@ -83,8 +92,9 @@
 - When the Orca idle wait fails for a session, the helper checks that session by polling until its deadline.
 - `/compact` summarizes the conversation, so it runs only for sessions whose instructions are stale.
 - A Codex session that was compacted loads the new instructions at its next turn; the report says so.
-- Only Orca-managed terminals are reached. Codex sessions outside Orca still count in the install gate when they
-  wrote a rollout file in the last 30 minutes, and are asked about with `wait` and `skip` only.
+- Only Orca-managed terminals are reached. Codex sessions and runs outside Orca still count in the install gate when they
+  wrote a rollout file in the last 30 minutes or a live process holds it open, and follow the same rules; they never get
+  `interrupt`.
 - Manual updates outside this workflow and another process deleting a loaded plugin directory remain outside
   this skill's enforcement boundary.
 - Run state lives under `~/.local/state/hei5enbug-agent-setup/orca-plugin-refresh/`, or under

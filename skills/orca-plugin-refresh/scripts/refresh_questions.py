@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-CHOICES = ("wait", "interrupt", "skip")
+CHOICES = ("wait", "interrupt", "end", "skip")
 REASONS = ("dialog_open", "input_not_restorable", "reload_needs_force", "orchestration_mail_pending", "state_unreadable")
 CODEX_INSTALL = "codex_install"
-CODEX_FLAGS = ("outside_orca", "own_session")
+CODEX_FLAGS = ("outside_orca", "own_session", "origin_unknown", "stale")
+OPTIONAL_KEYS = ("origin", "last_prompt")
 QUESTION_KEYS = ("id", "terminal", "host", "worktree", "title", "reason", "background", "options")
 COMMAND_NAMES = {"reload": "/reload-plugins", "compact": "/compact", "clear": "/clear"}
 
@@ -42,9 +43,15 @@ def question_record(question_id: str, entry: dict) -> dict:
             "session": entry.get("asked_transcript"), "input_unrestorable": bool(entry.get("input_unrestorable"))}
 
 
+def serves_install(question: dict) -> bool:
+    """True when the question's answer also decides the Codex install."""
+    return CODEX_INSTALL in (question.get("reasons") or [question.get("reason")])
+
+
 def codex_options(session: dict) -> list[dict]:
-    """The answers to a Codex install question: no Esc reaches a session outside Orca or the session running the skill, so
-    they get `wait` and `skip` only."""
+    """The answers to a Codex install question. The session running the skill gets `wait` and `skip` only, and a session
+    outside Orca no `interrupt`, because no Esc reaches them. `end` goes to a stale session that is not the one running the
+    skill: an Orca terminal, or a run whose one live process was found."""
     subject = "this session" if session["own"] else "the session"
     options = [{"choice": "wait", "effect": (
         f"Nothing is sent now. The helper installs the Codex update once {subject} and every other session answered wait has "
@@ -54,19 +61,64 @@ def codex_options(session: dict) -> list[dict]:
             "Once every session answered wait has ended its turn, press Esc once in the session and confirm its turn aborted, install the "
             "Codex update, resume the session, and ask it to continue the work it was doing. When no turn abort is recorded within "
             "15 seconds, nothing more is sent to it and the update waits for its turn to end.")})
+    if session.get("stale") and not session["own"] and (session["handle"] or session.get("process")):
+        options.append({"choice": "end", "effect": (
+            "Once every session answered wait has ended its turn, press Esc once in the session, confirm its turn aborted, send /exit, "
+            "and confirm the process ended; it is never resumed and gets no continue prompt, and the install counts it idle. "
+            "When the abort or the exit is not confirmed, nothing more is sent to it and the update waits for its turn to end."
+            if session["handle"] else
+            "Once every session answered wait has ended its turn, send a termination signal to this run's process only, after "
+            "checking again that it still holds this rollout, and confirm it ended; its origin session is left untouched, and "
+            "the install counts the run idle. When the process does not end, the update waits for its turn to end.")})
     return [*options, {"choice": "skip", "effect": "No Codex update this run; nothing is sent to any Codex session."}]
 
 
 def codex_question_record(question_id: str, session: dict) -> dict:
-    """The saved question for one busy Codex session that holds back the Codex install; `handle` and `rollout` stay in the run state only."""
+    """The saved question for one busy Codex session that holds back the Codex install; `handle`, `rollout`, `rollouts`, and
+    `process` stay in the run state only."""
     handle = session["handle"]
     return {"id": question_id, "handle": handle, "terminal": f"…{handle[-6:]}" if handle else None, "host": "codex",
-            "worktree": session.get("worktree"), "title": None, "reason": CODEX_INSTALL, "background": None,
+            "worktree": session.get("worktree"), "title": None, "reason": CODEX_INSTALL, "reasons": [CODEX_INSTALL], "background": None,
             "options": codex_options(session), "answer": None, "rollout": session.get("rollout"),
-            "outside_orca": session["outside_orca"], "own_session": session["own"]}
+            "rollouts": session.get("rollouts") or [], "process": session.get("process"),
+            "outside_orca": session["outside_orca"], "own_session": session["own"], "stale": bool(session.get("stale")),
+            "origin": origin_view(session.get("origin")), "origin_unknown": bool(session.get("origin_unknown")),
+            "last_prompt": session.get("last_prompt")}
+
+
+def origin_view(origin: dict | None) -> dict | None:
+    return {"terminal": f"…{origin['handle'][-6:]}", "host": origin["host"], "via": origin["via"]} if origin else None
+
+
+def merge_reasons(state: dict, entries: list[dict]) -> None:
+    """Add the refresh reason of each session that ended its pass `awaiting_answer` to the question the run already asked
+    that session, so one session is asked at most once per run and its one answer decides both."""
+    for entry in entries:
+        question = next((item for item in state.get("questions", {}).values() if item.get("handle") == entry["handle"]), None)
+        if entry["status"] == "awaiting_answer" and entry.get("handled") and entry.get("ask") and question and not question.get("answer"):
+            question["reasons"] = [*dict.fromkeys([*(question.get("reasons") or [question["reason"]]), entry["ask"]])]
+
+
+def reuse_answers(state: dict, entries: list[dict]) -> None:
+    """Give each entry that ends its pass `awaiting_answer` for a session this run already asked the saved answer instead of
+    a second question: `skip` skips it, any other answer waits for the session to go idle. An entry whose question is still
+    open joins it (`handled`)."""
+    for entry in entries:
+        question = next((item for item in state.get("questions", {}).values() if item.get("handle") == entry["handle"]), None)
+        if entry["status"] != "awaiting_answer" or entry.get("handled") or not question:
+            continue
+        if not question.get("answer"):
+            entry["handled"] = True
+        elif question["answer"] == "skip":
+            entry.update(status="skipped", detail="skipped_by_user", actions=[])
+        else:
+            entry.update(status="deferred", detail="waiting_for_idle", keep_unrestorable_input=bool(entry.get("input_unrestorable")))
 
 
 def question_view(question: dict) -> dict:
     view = {key: question.get(key) for key in QUESTION_KEYS}
     view.update({key: True for key in CODEX_FLAGS if question.get(key)})
+    view.update({key: question[key] for key in OPTIONAL_KEYS if question.get(key)})
+    if len(question.get("reasons") or []) > 1:
+        view["reasons"] = question["reasons"]
     return {**view, "answer": question.get("answer")} if question.get("answer") else view
