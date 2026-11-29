@@ -24,6 +24,13 @@
   with the recorded start time; an ambiguous or changed match gets no signal and no `end` option. The session running the
   skill never gets `end`. Any step not confirmed stops the sequence with nothing more sent, and the install treats the
   session as `wait`.
+- A busy Claude Code or Codex session other than the one running the skill whose last prompt is more than 24 hours old
+  is asked before anything is sent to it, queued commands excepted, once per run; `references/busy-sessions.md` holds
+  the question and its options. Its `end` answer sends one Esc, waits up to 15 seconds for the turn to stop, sends
+  `/exit`, and waits for the process to end within the resume's exit limit, never resumes it, and sends it no continue
+  prompt. A step not confirmed stops the sequence with nothing more sent: `failed` with `interrupt_unconfirmed`, or with
+  `exit_timeout` when only the process end is not confirmed. The Esc declines an open permission prompt, and ending a
+  session stops its background work.
 - A command goes only to a connected, writable terminal whose input line is empty or was cleared as below, and that
   is idle or is a Claude Code session in a turn in progress other than the one running the skill. For such a busy
   session the script types `/reload-plugins`, and `/compact` when stale, as queued commands after the same input

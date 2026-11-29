@@ -41,6 +41,7 @@ from refresh_install import (  # noqa: E402
 )
 import refresh_codex_job as codex_job  # noqa: E402
 import refresh_decide as decide  # noqa: E402
+import refresh_stale as stale  # noqa: E402
 from refresh_answers import checked_codex_answers, decided_entry, parse_answers  # noqa: E402
 from refresh_handoff import add_questions, alive, follow_item, hand_to_helper, handled, handoff_point, public  # noqa: E402
 from refresh_trust import CODEX_TRUST_TIMEOUT_SECONDS, settle_companion_trust, trust_codex_hooks  # noqa: E402
@@ -367,7 +368,7 @@ def commit_apply(run_id: str, mode: str, sessions: list[dict], others: list[dict
                                    **handoff_point(own["handle"]))
                 state.pop("self_finished_at", None)
         merge_reasons(state, sessions)
-        created[:] = add_questions(state, sessions)
+        created[:] = [*add_questions(state, sessions), *stale.add_side_questions(state, sessions)]
         state["sessions"] = {**state.get("sessions", {}), **{entry["handle"]: public(entry) for entry in sessions if not entry.get("handled")}}
         state["applied_at"] = now()
         return state
@@ -393,8 +394,10 @@ def command_apply(run_id: str, mode: str, only: Sequence[str], seconds: int, spa
     others = [entry for entry in sessions if not entry["initiator"] and not entry.get("handled")]
     for entry in others:
         entry["queueable"] = entry["host"] == "claude"
+    stale.mark(others, system)
     resume_outdated(orca, others, state, run_id, system, sleep)
     drive(orca, others, state, time.time() + seconds, sleep, expire="deferred")
+    stale.settle(others)
     questions = commit_apply(run_id, mode, sessions, others, spawn)
     claims.sweep(others)
     summary = {status: sum(1 for entry in sessions if entry["status"] == status) for status in {entry["status"] for entry in sessions}}
@@ -636,7 +639,8 @@ def command_self_apply(run_id: str, sleep: Callable[[float], None] = time.sleep,
 
     follow_up(orca, entries, state, sleep=sleep, waiters=waiters, progress=record, system=system,
               incoming=lambda closing: feed.close(codex_job.pending) if closing else feed.poll(), job=job,
-              answers=lambda active, idle: decide.consume_answers(orca, run_id, active, idle))
+              answers=lambda active, idle: decide.consume_answers(orca, run_id, active, idle, system, sleep),
+              stale_check=lambda entry: stale.ask_deferred(run_id, entry, system))
     own_entry = next((entry for entry in entries if entry["initiator"]), None)
     finished = now()
 

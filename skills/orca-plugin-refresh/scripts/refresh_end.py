@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
+import refresh_claims as claims
 import refresh_interrupt as interrupts
 import refresh_origin as origins
 import refresh_process as processes
@@ -30,33 +31,56 @@ def turn_open(path: Path) -> bool:
         return False
 
 
+def turn_running(orca: Orca, item: dict, confirming: bool) -> bool:
+    """True while the session's turn is in progress by its own record: a Codex rollout, or a Claude Code transcript, which
+    stays running until it reads idle or owing."""
+    if item.get("host", "codex") == "codex":
+        return turn_open(Path(item["rollout"]))
+    verdict = interrupts.turn_record({"host": "claude", "handle": item["handle"]})
+    if verdict in ("idle", "owing"):
+        return False
+    return confirming or verdict == "busy" or not orca.idle(item["handle"])
+
+
 def end_orca_session(orca: Orca, item: dict, mark: Callable[[str], None], sleep: Callable[[float], None],
                      system: processes.ProcessOs | None) -> tuple[str, str]:
-    """End an Orca Codex session the user chose to end, and return its (status, detail): one Esc and a confirmed turn end, then
-    `/exit` and a confirmed process end. The session is never resumed and gets no continue prompt. Anything not confirmed
-    stops the sequence with nothing more sent."""
-    handle, path = item["handle"], Path(item["rollout"])
+    """End an Orca Codex or Claude Code session the user chose to end, and return its (status, detail): one Esc and a
+    confirmed turn end, then `/exit` and a confirmed process end. The session is never resumed and gets no continue prompt.
+    Anything not confirmed stops the sequence with nothing more sent."""
+    handle, host = item["handle"], item.get("host", "codex")
     live = {terminal.get("handle"): terminal for terminal in orca.terminals()}
-    if driver.terminal_gone({"handle": handle, "host": "codex"}, live):
+    if driver.terminal_gone({"handle": handle, "host": host}, live):
         return "failed", "terminal_gone"
     if (driver.read_marker(handle) or {}).get("transcript_path") != item["rollout"]:
         return "failed", "session_replaced"
-    process = processes.find_session_process(handle, system, "codex")
+    process = processes.find_session_process(handle, system, host)
     if process is None:
         return "failed", "session_process_unavailable"
-    if turn_open(path):
+    if turn_running(orca, item, False):
         orca.keys(handle, interrupts.ESCAPE_KEY)
         mark("esc_sent")
         deadline = time.time() + interrupts.INTERRUPT_SECONDS
-        while turn_open(path) and time.time() < deadline:
+        while turn_running(orca, item, True) and time.time() < deadline:
             sleep(driver.POLL_SECONDS)
-        if turn_open(path):
+        if turn_running(orca, item, True):
             return "failed", "interrupt_unconfirmed"
     mark("exit_sent")
     orca.send(handle, "/exit")
-    if not resume.wait_for(lambda: resume.process_state(handle, process.pid, system, "codex") == "ended", resume.EXIT_TIMEOUT, sleep):
+    if not resume.wait_for(lambda: resume.process_state(handle, process.pid, system, host) == "ended", resume.EXIT_TIMEOUT, sleep):
         return "failed", "exit_timeout"
     return ENDED
+
+
+def end_entry(orca: Orca, entry: dict, session: str | None, sleep: Callable[[float], None], system: processes.ProcessOs | None) -> dict:
+    """Carry out an `end` answer on a refresh entry with the session claimed from the Esc to the exit, and record the result."""
+    item = {"handle": entry["handle"], "host": entry["host"], "rollout": session}
+    try:
+        with claims.pinned(entry["handle"]):
+            status, detail = end_orca_session(orca, item, lambda state: None, sleep, system)
+    except RefreshError as error:
+        status, detail = "failed", error.code
+    entry.update(status=status, detail=detail, actions=[], queued=[])
+    return entry
 
 
 def end_run_process(item: dict, mark: Callable[[str], None], sleep: Callable[[float], None],

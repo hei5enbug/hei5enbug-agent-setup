@@ -103,7 +103,7 @@ class CodexCase(resume_base.ResumeCase):
         number = len(self.rollouts) + 1
         identity = f"{number:08d}-2222-3333-4444-555555555555"
         events = [{"type": "session_meta", "payload": {"id": identity, "cwd": "/tmp/work"}}, {"type": "turn_context", "payload": {}},
-                  rollout_event("task_started"), *([rollout_event(tail)] if tail else [])]
+                  {"timestamp": refresh.now(), "type": "event_msg", "payload": {"type": "user_message"}}, rollout_event("task_started"), *([rollout_event(tail)] if tail else [])]
         self.rollouts[handle] = write_rollout(self.base / "codex-home", f"demo-{number}-{handle}", events)
         self.write_codex_marker(handle, "startup")
         self.pids[handle] = self.processes.add(handle, ["codex", "-m", "demo-model", "--no-alt-screen"], "/tmp/codex", None,

@@ -3,11 +3,13 @@ from __future__ import annotations
 from typing import Callable, Sequence
 
 from refresh_core import RefreshError
+from refresh_end import end_entry
 from refresh_interrupt import interrupt_apply
 from refresh_orca import Orca
 from refresh_process import ProcessOs
 from refresh_questions import CHOICES, serves_install
 from refresh_sessions import plan_sessions, read_marker
+from refresh_stale import resume_wait
 
 
 def parse_answers(answers: Sequence[str]) -> list[tuple[str, str]]:
@@ -15,7 +17,7 @@ def parse_answers(answers: Sequence[str]) -> list[tuple[str, str]]:
     for item in answers:
         question_id, _, choice = item.partition("=")
         if not question_id or choice not in CHOICES:
-            raise RefreshError("answer_invalid", "Give each answer as <question id>=<wait|interrupt|end|skip>.")
+            raise RefreshError("answer_invalid", "Give each answer as <question id>=<wait|interrupt|end|keep|skip>.")
         parsed.append((question_id, choice))
     return parsed
 
@@ -27,10 +29,14 @@ def decided_entry(orca: Orca, state: dict, question: dict, choice: str, system: 
               "initiator": False, "actions": [], "status": "skipped", "detail": "skipped_by_user"}
     if choice == "skip":
         return result
+    if choice == "end":
+        return end_entry(orca, result, question.get("session"), sleep, system)
     planned = plan_sessions(orca, state, state.get("compact_mode", "auto"), [handle])
     if not planned:
         return {**result, "detail": "terminal_gone"}
     entry = planned[0]
+    if choice == "wait" and question.get("stale"):
+        resume_wait(entry)
     if entry["status"] != "pending":
         return entry
     if choice == "wait":

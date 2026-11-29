@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-CHOICES = ("wait", "interrupt", "end", "skip")
+CHOICES = ("wait", "interrupt", "end", "keep", "skip")
+STALE_REASON = "stale_session"
 REASONS = ("dialog_open", "input_not_restorable", "reload_needs_force", "orchestration_mail_pending", "state_unreadable")
 CODEX_INSTALL = "codex_install"
 CODEX_FLAGS = ("outside_orca", "own_session", "origin_unknown", "stale")
@@ -13,8 +14,21 @@ def command_list(actions: list[str]) -> str:
     return " and ".join(COMMAND_NAMES.get(action, action) for action in actions) or "the planned commands"
 
 
+def end_effect(entry: dict) -> str:
+    """What the `end` answer does to a busy session, in one English sentence built from the entry."""
+    effect = "Press Esc once to stop the current turn"
+    effect += "; the Esc declines the open prompt. " if entry["ask"] == "dialog_open" else ". "
+    effect += ("Once the turn stops within 15 seconds, send /exit and confirm the process ended. The session is never resumed and "
+               "gets no continue prompt, and it ends `skipped` with `ended_by_user`. When the turn does not stop or the process does "
+               "not end, nothing more is sent and the session is `failed`.")
+    if entry.get("background") is not False:
+        effect += " Ending the session stops any background task, subagent, or monitor it still owes."
+    return effect
+
+
 def options_for(entry: dict) -> list[dict]:
-    """The three answers to a question and what each would do, in one English sentence built from the entry."""
+    """The answers to a question and what each would do, in one English sentence built from the entry; a stale session also
+    gets `end`."""
     commands = command_list(entry.get("actions") or [])
     reason, background = entry["ask"], entry.get("background")
     if reason == "input_not_restorable" or entry.get("input_unrestorable"):
@@ -31,8 +45,10 @@ def options_for(entry: dict) -> list[dict]:
                 "which Claude Code may refuse if MCP tools changed; --force is never used, ")
     interrupt = (f"{stop}{then}and ask it to continue the work it was doing. "
                  "When the turn does not stop within 15 seconds, nothing more is sent.")
-    return [{"choice": "wait", "effect": wait}, {"choice": "interrupt", "effect": interrupt},
-            {"choice": "skip", "effect": "Nothing is sent to this session."}]
+    options = [{"choice": "wait", "effect": wait}, {"choice": "interrupt", "effect": interrupt}]
+    if entry.get("stale"):
+        options.append({"choice": "end", "effect": end_effect(entry)})
+    return [*options, {"choice": "skip", "effect": "Nothing is sent to this session."}]
 
 
 def question_record(question_id: str, entry: dict) -> dict:
@@ -40,7 +56,19 @@ def question_record(question_id: str, entry: dict) -> dict:
     return {"id": question_id, "handle": entry["handle"], "terminal": f"…{entry['handle'][-6:]}", "host": entry["host"],
             "worktree": entry.get("worktree"), "title": entry.get("title"), "reason": entry["ask"],
             "background": entry.get("background"), "options": options_for(entry), "answer": None,
-            "session": entry.get("asked_transcript"), "input_unrestorable": bool(entry.get("input_unrestorable"))}
+            "session": entry.get("asked_transcript"), "input_unrestorable": bool(entry.get("input_unrestorable")),
+            "stale": bool(entry.get("stale")), "last_prompt": entry.get("last_prompt")}
+
+
+def side_question_record(question_id: str, entry: dict) -> dict:
+    """The saved question for a stale session whose refresh commands are already queued: `end` or `keep`, and the refresh
+    never waits for the answer."""
+    entry = {**entry, "ask": STALE_REASON}
+    keep = {"choice": "keep", "effect": "Nothing changes: the queued commands stay queued and the session keeps running."}
+    return {"id": question_id, "handle": entry["handle"], "terminal": f"…{entry['handle'][-6:]}", "host": entry["host"],
+            "worktree": entry.get("worktree"), "title": entry.get("title"), "reason": STALE_REASON, "background": entry.get("background"),
+            "options": [{"choice": "end", "effect": end_effect(entry)}, keep], "answer": None, "session": entry.get("queue_transcript"),
+            "input_unrestorable": False, "stale": True, "last_prompt": entry.get("last_prompt")}
 
 
 def serves_install(question: dict) -> bool:

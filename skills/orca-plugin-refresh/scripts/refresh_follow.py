@@ -288,7 +288,7 @@ def applied_by_session(entry: dict, state: dict, cache: dict[str, tuple[float, b
 def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[float], None] = time.sleep, waiters: IdleWaiters | None = None,
               progress: Callable[[list[dict]], None] | None = None, incoming: Callable[[bool], list[dict]] | None = None,
               job: Callable[[], bool] | None = None, system: ProcessOs | None = None,
-              answers: Callable[[list[dict], IdleWaiters], None] | None = None) -> None:
+              answers: Callable[[list[dict], IdleWaiters], None] | None = None, stale_check: Callable[[dict], bool] | None = None) -> None:
     """Apply deferred sessions when Orca reports them idle, each before its own deadline, then end every wait.
 
     `progress` receives the entries that reached a final status since its last call. A session is claimed from its
@@ -296,6 +296,8 @@ def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[flo
     `incoming(closing)` returns entries that joined meanwhile; they are added to `entries`, and a final-status entry of
     the same handle is replaced. `job` runs once per pass and returns True while its work is pending, which keeps the
     loop alive without any session. `answers(active, waiters)` applies the answers `decide` saved for these sessions.
+    `stale_check(entry)` runs on every pass for each pending entry before it is waited for or sent anything, and returns True
+    once it saved a question for the entry, which then leaves the loop until `decide` answers it.
     """
     waiters = waiters or IdleWaiters(orca)
     cache: dict[str, tuple[float, bool]] = {}
@@ -363,6 +365,9 @@ def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[flo
                         entry["detail"] = "terminal_list_unavailable"
                         continue
                     handle = entry["handle"]
+                    if stale_check and stale_check(entry):
+                        waiters.cancel(handle)
+                        continue
                     if handle not in waiters.failed and entry.get("detail") in WAITING_DETAILS:
                         needed = current_actions(entry, state)
                         record = host_record(entry, needed)
@@ -387,6 +392,8 @@ def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[flo
                         continue
                 try:
                     if entry["status"] == "pending" and entry["actions"][:1] == ["resume"]:
+                        if stale_check and stale_check(entry):
+                            continue
                         resume_deferred(orca, entry, state, system, sleep)
                     else:
                         entry["queueable"] = queue_now

@@ -7,6 +7,7 @@ import refresh_claims as claims
 import refresh_codex_job as codex_job
 from refresh_answers import checked_answers, checked_codex_answers, decided_entry, parse_answers
 from refresh_core import RefreshError, load_run, now, update_run
+from refresh_end import end_entry
 from refresh_follow import IdleWaiters
 from refresh_handoff import follow_item, hand_to_helper, handled, public
 from refresh_interrupt import ESCAPE_KEY, turn_record
@@ -76,20 +77,27 @@ def command_decide(run_id: str, answers: Sequence[str], spawn: Callable[[str], i
                 elif entry.get("queued"):
                     claims.transfer(entry["handle"], pid)
             if pending:
-                saved.setdefault("pending_answers", {})[question_id] = {"handle": entry["handle"], "choice": choice, "saved_at": now()}
+                saved.setdefault("pending_answers", {})[question_id] = {"handle": entry["handle"], "choice": choice, "saved_at": now(),
+                                                                       "session": known[question_id].get("session")}
             saved["sessions"] = {**saved.get("sessions", {}), entry["handle"]: public(entry)}
             return saved
 
         update_run(run_id, change)
 
-    for question_id, choice in sorted(parsed, key=lambda item: item[1] == "interrupt"):
+    for question_id, choice in sorted(parsed, key=lambda item: item[1] in ("interrupt", "end")):
         question = known[question_id]
         take_answer(run_id, question_id, choice)
+        if choice == "keep":
+            continue
         try:
             pending = choice != "wait" and held_elsewhere(load_run(run_id), question["handle"])
-            entries.append(decided_entry(orca, state, question, "wait" if pending and choice == "interrupt" else choice, system, sleep))
+            saved_for_helper = pending and choice in ("interrupt", "end")
+            entries.append(decided_entry(orca, state, question, "wait" if saved_for_helper else choice, system, sleep))
+            if saved_for_helper and choice == "end" and entries[-1]["status"] != "deferred":
+                pending = False
+                end_entry(orca, entries[-1], question.get("session"), sleep, system)
             pending = pending and (choice == "skip" or entries[-1]["status"] == "deferred")
-            if pending and choice == "interrupt":
+            if pending and choice in ("interrupt", "end"):
                 entries[-1]["detail"] = "answer_saved_for_helper"
             save(question_id, choice, entries[-1], pending)
         except BaseException:
@@ -114,11 +122,15 @@ def command_decide(run_id: str, answers: Sequence[str], spawn: Callable[[str], i
     return output
 
 
-def apply_answer(orca: Orca, entry: dict, choice: str, waiters: IdleWaiters) -> None:
+def apply_answer(orca: Orca, entry: dict, choice: str, waiters: IdleWaiters, session: str | None = None,
+                 system: ProcessOs | None = None, sleep: Callable[[float], None] = time.sleep) -> None:
     """Carry out one saved answer on the helper's own entry for the session."""
     if choice == "skip":
         waiters.cancel(entry["handle"])
         entry.update(status="skipped", detail="skipped_by_user", actions=[])
+    elif choice == "end":
+        waiters.cancel(entry["handle"])
+        end_entry(orca, entry, session, sleep, system)
     elif choice == "interrupt":
         verdict = turn_record(entry)
         if verdict == "busy" or (verdict is None and not orca.idle(entry["handle"])):
@@ -127,7 +139,8 @@ def apply_answer(orca: Orca, entry: dict, choice: str, waiters: IdleWaiters) -> 
         entry["owes_continue"] = True
 
 
-def consume_answers(orca: Orca, run_id: str, active: list[dict], waiters: IdleWaiters) -> None:
+def consume_answers(orca: Orca, run_id: str, active: list[dict], waiters: IdleWaiters, system: ProcessOs | None = None,
+                    sleep: Callable[[float], None] = time.sleep) -> None:
     """Apply, once, each answer `decide` saved for a session this helper holds. An answer is marked consumed under the
     run-state lock before it is applied, so a later pass or another helper never applies it again; one that could not be
     applied because another process claimed the session is released for the next pass."""
@@ -147,7 +160,7 @@ def consume_answers(orca: Orca, run_id: str, active: list[dict], waiters: IdleWa
     update_run(run_id, change)
     for question_id, item in taken:
         try:
-            apply_answer(orca, handles[item["handle"]], item["choice"], waiters)
+            apply_answer(orca, handles[item["handle"]], item["choice"], waiters, item.get("session"), system, sleep)
         except RefreshError as error:
             if error.code not in claims.TRANSIENT:
                 handles[item["handle"]].update(status="failed", detail=error.code, actions=[])

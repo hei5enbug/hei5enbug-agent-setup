@@ -34,10 +34,10 @@ and `awaiting_answer` counts as ok for the exit code.
 
 ## Options
 
-Each question offers three options with an English `effect` sentence built by the script. Ask every unanswered
-question in `questions` (one without an `answer`; `decide` and `status` also list answered ones) as soon as the script
-returns, before any other report, with the question tool and these three options (up to four questions per call), then
-run `decide`.
+Each question offers three options with an English `effect` sentence built by the script, and a stale session also gets
+`end` (see "Stale busy sessions"). Ask every unanswered question in `questions` (one without an `answer`; `decide` and
+`status` also list answered ones) as soon as the script returns, before any other report, with the question tool and
+the options the question carries (up to four questions per call), then run `decide`.
 
 | Option | Effect |
 |---|---|
@@ -49,7 +49,7 @@ No answer authorizes `--force`. A session with no answer stays `awaiting_answer`
 
 ## The decide command
 
-Run `python3 <script> decide --run-id <run_id> --answer <question id>=<wait|interrupt|end|skip> [--answer ...] --json`
+Run `python3 <script> decide --run-id <run_id> --answer <question id>=<wait|interrupt|end|keep|skip> [--answer ...] --json`
 with a shell timeout of at least 600 seconds, once for all answers. It records `wait` and `skip` answers first, under the run-state lock only and without the machine-wide
 typing lock, and returns at once when no other answer remains. An answer for a session another process has claimed or
 the helper holds types nothing: it is saved for the helper, which applies it once, so an `interrupt` is one Esc and,
@@ -58,6 +58,42 @@ repeat an action. An unknown question id, or an answer that differs from the one
 and does nothing; an answer that repeats the saved choice is ignored. A question records the conversation it was asked
 about: when the terminal runs another conversation by the time of an `interrupt` answer, nothing is sent and the session
 is `failed` with `session_replaced`.
+
+## Stale busy sessions
+
+A busy Claude Code or Codex session other than the one running the skill is stale when its last prompt is more than 24
+hours old. The prompt and the fallback to the start of the session's process are the ones under "Codex sessions"; a
+record a subagent writes is not a prompt, so a subagent belongs to its session and gets no question of its own. The
+session running the skill is never asked, because ending it would stop the run that carries out the answers. `apply`
+checks this before it resumes, sends, or queues anything. The helper checks it on every pass for each session it still
+waits for or resumes, so a session that becomes stale while deferred is asked then: its question is saved in the run
+state, `status` returns it, and `decide` answers it. Each session is asked at most once per run, and the answer applies
+to the install question too.
+
+| Busy and stale session | Result |
+|---|---|
+| A Claude Code session that can take queued commands | The commands are queued at once as above, and the refresh never waits for the answer. A second question, reason `stale_session`, offers `end` and `keep`. |
+| A session whose commands are not queued because of one of the five reasons | One question that keeps its reason and adds `end`. |
+| Any other session whose commands are not queued: a Codex session, or a Claude Code session another process claimed | One `stale_session` question with `wait`, `interrupt`, `end`, and `skip`. A Codex session on a replaced plugin folder is not marked for resume while the question is open. |
+
+The question shows `stale` and `last_prompt` (its time, the age in hours, and its basis: `last_prompt` or
+`origin_process_start`). Nothing is typed before the answer, except the queued commands of the first row.
+
+| Answer | Effect |
+|---|---|
+| `keep` | Nothing changes; the queued commands stay. |
+| `wait`, `interrupt`, `skip` | As for the five reasons. A Codex session on a replaced plugin folder answered `wait` stays deferred with the action `resume`, which the helper carries out once its turn ends. |
+| `end` | One Esc, a turn stop confirmed within 15 seconds, then `/exit` and a process end confirmed within the resume's exit limit. The session is never resumed and gets no continue prompt. |
+
+| `end` result | Status |
+|---|---|
+| The turn stopped and the process ended | `skipped` with `ended_by_user` |
+| The turn did not stop within 15 seconds; only the Esc was sent | `failed` with `interrupt_unconfirmed` |
+| The turn stopped and the process did not end; only the Esc and `/exit` were sent | `failed` with `exit_timeout` |
+
+The effect sentence of `end` says that the Esc declines the open prompt under `dialog_open`, and that ending stops the
+background work when `background` is not `false`. An `end` for a session whose commands the helper holds is saved for the
+helper, which carries it out once (`answer_saved_for_helper`). `decide` counts `skipped` with `ended_by_user` as a success.
 
 ## Interrupt rules
 

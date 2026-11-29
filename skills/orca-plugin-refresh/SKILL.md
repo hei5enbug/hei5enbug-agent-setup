@@ -121,7 +121,7 @@ Before asking a question the script returns in `questions`, or running `decide`,
      reached the deadline, or closed. `terminal_orphaned` means an orphaned terminal (its Orca tab was closed) is not
      connected or not writable; a refreshed orphaned session reports `orphaned`. `input_clear_failed` means the line could not be cleared, so nothing was sent
      (`input` is `clear_failed`), or that the script typed the text back. `orchestration_mail_pending` means Orca
-     still held unread orchestration mail for the session, or could not say, so nothing was typed or sent. `queued_unconfirmed` means queued commands were not confirmed within an hour and may still run. `probe_kept_interrupted` means every check of a clean input line was interrupted until the helper's limit.
+     still held unread orchestration mail for the session, or could not say, so nothing was typed or sent. `queued_unconfirmed` means queued commands were not confirmed within an hour and may still run. `probe_kept_interrupted` means every check of a clean input line was interrupted until the helper's limit. `ended_by_user` means the user answered `end`: the session was ended and not resumed.
    - Every session also reports `ready_signal` (`host_record` or `tui_idle`, the signal that allowed the send) and,
      when it held input, `input` (`restored`, or `cleared` for input that could not be restored exactly).
      A Claude Code session also reports its `release`, and `host_release_outdated` with both versions when it runs
