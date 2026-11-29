@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
+import refresh_claims as claims
 import refresh_interrupt as interrupts
 import refresh_sessions as driver
 from refresh_core import RefreshError, load_run, update_run
@@ -88,18 +89,28 @@ def interrupt_all(orca: Orca, run_id: str, sleep: Callable[[float], None]) -> No
             set_state(run_id, index, "unconfirmed", wait=True)
             continue
         try:
-            orca.keys(item["handle"], interrupts.ESCAPE_KEY)
-        except RefreshError:
-            set_state(run_id, index, "unconfirmed", wait=True)
-            continue
-        set_state(run_id, index, "esc_sent")
-        deadline = time.time() + interrupts.INTERRUPT_SECONDS
-        while rollout_busy(path) and time.time() < deadline:
-            sleep(driver.POLL_SECONDS)
-        if rollout_busy(path):
-            set_state(run_id, index, "unconfirmed", wait=True)
-        else:
-            set_state(run_id, index, "interrupted" if aborted(path) else "idle")
+            with claims.pinned(item["handle"]):
+                interrupt_session(orca, run_id, index, item, path, sleep)
+        except RefreshError as error:
+            if error.code != "session_claimed":
+                raise
+
+
+def interrupt_session(orca: Orca, run_id: str, index: int, item: dict, path: Path, sleep: Callable[[float], None]) -> None:
+    """One Esc to a claimed session and the wait for its turn to end, which keeps the claim."""
+    try:
+        orca.keys(item["handle"], interrupts.ESCAPE_KEY)
+    except RefreshError:
+        set_state(run_id, index, "unconfirmed", wait=True)
+        return
+    set_state(run_id, index, "esc_sent")
+    deadline = time.time() + interrupts.INTERRUPT_SECONDS
+    while rollout_busy(path) and time.time() < deadline:
+        sleep(driver.POLL_SECONDS)
+    if rollout_busy(path):
+        set_state(run_id, index, "unconfirmed", wait=True)
+    else:
+        set_state(run_id, index, "interrupted" if aborted(path) else "idle")
 
 
 def job_view(job: dict) -> dict:

@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import test_orca_plugin_refresh as base
 from test_orca_plugin_refresh import CODEX_EMPTY, RUNNING_TURN, FakeOrca, refresh, terminal, write_records
+from test_refresh_claims import GuardedOrca
 
 import refresh_core
 import refresh_feed
@@ -38,35 +39,9 @@ def sessions_lock_held() -> bool:
         return error.code == "already_running"
 
 
-class AuditedOrca(FakeOrca):
-    """A fake Orca that records every write to a session, whether the sessions lock was held, and how many overlapped."""
-
-    def __init__(self, *args, slow=0.0, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.slow = slow
-        self.unlocked: list[tuple[str, str]] = []
-        self.active = 0
-        self.most_active = 0
-        self.guard = threading.Lock()
-
-    def audited(self, handle, text, action):
-        if not sessions_lock_held():
-            self.unlocked.append((handle, text))
-        with self.guard:
-            self.active += 1
-            self.most_active = max(self.most_active, self.active)
-        try:
-            time.sleep(self.slow)
-            action()
-        finally:
-            with self.guard:
-                self.active -= 1
-
-    def send(self, handle, text):
-        self.audited(handle, text, lambda: FakeOrca.send(self, handle, text))
-
-    def keys(self, handle, text):
-        self.audited(handle, text, lambda: FakeOrca.keys(self, handle, text))
+def audited(terminals, slow=0.0, **kwargs):
+    """The real Orca write boundary over a fake terminal, so each write is checked for the typing lock and for overlap."""
+    return GuardedOrca(FakeOrca(terminals, **kwargs), lambda: "process", slow)
 
 
 class LockScopeTest(unittest.TestCase):
@@ -116,13 +91,13 @@ class LockScopeTest(unittest.TestCase):
         """도우미가 바쁜 세션의 대기만 하고 있을 때는 잠금을 쥐지 않으므로, 다른 터미널을 지정한 apply가 거절되지 않고 명령을 보낸다."""
         # Given
         self.write_marker("term_codex", "codex")
-        fake = AuditedOrca([terminal("term_busy", "claude"), terminal("term_codex", "codex")], busy={"term_busy": 10**6},
+        fake = audited([terminal("term_busy", "claude"), terminal("term_codex", "codex")], busy={"term_busy": 10**6},
                            screens={"term_codex": CODEX_EMPTY}, on_send=self.simulate)
-        fake.never_idle = {"term_busy"}
+        fake.fake.never_idle = {"term_busy"}
         self.save_run(follow_up=[self.deferred_item("term_busy")])
         with patch.object(refresh, "Orca", return_value=fake):
             helper = self.start_helper()
-            self.assertTrue(wait_until(lambda: "term_busy" in getattr(fake, "waits", [])))
+            self.assertTrue(wait_until(lambda: "term_busy" in getattr(fake.fake, "waits", [])))
             held = sessions_lock_held()
 
             # When
@@ -131,16 +106,16 @@ class LockScopeTest(unittest.TestCase):
         # Then
         self.assertFalse(held)
         self.assertTrue(helper.is_alive())
-        self.assertEqual([("term_codex", "/compact")], [item for item in fake.sent if item[0] == "term_codex"])
+        self.assertEqual([("term_codex", "/compact")], [item for item in fake.fake.sent if item[0] == "term_codex"])
         self.assertEqual("done", result["sessions"][0]["status"])
         self.assertEqual([], fake.unlocked)
-        fake.list = [item for item in fake.list if item["handle"] != "term_busy"]
+        fake.fake.list = [item for item in fake.fake.list if item["handle"] != "term_busy"]
 
     def test_도우미와_apply는_같은_시각에_세션으로_보내지_않고_보낼_때마다_잠금을_쥐고_있다(self):
         """도우미와 apply가 동시에 돌아도 전송은 겹치지 않고, 모든 전송과 입력 시도 순간에 잠금이 잡혀 있다."""
         # Given
         self.write_marker("term_codex", "codex")
-        fake = AuditedOrca([terminal("term_busy", "claude"), terminal("term_codex", "codex")], busy={"term_busy": 3},
+        fake = audited([terminal("term_busy", "claude"), terminal("term_codex", "codex")], busy={"term_busy": 3},
                            screens={"term_codex": CODEX_EMPTY}, on_send=self.simulate, slow=0.03)
         self.save_run(follow_up=[self.deferred_item("term_busy")])
         results: list[dict] = []
@@ -167,7 +142,7 @@ class LockScopeTest(unittest.TestCase):
         # Then
         self.assertEqual([], self.failures)
         self.assertEqual("done", results[0]["sessions"][0]["status"])
-        self.assertIn(("term_busy", "/reload-plugins"), fake.sent)
+        self.assertIn(("term_busy", "/reload-plugins"), fake.fake.sent)
         self.assertEqual([], fake.unlocked)
         self.assertEqual(1, fake.most_active)
 
@@ -182,7 +157,7 @@ class LockScopeTest(unittest.TestCase):
                 with second.open("a") as stream:
                     stream.write(json.dumps(RELOADED) + "\n")
 
-        fake = AuditedOrca([terminal("term_first", "claude"), terminal("term_second", "claude")],
+        fake = audited([terminal("term_first", "claude"), terminal("term_second", "claude")],
                            busy={"term_first": 10**6, "term_second": 10**6}, on_send=confirm_second)
         self.save_run()
         with patch.object(refresh, "Orca", return_value=fake):
@@ -192,7 +167,7 @@ class LockScopeTest(unittest.TestCase):
             # When
             result = refresh.command_apply(RUN_ID, "never", ["term_second"], 1, spawn=self.spawn_helper_thread)
             joined = wait_until(lambda: refresh.load_run(RUN_ID)["sessions"]["term_second"]["status"] == "done")
-            fake.list = [item for item in fake.list if item["handle"] != "term_first"]
+            fake.fake.list = [item for item in fake.fake.list if item["handle"] != "term_first"]
             self.join_helpers()
 
         # Then

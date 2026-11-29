@@ -607,22 +607,27 @@ class InstallJobReviewTest(InstallCase):
         self.assertEqual((1, [], []), (unanswered, self.installed_codex(), self.spawned))
         self.assertEqual("skipped_by_user", skipped["codex_install"]["status"])
 
-    def test_먼저_끝낸_쪽이_설치한_작업을_뒤늦게_잠금을_얻은_쪽은_다시_설치하지_않는다(self):
-        """같은 설치 작업을 두 호출자가 동시에 진행해 한쪽이 잠금 대기 중 끝내면 나머지는 설치와 세션 적용을 되풀이하지 않는다."""
+    def test_먼저_끝낸_쪽이_설치한_작업을_뒤늦게_확보하려는_쪽은_다시_설치하지_않는다(self):
+        """같은 설치 작업을 두 호출자가 동시에 진행해 한쪽이 작업 확보 직전 끝내면 나머지는 설치와 세션 적용을 되풀이하지 않는다."""
         # Given
         update = self.asked(SESSION)
         self.decide(f"{update['questions'][0]['id']}=wait")
         self.append(SESSION, "task_complete")
         outcomes = []
 
-        def acquire():
-            if not outcomes:
-                outcomes.append(refresh.codex_tick(self.run_id, self.fake, lambda: True, lambda seconds: None, self.system, lambda run: 4242, True))
-            return True
+        real_claim = refresh.codex_job.claim
+
+        racing = []
+
+        def claim_after_other_finished(run_id):
+            if not racing:
+                racing.append(True)
+                outcomes.append(refresh.codex_tick(self.run_id, self.fake, lambda seconds: None, self.system, lambda run: 4242, True))
+            return real_claim(run_id)
 
         # When
-        with self.commands():
-            outer = refresh.codex_tick(self.run_id, self.fake, acquire, lambda seconds: None, self.system, lambda run: 4242, True)
+        with self.commands(), patch.object(refresh.codex_job, "claim", claim_after_other_finished):
+            outer = refresh.codex_tick(self.run_id, self.fake, lambda seconds: None, self.system, lambda run: 4242, True)
 
         # Then
         self.assertEqual((False, False), (outcomes[0], outer))

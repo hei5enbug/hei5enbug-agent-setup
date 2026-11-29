@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 import refresh_sessions as driver
-from refresh_core import HANDLE, RefreshError, exclusive, load_run, update_run
+from refresh_core import HANDLE, RefreshError, load_run, update_run
 from refresh_host_record import record_state
 from refresh_orca import Orca
 
@@ -88,9 +88,8 @@ def list_orphans(orca: Orca, now: float, sleep: Callable[[float], None]) -> list
 
 def run_orphans(run_id: str, orca: Orca | None = None, sleep: Callable[[float], None] = time.sleep) -> dict:
     """List orphaned agent terminals and name the check that keeps each unrecommended one open; closes nothing."""
-    with exclusive("sessions"):
-        load_run(run_id)
-        orphans = list_orphans(orca or Orca(), time.time(), sleep)
+    load_run(run_id)
+    orphans = list_orphans(orca or Orca(), time.time(), sleep)
     return {"ok": True, "run_id": run_id, "orphans": orphans,
             "recommended": [item["handle"] for item in orphans if item["recommended"]]}
 
@@ -126,16 +125,15 @@ def run_close(run_id: str, handles: Sequence[str], orca: Orca | None = None,
     """Close the named terminals the user approved in this request; every other terminal stays open."""
     if not handles or any(not HANDLE.fullmatch(handle) for handle in handles):
         raise RefreshError("terminal_invalid", "Name each approved terminal with a valid --terminal handle.")
-    with exclusive("sessions"):
-        load_run(run_id)
-        orca = orca or Orca()
-        results = {}
-        for handle in dict.fromkeys(handles):
-            try:
-                result = close_terminal(orca, handle, time.time(), sleep)
-            except RefreshError as error:
-                result = {"status": "failed", "detail": error.code}
-            results[handle] = {"terminal": f"…{handle[-6:]}", **result}
-        update_run(run_id, lambda saved: {**saved, "closed": {**saved.get("closed", {}), **results}})
+    load_run(run_id)
+    orca = orca or Orca()
+    results = {}
+    for handle in dict.fromkeys(handles):
+        try:
+            result = close_terminal(orca, handle, time.time(), sleep)
+        except RefreshError as error:
+            result = {"status": "failed", "detail": error.code}
+        results[handle] = {"terminal": f"…{handle[-6:]}", **result}
+    update_run(run_id, lambda saved: {**saved, "closed": {**saved.get("closed", {}), **results}})
     sessions = list(results.values())
     return {"ok": all(item["status"] == "closed" for item in sessions), "run_id": run_id, "sessions": sessions}

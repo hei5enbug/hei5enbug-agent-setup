@@ -23,6 +23,7 @@ HOSTS = ("claude", "codex")
 RUN_ID = re.compile(r"^[0-9a-f]{32}$")
 HANDLE = re.compile(r"^[A-Za-z0-9._:-]{1,200}$")
 RUN_STATE_WAIT_SECONDS = 60.0
+SESSIONS_LOCK_WAIT_SECONDS = 30.0
 HOST_COMMAND_TIMEOUT = 180.0
 SUBCOMMAND_WORDS = 3
 
@@ -135,7 +136,7 @@ def load_run(run_id: str) -> dict:
 
 @contextmanager
 def exclusive(name: str, wait_seconds: float = 0.0) -> Iterator[None]:
-    """Hold one machine-wide lock so only one process sends commands to Orca sessions at a time."""
+    """Hold one machine-wide lock, waiting up to `wait_seconds` for another process to release it."""
     path = state_root() / f"{name}.lock"
     deadline = time.time() + wait_seconds
     with path.open("a+") as handle:
@@ -145,7 +146,7 @@ def exclusive(name: str, wait_seconds: float = 0.0) -> Iterator[None]:
                 break
             except BlockingIOError as error:
                 if time.time() >= deadline:
-                    raise RefreshError("already_running", "Another refresh run is still sending commands to sessions.") from error
+                    raise RefreshError("already_running", "Another refresh run is still typing into a session.") from error
                 time.sleep(1.0)
         try:
             yield

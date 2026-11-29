@@ -3,8 +3,10 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-from typing import Callable
+from contextlib import contextmanager
+from typing import Callable, Iterator
 
+import refresh_claims as claims
 import refresh_core as core
 from refresh_core import RefreshError, run_json
 
@@ -207,15 +209,26 @@ class Orca:
         terminal = self.call("terminal", "read", "--terminal", handle, "--limit", "1").get("terminal")
         return terminal.get("draft") if isinstance(terminal, dict) else None
 
+    @contextmanager
+    def typing_lock(self) -> Iterator[None]:
+        """The machine-wide typing lock, held for one terminal write and never while waiting."""
+        with core.exclusive("sessions", wait_seconds=core.SESSIONS_LOCK_WAIT_SECONDS):
+            yield
+
     def keys(self, handle: str, text: str) -> None:
-        send = self.call("terminal", "send", "--terminal", handle, "--text", text).get("send")
+        with self.typing_lock():
+            claims.refuse(handle)
+            send = self.call("terminal", "send", "--terminal", handle, "--text", text).get("send")
         if not isinstance(send, dict) or send.get("accepted") is not True:
             raise RefreshError("input_not_accepted", "Orca did not accept the keystroke.")
 
     def close(self, handle: str) -> None:
-        self.call("terminal", "close", "--terminal", handle)
+        with self.typing_lock():
+            self.call("terminal", "close", "--terminal", handle)
 
     def send(self, handle: str, text: str) -> None:
-        send = self.call("terminal", "send", "--terminal", handle, "--text", text, "--enter").get("send")
+        with self.typing_lock():
+            claims.refuse(handle)
+            send = self.call("terminal", "send", "--terminal", handle, "--text", text, "--enter").get("send")
         if not isinstance(send, dict) or send.get("accepted") is not True:
             raise RefreshError("input_not_accepted", "Orca did not accept the command.")

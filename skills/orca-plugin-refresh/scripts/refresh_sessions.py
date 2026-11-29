@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from typing import Callable, Sequence
 
+import refresh_claims as claims
 from refresh_core import HANDLE, SESSION_CONTEXT, RefreshError, parse_time
 from refresh_codex_session import replaced_before_start
 from refresh_dialog import answer_compact_dialog, dialog_open
@@ -217,6 +218,8 @@ def input_ready(orca: Orca, entry: dict, known_text: bool = False) -> tuple[str 
         return wait or "input_settling", lines
     if time.time() - seen[1] < DRAFT_STABLE_SECONDS:
         return wait or "input_settling", lines
+    if not claims.take(entry["handle"]):
+        return "session_claimed", lines
     trace: dict = {}
     verdict = claude_draft_state(orca, entry["handle"], draft, trace=trace)
     if verdict == "interrupted":
@@ -238,6 +241,8 @@ def ready(orca: Orca, entry: dict, live: dict[str, dict]) -> tuple[str | None, l
     terminal = live[entry["handle"]]
     if terminal.get("connected") is not True or terminal.get("writable") is not True:
         return ("terminal_orphaned" if terminal.get("orphaned") is True else "terminal_unavailable"), []
+    if claims.holder(entry["handle"]):
+        return "session_claimed", []
     record = host_record(entry)
     entry["turn_record"] = record
     if record == "owing":
@@ -627,6 +632,9 @@ def step(orca: Orca, entry: dict, target: dict, live: dict[str, dict]) -> None:
         return
     if reason and not (typed or cleared):
         return
+    if not claims.take(entry["handle"]):
+        entry["detail"] = "session_claimed"
+        return
     marker = read_marker(entry["handle"])
     if entry["actions"][0] == "clear" and claude_has_prompts((marker or {}).get("transcript_path")):
         compaction_refused(entry)
@@ -703,5 +711,9 @@ def drive(orca: Orca, sessions: list[dict], state: dict, deadline: float, sleep:
             try:
                 step(orca, entry, state["hosts"][entry["host"]], live)
             except RefreshError as error:
-                entry.update(status="failed", detail=error.code)
+                if error.code in claims.TRANSIENT:
+                    entry["detail"] = error.code
+                else:
+                    entry.update(status="failed", detail=error.code)
+        claims.sweep(sessions)
         sleep(POLL_SECONDS)

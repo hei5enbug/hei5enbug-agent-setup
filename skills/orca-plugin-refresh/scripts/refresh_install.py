@@ -39,6 +39,7 @@ HOOK_ROOT = "${CLAUDE_PLUGIN_ROOT}/"
 CODEX_TURN_ENV = ("CODEX_THREAD_ID", "CODEX_SESSION_ID")
 CODEX_IDLE_EVENTS = {"task_complete", "turn_aborted"}
 ROLLOUT_RECENT_SECONDS = 30 * 60
+CODEX_INSTALL_LOCK_WAIT_SECONDS = 2 * core.HOST_COMMAND_TIMEOUT + 60.0
 ROLLOUT_TAIL_BYTES = 64 * 1024
 HOOKS_TRUST_WARNING = {"code": "codex_hooks_need_trust", "message": "The plugin's hooks or files changed, which resets Codex hook trust; review and trust the plugin hooks in Codex /hooks, or they are skipped."}
 BUNDLE_SKIPPED_DIRS = frozenset({"__pycache__", ".venv"})
@@ -357,6 +358,18 @@ def install_gate(host: str, ignore_env: bool = False) -> RefreshError | None:
 
 def run_install(host: str, plugin_id: str, context: dict) -> RefreshError | None:
     """Refresh the plugin's marketplace at most once per run, then update the plugin.
+
+    A Codex marketplace update and install run under the `codex-install` lock, so two install jobs never overlap and no
+    session typing waits for one.
+    """
+    if host != "codex":
+        return install_commands(host, plugin_id, context)
+    with core.exclusive("codex-install", wait_seconds=CODEX_INSTALL_LOCK_WAIT_SECONDS):
+        return install_commands(host, plugin_id, context)
+
+
+def install_commands(host: str, plugin_id: str, context: dict) -> RefreshError | None:
+    """The marketplace refresh and plugin update of one host.
 
     The host gate is checked again right before each install command. A gate that fails is returned instead of
     raised and stays in `context`, so no further install runs on that host in this run.

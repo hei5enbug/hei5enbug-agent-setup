@@ -120,6 +120,15 @@ class FakeOrca:
         return True
 
 
+def isolate_state(case):
+    """Point the refresh state folder, which holds the session claims, at a folder that only this test uses."""
+    temp = tempfile.TemporaryDirectory()
+    case.addCleanup(temp.cleanup)
+    patcher = patch.dict(os.environ, {"XDG_STATE_HOME": temp.name})
+    patcher.start()
+    case.addCleanup(patcher.stop)
+
+
 def terminal(handle, host):
     return {"handle": handle, "agentIdentity": host, "connected": True, "writable": True, "orphaned": False, "title": handle, "worktreePath": "/tmp/work"}
 
@@ -156,6 +165,9 @@ def write_records(path, records, partial=""):
 
 
 class InputStateTest(unittest.TestCase):
+    def setUp(self):
+        isolate_state(self)
+
     def test_Claude_입력창은_비었거나_안내_문구일_때만_빈_것으로_본다(self):
         """구분선 사이 입력 줄이 비었거나 Try 안내 문구면 비었다고 보고, 글자가 있으면 입력 중으로 본다."""
         # Given
@@ -217,6 +229,9 @@ class InputStateTest(unittest.TestCase):
 
 
 class ComposerBoundaryTest(unittest.TestCase):
+    def setUp(self):
+        isolate_state(self)
+
     def test_프롬프트가_없는_구분선_화면을_반복_탐색하지_않는다(self):
         """입력창 후보가 없으면 같은 줄들을 구분선마다 다시 검사하지 않는다."""
         # Given
@@ -874,13 +889,13 @@ class ReviewRegressionTest(DriveTest):
         self.assertEqual(("failed", "helper_start_failed"), (result["sessions"][0]["status"], result["sessions"][0]["detail"]))
 
     def test_다른_실행이_보내는_중이면_apply를_시작하지_않는다(self):
-        """모든 전송은 하나의 잠금을 공유하므로 다른 실행이 잠금을 쥐고 있으면 apply가 바로 거절된다."""
+        """모든 전송은 하나의 잠금을 공유하므로 다른 실행이 잠금을 기다리는 시간 안에 놓지 않으면 apply가 거절된다."""
         # Given
         run_id = "d" * 32
         refresh.save_json(refresh.run_path(run_id), {**self.state, "run_id": run_id})
 
         # When
-        with refresh.exclusive("sessions"):
+        with refresh.exclusive("sessions"), patch.object(refresh_core, "SESSIONS_LOCK_WAIT_SECONDS", 0):
             with self.assertRaises(refresh.RefreshError) as refused:
                 refresh.command_apply(run_id, "never", [], 30, spawn=lambda run: 1)
 

@@ -3,9 +3,9 @@ from __future__ import annotations
 import subprocess
 import threading
 import time
-from contextlib import AbstractContextManager, ExitStack
 from typing import Callable
 
+import refresh_claims as claims
 import refresh_install as installs
 import refresh_sessions as driver
 from refresh_core import RefreshError, parse_time
@@ -106,36 +106,6 @@ class IdleWaiters:
             thread.join(timeout=5)
 
 
-class SendLock:
-    """Holds the machine-wide sessions lock across loop passes only while a command is in flight or typed text is held."""
-
-    def __init__(self, factory: Callable[[], AbstractContextManager] | None = None) -> None:
-        self.factory = factory
-        self.stack: ExitStack | None = None
-
-    def acquire(self) -> bool:
-        if self.factory is None or self.stack is not None:
-            return True
-        stack = ExitStack()
-        try:
-            stack.enter_context(self.factory())
-        except RefreshError as error:
-            if error.code != "already_running":
-                raise
-            return False
-        self.stack = stack
-        return True
-
-    def release(self) -> None:
-        stack, self.stack = self.stack, None
-        if stack is not None:
-            stack.close()
-
-
-def sending(entries: list[dict]) -> bool:
-    return any(entry["status"] in ("sent", "restoring") or entry.get("input_held") for entry in entries)
-
-
 def install_current(host: str, target: dict, cache: dict[str, tuple[float, bool]]) -> bool:
     """True while the installed plugin still matches the run's target; rechecked at most every INSTALL_CHECK_SECONDS."""
     checked = cache.get(host)
@@ -222,11 +192,14 @@ def queued_outcome(entry: dict, state: dict) -> str | None:
     return None
 
 
-def queued_progress(orca: Orca, entry: dict, state: dict, cache: dict[str, tuple[float, bool]], lock: SendLock) -> bool:
+def queued_progress(orca: Orca, entry: dict, state: dict, cache: dict[str, tuple[float, bool]]) -> bool:
     """Confirm the commands typed into the session while its turn was in progress, sending nothing more. True when this
-    pass is finished with the entry; False once the queue is given up and the ordinary path takes over."""
+    pass is finished with the entry; False once the queue is given up and the ordinary path takes over. The session stays
+    claimed until the queue is confirmed or given up."""
     if not install_current(entry["host"], state["hosts"][entry["host"]], cache):
         entry.update(status="skipped", detail="install_changed", actions=[])
+        return True
+    if not claims.take(entry["handle"]):
         return True
     outcome = queued_outcome(entry, state)
     if outcome:
@@ -253,7 +226,7 @@ def queued_progress(orca: Orca, entry: dict, state: dict, cache: dict[str, tuple
         except RefreshError:
             return True
         if dialog_open(lines):
-            if lock.acquire() and answer_compact_dialog(orca, entry, lines).startswith("failed:"):
+            if answer_compact_dialog(orca, entry, lines).startswith("failed:"):
                 entry.update(status="failed", detail="compact_dialog_open", actions=[], queued=[])
             return True
     limits = {"reload": driver.RELOAD_TIMEOUT, "compact": driver.COMPACT_TIMEOUT}
@@ -313,18 +286,18 @@ def applied_by_session(entry: dict, state: dict, cache: dict[str, tuple[float, b
 
 
 def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[float], None] = time.sleep, waiters: IdleWaiters | None = None,
-              progress: Callable[[list[dict]], None] | None = None, lock: SendLock | None = None,
-              incoming: Callable[[bool], list[dict]] | None = None, job: Callable[[SendLock], bool] | None = None,
-              system: ProcessOs | None = None) -> None:
+              progress: Callable[[list[dict]], None] | None = None, incoming: Callable[[bool], list[dict]] | None = None,
+              job: Callable[[], bool] | None = None, system: ProcessOs | None = None,
+              answers: Callable[[list[dict], IdleWaiters], None] | None = None) -> None:
     """Apply deferred sessions when Orca reports them idle, each before its own deadline, then end every wait.
 
-    `progress` receives the entries that reached a final status since its last call. `lock` is taken only to send
-    to a session and kept until every command in flight is confirmed. `incoming(closing)` returns entries that
-    joined meanwhile; they are added to `entries`, and a final-status entry of the same handle is replaced. `job` runs
-    once per pass and returns True while its work is pending, which keeps the loop alive without any session.
+    `progress` receives the entries that reached a final status since its last call. A session is claimed from its
+    first key until every command in flight is confirmed, and nothing is typed into one another process has claimed.
+    `incoming(closing)` returns entries that joined meanwhile; they are added to `entries`, and a final-status entry of
+    the same handle is replaced. `job` runs once per pass and returns True while its work is pending, which keeps the
+    loop alive without any session. `answers(active, waiters)` applies the answers `decide` saved for these sessions.
     """
     waiters = waiters or IdleWaiters(orca)
-    lock = lock or SendLock()
     cache: dict[str, tuple[float, bool]] = {}
     reported: set[str] = set()
 
@@ -332,10 +305,7 @@ def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[flo
         finished = [entry for entry in entries if entry["status"] in FINAL_STATUSES and not entry.get("input_held") and entry["handle"] not in reported]
         for entry in finished[:]:
             if entry["status"] == "done" and entry.get("owes_continue") and not entry.get("continue_prompt"):
-                if lock.acquire():
-                    send_continue(orca, entry, sleep)
-                else:
-                    finished.remove(entry)
+                send_continue(orca, entry, sleep)
         if finished and progress:
             reported.update(entry["handle"] for entry in finished)
             progress(finished)
@@ -354,26 +324,25 @@ def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[flo
         while True:
             if incoming:
                 join(incoming(False))
-            pending_job = bool(job and job(lock))
+            pending_job = bool(job and job())
             active = [entry for entry in entries if entry["status"] in OPEN_STATUSES or entry.get("input_held")]
             if not active:
                 if pending_job:
-                    lock.release()
                     sleep(driver.POLL_SECONDS)
                     continue
                 if incoming and join(incoming(True)):
                     continue
-                if job and job(lock):
+                if job and job():
                     continue
                 return
+            if answers:
+                answers(active, waiters)
             try:
                 live = {item.get("handle"): item for item in orca.terminals()}
             except RefreshError:
                 live = None
             for entry in active:
                 report()
-                if entry.get("input_held") and not lock.acquire():
-                    continue
                 if release_held(orca, entry):
                     continue
                 queue_now = False
@@ -385,7 +354,7 @@ def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[flo
                     if time.time() >= entry["deadline"]:
                         expire(entry)
                         continue
-                    if entry.get("queued") and (queued_progress(orca, entry, state, cache, lock) or entry["status"] != "pending"):
+                    if entry.get("queued") and (queued_progress(orca, entry, state, cache) or entry["status"] != "pending"):
                         continue
                     applied_by_session(entry, state, cache, waiters)
                     if entry["status"] != "pending":
@@ -416,8 +385,6 @@ def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[flo
                     if time.time() >= entry["deadline"]:
                         expire(entry)
                         continue
-                if not lock.acquire():
-                    continue
                 try:
                     if entry["status"] == "pending" and entry["actions"][:1] == ["resume"]:
                         resume_deferred(orca, entry, state, system, sleep)
@@ -429,11 +396,14 @@ def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[flo
                         elif queue_now and entry.get("queued") and entry["status"] == "deferred":
                             entry["status"] = "pending"
                 except RefreshError as error:
-                    entry.update(status="failed", detail=error.code, actions=[])
-            if not sending(entries):
-                lock.release()
+                    if error.code in claims.TRANSIENT:
+                        entry["detail"] = error.code
+                    else:
+                        entry.update(status="failed", detail=error.code, actions=[])
+            claims.sweep(entries)
             report()
             sleep(driver.POLL_SECONDS)
     finally:
         waiters.stop()
-        lock.release()
+        for entry in entries:
+            claims.release(entry["handle"])

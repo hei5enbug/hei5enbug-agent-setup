@@ -50,8 +50,10 @@ No answer authorizes `--force`. A session with no answer stays `awaiting_answer`
 ## The decide command
 
 Run `python3 <script> decide --run-id <run_id> --answer <question id>=<wait|interrupt|skip> [--answer ...] --json`
-with a shell timeout of at least 600 seconds, once for all answers. It takes the sessions lock and returns the
-sessions it handled. Each answer is saved right after its session is handled, so a rerun after a partial failure does not
+with a shell timeout of at least 600 seconds, once for all answers. It records `wait` and `skip` answers first, under the run-state lock only and without the machine-wide
+typing lock, and returns at once when no other answer remains. An answer for a session another process has claimed or
+the helper holds types nothing: it is saved for the helper, which applies it once, so an `interrupt` is one Esc and,
+after the actions are confirmed, one continue prompt. It returns the sessions it handled. Each answer is saved right after its session is handled, so a rerun after a partial failure does not
 repeat an action. An unknown question id, or an answer that differs from the one already saved, returns `question_unknown`
 and does nothing; an answer that repeats the saved choice is ignored. A question records the conversation it was asked
 about: when the terminal runs another conversation by the time of an `interrupt` answer, nothing is sent and the session
@@ -104,8 +106,8 @@ The install job, in this order:
 2. Send one Esc to each `interrupt` session that is still busy and still runs the conversation its question named, and
    confirm a turn-abort record. When none is recorded within 15 seconds, Orca rejects the Esc, or the terminal runs another
    conversation, send nothing more to that session and treat it as `wait`.
-3. Take the lock, recheck that the job is still pending and inside its limit, recheck the gate, and run the Codex
-   marketplace update and installs as `update` does; one caller installs a job. A companion that reports `error` fails the job.
+3. Recheck that the job is still pending and inside its limit and recheck the gate, then run the Codex
+   marketplace update and installs as `update` does under the install lock; one caller installs a job. A companion that reports `error` fails the job.
 4. Write the Codex host result without the error and save the new `script` path; use it for every later command, because
    the install deletes the old copy.
 5. Plan the Codex sessions and resume the ones on replaced folders, the session that ran the skill included.

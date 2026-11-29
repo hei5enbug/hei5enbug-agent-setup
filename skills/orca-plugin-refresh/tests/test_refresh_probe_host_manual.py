@@ -71,6 +71,7 @@ class ProbeInterruptedTest(unittest.TestCase):
     TYPED = "첫 문장. 둘째 문장"
 
     def setUp(self):
+        base.isolate_state(self)
         self.clock = FakeClock()
         for module in (refresh_sessions, refresh_probe):
             patcher = patch.object(module, "time", SimpleNamespace(time=self.clock.time, sleep=self.clock.sleep))

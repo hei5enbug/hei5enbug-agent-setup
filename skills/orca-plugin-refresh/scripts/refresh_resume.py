@@ -6,9 +6,10 @@ import time
 from pathlib import Path
 from typing import Callable, Sequence
 
+import refresh_claims as claims
 import refresh_sessions as driver
 import refresh_codex_session as codex_session
-from refresh_core import HANDLE, RefreshError, exclusive, load_run, parse_time, update_run
+from refresh_core import HANDLE, RefreshError, load_run, parse_time, update_run
 from refresh_host_record import record_state
 from refresh_orca import Orca
 from refresh_screen import screen_shape, shell_prompt_empty
@@ -193,6 +194,19 @@ def end_and_resume(orca: Orca, entry: dict, state: dict, process: SessionProcess
 
 def resume_session(orca: Orca, entry: dict, state: dict, live: dict[str, dict], system: ProcessOs | None,
                    sleep: Callable[[float], None], reload: bool = True) -> dict:
+    """`resume_checked` with the session claimed from the first check to the resumed session's marker, so nothing else is
+    typed into it meanwhile; `skipped` with `session_claimed` when another process holds it."""
+    try:
+        with claims.pinned(entry["handle"], keep=lambda: claims.open_sequence(entry)):
+            return resume_checked(orca, entry, state, live, system, sleep, reload)
+    except RefreshError as error:
+        if error.code != "session_claimed":
+            raise
+        return {"release_before": entry.get("release"), "status": "skipped", "detail": "session_claimed"}
+
+
+def resume_checked(orca: Orca, entry: dict, state: dict, live: dict[str, dict], system: ProcessOs | None,
+                   sleep: Callable[[float], None], reload: bool) -> dict:
     """End and resume one session only when every check judges it idle; otherwise `skipped` with the reason."""
     result = {"release_before": entry.get("release")}
     session_id = session_id_of(driver.read_marker(entry["handle"]))
@@ -285,7 +299,7 @@ def resume_outdated(orca: Orca, sessions: Sequence[dict], state: dict, run_id: s
 
 
 WAITING_REASONS = frozenset({"busy", "background_task", "host_record_unavailable", "unsent_input", "input_unknown", "probe_interrupted",
-                             "probe_kept_interrupted", "probe_interrupted_check_input",
+                             "probe_kept_interrupted", "probe_interrupted_check_input", "session_claimed",
                              "terminal_orphaned", "terminal_unavailable", "orchestration_mail_pending"})
 
 
@@ -316,31 +330,33 @@ def run_resume(run_id: str, handles: Sequence[str], orca: Orca | None = None, sy
     invalid = [handle for handle in handles if not HANDLE.fullmatch(handle)]
     if invalid or not handles:
         raise RefreshError("terminal_invalid", "Name each approved session with a valid --terminal handle.")
-    with exclusive("sessions"):
-        state = load_run(run_id)
-        orca = orca or Orca()
-        requested = list(dict.fromkeys(handles))
-        entries = {entry["handle"]: entry for entry in driver.plan_sessions(orca, state, "never", requested)}
-        live = {item.get("handle"): item for item in orca.terminals()}
-        views = []
-        for handle in requested:
-            entry = entries.get(handle)
-            if entry is None or entry["host"] not in {"claude", "codex"}:
-                result = {"status": "skipped", "detail": "not_an_agent_session"}
-            elif entry["host"] == "codex" and entry.get("detail") != "codex_plugin_folder_replaced":
-                result = {"status": "skipped", "detail": "resume_not_needed"}
-            else:
-                try:
-                    result = resume_session(orca, entry, state, live, system, sleep)
-                except RefreshError as error:
-                    result = {"status": "failed", "detail": error.code}
-            views.append((handle, resume_view(handle, entry, result)))
-        def save_results(saved: dict) -> dict:
-            saved["resumed"] = {**saved.get("resumed", {}), **dict(views)}
-            for handle, view in views:
-                if view["status"] == "done" and view.get("host") == "codex":
-                    saved.setdefault("sessions", {})[handle] = {**view, "completed": ["resumed"]}
-            return saved
-        update_run(run_id, save_results)
+    claims.use_run(run_id)
+    state = load_run(run_id)
+    orca = orca or Orca()
+    requested = list(dict.fromkeys(handles))
+    entries = {entry["handle"]: entry for entry in driver.plan_sessions(orca, state, "never", requested)}
+    live = {item.get("handle"): item for item in orca.terminals()}
+    views = []
+    for handle in requested:
+        entry = entries.get(handle)
+        if entry is None or entry["host"] not in {"claude", "codex"}:
+            result = {"status": "skipped", "detail": "not_an_agent_session"}
+        elif entry["host"] == "codex" and entry.get("detail") != "codex_plugin_folder_replaced":
+            result = {"status": "skipped", "detail": "resume_not_needed"}
+        else:
+            try:
+                result = resume_session(orca, entry, state, live, system, sleep)
+            except RefreshError as error:
+                result = {"status": "failed", "detail": error.code}
+        views.append((handle, resume_view(handle, entry, result)))
+
+    def save_results(saved: dict) -> dict:
+        saved["resumed"] = {**saved.get("resumed", {}), **dict(views)}
+        for handle, view in views:
+            if view["status"] == "done" and view.get("host") == "codex":
+                saved.setdefault("sessions", {})[handle] = {**view, "completed": ["resumed"]}
+        return saved
+
+    update_run(run_id, save_results)
     sessions = [view for _, view in views]
     return {"ok": all(view["status"] == "done" for view in sessions), "run_id": run_id, "sessions": sessions}

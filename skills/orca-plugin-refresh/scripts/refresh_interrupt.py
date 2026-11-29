@@ -3,6 +3,7 @@ from __future__ import annotations
 import time
 from typing import Callable
 
+import refresh_claims as claims
 import refresh_sessions as driver
 from refresh_core import RefreshError
 from refresh_host_record import record_state
@@ -25,17 +26,22 @@ def send_continue(orca: Orca, entry: dict, sleep: Callable[[float], None]) -> No
     """Ask the session to continue its work once it is idle with an empty input line; never types over input."""
     deadline = time.time() + CONTINUE_SECONDS
     reason: str | None = "not_attempted"
-    while time.time() < deadline:
-        live = {item.get("handle"): item for item in orca.terminals()}
-        reason, _ = driver.ready(orca, entry, live)
-        if reason is None and orca.draft(entry["handle"]) == entry.get("observed_draft"):
-            orca.send(entry["handle"], CONTINUE_PROMPT)
-            entry["continue_prompt"] = "sent"
-            return
-        if reason in ("terminal_gone", "unsent_input", "probe_interrupted"):
-            break
-        sleep(driver.POLL_SECONDS)
-    entry["continue_prompt"] = f"not_sent:{reason}"
+    try:
+        while time.time() < deadline:
+            live = {item.get("handle"): item for item in orca.terminals()}
+            reason, _ = driver.ready(orca, entry, live)
+            if reason is None and not claims.take(entry["handle"]):
+                reason = "session_claimed"
+            if reason is None and orca.draft(entry["handle"]) == entry.get("observed_draft"):
+                orca.send(entry["handle"], CONTINUE_PROMPT)
+                entry["continue_prompt"] = "sent"
+                return
+            if reason in ("terminal_gone", "unsent_input", "probe_interrupted"):
+                break
+            sleep(driver.POLL_SECONDS)
+        entry["continue_prompt"] = f"not_sent:{reason}"
+    finally:
+        claims.sweep([entry])
 
 
 def resume_without_reload(orca: Orca, entry: dict, state: dict, system: ProcessOs | None, sleep: Callable[[float], None]) -> str | None:
@@ -59,6 +65,12 @@ def resume_without_reload(orca: Orca, entry: dict, state: dict, system: ProcessO
 
 def interrupt_apply(orca: Orca, entry: dict, state: dict, system: ProcessOs | None = None,
                     sleep: Callable[[float], None] = time.sleep) -> None:
+    """`interrupted_apply` with the session claimed from the Esc to the end, so nothing else is typed into it meanwhile."""
+    with claims.pinned(entry["handle"], keep=lambda: claims.open_sequence(entry)):
+        interrupted_apply(orca, entry, state, system, sleep)
+
+
+def interrupted_apply(orca: Orca, entry: dict, state: dict, system: ProcessOs | None, sleep: Callable[[float], None]) -> None:
     """Apply to one session after the user answered `interrupt`.
 
     An idle session is applied normally with no continue prompt. Otherwise one Esc goes out and the turn record must leave

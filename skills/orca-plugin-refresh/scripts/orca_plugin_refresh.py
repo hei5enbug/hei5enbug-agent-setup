@@ -11,7 +11,6 @@ import subprocess
 import sys
 import time
 import uuid
-from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from typing import Callable, Sequence
 
@@ -20,6 +19,7 @@ SCRIPTS_FOLDER = str(Path(__file__).resolve().parent)
 if SCRIPTS_FOLDER not in sys.path:
     sys.path.insert(0, SCRIPTS_FOLDER)
 
+import refresh_claims as claims  # noqa: E402
 import refresh_core as core  # noqa: E402
 import refresh_install as installs  # noqa: E402
 import refresh_sessions as driver  # noqa: E402
@@ -31,7 +31,7 @@ from refresh_core import (  # noqa: E402
 )
 from refresh_feed import RunFeed  # noqa: E402
 from refresh_follow import (  # noqa: E402
-    IDLE_CONFIRM_SECONDS, INSTALL_CHECK_SECONDS, IdleWaiters, SendLock, follow_up, install_current, still_needed,
+    IDLE_CONFIRM_SECONDS, INSTALL_CHECK_SECONDS, IdleWaiters, follow_up, install_current, still_needed,
 )
 from refresh_install import (  # noqa: E402
     BUNDLE_SKIPPED_DIRS, CODEX_IDLE_EVENTS, CODEX_TURN_ENV, DEFAULT_HOOKS, HOME_RECORD_WARNING, HOOK_LAUNCHER, HOOK_ROOT, HOOKS_TRUST_WARNING,
@@ -40,6 +40,7 @@ from refresh_install import (  # noqa: E402
     read_hook_file, read_manifest, rollout_idle, run_install, scan_hook_events, validate_claude_mod, validate_install,
 )
 import refresh_codex_job as codex_job  # noqa: E402
+import refresh_decide as decide  # noqa: E402
 from refresh_answers import checked_codex_answers, decided_entry, parse_answers  # noqa: E402
 from refresh_handoff import add_questions, alive, follow_item, hand_to_helper, handled, handoff_point, public  # noqa: E402
 from refresh_trust import CODEX_TRUST_TIMEOUT_SECONDS, settle_companion_trust, trust_codex_hooks  # noqa: E402
@@ -335,6 +336,10 @@ def commit_apply(run_id: str, mode: str, sessions: list[dict], others: list[dict
                     own.update(status="failed", detail="helper_start_failed", actions=[])
                 for entry in deferred:
                     entry.update(status="skipped", detail="helper_start_failed", actions=[])
+            else:
+                for entry in deferred:
+                    if entry.get("queued"):
+                        claims.transfer(entry["handle"], pid)
             if handed_off and own:
                 own.update(status="queued_after_turn", detail="waits_for_this_turn_to_end")
                 state["self"] = {key: own.get(key) for key in ("handle", "host", "actions", "title", "worktree", "screen_identified")}
@@ -352,20 +357,23 @@ def commit_apply(run_id: str, mode: str, sessions: list[dict], others: list[dict
 
 def command_apply(run_id: str, mode: str, only: Sequence[str], seconds: int, spawn: Callable[[str], int] = spawn_self_apply,
                   system: ProcessOs | None = None, sleep: Callable[[float], None] = time.sleep) -> dict:
-    with exclusive("sessions"):
-        state = load_run(run_id)
-        orca = Orca()
-        sessions = plan_sessions(orca, state, mode, only)
-        for entry in sessions:
-            previous = handled(state, entry["handle"])
-            if previous:
-                entry.update(status=previous, detail="skipped_by_user" if previous == "skipped" else "already_handled_in_this_run", actions=[], handled=True)
-        others = [entry for entry in sessions if not entry["initiator"] and not entry.get("handled")]
-        for entry in others:
-            entry["queueable"] = entry["host"] == "claude"
-        resume_outdated(orca, others, state, run_id, system, sleep)
-        drive(orca, others, state, time.time() + seconds, sleep, expire="deferred")
-        questions = commit_apply(run_id, mode, sessions, others, spawn)
+    claims.use_run(run_id)
+    with exclusive("sessions", wait_seconds=core.SESSIONS_LOCK_WAIT_SECONDS):
+        pass
+    state = load_run(run_id)
+    orca = Orca()
+    sessions = plan_sessions(orca, state, mode, only)
+    for entry in sessions:
+        previous = handled(state, entry["handle"])
+        if previous:
+            entry.update(status=previous, detail="skipped_by_user" if previous == "skipped" else "already_handled_in_this_run", actions=[], handled=True)
+    others = [entry for entry in sessions if not entry["initiator"] and not entry.get("handled")]
+    for entry in others:
+        entry["queueable"] = entry["host"] == "claude"
+    resume_outdated(orca, others, state, run_id, system, sleep)
+    drive(orca, others, state, time.time() + seconds, sleep, expire="deferred")
+    questions = commit_apply(run_id, mode, sessions, others, spawn)
+    claims.sweep(others)
     summary = {status: sum(1 for entry in sessions if entry["status"] == status) for status in {entry["status"] for entry in sessions}}
     return {"ok": all(entry["status"] in {"done", "queued_after_turn", "deferred", "awaiting_answer"} or entry.get("detail") == "skipped_by_user"
                       for entry in sessions), "run_id": run_id,
@@ -403,14 +411,14 @@ def apply_codex_sessions(run_id: str, orca: Orca, interrupted: set[str], spawn: 
     update_run(run_id, change)
 
 
-def codex_tick(run_id: str, orca: Orca, acquire: Callable[[], bool], sleep: Callable[[float], None], system: ProcessOs | None,
+def codex_tick(run_id: str, orca: Orca, sleep: Callable[[float], None], system: ProcessOs | None,
                spawn: Callable[[str], int], ignore_env: bool) -> bool:
     """One pass of the Codex install job saved in the run state; True while it is pending.
 
     The job waits until every session answered `wait` has ended its turn, presses Esc once in each session answered
-    `interrupt` that is still busy, then takes the lock, rechecks the gate, and installs the way `update` does. It saves
-    the new script path, resumes the Codex sessions on replaced folders, and sends the continue prompt to the interrupted
-    sessions only. At its deadline it installs nothing. `acquire` takes the lock that covers sending to sessions."""
+    `interrupt` that is still busy, then rechecks the gate and installs the way `update` does, under the install lock. It
+    saves the new script path, resumes the Codex sessions on replaced folders, and sends the continue prompt to the
+    interrupted sessions only. At its deadline it installs nothing."""
     job = codex_job.job_of(run_id)
     if job.get("status") != "pending":
         return False
@@ -420,8 +428,6 @@ def codex_tick(run_id: str, orca: Orca, acquire: Callable[[], bool], sleep: Call
     if codex_job.waiting_on(job):
         return True
     if any(item["state"] in {"queued", "esc_sent"} for item in job["interrupts"]):
-        if not acquire():
-            return True
         codex_job.interrupt_all(orca, run_id, sleep)
         job = codex_job.job_of(run_id)
         if codex_job.waiting_on(job):
@@ -430,8 +436,6 @@ def codex_tick(run_id: str, orca: Orca, acquire: Callable[[], bool], sleep: Call
     if gate:
         if job.get("detail") != gate.code:
             codex_job.change_job(run_id, detail=gate.code)
-        return True
-    if not acquire():
         return True
     if codex_job.claim(run_id) != "claimed":
         return False
@@ -498,58 +502,13 @@ def decide_codex(run_id: str, known: dict, parsed: list[tuple[str, str]], orca: 
         return saved
 
     state = update_run(run_id, change)
-    if codex_job.pending(state) and "wait" not in choices.values() and codex_tick(run_id, orca, lambda: True, sleep, system, spawn, False):
+    if codex_job.pending(state) and "wait" not in choices.values() and codex_tick(run_id, orca, sleep, system, spawn, False):
         hand_codex_job(run_id, spawn)
 
 
 def command_decide(run_id: str, answers: Sequence[str], spawn: Callable[[str], int] = spawn_self_apply, system: ProcessOs | None = None,
                    sleep: Callable[[float], None] = time.sleep) -> dict:
-    """Carry out the user's answers to the questions of one run: `wait` hands the session to the helper, `skip` sends
-    nothing, and `interrupt` presses Esc once and applies. Each question takes one answer. The answers to the Codex install
-    questions are resolved together."""
-    parsed = parse_answers(answers)
-    with exclusive("sessions"):
-        state = load_run(run_id)
-        known = state.get("questions", {})
-        if len({question_id for question_id, _ in parsed}) != len(parsed) or any(
-                question_id not in known or (known[question_id].get("answer") or choice) != choice for question_id, choice in parsed):
-            raise RefreshError("question_unknown", "An answer names a question that this run did not ask or that is already answered with another choice.")
-        repeated = [(question_id, choice) for question_id, choice in parsed if known[question_id].get("answer")]
-        parsed = [item for item in parsed if item not in repeated]
-        codex = [(question_id, choice) for question_id, choice in parsed if known[question_id].get("reason") == CODEX_INSTALL]
-        parsed = [item for item in parsed if item not in codex]
-        if codex:
-            checked_codex_answers(known, codex)
-        orca = LazyOrca(lambda: Orca())
-        entries = []
-        mode, handed = state.get("compact_mode", "auto"), time.time()
-
-        def save(question_id: str, choice: str, entry: dict) -> None:
-            def change(saved: dict) -> dict:
-                saved["questions"][question_id].update(answer=choice, answered_at=now())
-                if entry["status"] == "deferred":
-                    handed_off, _ = hand_to_helper(saved, run_id, [follow_item(entry, mode, handed)], spawn, bool(saved.get("self")))
-                    if not handed_off:
-                        entry.update(status="skipped", detail="helper_start_failed", actions=[])
-                saved["sessions"] = {**saved.get("sessions", {}), entry["handle"]: public(entry)}
-                return saved
-
-            update_run(run_id, change)
-
-        for question_id, choice in parsed:
-            entries.append(decided_entry(orca, state, known[question_id], choice, system, sleep))
-            save(question_id, choice, entries[-1])
-        if codex:
-            decide_codex(run_id, known, codex, orca, spawn, system, sleep)
-    output = {"ok": all(entry["status"] in {"done", "deferred"} or entry.get("detail") == "skipped_by_user" for entry in entries), "run_id": run_id,
-              "sessions": [public(entry) for entry in entries],
-              "questions": [question_view({**known[question_id], "answer": choice}) for question_id, choice in [*repeated, *parsed, *codex]]}
-    if codex:
-        saved = load_run(run_id)
-        job = saved.get("codex_install") or {}
-        output.update(codex_install=codex_job.job_view(job), **({"script": saved["script"]} if saved.get("script") else {}))
-        output["ok"] = output["ok"] and job.get("status") in {"pending", "done", "skipped_by_user"}
-    return output
+    return decide.command_decide(run_id, answers, spawn, system, sleep, decide_codex, lambda: Orca())
 
 
 def error_result(error: RefreshError) -> dict:
@@ -575,11 +534,7 @@ def command_refresh(also: Sequence[str], installed: bool, mode: str) -> dict:
     return output
 
 
-def lock_guard() -> AbstractContextManager:
-    return exclusive("sessions")
-
-
-def notify(orca: Orca, entry: dict, run_id: str, sleep: Callable[[float], None], guard: Callable[[], AbstractContextManager] = nullcontext) -> str:
+def notify(orca: Orca, entry: dict, run_id: str, sleep: Callable[[float], None]) -> str:
     try:
         script = load_run(run_id).get("script")
     except RefreshError:
@@ -590,20 +545,24 @@ def notify(orca: Orca, entry: dict, run_id: str, sleep: Callable[[float], None],
     reason: str | None = "not_attempted"
     while time.time() < deadline:
         try:
-            with guard():
-                live = {item.get("handle"): item for item in orca.terminals()}
-                reason, _ = driver.ready(orca, notice, live)
-                if reason is None and (entry["host"] != "claude" or orca.draft(entry["handle"]) == notice.get("observed_draft")):
-                    record = driver.host_record(notice)
-                    if record != "busy" and (record is not None or orca.idle(entry["handle"])):
-                        orca.send(entry["handle"], message)
-                        return "sent"
-                    reason = "turn_started"
+            live = {item.get("handle"): item for item in orca.terminals()}
+            reason, _ = driver.ready(orca, notice, live)
+            if reason is None and not claims.take(entry["handle"]):
+                reason = "session_claimed"
+            if reason is None and (entry["host"] != "claude" or orca.draft(entry["handle"]) == notice.get("observed_draft")):
+                record = driver.host_record(notice)
+                if record != "busy" and (record is not None or orca.idle(entry["handle"])):
+                    orca.send(entry["handle"], message)
+                    claims.release(entry["handle"])
+                    return "sent"
+                reason = "turn_started"
             if reason in {"terminal_gone", "probe_interrupted", "unsent_input"}:
                 break
         except RefreshError as error:
             reason = error.code
+        claims.release(entry["handle"])
         sleep(driver.POLL_SECONDS)
+    claims.release(entry["handle"])
     return f"not_sent:{reason}"
 
 
@@ -611,9 +570,10 @@ def command_self_apply(run_id: str, sleep: Callable[[float], None] = time.sleep,
                        system: ProcessOs | None = None) -> int:
     """The one detached helper: finish deferred sessions, a pending Codex install, and this session, then send one result notice and exit.
 
-    It holds the sessions lock only while sending to a session and confirming it, and reads the run state again on
-    every pass so sessions that a later `apply` hands over join this helper.
+    It takes the typing lock only for each key it types, claims a session from its first key until the commands are
+    confirmed, and reads the run state again on every pass so sessions that a later `apply` hands over join this helper.
     """
+    claims.use_run(run_id)
     feed = RunFeed(run_id, FOLLOW_UP_SECONDS, SELF_WAIT_SECONDS)
     with exclusive("run-state", wait_seconds=core.RUN_STATE_WAIT_SECONDS):
         entries = feed.poll()
@@ -621,7 +581,6 @@ def command_self_apply(run_id: str, sleep: Callable[[float], None] = time.sleep,
     if not entries and not codex_job.pending(state):
         return 0
     orca = Orca()
-    guard = SendLock(lock_guard)
 
     def record(finished: list[dict]) -> None:
         def change(saved: dict) -> dict:
@@ -641,14 +600,15 @@ def command_self_apply(run_id: str, sleep: Callable[[float], None] = time.sleep,
             pass
 
     record([])
-    def job(lock: SendLock) -> bool:
-        waiting = codex_tick(run_id, orca, lock.acquire, sleep, system, spawn_self_apply, True)
+    def job() -> bool:
+        waiting = codex_tick(run_id, orca, sleep, system, spawn_self_apply, True)
         if not waiting:
             state["hosts"] = load_run(run_id).get("hosts", state["hosts"])
         return waiting
 
-    follow_up(orca, entries, state, sleep=sleep, waiters=waiters, progress=record, lock=guard, system=system,
-              incoming=lambda closing: feed.close(codex_job.pending) if closing else feed.poll(), job=job)
+    follow_up(orca, entries, state, sleep=sleep, waiters=waiters, progress=record, system=system,
+              incoming=lambda closing: feed.close(codex_job.pending) if closing else feed.poll(), job=job,
+              answers=lambda active, idle: decide.consume_answers(orca, run_id, active, idle))
     own_entry = next((entry for entry in entries if entry["initiator"]), None)
     finished = now()
 
@@ -662,9 +622,9 @@ def command_self_apply(run_id: str, sleep: Callable[[float], None] = time.sleep,
 
     state = update_run(run_id, conclude)
     if own_entry:
-        notification = notify(orca, own_entry, run_id, sleep, lock_guard) if own_entry["status"] in {"done", "failed"} else "not_sent:session_skipped"
+        notification = notify(orca, own_entry, run_id, sleep) if own_entry["status"] in {"done", "failed"} else "not_sent:session_skipped"
     elif isinstance(state.get("initiator"), dict):
-        notification = notify(orca, dict(state["initiator"]), run_id, sleep, lock_guard)
+        notification = notify(orca, dict(state["initiator"]), run_id, sleep)
     else:
         notification = "not_sent:no_orca_initiator"
     update_run(run_id, lambda saved: {**saved, "self_notification": notification})

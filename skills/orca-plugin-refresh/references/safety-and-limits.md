@@ -69,8 +69,15 @@
   holds no prompt.
 - Each result is confirmed from transcript records appended after the send, or from a marker rewritten after it,
   and from the screen only when no transcript is available.
-- One lock covers every process that sends commands. The detached helper holds it only while it sends to a session
-  and confirms the command, never while it waits for a session to become idle, so `apply` can run meanwhile.
+- One machine-wide lock covers each terminal write, a key or a command, and nothing else. No process holds it while it
+  waits, so `apply`, `decide`, and `refresh` run while the helper confirms commands. A process that needs it waits up
+  to 30 seconds, then returns `already_running`.
+- A process claims a session from its first key until the results are confirmed or given up, and types nothing into a
+  session another running process has claimed. A session claimed by a process of the same run is left to that run's
+  helper; a session claimed by another run's process is deferred to the run's own helper, which types only after the
+  claim ends. A claim whose process is gone does not count.
+- The Codex marketplace update and installs run under a separate install lock, so two install jobs never overlap and an
+  install never blocks session typing.
 - Each run starts at most one helper, which also carries a pending Codex install job for at most one hour. Sessions a later `apply` defers join the running helper. It ends every Orca wait it started before it exits, and its deferred
   sessions and this session wait at most one hour; a queued command still unconfirmed then ends `queued_unconfirmed`.
 - When the Orca idle wait fails for a session, the helper checks that session by polling until its deadline.
