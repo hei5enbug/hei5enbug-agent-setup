@@ -67,8 +67,9 @@ finished or fails a check stays as it is, with no question, and the report lists
 that is not pushed or the failed check.
 
 In a main clone that the session worked in, once its work is finished, meaning committed and pushed with nothing
-uncommitted, return the clone to its default state: `git switch main`, then `git merge --ff-only @{upstream}`, so the
-clone's workspace name, which stays automatic, reads `<repository folder> · main` again. Do this only when no other
+uncommitted, return the clone to its default state: `git switch main`, then `git merge --ff-only @{upstream}`, then
+`orca worktree set --worktree id:<worktree id> --display-name "<repository folder> · main" --json`, because the name
+the session set keeps showing its old branch until it is set again. Do this only when no other
 agent session runs in the clone: `orca terminal list --worktree id:<worktree id> --json` lists no terminal other than
 `$ORCA_TERMINAL_HANDLE` that runs an agent, and `lsof -d cwd -Fpn` shows no other agent process inside it. Otherwise
 leave the branch as it is and report that in the final report. A worktree created for the task is removed by the

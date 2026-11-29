@@ -172,7 +172,11 @@ here-document body checks only such substitutions. On Codex, trust the hook in `
   uses `-b`, `-B`, a branch argument, or no branch argument, because Git creates a worktree and a branch that Orca never
   lists, so the cleanup rules in `instructions/orca-worktree-status.md` never see them. The reason holds the
   `orca worktree create` command built from the same repository (`-C` or the current directory), the path's folder name
-  as `--name`, the branch, and the base. `git worktree add --detach`, the temporary check that
+  as `--name`, the branch, and the base. When the command names an existing local branch without `-b`, `orca worktree
+  create` cannot check it out, because its `--branch` names a new branch, so the reason gives no create command and says
+  to run `git switch <branch>` in a worktree Orca lists or to make a temporary check with `git worktree add --detach`;
+  a remote branch name creates the same-named branch from `origin/<name>`, and any other start point goes in
+  `--base-branch`. `git worktree add --detach`, the temporary check that
   `instructions/session-cleanup.md` removes, and any call outside an Orca terminal stay allowed. The dispatcher runs
   the check for any command that holds the word `worktree`. It exists because on 2026-11-26 a session made a review
   worktree with `git worktree add -b`, and the Orca cleanup never listed it. On Codex the same hook runs from
@@ -215,7 +219,11 @@ title. It writes no board status, no worktree comment, and no unread flag to Orc
 sets statuses, and Orca itself notifies the user when a session asks a question. Its one write to Orca is the removal of a
 finished child worktree the session created, described below. It
 runs only when `ORCA_TERMINAL_HANDLE` is set, never in a subagent or an assigned worker, and any failed read of Orca, Git, or the
-transcript lets the event pass. It reads Claude Code transcripts only, because Codex records tool calls as script text.
+transcript lets the event pass. It reads Claude Code transcripts and Codex rollouts, and `hooks/hooks.json` gives both hosts
+this hook. A Codex rollout records each tool call as a `function_call` or `custom_tool_call` whose script or argument text
+holds the command, so there the hook finds `git commit`, `git checkout`, `git switch`, and `git branch` by their text and
+counts every call as a tool use, but counts `orca terminal rename` only when it is the command of the call's `cmd`
+string, so a command that merely mentions it, such as `rg "orca terminal rename" instructions`, does not count.
 
 The hook keeps the session's tab title. After a `PostToolUse` of a Bash command whose `orca terminal rename` names this
 terminal, as `"$ORCA_TERMINAL_HANDLE"` or its value, and whose `--title` or `--title=` is a literal with no `$` or
@@ -273,8 +281,10 @@ shows that reminder as `Stop hook feedback`, not as a hook error.
 - A turn that ran `git checkout`, `git switch`, `git commit`, or `git branch` makes the hook read the session's
   workspace once. When its name is `<repository folder> · <suffix>` with the folder of its repository in `orca repo
   list`, the suffix is not a ticket key, and the suffix differs from the workspace's current branch, the reminder
-  carries `orca worktree set --worktree id:<id> --display-name "<repository folder> · <branch>" --json`, once per
-  workspace and new name. A ticket-key suffix is never flagged, because the session renames only when it moves to
+  carries `orca worktree set --worktree id:<id> --display-name "<repository folder> · <branch>" --json`, with the
+  selector quoted so a path with spaces stays one argument, once per workspace, current name, and new name, so a return
+  to an earlier branch is flagged again after the name changed; a name or id that cannot form one shell command is
+  neither reminded nor marked as fired. A ticket-key suffix is never flagged, because the session renames only when it moves to
   another ticket; a name in any other format, an automatic name, and a workspace with no branch are never touched. The
   check compares strings in the script and makes no model call.
 
@@ -404,7 +414,8 @@ and answers on its own:
   status 2 and the same text on stderr.
 - The one exception is a public boundary hook that runs out of time while it scans the commits a push sends. Its
   message says the push is too large to check within the budget instead of blaming the machine, gives the number of
-  commits and the size of the changes in the range it was scanning, and tells the agent to push the history in smaller
+  commits and the total size of the changed files' contents it must scan in the range, which counts each whole
+  changed file and not its diff, and tells the agent to push the history in smaller
   first-parent batches. The range excludes the history of a protected remote that is already published. Every other
   timeout, including one in the git steps that run before the scan, keeps the machine-busy message.
 - Every other hook, including a `Stop` hook that would otherwise continue the turn, exits with status 0 and no output,

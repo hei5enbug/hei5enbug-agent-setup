@@ -91,6 +91,12 @@ BRANCH_WORKTREE_REASON = (
     "Create it through Orca: `{command}`; Orca chooses the folder, so `{path}` is used only as the worktree name. "
     "For a temporary check with no branch, use `git worktree add --detach <path> <commit>`."
 )
+EXISTING_BRANCH_WORKTREE_REASON = (
+    "Blocked: `git worktree add` creates a worktree that Orca never lists, so the cleanup rules never see it. "
+    "`orca worktree create` cannot check out the existing branch `{branch}`: its `--branch` names a new branch, and "
+    "a taken name gets a numeric suffix. To keep `{branch}`, run `git switch {branch}` in a worktree Orca lists where "
+    "it is not checked out, or for a temporary check of its code use `git worktree add --detach {path} {branch}`."
+)
 GIT_OPTIONS_WITH_VALUE = frozenset({"-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix"})
 COMPLETED_REASON = (
     "Blocked: this worktree is not done, so it cannot be marked completed: {remaining}. Commit and push the work, "
@@ -480,10 +486,13 @@ def branch_worktree_denial(tokens: list[str], cwd: str) -> str | None:
     if not positional:
         return None
     path, commit = positional[0], positional[1] if len(positional) > 1 else None
+    existing = branch is None and commit is not None
+    if existing and git_output(repository, "rev-parse", "--verify", "--quiet", f"refs/heads/{commit}"):
+        return EXISTING_BRANCH_WORKTREE_REASON.format(branch=shlex.quote(commit), path=shlex.quote(path))
     command = ["orca", "worktree", "create", "--repo", f"path:{repository}",
                "--name", os.path.basename(path.rstrip("/")) or path]
-    if branch is None and commit is not None:
-        branch, commit = commit, None
+    if existing and git_output(repository, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{commit}"):
+        branch, commit = commit, f"origin/{commit}"
     if branch:
         command += ["--branch", branch]
     if commit:

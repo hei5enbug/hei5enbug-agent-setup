@@ -189,7 +189,7 @@ def _introduced_blobs(top: Path, shas: list[str]) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class RangeScope:
-    """The commits a revision range holds, the blob versions they introduce, and those blobs' size in bytes."""
+    """The commits a revision range holds, the blob versions they introduce, and those whole blobs' total size in bytes."""
 
     shas: list[str]
     entries: dict[str, str]

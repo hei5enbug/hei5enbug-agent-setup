@@ -162,7 +162,10 @@ Codex에서는 `/hooks`에서 이 훅을 신뢰해야 합니다.
 - **Git으로 만드는 브랜치 worktree.** Orca 터미널에서 `--detach` 없는 `git worktree add`는 `-b`, `-B`, 브랜치 인자,
   브랜치 인자 없음 중 어느 것을 쓰든 거부합니다. Git이 Orca가 목록에 올리지 않는 worktree와 브랜치를 만들어
   `instructions/orca-worktree-status.md`의 정리 규칙이 보지 못하기 때문입니다. 거부 사유에는 같은 저장소(`-C` 또는 현재
-  디렉터리), 경로의 폴더 이름을 `--name`으로, 브랜치, 기준으로 만든 `orca worktree create` 명령이 들어 있습니다.
+  디렉터리), 경로의 폴더 이름을 `--name`으로, 브랜치, 기준으로 만든 `orca worktree create` 명령이 들어 있습니다. 명령이 `-b` 없이 이미 있는 로컬 브랜치를 지정하면
+  `orca worktree create`는 그 브랜치를 체크아웃할 수 없어서(`--branch`는 새 브랜치 이름이기 때문입니다) 사유에 생성 명령을
+  넣지 않고, Orca가 목록에 올린 worktree에서 `git switch <branch>`를 하거나 임시 확인은 `git worktree add --detach`로 하라고
+  안내합니다. 원격 브랜치 이름은 `origin/<name>`에서 같은 이름의 브랜치를 만들고, 그 밖의 시작점은 `--base-branch`에 넣습니다.
   `instructions/session-cleanup.md`가 삭제하는 임시 확인인 `git worktree add --detach`와 Orca 터미널 밖의 호출은
   허용합니다. 디스패처는 `worktree`라는 단어가 든 명령마다 이 검사를 실행합니다. 2026-11-26에 한 세션이
   `git worktree add -b`로 검토용 worktree를 만들었고 Orca 정리가 그것을 목록에서 보지 못했기 때문에 생겼습니다. Codex에서는
@@ -204,7 +207,9 @@ Orca에 보드 상태, worktree 설명, 읽지 않음 플래그는 쓰지 않습
 실행되고, 서브에이전트나 지정된 작업자에서는 실행되지 않으며, Orca, Git, 기록을 읽지 못하면 그 이벤트를 통과시킵니다.
 Claude Code 기록과 Codex rollout을 읽으며, `hooks/hooks.json`이 두 호스트에 이 훅을 제공합니다. Codex rollout은 도구 호출마다
 `function_call`이나 `custom_tool_call`로 기록하고 그 스크립트나 인자 텍스트에 명령이 들어 있으므로, 거기서는 `git commit`,
-`git checkout`, `git switch`, `git branch`, `orca terminal rename`을 텍스트로 찾고 모든 호출을 도구 사용으로 셉니다.
+`git checkout`, `git switch`, `git branch`를 텍스트로 찾고 모든 호출을 도구 사용으로 세며, `orca terminal rename`은 호출의
+`cmd` 문자열이 그 명령일 때만 셉니다. 따라서 `rg "orca terminal rename" instructions`처럼 이 문구를 언급하기만 하는 명령은
+세지 않습니다.
 `# AGENTS.md instructions`와 `<environment_context>` 같은 rollout의 주입 컨텍스트는 프롬프트가 아닙니다. 두 호스트 모두
 기록 경로를 `transcript_path`로 넘기며, Codex 훅 문서는 그 형식이 안정된 인터페이스가 아니라고 하므로 읽기에 실패하면
 멈춤을 통과시킵니다.
@@ -255,7 +260,8 @@ commit is not pushed."), 다음 `UserPromptSubmit`이 같은 내용을 세션 �
 - `git checkout`, `git switch`, `git commit`, `git branch`를 실행한 턴이면 훅이 세션의 작업 공간을 한 번 읽습니다. 이름이
   `<repository folder> · <suffix>`이고 폴더가 `orca repo list`에 있는 그 저장소의 폴더이며, 접미사가 티켓 키가 아니고,
   접미사가 작업 공간의 현재 브랜치와 다르면, 알림에 `orca worktree set --worktree id:<id> --display-name "<repository folder> · <branch>" --json`을
-  담고, 작업 공간과 새 이름마다 한 번만 보냅니다. 티켓 키 접미사는 세션이 다른 티켓으로 옮겨 갈 때만 이름을 바꾸므로 절대
+  담되, 공백이 든 경로도 한 인자로 남도록 선택자를 따옴표로 묶고, 작업 공간과 현재 이름과 새 이름마다 한 번만 보냅니다. 그래서
+이름이 바뀐 뒤 이전 브랜치로 돌아오면 다시 알리며, 한 셸 명령으로 만들 수 없는 이름이나 id는 알리지도 발동으로 기록하지도 않습니다. 티켓 키 접미사는 세션이 다른 티켓으로 옮겨 갈 때만 이름을 바꾸므로 절대
   알리지 않습니다. 다른 형식의 이름, 자동 이름, 브랜치가 없는 작업 공간은 건드리지 않습니다. 이 검사는 스크립트에서 문자열을
   비교하며 모델을 호출하지 않습니다.
 
@@ -364,7 +370,7 @@ Orca CLI를 쓰면 약 0.4초와 0.14초입니다. Orca는 탭 제목을 보고�
   에이전트 가드, DataGrip 가드이며, 이유에 플러그인과 훅의 이름을 밝히고, 기기가 바빠서 끝내지 못했다고 말하고, 부하가 내려간 뒤 다시 시도하거나
   어느 세션이 기기를 쓰는지 확인하라고 안내하는 결정을 냅니다. 공개 경계 훅은 종료 코드 2와 같은 문장을 stderr에 내어 막습니다.
 - 예외는 푸시가 보내는 커밋을 검사하다가 시간이 다 된 공개 경계 훅입니다. 이 훅의 메시지는 기기 탓을 하는 대신 푸시가 예산 안에 검사하기에는 너무 크다고 말하고,
-  검사하던 범위의 커밋 수와 변경 크기를 알리고, 기록을 더 작은 first-parent 묶음으로 나누어 푸시하라고 안내합니다. 이 범위에서는 보호된 원격에 이미 공개된 기록을
+  검사하던 범위의 커밋 수와, 검사해야 하는 변경 파일 내용의 전체 크기(diff가 아니라 변경된 파일 전체 크기)를 알리고, 기록을 더 작은 first-parent 묶음으로 나누어 푸시하라고 안내합니다. 이 범위에서는 보호된 원격에 이미 공개된 기록을
   뺍니다. 검사 앞에서 실행되는 git 단계의 시간 초과를 포함해 그 밖의 모든 시간 초과는 기기가 바쁘다는 기존 메시지를 유지합니다.
 - 그 밖의 모든 훅은, 그렇지 않았다면 턴을 이어 가게 했을 `Stop` 훅도 포함해, 종료 코드 0과 출력 없음으로 끝나므로 에이전트의 작업이 이어집니다.
 

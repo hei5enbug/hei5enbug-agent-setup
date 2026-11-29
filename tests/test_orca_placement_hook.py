@@ -734,8 +734,8 @@ class BranchWorktreeGateTest(unittest.TestCase):
                 "--base-branch origin/main --parent-worktree path:/tmp/work/demo-a --json",
             ),
             (
-                f"git -C {self.REPO} worktree add /tmp/work/demo-a-wt feature/ABC-1",
-                "orca worktree create --repo path:/tmp/work/demo-a --name demo-a-wt --branch feature/ABC-1 "
+                f"git -C {self.REPO} worktree add /tmp/work/demo-a-wt origin/main",
+                "orca worktree create --repo path:/tmp/work/demo-a --name demo-a-wt --base-branch origin/main "
                 "--parent-worktree path:/tmp/work/demo-a --json",
             ),
             (
@@ -763,6 +763,51 @@ class BranchWorktreeGateTest(unittest.TestCase):
                 self.assertIn("orca worktree create --repo path:", reason)
                 if expected:
                     self.assertIn(f"`{expected}`", reason)
+
+    def make_repository(self) -> str:
+        base = Path(tempfile.mkdtemp(prefix="orca-branch-"))
+        self.addCleanup(shutil.rmtree, base, True)
+        repository = str(base / "demo-a")
+        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+        for arguments in (("init", "-q", "-b", "main", repository), ("-C", repository, "commit", "-q", "--allow-empty", "-m", "x"),
+                          ("-C", repository, "branch", "feature/ABC-1"),
+                          ("-C", repository, "update-ref", "refs/remotes/origin/feature/ABC-2", "HEAD")):
+            subprocess.run(["git", *arguments], check=True, capture_output=True, env=env)
+        return repository
+
+    def test_이미_있는_브랜치를_받는_워크트리_추가는_새_브랜치_명령을_권하지_않고_브랜치를_지키는_방법을_알려준다(self):
+        # Regression: the denial told the session to create a new branch instead of the requested existing one
+        # Given
+        repository = self.make_repository()
+
+        # When
+        reason = self.denial(f"git -C {repository} worktree add ../review feature/ABC-1")
+
+        # Then
+        self.assertIsNotNone(reason)
+        self.assertNotIn("orca worktree create --repo", reason)
+        self.assertIn("cannot check out the existing branch `feature/ABC-1`", reason)
+        self.assertIn("git switch feature/ABC-1", reason)
+        self.assertIn("git worktree add --detach ../review feature/ABC-1", reason)
+
+    def test_브랜치가_아닌_시작점과_원격_브랜치는_기준을_담고_원격_브랜치만_같은_이름의_브랜치로_만든다(self):
+        # Regression: the base a Git command named was dropped, or turned into the branch name
+        # Given
+        repository = self.make_repository()
+        cases = (
+            ("origin/feature/ABC-2", "--name review --base-branch origin/feature/ABC-2 --parent-worktree"),
+            ("feature/ABC-2", "--name review --branch feature/ABC-2 --base-branch origin/feature/ABC-2 --parent-worktree"),
+            ("v1.0", "--name review --base-branch v1.0 --parent-worktree"),
+        )
+        for commit, expected in cases:
+            with self.subTest(commit=commit):
+                # When
+                reason = self.denial(f"git -C {repository} worktree add ../review {commit}")
+
+                # Then
+                self.assertIsNotNone(reason)
+                self.assertIn(expected, reason)
 
     def test_상대_경로와_저장소_옵션과_감싼_명령도_같은_저장소로_풀어_막는다(self):
         # Regression: a gate that a -C option, a wrapper, or a command substitution walks around

@@ -141,7 +141,7 @@ def run_marked(phase, budget=0.3):
     return hook_runtime.run_budgeted("public_boundary_hook.py", main, b"{}", "PreToolUse", budget, time.time())
 
 
-def test_푸시_검사_단계에서_시간이_다_되면_너무_크다는_이유에_커밋_수와_변경_크기를_담고_바쁨은_말하지_않는다():
+def test_푸시_검사_단계에서_시간이_다_되면_너무_크다는_이유에_커밋_수와_파일_내용_크기를_담고_바쁨은_말하지_않는다():
     # given
     phase = lambda: hook_runtime.push_scan_started(62, 4_300_000)
     # when
@@ -189,7 +189,7 @@ def test_훅_실행기도_푸시_검사_단계의_시간_초과를_너무_크다
     result, elapsed = run_driver(code, event, {hook_runtime.STARTED_AT: repr(time.time() - 14.5)})
     # then
     assert result.returncode == 2 and elapsed < 3
-    assert "1 commit with" in result.stderr and "2 KB" in result.stderr and "busy" not in result.stderr
+    assert "1 commit whose changed files hold about 2 KB of file contents" in result.stderr and "2 KB" in result.stderr and "busy" not in result.stderr
 
 
 def test_Linux_proc_값으로_프로세스_시작_시각을_부팅_시각과_틱에서_계산한다():

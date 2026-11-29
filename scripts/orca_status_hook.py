@@ -34,6 +34,7 @@ if __name__ == "__main__" and not os.environ.get("ORCA_TERMINAL_HANDLE"):
 
 import json
 import re
+import shlex
 import subprocess
 import tempfile
 import time
@@ -61,7 +62,7 @@ TICKET_KEY = re.compile(r"[A-Z][A-Z0-9]{1,9}-[0-9]+")
 GIT_CHANGES = frozenset({"checkout", "switch", "commit", "branch"})
 UNSAFE_IN_NAME = re.compile(r'["$`\\]')
 CODEX_GIT = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?(commit|checkout|switch|branch)\b")
-CODEX_RENAME = re.compile(r"\borca\s+terminal\s+rename\b")
+CODEX_COMMAND = re.compile(r'\bcmd"?\s*:\s*"((?:[^"\\]|\\.)*)"')
 READ_TIMEOUT_SECONDS = 3
 STATE_SUBDIRECTORY = "orca-status"
 PATCH_PATH = re.compile(r"^\*\*\* (?:Update|Add) File: (.+)$", re.MULTILINE)
@@ -153,6 +154,18 @@ def codex_call_text(payload: dict) -> str:
     return json.dumps(action) if isinstance(action, dict) else ""
 
 
+def codex_commands(text: str) -> list[str]:
+    """Return the shell commands a Codex call text passes as double-quoted `cmd` string literals, decoded."""
+    commands = []
+    for literal in CODEX_COMMAND.findall(text):
+        body = re.sub(r"\\(.)", lambda match: "'" if match[1] == "'" else match[0], literal)
+        try:
+            commands.append(json.loads(f'"{body}"'))
+        except ValueError:
+            continue
+    return commands
+
+
 def codex_signals(payload: dict, turns: list[Turn]) -> None:
     if payload.get("type") == "message":
         if payload.get("role") == "user":
@@ -171,7 +184,11 @@ def codex_signals(payload: dict, turns: list[Turn]) -> None:
     commit = CODEX_GIT.findall(text)
     turn.commit = turn.commit or "commit" in commit
     turn.git_change = turn.git_change or bool(commit)
-    turn.rename = turn.rename or CODEX_RENAME.search(text) is not None
+    if not turn.rename:
+        renames = Turn()
+        for command in codex_commands(text):
+            command_signals(command, renames)
+        turn.rename = renames.rename
 
 
 def read_turns(path: str, cwd: str = "/") -> list[Turn]:
@@ -376,13 +393,21 @@ END_TURN = "then end the turn without repeating the reply."
 R4_REASON = f"This session's terminal tab has no title for its task. Run {RENAME_COMMAND}, {END_TURN}"
 
 
-def set_name_command(worktree: dict, name: str) -> str:
-    return f'`orca worktree set --worktree id:{worktree["id"]} --display-name "{name}" --json`'
+def set_name_command(worktree: dict, name: str) -> str | None:
+    """Return the `orca worktree set` command for `name`, or None when it would not run as one shell command."""
+    selector = f"id:{worktree['id']}"
+    if re.search(r"[\x00-\x1f\x7f`]", selector + name) or UNSAFE_IN_NAME.search(name):
+        return None
+    command = f'orca worktree set --worktree {shlex.quote(selector)} --display-name "{name}" --json'
+    expected = ["orca", "worktree", "set", "--worktree", selector, "--display-name", name, "--json"]
+    try:
+        return f"`{command}`" if shlex.split(command) == expected else None
+    except ValueError:
+        return None
 
 
-def r3_reason(worktree: dict, rename: bool) -> str:
-    name = set_name_command(worktree, "<repository folder> \u00b7 <ticket key or branch>")
-    commands = name + (f" and {RENAME_COMMAND}" if rename else "")
+def r3_reason(name_command: str, rename: bool) -> str:
+    commands = name_command + (f" and {RENAME_COMMAND}" if rename else "")
     return f"This task worktree still has its automatic name. Run {commands}, {END_TURN}"
 
 
@@ -412,10 +437,15 @@ def stale_name(worktree: dict, state: State) -> str | None:
     if not (separator and folder and suffix and branch) or suffix == branch or TICKET_KEY.fullmatch(suffix):
         return None
     new_name = f"{folder}{NAME_SEPARATOR}{branch}"
-    fingerprint = f"N:{worktree['id']}:{new_name}"
+    prefix = f"N:{worktree['id']}\t"
+    fingerprint = f"{prefix}{name}\t{new_name}"
     if UNSAFE_IN_NAME.search(new_name) or fingerprint in state.fired or repository_folder(worktree) != folder:
         return None
-    return set_name_command(worktree, new_name) if state.mark(fingerprint) else None
+    command = set_name_command(worktree, new_name)
+    if command is None:
+        return None
+    state.fired = {item for item in state.fired if not item.startswith(prefix)}
+    return command if state.mark(fingerprint) else None
 
 
 def evaluate(turns: list[Turn], state: State) -> str | None:
@@ -443,8 +473,10 @@ def evaluate(turns: list[Turn], state: State) -> str | None:
         )
         if worktree.get("isMainWorktree") is True or worktree.get("displayNameMode") != "automatic":
             state.mark("R3")
-        elif in_worktree and state.mark("R3") and (not needs_rename or state.mark("R4")):
-            return r3_reason(worktree, needs_rename)
+        elif in_worktree:
+            name_command = set_name_command(worktree, "<repository folder> \u00b7 <ticket key or branch>")
+            if name_command and state.mark("R3") and (not needs_rename or state.mark("R4")):
+                return r3_reason(name_command, needs_rename)
     worktree = current() if turns[-1].git_change else None
     command = stale_name(worktree, state) if worktree and worktree.get("displayNameMode") != "automatic" else None
     if command:

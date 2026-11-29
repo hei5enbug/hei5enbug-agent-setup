@@ -131,7 +131,7 @@ def outcome_and_subject(event: object) -> tuple[str, str]:
 
 
 def push_scan_started(commits: int, size: int) -> None:
-    """Mark that the push scan runs on `commits` commits that bring `size` bytes of changes."""
+    """Mark that the push scan runs on `commits` commits whose introduced file versions hold `size` bytes to scan."""
     global _push_scan
     _push_scan = (commits, size)
 
@@ -153,9 +153,9 @@ def too_large_message(script: str, event: object, budget: float, commits: int, s
     plural = "commit" if commits == 1 else "commits"
     return (
         f"{PLUGIN} {title_of(script)} could not finish checking this {subject} within {limit} seconds because the "
-        f"push sends {commits} {plural} with about {size_text(size)} of changes, which is too large to check in that "
-        f"time, so {outcome}. Push the history in smaller first-parent batches, for example the older commits of the "
-        f"branch first and then the rest."
+        f"push sends {commits} {plural} whose changed files hold about {size_text(size)} of file contents to scan, "
+        f"which is too large to check in that time, so {outcome}. Push the history in smaller first-parent "
+        f"batches, for example the older commits of the branch first and then the rest."
     )
 
 

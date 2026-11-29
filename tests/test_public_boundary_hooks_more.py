@@ -172,9 +172,28 @@ class PushScanBudgetTests(SandboxCase):
         # then
         self.assertEqual(2, result.code)
         self.assertIn("2 commits", result.stderr)
-        self.assertIn("about 5 KB", result.stderr)
+        self.assertIn("about 5 KB of file contents", result.stderr)
         self.assertIn("smaller first-parent batches", result.stderr)
         self.assertNotIn("busy", result.stderr)
+
+    def test_수정한_파일은_변경분이_아니라_파일_내용_전체_크기로_알리고_변경_크기라_부르지_않는다(self) -> None:
+        """한 줄만 고친 큰 파일의 diff는 작지만 검사할 blob은 파일 전체이므로 메시지가 그 크기를 파일 내용으로 말해야 한다."""
+        # given
+        lines = [f"row {index:04d}\n" for index in range(2000)]
+        self.stage("big.txt", "".join(lines))
+        published = self.commit("published")
+        self.git(self.repo, "update-ref", "refs/remotes/origin/main", published)
+        self.stage("big.txt", "".join(["changed 0000\n", *lines[1:]]))
+        self.commit("edit one line")
+
+        # when
+        result = self.push_within_budget(1.0, "read_blobs")
+
+        # then
+        self.assertEqual(2, result.code)
+        self.assertIn("1 commit ", result.stderr)
+        self.assertIn("about 18 KB of file contents to scan", result.stderr)
+        self.assertNotIn("of changes", result.stderr)
 
     def test_푸시_검사_앞의_git_단계가_예산을_넘기면_바쁨_이유로_막는다(self) -> None:
         """범위를 세기 전에 시간이 다 되면 커밋 수와 크기를 알 수 없으므로 기존 바쁨 이유를 내야 한다."""

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import stat
 import subprocess
 import sys
@@ -502,6 +503,37 @@ class NameAndTitleRuleTest(HookCase):
                 self.assert_blocks(self.stop(), "orca terminal rename")
                 self.assertIsNone(self.stop())
 
+    def test_코덱스_기록에서_제목_명령을_언급만_한_호출은_제목을_바꾼_것으로_세지_않는다(self):
+        # Regression: reading about `orca terminal rename` suppressed the tab title reminder for good
+        # Given
+        mentions = {
+            "rg": codex_call(codex_script('rg "orca terminal rename" instructions')),
+            "echo": codex_function_call("echo orca terminal rename"),
+            "later segment": codex_call(codex_script("cat notes.md; orca worktree current --json")),
+        }
+        for name, call in mentions.items():
+            with self.subTest(name=name):
+                self.state_reset()
+                self.write(*CODEX_CONTEXT, codex_prompt("go"), call, codex_reply("ok."))
+
+                # When / Then
+                self.assert_blocks(self.stop(), "orca terminal rename")
+
+    def test_코덱스_기록에서_실행한_제목_명령은_함수_호출과_뒤_구간에서도_제목을_바꾼_것으로_센다(self):
+        # Regression: the executed rename must still count after the mention-only fix
+        # Given
+        calls = {
+            "function": codex_function_call(RENAME),
+            "after another command": codex_call(codex_script(f"git status && {RENAME}")),
+        }
+        for name, call in calls.items():
+            with self.subTest(name=name):
+                self.state_reset()
+                self.write(*CODEX_CONTEXT, codex_prompt("go"), call, codex_reply("ok."))
+
+                # When / Then
+                self.assertIsNone(self.stop())
+
     def test_제목을_바꿨거나_도구를_안_썼으면_제목_규칙은_발동하지_않는다(self):
         # Regression: reminding a session that already titled its tab, or one that never ran a tool
         cases = {
@@ -578,6 +610,60 @@ class StaleNameTest(HookCase):
         )
         self.assertNotIn("orca terminal rename", reason)
         self.assertIsNone(self.stop_after("git switch spike/other"))
+
+    def test_작업공간_경로에_공백이_있어도_선택자와_이름을_따옴표로_묶어_한_명령으로_준다(self):
+        # Regression: an unquoted `--worktree id:<id>` ended at the first space of the path
+        # Given
+        path = "/home/test/work/Demo Project/demo-api.dev"
+        self.set_orca(worktree_json(path=path, name="demo-api.dev \u00b7 spike/cache", branch="spike/other",
+                                    mode="fixed"), repos_json(self.REPO))
+
+        # When
+        reason = self.assert_blocks(self.stop_after("git switch spike/other"), "orca worktree set")
+
+        # Then
+        command = reason.split("`")[1]
+        self.assertEqual(
+            shlex.split(command),
+            ["orca", "worktree", "set", "--worktree", f"id:repo-id::{path}", "--display-name",
+             "demo-api.dev \u00b7 spike/other", "--json"],
+        )
+
+    def test_한_명령으로_만들_수_없는_작업공간_경로는_요청도_발동_기록도_하지_않는다(self):
+        # Regression: a malformed command was sent once and its reminder marked as fired
+        # Given
+        self.set_orca(worktree_json(path="/home/test/work/we`ird", name="demo-api.dev \u00b7 spike/cache",
+                                    branch="spike/other", mode="fixed"), repos_json(self.REPO))
+
+        # When / Then
+        self.assertIsNone(self.stop_after("git switch spike/other"))
+        fired = [json.loads(path.read_text()).get("fired") for path in self.state.rglob("s1.json")]
+        self.assertEqual([[]], [[item for item in names if item.startswith("N:")] for names in fired])
+
+    def test_이름이_바뀐_뒤_이전_브랜치로_돌아오면_같은_새_이름도_다시_요청한다(self):
+        # Regression: a main name flagged once was never flagged again after the session renamed away from it
+        # Given
+        self.record("demo-api.dev \u00b7 spike/cache", "main")
+        self.assert_blocks(self.stop_after("git switch main"), '--display-name "demo-api.dev \u00b7 main"')
+        self.record("demo-api.dev \u00b7 main", "spike/cache")
+        self.assert_blocks(self.stop_after("git switch spike/cache"), '--display-name "demo-api.dev \u00b7 spike/cache"')
+
+        # When
+        self.record("demo-api.dev \u00b7 spike/cache", "main")
+        output = self.stop_after("git switch main")
+
+        # Then
+        self.assert_blocks(output, '--display-name "demo-api.dev \u00b7 main"')
+        self.assertIsNone(self.stop_after("git switch main"))
+
+    def test_메인_클론을_메인으로_돌릴_때_이름도_다시_정하라고_지침이_말한다(self):
+        # Regression: the return to main left the name the session set, which still showed its old branch
+        # Given
+        text = (Path(__file__).resolve().parents[1] / "instructions/orca-worktree-status.md").read_text(encoding="utf-8")
+
+        # Then
+        self.assertIn('--display-name "<repository folder> \u00b7 main" --json', text)
+        self.assertNotIn("which stays automatic", text)
 
     def test_메인_클론의_이름도_브랜치가_바뀌면_새_브랜치_이름을_요청한다(self):
         # Regression: the main clone named for main keeps that name on another branch
