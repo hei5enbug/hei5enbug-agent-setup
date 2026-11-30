@@ -459,7 +459,7 @@ class DecideTest(InstallCase):
         self.assertEqual("done", status["codex_install"]["status"])
         self.assertEqual({SESSION, OTHER}, {event[2] for event in self.events if event[:2] == ("send", "resume")})
 
-    def test_한_시간_한도까지_wait_세션이_바쁘면_설치하지_않고_이유를_보고한다(self):
+    def test_여섯_시간_한도까지_wait_세션이_바쁘면_설치하지_않고_이유를_보고한다(self):
         """term_demo-a: 도우미의 한도가 지날 때까지 wait 세션의 차례가 끝나지 않으면 Codex 설치 명령도 세션 입력도 없이 not_idle_before_deadline로 끝낸다."""
         # Given
         update = self.asked(SESSION)
