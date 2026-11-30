@@ -238,13 +238,31 @@ class TextAndScoutCasesTest(unittest.TestCase):
         self.assertTrue(any("outside" in item for item in gr_text_cases.failures("TR1", extra)))
         self.assertTrue(gr_text_cases.failures("TR2", {"errors": ["usage"]}))
 
-    def test_시드한_초안은_결정적_검사를_통과한다(self):
-        for case_id, case in gr_text_cases.CASES.items():
-            with tempfile.TemporaryDirectory() as tmp:
-                paths = gr_text_cases.seed(case_id, Path(tmp))
-                done = subprocess.run([sys.executable, str(ROOT / "scripts" / "text_review.py"), "check", "--kind", case["kind"], str(paths["draft"])],
-                                      capture_output=True, text=True)
-                self.assertEqual(done.returncode, 0, done.stdout)
+    def test_시드한_초안은_결정적_검사를_통과하고_검토자에게_전달된다(self):
+        """시드한 초안은 사전 점검을 통과한 뒤 검토자에게 전달된다."""
+        for case_id in gr_text_cases.CASES:
+            with self.subTest(case_id=case_id), tempfile.TemporaryDirectory() as tmp:
+                # given
+                work = Path(tmp)
+                paths = gr_text_cases.seed(case_id, work)
+                script = ROOT / "scripts" / "text_review.py"
+                runner = work / "runner.py"
+                runner.write_text(
+                    "import sys\nfrom pathlib import Path\n"
+                    "result = Path(sys.argv[sys.argv.index('--result') + 1])\n"
+                    "result.write_text('{\"findings\": []}', encoding='utf-8')\n"
+                    "print('{\"verified\": true}')\n",
+                    encoding="utf-8",
+                )
+                argv = gr_text_cases.command(case_id, paths, script, "gpt-6.2-sol")
+                # when
+                done = subprocess.run([*argv, "--runner", str(runner)], capture_output=True, text=True)
+                # then
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertEqual("review", json.loads(done.stdout)["stage"])
+                if case_id == "TR2":
+                    self.assertIn("--user-message", argv)
+                    self.assertIn("report any remaining export errors", paths["user_message"].read_text(encoding="utf-8"))
 
     def test_정찰_사례_채점기(self):
         self.assertEqual(gr_cases.scout_failures("SC1", "`demo-lib/src/parser.py` lines 8-9: `for delimiter in DELIMITERS` tries them in order."), [])

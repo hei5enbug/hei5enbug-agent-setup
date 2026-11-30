@@ -152,8 +152,10 @@ class TimeoutRetryTest(StubRunnerCase):
     def test_절이_둘_이상인_초안은_시간_초과_뒤_절마다_한_검토로_나누고_각_부분은_전체_초안과_자기_구간을_받는다(self):
         # given
         script = [["timeout"], [{"findings": []}, {"findings": []}]]
+        message = self.root / "request.txt"
+        message.write_text("Explain the error, the test, and how to roll back. Keep the old flag for a while.", encoding="utf-8")
         # when
-        code, payload = self.review(script, draft=TWO_SECTIONS)
+        code, payload = self.review(script, "--user-message", str(message), draft=TWO_SECTIONS)
         # then
         retried = self.calls()[1]["assignments"]
         self.assertEqual(0, code)
@@ -162,19 +164,68 @@ class TimeoutRetryTest(StubRunnerCase):
             self.assertIn(span, part)
             self.assertIn(TWO_SECTIONS.rstrip("\n"), part)
             self.assertIn("Content elsewhere in the draft counts as present.", part)
+            self.assertIn("## User messages\n", part)
+            self.assertIn("Keep the old flag for a while.", part)
+            self.assertIn("part starting at line 1 checks requirements against the whole draft", part)
+        self.assertEqual([], payload["findings"])
         self.assertNotIn("Part of the draft to review", self.calls()[0]["assignments"][0])
 
     def test_나눈_부분_하나가_실패하면_종료_코드_3과_원인과_끝난_부분의_발견을_함께_낸다(self):
         # given
-        script = [["timeout"], [{"findings": [FINDING]}, "timeout"], ["timeout"]]
+        draft = (
+            "## 변경 내용\n\n"
+            "CSV 내보내기에 있어서 필요한 설정은 두 가지입니다.\n"
+            "발생되어지는 오류는 로그에 남습니다.\n"
+            "필터 없이 조회하는 것이 가능합니다.\n"
+            "내보내기 설정에 대한 질문은 운영팀에 보내 주세요.\n"
+            "예전 파일은 검사가 끝나면 지웁니다.\n"
+            "파일은 매일 만듭니다.\n"
+            "이전 설정은 문서에서 확인할 수 있습니다.\n\n"
+            "## 검증\n\n"
+            "필터가 비어 있어도 오류 없이 내보냈습니다.\n"
+        )
+        message = self.root / "request.txt"
+        message.write_text("필요한 설정 수와 검증 결과, 되돌리는 방법을 적어 주세요. 예전 플래그는 한동안 유지해 주세요.", encoding="utf-8")
+        source = self.root / "agent-reply.txt"
+        source.write_text("작성자 제안: 운영팀에 알림을 보내는 방법도 추가하겠습니다.", encoding="utf-8")
+        findings = [
+            {"type": "wording", "quote": "CSV 내보내기에 있어서 필요한 설정은 두 가지입니다.",
+             "reason": "‘에 있어서’가 동작과 설정의 관계를 흐립니다.", "rewrite": "CSV를 내보내려면 두 가지를 설정해야 합니다."},
+            {"type": "wording", "quote": "발생되어지는 오류", "reason": "피동 표현이 겹칩니다.", "rewrite": "발생하는 오류"},
+            {"type": "wording", "quote": "필터 없이 조회하는 것이 가능합니다.",
+             "reason": "가능하다는 말을 길게 풀었습니다.", "rewrite": "필터 없이 조회할 수 있습니다."},
+            {"type": "missing", "quote": "되돌리는 방법을 적어 주세요.", "reason": "초안에 되돌리는 방법이 빠졌습니다."},
+            {"type": "open-question", "quote": "예전 플래그는 한동안 유지해 주세요.",
+             "reason": "다음 배포까지인지, 전환이 끝날 때까지인지 정해 주세요."},
+            {"type": "open-question", "quote": "예전 파일은 검사가 끝나면 지웁니다.",
+             "reason": "내보낸 파일을 검증한 뒤인지, 배포 전 검사가 끝난 뒤인지 불분명합니다."},
+        ]
+        script = [["timeout"], [{"findings": findings}, "timeout"]]
         # when
-        code, payload = self.review(script, draft=TWO_SECTIONS)
+        code, payload = self.review(script, "--user-message", str(message), "--source", str(source), draft=draft)
         # then
         self.assertEqual(3, code)
         self.assertEqual("timeout", payload["cause"])
-        self.assertEqual([FINDING], payload["findings"])
+        self.assertEqual(findings, payload["findings"])
         self.assertEqual([{"error": payload["errors"][0]["error"], "cause": "timeout"}], payload["errors"])
         self.assertEqual(2, len(self.calls()))
+        assignment = self.calls()[0]["assignments"][0]
+        reference = REPO_ROOT / "skills/docs-rewrite/references/translationese.md"
+        self.assertTrue(reference.is_file())
+        self.assertIn(f"read `{reference}`", assignment)
+        self.assertNotIn("Context-aware treatment", assignment)
+
+    def test_같은_인용문의_서로_다른_질문은_모두_남기고_같은_질문은_한_번만_보고한다(self):
+        """같은 문장에서 나온 질문도 묻는 내용이 다르면 각각 보고한다."""
+        # given
+        first = {"type": "open-question", "quote": "Keep the old flag for a while.", "reason": "Which flag is meant?"}
+        second = {**first, "reason": "Does this mean until the next release or until the migration ends?"}
+        script = [["timeout"], [{"findings": [first, second]}, {"findings": [first]}]]
+        # when
+        code, payload = self.review(script, draft=TWO_SECTIONS)
+        # then
+        self.assertEqual(1, code)
+        self.assertEqual([first, second], payload["findings"])
 
     def test_바깥_제한_시간이_끝나도_원인은_timeout이고_한_번_다시_돌린다(self):
         # given

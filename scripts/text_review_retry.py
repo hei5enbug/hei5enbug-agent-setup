@@ -28,7 +28,10 @@ def shared_cause(causes: list[str]) -> str:
 def unique(items) -> list:
     seen, kept = set(), []
     for item in items:
-        key = (item.get("type"), item.get("quote")) if isinstance(item, dict) else item
+        key = item
+        if isinstance(item, dict):
+            kind = item.get("type")
+            key = (kind, item.get("quote"), item.get("reason") if kind == "open-question" else None)
         if key not in seen:
             seen.add(key)
             kept.append(item)

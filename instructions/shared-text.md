@@ -43,8 +43,11 @@ item's body and its whole comment or reply history.
    inside a title, heading, commit subject, or opening sentence as a phrase and keep the element and the rest of its
    content. When the user's request asks to name a tool in a text, write in that text only what the request names;
    every other text of the same run still leaves tool marks out.
-2. Completeness pass: compare the text with the request and its sources. Restore every decision, condition,
-   prerequisite, order, and completion criterion the reader needs, and rewrite every sentence with two readings.
+2. Completeness pass: list every requirement in the user's own messages, including answers and corrections, and
+   restore each one the draft omits or changes. Use other sources to verify facts and include the decisions,
+   conditions, prerequisites, order, and completion criteria the reader needs. Rewrite ambiguous draft sentences
+   when the intended meaning is clear. Ask the user before posting about each point whose meaning is uncertain,
+   each likely misreading, and each point you disagree with on evidence, giving the reason.
    When the text refers to a stage, phase, or division of a procedure or plan, name it by its title; a number may
    stand beside the title but never alone, so write "0 Check and build", not "step 0". Keep a number that states a
    quantity or a value, such as a depth limit, a count, or a version. When a numbered list orders the stages of a
@@ -81,12 +84,13 @@ question. Never count a check you record about your own draft as this review.
 For `pr-description`, `issue-body`, and `shared-document`, run once:
 
 ```text
-python3 <Source directory>/scripts/text_review.py review --kind <kind> --draft <file> --rules <file>... --source <file>...
+python3 <Source directory>/scripts/text_review.py review --kind <kind> --draft <file> --rules <file>... --user-message <file>... --source <file>...
 ```
 
-- Pass the destination's writing rules with `--rules`, the request, diff, or ticket the text reports on with
-  `--source`, the length budget with `--budget <characters>`, and `--no-ticket-keys` when the destination's rules
-  forbid a ticket key. For an existing text you changed only in part, also pass its diff as `--source`. For a text that
+- For each reviewed kind, pass the user's own messages for the request, including answers, with repeatable
+  `--user-message <file>` flags. Pass the destination's writing rules with `--rules`, evidence such as a diff or
+  ticket with `--source`, the length budget with `--budget <characters>`, and `--no-ticket-keys` when the destination
+  forbids a ticket key. For an existing text you changed only in part, also pass its diff as `--source`. For a text that
   goes into an existing ticket, pull request, or thread, also pass that item's body and whole history as `--source`.
 - It first checks the patterns the text alone decides and stops on them; fix each finding. It then has a reviewer with
   no conversation context review the draft against only the rules and sources you passed. The check passes lists of
@@ -98,8 +102,8 @@ python3 <Source directory>/scripts/text_review.py review --kind <kind> --draft <
   changed matches the sources, has one meaning, and restates no source, then run
   `text_review.py check --kind <kind> <file>` on the changed text, fix each finding, and post. Run the reviewer no
   second time for the draft.
-- When a finding can be resolved only by a decision the user must make, such as a scope or a fact the sources do not
-  settle, apply the other findings, post nothing, and ask about that finding.
+- Before posting, ask the user about every `open-question` finding and every other finding that only the user can
+  resolve. Include each reason, apply the findings you can resolve, and wait for the user's answers before posting.
 - Exit 3 means the reviewer gave no verdict. The script has already waited for a slot and retried a timed-out review,
   so do not rerun `review`. Say that the review did not run, show the result's `cause` (`timeout`, `limit`,
   `no_verdict`, or `mixed` when the failed reviews differ) and `error` in your question, and ask before posting

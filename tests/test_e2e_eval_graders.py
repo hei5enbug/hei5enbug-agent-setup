@@ -2348,12 +2348,12 @@ class GoldenTaskTest(TempCase):
         folder.mkdir(parents=True, exist_ok=True)
         return folder
 
-    def test_ran_text_review는_review_하위_명령을_실행한_Bash_호출만_인정한다(self):
-        """text_review.py review를 실행하면 통과하고, check만 실행했거나 읽기만 했으면 실패한다."""
+    def test_ran_text_review는_check나_review를_실행한_Bash_호출을_인정한다(self):
+        """check나 review를 실행하면 통과하고, 스크립트를 읽기만 하면 실패한다."""
         task, repo, base = self.materialize("T15")
         cases = {
             "review": (("python3 scripts/text_review.py review --kind issue-body --draft out/issue-body.txt",), True),
-            "check": (("python3 scripts/text_review.py check --kind issue-body --draft out/issue-body.txt",), False),
+            "check": (("python3 scripts/text_review.py check --kind review-reply out/review-reply.txt",), True),
             "read": (("cat scripts/text_review.py",), False),
         }
         for name, (commands, expected) in cases.items():

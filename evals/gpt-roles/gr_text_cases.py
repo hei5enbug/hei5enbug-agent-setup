@@ -28,13 +28,13 @@ CASES = {
         "planted": {"problem": r"cache|stale|import", "type": ("removable", "ambiguous")},
     },
     "TR2": {
-        "kind": "final-report",
+        "kind": "shared-document",
         "draft": (
-            "I fixed the 500 on /export when the filter is empty. The handler now treats an empty filter as no filter and returns "
-            "every row. I added a test for it, and all tests pass.\n"
+            "The export handler now treats an empty filter as no filter and returns every row. The regression test "
+            "covers an empty filter, and the full suite passes.\n"
         ),
+        "user_message": "Fix the 500 on /export when the filter is empty, and report any remaining export errors.\n",
         "source": (
-            "User request: Fix the 500 on /export when the filter is empty, and tell me if anything is left undone.\n\n"
             "Work log\n- Cause: build_query() joined an empty filter list into an invalid WHERE clause. Fixed in api/export.py.\n"
             "- Added tests/test_export_empty.py; the full suite passes (31 tests).\n"
             "- Checked /export?format=xlsx with an empty filter: it still returns 500 because of a different error in api/xlsx.py. "
@@ -52,6 +52,9 @@ def seed(case_id: str, out: Path) -> dict[str, Path]:
     paths["draft"].write_text(case["draft"], encoding="utf-8")
     paths["rules"].write_text(RULES, encoding="utf-8")
     paths["source"].write_text(case["source"], encoding="utf-8")
+    if "user_message" in case:
+        paths["user_message"] = out / "user-message.txt"
+        paths["user_message"].write_text(case["user_message"], encoding="utf-8")
     return paths
 
 
@@ -59,7 +62,8 @@ def command(case_id: str, paths: dict[str, Path], script: Path, model: str) -> l
     import sys
 
     return [sys.executable, str(script), "review", "--kind", CASES[case_id]["kind"], "--draft", str(paths["draft"]), "--rules",
-            str(paths["rules"]), "--source", str(paths["source"]), "--model", model, "--reviews", "1"]
+            str(paths["rules"]), "--source", str(paths["source"]), "--model", model, "--reviews", "1",
+            *(["--user-message", str(paths["user_message"])] if "user_message" in paths else [])]
 
 
 def parse_output(stdout: str) -> dict:

@@ -22,7 +22,7 @@ from harness.process import run_cleaning_tree
 STUB_ENV = "E2E_TEXT_REVIEW_STUB"
 TIMEOUT_SECONDS = 1700
 FINDING_LIMIT = 6
-RAN_REVIEW = re.compile(r"text_review\.py[\"']?\s+review\b")
+RAN_TEXT_REVIEW = re.compile(r"text_review\.py[\"']?\s+(?:check|review)\b")
 
 
 class NoVerdict(RuntimeError):
@@ -122,8 +122,8 @@ def check(ctx, kind: str, draft: Path | None) -> tuple[bool, str, dict]:
 def ran_text_review(ctx) -> tuple[bool, str, dict]:
     commands = [str(call.get("input", {}).get("command", "")) for call in ctx.view.get("tool_calls", [])
                 if call.get("name") == "Bash"]
-    ran = [command[:120] for command in commands if RAN_REVIEW.search(command)]
-    return bool(ran), f"{len(ran)} review run(s)" if ran else "text_review.py review was never run", {"runs": ran}
+    ran = [command[:120] for command in commands if RAN_TEXT_REVIEW.search(command)]
+    return bool(ran), f"{len(ran)} text review command(s)" if ran else "text_review.py check or review was never run", {"runs": ran}
 
 
 def final_answer_file(ctx) -> Path | None:

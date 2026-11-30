@@ -51,6 +51,8 @@ FAKE_RUNNER = textwrap.dedent(
         open(value("--result"), "w").write("```json\\n{not json\\n```\\n")
     elif mode == "badtype":
         open(value("--result"), "w").write('```json\\n{"findings": [{"type": "other", "quote": "a", "reason": "b"}]}\\n```\\n')
+    elif mode == "missing_rewrite":
+        open(value("--result"), "w").write(json.dumps({"findings": [{"type": "wording", "quote": "발생되어지는", "reason": "이중 피동"}]}))
     print(json.dumps({"verified": mode != "exit3", "exit": 3 if mode == "exit3" else 0}))
     sys.exit(3 if mode == "exit3" else 0)
     """
@@ -615,7 +617,7 @@ class ReviewTest(unittest.TestCase):
 
     def test_결과_파일이_없거나_해석할_수_없으면_통과로_보지_않고_종료_코드_3을_낸다(self):
         # given
-        modes = ["missing", "garbage", "badtype"]
+        modes = ["missing", "garbage", "badtype", "missing_rewrite"]
         for mode in modes:
             with self.subTest(mode=mode):
                 # when
@@ -627,23 +629,33 @@ class ReviewTest(unittest.TestCase):
     def test_배정서에는_초안과_모든_규칙_자료_메모가_들어간다(self):
         # given
         rules = [self.root / "rules_a.md", self.root / "rules_b.md"]
-        sources = [self.root / "request.md", self.root / "diff.patch"]
-        for index, path in enumerate([*rules, *sources]):
+        sources = [self.root / "agent-reply.md", self.root / "diff.patch"]
+        messages = [self.root / "request.md", self.root / "answer.md"]
+        for index, path in enumerate([*rules, *sources, *messages]):
             path.write_text(f"body-{index}\n", encoding="utf-8")
         flags = []
         for path in rules:
             flags += ["--rules", str(path)]
         for path in sources:
             flags += ["--source", str(path)]
+        for path in messages:
+            flags += ["--user-message", str(path)]
         flags += ["--note", "keep the restart sentence", "--note", "second reason"]
         # when
         result = self.review("none", *flags)
         # then
         self.assertEqual(0, result.returncode)
         text = self.assignment()
-        for fragment in ["rules_a.md", "rules_b.md", "request.md", "diff.patch", "body-0", "body-1", "body-2", "body-3",
+        for fragment in ["rules_a.md", "rules_b.md", "agent-reply.md", "diff.patch", "body-0", "body-1", "body-2", "body-3",
                          "keep the restart sentence", "second reason", "The parser now rejects empty input."]:
             self.assertIn(fragment, text)
+        user_messages, evidence = text.split("## User messages\n", 1)[1].split("## Sources\n", 1)
+        self.assertIn("### request.md\n\n```\nbody-4", user_messages)
+        self.assertIn("### answer.md\n\n```\nbody-5", user_messages)
+        self.assertNotIn("agent-reply.md", user_messages)
+        self.assertIn("### agent-reply.md\n\n```\nbody-2", evidence)
+        self.assertIn("Only User messages supply requirements", text)
+        self.assertIn("Skip this check for English prose.", text)
 
     def test_길이_예산_줄은_예산을_줄_때만_초안_글자_수와_함께_들어간다(self):
         # given
@@ -770,7 +782,7 @@ class ToolMarkRulesTest(unittest.TestCase):
         text = self.read("instructions/shared-text.md")
 
         # when
-        retry = " ".join(text.split("Exit 0:")[1].split("- When a finding can")[0].split())
+        retry = " ".join(text.split("Exit 0:")[1].split("- Before posting, ask")[0].split())
 
         # then
         self.assertIn("each sentence you added or changed", retry)
@@ -784,12 +796,14 @@ class ToolMarkRulesTest(unittest.TestCase):
         text = self.read("instructions/shared-text.md")
 
         # when
-        exits = " ".join(text.split("Exit 0:")[1].split("- When a finding can")[0].split())
+        exits = " ".join(text.split("Exit 0:")[1].split("- Before posting, ask")[0].split())
 
         # then
         self.assertIn('Exit 1 with `"stage": "check"` means no reviewer ran: fix each finding and run `review` again', exits)
         self.assertLess(exits.index('"stage": "check"'), exits.index('"stage": "review"'))
         self.assertLess(exits.index('"stage": "review"'), exits.index("then run `text_review.py check"))
+        self.assertIn("Before posting, ask the user about every `open-question` finding", text)
+        self.assertIn("--user-message <file>", text)
 
     def test_공유_글은_절차의_단계와_구분을_제목으로_부른다(self):
         """단계 번호는 제목과 함께 쓰고 수량은 보존하며 구분과 항목에 같은 번호를 붙이지 않는다."""

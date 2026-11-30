@@ -33,7 +33,7 @@ FINAL_REPORT_KIND = "final-report"
 EXIT_OK, EXIT_FINDINGS, EXIT_USAGE, EXIT_REVIEW_FAILED, EXIT_USAGE_LIMIT = 0, 1, 2, 3, 4
 USAGE_LIMIT_REASON = "usage_limit"
 FAILURE_TAIL_LIMIT = 500
-FINDING_TYPES = ("removable", "missing", "ambiguous")
+FINDING_TYPES = ("removable", "missing", "ambiguous", "wording", "open-question")
 LINE_TEXT_LIMIT = 160
 IDENTIFIER_MAX_LENGTH = 80
 IDENTIFIER_LIST_MINIMUM = 3
@@ -66,11 +66,18 @@ done; a statement that something does not change, unless a reader would otherwis
 another listed link already covers; an offer to do more if the reader wants, or an invitation to object to a choice \
 the author made; and items of one kind that should be one line.
 
-Completeness pass: report each decision, condition, prerequisite, order, or completion criterion that the sources or \
-the request require and the draft lacks, and each sentence with two readings. Also report each stage, phase, or \
-division of a procedure or plan that the draft refers to by its number alone, such as "step 0", without its title \
-beside the number, and each number that names two things. A number that states a quantity or a value, such as a \
-depth limit, a count, or a version, is not one.
+Completeness pass: enumerate every requirement in User messages, including answers and corrections, and check each \
+against the full draft. Report each requirement the draft omits or changes as missing, quoting the user's exact \
+words for that requirement. Sources supply evidence for checking claims. Only User messages supply requirements \
+for this pass. Leave out requirements introduced only by an agent, a skill, or another source. Also report each \
+stage, phase, or division of a procedure or plan that the draft refers to by its number alone, such as "step 0", \
+without its title beside the number, and each number that names two things. A number that states a quantity or a \
+value, such as a depth limit, a count, or a version, is not one.
+
+Report each unclear point in a user message, source, or draft, each likely misreading in the draft, and each point \
+you disagree with on evidence as an open-question. Quote the point and explain why the author needs to ask the user, \
+naming the plausible readings when there is more than one and citing evidence for a disagreement. If a requirement \
+is unclear, raise the question before treating it as missing or changed.
 
 When a length budget is given and the draft exceeds it, also list each fact that cutting to the budget would lose. An \
 author's note gives the author's reason for keeping a sentence that an earlier run flagged; accept or reject each \
@@ -84,18 +91,27 @@ a fact that reader has not seen, such as a change made beyond the request, is no
 finding a careful editor would make on any reading, not a matter of taste; a careful draft should get an empty list.
 
 Answer with one JSON object in a ```json fence and nothing after it:
-{"findings": [{"type": "removable" | "missing" | "ambiguous", "quote": "...", "reason": "..."}], \
+{"findings": [{"type": "removable" | "missing" | "ambiguous" | "wording" | "open-question", "quote": "...", "reason": "..."}], \
 "over_budget_facts": ["..."]}
-An empty findings list means the draft passes.
+For a wording finding, add a nonempty "rewrite" string. An empty findings list means the draft passes.
+"""
+
+KOREAN_WORDING_REFERENCE = Path(__file__).resolve().parents[1] / "skills/docs-rewrite/references/translationese.md"
+KOREAN_WORDING = """\
+For Korean prose, read {reference} and use its signals to look for awkward, translated, or machine-written wording. \
+Report each phrase that reads awkwardly in context as wording, with a natural rewrite that preserves its meaning, \
+facts, numbers, identifiers, and code spans. Leave natural phrases alone even if they match a signal. Skip this check \
+for English prose.
 """
 
 PART_HEADING = "## Part of the draft to review\n"
 PART_TEXT = """\
-You review one part of this draft: lines {start} to {end}, counting its first line as line 1. Apply the two passes, \
-the sentence-by-sentence check, and the list of facts that cutting to the budget would lose, to these lines only, and \
-report no finding whose quote lies outside them. Another reviewer reads each other part. Content elsewhere in the \
+You review lines {start} to {end}, counting the first draft line as line 1. Report draft findings and facts that \
+cutting to the budget would lose only for these lines. Content elsewhere in the \
 draft counts as present. Never report it as missing, and never report a sentence in these lines as a restatement of \
-it. The whole draft, the destination's writing rules, and the sources are given as reference.
+it. The reviewer of the part starting at line 1 checks requirements against the whole draft and reports findings \
+anchored to user messages or sources. Use the whole draft, destination writing rules, user messages, and sources \
+as reference.
 """
 
 TOOL_MARK_HEADING = "## Cut item: tool marks\n"
@@ -107,7 +123,7 @@ heading, a commit subject, or an opening sentence, which the cut pass above othe
 the phrase there. These are not tool marks: a tool that is the subject of the work, such as a model setting that the \
 diff changes or the tool a ticket is about, and a last-line agent signature such as `by <agent host>` that the \
 destination's rules require on a review comment or reply. The destination's rules keep only the signature line: \
-report any other signature, credit, or provenance line even when they ask for it. When the request in the sources \
+report any other signature, credit, or provenance line even when they ask for it. When the user's request \
 asks the text to name a tool, a tool mark that the request names is not removable.
 """
 
@@ -356,8 +372,9 @@ def flagged_section(advisories: list[dict]) -> list[str]:
 
 
 def build_assignment(kind: str, draft: str, rules: list, sources: list, notes: list[str], budget: int | None,
-                     advisories: list[dict], section: tuple[int, int] | None = None) -> str:
-    parts = [REVIEWER_INSTRUCTIONS]
+                     advisories: list[dict], section: tuple[int, int] | None = None, *,
+                     user_messages: list[tuple[str, str]] | None = None) -> str:
+    parts = [REVIEWER_INSTRUCTIONS, KOREAN_WORDING.format(reference=f"`{KOREAN_WORDING_REFERENCE}`")]
     if section:
         parts += [PART_HEADING, PART_TEXT.format(start=section[0], end=section[1])]
         advisories = [item for item in advisories if section[0] <= item["line"] <= section[1]]
@@ -365,6 +382,8 @@ def build_assignment(kind: str, draft: str, rules: list, sources: list, notes: l
     parts += [f"Text kind: {kind}\n", f"Reader: {READERS[kind]}\n"]
     parts += flagged_section(advisories)
     parts += named_files("Destination writing rules", rules)
+    if user_messages:
+        parts += named_files("User messages", user_messages)
     parts += named_files("Sources", sources)
     if notes:
         parts += ["## Author's notes", *[f"{number}. {fenced(note)}\n" for number, note in enumerate(notes, start=1)]]
@@ -397,7 +416,9 @@ def parse_result(text: str) -> dict:
     valid = (
         isinstance(findings, list) and isinstance(facts, list) and all(isinstance(fact, str) for fact in facts)
         and all(isinstance(item, dict) and item.get("type") in FINDING_TYPES and isinstance(item.get("quote"), str)
-                and isinstance(item.get("reason"), str) for item in findings)
+                and isinstance(item.get("reason"), str)
+                and (item["type"] != "wording" or (isinstance(item.get("rewrite"), str) and item["rewrite"].strip()))
+                for item in findings)
     )
     if not valid:
         raise TextReviewError("the reviewer's JSON lacks the findings structure", EXIT_REVIEW_FAILED)
@@ -533,6 +554,8 @@ def build_parser() -> argparse.ArgumentParser:
     review.add_argument("--draft", required=True)
     review.add_argument("--rules", action="append", default=[])
     review.add_argument("--source", action="append", default=[])
+    review.add_argument("--user-message", action="append", default=[], metavar="FILE",
+                        help="file containing the user's own words for the completeness pass (repeatable)")
     review.add_argument("--note", action="append", default=[])
     review.add_argument("--budget", type=positive)
     review.add_argument("--no-ticket-keys", action="store_true")
@@ -571,6 +594,7 @@ def command_review(args: argparse.Namespace) -> int:
     draft = read_input(args.draft)
     rules = [(Path(path).name, read_input(path)) for path in args.rules]
     sources = [(Path(path).name, read_input(path)) for path in args.source]
+    user_messages = [(Path(path).name, read_input(path)) for path in args.user_message]
     found, advisories = check_text(draft, args.kind, args.no_ticket_keys)
     if found:
         emit({"stage": "check", "findings": found, "advisories": advisories})
@@ -580,11 +604,12 @@ def command_review(args: argparse.Namespace) -> int:
         return EXIT_OK
     model = args.model or REVIEW_MODELS[args.kind]
     base = {"stage": "review", "kind": args.kind, "model": model}
-    assignment = build_assignment(args.kind, draft, rules, sources, args.note, args.budget, advisories)
+    assignment = build_assignment(args.kind, draft, rules, sources, args.note, args.budget, advisories, user_messages=user_messages)
     spans = sections(prose_lines(draft), len(draft.splitlines()))
 
     def part_assignments() -> list[str]:
-        return [build_assignment(args.kind, draft, rules, sources, args.note, args.budget, advisories, span) for span in spans]
+        return [build_assignment(args.kind, draft, rules, sources, args.note, args.budget, advisories, span,
+                                 user_messages=user_messages) for span in spans]
 
     def attempt(assignments: list[str]) -> list[dict]:
         return run_attempt(args, assignments, model)
