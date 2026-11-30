@@ -216,15 +216,16 @@ On another tracker, create the issue with the path the declaration options choos
 
 ### 8. Verify
 
-Read the created issue back and confirm its title, every tag, and section order. On GitHub, run
-`gh issue view <number> --repo <location> --json number,title,labels,body,url`, and fetch the rendered body with
-`gh api repos/<location>/issues/<number> -H "Accept: application/vnd.github.html+json" --jq .body_html`. The
-rendered body must show no raw markup, such as a literal `##`, `**`, or `\n`. On another tracker, read it back with
-the same path, and for `html` also run the declaration options' rendered check. On a public tracker, search the
+Resolve `scripts/check_filed.py` as in "3. Find the tracker". On GitHub, run
+`python3 scripts/check_filed.py github --repo <location> --number <number> --title "<title>" --format <body_format>`
+with one `--label "<label>"` per expected tag. On another tracker, read the issue back using the declaration options,
+confirm its title and every tag, and pass its body on stdin to `python3 scripts/check_filed.py body --format <body_format>`.
+For an `html` body on that tracker, also run the declaration options' rendered check. On a public tracker, search the
 Proposal and Acceptance criteria for the case's identifiers again.
 
-When a check fails, fix what this skill wrote directly, following [update in place](references/update-in-place.md).
-When a check cannot run, report it as unverified.
+Use the checker's JSON results. It exits with 0 on pass, 1 on failure, 3 when checks are unverified and none fail,
+and 2 on a usage error. For failed checks, fix the filed issue following [update in place](references/update-in-place.md).
+Report each unverified check, including any checks left unverified by a failed tracker read-back.
 
 ### 9. Show the preview
 

@@ -52,9 +52,10 @@ A skill-assigned review role, such as a review persona, grader, comparator, or a
 returns findings only and bases every finding or grade on quoted evidence. It returns the JSON its agent file defines
 instead of writing a file, and the main session saves that JSON to the path the agent file names. Use the host's review
 route in the table below first, following the host's skill-worker instructions. If it is missing, unauthenticated,
-limited, fails to start the pinned model, times out, or lacks model evidence, use the `reviewer` fallback in the table
-below and report the substitution once. The main session reviews the same material once and makes the final decision. Do
-not run another review round.
+limited, fails to start the pinned model, times out, lacks model evidence, or returns unusable output, use the `reviewer`
+fallback in the table below and report the substitution once. If both routes fail or are unavailable, grade inline and
+report why each route could not be used. Report any comparison or analysis that neither route could complete as unavailable.
+The main session reviews the same material once and makes the final decision. Do not run another review round.
 
 | Executing host | Trial and other non-review participants | Effort | Review route |
 |---|---|---|---|

@@ -212,16 +212,16 @@ EOF
 
 ### 8. 검증
 
-만든 이슈를 다시 읽어 제목, 모든 태그, 절 순서를 확인한다.
-GitHub에서는 `gh issue view <number> --repo <location> --json number,title,labels,body,url`을 실행한다.
-렌더링된 본문은 다음 명령으로 가져온다.
-`gh api repos/<location>/issues/<number> -H "Accept: application/vnd.github.html+json" --jq .body_html`.
-렌더링된 본문에 `##`, `**`, `\n` 같은 마크업이 그대로 드러나면 안 된다.
-다른 트래커에서는 같은 경로로 다시 읽고, `html`이면 선언 옵션의 렌더링 검사도 실행한다.
+`scripts/check_filed.py`는 "3. 트래커 찾기"와 같은 방법으로 찾는다. GitHub에서는
+`python3 scripts/check_filed.py github --repo <location> --number <number> --title "<title>" --format <body_format>`를
+기대하는 태그마다 `--label "<label>"`을 하나씩 붙여 실행한다. 다른 트래커에서는 선언 옵션으로 이슈를 다시 읽어 제목과
+모든 태그를 확인하고, 본문을 표준 입력으로 `python3 scripts/check_filed.py body --format <body_format>`에 넘긴다.
+그 트래커의 `html` 본문이면 선언 옵션의 렌더링 검사도 실행한다.
 공개 트래커에서는 Proposal과 Acceptance criteria에서 사례의 식별자를 다시 검색한다.
 
-검사가 실패하면 [기존 이슈 갱신](references/update-in-place.ko.md)에 따라 이 스킬이 쓴 것을 직접 수정한다.
-검사를 실행할 수 없으면 검증하지 못했다고 보고한다.
+검사기의 JSON 결과를 쓴다. 통과면 0, 실패면 1, 실패 없이 검증하지 못한 검사가 있으면 3, 사용법 오류면 2로 끝난다.
+실패한 검사는 [기존 이슈 갱신](references/update-in-place.ko.md)에 따라 등록한 이슈를 고친다. 트래커에서 다시 읽기에
+실패해 검증하지 못한 검사를 포함해, 검증하지 못한 검사는 모두 보고한다.
 
 ### 9. 미리 보기 표시
 

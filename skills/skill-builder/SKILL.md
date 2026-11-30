@@ -315,8 +315,9 @@ Separate recurring execution from development and grading overhead as defined in
 
 ### Step 5: Grade and aggregate
 
-1. Read `agents/grader.md` and grade each run, using an independent worker when possible or grading inline otherwise. Save `grading.json`.
-   Its expectation objects must use `text`, `passed`, and `evidence`.
+1. Before grading, read "Evaluation model adapters" in `references/execution-methods.md`.
+   Use `agents/grader.md` through its review route and apply its inline-grading rule if both routes fail.
+   Save `grading.json` with `text`, `passed`, and `evidence` in each expectation object.
 2. Use a deterministic script only for assertions that satisfy "Automation boundary".
    Deterministic execution alone does not make a proxy or heuristic assertion valid.
 3. Aggregate the iteration:
@@ -330,7 +331,8 @@ Separate recurring execution from development and grading overhead as defined in
    from every average and delta. The delta covers only the eval IDs both configurations completed.
 
 4. Put each skill-enabled configuration before its baseline counterpart.
-5. Read the relevant section of `agents/analyzer.md` and inspect non-discriminating assertions, high variance, regressions hidden by averages, and time/token tradeoffs.
+5. Use the relevant section of `agents/analyzer.md` through the same review route to inspect non-discriminating
+   assertions, high variance, regressions hidden by averages, and time/token tradeoffs.
 
 ### Step 6: Generate the review surface
 
@@ -385,9 +387,10 @@ Repeat only for unresolved findings within the trial budget; report inconclusive
 
 ## Advanced: blind comparison
 
-For rigorous A/B comparison, read `agents/comparator.md` and `agents/analyzer.md`. Give outputs to an independent judge without revealing which configuration produced them.
+Before blind comparison, read "Evaluation model adapters" in `references/execution-methods.md`.
+Use `agents/comparator.md` and `agents/analyzer.md` through its review route. Give the comparator the outputs without
+revealing which configuration produced them.
 The comparator may return `TIE`; the analyzer accepts `A`, `B`, or `TIE` and, on a tie, analyzes both skills without inventing a winner.
-If no independent worker exists, skip blind comparison and disclose that limitation.
 
 ## Description optimization
 

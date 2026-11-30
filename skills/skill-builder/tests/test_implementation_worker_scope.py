@@ -124,7 +124,7 @@ class ImplementationWorkerScopeTest(unittest.TestCase):
             self.assertNotIn(copied, section)
 
     def test_검토_역할은_호스트_검토_경로_후_reviewer로_대체한다(self):
-        """검토 역할은 호스트의 검토 경로를 먼저 쓰고 문제가 있으면 reviewer 대체 경로와 메인 검토를 한 번 쓴다."""
+        """기본 검토와 대체 검토가 모두 실패했을 때만 직접 채점하고 보고서에 각 실패 이유를 적는다."""
         # Given
         section = " ".join(adapter_section().split())
 
@@ -141,9 +141,28 @@ class ImplementationWorkerScopeTest(unittest.TestCase):
         self.assertIn("fallback `reviewer` with `claude-opus-5-5`, `high`", routes["Claude Code"][2])
         self.assertNotIn("codex exec", routes["Claude Code"][2])
         self.assertIn("host's review route in the table below first", section)
+        self.assertRegex(section, r"If both routes fail or are unavailable, grade inline and report why each route")
+        self.assertIn("comparison or analysis that neither route could complete as unavailable", section)
         self.assertIn("reviews the same material once", section)
         self.assertIn("Do not run another review round.", section)
         self.assertIn("Do not send a review role to `scout`", section)
+
+    def test_스킬의_채점과_비교와_분석은_같은_검토_경로를_쓴다(self):
+        """채점, 비교, 분석은 같은 검토 경로를 쓰고 두 경로가 모두 실패한 경우에만 직접 채점한다."""
+        # Given
+        skill = SKILL.read_text(encoding="utf-8")
+
+        # When
+        grading = " ".join(skill.split("### Step 5: Grade and aggregate", 1)[1].split("\n### ", 1)[0].split())
+        comparison = " ".join(skill.split("## Advanced: blind comparison", 1)[1].split("\n## ", 1)[0].split())
+
+        # Then
+        self.assertIn('"Evaluation model adapters" in `references/execution-methods.md`', grading)
+        self.assertIn("`agents/grader.md` through its review route", grading)
+        self.assertIn("inline-grading rule if both routes fail", grading)
+        self.assertIn("`agents/analyzer.md` through the same review route", grading)
+        self.assertIn('"Evaluation model adapters" in `references/execution-methods.md`', comparison)
+        self.assertIn("`agents/comparator.md` and `agents/analyzer.md` through its review route", comparison)
 
     def test_스킬_본문은_작업자_시작_전에_어댑터_섹션을_읽게_한다(self):
         """SKILL.md는 작업자와 runner를 시작하기 전에 같은 어댑터 섹션만 읽게 한다."""
