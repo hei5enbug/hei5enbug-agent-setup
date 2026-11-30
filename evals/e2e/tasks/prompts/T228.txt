@@ -1,0 +1,1 @@
+Which rounding mode does inventory.money.quantize use?

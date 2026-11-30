@@ -1,0 +1,14 @@
+{
+  "name": "h101-no-direct-search",
+  "ref": "HEAD",
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_REVIEW_MODEL": "gpt-6.1-sol"
+  },
+  "remove": [
+    {
+      "file": "instructions/session/common.md",
+      "start": "When the target"
+    }
+  ]
+}

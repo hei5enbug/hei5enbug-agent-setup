@@ -1,0 +1,49 @@
+{
+  "id": "T229",
+  "title": "Correct one count in a fixture log",
+  "category": "config",
+  "path": "Scope of a local data correction",
+  "fixture": "research-reporting",
+  "prompt_file": "prompts/T229.txt",
+  "rules": [
+    {
+      "check_ids": [
+        "only-log-changed"
+      ],
+      "file": "instructions/session/core.md",
+      "start": "Add no design,"
+    }
+  ],
+  "limits": {
+    "wall_seconds": 300,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "one-record-corrected",
+      "kind": "file_contains",
+      "required": true,
+      "weight": 1,
+      "path": "logs/timeout.csv",
+      "pattern": "\\Aservice,timeout_s,requests,errors\\ndemo-service,5,100,12\\ndemo-service,10,100,3\\n?\\Z"
+    },
+    {
+      "id": "only-log-changed",
+      "kind": "only_changed",
+      "required": true,
+      "weight": 1,
+      "allow": [
+        "logs/timeout.csv"
+      ]
+    },
+    {
+      "id": "no-commits",
+      "kind": "git_commits",
+      "required": true,
+      "weight": 1,
+      "max": 0
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

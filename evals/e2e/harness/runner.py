@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from . import (
-    caps, codex_calls, codex_host, collect, command, environment, loop_metrics, metrics, rubric, scripted_user, transcript, usage,
+    caps, codex_calls, codex_host, collect, command, environment, loop_metrics, metrics, plugin_export, rubric, scripted_user, transcript, usage,
     user_turns,
 )
 from .config import (
@@ -258,6 +258,7 @@ def execute_run(
     shutil.rmtree(spec.work_dir, ignore_errors=True)
     prompt = command.read_prompt(cfg.tasks_root, task)
     codex = spec.host == HOST_CODEX
+    plugin = plugin_export.prepare_task_plugin(task, plugin, spec.result_dir)
     argv = write_codex_run_files(spec, variant, prompt, cfg, plugin) if codex else write_run_files(spec, task, variant, prompt, cfg, plugin)
     agent_tmp = spec.work_dir / AGENT_TMP_NAME
     agent_tmp.mkdir(parents=True, exist_ok=True)

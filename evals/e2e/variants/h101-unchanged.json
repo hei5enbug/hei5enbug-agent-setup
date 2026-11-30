@@ -1,0 +1,8 @@
+{
+  "name": "h101-unchanged",
+  "ref": "HEAD",
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_REVIEW_MODEL": "gpt-6.1-sol"
+  }
+}

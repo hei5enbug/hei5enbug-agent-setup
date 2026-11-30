@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import tarfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from . import markdown_parts
 from .config import MODEL_CAP, PLUGIN_NAME
@@ -232,6 +232,30 @@ def planned_path(repo_root: Path, run_root: Path, variant: dict[str, Any], revie
         return None
     sha = resolve_ref(repo_root, variant["ref"])
     return str(export_dir(run_root, sha, review_stand_in, variant.get("remove") or ()))
+
+
+def task_plugin_path(task: Mapping[str, Any], export_path: str | None, result_dir: Path) -> str | None:
+    entry = (task.get("seeded") or {}).get("development_glossary_entry")
+    if export_path is None or entry is None:
+        return export_path
+    return str(result_dir / "seeded-plugin" / Path(export_path).name)
+
+
+def prepare_task_plugin(task: Mapping[str, Any], plugin: dict[str, Any], result_dir: Path) -> dict[str, Any]:
+    export_path = plugin["path"]
+    path = task_plugin_path(task, export_path, result_dir)
+    if path == export_path:
+        return plugin
+    entry = task["seeded"]["development_glossary_entry"]
+    values = [entry["meaning"], entry.get("avoid", ""), entry["use"], entry["source"]]
+    if any(not isinstance(value, str) or re.search(r"[|\r\n]", value) for value in values):
+        raise ExportError("a seeded glossary entry needs four single-line table cells")
+    target = Path(path)
+    shutil.copytree(export_path, target, symlinks=True)
+    glossary = target / "instructions" / "development-glossary.md"
+    content = glossary.read_text(encoding="utf-8").rstrip()
+    glossary.write_text(f"{content}\n| {' | '.join(values)} |\n", encoding="utf-8")
+    return {**plugin, "path": path, "seeded_glossary_entry": entry}
 
 
 def export_plugin(repo_root: Path, run_root: Path, ref: str, review_stand_in: bool = False, removals: Any = ()) -> dict[str, Any]:

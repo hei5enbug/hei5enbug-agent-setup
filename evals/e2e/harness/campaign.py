@@ -15,8 +15,8 @@ from typing import Any, Callable, Iterator, TextIO
 
 from . import caps, codex_host, command, environment, inputs, plugin_export
 from .config import (
-    AGENT_EFFORT, CODEX_EFFORT, EXIT_INTERRUPTED, EXIT_USAGE_LIMIT, FINISHED_STATUSES, HOST_CLAUDE, HOST_CODEX, REPO_ROOT, STATUS_RUNNING,
-    STATUS_USAGE_LIMITED, HarnessConfig,
+    AGENT_EFFORT, CODEX_EFFORT, EXIT_INTERRUPTED, EXIT_USAGE_LIMIT, FINISHED_STATUSES, HOST_CLAUDE, HOST_CODEX, INLINE_PLUGIN_SOURCE,
+    PLUGIN_NAME, REPO_ROOT, STATUS_RUNNING, STATUS_USAGE_LIMITED, HarnessConfig,
 )
 from .matrix import (
     CampaignState, RunSpec, campaign_dir, make_spec, move_aside, parse_run_id, plan_runs, read_json, run_id_for, runs_to_start,
@@ -73,13 +73,19 @@ def print_plan(out: TextIO, cfg: HarnessConfig, specs: list[RunSpec], tasks: dic
         task, variant = tasks[spec.task], variants[spec.variant]
         prompt = command.read_prompt(cfg.tasks_root, task)
         header = f"\n[{index}] {spec.run_id} host={spec.host} wall={task['limits']['wall_seconds']}s cwd={spec.repo}\n"
+        plugin_path = plugin_export.task_plugin_path(task, plugin_paths[spec.variant], spec.result_dir)
         if spec.host == HOST_CLAUDE:
-            argv = command.build_command(cfg, task, variant, prompt, plugin_paths[spec.variant], spec.result_dir)
+            argv = command.build_command(cfg, task, variant, prompt, plugin_path, spec.result_dir)
+            options = command.plugin_option_values(variant["env"])
+            settings = command.with_plugin_options(variant["settings"], PLUGIN_NAME, options)
+            route = settings["pluginConfigs"][INLINE_PLUGIN_SOURCE]["options"].get("implementation_worker")
+            if plugin_path is not None and route in ("sonnet", "opus"):
+                header += f"implementation_worker={route}\n"
             out.write(f"{header}{shlex.join(argv)}\n")
             continue
         argv = codex_host.build_codex_command(cfg, variant, prompt, spec.repo)
         env = " ".join(f"{name}={shlex.quote(value)}" for name, value in codex_host.host_env(spec.result_dir).items())
-        setup = "".join(f"setup: {env} {shlex.join(step)}\n" for step in codex_host.setup_commands(cfg, plugin_paths[spec.variant]))
+        setup = "".join(f"setup: {env} {shlex.join(step)}\n" for step in codex_host.setup_commands(cfg, plugin_path))
         out.write(f"{header}{setup}{env} {shlex.join(argv)} < /dev/null\n")
 
 

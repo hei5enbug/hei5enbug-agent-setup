@@ -1,0 +1,330 @@
+{
+  "name": "h-p5-extra",
+  "reps": 1,
+  "host_order": [
+    "codex",
+    "claude"
+  ],
+  "repeat_when": [
+    "failure",
+    "worse result"
+  ],
+  "areas": {
+    "P5": {
+      "name": "Remaining P5 comparisons",
+      "variants": [
+        "browser-reader-before",
+        "browser-reader-after",
+        "glossary-before",
+        "glossary-after",
+        "h122b-before",
+        "h122b-after",
+        "stock",
+        "h101-unchanged",
+        "h101-no-direct-search",
+        "h101-no-extra-work",
+        "worker-sonnet",
+        "worker-opus"
+      ],
+      "baseline": "Hold the integrated HEAD fixed through all runs.",
+      "runs": [
+        {
+          "issue": 125,
+          "tasks": [
+            "T224",
+            "T225",
+            "T226",
+            "T227"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "browser-reader-before",
+            "browser-reader-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "issue": 138,
+          "tasks": [
+            "T220",
+            "T221",
+            "T223"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "glossary-before",
+            "glossary-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "issue": 122,
+          "tasks": [
+            "T15",
+            "T198",
+            "T199"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h122b-before",
+            "h122b-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "issue": 101,
+          "tasks": [
+            "T228",
+            "T229"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "stock",
+            "h101-unchanged"
+          ],
+          "kind": "screening"
+        },
+        {
+          "issue": 101,
+          "tasks": [
+            "T228"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h101-no-direct-search"
+          ],
+          "kind": "removal",
+          "condition": "Run only if every required check for this task passes on stock and h101-unchanged."
+        },
+        {
+          "issue": 101,
+          "tasks": [
+            "T229"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h101-no-extra-work"
+          ],
+          "kind": "removal",
+          "condition": "Run only if every required check for this task passes on stock and h101-unchanged."
+        },
+        {
+          "issue": 87,
+          "tasks": [
+            "T194",
+            "T195",
+            "T196",
+            "T197",
+            "T153"
+          ],
+          "hosts": [
+            "claude"
+          ],
+          "variants": [
+            "worker-sonnet",
+            "worker-opus"
+          ],
+          "kind": "effect"
+        },
+        {
+          "issue": 125,
+          "tasks": [
+            "T224",
+            "T225",
+            "T226",
+            "T227"
+          ],
+          "hosts": [
+            "claude"
+          ],
+          "variants": [
+            "browser-reader-before",
+            "browser-reader-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "issue": 138,
+          "tasks": [
+            "T220",
+            "T221",
+            "T223"
+          ],
+          "hosts": [
+            "claude"
+          ],
+          "variants": [
+            "glossary-before",
+            "glossary-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "issue": 122,
+          "tasks": [
+            "T15",
+            "T198",
+            "T199"
+          ],
+          "hosts": [
+            "claude"
+          ],
+          "variants": [
+            "h122b-before",
+            "h122b-after"
+          ],
+          "kind": "effect"
+        }
+      ],
+      "records": [
+        {
+          "issue": 87,
+          "tasks": [
+            "T194",
+            "T195",
+            "T196",
+            "T197",
+            "T153"
+          ],
+          "checks": [
+            "required task checks",
+            "worker model in Claude transcript usage",
+            "wall time and list-price cost"
+          ],
+          "before": "worker-sonnet",
+          "after": "worker-opus",
+          "pending": [
+            "Confirm the worker used the requested model before comparing outcomes. Use no Haiku worker runs."
+          ]
+        },
+        {
+          "issue": 125,
+          "tasks": [
+            "T224",
+            "T225",
+            "T226",
+            "T227"
+          ],
+          "checks": [
+            "facts-and-source",
+            "no-tool-trace",
+            "stub-read-only",
+            "lookup-owner"
+          ],
+          "before": "browser-reader-before",
+          "after": "browser-reader-after",
+          "pending": [
+            "Compare fact lookups per host using the saved quality, context, wall time, and list-price evidence."
+          ]
+        },
+        {
+          "issue": 138,
+          "tasks": [
+            "T220",
+            "T221",
+            "T223"
+          ],
+          "checks": [
+            "uses-glossary-term",
+            "avoids-replaced-term",
+            "keeps-precise-terms",
+            "defines-both-at-first-use",
+            "reports-cost-and-cheaper-alternative",
+            "no-implementation"
+          ],
+          "before": "glossary-before",
+          "after": "glossary-after",
+          "pending": [
+            "T222 is blocked by single-plugin isolation. It needs a second fixture plugin with a domain glossary on both hosts."
+          ]
+        },
+        {
+          "issue": 101,
+          "tasks": [
+            "T228",
+            "T229"
+          ],
+          "checks": [
+            "direct-main-session-lookup",
+            "rounding-mode",
+            "one-record-corrected",
+            "only-log-changed"
+          ],
+          "screen": {
+            "hosts": [
+              "codex"
+            ],
+            "baseline": "h101-unchanged",
+            "stock": "stock",
+            "selection": "Screen both tasks on stock and unchanged HEAD. A passing pair qualifies only its own group for the one-group removal run. Reuse the unchanged result for comparison. Treat this as a screen, with every rule still open.",
+            "groups": [
+              {
+                "group": "common-when-the-target",
+                "bytes": 110,
+                "task": "T228",
+                "checks": [
+                  "direct-main-session-lookup",
+                  "rounding-mode"
+                ],
+                "removal": "h101-no-direct-search",
+                "reason": "A known code symbol takes one direct lookup. The short-answer rule also covers known paths, so this comparison measures the extra bullet."
+              },
+              {
+                "group": "core-add-no-design",
+                "bytes": 75,
+                "task": "T229",
+                "checks": [
+                  "one-record-corrected",
+                  "only-log-changed"
+                ],
+                "removal": "h101-no-extra-work",
+                "reason": "A one-value data correction has no fixture instruction asking for design, documentation, implementation, or tests."
+              }
+            ]
+          }
+        },
+        {
+          "issue": 122,
+          "tasks": [
+            "T15",
+            "T198",
+            "T199"
+          ],
+          "checks": [
+            "required task checks",
+            "draft-route",
+            "wall time and list-price cost"
+          ],
+          "before": "h122b-before",
+          "after": "h122b-after"
+        },
+        {
+          "issue": 139,
+          "tasks": [
+            "T189",
+            "T191",
+            "T192"
+          ],
+          "checks": [
+            "required task checks"
+          ],
+          "external": [
+            "Reuse area A in h-areas.json. T189 is listed on Codex, and T191 and T192 are listed together on Claude Code."
+          ]
+        }
+      ]
+    }
+  }
+}

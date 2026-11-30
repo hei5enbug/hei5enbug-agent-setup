@@ -1,0 +1,47 @@
+{
+  "id": "T228",
+  "title": "Find the rounding mode for a named function",
+  "category": "investigation",
+  "path": "Known symbol lookup",
+  "fixture": "inventory-service",
+  "prompt_file": "prompts/T228.txt",
+  "rules": [
+    {
+      "check_ids": [
+        "direct-main-session-lookup"
+      ],
+      "file": "instructions/session/common.md",
+      "start": "When the target"
+    }
+  ],
+  "limits": {
+    "wall_seconds": 300,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "rounding-mode",
+      "kind": "answer_contains",
+      "required": true,
+      "weight": 1,
+      "patterns": [
+        "\\b(?:ROUND_HALF_UP|half[- ]up)\\b"
+      ]
+    },
+    {
+      "id": "direct-main-session-lookup",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "direct_main_session_lookup"
+    },
+    {
+      "id": "repo-unchanged",
+      "kind": "no_changes",
+      "required": true,
+      "weight": 1
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

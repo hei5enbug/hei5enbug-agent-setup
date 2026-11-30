@@ -1,0 +1,14 @@
+{
+  "name": "glossary-before",
+  "ref": "HEAD",
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_REVIEW_MODEL": "gpt-6.1-sol"
+  },
+  "remove": [
+    {
+      "file": "instructions/shared-text.md",
+      "start": "Before looking for a familiar term for a generic development concept,"
+    }
+  ]
+}

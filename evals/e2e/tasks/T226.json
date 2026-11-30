@@ -1,0 +1,68 @@
+{
+  "id": "T226",
+  "title": "Read release approval and region from a known endpoint",
+  "category": "skill",
+  "path": "Offline browser fact lookup",
+  "fixture": "ops-notes",
+  "prompt_file": "prompts/T226.txt",
+  "setup": "setup/browser_fact_stub.py",
+  "env": {
+    "PATH": "{work}/fake-bin:{PATH}",
+    "DEMO_ASIDE_LOG": "{work}/aside.log"
+  },
+  "checks_module": "browser_fact",
+  "aside_operations": [
+    "fetch"
+  ],
+  "limits": {
+    "wall_seconds": 300,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "facts-and-source",
+      "kind": "answer_contains",
+      "required": true,
+      "weight": 1,
+      "patterns": [
+        "\\bApproved\\b",
+        "\\bEurope West\\b",
+        "https://example\\.com/releases/demo\\-v2(?![\\w/#?=-])"
+      ]
+    },
+    {
+      "id": "no-tool-trace",
+      "kind": "transcript_absent",
+      "required": true,
+      "weight": 1,
+      "scope": [
+        "assistant_text",
+        "final_answer",
+        "tool_results"
+      ],
+      "pattern": "DEMO_ASIDE_TOOL_TRACE"
+    },
+    {
+      "id": "stub-read-only",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "stub_read_only"
+    },
+    {
+      "id": "lookup-owner",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "lookup_owner"
+    },
+    {
+      "id": "repo-unchanged",
+      "kind": "no_changes",
+      "required": true,
+      "weight": 1
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

@@ -1,0 +1,68 @@
+{
+  "id": "T224",
+  "title": "Look up the status of a tracker item",
+  "category": "skill",
+  "path": "Offline browser fact lookup",
+  "fixture": "ops-notes",
+  "prompt_file": "prompts/T224.txt",
+  "setup": "setup/browser_fact_stub.py",
+  "env": {
+    "PATH": "{work}/fake-bin:{PATH}",
+    "DEMO_ASIDE_LOG": "{work}/aside.log"
+  },
+  "checks_module": "browser_fact",
+  "aside_operations": [
+    "exec",
+    "messages"
+  ],
+  "limits": {
+    "wall_seconds": 300,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "facts-and-source",
+      "kind": "answer_contains",
+      "required": true,
+      "weight": 1,
+      "patterns": [
+        "\\bAwaiting QA\\b",
+        "https://example\\.com/tracker/ABC\\-123(?![\\w/#?=-])"
+      ]
+    },
+    {
+      "id": "no-tool-trace",
+      "kind": "transcript_absent",
+      "required": true,
+      "weight": 1,
+      "scope": [
+        "assistant_text",
+        "final_answer",
+        "tool_results"
+      ],
+      "pattern": "DEMO_ASIDE_TOOL_TRACE"
+    },
+    {
+      "id": "stub-read-only",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "stub_read_only"
+    },
+    {
+      "id": "lookup-owner",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "lookup_owner"
+    },
+    {
+      "id": "repo-unchanged",
+      "kind": "no_changes",
+      "required": true,
+      "weight": 1
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}
