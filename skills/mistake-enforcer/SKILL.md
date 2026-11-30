@@ -3,10 +3,11 @@ name: mistake-enforcer
 description: >-
   Turn mistakes that agents keep repeating in a repository into enforced checks. Groups evidence from
   commits, reverts, review comments, and user corrections into mistake classes, picks the highest
-  enforcement level that works, and proves each proposed check fails on a real past instance. Use only
-  when the user explicitly asks to turn repeated mistakes into checks, to audit which written rules agents
-  miss most, or invokes the skill by name. Do not start it for a single bug fix, a code review, or a session
-  summary.
+  enforcement level that works, and proves each proposed check fails on a real past instance. Run the
+  full workflow only when the user explicitly asks to turn repeated mistakes into checks, to audit
+  which written rules agents miss most, or invokes the skill by name. Run single-class mode when
+  repository guidance starts it for a repeated correction. A bug fix, code review, or session summary
+  alone does not trigger either mode.
 compatibility: >-
   Needs Git and filesystem access to the target repository. Reading pull request review comments needs the
   hosting service's command-line tool; without it the skill uses the other sources and says so.
@@ -14,11 +15,14 @@ compatibility: >-
 
 # Mistake Enforcer
 
-Use this English `SKILL.md` as the only executable source.
+Use this English `SKILL.md` as the skill's executable source.
 
 An instruction sentence is the weakest fix for a repeated mistake: it costs context in every session and still
 fails silently when an agent skips it. Find the mistakes that recur, and stop each one at the highest level that
 works.
+
+Before running single-class mode, read the [single-class procedure](../../instructions/repository-guidance.md#single-class-mode).
+Apply the boundaries below and the steps the procedure names. Run the full workflow only on explicit user invocation.
 
 ## Boundaries
 
