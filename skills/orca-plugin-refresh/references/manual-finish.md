@@ -4,6 +4,9 @@ Use this only for a session whose result is `skipped` or `failed` because the sc
 `not_a_claude_session` on a terminal that plainly runs Claude Code. Do it only with the user's approval for that
 session in the current request, and never for a `blocked`, `deferred`, or `awaiting_answer` session; the user's answer to
 an `awaiting_answer` session's question goes through `decide`.
+For `probe_character_left`, `probe_interrupted_check_input`, or `input_line_unreadable`, report the unfinished
+script work. A later `apply` uses the same screen read and handles pending probe cleanup under the six-hour limit
+described in [Safety and limits](safety-and-limits.md).
 
 ## Checks before any command
 
@@ -14,9 +17,8 @@ Run every check that the script runs. If one fails, send nothing and tell the us
    sent, because the reload keeps the process and its tasks; this check fails for `/compact`, `/clear`, or a resume
    until a turn ends with nothing owed.
 2. The screen shows no open question or approval prompt.
-3. The input line holds nothing typed. A grey suggestion counts as empty: type `x` once and delete it with one
-   backspace only when the draft shows exactly that `x`; typed text extends instead of being replaced. Never delete
-   input you did not type. If an `x` stays on the line, report its position.
+3. Confirm that the input line holds nothing typed using the [draft checks](safety-and-limits.md).
+   Use the same screen read for each check. Leave probe cleanup to `apply`.
 
 ## Send and confirm
 

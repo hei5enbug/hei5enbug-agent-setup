@@ -11,6 +11,7 @@ from refresh_codex_session import refreshable_now
 from refresh_core import RefreshError, load_run, update_run
 from refresh_handoff import public
 from refresh_host_record import background_pending, record_state
+from refresh_probe import DRAFT_UNJUDGED, has_pending_probe
 from refresh_questions import STALE_REASON, question_record, side_question_record
 
 
@@ -87,7 +88,8 @@ def settle(entries: Sequence[dict]) -> None:
     them, or asked for one of the five reasons, is left to its own question."""
     for entry in entries:
         if (entry.get("stale") and entry["host"] == "claude" and not entry.get("queued") and not entry.get("handled")
-                and entry["status"] in ("pending", "deferred")):
+                and entry["status"] in ("pending", "deferred")
+                and entry.get("detail") != DRAFT_UNJUDGED and not has_pending_probe(entry)):
             driver.ask(entry, STALE_REASON)
 
 

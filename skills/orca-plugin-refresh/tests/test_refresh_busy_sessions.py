@@ -219,8 +219,8 @@ class QueueBusySessionTest(BusyCase):
         self.assertEqual([(HANDLE, "/reload-plugins"), (HANDLE, "/compact")], fake.sent)
         self.assertEqual(("done", ["reload", "compact"]), (status["sessions"][0]["status"], status["sessions"][0]["completed"]))
 
-    def test_입력줄을_못_읽는_바쁜_세션은_예외_대신_state_unreadable로_묻는다(self):
-        """term_demo-a: 차례가 진행 중인 것을 아는 세션의 화면을 읽다 예외가 나면 실패가 아니라 아무것도 보내지 않고 state_unreadable 질문을 돌려준다."""
+    def test_입력줄을_못_읽는_바쁜_세션은_아무것도_입력하지_않고_도우미에게_넘긴다(self):
+        """차례가 진행 중인 세션의 화면을 읽지 못하면 아무것도 쓰지 않고 도우미가 다시 확인한다."""
         # Given
         self.running()
         fake = self.orca([terminal(HANDLE, "claude")])
@@ -234,8 +234,10 @@ class QueueBusySessionTest(BusyCase):
         result = self.apply(fake)
 
         # Then
-        question = self.assert_asked(result, fake, "state_unreadable")
-        self.assertIs(False, question["background"])
+        self.assertEqual([], result["questions"])
+        self.assertEqual(("deferred", "input_line_unreadable"), (result["sessions"][0]["status"], result["sessions"][0]["detail"]))
+        self.assertEqual([], fake.keystrokes)
+        self.assertEqual([], fake.sent)
 
 
 class AskBusySessionTest(BusyCase):

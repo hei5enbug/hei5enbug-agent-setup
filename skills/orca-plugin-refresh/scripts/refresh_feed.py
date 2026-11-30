@@ -32,7 +32,7 @@ class RunFeed:
             if key not in self.seen:
                 self.seen.add(key)
                 found.append({**own, "actions": list(own["actions"]), "status": "pending", "initiator": True, "detail": None,
-                              "deadline": start + self.self_seconds})
+                              "deadline": own.get("deferred_at", start) + self.self_seconds})
         return found
 
     def poll(self) -> list[dict]:

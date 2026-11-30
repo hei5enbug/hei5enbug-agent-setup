@@ -121,7 +121,9 @@ Before asking a question the script returns in `questions`, or running `decide`,
      reached the deadline, or closed. `terminal_orphaned` means an orphaned terminal (its Orca tab was closed) is not
      connected or not writable; a refreshed orphaned session reports `orphaned`. `input_clear_failed` means the line could not be cleared, so nothing was sent
      (`input` is `clear_failed`), or that the script typed the text back. `orchestration_mail_pending` means Orca
-     still held unread orchestration mail for the session, or could not say, so nothing was typed or sent. `queued_unconfirmed` means queued commands were not confirmed within an hour and may still run. The other skipped details are `probe_kept_interrupted` and `ended_by_user`.
+     still held unread orchestration mail for the session, or could not say, so nothing was typed or sent.
+     `queued_unconfirmed` means queued commands may still run after the six-hour limit.
+     Other skipped details include `probe_kept_interrupted` and `ended_by_user`.
    - Every session also reports `ready_signal` (`host_record` or `tui_idle`, the signal that allowed the send) and,
      when it held input, `input` (`restored`, or `cleared` for input that could not be restored exactly).
      A Claude Code session also reports its `release`, and `host_release_outdated` with both versions when it runs
@@ -133,10 +135,9 @@ Before asking a question the script returns in `questions`, or running `decide`,
      `compact_dialog_open` means `/compact` opened a dialog other than the
      "acts on the main conversation, not this agent" one, which the script leaves open without sending a key; that
      one it answers by moving the selection to `Run /compact on the main conversation` and never confirming
-     `Cancel`. `probe_interrupted_check_input` means a check of the input line was interrupted
-     and, until the helper's limit, the script could not tell whether its `x` stayed on the line; tell the user to
-     check that session's input line for a stray `x`, because the script never deletes input it did not type.
-     `probe_character_left` means the stray `x` is at `probe_position` (1-based) in the line.
+     `Cancel`. Report `probe_character_left`, `probe_interrupted_check_input`, and `input_line_unreadable`
+     as unfinished script work. Include `terminal_handle` and the 1-based `probe_position` when known.
+     A later `apply` reads the same screen draft and removes its pending probe as soon as the line allows.
      `input_restore_unconfirmed` means the saved text was not confirmed back on the input line, and
      `input_not_restored_line_in_use` means the user typed new text, so the saved text was not typed back and is
      gone; tell the user to check that session's input line. `helper_start_failed` means this session's follow-up
@@ -156,7 +157,7 @@ Before asking a question the script returns in `questions`, or running `decide`,
    is checked again on every poll. A Claude Code session's reload stays owed until its transcript after the handoff
    holds a successful reload or its marker was rewritten after the handoff with source `startup` or `resume`; a marker
    rewritten by a compaction or a clear never settles it, whatever root it names, because only a new process loads
-   every installed plugin. A deferred session that is not ready within one hour of the handoff stays
+   every installed plugin. A deferred session that is not ready within six hours of the handoff stays
    unsent, as `not_idle_before_deadline` or with its last reason.
    A session whose terminal closes is skipped at once as `terminal_gone`, and its wait ends. The status shows each
    session's final result as soon as it is reached, so `status` reports progress while the helper runs.

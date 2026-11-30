@@ -33,7 +33,7 @@ def options_for(entry: dict) -> list[dict]:
     reason, background = entry["ask"], entry.get("background")
     if reason == "input_not_restorable" or entry.get("input_unrestorable"):
         wait = (f"Nothing is typed now. The helper sends {commands} once the input line is empty or holds text it can restore "
-                "exactly, and skips the session when the line does not change within one hour.")
+                "exactly, and skips the session when the line does not change within six hours.")
     else:
         wait = f"Nothing is typed now. The helper sends {commands} once the session is idle, after the usual checks."
     stop = "Press Esc once to stop the current turn"
@@ -84,7 +84,7 @@ def codex_options(session: dict) -> list[dict]:
     subject = "this session" if session["own"] else "the session"
     options = [{"choice": "wait", "effect": (
         f"Nothing is sent now. The helper installs the Codex update once {subject} and every other session answered wait has "
-        "ended its turn, then resumes the Codex sessions on replaced plugin folders, within one hour.")}]
+        "ended its turn, then resumes the Codex sessions on replaced plugin folders, within six hours.")}]
     if not (session["own"] or session["outside_orca"]):
         options.append({"choice": "interrupt", "effect": (
             "Once every session answered wait has ended its turn, press Esc once in the session and confirm its turn aborted, install the "

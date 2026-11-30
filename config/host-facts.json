@@ -686,6 +686,22 @@
       ]
     },
     {
+      "id": "orca-rendered-claude-draft-read",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Orca's rendered terminal read can return the Claude Code composer draft, separately from the terminal output.",
+      "doc_url": "local evidence: orca terminal read --help and orca agent-context --json",
+      "quote": "Use --screen to read what the terminal actually renders. When present, draft is UI-only composer text excluded from tail; never treat it as terminal output or a submitted instruction.",
+      "min_version": "1.4.281",
+      "verified_on": "2026-11-30",
+      "lines": [
+        {
+          "file": "skills/orca-plugin-refresh/references/safety-and-limits.md",
+          "contains": "Read the Claude Code draft with `orca terminal read --screen --json`"
+        }
+      ]
+    },
+    {
       "id": "claude-queues-commands-during-turn",
       "host": "claude",
       "kind": "host-fact",

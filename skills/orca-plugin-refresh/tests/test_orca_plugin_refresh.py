@@ -91,7 +91,7 @@ class FakeOrca:
         return list(self.screens.get(handle, CLAUDE_EMPTY)), self.draft(handle)
 
     def draft(self, handle):
-        return self.typed.get(handle) or self.ghosts.get(handle)
+        return self.typed.get(handle) or self.ghosts.get(handle, "")
 
     def keys(self, handle, text):
         self.keystrokes.append((handle, text))
@@ -127,6 +127,21 @@ def isolate_state(case):
     patcher = patch.dict(os.environ, {"XDG_STATE_HOME": temp.name})
     patcher.start()
     case.addCleanup(patcher.stop)
+
+
+class SimulatedClock:
+    def __init__(self, case, *modules):
+        self.now = time.time()
+        for module in modules:
+            patcher = patch.object(module, "time", self)
+            patcher.start()
+            case.addCleanup(patcher.stop)
+
+    def time(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
 
 
 def terminal(handle, host):
@@ -2098,7 +2113,7 @@ class HostRecordFlowTest(unittest.TestCase):
         sessions = self.entries(fake)
 
         def host_record(entry):
-            return "busy" if fake.draft("demo-c") is None else "idle"
+            return "busy" if fake.draft("demo-c") == "" else "idle"
 
         # When
         with patch.object(refresh_sessions, "host_record", side_effect=host_record):
@@ -2270,7 +2285,7 @@ class HostRecordFlowTest(unittest.TestCase):
         typed = [text for _, text in fake.keystrokes]
         self.assertEqual([refresh.PROBE_KEY, refresh.BACKSPACE], typed[:2])
         self.assertEqual([refresh.BACKSPACE] * (len(draft) + refresh_sessions.CLEAR_MARGIN), typed[2:])
-        self.assertIsNone(fake.draft("demo-d"))
+        self.assertEqual("", fake.draft("demo-d"))
         view = result["sessions"][0]
         self.assertEqual(("done", "applied", "cleared"), (view["status"], view["detail"], view["input"]))
         stored = [path for path in Path(self.temp.name).rglob("*") if path.is_file() and draft in path.read_text(errors="replace")]
@@ -2290,7 +2305,7 @@ class HostRecordFlowTest(unittest.TestCase):
 
                 # Then
                 self.assertEqual([("demo-d", "/reload-plugins")], fake.sent)
-                self.assertIsNone(fake.draft("demo-d"))
+                self.assertEqual("", fake.draft("demo-d"))
                 self.assertNotIn(draft, [text for _, text in fake.keystrokes])
                 self.assertEqual(("done", "cleared"), (sessions[0]["status"], sessions[0]["input"]))
 
@@ -4231,13 +4246,6 @@ class CodexGateTest(unittest.TestCase):
         self.assertGreater(size, refresh.ROLLOUT_TAIL_BYTES)
         self.assertIsNone(idle)
         self.assertEqual("codex_turn_in_progress", deferred)
-
-
-class WaitLimitTest(unittest.TestCase):
-    def test_바쁜_세션과_이_세션은_한_시간까지_기다린다(self):
-        """넘겨받은 세션과 이 세션의 대기 한도는 모두 한 시간이다."""
-        # Then
-        self.assertEqual((3600, 3600), (refresh.FOLLOW_UP_SECONDS, refresh.SELF_WAIT_SECONDS))
 
 
 @unittest.skipUnless(shutil.which("orca") and os.environ.get("ORCA_TERMINAL_HANDLE"), "Run inside an Orca terminal with the Orca CLI to check the live response shapes.")

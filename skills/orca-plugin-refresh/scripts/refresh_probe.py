@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import time
 from typing import Callable
 
-from refresh_core import RefreshError
+import refresh_claims as claims
+from refresh_core import RefreshError, save_json, state_root
 from refresh_orca import Orca
 
 
@@ -12,6 +14,8 @@ PROBE_KEY = "x"
 BACKSPACE = "\x7f"
 PROBE_KEPT = "probe_kept_interrupted"
 PROBE_UNJUDGED = "probe_interrupted_check_input"
+PROBE_LEFT = "probe_character_left"
+DRAFT_UNJUDGED = "input_line_unreadable"
 
 
 def settle(read: Callable[[], object], until: Callable[[object], bool], sleep: Callable[[float], None], seconds: float = 3.0) -> object:
@@ -57,19 +61,34 @@ def claude_draft_state(orca: Orca, handle: str, draft: str, sleep: Callable[[flo
     character and nothing else changed, so input that arrives during the probe is never deleted. When the character
     stays on the line, `trace["probe_position"]` holds its 1-based position.
     """
-    def left(shown: object) -> str:
+    def interrupted(shown: object) -> str:
         position = probe_location(draft, shown)
-        if trace is not None and position is not None and shown != draft:
-            trace["probe_position"] = position + 1
+        if clean_line(shown, before):
+            clear_probe(handle)
+            if trace is not None:
+                trace["detail"] = PROBE_KEPT
+        elif position is not None:
+            record.update(position=position + 1, shown=digest(shown))
+            save_json(probe_path(handle), record)
+            if trace is not None:
+                trace["probe_position"] = position + 1
         return "interrupted"
 
-    orca.keys(handle, PROBE_KEY)
+    if not claims.take(handle) or probe_record(handle):
+        return "interrupted"
+    before = digest(draft)
+    record = {"before": before, "length": len(draft)}
+    save_json(probe_path(handle), record)
     try:
+        orca.keys(handle, PROBE_KEY)
         probed = settle(lambda: orca.draft(handle), lambda value: value != draft, sleep)
     except RefreshError:
         return "interrupted"
-    if probe_position(draft, probed) is None:
-        return left(probed)
+    position = probe_position(draft, probed)
+    if probed == draft or position is None:
+        return interrupted(probed)
+    record.update(position=position + 1, shown=digest(probed))
+    save_json(probe_path(handle), record)
     try:
         orca.keys(handle, BACKSPACE)
         wait = 3.0
@@ -78,9 +97,10 @@ def claude_draft_state(orca: Orca, handle: str, draft: str, sleep: Callable[[flo
     try:
         restored = settle(lambda: orca.draft(handle), lambda value: value == draft, sleep, wait)
     except RefreshError:
-        return left(probed)
+        return "interrupted"
     if restored != draft:
-        return left(restored)
+        return interrupted(restored)
+    clear_probe(handle)
     return "empty" if probed == PROBE_KEY else "text"
 
 
@@ -92,35 +112,87 @@ def digest(draft: str) -> str:
 def clean_line(shown: object, before: str) -> bool:
     """True when the line holds no probe character of the script's: it is empty, is the draft the probe started from,
     or contains no probe character at all."""
-    if not (isinstance(shown, str) and shown.strip()):
-        return True
-    return digest(shown) == before or PROBE_KEY not in shown
+    return isinstance(shown, str) and (PROBE_KEY not in shown or digest(shown) == before)
 
 
-def pending_reason(entry: dict, before: str | None, shown: object) -> str | None:
-    """The reason to keep waiting while an interrupted probe is pending, else None. The line is read again at every
-    check: `probe_kept_interrupted` while it is clean, `probe_interrupted_check_input` while it is not."""
-    if before is None:
-        return None
-    entry["probe_before"] = before
-    return PROBE_KEPT if clean_line(shown, before) else PROBE_UNJUDGED
+def probe_path(handle: str):
+    return state_root() / "probes" / (digest(handle) + ".json")
 
 
-def after_interrupt(orca: Orca, entry: dict, draft: str, trace: dict) -> str:
-    """The reason after a probe was interrupted. A probe character found on the line ends the session; otherwise the line
-    is read at once and nothing more is typed until it is clean."""
-    if "probe_position" in trace:
-        entry["probe_position"] = trace["probe_position"]
-        return "probe_interrupted"
-    entry.pop("draft_seen", None)
+def probe_record(handle: str) -> dict:
+    """Read the pending probe across helper handoffs and later applies."""
     try:
-        shown = orca.draft(entry["handle"])
-    except RefreshError:
-        entry["probe_before"] = digest(draft)
-        return PROBE_UNJUDGED
-    return pending_reason(entry, digest(draft), shown) or PROBE_UNJUDGED
+        record = json.loads(probe_path(handle).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    return record
+
+
+def clear_probe(handle: str) -> None:
+    probe_path(handle).unlink(missing_ok=True)
+
+
+def has_pending_probe(entry: dict) -> bool:
+    return entry.get("host") == "claude" and bool(entry.get("probe_before") or probe_record(entry["handle"]))
+
+
+def recover_probe(orca: Orca, entry: dict, shown: object, sleep: Callable[[float], None] = time.sleep) -> tuple[str | None, object, bool]:
+    """Return the wait reason, current draft, and whether cleanup confirmed an empty input line."""
+    handle = entry["handle"]
+    record = probe_record(handle)
+    before = record.get("before") or entry.get("probe_before")
+    if before is None:
+        return None, shown, False
+    entry.pop("probe_position", None)
+    if not isinstance(shown, str):
+        return PROBE_UNJUDGED, shown, False
+    if not claims.take(handle):
+        return "session_claimed", shown, False
+    record = probe_record(handle)
+    before = record.get("before") or entry.get("probe_before")
+    if before is None:
+        return PROBE_KEPT, shown, False
+    cleaned = False
+    if not clean_line(shown, before):
+        if shown != PROBE_KEY:
+            if digest(shown) == record.get("shown"):
+                entry["probe_position"] = record["position"]
+            elif len(shown) == record.get("length", len(shown) - 1) + 1:
+                for offset, character in enumerate(shown):
+                    if character == PROBE_KEY and digest(shown[:offset] + shown[offset + 1:]) == before:
+                        entry["probe_position"] = offset + 1
+                        break
+            return PROBE_UNJUDGED, shown, False
+        try:
+            if orca.draft(handle) != PROBE_KEY:
+                return PROBE_UNJUDGED, shown, False
+        except RefreshError:
+            return PROBE_UNJUDGED, None, False
+        try:
+            orca.keys(handle, BACKSPACE)
+            wait = 3.0
+        except RefreshError:
+            wait = 0.0
+        try:
+            shown = settle(lambda: orca.draft(handle), lambda value: clean_line(value, before), sleep, wait)
+        except RefreshError:
+            return PROBE_UNJUDGED, None, False
+        if not clean_line(shown, before):
+            if shown == PROBE_KEY:
+                entry["probe_position"] = 1
+            return PROBE_UNJUDGED, shown, False
+        cleaned = not shown or digest(shown) == before
+    clear_probe(handle)
+    for key in ("probe_before", "probe_position", "draft_seen"):
+        entry.pop(key, None)
+    return PROBE_KEPT, shown, cleaned
 
 
 def expiry_status(entry: dict, status: str) -> str:
-    """The status a pending entry takes at a deadline: a line that could not be judged ends `failed`."""
-    return "failed" if entry.get("detail") == PROBE_UNJUDGED and status != "deferred" else status
+    if status == "deferred":
+        return status
+    if entry.get("detail") == PROBE_UNJUDGED and entry.get("probe_position"):
+        entry["detail"] = PROBE_LEFT
+    elif has_pending_probe(entry):
+        entry["detail"] = PROBE_UNJUDGED
+    return "failed" if entry.get("detail") in {PROBE_LEFT, PROBE_UNJUDGED, DRAFT_UNJUDGED} else status

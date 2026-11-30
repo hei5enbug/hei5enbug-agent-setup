@@ -13,7 +13,10 @@ from refresh_codex_session import replaced_before_start
 from refresh_dialog import answer_compact_dialog, dialog_open
 from refresh_host_record import COMMAND_RECORD_PREFIXES, TRANSCRIPT_TAIL_BYTES, background_pending, record_state
 from refresh_orca import Orca
-from refresh_probe import BACKSPACE, PROBE_UNJUDGED, after_interrupt, claude_draft_state, expiry_status, pending_reason, settle
+from refresh_probe import (
+    BACKSPACE, DRAFT_UNJUDGED, PROBE_KEPT, PROBE_UNJUDGED, claude_draft_state, expiry_status, has_pending_probe,
+    probe_record, recover_probe, settle,
+)
 from refresh_outcome import (
     CLAUDE_COMPACT_ERROR, CLAUDE_COMPACTED, CLAUDE_NOTHING_TO_COMPACT, CODEX_COMPACTED, COMMANDS, RELOAD_DONE, RELOAD_REFUSED, claude_has_prompts,
     last_item_is,
@@ -189,18 +192,42 @@ def unsent_input(entry: dict, draft: object, lines: list[str]) -> tuple[str, lis
     return "unsent_input", lines
 
 
-def input_ready(orca: Orca, entry: dict, known_text: bool = False) -> tuple[str | None, list[str]]:
+def input_ready(orca: Orca, entry: dict, known_text: bool = False, recovery_only: bool = False) -> tuple[str | None, list[str]]:
     """`known_text` lets a paste or image placeholder on the line count as typed text without the probe character, which a
     session that is about to be asked about its input must not receive."""
     if orca.mail_pending(entry["handle"]):
         return "orchestration_mail_pending", []
-    lines, draft = orca.screen(entry["handle"])
+    try:
+        lines, draft = orca.screen(entry["handle"])
+    except RefreshError:
+        if entry["host"] != "claude":
+            raise
+        lines, draft = [], None
+    entry.pop("probe_position", None)
     if entry["host"] == "claude" and dialog_open(lines):
         return "input_unknown", lines
     if entry.get("screen_identified") and screen_host(lines) != entry["host"]:
+        if entry["host"] == "claude" and not isinstance(draft, str):
+            return DRAFT_UNJUDGED, lines
         return "input_unknown", lines
+    wait, cleaned = None, False
+    if entry["host"] == "claude":
+        wait, draft, cleaned = recover_probe(orca, entry, draft)
+        if wait not in (None, PROBE_KEPT):
+            return wait, lines
+        if not isinstance(draft, str):
+            entry.pop("draft_seen", None)
+            entry.pop("recovered_draft", None)
+            return DRAFT_UNJUDGED, lines
+        if recovery_only:
+            if cleaned:
+                entry["recovered_draft"] = draft
+            return None, lines
+        recovered = entry.pop("recovered_draft", None)
+        cleaned = cleaned or recovered == draft
     entry["observed_draft"] = draft if isinstance(draft, str) else None
-    before = entry.pop("probe_before", None)
+    if cleaned:
+        return None, lines
     if not (isinstance(draft, str) and draft.strip()):
         state = input_state(entry["host"], lines)
         return (None if state == "empty" else (unsent_input(entry, None, lines)[0] if state == "text" else "input_unknown")), lines
@@ -209,9 +236,8 @@ def input_ready(orca: Orca, entry: dict, known_text: bool = False) -> tuple[str 
     if (known_text or entry.get("keep_unrestorable_input")) and UNRESTORABLE_INPUT.search(draft):
         entry["typed_draft"] = draft
         return unsent_input(entry, draft, lines)
-    wait = pending_reason(entry, before, draft)
-    if wait == PROBE_UNJUDGED:
-        return wait, lines
+    if entry.get("detail") == PROBE_KEPT:
+        wait = PROBE_KEPT
     seen = entry.get("draft_seen")
     if not seen or seen[0] != draft:
         entry["draft_seen"] = (draft, time.time())
@@ -223,12 +249,25 @@ def input_ready(orca: Orca, entry: dict, known_text: bool = False) -> tuple[str 
     trace: dict = {}
     verdict = claude_draft_state(orca, entry["handle"], draft, trace=trace)
     if verdict == "interrupted":
-        return after_interrupt(orca, entry, draft, trace), lines
-    entry.pop("probe_before", None)
+        entry.pop("draft_seen", None)
+        if "probe_position" in trace:
+            entry["probe_position"] = trace["probe_position"]
+        return trace.get("detail", PROBE_UNJUDGED), lines
     if verdict == "text":
         entry["typed_draft"] = draft
         return unsent_input(entry, draft, lines)
     return None, lines
+
+
+def terminal_block(entry: dict, live: dict[str, dict]) -> str | None:
+    if terminal_gone(entry, live):
+        return "terminal_gone"
+    terminal = live[entry["handle"]]
+    if terminal.get("connected") is not True or terminal.get("writable") is not True:
+        return "terminal_orphaned" if terminal.get("orphaned") is True else "terminal_unavailable"
+    if claims.holder(entry["handle"]):
+        return "session_claimed"
+    return None
 
 
 def ready(orca: Orca, entry: dict, live: dict[str, dict]) -> tuple[str | None, list[str]]:
@@ -236,19 +275,24 @@ def ready(orca: Orca, entry: dict, live: dict[str, dict]) -> tuple[str | None, l
 
     The host's own turn record decides first; Orca's idle signal decides only when the record cannot.
     """
-    if terminal_gone(entry, live):
-        return "terminal_gone", []
-    terminal = live[entry["handle"]]
-    if terminal.get("connected") is not True or terminal.get("writable") is not True:
-        return ("terminal_orphaned" if terminal.get("orphaned") is True else "terminal_unavailable"), []
-    if claims.holder(entry["handle"]):
-        return "session_claimed", []
+    blocked = terminal_block(entry, live)
+    if blocked:
+        return blocked, []
     record = host_record(entry)
     entry["turn_record"] = record
+    blocked = None
     if record == "owing":
-        return "background_task", []
-    if record == "busy" or (record is None and not orca.idle(entry["handle"])):
-        return "busy", []
+        blocked = "background_task"
+    elif record == "busy" or (record is None and not orca.idle(entry["handle"])):
+        blocked = "busy"
+    if blocked:
+        if has_pending_probe(entry):
+            reason, lines = input_ready(orca, entry, recovery_only=True)
+            if reason:
+                return reason, lines
+            if blocked != "busy" or not queue_mode(entry):
+                entry.pop("recovered_draft", None)
+        return blocked, []
     reason, lines = input_ready(orca, entry)
     if reason in (None, "unsent_input"):
         entry["ready_signal"] = "host_record" if record == "idle" else "tui_idle"
@@ -262,6 +306,11 @@ def line_empty(orca: Orca, handle: str, probed: dict | None = None, sleep: Calla
     """
     try:
         draft = settle(lambda: orca.draft(handle), lambda value: not (isinstance(value, str) and value.strip()), sleep, CLEAR_SETTLE_SECONDS)
+        wait, draft, cleaned = recover_probe(orca, {"handle": handle}, draft, sleep)
+        if wait not in (None, PROBE_KEPT) or not isinstance(draft, str):
+            return False, draft
+        if cleaned:
+            return True, draft
         ghost = draft if isinstance(draft, str) and draft.strip() else None
         if ghost is not None:
             verdict = probed.get(ghost) if probed is not None else None
@@ -274,7 +323,7 @@ def line_empty(orca: Orca, handle: str, probed: dict | None = None, sleep: Calla
         shown = settle(lambda: input_state("claude", orca.screen(handle)[0]), lambda value: value == "empty", sleep, CLEAR_SETTLE_SECONDS)
     except RefreshError:
         return False, None
-    return shown == "empty", ghost
+    return shown == "empty", draft
 
 
 def drop_held(entry: dict) -> None:
@@ -356,6 +405,11 @@ def clear_input(orca: Orca, entry: dict, lines: Sequence[str]) -> bool:
                 entry.pop(key, None)
             entry["input"] = "cleared"
             return True
+        if entry["host"] == "claude":
+            pending = probe_record(handle)
+            if pending or not isinstance(remaining, str):
+                entry["detail"] = PROBE_UNJUDGED if pending else DRAFT_UNJUDGED
+                return False
         lines = orca.screen(handle)[0]
     for key in ("observed_draft", "typed_draft", "draft_seen"):
         entry.pop(key, None)
@@ -381,12 +435,19 @@ def hold_input(orca: Orca, entry: dict) -> bool:
         remaining = read_line(orca, handle)
     except RefreshError:
         remaining = None
-    if not (leftover_of(text, remaining) and remaining != text):
+    if isinstance(remaining, str) and not (leftover_of(text, remaining) and remaining != text):
         empty, remaining = line_empty(orca, handle)
         if empty:
             entry["observed_draft"] = remaining
             return False
     return recover_clear(orca, entry, text, remaining)
+
+
+def fail_restore(entry: dict, detail: str) -> None:
+    if has_pending_probe(entry):
+        entry.update(status="pending", detail=PROBE_UNJUDGED, probe_cleanup_failure=detail)
+    else:
+        entry.update(status="failed", detail=detail)
 
 
 def release_held(orca: Orca, entry: dict) -> bool:
@@ -404,7 +465,8 @@ def release_held(orca: Orca, entry: dict) -> bool:
         blocked = False
     if blocked:
         drop_held(entry)
-        entry.update(status="failed", detail="compact_dialog_open", input="cleared")
+        entry["input"] = "cleared"
+        fail_restore(entry, "compact_dialog_open")
         return True
     if time.time() - entry["restore_started"] < RESTORE_WAIT_SECONDS and orca.mail_pending(handle):
         return True
@@ -413,11 +475,16 @@ def release_held(orca: Orca, entry: dict) -> bool:
             line = read_line(orca, handle)
         except RefreshError:
             line = None
-        if text is not None and line != text and leftover_of(text, line):
+        wait, line, cleaned = recover_probe(orca, entry, line)
+        if wait not in (None, PROBE_KEPT) or not isinstance(line, str):
+            if time.time() - entry["restore_started"] < RESTORE_WAIT_SECONDS:
+                return True
+            empty = False
+        elif not cleaned and text is not None and line != text and leftover_of(text, line):
             failure = "input_restore_unconfirmed"
             empty = complete_line(orca, handle, text, line)
         else:
-            empty, _ = line_empty(orca, handle, entry.setdefault("line_probes", {}))
+            empty = cleaned or line_empty(orca, handle, entry.setdefault("line_probes", {}))[0]
             if not empty and time.time() - entry["restore_started"] < RESTORE_WAIT_SECONDS:
                 return True
             if empty:
@@ -434,7 +501,7 @@ def release_held(orca: Orca, entry: dict) -> bool:
         status, detail = entry.pop("outcome")
         entry.update(status=status, detail=detail, input="restored")
     else:
-        entry.update(status="failed", detail=failure)
+        fail_restore(entry, failure)
     return True
 
 
@@ -559,7 +626,7 @@ def queue_clear(orca: Orca, entry: dict) -> bool:
         lines, draft = orca.screen(entry["handle"])
     except RefreshError:
         return False
-    return not dialog_open(lines) and not (isinstance(draft, str) and draft.strip() and draft != entry.get("observed_draft"))
+    return not dialog_open(lines) and isinstance(draft, str) and (not draft or draft == entry.get("observed_draft"))
 
 
 def send_queued(orca: Orca, entry: dict, marker: dict | None) -> None:
@@ -601,7 +668,16 @@ def step(orca: Orca, entry: dict, target: dict, live: dict[str, dict]) -> None:
             return
         finish(entry, outcome)
         return
-    if entry["status"] != "pending" or not entry["actions"]:
+    if entry["status"] != "pending":
+        return
+    if entry.get("probe_cleanup_failure"):
+        reason = terminal_block(entry, live) or input_ready(orca, entry, recovery_only=True)[0]
+        if reason:
+            entry["detail"] = reason
+        else:
+            entry.update(status="failed", detail=entry.pop("probe_cleanup_failure"))
+        return
+    if not entry["actions"]:
         return
     reason, lines = ready(orca, entry, live)
     queue = reason == "busy" and queue_mode(entry)
@@ -612,10 +688,6 @@ def step(orca: Orca, entry: dict, target: dict, live: dict[str, dict]) -> None:
     entry["detail"] = reason
     if reason in ("terminal_gone", "terminal_orphaned"):
         entry.update(status="skipped", actions=[])
-        return
-    if reason == "probe_interrupted":
-        detail = "probe_character_left" if entry.get("probe_position") else "probe_interrupted_check_input"
-        entry.update(status="failed", detail=detail)
         return
     if entry["host"] == "codex" and reason in (None, "busy"):
         screen = lines if reason is None else orca.screen(entry["handle"])[0]
@@ -640,17 +712,27 @@ def step(orca: Orca, entry: dict, target: dict, live: dict[str, dict]) -> None:
         compaction_refused(entry)
         return
     def moved() -> bool:
-        return entry["host"] == "claude" and orca.draft(entry["handle"]) != entry.get("observed_draft")
+        if entry["host"] != "claude":
+            return False
+        try:
+            draft = orca.draft(entry["handle"])
+        except RefreshError:
+            draft = None
+        if not isinstance(draft, str):
+            entry["detail"] = DRAFT_UNJUDGED
+        elif draft != entry.get("observed_draft"):
+            entry["detail"] = "input_changed"
+        else:
+            return False
+        return True
 
     if moved():
-        entry["detail"] = "input_changed"
         return
     if typed:
         entry["detail"] = None
         if hold_input(orca, entry):
             return
         if moved():
-            entry["detail"] = "input_changed"
             return
         lines = orca.screen(entry["handle"])[0]
     elif cleared:
@@ -658,7 +740,6 @@ def step(orca: Orca, entry: dict, target: dict, live: dict[str, dict]) -> None:
         if not clear_input(orca, entry, lines):
             return
         if moved():
-            entry["detail"] = "input_changed"
             return
         lines = orca.screen(entry["handle"])[0]
     record = host_record(entry)

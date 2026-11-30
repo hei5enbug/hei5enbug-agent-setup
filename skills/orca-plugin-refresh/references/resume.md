@@ -7,7 +7,7 @@ instructions are stale, so the conversation ends with one copy of the current in
 check stays as planned, shows the failed check in `resume_check`, and is offered once for approval. A session with
 `plugin_load_error` is never resumed without approval. A busy Codex session is `deferred` with the remaining action
 `resume`, which the helper carries out without asking once its rollout records the end of the turn; a check that fails
-then, when it still fails at the one-hour limit, ends it `skipped` with `resume_check` and `resume_approval_needed`.
+then, when it still fails at the six-hour limit, ends it `skipped` with `resume_check` and `resume_approval_needed`.
 
 Run the `resume` subcommand only for a Claude Code or Codex session that reports `resume_approval_needed`, and only for the
 terminals the user approved in the current request. Run `python3 <script> resume --run-id <run_id> --terminal <handle> --json`, repeating
@@ -27,7 +27,8 @@ For each named Claude Code terminal, in this order, it:
 
 1. Reads the conversation ID from the session marker's transcript file name. Without one it skips the session.
 2. Checks that the session is idle by its own turn record, owes no background notification, has no open question or
-   approval prompt on screen, and has an empty input line. Otherwise it skips the session and sends nothing.
+   approval prompt on screen, and has an empty input line. It uses the same screen read for every draft check and
+   handles a pending probe as described in [Safety and limits](safety-and-limits.md).
 3. Finds the session's process by the `ORCA_TERMINAL_HANDLE` in its own environment, and reads its exact arguments and
    `CLAUDE_CONFIG_DIR` from that process, never from the terminal's shell.
 4. Sends `/exit`, waits up to 60 seconds for that process to end, then keeps checking for 120 more seconds. It sends

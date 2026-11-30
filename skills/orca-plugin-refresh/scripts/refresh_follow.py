@@ -14,7 +14,7 @@ from refresh_host_record import record_state
 from refresh_install import validate_install
 from refresh_interrupt import send_continue
 from refresh_orca import Orca
-from refresh_probe import expiry_status
+from refresh_probe import DRAFT_UNJUDGED, PROBE_LEFT, PROBE_UNJUDGED, expiry_status, has_pending_probe
 from refresh_process import ProcessOs
 from refresh_resume import resume_deferred
 from refresh_sessions import FINAL_STATUSES, OPEN_STATUSES, compact_reason, host_record, release_held, restorable_text, step, terminal_gone
@@ -244,7 +244,7 @@ def line_workable(orca: Orca, entry: dict) -> bool:
         draft = orca.screen(entry["handle"])[1]
     except RefreshError:
         return False
-    return not (isinstance(draft, str) and draft.strip()) or restorable_text(draft)
+    return isinstance(draft, str) and (not draft.strip() or restorable_text(draft))
 
 
 def unask(entry: dict) -> None:
@@ -255,14 +255,16 @@ def unask(entry: dict) -> None:
 
 
 def deadline_detail(entry: dict) -> str:
-    """Why a pending entry ends `skipped` at the one-hour limit: its own reason unless it was only waiting for the session."""
+    """Report a pending entry's last reason, or the idle timeout if it was only waiting for the session."""
+    if entry.get("detail") in {PROBE_LEFT, PROBE_UNJUDGED, DRAFT_UNJUDGED}:
+        return entry["detail"]
     if entry.get("queued"):
         return "queued_unconfirmed"
     return "not_idle_before_deadline" if entry.get("detail") in (None, *WAITING_DETAILS) else entry["detail"]
 
 
 def expire(entry: dict) -> None:
-    """End a pending entry at its one-hour limit; a deferred Codex resume that failed a check goes to the approval list."""
+    """End a pending entry at its deadline, with failed Codex resume checks going to the approval list."""
     if entry["actions"][:1] == ["resume"] and entry.get("resume_check"):
         entry.update(status="skipped", detail="codex_plugin_folder_replaced", actions=[])
     else:
@@ -345,6 +347,7 @@ def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[flo
                 live = None
             for entry in active:
                 report()
+                entry.pop("recovered_draft", None)
                 if release_held(orca, entry):
                     continue
                 queue_now = False
@@ -356,6 +359,14 @@ def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[flo
                     if time.time() >= entry["deadline"]:
                         expire(entry)
                         continue
+                    if has_pending_probe(entry) and live is not None:
+                        reason = driver.terminal_block(entry, live) or driver.input_ready(orca, entry, recovery_only=True)[0]
+                        if reason:
+                            entry["detail"] = reason
+                            continue
+                    if entry.get("probe_cleanup_failure") and live is not None:
+                        entry.update(status="failed", detail=entry.pop("probe_cleanup_failure"))
+                        continue
                     if entry.get("queued") and (queued_progress(orca, entry, state, cache) or entry["status"] != "pending"):
                         continue
                     applied_by_session(entry, state, cache, waiters)
@@ -365,16 +376,18 @@ def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[flo
                         entry["detail"] = "terminal_list_unavailable"
                         continue
                     handle = entry["handle"]
-                    if stale_check and stale_check(entry):
+                    if stale_check and entry.get("detail") != DRAFT_UNJUDGED and stale_check(entry):
                         waiters.cancel(handle)
                         continue
-                    if handle not in waiters.failed and entry.get("detail") in WAITING_DETAILS:
+                    waiting = handle not in waiters.failed and entry.get("detail") in WAITING_DETAILS
+                    if waiting or entry.get("retry_busy_queue"):
                         needed = current_actions(entry, state)
                         record = host_record(entry, needed)
-                        idle = waiters.take(handle)
-                        queue_now = (record == "busy" and entry["host"] == "claude" and bool(entry.get("keep_unrestorable_input"))
-                                     and line_workable(orca, entry))
-                        if not queue_now:
+                        queue_now = (record == "busy" and entry["host"] == "claude"
+                                     and (entry.get("retry_busy_queue")
+                                          or (entry.get("keep_unrestorable_input") and line_workable(orca, entry))))
+                        if waiting and not queue_now:
+                            idle = waiters.take(handle)
                             if record in ("busy", "owing") or (record is None and idle is None):
                                 waiters.start(handle, entry["deadline"])
                                 entry["detail"] = "waiting_for_idle"

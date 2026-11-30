@@ -15,8 +15,11 @@ evidence, rechecking what is still needed, so each command is sent once. Before 
 screen and the input line are checked again; a dialog or new input stops the typing, and the commands not typed wait for
 the ordinary path after the turn. A session still waiting for its answer, or answered `skip`, is left alone by a later
 `apply` of the same run. A reload that Claude Code answers with
-the MCP-tools refusal is `failed` with `reload_needs_force`. At the one-hour limit an unconfirmed entry is `skipped`
+the MCP-tools refusal is `failed` with `reload_needs_force`. At the six-hour limit an unconfirmed entry is `skipped`
 with `queued_unconfirmed`; the commands may still run.
+
+The queue path uses the same screen read and pending probe cleanup described in [Safety and limits](safety-and-limits.md).
+When the read fails or has no draft, keep polling without typing or queueing commands.
 
 In five cases the script types nothing and deletes nothing. The session becomes `awaiting_answer` and `questions`
 holds one question for it: `id`, terminal, host, worktree, title, `reason`, `background`, and `options`. `background`
@@ -30,7 +33,7 @@ and `awaiting_answer` counts as ok for the exit code.
 | `input_not_restorable` | The input line holds text the script cannot type back exactly, such as a paste placeholder. |
 | `reload_needs_force` | A plugin this run changed for the session declares MCP servers (a `.mcp.json` at its root or an `mcpServers` key in its `.claude-plugin/plugin.json`) in its loaded or installed folder, or a folder or the session marker cannot be read. A plugin changed outside this run is not predicted; its refusal stays `failed` with `reload_needs_force`. |
 | `orchestration_mail_pending` | Orca holds unread orchestration mail for the session, or its inbox cannot be read. |
-| `state_unreadable` | The turn record or the input line cannot be read. |
+| `state_unreadable` | The turn record or the input line on the rendered screen cannot be judged. |
 
 ## Options
 
@@ -41,7 +44,7 @@ the options the question carries (up to four questions per call), then run `deci
 
 | Option | Effect |
 |---|---|
-| `wait` | Nothing is typed now. The helper sends the commands once the session is idle, with the usual checks. When the line holds text the script cannot type back exactly, whatever the `reason`, it sends nothing and deletes nothing while that text is on the line; when the line becomes empty or restorable while the turn is still running, it types the commands as a queued command at once, and it ends the session `skipped` with `input_not_restorable` when the line does not change within one hour. |
+| `wait` | Nothing is typed now. The helper sends the commands once the session is idle, with the usual checks. When the line holds text the script cannot type back exactly, whatever the `reason`, it sends nothing and deletes nothing while that text is on the line; when the line becomes empty or restorable while the turn is still running, it types the commands as a queued command at once, and it ends the session `skipped` with `input_not_restorable` when the line does not change within six hours. |
 | `interrupt` | Described under the interrupt rules. For `dialog_open`, the Esc declines the open prompt, and the effect sentence says so. |
 | `skip` | Nothing is sent. The session ends `skipped` with `skipped_by_user`. |
 
@@ -137,7 +140,7 @@ session is judged by its own last prompt.
 
 | Blocking run | What `update` does |
 |---|---|
-| Non-interactive, no marker, not stale | Asks nothing. The run joins the install job as a `wait` session and is listed in `codex_install.auto_wait` with its origin and the note `auto_wait`. When only such runs block, `update` returns no question and the helper installs within its one-hour limit. |
+| Non-interactive, no marker, not stale | Asks nothing. The run joins the install job as a `wait` session and is listed in `codex_install.auto_wait` with its origin and the note `auto_wait`. When only such runs block, `update` returns no question and the helper installs within its six-hour limit. |
 | An Orca session with a terminal, an interactive run, or a stale run | Asks one `codex_install` question. |
 | The session running the skill | Asks one question with `wait` and `skip` only. |
 
@@ -176,7 +179,7 @@ Run `decide` once for all Codex answers: every unanswered `codex_install` questi
 (`answers_incomplete`). For every question, an answer that is not among the `options` saved on that question is
 `answer_invalid`. Any `skip` means no Codex update this run (`hosts.codex.decision` is `skip`, `codex_install.status` is
 `skipped_by_user`). With only `interrupt` and `end` answers and no run waited for, the install runs in the foreground of
-`decide`; with any `wait` answer or a run waited for, the detached helper carries it with a one-hour limit.
+`decide`; with any `wait` answer or a run waited for, the detached helper carries it with a six-hour limit.
 
 The install job, in this order:
 

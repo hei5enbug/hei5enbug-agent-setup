@@ -94,7 +94,7 @@ class ProbeInterruptedTest(unittest.TestCase):
         self.assertEqual({}, trace)
 
     def test_글자를_지우지_못하면_남은_글자의_위치를_알려_준다(self):
-        """확인 글자가 글 중간에 남고 지워지지 않으면 일반 건너뜀이 아니라 남은 글자의 1부터 센 위치와 함께 probe_character_left로 실패한다."""
+        """확인 글자가 글 중간에 남으면 대기하고, 기한이 지나면 남은 글자의 위치와 함께 실패한다."""
         # Given
         fake = CursorOrca([terminal("term_claude", "claude")], typed={"term_claude": self.TYPED}, cursor=5, stuck=True)
         entry = {"handle": "term_claude", "host": "claude", "status": "pending", "actions": ["reload"], "draft_seen": (self.TYPED, 0.0)}
@@ -103,8 +103,11 @@ class ProbeInterruptedTest(unittest.TestCase):
         # When
         with patch.object(refresh_sessions, "read_marker", return_value=None):
             refresh.step(fake, entry, {}, live)
+        waiting = entry["status"]
+        refresh_sessions.expire_entry(entry, "skipped")
 
         # Then
+        self.assertEqual("pending", waiting)
         self.assertEqual(("failed", "probe_character_left", 6), (entry["status"], entry["detail"], entry["probe_position"]))
         self.assertEqual("첫 문장.x 둘째 문장", fake.draft("term_claude"))
         self.assertEqual([], fake.sent)
@@ -131,7 +134,7 @@ class ProbeInterruptedTest(unittest.TestCase):
         self.assertEqual([("term_claude", refresh.PROBE_KEY)], fake.keystrokes)
 
     def test_확인_중_사용자가_이어_써도_남은_확인_글자의_위치를_알려_준다(self):
-        """확인 글자가 들어간 뒤 사용자가 글 끝에 더 입력해 확인 글자가 남으면 키를 더 보내지 않고, 남은 글자의 1부터 센 위치와 함께 probe_character_left로 알린다."""
+        """확인 글자가 들어간 뒤 사용자가 이어 쓰면 키를 더 보내지 않고 대기하다가 기한에 글자 위치를 알린다."""
         # Given
         fake = CursorOrca([terminal("term_claude", "claude")], typed={"term_claude": self.TYPED}, cursor=len(self.TYPED))
 
@@ -144,8 +147,11 @@ class ProbeInterruptedTest(unittest.TestCase):
         # When
         with patch.object(refresh_sessions, "read_marker", return_value=None):
             refresh.step(fake, entry, {}, live)
+        waiting = entry["status"]
+        refresh_sessions.expire_entry(entry, "skipped")
 
         # Then
+        self.assertEqual("pending", waiting)
         self.assertEqual(("failed", "probe_character_left", len(self.TYPED) + 1), (entry["status"], entry["detail"], entry["probe_position"]))
         self.assertEqual(self.TYPED + "xy", fake.draft("term_claude"))
         self.assertEqual([("term_claude", refresh.PROBE_KEY)], fake.keystrokes)

@@ -9,6 +9,10 @@ from unittest.mock import patch
 import test_orca_plugin_refresh as base
 from test_orca_plugin_refresh import FakeOrca, refresh, result_record, terminal, tool_use, turn_end, user_record, write_records, assistant_record, RUNNING_TURN
 
+import refresh_feed
+import refresh_follow
+import refresh_sessions
+
 HANDLE = "term_demo-a"
 RELOADED = {"type": "system", "subtype": "local_command", "content": "<local-command-stdout>Reloaded: 7 plugins</local-command-stdout>"}
 OWING = [user_record("빌드"), assistant_record(tool_use("Bash", command="sleep 600", run_in_background=True)),
@@ -149,36 +153,44 @@ class ReloadWhileBackgroundTaskTest(unittest.TestCase):
         self.assertEqual(("skipped", "not_idle_before_deadline"), (entries[0]["status"], entries[0]["detail"]))
 
     def test_알림을_받고_차례가_끝나면_도우미가_그때_compact를_보내고_done으로_끝낸다(self):
-        """term_demo-a: reload 뒤 알림이 남은 동안은 compact를 보내지 않다가, 작업 알림을 받은 차례가 끝나 남은 알림이 없으면 /compact를 보내고 done이 된다."""
+        """도우미가 reload를 즉시 보내고, 세 시간 뒤 작업 두 개의 알림을 받으면 compact를 보낸다."""
         # Given
-        path = self.session(OWING, digest="old")
-        entries = [self.deferred(path, ["reload", "compact"])]
-        entries[0]["deadline"] = time.time() + 10
-        notice = user_record("<task-notification>\n<task-id>bg1</task-id>\n<status>completed</status>\n</task-notification>")
+        second = [assistant_record(tool_use("Bash", command="sleep 600", run_in_background=True)),
+                  result_record("Command running in background with ID: bg2")]
+        path = self.session([*OWING[:-1], *second, turn_end()], digest="old")
+        clock = base.SimulatedClock(self, refresh_feed, refresh_follow, refresh_sessions)
+        handed = clock.time()
+        item = self.deferred(path, ["reload", "compact"], deferred_at=handed)
+        entries = refresh_feed.RunFeed("a" * 32, refresh.FOLLOW_UP_SECONDS, refresh.SELF_WAIT_SECONDS).fresh({"follow_up": [item]})
         fake = FakeOrca([terminal(HANDLE, "claude")], busy={HANDLE: 10**9})
-        fake.never_idle = {HANDLE}
-        sent_before_notice = []
-        polls_after_reload = []
+        sends = []
+        respond = self.reload_on_send(path)
+
+        def on_send(fake, handle, text):
+            sends.append((text, clock.time() - handed))
+            respond(fake, handle, text)
 
         def sleep(seconds):
-            time.sleep(0.01)
-            if not fake.sent or sent_before_notice:
+            if not seconds:
                 return
-            polls_after_reload.append(None)
-            if len(polls_after_reload) == 5:
-                sent_before_notice.extend(fake.sent)
+            elapsed = clock.time() - handed
+            next_poll = elapsed + (2 if elapsed < 2 else 3600)
+            clock.sleep(min(next_poll, 3 * 3600) - elapsed if elapsed < 3 * 3600 else 2)
+            if clock.time() - handed == 3 * 3600:
                 with path.open("a") as stream:
-                    for record in (notice, assistant_record(), turn_end()):
+                    notices = [user_record(f"<task-notification>\n<task-id>{task}</task-id>\n<status>completed</status>\n</task-notification>")
+                               for task in ("bg1", "bg2")]
+                    for record in (*notices, assistant_record(), turn_end()):
                         stream.write(json.dumps(record) + "\n")
 
-        fake.on_send = self.reload_on_send(path)
+        fake.on_send = on_send
 
         # When
-        refresh.follow_up(fake, entries, self.state, sleep=sleep)
+        with patch.object(refresh_sessions, "POLL_SECONDS", 2):
+            refresh.follow_up(fake, entries, self.state, sleep=sleep)
 
         # Then
-        self.assertEqual([(HANDLE, "/reload-plugins")], sent_before_notice)
-        self.assertEqual([(HANDLE, "/reload-plugins"), (HANDLE, "/compact")], fake.sent)
+        self.assertEqual([("/reload-plugins", 0), ("/compact", 3 * 3600)], sends)
         self.assertEqual(("done", ["reload", "compact"]), (entries[0]["status"], entries[0]["completed"]))
 
 
@@ -218,6 +230,50 @@ class ReloadOwedAfterHandoffTest(unittest.TestCase):
 
         refresh.follow_up(fake, entries, self.state, sleep=sleep)
         return fake, seen
+
+    def test_넘긴_뒤_다섯_시간에_한가해지면_보내고_여섯_시간까지_바쁘면_끝낸다(self):
+        """도우미는 다섯 시간 뒤 한가해진 세션에 보내고, 계속 바쁜 세션은 여섯 시간에 종료한다."""
+        # Given
+        never = "term_demo-b"
+        path = self.busy_session()
+        busy = write_records(Path(self.temp.name) / "term_demo-b.jsonl", RUNNING_TURN)
+        self.write_marker(never, "claude", digest="old", transcript=busy)
+        clock = base.SimulatedClock(self, refresh_feed, refresh_follow, refresh_sessions)
+        handed = clock.time()
+        entries = refresh_feed.RunFeed("b" * 32, refresh.FOLLOW_UP_SECONDS, refresh.SELF_WAIT_SECONDS).fresh(
+            {"follow_up": [self.entry(path, deferred_at=handed), self.entry(busy, handle=never, deferred_at=handed)]}
+        )
+        sends = []
+        reports = {}
+
+        def on_send(fake, handle, text):
+            sends.append((handle, text, clock.time() - handed))
+            fake.show(handle, "  ⎿  Reloaded: 7 plugins · 28 skills")
+
+        def sleep(seconds):
+            if not seconds:
+                return
+            elapsed = clock.time() - handed
+            interval = 2 if 5 * 3600 <= elapsed < 5 * 3600 + 4 else 3600
+            clock.sleep(min(interval, max(2, 6 * 3600 - elapsed)))
+            if clock.time() - handed == 5 * 3600:
+                with path.open("a") as stream:
+                    stream.write(json.dumps(turn_end()) + "\n")
+
+        def progress(finished):
+            for entry in finished:
+                reports[entry["handle"]] = (entry["status"], entry["detail"], clock.time() - handed)
+
+        fake = FakeOrca([terminal(handle, "claude") for handle in (HANDLE, never)], on_send=on_send)
+
+        # When
+        with patch.object(refresh_sessions, "POLL_SECONDS", 2):
+            refresh.follow_up(fake, entries, self.state, sleep=sleep, progress=progress)
+
+        # Then
+        self.assertEqual([(HANDLE, "/reload-plugins", 5 * 3600)], sends)
+        self.assertEqual(("done", "applied"), reports[HANDLE][:2])
+        self.assertEqual(("skipped", "not_idle_before_deadline", 6 * 3600), reports[never])
 
     def test_compact_표식이_다른_옛_폴더를_가리켜도_reload는_기한까지_남는다(self):
         """term_demo-a: 넘긴 뒤 compact가 표식을 설치된 지침과 다른 폴더로 다시 썼고 기록에 reload가 없으면 reload를 지우지 않고 기한에 건너뛴다."""

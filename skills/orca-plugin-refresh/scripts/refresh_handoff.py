@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Callable
 
 from refresh_core import now
+from refresh_probe import DRAFT_UNJUDGED, PROBE_KEPT, PROBE_LEFT, PROBE_UNJUDGED
 from refresh_questions import question_record
 from refresh_sessions import read_marker, transcript_size
 
@@ -17,6 +18,8 @@ def public(entry: dict) -> dict:
     if entry.get("detail") in {"plugin_load_error", "codex_plugin_folder_replaced"} or entry.get("host_release_outdated"):
         view["resume_approval_needed"] = True
     view["terminal"] = f"…{entry['handle'][-6:]}"
+    if entry.get("detail") in {DRAFT_UNJUDGED, PROBE_LEFT, PROBE_UNJUDGED}:
+        view["terminal_handle"] = entry["handle"]
     return view
 
 
@@ -85,11 +88,14 @@ def follow_item(entry: dict, mode: str, handed: float) -> dict:
     queued = bool(entry.get("queued"))
     point = ({"handoff_transcript": entry.get("queue_transcript"), "handoff_offset": entry.get("queue_offset")}
              if queued else handoff_point(entry["handle"]))
+    retry_queue = (entry.get("queueable") and entry.get("turn_record") == "busy"
+                   and entry.get("detail") in (DRAFT_UNJUDGED, PROBE_UNJUDGED, PROBE_KEPT, "input_settling"))
     return ({key: entry.get(key) for key in ("handle", "host", "actions", "planned", "title", "worktree", "compact_reason", "detail", "probe_before",
                                              "screen_identified", "input", "ready_signal", "release", "host_release_outdated", "orphaned")}
-            | {key: entry[key] for key in ("completed", "note", "compact_after_resume", "queued", "queued_at", "queue_transcript", "queue_offset",
-                                           "keep_unrestorable_input", "owes_continue", "compact_while_owing") if entry.get(key)}
-            | {"compact_mode": mode, "deferred_at": entry.get("queued_at", handed) if queued else handed, **point})
+            | {key: entry[key] for key in ("completed", "note", "compact_after_resume", "probe_position", "queued", "queued_at", "queue_transcript", "queue_offset",
+                                           "keep_unrestorable_input", "owes_continue", "compact_while_owing", "probe_cleanup_failure") if entry.get(key)}
+            | ({"retry_busy_queue": True} if retry_queue else {})
+            | {"compact_mode": mode, "deferred_at": handed, **point})
 
 
 def add_questions(state: dict, entries: list[dict]) -> list[dict]:

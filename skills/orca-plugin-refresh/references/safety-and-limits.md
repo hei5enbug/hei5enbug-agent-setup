@@ -49,7 +49,7 @@
   when that is `/reload-plugins`, which keeps the process and its tasks, and `/compact` or `/clear` remaining after it
   waits. When the next action is `/compact` or `/clear`, or the step is `resume`, which ends the tasks, the session is
   not ready (`background_task`), and Orca's `tui-idle` never overrides that; it is sent once a turn ends with nothing
-  owed. A session still waiting for that reason at the one-hour deadline ends as `not_idle_before_deadline`. A turn
+  owed. A session still waiting for that reason at the six-hour deadline ends as `not_idle_before_deadline`. A turn
   in progress means busy, and a Codex rollout's last complete line decides the same way. When the record is missing,
   partial, or not decisive, Orca's `tui-idle` decides. A short race remains.
 - Orca delivers an orchestration mail notice by typing it into an idle agent's input line and pressing Enter,
@@ -57,32 +57,26 @@
   reads Orca's orchestration inbox and leaves a session alone while mail Orca will announce to it is unread or the
   inbox cannot be read. Held input is typed back after two minutes even then, so it is not lost. Mail that arrives
   during the probe or the send itself remains a race.
-- Orca hides the Claude Code input line from the screen and reports it as a draft, which also carries Claude
-  Code's grey prompt suggestion. When a draft stays unchanged for five seconds, the script types one character
-  and deletes it only when the draft shows exactly that character: a suggestion is replaced and typed text is
-  extended, and both come back unchanged. When the probe shows typed text of one line without a paste or image
+- Read the Claude Code draft with `orca terminal read --screen --json` before and after the probe, during cleanup,
+  and when restoring text. When the read fails or has no draft, keep the session pending and poll again without typing.
+- When the draft stays unchanged for five seconds, type one `x`. It replaces a suggestion or extends typed text
+  at the cursor. Send one backspace when the draft matches either result exactly, then confirm the original draft.
+  When the probe shows typed text of one line without a paste or image
   placeholder or a leading `-`, the script keeps it only in memory, clears it with backspaces, sends the commands,
   and types it back without Enter once the last action is confirmed or fails, or before the session is handed to
   the helper, completing a line that a failed clear left partly cleared; a crash between the clear and the restore
   loses it. Input that cannot be restored exactly is cleared the same way before the refresh is applied, the
   report says `cleared`, and the cleared input is not kept anywhere.
   The script checks the draft again just before each send.
-- When a check is interrupted, the script reads the draft at once and at every later check, keeping only a digest
-  of the draft the probe started from, never its text. The line is clean when the draft is empty, equals the draft
-  read just before the probe, or contains no probe character at all.
-  - The probe character is found on the line: the session ends `failed` with `probe_character_left` at once, and the
-    script types nothing more into it. A backspace that could not be typed counts the same way: the line is read again
-    at once, and a probe character still on it is never reported as refreshed.
-  - The line is clean: the session stays pending, and the script probes again once the draft has stayed unchanged for
-    five seconds, with no limit on the number of checks. At the end of the foreground pass the session goes to the
-    helper as `deferred` and keeps waiting there.
-  - The line is not clean and no probe character position is found, such as a changed draft that contains an `x`: the
-    script types nothing, keeps the session pending, hands it to the helper in the same way, and reads the line at
-    every check, probing again once it is clean.
-  - At the helper's one-hour limit, a session waiting on an unclean line ends `failed` with
-    `probe_interrupted_check_input`: check its input line for a stray `x`, because the script never deletes input it
-    did not type. A session whose line was clean when last read ends `skipped` with `probe_kept_interrupted`: every
-    check was interrupted, and no character of the script's was found.
+- After an interrupted probe, read the draft at each check. Keep a pending probe across the handoff and any later
+  `apply` using draft digests. Wait without typing another probe while the first might still be on the line.
+  - When the line holds just the pending `x`, send one backspace and confirm an empty line or the suggestion.
+  - When the `x` may be mixed with other text, leave the line alone. Resume the usual checks once a read confirms
+    the original draft or a line without the probe character.
+  - At the six-hour deadline, report `failed` and the terminal handle. Use `probe_character_left` with the 1-based
+    `probe_position` when known, `probe_interrupted_check_input` when the probe is unresolved, or
+    `input_line_unreadable` when the draft read could not be judged. Repeated interrupted probes that left a clean
+    line end `skipped` with `probe_kept_interrupted`.
 - `ended_by_user` (`skipped`) means the user answered `end`: the session was ended and not resumed.
 - `/clear` runs only after Claude Code refuses to compact and the transcript, read again right before the send,
   holds no prompt.
@@ -98,8 +92,9 @@
   answer for a claimed session stays pending until the claim ends or the helper's limit passes.
 - The Codex marketplace update and installs run under a separate install lock, so two install jobs never overlap and an
   install never blocks session typing.
-- Each run starts at most one helper, which also carries a pending Codex install job for at most one hour. Sessions a later `apply` defers join the running helper. It ends every Orca wait it started before it exits, and its deferred
-  sessions and this session wait at most one hour; a queued command still unconfirmed then ends `queued_unconfirmed`.
+- Each run starts at most one helper. Deferred sessions, this session, and a pending Codex install job each have six
+  hours from handoff. Sessions a later `apply` defers join the running helper. The helper ends its Orca waits before
+  exiting. A queued command still unconfirmed at the deadline ends `queued_unconfirmed`.
 - When the Orca idle wait fails for a session, the helper checks that session by polling until its deadline.
 - `/compact` summarizes the conversation, so it runs only for sessions whose instructions are stale.
 - A Codex session that was compacted loads the new instructions at its next turn; the report says so.

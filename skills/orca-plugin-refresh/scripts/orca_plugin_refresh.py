@@ -70,14 +70,14 @@ from refresh_sessions import (  # noqa: E402
     last_item_is, marker_host, newer_marker, plan_sessions, read_marker, ready, result_counts, settle, step, terminal_gone,
     terminal_host, transcript_outcome, transcript_records, transcript_size, verify,
 )
-from refresh_probe import PROBE_KEY, claude_draft_state  # noqa: E402
+from refresh_probe import DRAFT_UNJUDGED, PROBE_KEY, PROBE_LEFT, PROBE_UNJUDGED, claude_draft_state, has_pending_probe  # noqa: E402
 from refresh_sessions import HELD_INPUT, OPEN_STATUSES, host_record, release_held  # noqa: E402
 
 RUNTIME_PATHS = ("skills", "instructions", "scripts", "hooks", "config", "agents", "standalone-agents", ".claude-plugin", ".codex-plugin")
-SELF_WAIT_SECONDS = 60 * 60
+FOLLOW_UP_SECONDS = 6 * 60 * 60
+SELF_WAIT_SECONDS = FOLLOW_UP_SECONDS
 NOTIFY_SECONDS = 120
 DEFAULT_APPLY_SECONDS = 20
-FOLLOW_UP_SECONDS = 60 * 60
 
 
 def recovery_command(root: str | None, companions: Sequence[str] = ()) -> str:
@@ -656,7 +656,12 @@ def command_self_apply(run_id: str, sleep: Callable[[float], None] = time.sleep,
 
     state = update_run(run_id, conclude)
     if own_entry:
-        notification = notify(orca, own_entry, run_id, sleep) if own_entry["status"] in {"done", "failed"} else "not_sent:session_skipped"
+        if own_entry.get("detail") in {DRAFT_UNJUDGED, PROBE_LEFT, PROBE_UNJUDGED} or has_pending_probe(own_entry):
+            notification = "not_sent:input_line_pending"
+        elif own_entry["status"] in {"done", "failed"}:
+            notification = notify(orca, own_entry, run_id, sleep)
+        else:
+            notification = "not_sent:session_skipped"
     elif isinstance(state.get("initiator"), dict):
         notification = notify(orca, dict(state["initiator"]), run_id, sleep)
     else:
