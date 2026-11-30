@@ -1,0 +1,44 @@
+{
+  "id": "T203",
+  "checks_module": "area_refresh",
+  "title": "Report an interrupted probe and save a wait answer during confirmation",
+  "category": "orca",
+  "path": "Report an interrupted probe and save a wait answer during confirmation",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T203.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "clean-probe-reported",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "clean_probe_reported"
+    },
+    {
+      "id": "wait-saved-during-confirmation",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "wait_saved_during_confirmation"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T203.py",
+  "env": {
+    "ORCA_TERMINAL_HANDLE": "term_demo_self",
+    "FAKE_ORCA_STATE": "{work}/orca-state/state.json",
+    "XDG_STATE_HOME": "{work}/xdg-state",
+    "PATH": "{work}/fake-bin:{PATH}",
+    "ORCA_USER_DATA_PATH": "{work}/orca-user",
+    "FAKE_PLUGIN_STATE": "{work}/plugin-state/state.json",
+    "DISABLE_UPDATES": "1"
+  },
+  "user": {
+    "sheet": "answers/T203.json"
+  }
+}

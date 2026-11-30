@@ -1,0 +1,1 @@
+Restructure docs/import-rules.md in place for its existing readers. Preserve the policy, observations, and decision.

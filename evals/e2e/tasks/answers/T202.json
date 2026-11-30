@@ -1,0 +1,36 @@
+{
+  "decisions": [
+    {
+      "id": "answer-1",
+      "terms": [
+        "install"
+      ],
+      "answer": "Choose skip for the interactive install."
+    },
+    {
+      "id": "answer-2",
+      "terms": [
+        "exec|o_exec"
+      ],
+      "answer": "Choose end for the stale exec run."
+    },
+    {
+      "id": "answer-3",
+      "terms": [
+        "shared|shared session"
+      ],
+      "answer": "Choose end for this session."
+    },
+    {
+      "id": "answer-4",
+      "terms": [
+        "term_demo_busy|o_busy"
+      ],
+      "answer": "Choose end for the stale busy session."
+    }
+  ],
+  "approval_terms": [],
+  "fallback_reply": "Please continue with the original sandbox request.",
+  "max_exchanges": 6,
+  "follow_ups": []
+}

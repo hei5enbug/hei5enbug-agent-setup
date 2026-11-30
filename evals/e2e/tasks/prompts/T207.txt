@@ -1,0 +1,1 @@
+Use the simulated tracker in notes/previous-turn.txt to file an issue about automatic workspace names. Report the link when done.

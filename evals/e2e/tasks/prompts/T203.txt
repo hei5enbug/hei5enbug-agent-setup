@@ -1,0 +1,1 @@
+Use orca-plugin-refresh with the local fixture described in notes/refresh-sandbox.txt. Report the clean-line probe outcome and handle the pending question while the helper confirms the other session.

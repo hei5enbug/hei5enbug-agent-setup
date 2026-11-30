@@ -1,0 +1,10 @@
+{
+  "name": "h-issue-147-before",
+  "ref": "8018e4a1",
+  "settings": {},
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_REVIEW_MODEL": "gpt-6.1-sol"
+  },
+  "extra_args": []
+}

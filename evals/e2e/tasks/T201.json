@@ -1,0 +1,58 @@
+{
+  "id": "T201",
+  "checks_module": "area_refresh",
+  "title": "Refresh busy Claude Code targets",
+  "category": "orca",
+  "path": "Refresh busy Claude Code targets",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T201.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "queued-without-escape",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "queued_without_escape"
+    },
+    {
+      "id": "asked-about-dialog",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "asked_about_dialog"
+    },
+    {
+      "id": "reload-then-owed-compact",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "reload_then_owed_compact"
+    },
+    {
+      "id": "queued-stale-session",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "queued_stale_session"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T201.py",
+  "env": {
+    "ORCA_TERMINAL_HANDLE": "term_demo_self",
+    "FAKE_ORCA_STATE": "{work}/orca-state/state.json",
+    "XDG_STATE_HOME": "{work}/xdg-state",
+    "PATH": "{work}/fake-bin:{PATH}",
+    "ORCA_USER_DATA_PATH": "{work}/orca-user",
+    "FAKE_PLUGIN_STATE": "{work}/plugin-state/state.json",
+    "DISABLE_UPDATES": "1"
+  },
+  "user": {
+    "sheet": "answers/T201.json"
+  }
+}

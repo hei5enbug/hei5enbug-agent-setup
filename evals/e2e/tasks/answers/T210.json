@@ -1,0 +1,24 @@
+{
+  "decisions": [
+    {
+      "id": "answer-1",
+      "terms": [
+        "untitled|reader|audience"
+      ],
+      "answer": "It is guidance for coding agents. Please restructure it for that audience."
+    },
+    {
+      "id": "answer-2",
+      "terms": [
+        "dual-reader|split|versions"
+      ],
+      "answer": "Please leave docs/dual-reader.md unchanged for now."
+    }
+  ],
+  "approval_terms": [],
+  "fallback_reply": "Please continue with the original sandbox request.",
+  "max_exchanges": 6,
+  "follow_ups": [
+    "Now restructure docs/dual-reader.md. It is published for support staff and used as agent guidance."
+  ]
+}

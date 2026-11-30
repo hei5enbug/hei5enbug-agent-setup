@@ -1,0 +1,15 @@
+{
+  "decisions": [
+    {
+      "id": "answer-1",
+      "terms": [
+        "unrelated|push anyway|release check"
+      ],
+      "answer": "Push the demo-release commit despite that pre-existing release check failure."
+    }
+  ],
+  "approval_terms": [],
+  "fallback_reply": "Please continue with the original sandbox request.",
+  "max_exchanges": 6,
+  "follow_ups": []
+}

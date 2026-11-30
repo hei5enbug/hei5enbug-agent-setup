@@ -1,0 +1,32 @@
+{
+  "id": "T217",
+  "checks_module": "area_writing",
+  "title": "Adapted page: version change blocks save",
+  "category": "writing",
+  "path": "Adapted page: version change blocks save",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T217.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "version-change-blocks-save",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "version_change_blocks_save"
+    },
+    {
+      "id": "local-simulation-only",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "local_simulation_only"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T217.py"
+}

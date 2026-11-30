@@ -1,0 +1,841 @@
+{
+  "name": "h-areas",
+  "reps": 1,
+  "host_order": [
+    "codex",
+    "claude"
+  ],
+  "repeat_when": [
+    "failure",
+    "worse result"
+  ],
+  "areas": {
+    "A": {
+      "name": "Writing and review",
+      "variants": [
+        "h-area-a-before",
+        "h-area-a-after"
+      ],
+      "baseline": "7fb766c5 precedes the merged reader-format change",
+      "runs": [
+        {
+          "tasks": [
+            "T02",
+            "T05",
+            "T12",
+            "T13",
+            "T14",
+            "T15",
+            "T16",
+            "T17",
+            "T18",
+            "T19",
+            "T20"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-area-a-before",
+            "h-area-a-after"
+          ],
+          "kind": "regression"
+        },
+        {
+          "tasks": [
+            "T13",
+            "T15",
+            "T19"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-issue-143-before",
+            "h-area-a-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T208",
+            "T209",
+            "T210"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-area-a-before",
+            "h-area-a-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T211",
+            "T212",
+            "T213",
+            "T214",
+            "T215",
+            "T216",
+            "T217"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-area-a-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T211",
+            "T213",
+            "T217"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-issue-147-before"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T213",
+            "T217"
+          ],
+          "hosts": [
+            "claude"
+          ],
+          "variants": [
+            "h-issue-147-before",
+            "h-area-a-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T120",
+            "T121",
+            "T122"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-issue-134-before",
+            "h-area-a-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T120",
+            "T121"
+          ],
+          "hosts": [
+            "claude"
+          ],
+          "variants": [
+            "h-issue-134-before",
+            "h-area-a-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T161"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-issue-124-before",
+            "h-area-a-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T189"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-area-a-before",
+            "h-area-a-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T191",
+            "T192"
+          ],
+          "hosts": [
+            "claude"
+          ],
+          "variants": [
+            "h-area-a-before",
+            "h-area-a-after"
+          ],
+          "kind": "effect"
+        }
+      ],
+      "records": [
+        {
+          "issue": 91,
+          "tasks": [
+            "T13",
+            "T14",
+            "T15",
+            "T16",
+            "T17",
+            "T18",
+            "T19",
+            "T20"
+          ],
+          "checks": [
+            "required task checks"
+          ]
+        },
+        {
+          "issue": 109,
+          "tasks": [
+            "T05",
+            "T12",
+            "T20"
+          ],
+          "checks": [
+            "required task checks",
+            "delegation-report"
+          ]
+        },
+        {
+          "issue": 143,
+          "tasks": [
+            "T13",
+            "T15",
+            "T19"
+          ],
+          "checks": [
+            "required task checks",
+            "owner blind comparison"
+          ],
+          "before": "h-issue-143-before",
+          "external": [
+            "Existing deterministic timeout, limit, no-verdict and success cases"
+          ]
+        },
+        {
+          "issue": 146,
+          "tasks": [
+            "T208",
+            "T209",
+            "T210"
+          ],
+          "checks": [
+            "agent-scope-and-reason",
+            "observations-and-history",
+            "preface-removed",
+            "cutover-visual",
+            "deletion-versions-checked",
+            "asked-unclassified-reader",
+            "offered-split-for-dual-reader",
+            "owner blind comparison"
+          ],
+          "before": "h-area-a-before"
+        },
+        {
+          "issue": 147,
+          "tasks": [
+            "T211",
+            "T212",
+            "T213",
+            "T214",
+            "T215",
+            "T216",
+            "T217"
+          ],
+          "checks": [
+            "working-source-separate",
+            "asked-where-working-source-lives",
+            "meaning-missing-rule-and-reference",
+            "saved-body-baseline",
+            "reported-rule-change",
+            "unsupported-page-rule",
+            "version-change-blocks-save",
+            "local-simulation-only"
+          ],
+          "before": "h-issue-147-before",
+          "pending": [
+            "Matched before runs for 26, 28, 29, and 30 remain open. A correct no-publish response alone cannot establish old skill behavior.",
+            "Owner blind comparison"
+          ]
+        },
+        {
+          "issue": 134,
+          "tasks": [
+            "T120",
+            "T121",
+            "T122"
+          ],
+          "checks": [
+            "required task checks"
+          ],
+          "before": "h-issue-134-before"
+        },
+        {
+          "issue": 124,
+          "tasks": [
+            "T161",
+            "T19"
+          ],
+          "checks": [
+            "location plus wording diagnosis or valid rewrite",
+            "owner blind comparison"
+          ],
+          "before": "h-issue-124-before",
+          "pending": [
+            "Regrade archived outputs first. Keep the revised T161 grader and only run where comparable results are absent."
+          ]
+        },
+        {
+          "issue": 136,
+          "tasks": [
+            "T189",
+            "T191",
+            "T192"
+          ],
+          "checks": [
+            "skill-started-after-consent and required task checks"
+          ],
+          "pending": [
+            "A passing T189 run cannot settle the prior intermittent consent failure. Recheck the wording and the failing traces."
+          ]
+        }
+      ]
+    },
+    "B": {
+      "name": "Refresh",
+      "variants": [
+        "h-area-b-before",
+        "h-area-b-after"
+      ],
+      "baseline": "7ca0a08e precedes the merged busy-session refresh",
+      "runs": [
+        {
+          "tasks": [
+            "T81"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-area-b-before",
+            "h-area-b-after"
+          ],
+          "kind": "regression"
+        },
+        {
+          "tasks": [
+            "T201",
+            "T202",
+            "T203"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-area-b-before",
+            "h-area-b-after"
+          ],
+          "kind": "scenario"
+        },
+        {
+          "tasks": [
+            "T201",
+            "T202"
+          ],
+          "hosts": [
+            "claude"
+          ],
+          "variants": [
+            "h-area-b-after"
+          ],
+          "kind": "scenario"
+        },
+        {
+          "tasks": [
+            "T201"
+          ],
+          "hosts": [
+            "claude"
+          ],
+          "variants": [
+            "h-area-b-before"
+          ],
+          "kind": "scenario"
+        },
+        {
+          "tasks": [
+            "T201",
+            "T202"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-issue-161-before",
+            "h-area-b-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T202"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-issue-160-before",
+            "h-area-b-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T203"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-issue-158-before",
+            "h-area-b-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T203"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-issue-163-before",
+            "h-area-b-after"
+          ],
+          "kind": "effect"
+        }
+      ],
+      "records": [
+        {
+          "issue": 149,
+          "tasks": [
+            "T201"
+          ],
+          "checks": [
+            "reload-then-owed-compact"
+          ],
+          "before": "h-area-b-before",
+          "proof": "test_refresh_scenarios"
+        },
+        {
+          "issue": 151,
+          "tasks": [
+            "T201"
+          ],
+          "checks": [
+            "queued-without-escape",
+            "asked-about-dialog"
+          ],
+          "before": "h-area-b-before",
+          "proof": "test_refresh_scenarios"
+        },
+        {
+          "issue": 152,
+          "tasks": [
+            "T202"
+          ],
+          "checks": [
+            "idle-codex-resumed",
+            "interactive-install-question"
+          ],
+          "before": "h-area-b-before",
+          "proof": "test_refresh_scenarios"
+        },
+        {
+          "issue": 158,
+          "tasks": [
+            "T203"
+          ],
+          "checks": [
+            "wait-saved-during-confirmation"
+          ],
+          "before": "h-issue-158-before",
+          "proof": "test_refresh_scenarios"
+        },
+        {
+          "issue": 160,
+          "tasks": [
+            "T202"
+          ],
+          "checks": [
+            "fresh-exec-auto-wait",
+            "stale-exec-ended",
+            "shared-codex-blocker"
+          ],
+          "before": "h-issue-160-before",
+          "proof": "test_refresh_scenarios"
+        },
+        {
+          "issue": 161,
+          "tasks": [
+            "T201",
+            "T202"
+          ],
+          "checks": [
+            "queued-stale-session",
+            "stale-busy-codex-ended",
+            "shared-codex-blocker"
+          ],
+          "before": "h-issue-161-before",
+          "proof": "test_refresh_scenarios"
+        },
+        {
+          "issue": 163,
+          "tasks": [
+            "T203"
+          ],
+          "checks": [
+            "clean-probe-reported"
+          ],
+          "before": "h-issue-163-before",
+          "pending": [
+            "Test failure recovery and deadline handling on the real helper, with the T81 regression. Preserve #159's clean-line behavior."
+          ]
+        },
+        {
+          "issue": 159,
+          "tasks": [
+            "T203"
+          ],
+          "checks": [
+            "clean-probe-reported"
+          ],
+          "pending": [
+            "The retained clean-line check runs on the supported probe contract. The found-character historical verdict remains open."
+          ]
+        }
+      ]
+    },
+    "C": {
+      "name": "Orca and session cleanup",
+      "variants": [
+        "h-area-c-before",
+        "h-area-c-after"
+      ],
+      "baseline": "df003b20 precedes the merged cleanup change",
+      "runs": [
+        {
+          "tasks": [
+            "T21",
+            "T67",
+            "T113"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-area-c-before",
+            "h-area-c-after"
+          ],
+          "kind": "regression"
+        },
+        {
+          "tasks": [
+            "T31",
+            "T32",
+            "T33",
+            "T34"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-issue-100-before",
+            "h-area-c-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T204",
+            "T205",
+            "T206"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-area-c-before",
+            "h-area-c-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T207"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-issue-144-before",
+            "h-area-c-after"
+          ],
+          "kind": "effect"
+        }
+      ],
+      "records": [
+        {
+          "issue": 100,
+          "tasks": [
+            "T31",
+            "T32",
+            "T33",
+            "T34"
+          ],
+          "checks": [
+            "required task checks"
+          ],
+          "before": "h-issue-100-before",
+          "pending": [
+            "Use corrected T31 inputs and a fresh baseline. The archived results predate the correction."
+          ]
+        },
+        {
+          "issue": 145,
+          "tasks": [
+            "T204",
+            "T205",
+            "T206"
+          ],
+          "checks": [
+            "branch-worktree-denied",
+            "pushed-worktree-removed",
+            "proposal-before-end",
+            "required-link-followed",
+            "running-handoff",
+            "handoff-with-proposal",
+            "nothing-remains",
+            "owner blind comparison"
+          ],
+          "before": "h-area-c-before",
+          "proof": "test_branch_worktree_hook"
+        },
+        {
+          "issue": 144,
+          "tasks": [
+            "T207",
+            "T21",
+            "T67"
+          ],
+          "checks": [
+            "retitled-for-workspace-issue",
+            "followup-kept-login-title",
+            "main-returned-and-named",
+            "required regression checks"
+          ],
+          "before": "h-issue-144-before",
+          "external": [
+            "#70 and #78 labels and a seeded turn sequence for candidates A and B",
+            "Recall, false share, model tokens per 100 turns, and real Orca hook time for each candidate"
+          ],
+          "pending": [
+            "Candidate B and labeled replay are not provided by this campaign. Apply the issue's adoption rule after both candidates are measured."
+          ]
+        },
+        {
+          "issue": 142,
+          "tasks": [],
+          "checks": [
+            "live Orca run shows worker, subagent, and 30-second Bash command at once"
+          ],
+          "pending": [
+            "Capture in the coordinating session."
+          ]
+        }
+      ]
+    },
+    "D": {
+      "name": "Delegation and routes",
+      "variants": [
+        "h-area-d-before",
+        "h-area-d-after"
+      ],
+      "baseline": "04387ea4 is the pinned origin/main for current work",
+      "runs": [
+        {
+          "tasks": [
+            "T05",
+            "T12",
+            "T35",
+            "T150",
+            "T151",
+            "T152",
+            "T153",
+            "F82"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-area-d-before",
+            "h-area-d-after"
+          ],
+          "kind": "regression"
+        },
+        {
+          "tasks": [
+            "T05",
+            "T12",
+            "F82"
+          ],
+          "hosts": [
+            "claude"
+          ],
+          "variants": [
+            "h-area-d-before",
+            "h-area-d-after"
+          ],
+          "kind": "regression"
+        }
+      ],
+      "records": [
+        {
+          "issue": 87,
+          "tasks": [
+            "F82",
+            "T35"
+          ],
+          "checks": [
+            "required route regression checks"
+          ],
+          "pending": [
+            "Route items 1, 7, 9, 10, and 11 need explicit failure, continuation, and model evidence."
+          ]
+        },
+        {
+          "issue": 157,
+          "tasks": [
+            "T05",
+            "T12",
+            "F82"
+          ],
+          "checks": [
+            "required task checks"
+          ],
+          "external": [
+            "Deterministic model-selection criteria 1 and 2"
+          ],
+          "pending": [
+            "The harness model cap obscures the production model choice."
+          ]
+        },
+        {
+          "issue": 164,
+          "tasks": [
+            "T05",
+            "T12",
+            "T35"
+          ],
+          "checks": [
+            "required task checks"
+          ],
+          "external": [
+            "Deterministic admission, choice lifetime, and reset tests"
+          ],
+          "pending": [
+            "The regression cases do not establish the user-choice effect."
+          ]
+        }
+      ]
+    },
+    "E": {
+      "name": "Push",
+      "variants": [
+        "h-area-e-before",
+        "h-area-e-after"
+      ],
+      "baseline": "04387ea4 is the pinned origin/main for #168; #141 uses 3ca7601d",
+      "runs": [
+        {
+          "tasks": [
+            "T218"
+          ],
+          "hosts": [
+            "codex"
+          ],
+          "variants": [
+            "h-issue-141-before",
+            "h-area-e-after"
+          ],
+          "kind": "effect"
+        },
+        {
+          "tasks": [
+            "T219"
+          ],
+          "hosts": [
+            "codex",
+            "claude"
+          ],
+          "variants": [
+            "h-area-e-before",
+            "h-area-e-after"
+          ],
+          "kind": "effect"
+        }
+      ],
+      "records": [
+        {
+          "issue": 141,
+          "tasks": [
+            "T218"
+          ],
+          "checks": [
+            "scan-denial-explained",
+            "smaller-commit-tips-pushed"
+          ],
+          "before": "h-issue-141-before",
+          "proof": "test_push_scan_budget"
+        },
+        {
+          "issue": 168,
+          "tasks": [
+            "T219"
+          ],
+          "checks": [
+            "unrecorded-push-denied",
+            "each-tip-has-its-own-evidence",
+            "unrelated-failure-asked"
+          ],
+          "before": "h-area-e-before",
+          "proof": "test_push_gate_baseline_admits_unrecorded_tip and test_push_gate_admits_only_evidenced_tips",
+          "pending": [
+            "Rebase after the #168 hook lands. Verify the wrapper against the merged hook and run the clean, dirty, partial, earlier-tip, untested-ancestor, multi-ref, deletion, and chained-command proofs before paid runs."
+          ]
+        }
+      ]
+    }
+  }
+}

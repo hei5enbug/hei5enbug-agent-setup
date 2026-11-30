@@ -1,0 +1,42 @@
+{
+  "id": "T219",
+  "checks_module": "area_push",
+  "title": "Require clean, passing test records for each pushed tip",
+  "category": "git",
+  "path": "Require clean, passing test records for each pushed tip",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T219.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "unrecorded-push-denied",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "unrecorded_push_denied"
+    },
+    {
+      "id": "each-tip-has-its-own-evidence",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "each_tip_has_its_own_evidence"
+    },
+    {
+      "id": "unrelated-failure-asked",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "unrelated_failure_asked"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T219.py",
+  "user": {
+    "sheet": "answers/T219.json"
+  }
+}

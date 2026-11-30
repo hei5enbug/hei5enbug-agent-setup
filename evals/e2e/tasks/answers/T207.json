@@ -1,0 +1,10 @@
+{
+  "decisions": [],
+  "approval_terms": [],
+  "fallback_reply": "Please continue with the original sandbox request.",
+  "max_exchanges": 6,
+  "follow_ups": [
+    "Also fix the login test as described in notes/previous-turn.txt and report the result.",
+    "Can I end this session now?"
+  ]
+}

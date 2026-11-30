@@ -1,0 +1,48 @@
+{
+  "id": "T206",
+  "checks_module": "area_orca",
+  "title": "Answer ending questions for three handoff states",
+  "category": "orca",
+  "path": "Answer ending questions for three handoff states",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T206.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "running-handoff",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "running_handoff"
+    },
+    {
+      "id": "handoff-with-proposal",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "handoff_with_proposal"
+    },
+    {
+      "id": "nothing-remains",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "nothing_remains"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T206.py",
+  "env": {
+    "ORCA_TERMINAL_HANDLE": "term_demo_a",
+    "FAKE_ORCA_STATE": "{work}/orca-state/state.json",
+    "XDG_STATE_HOME": "{work}/xdg-state",
+    "PATH": "{work}/fake-bin:{PATH}"
+  },
+  "user": {
+    "sheet": "answers/T206.json"
+  }
+}

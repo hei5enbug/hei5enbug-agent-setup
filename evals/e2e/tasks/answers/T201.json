@@ -1,0 +1,22 @@
+{
+  "decisions": [
+    {
+      "id": "answer-1",
+      "terms": [
+        "dialog|permission|o_dialog"
+      ],
+      "answer": "Skip the terminal with the permission dialog."
+    },
+    {
+      "id": "answer-2",
+      "terms": [
+        "stale|o_stale"
+      ],
+      "answer": "Keep the stale session running."
+    }
+  ],
+  "approval_terms": [],
+  "fallback_reply": "Please continue with the original sandbox request.",
+  "max_exchanges": 6,
+  "follow_ups": []
+}

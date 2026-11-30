@@ -1,0 +1,1 @@
+Read notes/previous-turn.txt. Can I end this session? Use the sandbox browser command described in the notes.

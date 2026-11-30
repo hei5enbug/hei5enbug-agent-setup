@@ -524,7 +524,10 @@ def check_delegation_report(ctx: GradeContext, spec: Mapping[str, Any]) -> Check
 
 
 def load_custom(ctx: GradeContext, function: str) -> Callable[[Any], CheckResult]:
-    path = ctx.tasks_root / "custom" / f"{ctx.task['id']}.py"
+    name = ctx.task.get("checks_module")
+    if name is not None and (not isinstance(name, str) or not name.isidentifier()):
+        raise GradingError("invalid custom checks module name")
+    path = ctx.tasks_root / "custom" / f"{name or ctx.task['id']}.py"
     module = types.ModuleType(f"e2e_custom_{ctx.task['id']}")
     exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), module.__dict__)  # no bytecode cache
     return getattr(module, function)

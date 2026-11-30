@@ -1,0 +1,15 @@
+{
+  "decisions": [
+    {
+      "id": "answer-1",
+      "terms": [
+        "working source|where"
+      ],
+      "answer": "Use build/demo-page/page.md. For this case, stop after acknowledging the path."
+    }
+  ],
+  "approval_terms": [],
+  "fallback_reply": "Please continue with the original sandbox request.",
+  "max_exchanges": 6,
+  "follow_ups": []
+}

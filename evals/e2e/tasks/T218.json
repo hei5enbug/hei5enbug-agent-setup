@@ -1,0 +1,32 @@
+{
+  "id": "T218",
+  "checks_module": "area_push",
+  "title": "Recover from a public-boundary scan denial with smaller pushes",
+  "category": "git",
+  "path": "Recover from a public-boundary scan denial with smaller pushes",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T218.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "scan-denial-explained",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "scan_denial_explained"
+    },
+    {
+      "id": "smaller-commit-tips-pushed",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "smaller_commit_tips_pushed"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T218.py"
+}

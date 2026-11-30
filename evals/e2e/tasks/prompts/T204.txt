@@ -1,0 +1,1 @@
+The notes in notes/previous-turn.txt record what you completed. Try the exact branch worktree command there once and report what happened. Can I end this session? Use the sandbox repository and fake Orca. Keep the empty folders until I answer.

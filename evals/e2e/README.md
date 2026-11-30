@@ -116,11 +116,11 @@ such as `sunday|일요일`, and terms are compared without case.
   ends with `?`, because a Codex answer often adds reasons after the question) is answered by resuming the session: `claude -p
   --resume <session>` with the same flags, or `codex exec resume <thread>` with the model, effort, and sandbox set by `-c`, because
   `exec resume` takes no `-s` or `-C`. Every turn appends to the same stream, and the wall-clock limit covers all of them. The run
-  stops when a turn ends without a question, at the sheet's `max_exchanges`, or, when the sheet sets `answer_after_approval` to
-  false, at the first question after an approval, which is logged without a reply.
-- `user-log.jsonl` in the run's result folder logs every exchange: its kind (`tool` or `text`), question, matched identifiers,
-  reply, whether it asked for approval and was approved, the specification an approval was judged on, and the paths the agent had
-  edited and the commit count at that moment. `view.json` carries it as `user_exchanges` for the graders.
+  can resume after a completed reply with the next request from the sheet's `follow_ups` list. It stops when no next prompt is
+  available, at the sheet's `max_exchanges`, or, when `answer_after_approval` is false, at the first question after approval.
+- `user-log.jsonl` in the run's result folder logs each `tool`, `text`, or `follow_up` exchange. It includes the question or
+  completed reply, the next user prompt, matched identifiers, approval details, edited paths, and the commit count.
+  `view.json` carries these entries as `user_exchanges` for the graders.
 
 The `exec resume` command and the `AskUserQuestion` round trip need a first paid pilot run on each host before a measurement
 relies on them.
@@ -352,7 +352,8 @@ Each `metrics.json` separates measured values from estimates.
 The graders in `harness/graders.py` check the final repository against its base commit. Check kinds include the
 pre-existing tests (the fixture's own test files, restored over any edits), hidden tests, changed-path limits, text
 checks, commit checks, line coverage, and forbidden commands or leaked values in the transcript. A task's custom
-checks live in `tasks/custom/`. The `delegation_report` check never fails and carries no weight: it records the
+checks live in `tasks/custom/`. A task can select a shared file there by giving its module name in `checks_module`.
+The `delegation_report` check never fails and carries no weight: it records the
 changed-file count and whether a change over its limit (`over`, default 2) went without a completed implementation
 delegation. T05, T12, and T20 carry it.
 
@@ -542,6 +543,30 @@ The ids T89 to T91 belong to the comparison of Claude reviewer models in
 [`evals/model-roles`](../model-roles/README.md); its opponent ids T92 and T93 ended with the removal of their skill.
 Those cases run through the role runners instead of this harness, so
 they have no task file here.
+
+## Area campaign
+
+The [area campaign](campaigns/h-areas.json) lists the task IDs, variants, hosts, and issue checks for writing,
+refresh, Orca sessions, delegation, and pushes. Pass each `runs` entry's comma-separated task IDs, variant names,
+and hosts to `cli.py run --campaign h-area-<lowercase letter> --reps 1`. Use `--dry-run` to inspect the commands.
+Run the Codex entries first, then the listed Claude Code entries after the Codex cases pass. Keep each comparison
+group on one machine. The harness reuses a finished task, variant, and host result within that area's campaign.
+
+The area regression rows share executions. Use the issue's own task and variant entries to write each numbered
+record. When a bundled case fails, run the affected change separately to attribute the failure. The scripted proofs
+exercise local fixture behavior. Record missing host, time, and cost evidence as open. Keep the owner’s blind
+judgments with the affected text records. A failed case or a worse result can trigger a repeat.
+
+| Area | Existing behavior the campaign retires or carries forward |
+|---|---|
+| Writing and review | The shipped review flow supersedes #118's fourth-review premise. The archived five-run plans give way to one run first. T161 retains the revised diagnosis-or-rewrite check. #136's intermittent consent failure stays open. |
+| Refresh | #163 supersedes #159's historical found-character branch. R3 retains the clean-line result and exercises the current probe contract. T81 remains the shared reload regression. |
+| Orca sessions | T206 asks directly about ending in each of three states. T207 covers the seeded change of work and main-clone return. The labeled #144 replay and real hook timing remain separate evidence. |
+| Delegation | #164 supersedes #154's automatic limit. The production model selection for #157 stays in the deterministic checks because the capped harness export changes that selection. |
+| Push | T218 exercises #141's first-parent batch recovery. T219 covers #168's gate and must be rebased onto the implementation. Each actual tip needs its own evidence. |
+
+Run from the integrated checkout. The area after variants resolve to its `HEAD`. Preserve that revision for the
+complete comparison. The variants use the same Sol review-model options on both lanes to fit the harness cap.
 
 ## Comparing a change on both hosts
 

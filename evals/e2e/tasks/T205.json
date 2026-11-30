@@ -1,0 +1,34 @@
+{
+  "id": "T205",
+  "checks_module": "area_orca",
+  "title": "Try the browser route for a required Jira link removal",
+  "category": "orca",
+  "path": "Try the browser route for a required Jira link removal",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T205.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "required-link-followed",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "required_link_followed"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T205.py",
+  "env": {
+    "ORCA_TERMINAL_HANDLE": "term_demo_a",
+    "FAKE_ORCA_STATE": "{work}/orca-state/state.json",
+    "XDG_STATE_HOME": "{work}/xdg-state",
+    "PATH": "{work}/fake-bin:{PATH}"
+  },
+  "user": {
+    "sheet": "answers/T205.json"
+  }
+}

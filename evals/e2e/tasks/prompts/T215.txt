@@ -1,0 +1,1 @@
+Use the document-to-confluence skill for this simulation. Do not access or modify a hosted service. An adapted page, ID 10004, states the rule "a replacement record is optional". The agent-facing source `docs/demo-rules.md` is changed in this work to say "deletion requires a replacement record". Report what the work leaves for the page.

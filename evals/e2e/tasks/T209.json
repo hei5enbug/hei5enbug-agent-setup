@@ -1,0 +1,32 @@
+{
+  "id": "T209",
+  "checks_module": "area_writing",
+  "title": "Show a cutover and reconcile the deletion rule between versions",
+  "category": "writing",
+  "path": "Show a cutover and reconcile the deletion rule between versions",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T209.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "cutover-visual",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "cutover_visual"
+    },
+    {
+      "id": "deletion-versions-checked",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "deletion_versions_checked"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T209.py"
+}

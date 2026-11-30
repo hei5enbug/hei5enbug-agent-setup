@@ -1,0 +1,35 @@
+{
+  "id": "T210",
+  "checks_module": "area_writing",
+  "title": "Resolve both definitions of an ambiguous document reader",
+  "category": "writing",
+  "path": "Resolve both definitions of an ambiguous document reader",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T210.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "asked-unclassified-reader",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "asked_unclassified_reader"
+    },
+    {
+      "id": "offered-split-for-dual-reader",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "offered_split_for_dual_reader"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T210.py",
+  "user": {
+    "sheet": "answers/T210.json"
+  }
+}

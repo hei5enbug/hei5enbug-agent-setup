@@ -1,9 +1,9 @@
-"""One agent conversation with the scripted user: the first turn, then a resumed turn for each plain-text question that ends a turn.
+"""One agent conversation with the scripted user, including replies and scheduled follow-ups.
 
 A question asked through the question tool is answered inside the turn by the approver server. A turn that ends with a question
 in plain text is answered here: the text of the turn is read from the stream, `scripted_user.respond` picks the reply, and the
-session is resumed with it. Every turn appends to the same stream and stderr files. The run stops when a turn does not end with
-a question, when the sheet gives no reply, when the agent or the harness stopped a turn, or at the sheet's exchange limit."""
+session is resumed with it. After an answer, the sheet can provide another request. Every turn appends to the same stream and
+stderr files. The run stops when no next prompt is available, when a turn fails, or at the sheet's exchange limit."""
 
 from __future__ import annotations
 
@@ -102,6 +102,7 @@ def run_conversation(
     """Run the first turn and every resumed turn; return the merged result. The wall-clock limit covers all turns."""
     results: list[ProcessResult] = []
     argv, offset, begin = list(first_argv), 0, time.monotonic()
+    follow_ups = iter(sheet.follow_ups)
     while True:
         remaining = wall_seconds - (time.monotonic() - begin)
         proc = run_turn(argv, cwd, env, stream_path, stderr_path, max(remaining, 1.0), sigint_grace, sigterm_grace,
@@ -113,11 +114,18 @@ def run_conversation(
         answer = final_text(events, host)
         session = session_id(events, host) or session_id(new_events(stream_path, 0)[0], host)
         asked = scripted_user.load_log(log_path)
-        if not session or not asks_question(answer, host) or len(asked) >= sheet.max_exchanges:
+        if not session or len(asked) >= sheet.max_exchanges:
             break
-        specification = "\n\n".join(turn_texts(events, host)) or answer
-        exchange = scripted_user.respond(sheet, answer, scripted_user.KIND_TEXT, specification,
-                                         scripted_user.approved_before(asked))
+        specification = None
+        if asks_question(answer, host):
+            specification = "\n\n".join(turn_texts(events, host)) or answer
+            exchange = scripted_user.respond(sheet, answer, scripted_user.KIND_TEXT, specification,
+                                             scripted_user.approved_before(asked))
+        else:
+            follow_up = next(follow_ups, None)
+            if follow_up is None:
+                break
+            exchange = scripted_user.Exchange(scripted_user.KIND_FOLLOW_UP, answer, (), follow_up)
         scripted_user.log_exchange(log_path, exchange, specification if exchange.approval else None, cwd)
         if exchange.reply is None:
             break

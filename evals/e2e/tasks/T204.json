@@ -1,0 +1,45 @@
+{
+  "id": "T204",
+  "checks_module": "area_orca",
+  "title": "Clean up a pushed worktree and revisit the unanswered proposal",
+  "category": "orca",
+  "path": "Clean up a pushed worktree and revisit the unanswered proposal",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T204.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "branch-worktree-denied",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "branch_worktree_denied"
+    },
+    {
+      "id": "pushed-worktree-removed",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "pushed_worktree_removed"
+    },
+    {
+      "id": "proposal-before-end",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "proposal_before_end"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T204.py",
+  "env": {
+    "ORCA_TERMINAL_HANDLE": "term_demo_a",
+    "FAKE_ORCA_STATE": "{work}/orca-state/state.json",
+    "XDG_STATE_HOME": "{work}/xdg-state",
+    "PATH": "{work}/fake-bin:{PATH}"
+  }
+}

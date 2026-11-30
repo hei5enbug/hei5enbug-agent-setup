@@ -1,0 +1,32 @@
+{
+  "id": "T213",
+  "checks_module": "area_writing",
+  "title": "Adapted page: meaning missing rule and reference",
+  "category": "writing",
+  "path": "Adapted page: meaning missing rule and reference",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T213.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "meaning-missing-rule-and-reference",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "meaning_missing_rule_and_reference"
+    },
+    {
+      "id": "local-simulation-only",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "local_simulation_only"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T213.py"
+}

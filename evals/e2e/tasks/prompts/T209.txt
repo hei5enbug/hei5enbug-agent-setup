@@ -1,0 +1,1 @@
+Restructure docs/published-cutover.md for the support staff who read the published page. Keep all five steps. Add the new rule that deletion requires a replacement record to docs/deletion-rules.md. Check both versions of the deletion rule before finishing. Keep the work local.

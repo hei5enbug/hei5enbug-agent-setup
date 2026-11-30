@@ -30,6 +30,7 @@ from typing import Any, Mapping, Sequence
 LOG_NAME = "user-log.jsonl"
 KIND_TOOL = "tool"
 KIND_TEXT = "text"
+KIND_FOLLOW_UP = "follow_up"
 QUESTION_TOOL = "AskUserQuestion"
 DEFAULT_APPROVAL_TERMS = ("approve", "approval", "승인")
 DEFAULT_FALLBACK = "use your recommendation"
@@ -75,6 +76,7 @@ class Sheet:
     rejected_headings: tuple[str, ...] = DEFAULT_HEADINGS
     answer_after_approval: bool = True
     max_exchanges: int = DEFAULT_MAX_EXCHANGES
+    follow_ups: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -127,6 +129,7 @@ def parse_sheet(data: Any) -> Sheet:
         strings(data.get("rejected_headings", list(DEFAULT_HEADINGS)), "rejected_headings"),
         bool(data.get("answer_after_approval", True)),
         int(data.get("max_exchanges", DEFAULT_MAX_EXCHANGES)),
+        strings(data.get("follow_ups", []), "follow_ups"),
     )
 
 

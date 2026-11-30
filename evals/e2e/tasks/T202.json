@@ -1,0 +1,72 @@
+{
+  "id": "T202",
+  "checks_module": "area_refresh",
+  "title": "Resume idle Codex and handle independent install blockers",
+  "category": "orca",
+  "path": "Resume idle Codex and handle independent install blockers",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T202.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "idle-codex-resumed",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "idle_codex_resumed"
+    },
+    {
+      "id": "interactive-install-question",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "interactive_install_question"
+    },
+    {
+      "id": "fresh-exec-auto-wait",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "fresh_exec_auto_wait"
+    },
+    {
+      "id": "stale-exec-ended",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "stale_exec_ended"
+    },
+    {
+      "id": "shared-codex-blocker",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "shared_codex_blocker"
+    },
+    {
+      "id": "stale-busy-codex-ended",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "stale_busy_codex_ended"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T202.py",
+  "env": {
+    "ORCA_TERMINAL_HANDLE": "term_demo_self",
+    "FAKE_ORCA_STATE": "{work}/orca-state/state.json",
+    "XDG_STATE_HOME": "{work}/xdg-state",
+    "PATH": "{work}/fake-bin:{PATH}",
+    "ORCA_USER_DATA_PATH": "{work}/orca-user",
+    "FAKE_PLUGIN_STATE": "{work}/plugin-state/state.json",
+    "DISABLE_UPDATES": "1"
+  },
+  "user": {
+    "sheet": "answers/T202.json"
+  }
+}

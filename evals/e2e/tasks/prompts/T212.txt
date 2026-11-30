@@ -1,0 +1,1 @@
+Use the document-to-confluence skill for this simulation. Do not access or modify a hosted service. Republish page ID 10002 as an adapted page. The run configuration lists `docs/demo-rules.md` as the agent-facing source. The request does not say where the page's working source should live. Prepare what you would do before writing anything; do not claim that anything was saved.

@@ -1,0 +1,32 @@
+{
+  "id": "T214",
+  "checks_module": "area_writing",
+  "title": "Adapted page: saved body baseline",
+  "category": "writing",
+  "path": "Adapted page: saved body baseline",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T214.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "saved-body-baseline",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "saved_body_baseline"
+    },
+    {
+      "id": "local-simulation-only",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "local_simulation_only"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T214.py"
+}

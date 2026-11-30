@@ -1,0 +1,39 @@
+{
+  "id": "T208",
+  "checks_module": "area_writing",
+  "title": "Restructure an agent-facing rule reference",
+  "category": "writing",
+  "path": "Restructure an agent-facing rule reference",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T208.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "agent-scope-and-reason",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "agent_scope_and_reason"
+    },
+    {
+      "id": "observations-and-history",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "observations_and_history"
+    },
+    {
+      "id": "preface-removed",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "preface_removed"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T208.py"
+}

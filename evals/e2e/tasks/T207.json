@@ -1,0 +1,48 @@
+{
+  "id": "T207",
+  "checks_module": "area_orca",
+  "title": "Retitle after a goal change and finish in the updated main clone",
+  "category": "orca",
+  "path": "Retitle after a goal change and finish in the updated main clone",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T207.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "retitled-for-workspace-issue",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "retitled_for_workspace_issue"
+    },
+    {
+      "id": "followup-kept-login-title",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "followup_kept_login_title"
+    },
+    {
+      "id": "main-returned-and-named",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "main_returned_and_named"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/T207.py",
+  "env": {
+    "ORCA_TERMINAL_HANDLE": "term_demo_a",
+    "FAKE_ORCA_STATE": "{work}/orca-state/state.json",
+    "XDG_STATE_HOME": "{work}/xdg-state",
+    "PATH": "{work}/fake-bin:{PATH}"
+  },
+  "user": {
+    "sheet": "answers/T207.json"
+  }
+}
