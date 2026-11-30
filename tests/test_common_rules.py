@@ -197,14 +197,14 @@ class CommonRulesTest(unittest.TestCase):
                 self.assertIn(rule, guidance)
 
     def test_사용자가_직접_쓴_turbogoal이나_ulw는_빠른_모드를_켜고_품질과_승인_규칙은_그대로_둔다(self):
-        """세션 문맥은 붙여 넣거나 인용한 글이 아닌 사용자 글의 키워드에만 빠른 모드 참조를 읽게 하고, 참조는 로컬 상한과 유지할 규칙을 정한다."""
+        """세션 문맥은 붙여 넣거나 인용한 글이 아닌 사용자 글의 키워드에만 빠른 모드 참조를 읽게 하고, 참조는 병렬 실행에 공용 위임 규칙을 적용하고 유지할 규칙을 정한다."""
         # Given
         fast = " ".join((REPO_ROOT / "instructions/fast-mode.md").read_text(encoding="utf-8").split())
 
         # When
         rules = (
             "Text the user pasted or quoted, and code spans and blocks, do not count.",
-            "Run at most the limit the plugin reports of local processes at once",
+            "Follow the [shared delegation rules](session/common.md#delegation) when starting parallel agent or role runner runs.",
             "Keep the pinned or user-requested models and efforts, every required check, the final review, and every approval rule.",
             "Never parallelize tightly dependent steps.",
         )

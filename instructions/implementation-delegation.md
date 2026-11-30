@@ -27,17 +27,24 @@ coordinator's acceptance check and its edit paths and resources are free. Accept
 assigned verification to pass. Never put a task and its prerequisite in one assignment. Tasks that only share
 files may go to one worker in sequence.
 
-Start at most `min(the limit the plugin reports - active implementation workers, ready independent tasks)`
-additional workers. The plugin reports the limit at each user prompt. It counts every agent run on this
-machine, takes the host's own limit into account, and denies a launch past it; start that launch after one of
-this session's running runs ends, and never poll.
-
-Launch independent ready tasks together. Queue any excess task and dispatch it when a slot and its resources
-are free. Never ask to raise the host limit.
+Launch independent ready tasks together under the [shared delegation rules](session/common.md#delegation).
+Queue any excess task and dispatch it when a slot and its resources are free. Never ask to raise the host limit.
 
 Never overlap conflicting ownership. Shared files, lockfiles, generated outputs, databases, ports, or build
 directories make tasks sequential unless the plan supplies independent resources for each task. Disjoint
 files alone do not prove independence.
+
+## Parallel runs
+
+- Compare the planned peak across the whole request with the memory recommendation from the prompt. If the
+  [shared delegation rules](session/common.md#delegation) call for a question, give the recommended number and its
+  memory reason. Offer to run all at once, use the recommendation, or use another number.
+- Record an explicit choice from the prompt or the answer before launching. Use
+  `python3 <Source directory>/scripts/parallel_limit.py choose --session HOST:SESSION` with the parallel choice
+  session from the prompt. Add `--limit <n>` for a number or `--unlimited` to run all at once.
+- Keep the choice and whether the first parallel launch has happened across compaction and automatic continuations.
+  Ask no parallel question after that launch, even if a later batch grows or memory pressure rises. The next user
+  prompt starts a new choice.
 
 ## Review and integration
 

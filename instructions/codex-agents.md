@@ -132,6 +132,7 @@ python3 <Source directory>/scripts/verify_spawn.py --parent "$CODEX_THREAD_ID" -
 Look up the capability's entry for `codex` in the [capability table](model-routing.md#capability-pins). The five
 capabilities are `investigation`, `implementation`, `design`, `language`, and `review`. The fallback rules in the
 Fallback section below apply.
+Before launching parallel runs, follow the [shared delegation rules](session/common.md#delegation).
 
 - `via: runner`: run the capability runner described below.
 - `via: agent`: spawn the agent named in the entry's `agent` field, passing the entry's `model` and `effort`

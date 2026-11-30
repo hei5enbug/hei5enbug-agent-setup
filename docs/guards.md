@@ -355,14 +355,11 @@ sent a 296-character report that differed from the passing draft.
 
 ## Request caps and parallel limit
 
-One hook script, `scripts/request_budget_hook.py`, and the role runner count the agents a user request starts and keep
-them within a limit that follows the machine. A request runs from one user prompt to the next, or from one turn of the main session to the next: a turn that ends starts a
-new request, so an automatic continuation, such as `/goal` or a Stop hook, gets its own count and the caps bound one
-continuation. The count lives in the
-approval state file of the session that received the prompt, so a plugin agent launch (`PreToolUse` on `Agent`, also
-`Task` and Codex `spawn_agent`), a role runner run, and a run that a role runner child starts, which sees the parent
-through `HEI5ENBUG_PARENT_SESSION`, all add to one count. A prompt, and the `Stop` event of the main session, reset it. `PostToolUse`, `PostToolUseFailure`, and
-`SubagentStop` record how a launch ended. On Codex, trust the hook in `/hooks`.
+The request budget hook and the role runner count delegated runs and enforce any parallel limit the user chooses.
+The approval state file of the session that received the prompt holds the run and retry budget. Agent launches,
+role runner runs, and launches by a role runner child linked through `HEI5ENBUG_PARENT_SESSION` share those counts.
+A prompt, and the `Stop` event of the main session, reset it. An automatic continuation gets fresh counts at `Stop`
+and keeps the user's parallel choice. On Codex, trust the hook in `/hooks`.
 
 - **Caps.** `request_run_cap` limits delegated runs, meaning plugin agent launches plus role runner child runs, and
   `request_retry_cap` limits retries, meaning a launch of the same agent type, or a role runner run of the same role,
@@ -374,24 +371,21 @@ through `HEI5ENBUG_PARENT_SESSION`, all add to one count. A prompt, and the `Sto
   delegated run, at most 39 runs and 4 retries in one request, so the run cap is the smallest multiple of ten above 39 and
   the retry cap is 4 plus one. It holds counts only, no session content. `0`, `off`, `false`, or `no` turns a cap off. A
   record with no delegated run would ship both caps as `0`.
-- **Parallel limit.** The limit is the lowest of the logical CPU count minus one, the available memory divided by one
-  run's estimated memory (rounded down), and the host's own limit, and at least one. The estimate comes from the
-  launch's working directory: 1536 MiB when a Gradle or Maven build file (`build.gradle`, `build.gradle.kts`,
-  `settings.gradle`, `settings.gradle.kts`, or `pom.xml`) exists in the folder itself or at its Git top level, and 512
-  MiB otherwise. `run_memory_mib` and `jvm_run_memory_mib` in `config/parallel-limit.json` set them; a missing, zero,
-  negative, or non-integer value uses the shipped one. On macOS, memory pressure level warning halves the limit (at
-  least one) and critical makes it one; an unreadable level changes nothing. Claude Code's own limit is
-  `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` (20 by default); on Codex it is `agents.max_concurrent_threads_per_session` in
-  `config.toml` when set, and unknown otherwise. A load average of at least twice the CPU count, or less than 10 percent of memory available, makes it one.
-  A CPU count or available memory that cannot be read leaves out that term and caps the result at six. Runs of every
-  session on this machine count, kept in `runs/running.json` under the plugin's state folder; a run counts from its launch
-  to its end, an entry whose process is gone is dropped, and so is one older than 2,700 seconds. A launch that would pass
-  the limit is denied with a message that starts with `Parallel limit reached` and says to start it after one of this
-  session's running runs ends, never to poll; a session with no running run of its own may always start one. The role
-  runner takes any number of pairs, runs at most the limit at once, and starts the next pair when one ends. The user
-  prompt context reports the limit, and `python3 scripts/parallel_limit.py` prints it. The shipped maximum in
-  `config/parallel-limit.json` is six until the case T36 of the record `evals/e2e/records/97.json` accepts the computed
-  limit on both hosts, and `HEI5ENBUG_PARALLEL_LIMIT_MAX` overrides it for an evaluation (`0` removes it).
+- **Memory recommendation.** Each user prompt reports available memory divided by the estimated MiB per run,
+  rounded down to at least one run. The estimate is 1536 MiB when the prompt's working directory or its Git top level
+  has a Gradle or Maven build file, and 512 MiB otherwise. Set the estimates with `run_memory_mib` and
+  `jvm_run_memory_mib` in `config/parallel-limit.json`. Missing or invalid estimates use the shipped values.
+  Unknown available memory gives a recommendation of six. On macOS, a pressure warning halves the recommendation,
+  down to at least one. Critical pressure or less than 10 percent memory available gives a recommendation of one.
+  The prompt also reports CPU capacity, load average, and the host limit for context.
+- **Parallel choice.** By default the plugin admits all parallel launches within the run and retry caps. Before
+  the first parallel launch, the main session asks once if the planned peak exceeds the memory recommendation
+  and the user has given no choice. When the user chooses a number or unlimited runs, the main session records it
+  with `python3 scripts/parallel_limit.py choose --session HOST:SESSION --limit <n>` or `--unlimited`. The choice
+  applies until the next user prompt. A numeric choice counts concurrent host agents and role runner pairs from
+  that request. When all slots are in use, role runner pairs wait for a slot. Host agent launches receive
+  `Parallel limit reached` and can start as soon as a running run ends, without another user question.
+  Unlimited runs follow the default admission rules.
 - **Not enforced.** Spend and elapsed time of a whole request. Neither host documents a hook that reports the spend of a
   request, and the elapsed time is visible only when a tool call happens, so the plugin cannot stop running work at a time
   budget. Codex `PostToolUse` does not say how a `spawn_agent` run ended, so a retry there is counted only when the

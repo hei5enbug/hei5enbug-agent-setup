@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -17,6 +18,9 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 sys.path.insert(0, str(REPO_ROOT / "tests"))
+import parallel_limit  # noqa: E402
+import request_budget  # noqa: E402
+import request_budget_hook  # noqa: E402
 import role_runner  # noqa: E402
 import role_runner_child  # noqa: E402
 import role_runner_config  # noqa: E402
@@ -3102,8 +3106,7 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertEqual({"A", "B"}, {name for name in "AB" if any(f"ASSIGN_{name}" in prompt for prompt in prompts)})
 
     BUDGET_ENV = {
-        "HEI5ENBUG_PARENT_SESSION": "claude:budget-session", "HEI5ENBUG_PARALLEL_LIMIT_MAX": "0",
-        "HEI5ENBUG_MACHINE_COUNTERS_FOR_TESTS": "0.5,12,0.5,0.5", "HEI5ENBUG_AVAILABLE_MEMORY_MB_FOR_TESTS": "20480",
+        "HEI5ENBUG_PARENT_SESSION": "claude:demo-session",
         "CLAUDE_PLUGIN_OPTION_REQUEST_RETRY_CAP": "0",
     }
 
@@ -3138,11 +3141,12 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertEqual(1, len(self.executions()))
 
     def test_병렬_한도가_1이면_쌍을_하나씩_차례로_실행한다(self):
-        """병렬 한도의 최댓값을 1로 두면 세 쌍의 자식은 겹치지 않고 하나가 끝난 뒤 다음이 시작된다.
-        잡는 회귀: 한도가 1인데 둘째 쌍이 첫 쌍이 끝나기 전에 시작되는 문제."""
+        """사용자가 한도 1을 고르면 한 쌍이 끝난 뒤 다음 쌍을 시작한다."""
         # Given
         pairs = self.pair_args("A", "B", "C")
-        env = {**self.BUDGET_ENV, "HEI5ENBUG_PARALLEL_LIMIT_MAX": "1", "CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP": "0"}
+        env = {**self.BUDGET_ENV, "CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP": "0"}
+        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.state_home)}):
+            parallel_limit.main(["choose", "--session", "claude:demo-session", "--limit", "1"])
 
         # When
         completed = self.run_runner("scout", *pairs, assignment=False, result=False, config={"sleep": 0.5}, extra_env=env)
@@ -3152,6 +3156,68 @@ class RoleRunnerTest(unittest.TestCase):
         starts = sorted(call["started"] for call in self.executions())
         self.assertEqual(3, len(starts))
         self.assertGreaterEqual(min(b - a for a, b in zip(starts, starts[1:])), 0.4)
+
+    def test_선택이_없으면_두_호스트_실행_뒤에도_역할_실행기를_시작한다(self):
+        """메모리 권장 수가 2이고 두 호스트 에이전트가 실행 중이어도 선택이 없으면 역할 실행기를 시작한다."""
+        # Given
+        who = ("claude", "demo-session")
+        env = {
+            **self.BUDGET_ENV, "HEI5ENBUG_PARALLEL_LIMIT_MAX": "2",
+            "HEI5ENBUG_MACHINE_COUNTERS_FOR_TESTS": "1.0,12,0.5,0.5",
+            "HEI5ENBUG_AVAILABLE_MEMORY_MB_FOR_TESTS": "1024",
+        }
+        with (
+            mock.patch.dict(os.environ, {**env, "XDG_STATE_HOME": str(self.state_home)}, clear=True),
+            mock.patch.object(parallel_limit, "memory_pressure_level", return_value=None),
+        ):
+            os.environ.pop("HEI5ENBUG_PARENT_SESSION")
+            report = request_budget_hook.on_prompt({"cwd": str(self.workspace)}, who)
+            request_budget.admit(who, "worker", "demo-host-1")
+            request_budget.admit(who, "worker", "demo-host-2")
+
+        # When
+        completed = self.run_runner("scout", extra_env=env)
+
+        # Then
+        self.assertIn("Memory recommendation: 2 parallel runs", report["hookSpecificOutput"]["additionalContext"])
+        self.assertEqual(0, completed.returncode, completed.stderr)
+        self.assertEqual(1, len(self.executions()))
+
+    def test_다른_실행기의_실행이_끝나면_기다리던_실행기를_시작한다(self):
+        """호스트와 다른 실행기가 두 자리를 채우면 다음 실행기는 기다리다가 다른 실행기가 끝날 때 시작한다."""
+        # Given
+        who = ("claude", "demo-session")
+        args = role_runner.build_parser().parse_args(
+            ["scout", "--assignment", str(self.assignment), "--result", str(self.result)],
+        )
+        run = role_runner.plan(args)
+        external = role_runner.Gate(run, who)
+        queued = role_runner.Gate(run, who)
+        waiting = threading.Event()
+        original_wait = queued.condition.wait
+        results = []
+
+        def wait(timeout):
+            waiting.set()
+            return original_wait(timeout)
+
+        worker = threading.Thread(target=lambda: results.append(queued.acquire("demo-queued")), daemon=True)
+        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.state_home)}), \
+                mock.patch.object(queued.condition, "wait", side_effect=wait):
+            parallel_limit.main(["choose", "--session", "claude:demo-session", "--limit", "2"])
+            request_budget.admit(who, "worker", "demo-host")
+            external.acquire("demo-external")
+
+            # When
+            worker.start()
+            blocked = waiting.wait(timeout=3)
+            external.release("demo-external", ok=True)
+            worker.join(timeout=3)
+
+        # Then
+        self.assertTrue(blocked)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual([None], results)
 
     def test_배치의_종료_코드는_쌍_가운데_가장_큰_값이고_상태_줄은_입력_순서다(self):
         """첫 쌍이 실행 오류(3), 둘째 쌍이 답변 없음(4)이면 종료 코드는 4이고 상태 줄은 입력 순서로 3, 4이다."""

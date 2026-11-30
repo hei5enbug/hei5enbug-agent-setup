@@ -1,11 +1,4 @@
-"""Hook that counts agent launches per user request and denies one past a cap or past the parallel limit.
-
-`UserPromptSubmit` starts a new request and reports the parallel limit, and so does `Stop`, because a turn that ends is
-followed by an automatic continuation, such as a goal or a Stop hook, that no prompt precedes. `PreToolUse` on the agent tool admits or denies
-a launch, `PostToolUse` and `PostToolUseFailure` record how it ended, and `SubagentStop` stops counting a background
-launch. Role runner runs are admitted by the role runner itself, through the same count. The hook fails open: a
-session the state store cannot key is never denied.
-"""
+"""Report memory guidance and apply request caps and user-chosen parallel limits to agent launches."""
 
 from __future__ import annotations
 
@@ -19,7 +12,6 @@ import plugin_toggles
 import request_budget
 
 AGENT_TOOLS = frozenset({"Agent", "Task", "spawn_agent"})
-LIMIT_LINE = "Parallel agent limit: {limit} runs at once on this machine; the plugin denies a launch past it."
 
 
 def deny(reason: str) -> dict:
@@ -29,6 +21,13 @@ def deny(reason: str) -> dict:
 def agent_kind(tool_input: object) -> str:
     fields = tool_input if isinstance(tool_input, dict) else {}
     return str(fields.get("subagent_type") or fields.get("agent_type") or "default")
+
+
+def runs_in_background(event: dict) -> bool:
+    if event.get("tool_name") == "spawn_agent" or plugin_toggles.detect_host() == "codex":
+        return True
+    tool_input = event.get("tool_input")
+    return isinstance(tool_input, dict) and tool_input.get("run_in_background") is True
 
 
 def response_failed(response: object) -> bool:
@@ -44,34 +43,39 @@ def response_failed(response: object) -> bool:
 def on_prompt(event: dict, who: tuple[str, str]) -> dict | None:
     if event.get("agent_id") or request_budget.approval_state.parent_session() is not None:
         return None
-    request_budget.reset(who)
-    line = LIMIT_LINE.format(limit=parallel_limit.current_limit(who[0], event.get("cwd") or "."))
+    request_budget.reset(who, new_prompt=True)
+    runs, reason, counters = parallel_limit.memory_guidance(event.get("cwd") or ".")
+    cpu = max(1, counters.cpu_count - 1) if counters.cpu_count else "unknown"
+    load = f"{counters.load_average:g}" if counters.load_average is not None else "unknown"
+    host = parallel_limit.host_limit(who[0]) or "unknown"
+    line = (
+        f"Memory recommendation: {runs} parallel runs ({reason}). The plugin enforces only a parallel limit "
+        f"chosen by the user for this request. CPU capacity: {cpu}. Load average: {load}. "
+        f"Host limit: {host}. Parallel choice session: `{request_budget.label(who)}`."
+    )
     return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": line}}
 
 
 def on_stop(event: dict, who: tuple[str, str]) -> None:
-    """A turn of the main session ended: whatever continues the session next is a new request."""
+    """Reset the main session's run and retry caps for its next turn."""
     if event.get("agent_id") or request_budget.approval_state.parent_session() is not None:
         return None
     request_budget.reset(who)
 
 
 def on_launch(event: dict, who: tuple[str, str]) -> dict | None:
-    tool_input = event.get("tool_input")
-    background = isinstance(tool_input, dict) and tool_input.get("run_in_background") is True
     run_id = str(event.get("tool_use_id") or uuid.uuid4())
     reason = request_budget.admit(
-        who, agent_kind(tool_input), run_id, background=background, pid=parallel_limit.host_pid(),
-        cwd=event.get("cwd") or ".",
+        who, agent_kind(event.get("tool_input")), run_id, background=runs_in_background(event),
+        pid=parallel_limit.host_pid(),
     )
     return deny(reason) if reason else None
 
 
 def on_end(event: dict, who: tuple[str, str], failed: bool) -> None:
-    tool_input = event.get("tool_input")
-    background = isinstance(tool_input, dict) and tool_input.get("run_in_background") is True
     request_budget.finish(
-        who, agent_kind(tool_input), str(event.get("tool_use_id") or ""), ok=not failed, background=background,
+        who, agent_kind(event.get("tool_input")), str(event.get("tool_use_id") or ""), ok=not failed,
+        background=runs_in_background(event),
     )
 
 

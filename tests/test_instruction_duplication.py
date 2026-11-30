@@ -61,12 +61,11 @@ COMMON_OWNED = (
 
 # Scheduling policy the shared implementation delegation reference owns outright.
 EXECUTION_OWNED = (
-    "min(the limit the plugin reports - active implementation workers, ready independent tasks)",
     "Disjoint files alone do not prove independence.",
     "Queue any excess task and dispatch it",
     "Fallback never bypasses a missing user decision, permission restriction, or failed acceptance check.",
 )
-LEGACY_SCHEDULING = ("Run at most 6",)
+LEGACY_SCHEDULING = ("Run at most 6", "the limit the plugin reports")
 
 # Each canonical sentence lives in exactly its owner files; the other instruction files refer to it.
 SENTENCE_OWNERS = (

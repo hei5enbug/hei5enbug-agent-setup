@@ -37,8 +37,8 @@ When a request is clear, make the change it asks for and only these follow-on ed
 change made false, and text that a repository rule requires for something the change adds, such as a new command or
 option. Add no other design, tests, implementation, documentation, or planning that the request did not ask for.
 
-Prepare the fewest tasks that give clear ownership. One cohesive task uses one owner. The limit the plugin
-reports is an upper bound, not a target; never split work or batch unrelated reads merely to fill slots.
+Prepare the fewest tasks that give clear ownership. One cohesive task uses one owner. Never split work or batch
+unrelated reads merely to fill slots.
 
 At any point, ask the user before assigning a change to a tracked file outside the request or the accepted plan,
 such as a shared file that no task may edit. Wait for the answer, and make no such change without approval.

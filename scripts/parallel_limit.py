@@ -1,13 +1,4 @@
-"""The parallel limit for agent runs on this machine and the machine-wide list of runs that count against it.
-
-The limit is the lowest of the logical CPU count minus one, the available memory divided by one run's estimated
-memory, and the host's own limit, and at least one. The estimate is 1536 MiB when the launch's working directory is a
-JVM build workspace (a Gradle or Maven build file in its Git top level or in the folder itself) and 512 MiB otherwise;
-`run_memory_mib` and `jvm_run_memory_mib` in the shipped `config/parallel-limit.json` replace them. A known load or
-memory shortage makes it one. A CPU count or available memory that cannot be read leaves its term out and caps the
-result at six. On macOS, memory pressure warning halves the limit, and critical makes it one. `HEI5ENBUG_PARALLEL_LIMIT_MAX`
-and `max` in the shipped file set a further maximum.
-"""
+"""Memory guidance and shared state for user-chosen parallel limits."""
 
 from __future__ import annotations
 
@@ -18,16 +9,17 @@ import subprocess
 import sys
 import time
 import tomllib
+import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
 import machine_load
 import session_memory
+from approval_state_store import _write, session_key, state_dir as approval_state_dir
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "parallel-limit.json"
-MAX_ENV = "HEI5ENBUG_PARALLEL_LIMIT_MAX"
-UNREADABLE_CAP = 6
+UNKNOWN_MEMORY_RUNS = 6
 RUN_MEMORY_MIB = 512
 JVM_RUN_MEMORY_MIB = 1536
 RUN_MEMORY_KEY = "run_memory_mib"
@@ -43,41 +35,24 @@ SHELLS = frozenset({"sh", "bash", "zsh", "dash"})
 PS_TIMEOUT_SECONDS = 1
 
 
-def compute_limit(
-    cpus: int | None,
-    available_mb: int | None,
-    load_average: float | None,
+def memory_recommendation(
+    available_mib: int | None,
     memory_fraction: float | None,
-    host_limit: int | None,
-    maximum: int | None = None,
     run_memory_mib: int = RUN_MEMORY_MIB,
     pressure: int | None = None,
-) -> int:
-    """The number of agent runs that may run at once, from the counters of one moment.
-
-    `pressure` is the macOS memory pressure level: 2 halves the limit and 4 makes it one.
-    """
-    shortage = (
-        (load_average is not None and cpus and load_average >= machine_load.LOAD_FACTOR * cpus)
-        or (memory_fraction is not None and memory_fraction < machine_load.MEMORY_FRACTION)
-    )
-    if shortage:
-        return 1
-    terms = []
-    if cpus:
-        terms.append(cpus - 1)
-    if available_mb is not None:
-        terms.append(available_mb // run_memory_mib)
-    if host_limit is not None:
-        terms.append(host_limit)
-    if not cpus or available_mb is None:
-        terms.append(UNREADABLE_CAP)
-    if maximum is not None:
-        terms.append(maximum)
-    result = max(1, min(terms))
+) -> tuple[int, str]:
     if pressure == PRESSURE_CRITICAL:
-        return 1
-    return max(1, result // 2) if pressure == PRESSURE_WARNING else result
+        return 1, "critical memory pressure"
+    if memory_fraction is not None and memory_fraction < machine_load.MEMORY_FRACTION:
+        return 1, f"{memory_fraction:.1%} of memory available"
+    if available_mib is None:
+        runs, reason = UNKNOWN_MEMORY_RUNS, "available memory could not be read"
+    else:
+        runs = available_mib // run_memory_mib
+        reason = f"{available_mib} MiB available, estimated {run_memory_mib} MiB per run"
+    if pressure == PRESSURE_WARNING:
+        return max(1, runs // 2), f"{reason}, memory pressure warning"
+    return max(1, runs), reason
 
 
 def git_top_level(start: Path) -> Path | None:
@@ -121,18 +96,6 @@ def run_memory_mib(cwd: str) -> int:
     if is_jvm_workspace(cwd):
         return configured_estimate(JVM_RUN_MEMORY_KEY, JVM_RUN_MEMORY_MIB)
     return configured_estimate(RUN_MEMORY_KEY, RUN_MEMORY_MIB)
-
-
-def configured_maximum() -> int | None:
-    """The maximum from the environment switch, else from the shipped file; None means no maximum."""
-    text = os.environ.get(MAX_ENV)
-    if text is not None and text.strip().isdigit():
-        return int(text) or None
-    try:
-        value = json.loads(CONFIG_PATH.read_text(encoding="utf-8")).get("max")
-    except (OSError, ValueError, AttributeError):
-        return UNREADABLE_CAP
-    return value if type(value) is int and value > 0 else None
 
 
 def codex_host_limit(home: Path) -> int | None:
@@ -200,19 +163,17 @@ def read_available_mb(fraction: float | None) -> int | None:
     return int(total * fraction) // session_memory.MEBIBYTE if total and fraction is not None else None
 
 
-def current_limit(host: str, cwd: str = ".") -> int:
+def memory_guidance(cwd: str = ".") -> tuple[int, str, machine_load.Counters]:
     counters = machine_load.system_counters(cwd)
-    return compute_limit(
-        counters.cpu_count, read_available_mb(counters.memory_available_fraction), counters.load_average,
-        counters.memory_available_fraction,
-        host_limit(host), configured_maximum(), run_memory_mib(cwd), memory_pressure_level(),
+    runs, reason = memory_recommendation(
+        read_available_mb(counters.memory_available_fraction), counters.memory_available_fraction,
+        run_memory_mib(cwd), memory_pressure_level(),
     )
+    return runs, reason, counters
 
 
 def state_dir() -> Path:
-    import approval_state_store
-
-    return approval_state_store.state_dir().parent / "runs"
+    return approval_state_dir().parent / "runs"
 
 
 def pid_alive(pid: object) -> bool:
@@ -257,6 +218,36 @@ def locked():
             fcntl.flock(handle, fcntl.LOCK_UN)
 
 
+def request_path(path: Path, session: str) -> Path:
+    return path.with_name(f"choice-{session.replace(':', '-', 1)}.json")
+
+
+def read_request(path: Path) -> tuple[str | None, int | None]:
+    """Read the prompt identifier and choice while holding the shared lock. Zero means unlimited."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, None
+    if not isinstance(data, dict):
+        return None, None
+    prompt = data.get("prompt")
+    limit = data.get("limit")
+    return prompt if isinstance(prompt, str) else None, limit if type(limit) is int and limit >= 0 else None
+
+
+def start_request(path: Path, session: str) -> None:
+    """Rotate the prompt identifier and clear the choice while holding the shared lock."""
+    _write(request_path(path, session), {"prompt": uuid.uuid4().hex})
+
+
+def choose(session: str, limit: int) -> None:
+    """Record a positive limit or zero for unlimited runs."""
+    with locked() as path:
+        choice_path = request_path(path, session)
+        prompt, _ = read_request(choice_path)
+        _write(choice_path, {"prompt": prompt, "limit": limit})
+
+
 def read_entries(path: Path) -> list[dict]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -271,20 +262,12 @@ def read_entries(path: Path) -> list[dict]:
 
 
 def write_entries(path: Path, entries: list[dict]) -> None:
-    temp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    temp.write_text(json.dumps({"entries": entries}, sort_keys=True), encoding="utf-8")
-    os.replace(temp, path)
+    _write(path, {"entries": entries})
 
 
 def live_entries(entries: list[dict], now: float, alive=pid_alive) -> list[dict]:
     """The entries still running: not older than the run time limit and with a process that still exists."""
     return [entry for entry in entries if now - entry["started"] <= MAX_RUN_SECONDS and alive(entry.get("pid"))]
-
-
-def over_limit(entries: list[dict], session: str, limit: int) -> bool:
-    """Whether one more run from `session` would exceed the limit; a session with no running run of its own may always start one."""
-    own = sum(1 for entry in entries if entry["session"] == session)
-    return own > 0 and len(entries) >= limit
 
 
 def add_entry(entries: list[dict], entry: dict) -> list[dict]:
@@ -310,9 +293,29 @@ def now() -> float:
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
-    parser = argparse.ArgumentParser(description="Print the parallel agent limit this machine gives now.")
+    parser = argparse.ArgumentParser(description="Print the current memory recommendation or record a parallel choice.")
     parser.add_argument("--host", choices=("claude", "codex"), default="claude")
-    print(current_limit(parser.parse_args(argv).host))
+    commands = parser.add_subparsers(dest="command")
+    choose_parser = commands.add_parser("choose", help="record the user's choice for this request")
+    choose_parser.add_argument("--session", metavar="HOST:SESSION")
+    choice = choose_parser.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--limit", type=int)
+    choice.add_argument("--unlimited", action="store_true")
+    args = parser.parse_args(argv)
+    if args.command is None:
+        print(memory_guidance()[0])
+        return 0
+    session_text = args.session
+    if session_text is None:
+        from role_runner_child import parent_session
+
+        session_text = parent_session(os.environ) or ""
+    host, _, session = session_text.partition(":")
+    if host not in ("claude", "codex") or session_key(session) is None:
+        choose_parser.error("--session must identify a claude or codex session as HOST:SESSION")
+    if args.limit is not None and args.limit < 1:
+        choose_parser.error("--limit must be a positive integer")
+    choose(session_text, 0 if args.unlimited else args.limit)
     return 0
 
 

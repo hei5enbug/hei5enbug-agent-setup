@@ -10,10 +10,8 @@ it.
   would choose to save context, and start each next step as soon as its inputs are ready.
 - Run long checks, builds, and evaluations in the background and keep working while they run.
 - Never parallelize tightly dependent steps. Shared files and other shared resources still get one owner at a time.
-- Run at most the limit the plugin reports of local processes at once: role runners, test runs, builds, and
-  evaluation runs. The plugin computes it from the free CPU and memory and the host's own limit. A subagent that
-  runs in the host counts only for the local processes it starts.
+- Follow the [shared delegation rules](session/common.md#delegation) when starting parallel agent or role runner runs.
 - On Claude Code, the host's own `ultracode` keyword runs a request as a multi-agent workflow. Fast mode does not
-  start one; when the user writes both keywords, the workflow runs under the same cap.
+  start one.
 - Keep the pinned or user-requested models and efforts, every required check, the final review, and every approval rule.
-- In the final report, say that fast mode ran and give the limit the plugin reported.
+- In the final report, say that fast mode ran and give the parallel limit if the user chose one.

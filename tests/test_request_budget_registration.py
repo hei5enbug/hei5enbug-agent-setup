@@ -1,4 +1,4 @@
-"""요청 예산의 등록: 옵션 기본값은 커밋한 분포에서 나오고, 훅은 두 호스트의 이벤트에 등록되며, 지시문은 고정된 6 대신 플러그인이 알리는 한도를 가리킨다."""
+"""요청 예산 옵션, 훅 등록, 병렬 실행 지침을 검사한다."""
 
 from __future__ import annotations
 
@@ -45,20 +45,32 @@ class RequestBudgetRegistrationTest(unittest.TestCase):
         self.assertEqual(found["UserPromptSubmit"], [""])
         self.assertEqual(found["Stop"], [""])
 
-    def test_지시문은_고정된_여섯_대신_플러그인이_알리는_한도를_가리킨다(self):
-        """위임, 실행, 빠른 모드 지시문은 플러그인이 알리는 한도를 쓰고 6 - 식이나 여섯 병렬을 남기지 않는다."""
+    def test_공유_지시문은_첫_병렬_시작_전에만_필요하면_묻는다(self):
+        """계획한 최대 동시 실행 수가 메모리 권장 수를 넘고 선택이 없을 때 첫 병렬 시작 전에 한 번만 묻는다."""
         # given
-        delegation = (REPO_ROOT / "instructions" / "implementation-delegation.md").read_text(encoding="utf-8")
-        agents = (REPO_ROOT / "instructions" / "claude-agents.md").read_text(encoding="utf-8")
-        fast = (REPO_ROOT / "instructions" / "fast-mode.md").read_text(encoding="utf-8")
+        instructions = REPO_ROOT / "instructions"
+        common = instructions / "session" / "common.md"
+        refs = ("implementation-delegation.md", "claude-agents.md", "codex-agents.md", "fast-mode.md")
 
-        # when / then
-        self.assertIn("the limit the plugin reports", delegation)
-        self.assertNotIn("6 - active", delegation)
-        self.assertIn("the limit the plugin reports", agents)
-        self.assertNotIn("up to six in parallel", agents)
-        self.assertIn("the limit the plugin reports", fast)
-        self.assertNotIn("nproc", fast)
+        # when
+        rules = " ".join(common.read_text(encoding="utf-8").split())
+        documents = [(instructions / name).read_text(encoding="utf-8") for name in refs]
+
+        # then
+        self.assertIn("request's first parallel launch", rules)
+        self.assertIn("Ask once only before that launch if the planned peak exceeds the memory recommendation", rules)
+        self.assertIn("and the user gave no choice", rules)
+        self.assertIn("[parallel runs](../implementation-delegation.md)", rules)
+        self.assertIn("Ask no parallel question after that launch", documents[0])
+        self.assertIn("across compaction and automatic continuations", documents[0])
+        self.assertIn("choose --session HOST:SESSION", documents[0])
+        for document in documents:
+            self.assertIn("session/common.md#delegation", document)
+        for path in instructions.rglob("*.md"):
+            document = " ".join(path.read_text(encoding="utf-8").split())
+            self.assertNotIn("the limit the plugin reports", document)
+            self.assertNotIn("denies a launch past it", document)
+        self.assertNotIn("nproc", documents[-1])
 
 
 if __name__ == "__main__":

@@ -11,13 +11,12 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
+import parallel_limit as parallel  # noqa: E402
 import request_budget as budget  # noqa: E402
 import request_distribution as dist  # noqa: E402
 
 ME = ("claude", "session-me")
 OTHER = ("claude", "session-other")
-THIRD = ("claude", "session-third")
-BIG = 1000
 
 
 @pytest.fixture(autouse=True)
@@ -43,7 +42,6 @@ def set_caps(monkeypatch, runs=None, retries=None):
 
 
 def start(who, name, kind="agent", **options):
-    options.setdefault("limit", BIG)
     return budget.admit(who, kind, name, pid=os.getpid(), **options)
 
 
@@ -106,7 +104,7 @@ def test_다음_프롬프트_뒤에는_개수가_0이다(monkeypatch):
     denied = start(ME, "b")
 
     # when
-    budget.reset(ME)
+    budget.reset(ME, new_prompt=True)
     again = start(ME, "c")
 
     # then
@@ -246,11 +244,12 @@ def test_병렬_한도는_이_세션의_다음_시작을_자기_실행이_끝날
     """한도 1에서 같은 세션의 둘째 시작은 기다리라는 메시지로 거부되고 개수는 오르지 않으며, 다른 세션의 첫 시작은 허용된다."""
     # given
     set_caps(monkeypatch, runs=0, retries=0)
-    first = start(ME, "a", limit=1)
+    parallel.choose("claude:session-me", 1)
+    first = start(ME, "a")
 
     # when
-    denial = start(ME, "b", limit=1)
-    other = start(OTHER, "c", limit=1)
+    denial = start(ME, "b")
+    other = start(OTHER, "c")
 
     # then
     assert first is None and other is None
@@ -258,52 +257,60 @@ def test_병렬_한도는_이_세션의_다음_시작을_자기_실행이_끝날
     assert budget.counts(ME)["runs"] == 1
 
 
-def test_자기_실행이_끝나면_다시_시작할_수_있다(monkeypatch):
-    """이 세션의 실행이 끝나면 한도가 차 있어도 하나를 시작할 수 있고, 둘째는 다시 거부된다."""
+def test_다른_세션이_실행_중이어도_이_요청의_빈자리를_쓸_수_있다(monkeypatch):
+    """다른 세션에서 두 실행이 돌아가도 한도 2를 고른 요청은 자체 실행 두 개를 시작할 수 있다."""
     # given
     set_caps(monkeypatch, runs=0, retries=0)
-    start(ME, "a", limit=1)
-    start(OTHER, "c", limit=1)
+    parallel.choose("claude:session-me", 2)
+    start(OTHER, "other-1")
+    start(OTHER, "other-2")
+    start(ME, "a")
 
     # when
-    budget.finish(ME, "agent", "a", ok=True)
-    again = start(ME, "d", limit=1)
-    second = start(ME, "e", limit=1)
+    result = start(ME, "b")
 
     # then
-    assert again is None and second is not None
-    assert start(THIRD, "f", limit=1) is None
+    assert result is None
 
 
-def test_한도_3에서_이곳_하나와_다른_곳_둘이_돌면_이_세션은_거부되고_셋째_세션은_허용된다(monkeypatch):
-    """이슈의 예: 한도 3, 이 세션 1개와 다른 세션 2개 실행 중이면 이 세션은 거부, 끝난 뒤 허용, 실행 없는 셋째 세션은 하나 허용이다."""
+def test_선택한_병렬_한도의_마지막_자리에는_동시에_와도_하나만_들어간다(monkeypatch):
+    """한도 1을 고르고 두 시작이 동시에 오면 하나만 허용되고 개수도 한 번만 오른다."""
     # given
     set_caps(monkeypatch, runs=0, retries=0)
-    for who, name in ((ME, "a"), (OTHER, "b"), (OTHER, "c")):
-        assert start(who, name, limit=3) is None
+    parallel.choose("claude:session-me", 1)
+    ready = threading.Barrier(2)
+    outcomes = []
+
+    def attempt(name):
+        ready.wait()
+        outcomes.append(start(ME, name))
+
+    threads = [threading.Thread(target=attempt, args=(name,)) for name in ("a", "b")]
 
     # when
-    denied = start(ME, "d", limit=3)
-    third = start(THIRD, "e", limit=3)
-    budget.finish(ME, "agent", "a", ok=True)
-    allowed = start(ME, "d", limit=3)
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
 
     # then
-    assert denied.startswith(budget.LIMIT_MARKER)
-    assert third is None and allowed is None
+    assert sum(outcome is None for outcome in outcomes) == 1
+    assert any(outcome and outcome.startswith("Parallel limit reached") for outcome in outcomes)
+    assert budget.counts(ME)["runs"] == 1
 
 
 def test_백그라운드_실행은_하위_에이전트가_멈출_때까지_자리를_차지한다(monkeypatch):
     """백그라운드로 시작해 성공으로 끝난 실행은 end_background 전까지 자리를 차지한다."""
     # given
     set_caps(monkeypatch, runs=0, retries=0)
-    start(ME, "a", limit=1, background=True)
+    parallel.choose("claude:session-me", 1)
+    start(ME, "a", background=True)
     budget.finish(ME, "agent", "a", ok=True, background=True)
 
     # when
-    blocked = start(ME, "b", limit=1)
+    blocked = start(ME, "b")
     budget.end_background(ME)
-    freed = start(ME, "b", limit=1)
+    freed = start(ME, "b")
 
     # then
     assert blocked is not None and freed is None
@@ -313,10 +320,11 @@ def test_프로세스가_사라진_항목은_더_이상_세지_않는다(monkeyp
     """살아 있지 않은 프로세스의 항목은 한도에 세지 않는다."""
     # given
     set_caps(monkeypatch, runs=0, retries=0)
-    start(ME, "a", limit=1, alive=lambda pid: True)
+    parallel.choose("claude:session-me", 1)
+    start(ME, "a", alive=lambda pid: True)
 
     # when
-    result = start(ME, "b", limit=1, alive=lambda pid: False)
+    result = start(ME, "b", alive=lambda pid: False)
 
     # then
     assert result is None

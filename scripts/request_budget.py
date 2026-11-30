@@ -32,8 +32,8 @@ CAP_MESSAGE = (
     "count, and the user can raise `{option}`."
 )
 LIMIT_MESSAGE = (
-    LIMIT_MARKER + ": {running} agent runs are running on this machine and the parallel limit is {limit}. Do not poll. "
-    "Start this run after one of this session's running runs ends."
+    LIMIT_MARKER + ": this request has {running} active runs and the user chose a limit of {limit}. "
+    "Start this run as soon as a running run ends. Do not poll or ask the user."
 )
 
 
@@ -75,11 +75,15 @@ def label(who: tuple[str, str]) -> str:
     return f"{who[0]}:{who[1]}"
 
 
-def reset(who: tuple[str, str]) -> None:
-    """Start a new request: counts begin at zero at the next user prompt and after each turn of the main session ends."""
+def reset(who: tuple[str, str], *, new_prompt: bool = False) -> None:
+    """Reset caps at a prompt or Stop and rotate the parallel choice only at a prompt."""
     def change(data):
         data["request_budget"] = {"runs": 0, "retries": 0, "last": {}}
-    approval_state._mutate(who[0], who[1], change)
+
+    with parallel_limit.locked() as path:
+        approval_state._mutate(who[0], who[1], change)
+        if new_prompt:
+            parallel_limit.start_request(path, label(who))
 
 
 def counts(who: tuple[str, str]) -> dict:
@@ -96,7 +100,7 @@ def cap_denial(budget: dict, kind: str, run_cap: int, retry_cap: int) -> str | N
 
 def admit(
     who: tuple[str, str], kind: str, run_id: str, *, background: bool = False, pid: int | None = None,
-    limit: int | None = None, now: float | None = None, alive=parallel_limit.pid_alive, cwd: str = ".",
+    now: float | None = None, alive=parallel_limit.pid_alive,
 ) -> str | None:
     """Count a launch and register it as running, or return the denial message and change nothing.
 
@@ -104,18 +108,22 @@ def admit(
     Two launches at once are admitted one after the other, so the cap and the limit hold under a race.
     """
     run_cap, retry_cap = cap(RUN_CAP_KEY, who[0]), cap(RETRY_CAP_KEY, who[0])
-    moment = parallel_limit.now() if now is None else now
+    session = label(who)
     with parallel_limit.locked() as path:
+        moment = parallel_limit.now() if now is None else now
         entries = parallel_limit.live_entries(parallel_limit.read_entries(path), moment, alive)
+        prompt, limit = parallel_limit.read_request(parallel_limit.request_path(path, session))
+        if limit:
+            running = sum(entry["session"] == session and entry.get("prompt") == prompt for entry in entries)
+            if running >= limit:
+                return cap_denial(counts(who), kind, run_cap, retry_cap) or LIMIT_MESSAGE.format(
+                    running=running, limit=limit,
+                )
         verdict: dict = {}
 
         def change(data):
             budget = data["request_budget"]
             reason = cap_denial(budget, kind, run_cap, retry_cap)
-            if reason is None:
-                allowed = parallel_limit.current_limit(who[0], cwd) if limit is None else limit
-                if parallel_limit.over_limit(entries, label(who), allowed):
-                    reason = LIMIT_MESSAGE.format(running=len(entries), limit=allowed)
             if reason is None:
                 budget["retries"] += 1 if budget["last"].get(kind) == "error" else 0
                 budget["runs"] += 1
@@ -125,7 +133,7 @@ def admit(
         approval_state._mutate(who[0], who[1], change)
         reason = verdict.get("reason")
         if reason is None and "reason" in verdict:
-            entry = {"id": run_id, "session": label(who), "pid": pid if pid is not None else os.getpid(),
+            entry = {"id": run_id, "session": session, "prompt": prompt, "pid": pid if pid is not None else os.getpid(),
                      "started": moment, "kind": kind, "background": background}
             entries = parallel_limit.add_entry(entries, entry)
         parallel_limit.write_entries(path, entries)

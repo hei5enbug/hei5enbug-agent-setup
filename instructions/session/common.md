@@ -24,6 +24,8 @@ Choose an owner before substantial work.
   quality loss, but not for greetings, status checks, or a single small edit. Parallelize only work with independent
   resources. Explicit user and skill assignments take precedence. When the user's own words, not pasted or quoted
   text or code, contain the word `turbogoal` or `ulw`, read [fast mode](../fast-mode.md).
+- Before a request's first parallel launch or running `choose`, read [parallel runs](../implementation-delegation.md).
+  Ask once only before that launch if the planned peak exceeds the memory recommendation and the user gave no choice.
 - Send UI code, visual design, and diagram work to the host's designer route, except the kinds the host session
   file assigns to the main session.
 - If delegation is unavailable, use the fallback route the host rules name; without one, continue authorized work

@@ -13,7 +13,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import request_budget as budget  # noqa: E402
 import request_budget_hook as hook  # noqa: E402
 
-SESSION = "session-hook"
+SESSION = "demo-session"
 WORKER = "hei5enbug-agent-setup:worker"
 
 
@@ -23,7 +23,11 @@ def isolated(monkeypatch, tmp_path):
     for name in ("HEI5ENBUG_PARENT_SESSION", "PLUGIN_ROOT", "CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP",
                  "CLAUDE_PLUGIN_OPTION_REQUEST_RETRY_CAP", "HEI5ENBUG_PARALLEL_LIMIT_MAX"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(hook.parallel_limit, "current_limit", lambda host, cwd=".": 100)
+    monkeypatch.setenv("HEI5ENBUG_MACHINE_COUNTERS_FOR_TESTS", "8.0,3,0.5,0.5")
+    monkeypatch.setenv("HEI5ENBUG_AVAILABLE_MEMORY_MB_FOR_TESTS", "4096")
+    monkeypatch.setattr(hook.parallel_limit, "memory_pressure_level", lambda: None)
+    monkeypatch.setattr(hook.parallel_limit, "host_limit", lambda host: 4)
+    monkeypatch.setattr(hook.parallel_limit, "CONFIG_PATH", tmp_path / "absent.json")
     monkeypatch.setattr(hook.parallel_limit, "host_pid", os.getpid)
 
 
@@ -40,20 +44,27 @@ def fail(number, agent=WORKER):
                       tool_input={"subagent_type": agent}, error="boom"))
 
 
-def test_프롬프트는_개수를_0으로_되돌리고_병렬_한도를_알린다(monkeypatch):
-    """한도 1에서 둘째 시작이 거부된 뒤 프롬프트가 오면 한도 안내가 나오고 다시 시작할 수 있다."""
+def test_프롬프트는_개수를_초기화하고_CPU와_별도로_메모리_권장_수를_알린다(monkeypatch, tmp_path):
+    """실행 횟수 한도에 닿은 뒤 새 프롬프트가 오면 CPU 항은 2, 메모리 권장 수는 8로 안내하고 다시 시작할 수 있다."""
     # given
     monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP", "1")
     launch(1)
     denied = launch(2)
 
     # when
-    output = hook.handle(event("UserPromptSubmit", prompt="next"))
+    output = hook.handle(event("UserPromptSubmit", prompt="next", cwd=str(tmp_path)))
     again = launch(3)
 
     # then
     assert denied["hookSpecificOutput"]["permissionDecision"] == "deny"
-    assert "Parallel agent limit: 100" in output["hookSpecificOutput"]["additionalContext"]
+    context = output["hookSpecificOutput"]["additionalContext"]
+    assert "Memory recommendation: 8 parallel runs (4096 MiB available" in context
+    assert "CPU capacity: 2." in context
+    assert "Load average: 8." in context
+    assert "Host limit: 4." in context
+    assert "only a parallel limit chosen by the user" in context
+    assert "Parallel choice session: `claude:demo-session`." in context
+    assert "the plugin denies a launch past it" not in context
     assert again is None
 
 
@@ -186,44 +197,114 @@ def test_자식_세션은_개수를_초기화하지_않고_부모_개수에_더�
     assert budget.counts(("claude", SESSION))["runs"] == 1
 
 
-def test_백그라운드_시작은_하위_에이전트가_멈출_때까지_자리를_지킨다(monkeypatch):
+@pytest.mark.parametrize(("host", "tool_name", "tool_input"), [
+    ("claude", "Agent", {"subagent_type": "demo-worker", "run_in_background": True}),
+    ("codex", "Agent", {"agent_type": "demo-worker"}),
+    ("codex", "spawn_agent", {"agent_type": "demo-worker"}),
+])
+def test_백그라운드_시작은_하위_에이전트가_멈출_때까지_자리를_지킨다(
+    monkeypatch, host, tool_name, tool_input,
+):
     """병렬 한도 1에서 백그라운드 시작의 PostToolUse 뒤에도 둘째는 거부되고, SubagentStop 뒤에는 허용된다."""
     # given
-    monkeypatch.setattr(hook.parallel_limit, "current_limit", lambda host, cwd=".": 1)
-    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP", "0")
-    launch(1, run_in_background=True)
-    hook.handle(event("PostToolUse", tool_name="Agent", tool_use_id="t1",
-                      tool_input={"subagent_type": WORKER, "run_in_background": True}, tool_response={}))
+    if host == "codex":
+        monkeypatch.setenv("PLUGIN_ROOT", str(REPO_ROOT))
+    choose("--limit", "1", host=host)
+    fields = {"tool_name": tool_name, "tool_input": tool_input}
+    hook.handle(event("PreToolUse", tool_use_id="t1", **fields))
+    hook.handle(event("PostToolUse", tool_use_id="t1", tool_response={}, **fields))
 
     # when
-    blocked = launch(2)
-    hook.handle(event("SubagentStop"))
-    freed = launch(3)
+    blocked = hook.handle(event("PreToolUse", tool_use_id="t2", **fields))
+    hook.handle(event("SubagentStop", agent_type="demo-worker"))
+    freed = hook.handle(event("PreToolUse", tool_use_id="t3", **fields))
 
     # then
     assert blocked["hookSpecificOutput"]["permissionDecisionReason"].startswith(budget.LIMIT_MARKER)
     assert freed is None
 
 
-def test_시작_허용은_PreToolUse_이벤트의_작업_폴더로_병렬_한도를_구한다(monkeypatch):
-    """PreToolUse 이벤트의 cwd 가 한도 계산에 전달되고, cwd 가 없으면 현재 폴더를 쓴다."""
+def choose(*choice, host="claude"):
+    return hook.parallel_limit.main(["choose", "--session", f"{host}:{SESSION}", *choice])
+
+
+def test_선택이_없으면_메모리_권장_수가_2여도_세_번째_실행을_허용한다(monkeypatch, tmp_path):
+    """권장 수가 2이고 예전 환경 변수는 1이어도 선택이 없으면 세 번째 시작을 허용한다."""
     # given
-    seen = []
-    monkeypatch.setattr(hook.parallel_limit, "current_limit", lambda host, cwd=".": seen.append((host, cwd)) or 100)
+    monkeypatch.setenv("HEI5ENBUG_AVAILABLE_MEMORY_MB_FOR_TESTS", "1024")
+    monkeypatch.setenv("HEI5ENBUG_PARALLEL_LIMIT_MAX", "1")
+    prompt = hook.handle(event("UserPromptSubmit", cwd=str(tmp_path)))
+    first, second = launch(1), launch(2)
 
     # when
-    hook.handle(event("PreToolUse", tool_name="Agent", tool_use_id="t1", cwd="/tmp/work/app", tool_input={"subagent_type": WORKER}))
-    hook.handle(event("PreToolUse", tool_name="Agent", tool_use_id="t2", tool_input={"subagent_type": WORKER}))
+    third = launch(3)
 
     # then
-    assert seen == [("claude", "/tmp/work/app"), ("claude", ".")]
+    assert "Memory recommendation: 2 parallel runs" in prompt["hookSpecificOutput"]["additionalContext"]
+    assert (first, second, third) == (None, None, None)
+
+
+def test_두_실행을_고르면_세_번째는_사용자에게_묻지_말고_기다리라고_안내한다(monkeypatch):
+    """한도 2를 고르면 세 번째 시작을 거부하고 실행 하나가 끝날 때 바로 시작하라고 안내한다."""
+    # given
+    monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SESSION)
+    selected = hook.parallel_limit.main(["choose", "--limit", "2"])
+    first, second = launch(1), launch(2)
+
+    # when
+    decision = launch(3)["hookSpecificOutput"]
+
+    # then
+    assert selected == 0 and first is None and second is None
+    assert decision["permissionDecision"] == "deny"
+    assert decision["permissionDecisionReason"].startswith("Parallel limit reached")
+    assert "Start this run as soon as a running run ends." in decision["permissionDecisionReason"]
+    assert "Do not poll or ask the user." in decision["permissionDecisionReason"]
+
+
+def test_무제한을_고르면_네_실행이_돌아가도_다섯_번째를_허용한다(monkeypatch):
+    """무제한을 고르면 예전 환경 변수가 1이어도 다섯 번째 시작을 허용한다."""
+    # given
+    monkeypatch.setenv("HEI5ENBUG_PARALLEL_LIMIT_MAX", "1")
+    selected = choose("--unlimited")
+    running = [launch(number) for number in range(4)]
+
+    # when
+    fifth = launch(4)
+
+    # then
+    assert selected == 0 and running == [None] * 4
+    assert fifth is None
+
+
+def test_멈춤을_지나도_선택이_유지되고_새_프롬프트에서_초기화된다(tmp_path):
+    """멈춤 뒤 자동으로 이어진 턴은 이전 선택을 쓰고 새 프롬프트 뒤에는 그 선택과 이전 실행을 세지 않는다."""
+    # given
+    prompt = event("UserPromptSubmit", cwd=str(tmp_path))
+    hook.handle(prompt)
+    choose("--limit", "1")
+    launch(1)
+
+    # when
+    hook.handle(event("Stop"))
+    continuation = launch(2)
+    hook.handle(prompt)
+    next_prompt = launch(3)
+    choose("--limit", "2")
+    second_for_prompt = launch(4)
+    full_for_prompt = launch(5)
+
+    # then
+    assert continuation["hookSpecificOutput"]["permissionDecisionReason"].startswith("Parallel limit reached")
+    assert next_prompt is None and second_for_prompt is None
+    assert full_for_prompt["hookSpecificOutput"]["permissionDecisionReason"].startswith("Parallel limit reached")
 
 
 def test_프로세스는_표준_출력에_거부_결정을_JSON으로_낸다(tmp_path):
     """훅 프로세스는 허용된 첫 시작에는 출력이 없고, 한도 뒤의 둘째 시작에는 deny JSON 을 낸다."""
     # given
-    env = {**os.environ, "XDG_STATE_HOME": str(tmp_path / "state"), "CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP": "1",
-           "HEI5ENBUG_PARALLEL_LIMIT_MAX": "0"}
+    env = {**os.environ, "XDG_STATE_HOME": str(tmp_path / "state"), "CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP": "1"}
     env.pop("HEI5ENBUG_PARENT_SESSION", None)
     env.pop("PLUGIN_ROOT", None)
 
