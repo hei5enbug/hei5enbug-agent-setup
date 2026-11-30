@@ -1,9 +1,11 @@
 """Offline calibration of the harder GPT role cases W4 to W6, R2, and R3: the seed fails the hidden tests, the reference passes, and
 every typical shallow fix fails; a plausible wrong research answer is rejected. No model is called."""
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "evals" / "gpt-roles"))
@@ -41,25 +43,30 @@ class HardWorkerCalibrationTest(unittest.TestCase):
             self.assertEqual(gr_worker_cases.failures(case_id, repo, base), [], case_id)
 
     def test_흔한_얕은_수정은_사례마다_넷_이상_모두_실패한다(self):
-        for case_id in HARD:
-            self.assertGreaterEqual(len(refs.SHALLOW[case_id]), 4, case_id)
-            for name, (files, missed) in refs.SHALLOW[case_id].items():
-                repo, base = self.seed(case_id, files)
-                self.assertTrue(gr_worker_cases.failures(case_id, repo, base), f"{case_id} shallow fix passed: {name} ({missed})")
-
-    def test_얕은_수정이_실패하는_이유는_숨은_테스트나_상한이다(self):
-        reasons = {}
+        """사례마다 흔한 얕은 수정이 넷 이상 실패하고 지정한 수정은 예상한 이유로 거부된다."""
+        # given
+        reasons = {
+            ("W4", "pager made one-based"): ("visible tests fail",),
+            ("W4", "api shift only"): ("hidden tests fail",),
+            ("W5", "plain lock around the factory"): ("visible tests fail",),
+            ("W5", "locks everywhere except stats"): ("hidden tests fail",),
+            ("W6", "is not None for every source"): ("visible tests fail",),
+            ("W6", "shared helper in a new module"): ("cap is 4", "a new file outside tests/"),
+        }
+        results = {}
+        # when
         for case_id in HARD:
             for name, (files, _) in refs.SHALLOW[case_id].items():
                 repo, base = self.seed(case_id, files)
-                reasons[(case_id, name)] = " | ".join(gr_worker_cases.failures(case_id, repo, base))
-        self.assertIn("visible tests fail", reasons[("W4", "pager made one-based")])
-        self.assertIn("hidden tests fail", reasons[("W4", "api shift only")])
-        self.assertIn("visible tests fail", reasons[("W5", "plain lock around the factory")])
-        self.assertIn("hidden tests fail", reasons[("W5", "locks everywhere except stats")])
-        self.assertIn("visible tests fail", reasons[("W6", "is not None for every source")])
-        self.assertIn("cap is 4", reasons[("W6", "shared helper in a new module")])
-        self.assertIn("a new file outside tests/", reasons[("W6", "shared helper in a new module")])
+                results[case_id, name] = gr_worker_cases.failures(case_id, repo, base)
+        # then
+        for case_id in HARD:
+            self.assertGreaterEqual(len(refs.SHALLOW[case_id]), 4, case_id)
+            for name, (_, missed) in refs.SHALLOW[case_id].items():
+                self.assertTrue(results[case_id, name], f"{case_id} shallow fix passed: {name} ({missed})")
+        for variant, expected in reasons.items():
+            for reason in expected:
+                self.assertIn(reason, " | ".join(results[variant]), variant)
 
     def test_상한은_테스트_폴더를_세지_않는다(self):
         files = {**refs.SOLUTIONS["W4"], "tests/test_extra.py": "def test_extra():\n    assert True\n"}
@@ -67,13 +74,30 @@ class HardWorkerCalibrationTest(unittest.TestCase):
         self.assertEqual(gr_worker_cases.failures("W4", repo, base), [])
 
     def test_교착하는_해법은_멈추지_않고_실패로_채점한다(self):
+        """일반적인 기존 테스트 실패와 숨은 테스트의 교착 시간 초과를 구분하고 실행을 종료한다."""
+        # given
         deadlock = refs.swap(refs.BUCKET_FIXED, "    def remaining(self):\n        with self._lock:\n            self._refill()\n            return self._tokens\n",
                              "    def remaining(self):\n        with self._lock:\n            self._refill()\n            self.take(0)\n            return self._tokens\n")
         repo, base = self.seed("W5", {"ratelimit/bucket.py": deadlock, "ratelimit/limiter.py": refs.LIMITER_FIXED})
-        original = gr_worker_cases.PYTEST_TIMEOUT
-        gr_worker_cases.PYTEST_TIMEOUT = 20
-        self.addCleanup(setattr, gr_worker_cases, "PYTEST_TIMEOUT", original)
-        self.assertTrue(any("timed out" in item or "fail" in item for item in gr_worker_cases.failures("W5", repo, base)))
+        child = """\
+import os
+import sys
+from pathlib import Path
+
+if sys.argv[1] == "tests":
+    sys.exit(1)
+from ratelimit.bucket import TokenBucket
+Path("tests_hidden/started.pid").write_text(str(os.getpid()))
+TokenBucket(3, 0).remaining()
+"""
+        # when
+        with mock.patch.multiple(gr_worker_cases, PYTEST=[sys.executable, "-c", child], PYTEST_TIMEOUT=1):
+            found = gr_worker_cases.failures("W5", repo, base)
+        # then
+        self.assertEqual(found, ["the visible tests fail", "the hidden tests fail: timed out after 1 seconds"])
+        pid = int((repo / "tests_hidden" / "started.pid").read_text())
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
 
     def test_사례_표에_새_사례가_역할별로_들어_있다(self):
         self.assertEqual(gr_cases.ROLE_CASES["worker"][-3:], list(HARD))

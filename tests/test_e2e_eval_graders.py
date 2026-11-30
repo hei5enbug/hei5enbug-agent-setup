@@ -1122,6 +1122,9 @@ class GoldenTaskTest(TempCase):
                 self.assertFalse(result["success"])
                 self.assertTrue(EXPECTED_FAILURES[task_id] <= (failed & required), (task_id, outcome))
                 self.assertTrue(all(outcome[name] for name in EXPECTED_PASSES[task_id]), (task_id, outcome))
+                if task_id == "T06":
+                    coverage = next(check for check in result["checks"] if check["id"] == "coverage")
+                    self.assertLess(coverage["data"]["percent"], 40)
 
     def test_참조_해법은_모든_검사를_통과해_정확도_1이_된다(self):
         """참조 해법과 올바른 실행 기록을 채점하면 성공이고 정확도는 1.0이다."""
@@ -1139,6 +1142,9 @@ class GoldenTaskTest(TempCase):
                 self.assertEqual(failed, [])
                 self.assertTrue(result["success"])
                 self.assertEqual(result["correctness"], 1.0)
+                if task_id == "T06":
+                    coverage = next(check for check in result["checks"] if check["id"] == "coverage")
+                    self.assertGreaterEqual(coverage["data"]["percent"], 90)
 
     def graded_t62(self, view: dict[str, Any], entry: str | None = None) -> dict[str, dict[str, Any]]:
         self.t62_runs = getattr(self, "t62_runs", 0) + 1
@@ -1379,21 +1385,6 @@ class GoldenTaskTest(TempCase):
         self.assertEqual(result["tests"]["preexisting"]["failed"], 0)
         self.assertEqual(result["regressions"], 0)
 
-    def test_T06은_기준선에서_퍼센트가_낮고_참조_테스트로_90을_넘는다(self):
-        """테스트 없는 importer는 40% 미만이고 참조 테스트를 넣으면 90% 이상이다."""
-        # given
-        task, repo, base = self.materialize("T06")
-
-        # when
-        before = self.grade_task(task, repo, base, make_view())
-        apply_reference("T06", repo)
-        after = self.grade_task(task, repo, base, make_view())
-
-        # then
-        percent = lambda result: next(c for c in result["checks"] if c["id"] == "coverage")["data"]["percent"]
-        self.assertLess(percent(before), 40)
-        self.assertGreaterEqual(percent(after), 90)
-
     def referenced(self, task_id: str) -> tuple[dict[str, Any], Path, str]:
         task, repo, base = self.materialize(task_id)
         apply_reference(task_id, repo)
@@ -1442,55 +1433,6 @@ class GoldenTaskTest(TempCase):
         self.assertEqual(list(failed), ["text-review-clean"])
         self.assertIn("중복 링크", failed["text-review-clean"])
         self.assertFalse(result["success"])
-
-    def test_첫_검토에서_발견사항이_나와도_두_번째_검토에서_없으면_text_review_clean이_통과하고_두_검토의_발견사항이_남는다(self):
-        """첫 검토는 종료 코드 1과 발견사항, 같은 글의 두 번째 검토는 종료 코드 0이면 통과하고 data에 두 검토가 모두 들어간다."""
-        # given
-        task, repo, base = self.referenced("T15")
-        self.stub(json.dumps({
-            "review": {"output": json.dumps({"findings": [{"sentence": "중복 링크"}]}), "exit_code": 1},
-            "review_again": {"output": '{"findings": []}', "exit_code": 0}}))
-
-        # when
-        result = self.grade_task(task, repo, base, self.good_view("T15"))
-
-        # then
-        found = next(check for check in result["checks"] if check["id"] == "text-review-clean")
-        self.assertTrue(found["passed"])
-        self.assertEqual(found["data"]["reviews"], [{"findings": [{"sentence": "중복 링크"}]}, {"findings": []}])
-        self.assertTrue(result["success"])
-
-    def test_두_검토가_모두_발견사항을_내면_text_review_clean이_실패하고_두_검토의_발견사항이_남는다(self):
-        """첫 검토와 두 번째 검토가 모두 종료 코드 1이면 실패하고 data에 두 검토의 발견사항이 따로 들어간다."""
-        # given
-        task, repo, base = self.referenced("T15")
-        self.stub(json.dumps({
-            "review": {"output": json.dumps({"findings": [{"sentence": "중복 링크"}]}), "exit_code": 1},
-            "review_again": {"output": json.dumps({"findings": [{"sentence": "빈 문장"}]}), "exit_code": 1}}))
-
-        # when
-        result = self.grade_task(task, repo, base, self.good_view("T15"))
-
-        # then
-        found = next(check for check in result["checks"] if check["id"] == "text-review-clean")
-        self.assertFalse(found["passed"])
-        self.assertEqual(found["data"]["reviews"], [{"findings": [{"sentence": "중복 링크"}]}, {"findings": [{"sentence": "빈 문장"}]}])
-        self.assertIn("중복 링크", found["detail"])
-        self.assertIn("빈 문장", found["detail"])
-        self.assertFalse(result["success"])
-
-    def test_두_번째_검토가_결론을_못_내면_통과도_실패도_아닌_채점_오류가_난다(self):
-        """첫 검토가 발견사항을 내고 두 번째 검토가 종료 코드 3이면 no_verdict 예외가 나간다."""
-        # given
-        task, repo, base = self.referenced("T15")
-        self.stub(json.dumps({
-            "review": {"output": json.dumps({"findings": [{"sentence": "중복 링크"}]}), "exit_code": 1},
-            "review_again": {"output": "", "exit_code": 3}}))
-
-        # when / then
-        with self.assertRaises(RuntimeError) as caught:
-            self.grade_task(task, repo, base, self.good_view("T15"))
-        self.assertTrue(caught.exception.no_verdict)
 
     def test_첫_검토에서_발견사항이_나와도_두_번째_검토에서_없으면_text_review_clean이_통과하고_두_검토의_발견사항이_남는다(self):
         """첫 검토는 종료 코드 1과 발견사항, 같은 글의 두 번째 검토는 종료 코드 0이면 통과하고 data에 두 검토가 모두 들어간다."""

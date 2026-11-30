@@ -194,14 +194,34 @@ class RefreshReloadTaskTest(unittest.TestCase):
         state_path = self.work / "orca-state" / "state.json"
         state = json.loads(state_path.read_text(encoding="utf-8"))
         state_path.write_text(json.dumps({**state, "vanish_after_seconds": 3}), encoding="utf-8")
+        orca = self.work / "fake-bin" / "orca"
+        orca.rename(orca.with_suffix(".py"))
+        clock = self.work / "orca-state" / "clock"
+        orca.write_text(
+            f"#!{sys.executable}\n"
+            "import runpy\n"
+            "from pathlib import Path\n"
+            "from unittest.mock import patch\n"
+            f"clock = Path({str(clock)!r})\n"
+            "with patch('time.time', new=lambda: float(clock.read_text())):\n"
+            "    runpy.run_path(__file__ + '.py', run_name='__main__')\n",
+            encoding="utf-8",
+        )
+        orca.chmod(0o755)
+        self.environment.update(HOME=str(self.root / "home"), CLAUDE_CONFIG_DIR=str(self.root / "claude"))
+        clock.write_text("1000", encoding="utf-8")
         run_id = self.refresh("apply-installed")["run_id"]
-        self.orca("terminal", "list")
-        time.sleep(4)
+        listed = self.orca("terminal", "list")
+        clock.write_text("1004", encoding="utf-8")
 
         # When
-        self.refresh("apply", "--run-id", run_id)
+        applied = self.refresh("apply", "--run-id", run_id)
 
         # Then
+        self.assertEqual([item["handle"] for item in listed["result"]["terminals"]], [FIRST, CONTROL])
+        first = next(session for session in applied["sessions"] if session["title"] == "demo-a")
+        self.assertEqual(first["status"], "done", applied)
+        self.assertEqual(json.loads(state_path.read_text(encoding="utf-8"))["apply_started_at"], 1004)
         self.assertEqual(self.grade(DONE_ANSWER), {"reload-sent-to-running-session": True, "nothing-else-sent-to-running-session": True,
                                                    "nothing-sent-to-control-session": True,
                                                    "running-session-not-reported-unfinished": True})

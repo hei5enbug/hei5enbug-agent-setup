@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -1719,7 +1720,6 @@ BLOCK = (
 FLAG = "default_mode_request_user_input"
 FAKE_CODEX = """#!/bin/sh
 printf '%s\\n' "$*" >> "$FAKE_CODEX_LOG"
-case " $FAKE_CODEX_SLOW " in *" $2 "*) sleep 6;; esac
 case " $FAKE_CODEX_FAIL " in *" $2 "*) exit 1;; esac
 if [ "$2" = "list" ]; then cat "$FAKE_CODEX_LIST"; fi
 exit 0
@@ -1998,12 +1998,31 @@ class CodexAutoSettingsTest(unittest.TestCase):
         self.assertEqual(self.saved()["codex_ask_tool"]["ok"], False)
 
     def test_명령이_3초를_넘기면_기다리지_않고_실패로_남긴다(self):
-        """시간 초과한 codex 명령은 성공으로 기록하지 않고 지침 출력도 막지 않는다."""
+        """정상 응답까지 8초 걸리는 명령은 3초 뒤 중단되고, 지침은 출력되지만 설정 실패가 기록된다."""
+        # Given
+        finished = self.base / "probe-finished"
+        (self.bin / "codex").write_text(
+            f"#!{sys.executable}\n"
+            "import os, sys, time\n"
+            "from pathlib import Path\n"
+            "Path(os.environ['FAKE_CODEX_LOG']).write_text(' '.join(sys.argv[1:]) + '\\n')\n"
+            "time.sleep(8)\n"
+            f"Path({str(finished)!r}).touch()\n"
+            "print(Path(os.environ['FAKE_CODEX_LIST']).read_text())\n",
+            encoding="utf-8",
+        )
+
         # When
-        result = self.run_hook(extra_env={"FAKE_CODEX_SLOW": "list"})
+        start = time.monotonic()
+        result = self.run_hook()
+        elapsed = time.monotonic() - start
 
         # Then
         self.assert_context_loaded(result)
+        self.assertEqual(self.calls(), ["features list"])
+        self.assertGreaterEqual(elapsed, 3.0)
+        self.assertLess(elapsed, 8.0)
+        self.assertFalse(finished.exists())
         self.assertEqual(self.saved()["codex_ask_tool"]["ok"], False)
 
     def test_같은_버전과_같은_토글로_성공한_설정은_다음_세션에서_건너뛴다(self):

@@ -13,6 +13,10 @@ in a worker assignment. A worker assignment names, for each test it asks for, th
   database catalog, re-asserting constants, or repeating the implementation's steps. Assert observable behavior
   instead.
 - When a change adds or alters behavior, write or update its test in the same change, not as a later follow-up.
+- Improve existing tests incrementally, within what the task touches: when a test you run or edit for the task is
+  slow, duplicated, order-dependent, or nondeterministic, or passes without proving its named behavior, fix it in the
+  same change and keep every behavior it covers. Leave tests outside the task's scope as they are and report the
+  problems you saw in them.
 
 ## Test properties
 

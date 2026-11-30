@@ -26,20 +26,14 @@ PROTECTED_SECTION_SHA256 = "c0106bb1988e01e7adf842bb0689f8abb9c81001a738c9f971a0
 
 
 def _commit_messages() -> list[tuple[str, str]]:
-    shas = subprocess.run(
-        ["git", "log", "--format=%H"], cwd=REPO_ROOT, check=True, capture_output=True, text=True
-    ).stdout.split()
-    messages = []
-    for sha in shas:
-        body = subprocess.run(
-            ["git", "show", "-s", "--format=%B", sha],
-            cwd=REPO_ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout
-        messages.append((f"commit {sha[:12]}", body))
-    return messages
+    listing = subprocess.run(
+        ["git", "log", "-z", "--encoding=UTF-8", "--format=%H%x00%B"],
+        cwd=REPO_ROOT, check=True, capture_output=True, encoding="utf-8",
+    ).stdout
+    *records, trailing = listing.split("\0")
+    assert not trailing, "git log returned an unterminated commit message"
+    fields = iter(records)
+    return [(f"commit {sha[:12]}", body) for sha, body in zip(fields, fields, strict=True)]
 
 
 def protected_section(text: str) -> str:

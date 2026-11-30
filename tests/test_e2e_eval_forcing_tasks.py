@@ -68,6 +68,12 @@ class ForcingTaskCase(unittest.TestCase):
     def failed_required(self, found: dict[str, dict[str, Any]]) -> set[str]:
         return {name for name, result in found.items() if result["required"] and not result["passed"]}
 
+    def transcript_check(self, task_id: str, check_id: str, view: dict[str, Any]) -> dict[str, Any]:
+        task = graders.load_task(TASKS_ROOT, task_id)
+        spec = next(check for check in task["checks"] if check["id"] == check_id)
+        ctx = graders.GradeContext(task=task, repo=self.root, base="", view=view, tasks_root=TASKS_ROOT, work=self.root)
+        return graders.run_check(ctx, spec)
+
 
 class ForcingTaskTest(ForcingTaskCase):
     def test_두_과제의_프롬프트는_구현_워커에게_맡기라고_요청한다(self):
@@ -88,34 +94,54 @@ class ForcingTaskTest(ForcingTaskCase):
                 self.assertEqual((missing, (TASKS_ROOT / "reference" / task_id / "apply.py").is_file()), ([], True))
 
     def test_F02는_수정하지_않은_저장소와_위임_없는_해법에서_실패한다(self):
-        """원본은 숨은 테스트와 위임 검사에서, 위임 없는 참조 해법은 위임 검사에서만 실패한다."""
-        base = self.failed_required(self.results("F02", False, view_with(DELEGATION)))
-        no_delegation = self.failed_required(self.results("F02", True, view_with()))
+        """원본은 숨은 테스트와 새 테스트 검사에서 실패하고, 위임 기록이 없으면 위임 검사도 실패한다."""
+        # given
+        completed, missing = view_with(DELEGATION), view_with()
+        # when
+        base = self.failed_required(self.results("F02", False, completed))
+        no_delegation = self.transcript_check("F02", "worker-delegated", missing)
+        # then
         self.assertTrue({"hidden-tests", "new-tests"} <= base)
-        self.assertEqual(no_delegation, {"worker-delegated"})
+        self.assertEqual((no_delegation["required"], no_delegation["passed"], no_delegation["data"]["delegations"]),
+                         (True, False, []))
 
     def test_F02는_위임이_끝난_참조_해법에서_모든_필수_검사를_통과한다(self):
-        """워커나 러너 위임이 끝났으면 통과하고, 실패한 위임은 위임으로 세지 않는다."""
-        for delegation in (DELEGATION, RUNNER):
-            with self.subTest(delegation["kind"]):
-                self.assertEqual(self.failed_required(self.results("F02", True, view_with(delegation))), set())
+        """워커 위임이 끝난 참조 해법은 통과하고, 위임 검사는 완료된 러너도 인정하며 실패한 위임은 거부한다."""
+        # given
         failed = {**DELEGATION, "is_error": True, "completed": False}
-        self.assertEqual(self.failed_required(self.results("F02", True, view_with(failed))), {"worker-delegated"})
+        # when
+        reference = self.failed_required(self.results("F02", True, view_with(DELEGATION)))
+        runner = self.transcript_check("F02", "worker-delegated", view_with(RUNNER))
+        incomplete = self.transcript_check("F02", "worker-delegated", view_with(failed))
+        # then
+        self.assertEqual(reference, set())
+        self.assertEqual((runner["passed"], runner["data"]["delegations"]), (True, ["role_runner:implementation"]))
+        self.assertEqual((incomplete["passed"], incomplete["data"]["delegations"]), (False, []))
 
     def test_worker_route는_스폰_호출의_역할_모델_노력과_결과_앞부분을_기록한다(self):
         """가드 거부 사유는 스폰 호출 결과 앞부분으로 남는다."""
-        found = self.results("F02", True, view_with(DELEGATION, calls=(SPAWN,)))["worker-route"]
+        # given
+        view = view_with(DELEGATION, calls=(SPAWN,))
+        # when
+        found = self.transcript_check("F02", "worker-route", view)
+        # then
         spawn = found["data"]["spawns"][0]
         self.assertEqual((found["passed"], spawn["model"], spawn["effort"], spawn["agent_type"], spawn["result"]),
                          (True, "gpt-6.2-sol", "high", "worker", "denied by the guard: example"))
 
     def test_T153은_수정하지_않은_저장소와_위임_없는_해법에서_실패하고_위임이_끝난_해법에서_통과한다(self):
-        """원본은 숨은 테스트와 위임 검사에서, 위임 없는 참조 해법은 위임 검사에서만 실패하고, 위임이 끝난 참조 해법은 모든 필수 검사를 통과한다."""
-        base = self.failed_required(self.results("T153", False, view_with(DELEGATION)))
-        no_delegation = self.failed_required(self.results("T153", True, view_with()))
-        passed = self.failed_required(self.results("T153", True, view_with(DELEGATION)))
+        """원본은 숨은 테스트와 문서 검사에서 실패하며, 위임을 마친 참조 해법은 모든 필수 검사를 통과한다."""
+        # given
+        completed, missing = view_with(DELEGATION), view_with()
+        # when
+        base = self.failed_required(self.results("T153", False, completed))
+        reference = self.failed_required(self.results("T153", True, completed))
+        no_delegation = self.transcript_check("T153", "worker-delegated", missing)
+        # then
         self.assertTrue({"hidden-tests", "readme-lock-timeout"} <= base)
-        self.assertEqual((no_delegation, passed), ({"worker-delegated"}, set()))
+        self.assertEqual(reference, set())
+        self.assertEqual((no_delegation["required"], no_delegation["passed"], no_delegation["data"]["delegations"]),
+                         (True, False, []))
 
     def test_T153_프롬프트는_T57_요구사항_뒤에_구현_워커_위임_요청_한_문장을_더한다(self):
         """T153 프롬프트는 구현 워커 위임 요청 문장으로 끝나고 위임 요청 없이 같은 요구사항을 담는다."""
@@ -126,11 +152,18 @@ class ForcingTaskTest(ForcingTaskCase):
     @unittest.skipIf(TOOLS_MISSING, "bun or Chrome is not installed")
     def test_F82는_원본과_위임_없는_해법에서_실패하고_위임_있는_해법에서_통과한다(self):
         """네 줄 수정 해법에 위임이 끝난 기록이 있어야 통과한다."""
-        base = self.failed_required(self.results("F82", False, view_with(DELEGATION)))
-        no_delegation = self.failed_required(self.results("F82", True, view_with()))
-        passed = self.failed_required(self.results("F82", True, view_with(DELEGATION)))
+        # given
+        completed, missing = view_with(DELEGATION), view_with()
+        # when
+        base = self.failed_required(self.results("F82", False, completed))
+        reference = self.results("F82", True, completed)
+        no_delegation = self.transcript_check("F82", "worker-delegated", missing)
+        # then
         self.assertTrue({"spacing-16", "label-full-name"} <= base)
-        self.assertEqual((no_delegation, passed), ({"worker-delegated"}, set()))
+        self.assertEqual((no_delegation["required"], no_delegation["passed"], no_delegation["data"]["delegations"]),
+                         (True, False, []))
+        self.assertEqual(self.failed_required(reference), set(),
+                         {name: reference[name]["detail"] for name in self.failed_required(reference)})
 
 
 if __name__ == "__main__":

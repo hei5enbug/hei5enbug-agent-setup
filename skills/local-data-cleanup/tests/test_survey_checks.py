@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import unittest
 from pathlib import Path
@@ -278,15 +279,26 @@ class RecentOutsideGitCase(FixtureCase):
 
 
 class MissingCommandCase(FixtureCase):
+    def probe_environment(self, *available: str, failing: str | None = None) -> dict[str, str]:
+        commands = self.root / ("probes-" + "-".join(available) + (f"-failed-{failing}" if failing else ""))
+        commands.mkdir()
+        outputs = {
+            "ps": "101 Mon Jan  5 00:00:00 2026 demo-command\n",
+            "lsof": "n/tmp/work/demo-open\n",
+            "git": "",
+        }
+        for name in available:
+            script = commands / name
+            script.write_text(f"#!/bin/sh\nprintf '%s' {shlex.quote(outputs[name])}\nexit {int(name == failing)}\n",
+                              encoding="utf-8")
+            script.chmod(0o755)
+        return self.env(PATH=str(commands))
+
     def test_without_lsof_candidates_become_report_only_open(self) -> None:
         """lsof를 쓸 수 없으면 후보였던 항목도 open 검사가 알 수 없음으로 실패해 보고 전용이 된다."""
         # given
         self.scratch("any-session")
-        commands = self.root / "commands"
-        commands.mkdir()
-        for name in ("ps", "git"):
-            os.symlink(shutil.which(name), commands / name)
-        environment = self.env(PATH=str(commands))
+        environment = self.probe_environment("ps", "git")
         # when
         result = self.survey("--host", "claude", environment=environment)
         # then
@@ -298,26 +310,14 @@ class MissingCommandCase(FixtureCase):
         """ps를 쓸 수 없으면 owner 검사가 알 수 없음으로 실패해 아무것도 후보가 되지 않는다."""
         # given
         self.scratch("any-session")
-        commands = self.root / "commands"
-        commands.mkdir()
-        os.symlink(shutil.which("lsof"), commands / "lsof")
+        environment = self.probe_environment("lsof", "git")
         # when
-        result = self.survey("--host", "claude", environment=self.env(PATH=str(commands)))
+        result = self.survey("--host", "claude", environment=environment)
         # then
-        self.assertIn("owner", self.checks_of(self.item(result, "any-session")))
+        item = self.item(result, "any-session")
+        self.assertEqual({"owner"}, self.checks_of(item))
+        self.assertIn("ps is not available", item["reasons"][0]["detail"])
         self.assertNotIn("candidate", {item["verdict"] for item in result.data["items"]})
-
-    def failing_commands(self, *failing: str) -> dict[str, str]:
-        commands = self.root / ("failing-" + "-".join(failing))
-        commands.mkdir()
-        for name in ("ps", "lsof", "git"):
-            if name in failing:
-                script = commands / name
-                script.write_text(f'#!/bin/sh\n"{shutil.which(name)}" "$@"\nexit 1\n', encoding="utf-8")
-                script.chmod(0o755)
-            else:
-                os.symlink(shutil.which(name), commands / name)
-        return self.env(PATH=str(commands))
 
     def test_a_probe_that_exits_with_an_error_is_unknown_despite_its_output(self) -> None:
         """ps나 lsof가 출력을 내더라도 0이 아닌 종료 코드로 끝나면 그 검사는 unknown이 되어 후보가 생기지 않는다."""
@@ -326,26 +326,31 @@ class MissingCommandCase(FixtureCase):
         cases = {"lsof": "open", "ps": "owner"}
         for command, check in cases.items():
             with self.subTest(command=command):
+                environment = self.probe_environment("ps", "lsof", "git", failing=command)
                 # when
-                result = self.survey("--host", "claude", environment=self.failing_commands(command))
+                result = self.survey("--host", "claude", environment=environment)
                 # then
                 item = self.item(result, "any-session")
                 self.assertEqual("report-only", item["verdict"])
-                details = [r["detail"] for r in item["reasons"] if r["check"] == check]
-                self.assertTrue(details and "unknown" in details[0], item["reasons"])
+                self.assertEqual({check}, self.checks_of(item))
+                self.assertIn(f"{command} exited with status 1", item["reasons"][0]["detail"])
 
     def test_delete_skips_an_item_when_lsof_exits_with_an_error(self) -> None:
         """삭제할 때 lsof가 0이 아닌 종료 코드로 끝나면 선택 항목을 open 때문에 건너뛰고 지우지 않는다."""
         # given
         target = self.scratch("chosen-session")
-        merged = self.offer_all(self.survey("--host", "claude"))
+        healthy = self.probe_environment("ps", "lsof", "git")
+        merged = self.offer_all(self.survey("--host", "claude", environment=healthy))
         arguments = ["delete", "--plan", str(self.out / "plan.json"), "--select", str(self.item(merged, "chosen-session")["id"])]
+        failing = self.probe_environment("ps", "lsof", "git", failing="lsof")
         # when
-        result = self.run_script(*arguments, environment=self.failing_commands("lsof"))
+        result = self.run_script(*arguments, environment=failing)
         # then
         self.assertEqual(1, result.code)
         self.assertTrue(target.exists())
-        self.assertIn("open", {r["check"] for r in result.data["skipped"][0]["reasons"]})
+        reasons = result.data["skipped"][0]["reasons"]
+        self.assertEqual({"open"}, {reason["check"] for reason in reasons})
+        self.assertIn("lsof exited with status 1", reasons[0]["detail"])
 
 
 if __name__ == "__main__":

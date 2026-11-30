@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -31,16 +32,19 @@ class AgentGuardTest(unittest.TestCase):
         output = self.output(host, tool_input, event_name, **extra_env)
         return None if output is None else output["permissionDecision"]
 
-    def output(self, host: str, tool_input, event_name: str = "PreToolUse", **extra_env: str) -> dict | None:
+    def hook_env(self, host: str, **extra_env: str) -> dict[str, str]:
         env = {"PATH": os.environ.get("PATH", ""), "CLAUDE_CONFIG_DIR": str(self.claude_home),
                "CODEX_HOME": str(self.codex_home), "CLAUDE_PROJECT_DIR": str(self.project),
                "XDG_STATE_HOME": str(self.state), **extra_env}
         if host == "codex":
             env["PLUGIN_ROOT"] = str(REPO_ROOT)
+        return env
+
+    def output(self, host: str, tool_input, event_name: str = "PreToolUse", **extra_env: str) -> dict | None:
         event = {"hook_event_name": event_name, "tool_name": "Agent", "cwd": str(self.project), "tool_input": tool_input}
         if self.session_id:
             event["session_id"] = self.session_id
-        result = subprocess.run([sys.executable, str(GUARD)], input=json.dumps(event), env=env,
+        result = subprocess.run([sys.executable, str(GUARD)], input=json.dumps(event), env=self.hook_env(host, **extra_env),
                                 capture_output=True, text=True, check=True)
         if not result.stdout.strip():
             return None
@@ -381,20 +385,29 @@ class AgentGuardTest(unittest.TestCase):
         self.write(self.codex_home / "agents" / "worker.toml", (REPO_ROOT / "standalone-agents/codex-worker.toml").read_text())
         models = ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-6.2-astra", "claude-sonnet-5-5", "gpt-4.1-mini")
         efforts = ("medium", "high", "xhigh", "max")
+        inputs = {(model, effort): {"agent_type": "worker", "model": model, "reasoning_effort": effort}
+                  for model in models for effort in efforts}
+        with mock.patch.object(sys, "path", [str(GUARD.parent), *sys.path]), mock.patch.object(sys, "dont_write_bytecode", True):
+            import agent_guard
 
         # When
-        unset = self.worker_decisions(models, efforts)
-        self.save_worker_options({"codex_worker_model": "auto", "codex_worker_effort": "high"})
-        saved = self.worker_decisions(models, efforts)
+        allowed = {}
+        for saved in (False, True):
+            if saved:
+                self.save_worker_options({"codex_worker_model": "auto", "codex_worker_effort": "high"})
+            with mock.patch.dict(os.environ, self.hook_env("codex"), clear=True):
+                allowed[saved] = {pair: agent_guard.denial({"cwd": str(self.project), "tool_input": tool_input}) is None
+                                  for pair, tool_input in inputs.items()}
+        denied_cli = self.output("codex", inputs["gpt-6.2-sol", "medium"])
 
         # Then
         expected = {
-            (model, effort): None if model in ("gpt-6-luna", "gpt-6.2-sol") and effort in ("high", "xhigh") else "deny"
-            for model in models
-            for effort in efforts
+            (model, effort): model in ("gpt-6-luna", "gpt-6.2-sol") and effort in ("high", "xhigh")
+            for model, effort in inputs
         }
-        self.assertEqual(expected, unset)
-        self.assertEqual(expected, saved)
+        self.assertEqual(allowed, {False: expected, True: expected})
+        self.assertEqual(denied_cli["permissionDecision"], "deny")
+        self.assertTrue(denied_cli["permissionDecisionReason"])
 
     def test_Codex_worker는_auto에서도_설정한_effort부터만_허용한다(self):
         """auto와 xhigh 설정이면 두 모델 모두 xhigh만 허용하고 high는 거부한다."""

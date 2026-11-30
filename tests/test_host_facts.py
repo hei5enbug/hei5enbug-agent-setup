@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -57,6 +57,15 @@ def registered_fragments() -> list[tuple[str, str]]:
     return [(item["file"], item["contains"]) for claim in registry() for item in claim["lines"]]
 
 
+def verification_issue(verified_on: str, today: date) -> str | None:
+    age = (today - date.fromisoformat(verified_on)).days
+    if age < 0:
+        return f"has a future verification date ({verified_on})"
+    if age > MAX_AGE_DAYS:
+        return f"was verified {age} days ago"
+    return None
+
+
 def test_the_registry_entries_are_complete():
     """Each claim has a unique id, a known host and kind, and the fields its kind requires."""
     claims = registry()
@@ -68,7 +77,7 @@ def test_the_registry_entries_are_complete():
         if claim["kind"] == "host-fact":
             assert claim["statement"].strip() and claim["quote"].strip(), claim["id"]
             assert claim["doc_url"].startswith(("https://", "local evidence")), claim["id"]
-            assert date.fromisoformat(claim["verified_on"]) <= date.today(), claim["id"]
+            date.fromisoformat(claim["verified_on"])
         else:
             assert claim["reason"].strip(), claim["id"]
 
@@ -92,9 +101,30 @@ def test_every_host_limitation_phrase_is_registered():
     assert unregistered == [], f"{FIX}:\n" + "\n".join(unregistered)
 
 
+@pytest.mark.parametrize(("verified_on", "expected"), [
+    pytest.param("2026-01-01", None, id="정확히 30일 전이면 유효하다"),
+    pytest.param("2025-12-31", "was verified 31 days ago", id="31일 전이면 다시 확인해야 한다"),
+    pytest.param("2026-02-01", "has a future verification date (2026-02-01)", id="미래 날짜는 허용하지 않는다"),
+])
+def test_고정된_날짜를_기준으로_검증일의_유효성을_판정한다(verified_on, expected):
+    # given
+    today = date(2026, 1, 31)
+
+    # when
+    issue = verification_issue(verified_on, today)
+
+    # then
+    assert issue == expected
+
+
 @pytest.mark.parametrize("claim", [c for c in registry() if c["kind"] == "host-fact"], ids=lambda c: c["id"])
 def test_host_facts_are_reverified_within_thirty_days(claim):
-    """Re-read the official page, correct the entry and the files it covers, then set verified_on to that date."""
-    age = date.today() - date.fromisoformat(claim["verified_on"])
-    assert age <= timedelta(days=MAX_AGE_DAYS), (
-        f"{claim['id']} was verified {age.days} days ago: re-check {claim['doc_url']} and update verified_on")
+    """실제 오늘을 기준으로 검증일이 미래이거나 30일을 넘긴 기록을 찾아 다시 확인하도록 안내한다."""
+    # given
+    today = date.today()
+
+    # when
+    issue = verification_issue(claim["verified_on"], today)
+
+    # then
+    assert issue is None, f"{claim['id']} {issue}: re-check {claim['doc_url']} and update verified_on"
