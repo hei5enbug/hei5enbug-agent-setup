@@ -132,13 +132,17 @@ class TimeoutRetryTest(StubRunnerCase):
         # given
         script = [["timeout"], ["timeout"], ["timeout"]]
         # when
-        code, payload = self.review(script)
+        code, payload = self.review(script, "--timeout", "1")
         # then
         self.assertEqual(3, code)
         self.assertEqual("timeout", payload["cause"])
         self.assertIn("exceeded the 1 second timeout", payload["error"])
-        self.assertEqual(2, len(self.calls()))
-        self.assertEqual(1, len(self.calls()[1]["assignments"]))
+        calls = self.calls()
+        self.assertEqual(2, len(calls))
+        self.assertEqual(1, len(calls[1]["assignments"]))
+        for call in calls:
+            argv = call["argv"]
+            self.assertEqual("1", argv[argv.index("--timeout") + 1])
 
     def test_시간_초과_뒤_다시_돌린_검토가_끝나면_그_결과를_원래_검토의_결과로_낸다(self):
         # given

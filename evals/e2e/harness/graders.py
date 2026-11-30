@@ -610,9 +610,14 @@ def grade_run(task: Mapping[str, Any], repo: Path, base_commit: str, view: Mappi
     copy = work / "repo"
     if copy.exists():
         shutil.rmtree(copy)
-    shutil.copytree(Path(repo).resolve(), copy, symlinks=True)
+    source = Path(repo).resolve()
+
+    def ignore_maintenance_lock(directory: str, _names: list[str]) -> tuple[str, ...]:
+        return ("maintenance.lock",) if Path(directory) == source / ".git" / "objects" else ()
+
+    shutil.copytree(source, copy, symlinks=True, ignore=ignore_maintenance_lock)
     ctx = GradeContext(task=task, repo=copy, base=base_commit, view=view, tasks_root=Path(tasks_root).resolve(),
-                       work=work, origin=Path(repo).resolve(), interrupt=interrupt, review_model=review_model)
+                       work=work, origin=source, interrupt=interrupt, review_model=review_model)
     ctx.snapshot_git_facts()
     checks = [run_check(ctx, spec) for spec in task["checks"]]
     tests = summarize_tests(merge_suites(ctx.suite_results))

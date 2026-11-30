@@ -25,4 +25,4 @@ packages = []
 [tool.pytest.ini_options]
 testpaths = ["skills", "tests"]
 python_files = ["test_*.py"]
-addopts = "-q -p no:cacheprovider"
+addopts = "-q -p no:cacheprovider -n auto"

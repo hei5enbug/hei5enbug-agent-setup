@@ -68,7 +68,7 @@ with open(os.environ["FAKE_LOG"], "a") as log:
         "name": name, "argv": [(item.replace(scratch, "<scratch>") if scratch else item).replace(sid, "<session>") if fresh else (item.replace(scratch, "<scratch>") if scratch else item) for item in sys.argv[1:]],
         "scratch": scratch, "session": sid, "stdin": stdin, "cwd": os.getcwd(),
         "role": os.environ.get("HEI5ENBUG_ASSIGNED_ROLE"), "pid": os.getpid(),
-        "parent": os.environ.get("HEI5ENBUG_PARENT_SESSION"), "started": time.time(),
+        "parent": os.environ.get("HEI5ENBUG_PARENT_SESSION"), "started": time.monotonic_ns(),
         "env": {{name: os.environ.get(name) for name in ("TMPDIR", "TMPPREFIX", "UV_CACHE_DIR", "XDG_CACHE_HOME", "PYTHONPYCACHEPREFIX", "npm_config_cache", "PIP_CACHE_DIR")}},
         "guard_env": {{name: os.environ.get(name) for name in ("HEI5ENBUG_APPROVAL_GUARD", "CLAUDE_PLUGIN_OPTION_APPROVAL_GUARD")}},
         "passed": os.environ.get("DEMO_PASSTHROUGH"),
@@ -143,6 +143,15 @@ if name == "codex" and sys.argv[1:3] == ["mcp", "list"]:
         sys.exit(config["mcp_exit"])
     print(config.get("mcp_list", json.dumps([{{"name": "aside", "enabled": True}}, {{"name": "datadog", "enabled": True}}])))
     sys.exit(0)
+if overlap := config.get("overlap"):
+    started = Path(os.environ["FAKE_LOG"] + ".started")
+    started.mkdir(exist_ok=True)
+    (started / str(os.getpid())).touch()
+    deadline = time.monotonic() + 30
+    while len(list(started.iterdir())) < overlap:
+        if time.monotonic() >= deadline:
+            sys.exit("the other child did not start")
+        time.sleep(0.01)
 for needle, code in config.get("exit_when", {{}}).items():
     if needle in stdin:
         sys.stderr.write("fake failure")
@@ -214,6 +223,8 @@ else:
                 record["effort"] = entry["effort"]
             lines.append(json.dumps(record))
         (home / (sid + ".jsonl")).write_text("\\n".join(lines) + "\\n")
+if config.get("record_finish"):
+    Path(os.environ["FAKE_LOG"] + f".{{os.getpid()}}.finished").write_text(str(time.monotonic_ns()))
 '''
 
 
@@ -247,6 +258,10 @@ class RoleRunnerTest(unittest.TestCase):
             command += ["--assignment", str(self.assignment)]
         if result:
             command += ["--result", str(self.result)]
+        return subprocess.run(command, cwd=self.workspace, env=self.runner_environment(config, path, extra_env),
+                              capture_output=True, text=True, timeout=60)
+
+    def runner_environment(self, config=None, path=None, extra_env=None):
         env = {
             "PATH": str(self.bin) if path is None else path,
             "HOME": str(self.base),
@@ -257,8 +272,7 @@ class RoleRunnerTest(unittest.TestCase):
             "FAKE_CONFIG": json.dumps(config or {}),
         }
         env.update(extra_env or {})
-        env = {key: value for key, value in env.items() if value is not None}
-        return subprocess.run(command, cwd=self.workspace, env=env, capture_output=True, text=True, timeout=60)
+        return {key: value for key, value in env.items() if value is not None}
 
     def beat(self, host, session_id):
         """Plant the heartbeat the approval guard leaves for an earlier session."""
@@ -1249,6 +1263,7 @@ class RoleRunnerTest(unittest.TestCase):
 
         # Then
         self.assertEqual(3, completed.returncode)
+        self.assertIn("codex exceeded the 3 second timeout", completed.stderr)
         self.assertLess(elapsed, 30)
         pid = self.logged()["pid"]
         alive = True
@@ -3087,7 +3102,7 @@ class RoleRunnerTest(unittest.TestCase):
 
         # When
         completed = self.run_runner(
-            "scout", *pairs, assignment=False, result=False, config={"sleep": 0.5, "thread_per_run": True},
+            "scout", *pairs, assignment=False, result=False, config={"overlap": 2, "thread_per_run": True},
         )
 
         # Then
@@ -3097,8 +3112,6 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertEqual(2, len({call["scratch"] for call in executions}))
         self.assertNotIn("resume", [item for call in executions for item in call["argv"]])
         self.assertEqual(2, len(self.app_server_calls()))
-        starts = [call["started"] for call in executions]
-        self.assertLess(max(starts) - min(starts), 0.5)
         self.assertEqual({True}, {line["verified"] for line in self.status_lines(completed)})
         self.assertEqual(2, len(self.status_lines(completed)))
         self.assertEqual(["codex answer"] * 2, [(self.base / f"result-{name}.md").read_text() for name in "AB"])
@@ -3149,13 +3162,18 @@ class RoleRunnerTest(unittest.TestCase):
             parallel_limit.main(["choose", "--session", "claude:demo-session", "--limit", "1"])
 
         # When
-        completed = self.run_runner("scout", *pairs, assignment=False, result=False, config={"sleep": 0.5}, extra_env=env)
+        completed = self.run_runner(
+            "scout", *pairs, assignment=False, result=False, config={"record_finish": True, "thread_per_run": True},
+            extra_env=env,
+        )
 
         # Then
         self.assertEqual(0, completed.returncode, completed.stderr)
-        starts = sorted(call["started"] for call in self.executions())
-        self.assertEqual(3, len(starts))
-        self.assertGreaterEqual(min(b - a for a, b in zip(starts, starts[1:])), 0.4)
+        executions = sorted(self.executions(), key=lambda call: call["started"])
+        self.assertEqual(3, len(executions))
+        for first, second in zip(executions, executions[1:]):
+            finished = int(self.log.with_suffix(f".json.{first['pid']}.finished").read_text())
+            self.assertLess(finished, second["started"])
 
     def test_선택이_없으면_두_호스트_실행_뒤에도_역할_실행기를_시작한다(self):
         """메모리 권장 수가 2이고 두 호스트 에이전트가 실행 중이어도 선택이 없으면 역할 실행기를 시작한다."""
@@ -3554,7 +3572,33 @@ class RoleRunnerTest(unittest.TestCase):
 
     def test_scratch_폴더는_시간_초과_뒤에도_없어진다(self):
         """자식이 제한 시간을 넘겨 종료 코드 3이어도 scratch 폴더가 남지 않는다."""
-        self.assert_scratch_removed(self.run_runner("scout", "--timeout", "1", config={"sleep": 5}), 3)
+        # Given / When
+        code, stderr, scratch = self.run_with_scratch_timeout("scout")
+
+        # Then
+        self.assertEqual(3, code, stderr)
+        self.assertIn("codex exceeded the test deadline", stderr)
+        self.assertFalse(scratch.exists())
+
+    def run_with_scratch_timeout(self, *arguments):
+        scratch_used = []
+        run_child = role_runner.run_child
+
+        def expire(marker, command, prompt, cwd, timeout, scratch=None, on_line=None):
+            if scratch is None:
+                return run_child(marker, command, prompt, cwd, timeout, scratch, on_line)
+            self.assertTrue(scratch.is_dir())
+            scratch_used.append(scratch)
+            raise role_runner.RunnerError(3, f"{command[0]} exceeded the test deadline")
+
+        stderr = io.StringIO()
+        with (mock.patch.object(role_runner, "run_child", side_effect=expire),
+              mock.patch.dict(os.environ, self.runner_environment(), clear=True),
+              contextlib.chdir(self.workspace), contextlib.redirect_stdout(io.StringIO()),
+              contextlib.redirect_stderr(stderr)):
+            code = role_runner.main([*arguments, "--assignment", str(self.assignment), "--result", str(self.result)])
+        scratch, = scratch_used
+        return code, stderr.getvalue(), scratch
 
     def test_turn_context가_scratch_외에_특수_위치도_쓰게_하면_종료_코드_4이다(self):
         """slash_tmp 같은 특수 위치까지 쓸 수 있는 프로필은 scratch만 쓴다는 증거가 아니므로 종료 코드 4이다."""
@@ -3759,13 +3803,16 @@ class RoleRunnerTest(unittest.TestCase):
             ({}, [], 0),
             ({"exit": 1}, [], 3),
             ({"no_init": True}, [], 4),
-            ({"sleep": 5}, ["--timeout", "1"], 3),
         ]
         for config, extra, code in cases:
             with self.subTest(config=config):
                 self.assert_claude_scratch_removed(
                     self.run_runner("reviewer", "--model", "claude-opus-5-5", *extra, config=config), code,
                 )
+        code, stderr, scratch = self.run_with_scratch_timeout("reviewer", "--model", "claude-opus-5-5")
+        self.assertEqual(3, code, stderr)
+        self.assertIn("claude exceeded the test deadline", stderr)
+        self.assertFalse(scratch.exists())
 
     def test_Claude_init_이벤트가_없거나_다른_세션을_말하면_종료_코드_4이고_결과를_쓰지_않는다(self):
         """init 이벤트가 없거나 결과의 session_id가 넘긴 id와 다르면 종료 코드 4이다."""

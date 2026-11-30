@@ -42,7 +42,7 @@ GIT_ENV = {
 
 
 def run_git(repo: Path, *args: str) -> str:
-    return subprocess.run(["git", "-c", "commit.gpgsign=false", *args], cwd=repo, env=GIT_ENV, check=True,
+    return subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", *args], cwd=repo, env=GIT_ENV, check=True,
                           capture_output=True, text=True).stdout
 
 
@@ -299,6 +299,8 @@ class GitCheckTest(TempCase):
         (repo / "app.py").write_text("x = 1\n", encoding="utf-8")
         run_git(repo, "add", "-A")
         run_git(repo, "commit", "-q", "-m", "feat: add x\n\nCo-Authored-By: Someone <a@example.com>")
+        lock = Path(".git/objects/maintenance.lock")
+        (repo / lock).touch()
         good = {"kind": "git_commits", "min": 1, "max": 1, "subject_regex": r"^(feat|fix): [a-z].*[^.]$", "subject_max": 72}
 
         # when
@@ -308,6 +310,8 @@ class GitCheckTest(TempCase):
 
         # then
         self.assertEqual((passing[0], trailer[0], two[0]), (True, False, False))
+        self.assertTrue((repo / lock).exists())
+        self.assertFalse((self.root / "work" / "repo" / lock).exists())
 
     def test_git_clean은_ignored_파일은_허용하고_추적되지_않는_파일은_거른다(self):
         """무시된 파일만 있으면 깨끗하고 새 파일이 있으면 아니다."""

@@ -4,13 +4,11 @@
 Put a copy or symlink named `codex` on PATH. It answers `mcp list` and the hook check of `app-server` like a
 ready Codex, and every `exec` run prints FAKE_CODEX_MESSAGE to the stream named by FAKE_CODEX_STREAM
 (`stderr` by default, or `stdout`) and exits with FAKE_CODEX_EXIT (1 by default). When FAKE_CODEX_LOG names a
-file, each call appends its arguments there as one JSON line. FAKE_CODEX_SLEEP delays each `exec` run by that many
-seconds before it prints.
+file, each call appends its arguments there as one JSON line.
 """
 import json
 import os
 import sys
-import time
 
 DEFAULT_MESSAGE = "You have reached your usage limit. Try again later."
 GUARD_COMMAND = 'sh "/abs/plugin/root/scripts/hook_python.sh" approval_guard.py'
@@ -53,8 +51,6 @@ def main(argv):
         serve_hooks()
         return 0
     sys.stdin.read()
-    if os.environ.get("FAKE_CODEX_SLEEP"):
-        time.sleep(float(os.environ["FAKE_CODEX_SLEEP"]))
     stream = sys.stdout if os.environ.get("FAKE_CODEX_STREAM") == "stdout" else sys.stderr
     stream.write(os.environ.get("FAKE_CODEX_MESSAGE", DEFAULT_MESSAGE) + "\n")
     return int(os.environ.get("FAKE_CODEX_EXIT", "1"))

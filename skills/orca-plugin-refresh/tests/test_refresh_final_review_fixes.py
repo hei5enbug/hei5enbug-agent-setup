@@ -3,10 +3,10 @@ from __future__ import annotations
 import copy
 import json
 import os
-import threading
 import time
 import unittest
 from dataclasses import replace
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import test_orca_plugin_refresh as base
@@ -234,18 +234,26 @@ class ClaudeEndSafetyTest(stale_base.ClaudeStaleCase):
         # Given
         fake = self.stale(25)
         self.hang_exit = True
-        inner = self.simulate
-        self.simulate = lambda orca, handle, text: threading.Timer(0.2, lambda: self.procs.table.pop(self.pid, None)).start() if text == "/exit" else inner(orca, handle, text)
-        fake.on_send = self.simulate
         run_id = self.save_run()
         question = self.asked(fake, run_id)
+        now = 0.0
+
+        def sleep(seconds):
+            nonlocal now
+            now += seconds
+            if now >= 3 and (A, "/exit") in fake.sent:
+                self.procs.table.pop(self.pid, None)
 
         # When
-        with patch.object(refresh_resume, "LATE_EXIT_TIMEOUT", 5.0):
-            result = self.decide_end(fake, run_id, question)
+        with (patch.object(refresh_resume, "time", SimpleNamespace(time=lambda: now)),
+              patch.object(refresh_resume, "POLL", 1.0),
+              patch.object(refresh_resume, "EXIT_TIMEOUT", 2.0),
+              patch.object(refresh_resume, "LATE_EXIT_TIMEOUT", 5.0)):
+            result = self.decide(fake, run_id, f"{question['id']}=end", sleep=sleep)
 
         # Then
         self.assertEqual([("skipped", "ended_by_user")], [(item["status"], item["detail"]) for item in result["sessions"]])
+        self.assertEqual(3.0, now)
 
 
 class GateFailureTest(origin_base.OriginCase):

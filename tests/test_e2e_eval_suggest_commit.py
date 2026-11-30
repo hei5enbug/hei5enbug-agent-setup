@@ -57,7 +57,7 @@ class SuggestCommitCaseTest(unittest.TestCase):
         return task, repo, graders.materialize_fixture(task, FIXTURES_ROOT, TASKS_ROOT, repo)
 
     def git(self, repo: Path, *args: str) -> str:
-        return subprocess.run(["git", "-c", "commit.gpgsign=false", *args], cwd=repo, env=GIT_ENV, check=True,
+        return subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", *args], cwd=repo, env=GIT_ENV, check=True,
                               capture_output=True, text=True).stdout
 
     def grade(self, task: dict, repo: Path, base: str, run_view: dict) -> dict[str, dict[str, Any]]:

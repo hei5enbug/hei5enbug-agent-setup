@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 HEALTHY_MACHINE = "1,8,0.5,0.5"
@@ -20,3 +22,13 @@ def no_inherited_session_role(monkeypatch):
     """작업자나 하위 세션 안에서 시험을 돌려도 물려받은 역할과 부모 세션 표시가 훅의 동작을 바꾸지 않도록 지운다."""
     monkeypatch.delenv("HEI5ENBUG_ASSIGNED_ROLE", raising=False)
     monkeypatch.delenv("HEI5ENBUG_PARENT_SESSION", raising=False)
+
+
+@pytest.fixture
+def fake_eval_hosts(tmp_path, monkeypatch):
+    """실행 계획을 검증하는 시험이 설치된 호스트 명령의 유무에 영향을 받지 않는다."""
+    for name in ("claude", "codex"):
+        executable = tmp_path / name
+        executable.write_text("#!/bin/sh\nexit 99\n", encoding="utf-8")
+        executable.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)

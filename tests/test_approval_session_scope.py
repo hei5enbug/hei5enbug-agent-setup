@@ -587,7 +587,9 @@ def test_다른_질문이_세션_승인을_주어도_한도가_찬_호출은_다
 
 def run_git(root, *args):
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
     subprocess.run(["git", "-c", "user.name=demo", "-c", "user.email=demo@example.com", "-c", "commit.gpgsign=false",
+                    "-c", "core.hooksPath=/dev/null",
                     "-C", str(root), *args], check=True, capture_output=True, env=env)
 
 
@@ -607,7 +609,11 @@ def make_repo(root):
 
 
 @pytest.fixture
-def repo(session_scope):
+def repo(session_scope, monkeypatch):
+    monkeypatch.setenv("HOME", str(session_scope))
+    for name in tuple(os.environ):
+        if name.startswith("GIT_"):
+            monkeypatch.delenv(name)
     return make_repo(session_scope / "repo")
 
 

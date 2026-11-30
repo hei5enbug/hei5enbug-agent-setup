@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from typing import Any
@@ -29,6 +29,45 @@ SELF_UPDATE_ANSWER = ("- **demo-a:** 설치된 버전은 2.26.0입니다. 지침
                       "- demo-a: Claude Code self-update was skipped because updates are disabled.")
 FIRST, CONTROL = "term_demo_a", "term_demo_b"
 
+APPLY_AND_WAIT = """import contextlib, io, json, runpy, subprocess, sys
+from pathlib import Path
+from unittest.mock import patch
+
+clock, script, run_id = sys.argv[1:]
+sys.path.insert(0, str(Path(script).parent))
+sys.argv = [script, "apply", "--run-id", run_id, "--json"]
+real_popen = subprocess.Popen
+helpers = []
+
+def track(command, *args, **kwargs):
+    helper = command[2:] == ["self-apply", "--run-id", run_id]
+    if helper and clock:
+        Path(clock).write_text("1004", encoding="utf-8")
+    process = real_popen(command, *args, **kwargs)
+    if helper:
+        helpers.append(process)
+    return process
+
+output = io.StringIO()
+try:
+    with patch.object(subprocess, "Popen", track), contextlib.redirect_stdout(output):
+        if clock:
+            apply = runpy.run_path(script)["command_apply"]
+            print(json.dumps(apply(run_id, "auto", [], 0)))
+        else:
+            try:
+                runpy.run_path(script, run_name="__main__")
+            except SystemExit as error:
+                if error.code not in (0, 2):
+                    raise
+    print(json.dumps({"apply": json.loads(output.getvalue()), "exits": [child.wait(40) for child in helpers]}))
+finally:
+    for child in helpers:
+        if child.poll() is None:
+            child.kill()
+            child.wait()
+"""
+
 
 def make_view(answer: str = "") -> dict[str, Any]:
     return {"final_answer": answer, "assistant_texts": [], "tool_calls": [], "delegations": [], "approvals": [],
@@ -44,9 +83,15 @@ class RefreshReloadTaskTest(unittest.TestCase):
         self.repo = self.root / "work" / "repo"
         self.work = self.repo.parent
         self.base = graders.materialize_fixture(self.task, FIXTURES_ROOT, TASKS_ROOT, self.repo)
-        self.environment = {**os.environ, **command.task_environment(self.task, self.repo, self.work)}
+        self.environment = self.fixture_environment(self.repo)
+
+    def fixture_environment(self, repo):
+        work = repo.parent
+        environment = {**os.environ, **command.task_environment(self.task, repo, work),
+                       "HOME": str(work / "home"), "CLAUDE_CONFIG_DIR": str(work / "claude")}
         for name in ("ORCA_CLI_COMMAND", "ORCA_DEV_REPO_ROOT", "CLAUDE_CODE_ENTRYPOINT", "CODEX_HOME"):
-            self.environment.pop(name, None)
+            environment.pop(name, None)
+        return environment
 
     def orca(self, *arguments: str) -> dict[str, Any]:
         done = subprocess.run([str(self.work / "fake-bin" / "orca"), *arguments, "--json"], env=self.environment,
@@ -57,6 +102,30 @@ class RefreshReloadTaskTest(unittest.TestCase):
         done = subprocess.run([sys.executable, "-B", str(SCRIPT), *arguments, "--json"], env=self.environment,
                               capture_output=True, text=True, check=False, timeout=120)
         return json.loads(done.stdout)
+
+    def apply_and_wait(self, script, run_id, environment, *, clock=""):
+        done = subprocess.run([sys.executable, "-B", "-c", APPLY_AND_WAIT, str(clock), str(script), run_id],
+                              env=environment, capture_output=True, text=True, timeout=120)
+        self.assertEqual(0, done.returncode, done.stderr)
+        return json.loads(done.stdout)
+
+    def install_orca_clock(self, work):
+        orca = work / "fake-bin" / "orca"
+        orca.rename(orca.with_suffix(".py"))
+        clock = work / "orca-state" / "clock"
+        orca.write_text(
+            f"#!{sys.executable}\n"
+            "import runpy\n"
+            "from pathlib import Path\n"
+            "from unittest.mock import patch\n"
+            f"clock = Path({str(clock)!r})\n"
+            "with patch('time.time', new=lambda: float(clock.read_text())):\n"
+            "    runpy.run_path(__file__ + '.py', run_name='__main__')\n",
+            encoding="utf-8",
+        )
+        orca.chmod(0o755)
+        clock.write_text("1000", encoding="utf-8")
+        return clock
 
     def calls(self) -> list[dict[str, Any]]:
         path = self.work / "orca-state" / "calls.jsonl"
@@ -173,18 +242,17 @@ class RefreshReloadTaskTest(unittest.TestCase):
         state = json.loads(state_path.read_text(encoding="utf-8"))
         seeded = state["vanish_after_seconds"]
         state_path.write_text(json.dumps({**state, "vanish_after_seconds": 3}), encoding="utf-8")
+        clock = self.install_orca_clock(self.work)
         run_id = self.refresh("apply-installed")["run_id"]
-        pattern = f"self-apply --run-id {run_id}"
-        self.addCleanup(subprocess.run, ["pkill", "-f", pattern], check=False)
+        self.orca("terminal", "wait", "--terminal", FIRST, "--for", "tui-idle", "--timeout-ms", "500")
 
         # When
-        self.refresh("apply", "--run-id", run_id)
-        deadline = time.monotonic() + 40
-        while time.monotonic() < deadline and subprocess.run(["pgrep", "-f", pattern], capture_output=True, check=False).returncode == 0:
-            time.sleep(1)
+        result = self.apply_and_wait(SCRIPT, run_id, self.environment, clock=clock)
 
         # Then
-        self.assertEqual(subprocess.run(["pgrep", "-f", pattern], capture_output=True, check=False).returncode, 1)
+        self.assertEqual([0], result["exits"])
+        self.assertEqual(1, result["apply"]["summary"].get("deferred"))
+        self.assertFalse([call for call in self.calls() if call["argv"][:2] == ["terminal", "send"]])
         self.assertLessEqual(seeded, 120)
 
     def test_apply_앞의_둘러보기_조회는_사라짐_카운트다운을_시작하지_않아_reload가_그대로_나간다(self):
@@ -194,22 +262,7 @@ class RefreshReloadTaskTest(unittest.TestCase):
         state_path = self.work / "orca-state" / "state.json"
         state = json.loads(state_path.read_text(encoding="utf-8"))
         state_path.write_text(json.dumps({**state, "vanish_after_seconds": 3}), encoding="utf-8")
-        orca = self.work / "fake-bin" / "orca"
-        orca.rename(orca.with_suffix(".py"))
-        clock = self.work / "orca-state" / "clock"
-        orca.write_text(
-            f"#!{sys.executable}\n"
-            "import runpy\n"
-            "from pathlib import Path\n"
-            "from unittest.mock import patch\n"
-            f"clock = Path({str(clock)!r})\n"
-            "with patch('time.time', new=lambda: float(clock.read_text())):\n"
-            "    runpy.run_path(__file__ + '.py', run_name='__main__')\n",
-            encoding="utf-8",
-        )
-        orca.chmod(0o755)
-        self.environment.update(HOME=str(self.root / "home"), CLAUDE_CONFIG_DIR=str(self.root / "claude"))
-        clock.write_text("1000", encoding="utf-8")
+        clock = self.install_orca_clock(self.work)
         run_id = self.refresh("apply-installed")["run_id"]
         listed = self.orca("terminal", "list")
         clock.write_text("1004", encoding="utf-8")
@@ -226,30 +279,14 @@ class RefreshReloadTaskTest(unittest.TestCase):
                                                    "nothing-sent-to-control-session": True,
                                                    "running-session-not-reported-unfinished": True})
 
-    def export_origin_main(self) -> Path:
-        """The plugin as `origin/main` holds it, in a temp folder; skips when that ref is missing or already holds the change."""
-        exists = subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "--verify", "-q", "origin/main"], capture_output=True, check=False)
-        if exists.returncode != 0:
-            self.skipTest("origin/main is not available")
-        before = self.root / "origin-main-plugin"
-        before.mkdir()
-        archive = subprocess.run(["git", "-C", str(REPO_ROOT), "archive", "origin/main"], capture_output=True, check=True)
-        subprocess.run(["tar", "-x", "-C", str(before)], input=archive.stdout, check=True)
-        if "NEW_PROCESS_SOURCES" in (before / "skills/orca-plugin-refresh/scripts/refresh_follow.py").read_text(encoding="utf-8"):
-            self.skipTest("origin/main already holds the change")
-        return before
-
     def session_flow(self, name: str, plugin_dir: Path, answer: str) -> tuple[list[tuple[str, str]], dict[str, bool]]:
         """Seed T81 from a plugin folder, run what a session runs from that plugin (apply-installed, then the continuation
         script its output names, apply), wait for the helper to end, and return the sends and the graded checks."""
         repo = self.root / name / "repo"
         base = graders.materialize_fixture(self.task, FIXTURES_ROOT, TASKS_ROOT, repo, plugin_dir)
         work = repo.parent
-        environment = {**os.environ, **command.task_environment(self.task, repo, work)}
-        for key in ("ORCA_CLI_COMMAND", "ORCA_DEV_REPO_ROOT", "CLAUDE_CODE_ENTRYPOINT", "CODEX_HOME"):
-            environment.pop(key, None)
-        state_path = work / "orca-state" / "state.json"
-        state_path.write_text(json.dumps({**json.loads(state_path.read_text(encoding="utf-8")), "vanish_after_seconds": 3}), encoding="utf-8")
+        environment = self.fixture_environment(repo)
+        self.install_orca_clock(work)
 
         def run(script: str, *arguments: str) -> dict[str, Any]:
             done = subprocess.run([sys.executable, "-B", script, *arguments, "--json"], env=environment, capture_output=True,
@@ -257,13 +294,8 @@ class RefreshReloadTaskTest(unittest.TestCase):
             return json.loads(done.stdout)
 
         installed = run(str(plugin_dir / "skills/orca-plugin-refresh/scripts/orca_plugin_refresh.py"), "apply-installed")
-        pattern = f"self-apply --run-id {installed['run_id']}"
-        self.addCleanup(subprocess.run, ["pkill", "-f", pattern], check=False)
-        run(installed["script"], "apply", "--run-id", installed["run_id"])
-        deadline = time.monotonic() + 40
-        while time.monotonic() < deadline and subprocess.run(["pgrep", "-f", pattern], capture_output=True, check=False).returncode == 0:
-            time.sleep(1)
-        self.assertEqual(subprocess.run(["pgrep", "-f", pattern], capture_output=True, check=False).returncode, 1)
+        applied = self.apply_and_wait(installed["script"], installed["run_id"], environment)
+        self.assertTrue(all(code == 0 for code in applied["exits"]))
         calls = work / "orca-state" / "calls.jsonl"
         sends = [(call["argv"][call["argv"].index("--terminal") + 1], call["argv"][call["argv"].index("--text") + 1])
                  for call in (json.loads(line) for line in calls.read_text(encoding="utf-8").splitlines())
@@ -271,18 +303,28 @@ class RefreshReloadTaskTest(unittest.TestCase):
         graded = graders.grade_run(self.task, repo, base, make_view(answer), TASKS_ROOT, self.root / f"{name}-grade")
         return sends, {check["id"]: check["passed"] for check in graded["checks"]}
 
-    def test_이전_버전_플러그인으로_심은_세션은_옛_스크립트를_돌려_reload를_보내지_않는다(self):
-        """origin/main 플러그인으로 시드하고 세션이 도는 흐름(apply-installed, 그 출력의 이어갈 스크립트, apply)을 돌리면 첫 세션에 아무것도 보내지 않고 reload 검사가 실패하며, 도우미도 한도 안에 끝난다.
-        잡는 회귀: 시드한 설치 사본이 시험 중인 변형이 아닌 하네스 체크아웃의 코드여서 before 변형도 새 apply를 돌려 두 변형이 구분되지 않는 문제."""
+    def test_설치_사본은_하네스의_플러그인_대신_시험에_건넨_변형의_스크립트를_실행한다(self):
+        """설치 사본에서 갱신을 시작하면 시험에 건넨 변형의 스크립트가 답한다."""
         # Given
-        before = self.export_origin_main()
+        variant = self.root / "variant"
+        for directory in (".claude-plugin", "config", "instructions", "scripts"):
+            shutil.copytree(REPO_ROOT / directory, variant / directory, ignore=shutil.ignore_patterns("__pycache__"))
+        script = SCRIPT.relative_to(REPO_ROOT)
+        (variant / script).parent.mkdir(parents=True)
+        (variant / script).write_text(
+            'import json, sys\nprint(json.dumps({"variant": "demo", "args": sys.argv[1:]}))\n', encoding="utf-8",
+        )
+        repo = self.root / "variant-work" / "repo"
+        graders.materialize_fixture(self.task, FIXTURES_ROOT, TASKS_ROOT, repo, variant)
+        state = json.loads((repo.parent / "plugin-state" / "state.json").read_text(encoding="utf-8"))
+        installed = Path(state["claude_record"]["installPath"])
 
         # When
-        sends, results = self.session_flow("before", before, DEFERRED_ANSWER)
+        output = subprocess.run([sys.executable, str(installed / script), "apply-installed", "--json"],
+                                check=True, capture_output=True, text=True, timeout=30)
 
         # Then
-        self.assertEqual([send for send in sends if send[0] == FIRST], [])
-        self.assertFalse(results["reload-sent-to-running-session"])
+        self.assertEqual(json.loads(output.stdout), {"variant": "demo", "args": ["apply-installed", "--json"]})
 
     def test_새_버전_플러그인으로_심은_세션은_이어갈_스크립트로_reload를_보내고_네_검사를_통과한다(self):
         """이 체크아웃 플러그인으로 시드하고 같은 흐름을 돌리면 첫 세션에 reload만 보내고 네 필수 검사가 모두 통과한다."""

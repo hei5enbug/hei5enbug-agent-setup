@@ -18,7 +18,11 @@ FOLDER_ID = "folder-abc-123"
 
 
 def git(path: Path, *arguments: str) -> str:
-    completed = subprocess.run(["git", "-C", str(path), *arguments], capture_output=True, text=True, check=False)
+    completed = subprocess.run(
+        ["git", "-C", str(path), "-c", "user.name=Demo Dev", "-c", "user.email=dev@example.com",
+         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *arguments],
+        capture_output=True, text=True, check=False,
+    )
     if completed.returncode != 0:
         raise RuntimeError(f"git {' '.join(arguments)} failed in {path}: {completed.stderr.strip()}")
     return completed.stdout.strip()

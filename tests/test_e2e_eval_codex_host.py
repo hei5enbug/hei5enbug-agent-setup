@@ -18,6 +18,8 @@ from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "evals/e2e"))
 
@@ -195,6 +197,7 @@ class RunLayoutTest(unittest.TestCase):
             command.validate_variant({"name": "fast-codex", "ref": "HEAD"})
 
 
+@pytest.mark.usefixtures("fake_eval_hosts")
 class ModelCapTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

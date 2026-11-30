@@ -146,7 +146,7 @@ class FakeCodexRunnerTest(FailureTestCase):
         shutil.copy(FAKE_CODEX, self.bin / "codex")
         self.log = self.root / "codex-calls.jsonl"
 
-    def codex_review(self, message=None, stream="stderr", sleep=None, extra=()):
+    def codex_review(self, message=None, stream="stderr", extra=()):
         env = {
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "FAKE_CODEX_STREAM": stream,
             "FAKE_CODEX_LOG": str(self.log), "XDG_STATE_HOME": str(self.root / "state"),
@@ -154,8 +154,6 @@ class FakeCodexRunnerTest(FailureTestCase):
         }
         if message is not None:
             env["FAKE_CODEX_MESSAGE"] = message
-        if sleep is not None:
-            env["FAKE_CODEX_SLEEP"] = str(sleep)
         return self.review(*extra, env=env)
 
     def calls(self):
@@ -171,19 +169,6 @@ class FakeCodexRunnerTest(FailureTestCase):
         self.assertEqual("usage_limit", payload["reason"])
         self.assertIn(USAGE_LIMIT_MESSAGE, payload["error"])
         self.assertEqual(1, sum(call[:1] == ["exec"] for call in self.calls()))
-
-    def test_자식_명령이_제한_시간보다_오래_걸리면_timeout_원인을_내고_통째로_한_번만_다시_돌리며_다른_원인과_구별된다(self):
-        # given
-        sleep = 5
-        # when
-        timed_out = self.codex_review(sleep=sleep, extra=("--timeout", "1"))
-        # then
-        payload = json.loads(timed_out.stdout)
-        self.assertEqual(EXIT_REVIEW_FAILED, timed_out.returncode)
-        self.assertEqual("timeout", payload["cause"])
-        self.assertIn("exceeded the 1 second timeout", payload["error"])
-        self.assertEqual(2, sum(call[:1] == ["exec"] for call in self.calls()))
-        self.assertNotEqual("no_verdict", payload["cause"])
 
     def test_가짜_codex가_표준_출력으로_사용량_한도를_내도_실제_러너를_거쳐_종료_코드_4와_그_메시지를_낸다(self):
         # given

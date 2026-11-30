@@ -23,8 +23,8 @@ def box(tmp_path):
     return tmp_path
 
 
-def shim(directory, marker, resolver_marker=None, delay=2, resolves=True, root_only=False, resolver_release=None):
-    """A python3 stand-in that sleeps, records each run, and runs the real interpreter; the resolver call is told apart.
+def shim(directory, marker, resolver_marker=None, delay=0, resolves=True, root_only=False, resolver_release=None):
+    """A python3 stand-in that records each run and runs the real interpreter; the resolver call is told apart.
 
     With `root_only`, the resolver call answers only when it runs from the root folder, as a version manager's shim
     answers with the user's default there and with a project's version elsewhere.
@@ -40,7 +40,8 @@ def shim(directory, marker, resolver_marker=None, delay=2, resolves=True, root_o
         wait = (f'while [ ! -f "{resolver_release}" ]; do '
                 f'[ -d "{resolver_release.parent}" ] || exit 1; sleep 0.05; done; ')
     path.write_text(
-        f'#!/bin/sh\nsleep {delay}\nif [ "$1" = "-E" ]; then echo x >> "{resolver}"; {wait}{answer}; fi\n'
+        '#!/bin/sh\n' + (f'sleep {delay}\n' if delay else '') +
+        f'if [ "$1" = "-E" ]; then echo x >> "{resolver}"; {wait}{answer}; fi\n'
         f'echo x >> "{marker}"\nexec "{REAL_PYTHON}" "$@"\n', encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IXUSR)
     return path
@@ -49,10 +50,8 @@ def shim(directory, marker, resolver_marker=None, delay=2, resolves=True, root_o
 def run_hook(box, bin_dir, script="required_checks_hook.py", event=EVENT, **env):
     environment = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(box / "home"),
                    "XDG_STATE_HOME": str(box / "state"), **env}
-    start = time.monotonic()
-    result = subprocess.run(["sh", str(box / "plugin" / "scripts" / "hook_python.sh"), script], input=event,
-                            text=True, capture_output=True, env=environment, timeout=60, cwd=box)
-    return result, time.monotonic() - start
+    return subprocess.run(["sh", str(box / "plugin" / "scripts" / "hook_python.sh"), script], input=event,
+                          text=True, capture_output=True, env=environment, timeout=60, cwd=box)
 
 
 def cache_dir(box):
@@ -84,12 +83,12 @@ def test_첫_훅은_해결기를_기다리지_않고_이후_세_번은_shim을_�
     cache = cache_dir(box) / "cache"
     # when
     try:
-        first, _ = run_hook(box, bin_dir)
+        first = run_hook(box, bin_dir)
         cold_had_cache = cache.exists()
     finally:
         release.touch()
     wait_resolved(box)
-    later = [run_hook(box, bin_dir)[0] for _ in range(3)]
+    later = [run_hook(box, bin_dir) for _ in range(3)]
     # then
     assert first.returncode == 0 and first.stdout
     assert not cold_had_cache
@@ -124,10 +123,10 @@ def test_해결이_실패하면_훅은_PATH의_python3으로_실행되고_캐시
     bin_dir = box / "bin"
     shim(bin_dir, marker, resolver, delay=0.1, resolves=False)
     # when
-    first, _ = run_hook(box, bin_dir)
+    first = run_hook(box, bin_dir)
     wait_resolved(box)
     attempts_after_first = count(resolver)
-    second, _ = run_hook(box, bin_dir)
+    second = run_hook(box, bin_dir)
     time.sleep(1.0)
     attempts_after_second = count(resolver)
     old = time.time() - 120
@@ -184,12 +183,12 @@ def test_캐시가_해결기가_쓴_뒤_다시_쓰였거나_확인_파일이_없
     (folder / "cache").write_text(f"{bin_dir / 'python3'}\n{stub}\n")
     resolved_before = count(resolver)
     # when
-    rewritten, _ = run_hook(box, bin_dir)
+    rewritten = run_hook(box, bin_dir)
     wait_resolved(box)
     os.utime(folder / "verified", (past, past))
     (folder / "cache").write_text(f"{bin_dir / 'python3'}\n{stub}\n")
     (folder / "verified").unlink()
-    unmarked, _ = run_hook(box, bin_dir)
+    unmarked = run_hook(box, bin_dir)
     wait_resolved(box)
     # then
     assert not trap.exists()
@@ -201,27 +200,48 @@ def test_프로젝트의_버전_파일이_있는_폴더에서_시작해도_해�
     # given
     marker, resolver = box / "marker", box / "resolver"
     bin_dir = box / "bin"
-    shim(bin_dir, marker, resolver, delay=0.1, root_only=True)
+    shim(bin_dir, marker, resolver, root_only=True)
     (box / ".python-version").write_text("3.11\n")
+    (box / "plugin" / "scripts" / "demo_hook.py").write_text('print("demo hook ran")\n')
     # when
-    result, _ = run_hook(box, bin_dir)
+    result = run_hook(box, bin_dir, "demo_hook.py")
     wait_resolved(box)
     # then
-    assert result.returncode == 0 and result.stdout != ""
+    assert result.returncode == 0 and result.stdout == "demo hook ran\n"
+    assert count(resolver) == 1
     assert (cache_dir(box) / "cache").read_text().splitlines() == [str(bin_dir / "python3"), REAL_PYTHON]
 
 
 def test_실패_표시가_신선하면_동시에_시작한_두_해결기_중_하나만_해결을_시도한다(box):
+    """해결기 하나가 잠금을 쥐거나 직전에 실패했으면 다른 훅은 기본 인터프리터로 실행한다."""
     # given
     marker, resolver = box / "marker", box / "resolver"
+    release = box / "state" / "release-resolver"
     bin_dir = box / "bin"
-    shim(bin_dir, marker, resolver, delay=0.3, resolves=False)
+    shim(bin_dir, marker, resolver, resolves=False, resolver_release=release)
+    args = ["sh", "-c", '. "$1"; hook_select_interpreter; wait; "$interpreter" -c \'print("demo hook ran")\'',
+            "sh", str(box / "plugin" / "scripts" / "hook_interpreter.sh")]
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "XDG_STATE_HOME": str(box / "state")}
+
     # when
-    results = [run_hook(box, bin_dir)[0] for _ in range(3)]
-    wait_resolved(box)
-    time.sleep(1.0)
+    with subprocess.Popen(args, cwd=box, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as first:
+        try:
+            deadline = time.monotonic() + 20
+            while not resolver.exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            attempts_before_second = count(resolver)
+            second = subprocess.run(args, cwd=box, env=env, capture_output=True, text=True, timeout=30)
+        finally:
+            release.touch()
+        first_output, first_error = first.communicate(timeout=30)
+    third = subprocess.run(args, cwd=box, env=env, capture_output=True, text=True, timeout=30)
+
     # then
-    assert all(result.returncode == 0 and result.stdout != "" for result in results)
+    assert attempts_before_second == 1
+    assert first.returncode == 0, first_error
+    assert second.returncode == third.returncode == 0
+    assert first_output == second.stdout == third.stdout == "demo hook ran\n"
+    assert (cache_dir(box) / "failed").is_file()
     assert count(resolver) == 1
 
 
@@ -231,7 +251,7 @@ def test_설정된_인터프리터가_유효하면_캐시를_보지도_만들지
     bin_dir = box / "bin"
     shim(bin_dir, marker, delay=0.1)
     # when
-    result, _ = run_hook(box, bin_dir, HEI5ENBUG_PYTHON=REAL_PYTHON)
+    result = run_hook(box, bin_dir, HEI5ENBUG_PYTHON=REAL_PYTHON)
     time.sleep(0.5)
     # then
     assert result.returncode == 0 and result.stdout != ""
@@ -253,23 +273,31 @@ def test_캐시_파일이_그룹이나_다른_사용자에게_쓰기_가능하�
     assert not cache.exists() or cache.stat().st_mode & 0o022 == 0
 
 
-def test_느린_shim과_차가운_캐시에서도_orca_배치_훅은_절반_시간_안에_돌아온다(box):
-    """shim이 느리고 캐시가 비어 있어도 Orca 배치 훅은 3.5초 안에 끝난다."""
+def test_느린_shim이_훅의_절반_시간을_소진하면_orca를_부르기_전에_거부한다(box):
+    """차가운 캐시에서 인터프리터가 늦게 시작하면 Orca를 부르지 않고 시간 초과를 알린다."""
     # given
     marker = box / "marker"
     bin_dir = box / "bin"
-    shim(bin_dir, marker, delay=2)
+    shim(bin_dir, marker)
+    (box / "sitecustomize.py").write_text(
+        'import os, time\nos.environ["HEI5ENBUG_HOOK_STARTED_AT"] = "1000"\ntime.time = lambda: 1003.0\n',
+        encoding="utf-8",
+    )
+    orca_called = box / "orca-called"
     orca = bin_dir / "orca"
-    orca.write_text('#!/bin/sh\necho \'{"ok": true, "result": {"worktrees": []}}\'\n', encoding="utf-8")
+    orca.write_text(f'#!/bin/sh\ntouch "{orca_called}"\n', encoding="utf-8")
     orca.chmod(orca.stat().st_mode | stat.S_IXUSR)
     event = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": str(box),
                         "tool_input": {"command": "orca worktree set --worktree demo-a --display-name demo-title"}})
     # when
-    result, seconds = run_hook(box, bin_dir, "orca_placement_hook.py", event)
+    result = run_hook(box, bin_dir, "orca_placement_hook.py", event, PYTHONPATH=str(box))
     wait_resolved(box)
     # then
     assert result.returncode == 0
-    assert seconds < 3.5
+    decision = json.loads(result.stdout)["hookSpecificOutput"]
+    assert decision["permissionDecision"] == "deny"
+    assert "within 2.5 seconds" in decision["permissionDecisionReason"]
+    assert not orca_called.exists()
 
 
 def test_런처는_빈_PATH_항목이나_상대_PATH_항목이_앞서면_캐시를_쓰지_않는다(box):

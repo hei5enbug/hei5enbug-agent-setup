@@ -418,7 +418,9 @@ def real_plugin(tmp_path):
 
 
 def run_real(scripts, script, event, **env):
-    environment = {"PATH": os.environ["PATH"], "CLAUDE_PLUGIN_OPTION_PYTHON": shutil.which("python3"), **env}
+    environment = {"PATH": os.environ["PATH"], "CLAUDE_PLUGIN_OPTION_PYTHON": shutil.which("python3"),
+                   "HEI5ENBUG_MACHINE_COUNTERS_FOR_TESTS": "1.0,8,0.5,0.5",
+                   "HEI5ENBUG_AVAILABLE_MEMORY_MB_FOR_TESTS": "8192", **env}
     return subprocess.run(["sh", str(scripts / "hook_python.sh"), script], input=event, text=True,
                           capture_output=True, timeout=60, env=environment, cwd=scripts.parents[1])
 
