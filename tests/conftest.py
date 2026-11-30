@@ -13,3 +13,10 @@ def healthy_machine(monkeypatch):
 def no_session_status_files(monkeypatch):
     """역할 실행기와 캠페인이 시험 중에 실제 상태 폴더에 작업 상태 파일을 남기지 않도록 세션 ID를 지운다."""
     monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def no_inherited_session_role(monkeypatch):
+    """작업자나 하위 세션 안에서 시험을 돌려도 물려받은 역할과 부모 세션 표시가 훅의 동작을 바꾸지 않도록 지운다."""
+    monkeypatch.delenv("HEI5ENBUG_ASSIGNED_ROLE", raising=False)
+    monkeypatch.delenv("HEI5ENBUG_PARENT_SESSION", raising=False)
