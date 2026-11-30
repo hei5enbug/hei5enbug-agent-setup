@@ -148,6 +148,12 @@ Fable 대 Opus 기록과는 별개다. 이 파일의 `opponent` 역할은 스킬
 `gpt-6.2-sol`은 `gpt-6.1-sol`을 모든 곳에서 대체하지 못한다. `gpt-6.1-sol`이 통과하는 상대 사례 T92, T93과 language 사례
 t1, t5에서 실패하고, 모든 sol 역할 사례의 비용(1.009 USD 대 1.031 USD)은 동률 범위 안이다.
 
+`xhigh` 후속 측정은 2026-11-30에 `xhigh_followup`으로 실행했고, 같은 사례와 실행기에서 effort만 바꿨다.
+`gpt-6.1-terra`는 `xhigh`에서도 W4를 2회 중 1회만 통과하고 나머지 worker 사례 다섯 개는 통과하므로(0.242 USD, 365초)
+어려운 작업의 worker는 `high`의 `gpt-6.2-sol`로 남는다. 두 Luna 릴리스는 `xhigh`에서 scout, researcher, 쉬운 worker
+사례 열 개를 모두 통과하지만(`gpt-5.6-luna` 0.097 USD, `gpt-6-luna` 0.047 USD), `high`의 `gpt-6-luna`가 이미 0.036 USD로
+모두 통과하므로 바뀌는 결정은 없다.
+
 ## 모델 호출 없는 검사
 
 ```text

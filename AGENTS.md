@@ -85,10 +85,10 @@
   English and follow the existing issue conventions. "Public boundary" at the end of this file governs what any file,
   commit, or message may contain.
 - By default, repository implementation goes to a Claude Code plugin worker subagent, bounded read-only evidence to
-  `scout`, and coordinator-approved mechanical documentation edits to `writer`, and a change that is not trivial gets
-  one final review after all its work. Before delegating repository work to a subagent, a CLI process, or a Codex role,
-  before changing a role in `.codex/agents/` or a plugin agent definition, or before choosing or running that final
-  review, read `docs/dev-rules/delegation.md`.
+  `scout`, the first draft of a text people read to the main session, and its Korean wording and whole-document
+  review to `writer`, and a change that is not trivial gets one final review after all its work. Before delegating
+  repository work to a subagent, a CLI process, or a Codex role, before changing a role in `.codex/agents/` or a
+  plugin agent definition, or before choosing or running that final review, read `docs/dev-rules/delegation.md`.
 - An assignment to a subagent states completely the target, constraints, checks, return format, and every field the
   delegation rules require, and nothing unrelated.
 - Before committing, changing any version, tagging, publishing a release, or installing the plugin, read

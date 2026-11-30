@@ -1,7 +1,8 @@
 # Delegation and final review
 
 These repository development rules extend `AGENTS.md`. They override the plugin's model and effort routes for the roles
-below and assign mechanical documentation work to `writer`; the final review table chooses each final reviewer. All
+below and assign the Korean wording and whole-document review of a main-session draft to `writer`; the final review
+table chooses each final reviewer. All
 other plugin ownership, permission, and verification rules still apply.
 
 ## Roles
@@ -12,17 +13,19 @@ For repository implementation, use a Claude Code plugin worker subagent by defau
 | Role | Primary name | Model / effort | Fallback name | Model / effort |
 |---|---|---|---|---|
 | Bounded implementation and debugging, easy work | `haiku_worker` | `claude-haiku-5-5` / `xhigh` | `worker` | `gpt-6.2-sol` / `high` |
-| Bounded local, read-only evidence | `scout` | `gpt-6-luna` / `xhigh` | `haiku_scout` | `claude-haiku-5-5` / `xhigh` |
-| Mechanical documentation edits with approved content | `writer` | `gpt-6.1-sol` / `high` | `haiku_writer` | `claude-haiku-5-5` / `xhigh` |
+| Bounded local, read-only evidence | `scout` | `gpt-6-luna` / `high` | `haiku_scout` | `claude-haiku-5-5` / `xhigh` |
+| Korean wording and whole-document review of a main-session draft | `writer` | `gpt-6.1-terra` / `high` | `haiku_writer` | `claude-haiku-5-5` / `xhigh` |
 | One read-only final review, when the final review table below chooses `gpt-6.1-terra` at `high` | `code_reviewer` | `gpt-6.1-terra` / `high` | `opus_code_reviewer` | `claude-opus-5-5` / `high` |
 
 - `haiku_worker` and `sonnet_worker` name the plugin's `hei5enbug-agent-setup:worker` subagent called with
   `model: haiku` and `model: sonnet`. The other `haiku_*` names and `opus_code_reviewer` are assignment
   labels for separate Claude Code CLI processes, not registered `--agent` names. `worker`, `scout`, `writer`, and
   `code_reviewer` are Codex project roles, which take effect in a fresh Codex session.
-- Route easy work to `scout` for bounded, local, read-only evidence and to `writer` for coordinator-approved mechanical
-  Markdown and mirror edits. In Claude Code, run `writer` as `role_runner.py language` with its role definition as
-  `--instructions`.
+- Route easy work to `scout` for bounded, local, read-only evidence. The main session writes the first draft of every
+  text people read, Korean mirrors included, because no comparison has chosen a drafting model yet; `writer` then
+  improves the draft's Korean wording and reviews the whole document. Make an edit whose exact text is already
+  approved in the main session or through the implementation worker. In Claude Code, run `writer` as
+  `role_runner.py language` with its role definition as `--instructions`.
 - Keep problem definition, complex root-cause reasoning, plans, designs and RFCs, and acceptance decisions in the main
   session. The `designer` and `reviewer` roles keep their existing host routes.
 - Request the listed model and effort explicitly when the host supports it, and verify the actual host rollout before
@@ -111,10 +114,19 @@ These records explain the routes above; they are not rules.
   See the [Haiku comparison](https://vulcanbench.com/benchmarks/swe-v4-haiku55-vs-frontier.html),
   [Luna comparison](https://vulcanbench.com/benchmarks/swe-v4-gpt55-luna-v35.html), and
   [VulcanBench methodology](https://vulcanbench.com/methodology.html).
-- The `scout` pin `gpt-6-luna`/`xhigh` follows the owner's 2026-11-20 decision (4 of 4 cases against 2 of 4 for
-  `gpt-5.6-luna`, in `evals/model-roles/gpt-roles-record.json`).
+- The `scout` pin `gpt-6-luna` follows the owner's 2026-11-20 decision (4 of 4 cases against 2 of 4 for
+  `gpt-5.6-luna`, in `evals/model-roles/gpt-roles-record.json`). On 2026-11-30 the owner lowered its effort from
+  `xhigh` to `high`: both pass the four cases, and `high` costs less and finishes sooner (`xhigh_followup` there).
 - 2026-10-17, `writer`: a blind comparison of three mirror-edit assignments moved `writer` to `gpt-6.1-sol`/`high`.
   Sol passed 17 of 18 expectations with one needed fix and fewer tokens; Luna passed 9 of 18 with 19 fixes.
+- 2026-11-30, `writer`: the owner moved the Codex `writer` to `gpt-6.1-terra`/`high` to match the Claude Code route,
+  which runs `role_runner.py language` on the `language` pin `gpt-6.1-terra` since the owner's 2026-11-20 blind
+  Korean writing comparison.
+- 2026-11-30, `writer` scope: the owner moved first drafts to the main session and limited `writer` to Korean wording
+  and whole-document review, because no comparison covers every drafting model. In a blind correction of five
+  awkward Korean texts at `high`, the owner judged the six GPT candidates equal, so cost and time decided:
+  `gpt-6.1-terra` 0.056 USD and 47 s, `gpt-6.2-sol` 0.137 USD and 74 s, `gpt-6.1-sol` 0.151 USD and 81 s, and both
+  Luna releases within the tie band of `gpt-6.1-terra`'s cost but slower. One run per task makes the times indicative only.
 - 2026-10-17, implementation: three real approval-guard tasks (classification, session state, a mod) ran once each on
   Sonnet `high` and Sol `high`. All six passed the coordinator's tests. A blind review needed 5 fixes in total for Sol
   and 10 for Sonnet, and Sol used 30 to 54 percent of Sonnet's output tokens and finished faster. Two easy tasks then

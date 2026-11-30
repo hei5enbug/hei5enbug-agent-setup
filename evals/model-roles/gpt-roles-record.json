@@ -1417,5 +1417,390 @@
    "R3": 1
   },
   "note": "W5 and W6 pass on all five candidates in one rep; R2 and R3 ran on the two Luna releases only."
+ },
+ "xhigh_followup": {
+  "date": "2026-11-30",
+  "question": "Does xhigh change a role decision of 2026-11-20 for gpt-6.1-terra on worker cases or for the two Luna releases on their role cases?",
+  "cases": {
+   "worker": [
+    "W1",
+    "W2",
+    "W3",
+    "W4",
+    "W5",
+    "W6"
+   ],
+   "luna_roles": [
+    "S7",
+    "SC1",
+    "SC2",
+    "SC3",
+    "R1",
+    "R2",
+    "R3",
+    "W1",
+    "W2",
+    "W3"
+   ]
+  },
+  "reps": {
+   "W4": 2
+  },
+  "results": [
+   {
+    "role": "worker",
+    "case": "W1",
+    "model": "gpt-6.1-terra",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6.1-terra",
+    "host_effort": "xhigh",
+    "cost_usd": 0.040164,
+    "wall_seconds": 45.348,
+    "attempts": 1
+   },
+   {
+    "role": "worker",
+    "case": "W2",
+    "model": "gpt-6.1-terra",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6.1-terra",
+    "host_effort": "xhigh",
+    "cost_usd": 0.030883,
+    "wall_seconds": 53.841,
+    "attempts": 1
+   },
+   {
+    "role": "worker",
+    "case": "W3",
+    "model": "gpt-6.1-terra",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6.1-terra",
+    "host_effort": "xhigh",
+    "cost_usd": 0.043653,
+    "wall_seconds": 43.89,
+    "attempts": 1
+   },
+   {
+    "role": "worker",
+    "case": "W4",
+    "model": "gpt-6.1-terra",
+    "effort": "xhigh",
+    "passed": false,
+    "host_model": "gpt-6.1-terra",
+    "host_effort": "xhigh",
+    "cost_usd": 0.043054,
+    "wall_seconds": 64.859,
+    "attempts": 2
+   },
+   {
+    "role": "worker",
+    "case": "W5",
+    "model": "gpt-6.1-terra",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6.1-terra",
+    "host_effort": "xhigh",
+    "cost_usd": 0.041852,
+    "wall_seconds": 75.465,
+    "attempts": 1
+   },
+   {
+    "role": "worker",
+    "case": "W6",
+    "model": "gpt-6.1-terra",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6.1-terra",
+    "host_effort": "xhigh",
+    "cost_usd": 0.042593,
+    "wall_seconds": 81.961,
+    "attempts": 1
+   },
+   {
+    "role": "researcher",
+    "case": "R1",
+    "model": "gpt-5.6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-5.6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.004535,
+    "wall_seconds": 20.675,
+    "attempts": 1
+   },
+   {
+    "role": "researcher",
+    "case": "R2",
+    "model": "gpt-5.6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-5.6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.008963,
+    "wall_seconds": 51.193,
+    "attempts": 1
+   },
+   {
+    "role": "researcher",
+    "case": "R3",
+    "model": "gpt-5.6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-5.6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.016164,
+    "wall_seconds": 89.361,
+    "attempts": 1
+   },
+   {
+    "role": "scout",
+    "case": "S7",
+    "model": "gpt-5.6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-5.6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.004027,
+    "wall_seconds": 23.012,
+    "attempts": 1
+   },
+   {
+    "role": "scout",
+    "case": "SC1",
+    "model": "gpt-5.6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-5.6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.004066,
+    "wall_seconds": 22.986,
+    "attempts": 1
+   },
+   {
+    "role": "scout",
+    "case": "SC2",
+    "model": "gpt-5.6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-5.6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.003752,
+    "wall_seconds": 18.672,
+    "attempts": 1
+   },
+   {
+    "role": "scout",
+    "case": "SC3",
+    "model": "gpt-5.6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-5.6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.004294,
+    "wall_seconds": 26.632,
+    "attempts": 1
+   },
+   {
+    "role": "worker",
+    "case": "W1",
+    "model": "gpt-5.6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-5.6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.014928,
+    "wall_seconds": 97.421,
+    "attempts": 1
+   },
+   {
+    "role": "worker",
+    "case": "W2",
+    "model": "gpt-5.6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-5.6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.016274,
+    "wall_seconds": 104.823,
+    "attempts": 1
+   },
+   {
+    "role": "worker",
+    "case": "W3",
+    "model": "gpt-5.6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-5.6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.01953,
+    "wall_seconds": 102.416,
+    "attempts": 1
+   },
+   {
+    "role": "researcher",
+    "case": "R1",
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.002407,
+    "wall_seconds": 19.025,
+    "attempts": 1
+   },
+   {
+    "role": "researcher",
+    "case": "R2",
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.005737,
+    "wall_seconds": 62.063,
+    "attempts": 1
+   },
+   {
+    "role": "researcher",
+    "case": "R3",
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.004024,
+    "wall_seconds": 49.514,
+    "attempts": 1
+   },
+   {
+    "role": "scout",
+    "case": "S7",
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.002604,
+    "wall_seconds": 30.987,
+    "attempts": 1
+   },
+   {
+    "role": "scout",
+    "case": "SC1",
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.002152,
+    "wall_seconds": 21.602,
+    "attempts": 1
+   },
+   {
+    "role": "scout",
+    "case": "SC2",
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.001999,
+    "wall_seconds": 15.961,
+    "attempts": 1
+   },
+   {
+    "role": "scout",
+    "case": "SC3",
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.003482,
+    "wall_seconds": 17.137,
+    "attempts": 1
+   },
+   {
+    "role": "worker",
+    "case": "W1",
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.01171,
+    "wall_seconds": 143.264,
+    "attempts": 1
+   },
+   {
+    "role": "worker",
+    "case": "W2",
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.008299,
+    "wall_seconds": 109.137,
+    "attempts": 1
+   },
+   {
+    "role": "worker",
+    "case": "W3",
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "passed": true,
+    "host_model": "gpt-6-luna",
+    "host_effort": "xhigh",
+    "cost_usd": 0.004893,
+    "wall_seconds": 71.945,
+    "attempts": 1
+   }
+  ],
+  "summary": {
+   "worker": [
+    {
+     "model": "gpt-6.1-terra",
+     "effort": "xhigh",
+     "passes": 5,
+     "cost_usd": 0.242199,
+     "wall_seconds": 365.364
+    }
+   ],
+   "luna_roles": [
+    {
+     "model": "gpt-5.6-luna",
+     "effort": "xhigh",
+     "passes": 10,
+     "cost_usd": 0.096533,
+     "wall_seconds": 557.191
+    },
+    {
+     "model": "gpt-6-luna",
+     "effort": "xhigh",
+     "passes": 10,
+     "cost_usd": 0.047307,
+     "wall_seconds": 540.635
+    }
+   ]
+  },
+  "decisions": {
+   "worker": {
+    "model": "gpt-6.2-sol",
+    "effort": "high",
+    "changed": false,
+    "note": "gpt-6.1-terra at xhigh again passes W4 in 1 of 2 reps (2 of 8 hidden tests fail), so gpt-6.2-sol at high stays the only candidate that passes every worker case."
+   },
+   "luna_roles": {
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "changed": false,
+    "note": "At xhigh both Luna releases pass all ten scout, researcher, and easy worker cases, but gpt-6-luna at high already passes them all for less cost; the speed rule also drops gpt-5.6-luna xhigh on R3 and gpt-6-luna xhigh on W1."
+   }
+  },
+  "note": "Run with the 2026-11-20 cases and runner, with only the effort set to xhigh; the high results are those of 2026-11-20."
  }
 }

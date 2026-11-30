@@ -164,6 +164,12 @@ with the reps as `attempts`, and `luna_family_pin`, `gpt_sol_worker_pin`, and `p
 `gpt-6.2-sol` does not replace `gpt-6.1-sol` everywhere: it fails the opponent cases T92 and T93 and the language cases
 t1 and t5 that `gpt-6.1-sol` passes, and its cost over all sol-role cases (1.009 USD against 1.031 USD) is inside the tie band.
 
+An `xhigh` follow-up ran on 2026-11-30 as `xhigh_followup`, with the same cases and runner and only the effort changed.
+`gpt-6.1-terra` at `xhigh` again passes W4 in 1 of 2 reps and the other five worker cases (0.242 USD, 365 s), so
+`gpt-6.2-sol` at `high` stays the hard-work worker. Both Luna releases at `xhigh` pass all ten scout, researcher, and
+easy worker cases (`gpt-5.6-luna` 0.097 USD, `gpt-6-luna` 0.047 USD), but `gpt-6-luna` at `high` already passes them
+for 0.036 USD, so no decision changes.
+
 ## Checks without model calls
 
 ```text

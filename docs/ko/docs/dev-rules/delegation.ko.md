@@ -4,7 +4,7 @@
 > 이 문서는 사람을 위한 비권위 한국어 번역본이다. 에이전트 실행 시 읽거나 사용하지 않는다.
 
 이 저장소 개발 규칙은 `AGENTS.md`를 보완한다. 아래 역할에 대해서는 플러그인의 모델 및 추론 강도 경로를 덮어쓰고,
-기계적인 문서 작업을 `writer`에 배정하며, 최종 검토자는 최종 검토 표가 고른다. 플러그인의 나머지 작업 소유권, 권한,
+메인 세션 초안의 한국어 표현 개선과 문서 전체 검토를 `writer`에 배정하며, 최종 검토자는 최종 검토 표가 고른다. 플러그인의 나머지 작업 소유권, 권한,
 검증 규칙은 계속 적용한다.
 
 ## 역할
@@ -15,17 +15,18 @@
 | 역할 | 기본 이름 | 모델 / 추론 강도 | fallback 이름 | 모델 / 추론 강도 |
 |---|---|---|---|---|
 | 범위가 정해진 구현 및 디버깅(쉬운 작업) | `haiku_worker` | `claude-haiku-5-5` / `xhigh` | `worker` | `gpt-6.2-sol` / `high` |
-| 범위가 정해진 로컬 읽기 전용 근거 조사 | `scout` | `gpt-6-luna` / `xhigh` | `haiku_scout` | `claude-haiku-5-5` / `xhigh` |
-| 승인된 내용을 반영하는 기계적인 문서 편집 | `writer` | `gpt-6.1-sol` / `high` | `haiku_writer` | `claude-haiku-5-5` / `xhigh` |
+| 범위가 정해진 로컬 읽기 전용 근거 조사 | `scout` | `gpt-6-luna` / `high` | `haiku_scout` | `claude-haiku-5-5` / `xhigh` |
+| 메인 세션 초안의 한국어 표현 개선과 문서 전체 검토 | `writer` | `gpt-6.1-terra` / `high` | `haiku_writer` | `claude-haiku-5-5` / `xhigh` |
 | 아래 최종 검토 표가 `gpt-6.1-terra` `high`를 고를 때 한 번 읽기 전용으로 최종 검토 | `code_reviewer` | `gpt-6.1-terra` / `high` | `opus_code_reviewer` | `claude-opus-5-5` / `high` |
 
 - `haiku_worker`와 `sonnet_worker`는 플러그인의 `hei5enbug-agent-setup:worker` 서브에이전트를
   `model: haiku`와 `model: sonnet`으로 부른 것을 가리킨다. 나머지 `haiku_*` 이름과 `opus_code_reviewer`는 별도
   Claude Code CLI 프로세스에 붙이는 과제 이름이며, 등록된 `--agent` 이름이 아니다. `worker`, `scout`, `writer`,
   `code_reviewer`는 Codex 프로젝트 역할이며 새 Codex 세션부터 적용된다.
-- 쉬운 작업은 범위가 정해진 로컬 읽기 전용 근거 조사에 `scout`을, 코디네이터가 승인한 기계적인 Markdown 및 미러 편집에
-  `writer`를 사용한다. Claude Code에서는 `writer`를 역할 정의를 `--instructions`로 넘긴 `role_runner.py language`로
-  실행한다.
+- 쉬운 작업 중 범위가 정해진 로컬 읽기 전용 근거 조사에는 `scout`을 쓴다. 초안을 쓸 모델을 고른 비교가 아직 없으므로,
+  사람이 읽는 글의 첫 초안은 한국어 사본을 포함해 메인 세션이 쓰고, `writer`는 그 초안의 한국어 표현을 고치고 문서 전체를
+  검토한다. 넣을 문장이 이미 승인된 편집은 메인 세션이 직접 하거나 구현 작업자에게 맡긴다. Claude Code에서는 `writer`를
+  역할 정의를 `--instructions`로 넘긴 `role_runner.py language`로 실행한다.
 - 문제 정의, 복잡한 근본 원인 분석, 계획, 설계와 RFC, 승인 결정은 메인 세션에서 처리한다. `designer`, `reviewer` 역할은
   기존 호스트 경로를 그대로 사용한다.
 - 호스트가 지원하면 표에 나온 모델과 추론 강도를 명시적으로 요청하고, 기본 역할이든 fallback 역할이든 결과를 사용하기
@@ -109,10 +110,19 @@ CLI로 재개할 때는 언제나 모델과 추론 강도를 다시 적용하고
   [Haiku 비교](https://vulcanbench.com/benchmarks/swe-v4-haiku55-vs-frontier.html),
   [Luna 비교](https://vulcanbench.com/benchmarks/swe-v4-gpt55-luna-v35.html),
   [VulcanBench 방법론](https://vulcanbench.com/methodology.html)을 참조한다.
-- `scout`의 `gpt-6-luna`/`xhigh` 고정값은 2026-11-20 소유자 결정을 따른다(`gpt-5.6-luna`의 4개 중 2개 통과에 비해
-  4개 중 4개 통과, `evals/model-roles/gpt-roles-record.json`).
+- `scout`의 `gpt-6-luna` 고정값은 2026-11-20 소유자 결정을 따른다(`gpt-5.6-luna`의 4개 중 2개 통과에 비해
+  4개 중 4개 통과, `evals/model-roles/gpt-roles-record.json`). 2026-11-30에 소유자가 effort를 `xhigh`에서 `high`로
+  낮췄다. 둘 다 사례 4개를 통과하고 `high`가 더 저렴하고 빠르다(같은 파일의 `xhigh_followup`).
 - 2026-10-17, `writer`: 미러 편집 과제 세 개를 블라인드로 비교한 뒤 `writer`를 `gpt-6.1-sol`/`high`로 바꿨다. Sol은
   기대 항목 18개 중 17개를 통과하고 고칠 곳이 한 곳이며 토큰도 적었고, Luna는 9개를 통과하고 고칠 곳이 19곳이었다.
+- 2026-11-30, `writer`: 소유자가 Codex `writer`를 `gpt-6.1-terra`/`high`로 바꿔 Claude Code 경로와 맞췄다. Claude Code는
+  소유자의 2026-11-20 한국어 글쓰기 블라인드 비교 이후 `writer`를 `language` 고정값 `gpt-6.1-terra`의
+  `role_runner.py language`로 실행한다.
+- 2026-11-30, `writer` 범위: 초안을 쓰는 모든 모델을 비교한 기록이 없어서, 소유자가 첫 초안을 메인 세션으로 옮기고
+  `writer`를 한국어 표현 개선과 문서 전체 검토로 좁혔다. 어색한 한국어 글 5개를 `high`로 교정하게 한 블라인드 비교에서
+  소유자는 GPT 후보 6개의 품질이 같다고 보았고, 비용과 시간으로 정했다. `gpt-6.1-terra`는 0.056 USD와 47초,
+  `gpt-6.2-sol`은 0.137 USD와 74초, `gpt-6.1-sol`은 0.151 USD와 81초였고, 두 Luna 릴리스는 비용이 `gpt-6.1-terra`와 동률 범위 안이지만 더 느렸다.
+  과제마다 한 번씩만 실행해서 시간은 참고용이다.
 - 2026-10-17, 구현: 실제 승인 가드 과제 세 개(분류, 세션 상태, 모드)를 Sonnet `high`와 Sol `high`로 한 번씩 돌렸다.
   여섯 실행 모두 코디네이터의 검사를 통과했다. 블라인드 검토에서 고칠 곳은 Sol이 모두 5곳, Sonnet이 10곳이었고, Sol은
   Sonnet의 출력 토큰 30~54%를 쓰고 더 빨리 끝났다. 이어서 쉬운 작업 두 개를 Haiku, Sonnet, Sol `high`로 한 번씩
