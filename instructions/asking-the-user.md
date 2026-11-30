@@ -9,8 +9,11 @@ instructions decides when to ask.
   that the approval rules gate still asks first.
 - Use a tool only if host rules permit required, blocking questions; otherwise ask in the final response and end
   the turn. Never use async questions for required decisions.
-- List options in recommended order, allow a free-form answer, and add an ASCII diagram only when it clarifies the
-  choice.
+- List options in recommended order. When the host adds a free-form row, as Claude Code `AskUserQuestion` and Codex
+  `request_user_input` do, use that row. Never add your own free-form option, such as "Other", "Custom", or
+  "직접 입력". If the tool offers no free-form answer, ask in the final response.
+- Add an ASCII diagram only when it clarifies the choice. Put it in the option's `preview` field on Claude Code.
+  When the tool has no preview field, as on Codex, put the diagram in the question text below the question sentence.
 - Word the question, its header, and each option's label and description by the reply rules in the common session
   instructions, for a reader who sees only that dialog. That reader must be able to tell what the decision is about,
   from one line that names the thing it changes; each item the choice affects, quoted or described in plain words,

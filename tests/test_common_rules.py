@@ -126,6 +126,21 @@ class CommonRulesTest(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertIn(rule, asking)
 
+    def test_호스트의_자유_입력_줄을_쓰고_그림은_도구가_보여_주는_곳에_둔다(self):
+        """직접 입력 선택지를 만들지 않고, 미리보기 칸이 없으면 질문 문장 아래에 그림을 둔다."""
+        # Given
+        reference = REPO_ROOT / "instructions/asking-the-user.md"
+
+        # When
+        asking = " ".join(reference.read_text(encoding="utf-8").split())
+
+        # Then
+        self.assertIn("`request_user_input` do, use that row. Never add your own free-form option", asking)
+        self.assertIn("If the tool offers no free-form answer, ask in the final response.", asking)
+        self.assertIn("Add an ASCII diagram only when it clarifies the choice.", asking)
+        self.assertIn("Put it in the option's `preview` field on Claude Code.", asking)
+        self.assertIn("put the diagram in the question text below the question sentence.", asking)
+
     def test_질문_창_입력은_원문_글자로_쓰고_깨진_글자_신고에는_자기_입력부터_확인한다(self):
         """구조화된 질문 도구의 입력은 유니코드 이스케이프 없이 쓰고 다시 읽으며, 깨진 글자 신고에는 자기 도구 입력을 먼저 본다."""
         # Given

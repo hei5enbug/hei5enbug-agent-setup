@@ -91,7 +91,7 @@ def test_시간이_다_된_훅은_거부_가능한_이벤트에서만_거부하�
     cases = [
         ("approval_guard.py", "PreToolUse"), ("approval_guard.py", "PermissionRequest"),
         ("orca_placement_hook.py", "PreToolUse"), ("agent_guard.py", "PreToolUse"),
-        ("datagrip_guard.py", "PreToolUse"),
+        ("datagrip_guard.py", "PreToolUse"), ("question_guard.py", "PreToolUse"),
     ]
     silent = [
         ("approval_guard.py", "PostToolUse"), ("approval_guard.py", "UserPromptSubmit"),

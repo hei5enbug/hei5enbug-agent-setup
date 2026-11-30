@@ -1,7 +1,6 @@
-# Response language, DataGrip, and public boundary guards
+# Response language, question dialog, DataGrip, and public boundary guards
 
-This page explains how response-language checks, DataGrip query safeguards, and the public boundary check behave on
-each host.
+This page explains the guards for response language, question dialogs, DataGrip queries, and the public boundary.
 
 ## Response language
 
@@ -59,6 +58,19 @@ uv pip install --python "${XDG_STATE_HOME:-$HOME/.local/state}/hei5enbug-agent-s
 
 Without it, PostgreSQL falls back to a stricter text check that may ask more often but still never lets a write run
 without approval.
+
+## Question dialog guard
+
+In `hooks/hooks.json`, the `PreToolUse` hook runs `scripts/question_guard.py` for `AskUserQuestion` on Claude Code
+and `request_user_input` on Codex. It denies the call before the dialog opens when an option label matches a free-form
+label such as "Other", "Custom", "Type your own", "직접 입력", "기타", or "직접 작성". The check ignores case, trailing
+punctuation, and trailing parenthesized notes such as "(Recommended)". Labels such as "Other files" pass.
+
+The denial tells the agent to remove the option and use the host's free-form row. The question wording and diagram
+placement rules are in [Asking the user](../instructions/asking-the-user.md).
+
+On Codex, trust this hook in `/hooks`. The recorded `probe-question-hook` run on Codex CLI 0.171.0 received
+`tool_input.questions` and confirmed that a denial stopped the question call.
 
 ## Public boundary check
 
@@ -401,11 +413,10 @@ child process, and a hook without it counts from its own process start. The decl
 no work and returns the timeout result at once. A hook that runs out of time stops, discards what it was about to print,
 and answers on its own:
 
-- A hook whose output can deny a call or a permission request denies it: the approval guard on `PreToolUse` and
-  `PermissionRequest`, the Orca placement hook, the agent guard, and the DataGrip guard with a decision whose reason
-  names the plugin and the hook, says it could not finish because the machine is busy, and tells the agent to retry
-  after the load drops or to check which sessions are using the machine; the public boundary hooks block with exit
-  status 2 and the same text on stderr.
+- The approval guard on `PreToolUse` and `PermissionRequest`, the Orca placement hook, the agent guard, the DataGrip
+  guard, and the question dialog guard return a denial. The reason names the plugin and the hook and tells the agent
+  to retry after the load drops or check which sessions are using the machine. The public boundary hooks block with
+  exit status 2 and the same text on stderr.
 - The one exception is a public boundary hook that runs out of time while it scans the commits a push sends. Its
   message says the push is too large to check within the budget instead of blaming the machine, gives the number of
   commits and the total size of the changed files' contents it must scan in the range, which counts each whole

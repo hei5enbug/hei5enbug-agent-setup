@@ -217,6 +217,59 @@
       ]
     },
     {
+      "id": "claude-question-dialog-fields",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code supplies an Other input row and renders an option's preview when that option is focused.",
+      "doc_url": "local evidence: the installed Claude Code 2.1.332 AskUserQuestion tool schema and dialog",
+      "quote": "the user can always type their own answer or leave a question unanswered. ... Optional preview content rendered when this option is focused.",
+      "verified_on": "2026-11-30",
+      "lines": [
+        {"file": "instructions/asking-the-user.md", "contains": "as Claude Code `AskUserQuestion` and Codex"},
+        {"file": "instructions/asking-the-user.md", "contains": "Put it in the option's `preview` field on Claude Code."}
+      ]
+    },
+    {
+      "id": "codex-question-dialog-fields",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "Codex supplies free-text input automatically and request_user_input has no option preview field.",
+      "doc_url": "local evidence: the installed Codex CLI 0.172.0 request_user_input tool schema",
+      "quote": "Do not include an Other option or a free-text placeholder; the UI provides free-text input automatically.",
+      "verified_on": "2026-11-30",
+      "lines": [
+        {"file": "instructions/asking-the-user.md", "contains": "`request_user_input` do, use that row."},
+        {"file": "instructions/asking-the-user.md", "contains": "When the tool has no preview field, as on Codex"}
+      ]
+    },
+    {
+      "id": "claude-pretooluse-askuserquestion",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code fires PreToolUse for AskUserQuestion with questions in the tool input.",
+      "doc_url": "https://code.claude.com/docs/en/hooks",
+      "quote": "Matches on tool names other than `EndConversation`: built-in tools such as `Bash`, ... `AskUserQuestion`, and `ExitPlanMode`",
+      "verified_on": "2026-11-23",
+      "lines": [
+        {"file": "hooks/hooks.json", "contains": "^(AskUserQuestion|request_user_input)$"},
+        {"file": "docs/guards.md", "contains": "for `AskUserQuestion` on Claude Code"}
+      ]
+    },
+    {
+      "id": "codex-pretooluse-request-user-input",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "A Codex PreToolUse hook receives request_user_input with tool_input.questions and can deny the call.",
+      "doc_url": "local evidence: probe-question-hook on Codex CLI 0.171.0 with features.default_mode_request_user_input=true",
+      "quote": "verdict delivered-and-denied; question_calls 1; denial_in_rollout true; guard_tool_names [request_user_input]; received_tool_input_keys [questions]",
+      "min_version": "0.171.0",
+      "verified_on": "2026-11-23",
+      "lines": [
+        {"file": "hooks/hooks.json", "contains": "^(AskUserQuestion|request_user_input)$"},
+        {"file": "docs/guards.md", "contains": "The recorded `probe-question-hook` run on Codex CLI 0.171.0"}
+      ]
+    },
+    {
       "id": "codex-default-mode-request-user-input",
       "host": "codex",
       "kind": "host-fact",
