@@ -180,11 +180,11 @@ class CommonRulesTest(unittest.TestCase):
 
         # When
         rules = (
-            "recommend recording it in one line, and change no file until the user approves",
-            "recommend the `mistake-enforcer` skill instead of a written rule",
+            "Write a proposal to the repository only after the user approves it.",
+            "run [mistake-enforcer](../skills/mistake-enforcer/SKILL.md) in single-class mode",
             "Keep in that file only rules that every task needs.",
             '"Before <task>, read <file>."',
-            "a short ADR of at most 30 lines",
+            "an ADR of at most 30 lines",
             "Replace or delete an outdated entry instead of appending to it.",
         )
 
