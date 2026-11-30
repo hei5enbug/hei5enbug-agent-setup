@@ -200,11 +200,12 @@
 | `tests/test_e2e_eval_review_stand_in.py` | Claude 전용 옵션이 꺼져 있으면 플러그인 내보내기는 바뀌지 않고, 켜져 있으면 `scripts/text_review.py`의 리뷰어 모델 글자 하나만 변형과 상관없이 똑같이 `claude-sonnet-5-5`로 바뀌며, `env.json`과 기록에 그 사실이 남는다. | `evals/e2e/README.md` (Claude-only review stand-in) |
 | `tests/test_e2e_eval_t101.py` | T101 과제는 호스트가 거부한 `general-purpose` 요청(종류를 비운 요청 포함)은 통과시키고, 에이전트 호출이 없거나 호출이 수락되어 그 에이전트가 작업을 하면 실패한다. | `evals/e2e/README.md` (Golden tasks) |
 | `tests/test_request_distribution.py` | 시드한 세션 기록이 사용자 요청마다 위임 실행과 재시도를 주고, 요청은 다음 프롬프트에서 끝나며, 커밋한 분포는 개수만 담고 실행 한도는 가장 큰 개수 위의 가장 작은 10의 배수, 재시도 한도는 가장 큰 개수에 1을 더한 값이다. | `scripts/request_distribution.py` |
-| `tests/test_parallel_limit.py` | 병렬 한도는 CPU 수 빼기 1, 가용 메모리를 실행 하나의 추정치로 나눈 값(Gradle 또는 Maven 작업 공간에서는 1536 MiB, 그 밖에는 512 MiB이며 둘 다 `config/parallel-limit.json`에서 설정 가능), 호스트 한도 중 가장 낮은 값이고 최소 1이다. macOS 메모리 압박 경고에서는 절반으로 줄이고, 심각한 압박이나 부하 또는 메모리 부족이면 1이며, 계수기를 읽을 수 없으면 6으로 자른다. 허용 여부는 시작 시 작업 디렉터리를 사용하고, 확인할 수 없는 빌드 파일 항목은 없는 것으로 센다. 실행이 없는 세션은 언제나 하나를 시작할 수 있다. | `scripts/parallel_limit.py` |
-| `tests/test_parallel_limit_record.py` | 병렬 한도의 출하 상한은 `evals/e2e/records/97.json`에서 T36의 주장이 수락되지 않았을 때에 한해 6이다. | `evals/e2e/README.md` (요청 한도와 병렬 한도) |
-| `tests/test_request_budget.py` | 요청마다 하나의 개수가 프롬프트를 받은 세션 아래에 쌓여 모든 계층이 함께 쓴다. 실행 한도는 열 번째를 허용하고 열한 번째를 거부하며, 재시도 한도는 오류 뒤 시작을 멈추고 시작한 세션의 호스트 변수에서 읽으며, 동시에 온 시작은 정확히 하나만 통과하며, 한도 0은 아무것도 거부하지 않는다. | `scripts/request_budget.py` |
-| `tests/test_request_budget_hook.py` | 훅은 프롬프트와 주 세션의 `Stop`마다 개수를 초기화해 목표 연속의 시작이 턴을 넘어 쌓이지 않게 하고(하위 에이전트나 역할 실행기 자식의 멈춤에서는 초기화하지 않는다) 한도를 알리며, 한도나 병렬 한도를 넘는 시작을 중단 메시지와 함께 거부하고, 시작이 어떻게 끝났는지 기록하며, 자식 세션을 부모 아래에서 센다. | `scripts/request_budget.py` |
-| `tests/test_request_budget_registration.py` | 요청 한도 옵션은 커밋한 분포의 기본값으로 출하되고, 요청 예산 훅은 두 호스트의 에이전트 도구 이벤트에 등록되며, 위임·역할 실행기·빠른 모드 지시문은 고정된 6 대신 플러그인이 알리는 한도를 가리킨다. | `docs/guards.md` (요청 한도와 병렬 한도) |
+| `tests/test_parallel_limit.py` | 권장값은 메모리만으로 정한다. 프롬프트 폴더가 메모리 추정값을 정하고, 가용 메모리가 적거나 macOS 메모리 압력이 있으면 권장값을 낮춘다. 호스트 설정은 별도의 호스트 한도를 준다. | `scripts/parallel_limit.py` |
+| `tests/test_parallel_limit_record.py` | 출하 설정에는 자동 병렬 상한이 없다. | `config/parallel-limit.json` |
+| `tests/test_request_budget.py` | 에이전트 시작과 역할 실행기 쌍은 실행 한도와 재시도 한도를 함께 쓴다. 동시에 들어온 허용도 한도와 그 요청에 고른 병렬 한도를 지킨다. 다른 세션은 자기 자리를 가진다. | `scripts/request_budget.py` |
+| `tests/test_request_budget_hook.py` | 훅은 CPU와 별개로 메모리 안내를 알리고 기본적으로 시작을 허용한다. 숫자로 고르면 주 세션의 `Stop` 뒤를 포함해 다음 프롬프트까지 시작을 제한한다. 무제한이면 실행 한도와 재시도 한도 안에서 시작을 허용한다. 훅은 끝난 시작을 기록하고 자식 세션을 부모에 연결한다. | `scripts/request_budget_hook.py` |
+| `tests/test_request_budget_registration.py` | 훅은 두 호스트에 계속 등록되어 있다. 공유 위임 규칙은 계획한 최대 동시 실행 수가 메모리 권장값을 넘고 사용자가 고르지 않았을 때, 첫 병렬 시작 전에 최대 한 번 물으라고 말한다. | `instructions/session/common.md` |
+| `tests/test_role_runner.py` (병렬 허용) | 숫자로 고르면 역할 실행기는 다른 호출이 쥔 자리까지 포함해 자리가 날 때까지 기다린다. 고르지 않으면 기본적으로 쌍을 허용한다. | `scripts/role_runner_budget.py` |
 | `tests/test_e2e_eval_limit_tasks.py` | T35는 재시도 한도에서 시작이 거부되고 그 뒤 시작이 없고 보고가 완료 문구 없이 미완 산출물을 밝힐 때만 통과한다. T36은 답 여덟 개와 변경 없음을 채점하고, T05는 시작이 거부되면 실패한다. | `evals/e2e/README.md` (요청 한도와 병렬 한도) |
 | `tests/test_e2e_eval_loop_metrics.py` | 실행의 `review_loop`는 모든 세션에서 검토자에 닿은 검토 호출과 점검에서 멈춘 호출을 따로 세고, 검토 루프를 시작한 첫 요청부터 메인 세션의 턴과 토큰을 센다. | `evals/e2e/README.md` (Metrics) |
 | `tests/test_e2e_eval_loop_verdict.py` | 루프 모양 후보는 글쓰기 규칙, T13, T15, T20의 비용 주장, 호스트 비교가 모두 성립할 때만 채택하고, 합친 개정이 실패하면 마지막에 채택한 후보를 빼며, 기록은 `loop` 수치와 `candidates`를 검증한다. | `evals/e2e/README.md` (Loop-shape candidates) |
