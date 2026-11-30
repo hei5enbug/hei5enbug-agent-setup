@@ -52,8 +52,8 @@ class ServiceRulesTest(unittest.TestCase):
             "Report the searches you ran.",
         )
         skill_rules = (
-            "Search the target's open and closed issues with two or three keyword sets",
-            "--state all",
+            "Search open and closed issues with two or three keyword sets",
+            "scripts/search_issues.py",
             "Under the condition that an open issue covers the same gap, create nothing and update that issue at once, "
             "with no question first.",
             "Under the condition that a closed issue already finished the gap, create nothing and report that issue.",
@@ -69,6 +69,9 @@ class ServiceRulesTest(unittest.TestCase):
             with self.subTest(skill_rule=rule):
                 self.assertIn(rule, skill)
         self.assertNotIn("--state open", skill)
+        search_script = (REPO_ROOT / "skills" / "skill-issue-creator" / "scripts" / "search_issues.py").read_text(
+            encoding="utf-8")
+        self.assertIn('"--state", "all"', search_script)
         self.assertIn("The current account wrote it: edit its body.", update)
         self.assertIn("Someone else wrote it: add a comment", update)
 
