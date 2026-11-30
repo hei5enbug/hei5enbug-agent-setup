@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import atexit
+import contextlib
+import io
 import json
 import os
 import re
@@ -12,10 +14,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 SCRIPT = SCRIPTS / "orca_placement_hook.py"
 sys.path.insert(0, str(SCRIPTS))
+import orca_placement_hook  # noqa: E402
 import session_memory  # noqa: E402
 
 MEMORY_ENV = "HEI5ENBUG_AVAILABLE_MEMORY_MB_FOR_TESTS"
@@ -198,6 +202,7 @@ class SessionMemoryGateTest(unittest.TestCase):
         self.assertEqual(output["permissionDecision"], "deny")
         reason = output["permissionDecisionReason"]
         self.assertIn(f"{available} MB of memory is available, below the {threshold} MB", reason)
+        self.assertIn(f"Read `{SCRIPTS.parent / 'instructions' / 'remote-compute.md'}` before waiting.", reason)
         self.assertIn("never poll memory", reason)
         self.assertIn("session-triage", reason)
         self.assertIn("session_memory_min_mb", reason)
@@ -218,6 +223,74 @@ class SessionMemoryGateTest(unittest.TestCase):
 
                 # Then
                 self.assert_memory_denied(result, available=1500, threshold=2048)
+
+    def test_원격_라우팅이_명확하면_로컬_메모리가_부족해도_호스트_조회_없이_시작을_허용한다(self):
+        """페어링 서버, SSH 프로젝트와 호스트가 명시된 작업 트리는 로컬 메모리 검사에서 제외한다."""
+        # given
+        commands = (
+            "orca agent launch --environment demo-server --worktree id:demo --agent claude --model claude-opus-5-5",
+            "orca agent launch --agent claude --model claude-opus-5-5 --environment=demo-server",
+            "orca worktree create --host ssh:demo-ssh --project demo --name x "
+            "--parent-worktree id:demo-repo::/tmp/demo --agent claude --model claude-opus-5-5",
+            "orca worktree create --project demo --host=runtime:demo-server --name x "
+            "--parent-worktree folder:demo --agent claude --model claude-opus-5-5",
+            "orca agent launch --environment local --agent claude --model claude-opus-5-5 "
+            "--worktree 'identity:ssh:demo-ssh|demo-repo::/tmp/demo'",
+            "orca terminal create --worktree 'identity:runtime:demo-server|demo-repo::/tmp/demo' "
+            "--command 'claude --model claude-opus-5-5'",
+        )
+        for command in commands:
+            with self.subTest(command=command):
+                output = io.StringIO()
+
+                # when
+                with (patch.dict(os.environ, {MEMORY_ENV: "1500"}),
+                      patch.object(sys, "stdin", io.StringIO(bash_event(command))),
+                      patch.object(orca_placement_hook.subprocess, "run") as child,
+                      contextlib.redirect_stdout(output)):
+                    code = orca_placement_hook.main()
+
+                # then
+                self.assertEqual(code, 0)
+                self.assertEqual(output.getvalue(), "")
+                child.assert_not_called()
+
+    def test_로컬이나_호스트를_알_수_없는_선택자는_메모리가_부족하면_차단한다(self):
+        """명령 대상이 로컬이거나 선택자만으로 호스트를 확인할 수 없으면 기존 메모리 기준을 적용한다."""
+        # given
+        command = "orca agent launch --agent claude --model claude-opus-5-5"
+        cases = (
+            command + " --environment local",
+            command + " --environment demo-server --environment=' Local '",
+            command + " --worktree 'identity:local|demo-repo::/tmp/demo'",
+            command + " --worktree 'identity:runtime:unresolved-owner|demo-repo::/tmp/demo'",
+            command + " --worktree id:demo-repo::/tmp/demo",
+            command + " --prompt=--environment=demo-server",
+            command + " # --environment demo-server",
+            command + " --environment \"$DEMO_ENVIRONMENT\"",
+            command + " --environment demo-server; " + command,
+            "orca worktree create --project demo --host 'this machine' --name x "
+            "--parent-worktree folder:demo --agent claude --model claude-opus-5-5",
+        )
+        for launch in cases:
+            with self.subTest(launch=launch):
+                # when
+                result = run_hook(bash_event(launch), memory_mb="1500")
+
+                # then
+                self.assert_memory_denied(result, available=1500, threshold=2048)
+
+    def test_원격으로_시작해도_모델을_지정해야_한다(self):
+        """원격 대상이라도 기존 모델 검사를 그대로 적용한다."""
+        # given
+        command = "orca agent launch --environment demo-server --worktree id:demo --agent claude"
+
+        # when
+        result = run_hook(bash_event(command), memory_mb="1500")
+
+        # then
+        reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("names no model", reason)
 
     def test_메모리가_기준_이상이면_에이전트_시작_명령을_허용한다(self):
         # Regression: a gate that denies with enough memory blocks every start

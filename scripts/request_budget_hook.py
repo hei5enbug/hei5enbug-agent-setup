@@ -44,7 +44,7 @@ def on_prompt(event: dict, who: tuple[str, str]) -> dict | None:
     if event.get("agent_id") or request_budget.approval_state.parent_session() is not None:
         return None
     request_budget.reset(who, new_prompt=True)
-    runs, reason, counters = parallel_limit.memory_guidance(event.get("cwd") or ".")
+    runs, reason, counters, available, pressure = parallel_limit.measure_memory_guidance(event.get("cwd") or ".")
     cpu = max(1, counters.cpu_count - 1) if counters.cpu_count else "unknown"
     load = f"{counters.load_average:g}" if counters.load_average is not None else "unknown"
     host = parallel_limit.host_limit(who[0]) or "unknown"
@@ -53,6 +53,9 @@ def on_prompt(event: dict, who: tuple[str, str]) -> dict | None:
         f"chosen by the user for this request. CPU capacity: {cpu}. Load average: {load}. "
         f"Host limit: {host}. Parallel choice session: `{request_budget.label(who)}`."
     )
+    below_start_threshold = available is not None and available < parallel_limit.memory_threshold_mb()
+    if below_start_threshold or runs == 1 or (pressure or 0) >= parallel_limit.PRESSURE_WARNING:
+        line += f"\nBefore memory-heavy work, read `{parallel_limit.REMOTE_COMPUTE_REFERENCE}`."
     return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": line}}
 
 

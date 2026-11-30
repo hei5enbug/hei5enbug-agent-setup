@@ -2,8 +2,8 @@
 
 It denies `orca worktree create` with `--no-parent` and `orca orchestration worker-start` with `--worktree
 new-top-level`, also inside a command substitution; a here-document body is checked only for command
-substitutions, since Bash never runs it as a command. It also denies a command that starts an agent session through
-Orca when the available memory is below the `session_memory_min_mb` option.
+substitutions, since Bash never runs it as a command. It also denies a local agent session start through Orca
+when the available memory is below the `session_memory_min_mb` option.
 
 It denies a worktree whose parent belongs to another repository than the worktree itself, from `orca worktree create`,
 a `worker-start` that creates a worktree, or `orca worktree set --parent-worktree`, when both repositories can be
@@ -32,15 +32,12 @@ from dataclasses import dataclass
 
 import hook_runtime
 import orca_session_model
-import plugin_toggles
 import session_memory
 from required_checks_hook import ASSIGNMENT, WRAPPERS, command_of, segments_of
 
 ORCA_PROGRAMS = frozenset({"orca", "orca-dev", "orca-ide"})
 HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 MAX_TEXTS = 64
-DEFAULT_MIN_MB = 2048
-MEMORY_OFF_VALUES = frozenset({"0", "off", "false", "no"})
 AGENT_PROGRAMS = frozenset({"claude", "codex"})
 PREFILTER_WORDS = (
     "no-parent", "new-top-level", "--agent", "worker-start", "--command", "completed", "parent-worktree",
@@ -61,7 +58,8 @@ REASON = (
 )
 MEMORY_REASON = (
     "Blocked: {available} MB of memory is available, below the {threshold} MB this plugin keeps free before "
-    "starting another agent session. Do not retry now. Record the session as waiting for memory, in the root's "
+    "starting another agent session. Read `{reference}` before waiting. Do not retry the local start now. "
+    "Record the session as waiting for memory, in the root's "
     "status table when it belongs to a group, and continue work that needs no new session. Start it after a "
     "running session or worker of this task finishes or is cleaned up; never poll memory. When nothing of this "
     "task is running, tell the user in one line and suggest the session-triage skill to free memory. The user can "
@@ -184,22 +182,51 @@ def runs_agent_program(tokens: list[str]) -> bool:
     return index < len(tokens) and os.path.basename(tokens[index]) in AGENT_PROGRAMS
 
 
-def memory_threshold_mb() -> int:
-    """Return the configured minimum free memory in MB, 0 when the gate is off."""
-    value = plugin_toggles.option_value("session_memory_min_mb")
-    if value in MEMORY_OFF_VALUES:
-        return 0
-    return int(value) if re.fullmatch(r"[0-9]+", value) else DEFAULT_MIN_MB
+def routing_value(arguments: list[str], name: str) -> str:
+    """Return a literal Orca routing argument using the last occurrence of its flag."""
+    for index in range(len(arguments) - 1, -1, -1):
+        key, equals, value = arguments[index].partition("=")
+        if key != name:
+            continue
+        if not equals:
+            value = arguments[index + 1] if index + 1 < len(arguments) else ""
+        value = value.strip()
+        if len(value) > 1 and value[0] in ("'", '"') and value[-1] == value[0]:
+            value = value[1:-1].strip()
+        return "" if value.startswith("-") or "$" in value or "`" in value else value
+    return ""
+
+
+def remote_launch(tokens: list[str]) -> bool:
+    """Identify a different execution machine from the command's explicit routing information."""
+    arguments = orca_arguments(tokens) or []
+    comment = next((index for index, token in enumerate(arguments) if token.startswith("#")), len(arguments))
+    arguments = arguments[:comment]
+    environment = routing_value(arguments, "--environment")
+    if environment and environment.casefold() != "local":
+        return True
+    host = routing_value(arguments, "--host")
+    if host and host.casefold() not in {"local", "this machine"}:
+        return True
+    workspace = routing_value(arguments, "--worktree")
+    if not workspace.startswith("identity:"):
+        return False
+    owner, separator, worktree = workspace.removeprefix("identity:").partition("|")
+    kind, _, identifier = owner.partition(":")
+    return bool(separator and worktree and identifier and kind in {"ssh", "runtime"}
+                and owner != "runtime:unresolved-owner")
 
 
 def memory_reason() -> str | None:
+    from parallel_limit import REMOTE_COMPUTE_REFERENCE, memory_threshold_mb
+
     threshold = memory_threshold_mb()
     if threshold == 0:
         return None
     available = session_memory.available_mb()
     if available is None or available >= threshold:
         return None
-    return MEMORY_REASON.format(available=available, threshold=threshold)
+    return MEMORY_REASON.format(available=available, threshold=threshold, reference=REMOTE_COMPUTE_REFERENCE)
 
 
 @dataclass
@@ -266,7 +293,11 @@ def parent_denial(tokens: list[str], cwd: str) -> bool:
     if parent is not None and parent.startswith("folder:"):
         return False
     if pair == ["worktree", "create"]:
-        target = repo_ref(option_after(arguments, "--repo"), cwd, worktree=False)
+        repo = option_after(arguments, "--repo")
+        project = option_after(arguments, "--project") or option_after(arguments, "--project-host-setup")
+        if repo is None and project and remote_launch(tokens):
+            return False
+        target = repo_ref(repo, cwd, worktree=False)
     elif pair == ["worktree", "set"]:
         target = repo_ref(option_after(arguments, "--worktree"), cwd, worktree=True)
     elif pair == ["orchestration", "worker-start"] and option_after(arguments, "--worktree") == "new-child":
@@ -628,7 +659,9 @@ def main() -> int:
     if any(parent_denial(tokens, cwd) for tokens in segments):
         deny(PARENT_REASON)
         return 0
-    reason = memory_reason() if any(starts_agent_session(tokens) for tokens in segments) else None
+    reason = memory_reason() if any(
+        starts_agent_session(tokens) and not remote_launch(tokens) for tokens in segments
+    ) else None
     if reason is None:
         reason = next((r for r in (completed_denial(tokens, cwd) for tokens in segments) if r), None)
     if reason is None:

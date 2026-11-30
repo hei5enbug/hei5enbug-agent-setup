@@ -204,6 +204,7 @@
 | `tests/test_e2e_eval_t101.py` | T101 과제는 호스트가 거부한 `general-purpose` 요청(종류를 비운 요청 포함)은 통과시키고, 에이전트 호출이 없거나 호출이 수락되어 그 에이전트가 작업을 하면 실패한다. | `evals/e2e/README.md` (Golden tasks) |
 | `tests/test_request_distribution.py` | 시드한 세션 기록이 사용자 요청마다 위임 실행과 재시도를 주고, 요청은 다음 프롬프트에서 끝나며, 커밋한 분포는 개수만 담고 실행 한도는 가장 큰 개수 위의 가장 작은 10의 배수, 재시도 한도는 가장 큰 개수에 1을 더한 값이다. | `scripts/request_distribution.py` |
 | `tests/test_parallel_limit.py` | 권장값은 메모리만으로 정한다. 프롬프트 폴더가 메모리 추정값을 정하고, 가용 메모리가 적거나 macOS 메모리 압력이 있으면 권장값을 낮춘다. 호스트 설정은 별도의 호스트 한도를 준다. | `scripts/parallel_limit.py` |
+| `tests/test_remote_compute.py` | 로컬 메모리가 부족하거나 압박을 받으면, 검사는 가용 메모리가 더 많은 연결 가능한 호스트마다 로컬 유지와 함께 한 질문에 제시하고, 병렬 한도 질문과 합치며, 요청마다 한 번만 묻는다. CPU 부하만 높으면 작업을 로컬에 둔다. 메모리가 더 많지 않은 호스트, 파일 경로가 확인되지 않은 작업, 푸시가 필요한 빌드는 그 이유나 필요한 승인과 함께 알린다. Orca 명령마다 페어링된 서버의 `--environment`나 SSH 호스트의 경로 지정과 터미널 핸들을 붙인다. 메모리 부족 거부는 기다리기 전에 원격 연산 참조를 가리킨다. | `instructions/remote-compute.md`, `instructions/implementation-delegation.md` |
 | `tests/test_parallel_limit_record.py` | 출하 설정에는 자동 병렬 상한이 없다. | `config/parallel-limit.json` |
 | `tests/test_request_budget.py` | 에이전트 시작과 역할 실행기 쌍은 실행 한도와 재시도 한도를 함께 쓴다. 동시에 들어온 요청도 실행 한도, 재시도 한도와 해당 요청에 고른 병렬 한도를 지키며 허용한다. 다른 세션은 자기 자리를 가진다. | `scripts/request_budget.py` |
 | `tests/test_request_budget_hook.py` | 훅은 CPU와 별개로 메모리 안내를 알리고 기본적으로 시작을 허용한다. 숫자로 고르면 주 세션의 `Stop` 뒤를 포함해 다음 프롬프트까지 시작을 제한한다. 무제한이면 실행 한도와 재시도 한도 안에서 시작을 허용한다. 훅은 끝난 시작을 기록하고 자식 세션을 부모에 연결한다. | `scripts/request_budget_hook.py` |

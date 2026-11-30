@@ -21,7 +21,8 @@ WORKER = "hei5enbug-agent-setup:worker"
 def isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     for name in ("HEI5ENBUG_PARENT_SESSION", "PLUGIN_ROOT", "CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP",
-                 "CLAUDE_PLUGIN_OPTION_REQUEST_RETRY_CAP", "HEI5ENBUG_PARALLEL_LIMIT_MAX"):
+                 "CLAUDE_PLUGIN_OPTION_REQUEST_RETRY_CAP", "HEI5ENBUG_PARALLEL_LIMIT_MAX",
+                 "CLAUDE_PLUGIN_OPTION_SESSION_MEMORY_MIN_MB"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("HEI5ENBUG_MACHINE_COUNTERS_FOR_TESTS", "8.0,3,0.5,0.5")
     monkeypatch.setenv("HEI5ENBUG_AVAILABLE_MEMORY_MB_FOR_TESTS", "4096")
@@ -65,7 +66,38 @@ def test_프롬프트는_개수를_초기화하고_CPU와_별도로_메모리_�
     assert "only a parallel limit chosen by the user" in context
     assert "Parallel choice session: `claude:demo-session`." in context
     assert "the plugin denies a launch past it" not in context
+    assert len(context.splitlines()) == 1
     assert again is None
+
+
+@pytest.mark.parametrize(("available", "pressure", "jvm", "threshold", "expected"), [
+    pytest.param("2047", None, False, None, True, id="시작 기준보다 낮으면 원격 작업 지침을 안내한다"),
+    pytest.param("2048", None, False, None, False, id="시작 기준과 같으면 안내를 추가하지 않는다"),
+    pytest.param("4096", None, False, "8192", True, id="사용자가 정한 시작 기준을 반영한다"),
+    pytest.param("1536", None, False, "off", False, id="시작 기준을 끄고 여러 실행이 가능하면 안내하지 않는다"),
+    pytest.param("3000", None, True, None, True, id="JVM 작업을 한 번만 권장하면 원격 지침을 안내한다"),
+    pytest.param("8192", 2, False, None, True, id="가용량이 충분해도 메모리 압력이 경고면 안내한다"),
+    pytest.param("unknown", None, False, None, False, id="가용량을 읽지 못한 것만으로는 안내하지 않는다"),
+])
+def test_프롬프트는_메모리가_실행을_제한할_때만_원격_지침을_한_줄_추가한다(
+    monkeypatch, tmp_path, available, pressure, jvm, threshold, expected,
+):
+    # given
+    monkeypatch.setenv("HEI5ENBUG_AVAILABLE_MEMORY_MB_FOR_TESTS", available)
+    monkeypatch.setattr(hook.parallel_limit, "memory_pressure_level", lambda: pressure)
+    if threshold:
+        monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_SESSION_MEMORY_MIN_MB", threshold)
+    if jvm:
+        (tmp_path / "build.gradle.kts").touch()
+
+    # when
+    output = hook.handle(event("UserPromptSubmit", prompt="demo", cwd=str(tmp_path)))
+
+    # then
+    context = output["hookSpecificOutput"]["additionalContext"]
+    reference = REPO_ROOT / "instructions" / "remote-compute.md"
+    assert len(context.splitlines()) == (2 if expected else 1)
+    assert (f"Before memory-heavy work, read `{reference}`." in context) is expected
 
 
 def test_목표_연속처럼_프롬프트_없이_이어지는_턴도_멈춤마다_새_요청이라_시작이_쌓이지_않는다(monkeypatch):

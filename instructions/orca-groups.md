@@ -36,8 +36,9 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
 - Start a member only when it can finish its part without waiting on another member. When its part needs a contract,
   schema, API, or decision that another member has not shared yet, create neither its worktree nor its worker: list it
   in the status table as waiting on that item, and start it once the item is shared. Start members without such a
-  dependency together. When the plugin denies a start for low memory, list the member as waiting for memory and start
-  it after another member finishes or is cleaned up, never polling memory.
+  dependency together. When the plugin denies a start for low memory, read [remote compute](remote-compute.md)
+  before waiting. If the member still needs to wait for memory, list it as waiting for memory and start it after
+  another member finishes or is cleaned up, never polling memory.
 - When the user names an Orca folder workspace to group a ticket's worktrees, that folder is the parent instead of the
   repository's workspace: `--parent-worktree folder:<id>` on `orca worktree create`, or on `orca worktree set` for an
   existing worktree. Without that naming, use the repository's own workspace.

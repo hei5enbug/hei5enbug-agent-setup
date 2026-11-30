@@ -12,13 +12,17 @@ import tomllib
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
+from typing import NamedTuple
 
 import machine_load
+import plugin_toggles
 import session_memory
 from approval_state_store import _write, session_key, state_dir as approval_state_dir
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "parallel-limit.json"
+REMOTE_COMPUTE_REFERENCE = ROOT / "instructions" / "remote-compute.md"
+DEFAULT_SESSION_MIN_MB = 2048
 UNKNOWN_MEMORY_RUNS = 6
 RUN_MEMORY_MIB = 512
 JVM_RUN_MEMORY_MIB = 1536
@@ -33,6 +37,21 @@ CODEX_LIMIT_KEYS = ("max_concurrent_threads_per_session", "max_threads")
 MAX_RUN_SECONDS = 2700
 SHELLS = frozenset({"sh", "bash", "zsh", "dash"})
 PS_TIMEOUT_SECONDS = 1
+
+
+class MemoryGuidance(NamedTuple):
+    runs: int
+    reason: str
+    counters: machine_load.Counters
+    available_mib: int | None
+    pressure: int | None
+
+
+def memory_threshold_mb() -> int:
+    value = plugin_toggles.option_value("session_memory_min_mb")
+    if value in plugin_toggles.OFF_VALUES:
+        return 0
+    return int(value) if value.isascii() and value.isdigit() else DEFAULT_SESSION_MIN_MB
 
 
 def memory_recommendation(
@@ -163,13 +182,19 @@ def read_available_mb(fraction: float | None) -> int | None:
     return int(total * fraction) // session_memory.MEBIBYTE if total and fraction is not None else None
 
 
-def memory_guidance(cwd: str = ".") -> tuple[int, str, machine_load.Counters]:
+def measure_memory_guidance(cwd: str) -> MemoryGuidance:
     counters = machine_load.system_counters(cwd)
+    available = read_available_mb(counters.memory_available_fraction)
+    pressure = memory_pressure_level()
     runs, reason = memory_recommendation(
-        read_available_mb(counters.memory_available_fraction), counters.memory_available_fraction,
-        run_memory_mib(cwd), memory_pressure_level(),
+        available, counters.memory_available_fraction, run_memory_mib(cwd), pressure,
     )
-    return runs, reason, counters
+    return MemoryGuidance(runs, reason, counters, available, pressure)
+
+
+def memory_guidance(cwd: str = ".") -> tuple[int, str, machine_load.Counters]:
+    reading = measure_memory_guidance(cwd)
+    return reading.runs, reading.reason, reading.counters
 
 
 def state_dir() -> Path:

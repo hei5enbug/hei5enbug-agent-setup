@@ -739,6 +739,142 @@
       ]
     },
     {
+      "id": "orca-remote-compute-host-inventory",
+      "host": "both",
+      "kind": "host-fact",
+      "statement": "Orca lists the local machine, SSH targets, and paired servers with their selectors.",
+      "doc_url": "local evidence: orca --help; orca host list --help and --json; orca environment list --help and --json",
+      "quote": "Answers \"what can I target and what do I pass\" in one place: this machine, the SSH targets registered on it, and the Orca servers paired with it.",
+      "min_version": "1.4.281",
+      "verified_on": "2026-11-30",
+      "lines": [
+        {
+          "file": "instructions/remote-compute.md",
+          "contains": "run `orca host list --json`. Skip the local row."
+        }
+      ]
+    },
+    {
+      "id": "orca-remote-compute-memory-snapshot",
+      "host": "both",
+      "kind": "host-fact",
+      "statement": "Orca can request a point-in-time memory snapshot on a paired runtime and reports available host memory.",
+      "doc_url": "local evidence: orca diagnostics memory --help; installed CLI diagnostics/memory-snapshot-format.js",
+      "quote": "Collect a memory snapshot for Orca and managed terminals. const hostAvailable = snapshot.host.availableMemory ?? snapshot.host.freeMemory;",
+      "min_version": "1.4.281",
+      "verified_on": "2026-11-30",
+      "lines": [
+        {
+          "file": "instructions/remote-compute.md",
+          "contains": "`orca diagnostics memory --environment <name or id> --json`"
+        }
+      ]
+    },
+    {
+      "id": "orca-remote-compute-environment-routing",
+      "host": "both",
+      "kind": "host-fact",
+      "statement": "Orca accepts an explicit paired runtime for workspace and terminal commands. Terminal handles belong to their issuing runtime.",
+      "doc_url": "local evidence: orca repo list, worktree list, worktree create, and terminal create/read/send/wait/close --help",
+      "quote": "Run against a saved paired Orca server (id or name), or `local` for this machine's own Orca over ORCA_ENVIRONMENT/ORCA_PAIRING_CODE; terminal handles belong to the server that issued them",
+      "min_version": "1.4.281",
+      "verified_on": "2026-11-30",
+      "lines": [
+        {
+          "file": "instructions/remote-compute.md",
+          "contains": "For a paired server, use its `--environment <name or id>`"
+        }
+      ]
+    },
+    {
+      "id": "orca-remote-compute-ssh-workspace",
+      "host": "both",
+      "kind": "host-fact",
+      "statement": "Orca selects a ready SSH project setup by its host and routes terminals in that workspace to its SSH execution host.",
+      "doc_url": "local evidence: orca project setups --help; orca worktree create --help; orca terminal create --help",
+      "quote": "--host takes local, ssh:<target-id>, runtime:<environment-id>, or the bare host name `orca host list` prints for any of them. terminals routed over SSH resolve their shell on the SSH host",
+      "min_version": "1.4.281",
+      "verified_on": "2026-11-30",
+      "lines": [
+        {
+          "file": "instructions/remote-compute.md",
+          "contains": "For SSH, select the ready project with `orca project setups --host ssh:<id>`"
+        },
+        {
+          "file": "instructions/remote-compute.md",
+          "contains": "`orca terminal create --worktree <exact SSH workspace selector>`"
+        }
+      ]
+    },
+    {
+      "id": "orca-remote-compute-workspace-identity",
+      "host": "both",
+      "kind": "host-fact",
+      "statement": "Orca can return a host-qualified worktree selector carrying the execution host and checkout ID.",
+      "doc_url": "local evidence: orca worktree ps --help; installed CLI workspaces/workspace-address.js and shared/worktree/host-qualified-identity.js",
+      "quote": "Each row carries the execution host that owns it (`host=`). return { selector: `identity:${row.identityKey}` }; return `${hostId ?? ''}${HOST_SEPARATOR}${worktreeId}`;",
+      "min_version": "1.4.281",
+      "verified_on": "2026-11-30",
+      "lines": [
+        {
+          "file": "instructions/remote-compute.md",
+          "contains": "use the host-qualified `identity:` selector from `address.worktree`"
+        }
+      ]
+    },
+    {
+      "id": "orca-remote-compute-ssh-terminal-routing",
+      "host": "both",
+      "kind": "host-fact",
+      "statement": "Orca routes a terminal read, send, wait, and close addressed by handle through the runtime that controls the SSH workspace.",
+      "doc_url": "local evidence: orca worktree list --help; orca terminal read/send/wait/close --help; orca terminal read --host ssh:<id>",
+      "quote": "this machine and its SSH targets are reached through the same runtime, so no flag selects them. --terminal <handle> Runtime-issued terminal handle",
+      "min_version": "1.4.281",
+      "verified_on": "2026-11-30",
+      "lines": [
+        {
+          "file": "instructions/remote-compute.md",
+          "contains": "Read, send, wait, and close with `--terminal <returned handle>`"
+        }
+      ]
+    },
+    {
+      "id": "orca-remote-compute-worktree-base",
+      "host": "both",
+      "kind": "host-fact",
+      "statement": "Orca can create a new checkout from a supplied base ref and skip repo-defined setup hooks.",
+      "doc_url": "local evidence: orca worktree create --help",
+      "quote": "--base-branch <ref>    Base branch/ref to create the worktree from. --setup run|skip|inherit Setup policy for repo-defined setup hooks",
+      "min_version": "1.4.281",
+      "verified_on": "2026-11-30",
+      "lines": [
+        {
+          "file": "instructions/remote-compute.md",
+          "contains": "Use a ref that resolves to that exact commit as `--base-branch`"
+        }
+      ]
+    },
+    {
+      "id": "orca-remote-compute-terminal-output",
+      "host": "both",
+      "kind": "host-fact",
+      "statement": "Orca reads bounded terminal output with cursors and closes the terminal addressed by its handle.",
+      "doc_url": "local evidence: orca terminal read --help; orca terminal close --help",
+      "quote": "Use --cursor with the nextCursor value from a previous read to get only new output since that read. Without --all, closes one terminal pane/session",
+      "min_version": "1.4.281",
+      "verified_on": "2026-11-30",
+      "lines": [
+        {
+          "file": "instructions/remote-compute.md",
+          "contains": "with `orca terminal read` using the same route"
+        },
+        {
+          "file": "instructions/remote-compute.md",
+          "contains": "Close the session's terminal after the command ends"
+        }
+      ]
+    },
+    {
       "id": "orca-rendered-claude-draft-read",
       "host": "claude",
       "kind": "host-fact",
