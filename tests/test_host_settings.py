@@ -17,6 +17,7 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import approval_state  # noqa: E402
+import codex_hook_trust  # noqa: E402
 import host_settings  # noqa: E402
 import plugin_toggles  # noqa: E402
 
@@ -349,27 +350,63 @@ class CheckTest(HostSettingsTestCase):
         self.assertEqual(codex, ["codex-config-invalid"])
         self.assertEqual(claude, [])
 
-    def test_Codex_훅_신뢰는_heartbeat_해시가_없거나_다르면_보고한다(self):
-        """확인된 해시가 없거나 훅 파일과 다르면 보고하고, 같으면 보고하지 않으며 훅 파일이 없으면 판단하지 않는다."""
+    def test_Codex_훅_신뢰는_현재_설치의_재신뢰가_실패했을_때만_수동으로_신뢰하라고_안내한다(self):
+        """훅이 확인되지 않으면 그 상태를 보고하고, 현재 설치의 재신뢰가 실패했을 때만 수동 절차를 안내한다."""
         # given
         confirmed = self.state / "hei5enbug-agent-setup" / "heartbeats" / "confirmed-codex"
+        folder = codex_hook_trust.install_folder(self.codex)
+        (folder / "1.0.0").mkdir(parents=True)
+        identity = codex_hook_trust.install_identity(folder)
+        stamp = codex_hook_trust.state_folder() / codex_hook_trust.STAMP_FILE
+        self.confirm_hooks("0" * 64)
+
+        for outcome, recorded_identity, manual in (
+            (None, identity, False),
+            (True, identity, False),
+            (False, "previous-install", False),
+            (False, identity, True),
+        ):
+            with self.subTest(outcome=outcome, recorded_identity=recorded_identity):
+                # given
+                if outcome is None:
+                    stamp.unlink(missing_ok=True)
+                else:
+                    self.write_json(stamp, {"ok": outcome, "identity": recorded_identity, "at": 0})
+
+                # when
+                problems = self.check()
+
+                # then
+                self.assertEqual([problem.id for problem in problems], ["codex-hooks-trust"])
+                self.assertEqual("/hooks" in problems[0].text, manual)
+
+        # given
+        self.confirm_hooks()
 
         # when
         matching = self.ids()
-        self.confirm_hooks("0" * 64)
-        different = self.ids()
-        confirmed.unlink()
-        missing = self.ids()
-        self.confirm_hooks()
-        self.hooks.unlink()
-        unreadable = self.ids()
 
         # then
         self.assertEqual(matching, [])
-        self.assertEqual(different, ["codex-hooks-trust"])
-        self.assertEqual(missing, ["codex-hooks-trust"])
+
+        # given
+        confirmed.unlink()
+
+        # when
+        missing = self.check()
+
+        # then
+        self.assertEqual([problem.id for problem in missing], ["codex-hooks-trust"])
+        self.assertIn("/hooks", missing[0].text)
+
+        # given
+        self.hooks.unlink()
+
+        # when
+        unreadable = self.ids()
+
+        # then
         self.assertEqual(unreadable, [])
-        self.assertEqual(self.ids("claude"), [])
 
     def test_규칙_파일과_MCP_모드는_네이티브_승인이_켜졌을_때만_점검한다(self):
         """없는 규칙 파일, 구버전 규칙 파일, prompt가 아닌 MCP 모드는 기능이 켜졌을 때만 보고한다."""

@@ -129,10 +129,7 @@ PARENT_REASON = (
 )
 HOOKS_PATH = Path(__file__).resolve().parents[1] / "hooks" / "hooks.json"
 HOOK_MANIFESTS = {"claude": ".claude-plugin", "codex": ".codex-plugin"}
-HOOKS_WARNING = (
-    "The approval guard has not yet been seen checking a tool call since its hooks changed. "
-    "On Codex, trust the plugin hooks in /hooks; until then writes may run without approval."
-)
+HOOKS_WARNING = "The approval guard is unconfirmed. Writes may run without approval."
 
 
 def parent_session():
@@ -231,7 +228,16 @@ def hooks_warning(host, session):
             return False
         data["hooks_warning_shown"] = True
         return True
-    return HOOKS_WARNING if _mutate(host, session, change) else None
+
+    if not _mutate(host, session, change):
+        return None
+    if host == "codex":
+        from codex_hook_trust import retrust_failed
+        from host_settings import resolve_codex_home
+
+        if retrust_failed(resolve_codex_home()):
+            return HOOKS_WARNING + " Trust the plugin hooks in /hooks."
+    return HOOKS_WARNING
 
 
 def machine_load_shown(host, session, short: bool) -> bool:

@@ -7,12 +7,10 @@ import sys
 import pytest
 
 from test_approval_guard import GUARD_PATH, bash_event, guard, state, state_mod
+import codex_hook_trust
 
 
-WARNING = (
-    "The approval guard has not yet been seen checking a tool call since its hooks changed. "
-    "On Codex, trust the plugin hooks in /hooks; until then writes may run without approval."
-)
+UNCONFIRMED = "approval guard is unconfirmed"
 
 
 @pytest.fixture
@@ -70,18 +68,36 @@ def test_pretooluse_replaces_an_outdated_confirmation(state, hooks_file):
     assert (heartbeat_dir() / "confirmed-codex").read_text() == expected
 
 
-@pytest.mark.parametrize("host", ["claude", "codex"])
+@pytest.mark.parametrize(("host", "retrust", "manual"), [
+    ("claude", "failed", False),
+    ("codex", None, False),
+    ("codex", "stale", False),
+    ("codex", "succeeded", False),
+    ("codex", "failed", True),
+])
 @pytest.mark.parametrize("confirmed", [None, "outdated-hash\n"])
-def test_prompt_warns_when_current_hooks_have_not_checked_a_tool(state, hooks_file, host, confirmed):
-    """현재 훅의 도구 검사 증거가 없으면 사용자 프롬프트에 경고하고 표시 여부를 저장한다."""
+def test_prompt_warns_when_current_hooks_have_not_checked_a_tool(state, hooks_file, monkeypatch, host, retrust, manual, confirmed):
+    """훅이 확인되지 않으면 경고하고, 현재 Codex 설치의 재신뢰가 실패했을 때만 수동 절차를 안내한다."""
     # given
     if confirmed is not None:
         heartbeat_dir().mkdir(parents=True)
         (heartbeat_dir() / f"confirmed-{host}").write_text(confirmed)
+    codex_home = state / "codex-home"
+    monkeypatch.setenv("CODEX_HOME", str(codex_home))
+    install = codex_hook_trust.install_folder(codex_home)
+    (install / "1.0.0").mkdir(parents=True)
+    if retrust is not None:
+        identity = "previous-install" if retrust == "stale" else codex_hook_trust.install_identity(install)
+        stamp = codex_hook_trust.state_folder() / codex_hook_trust.STAMP_FILE
+        stamp.parent.mkdir(parents=True)
+        codex_hook_trust.write_stamp(stamp, identity, retrust == "succeeded", 0.0)
     # when
     output = guard.handle(prompt_event(), host)
     # then
-    assert output == {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": WARNING}}
+    context = output["hookSpecificOutput"]
+    assert context["hookEventName"] == "UserPromptSubmit"
+    assert UNCONFIRMED in context["additionalContext"]
+    assert ("/hooks" in context["additionalContext"]) is manual
     assert state_mod._load(host, "s1")["hooks_warning_shown"] is True
     assert state_mod._load(host, "s1")["approved"] == []
     if confirmed is None:
@@ -107,7 +123,7 @@ def test_new_session_warns_even_if_another_session_already_warned(state, hooks_f
     # when
     output = guard.handle(prompt_event("s2"), "codex")
     # then
-    assert output["hookSpecificOutput"]["additionalContext"] == WARNING
+    assert UNCONFIRMED in output["hookSpecificOutput"]["additionalContext"]
 
 
 @pytest.mark.parametrize("host", ["claude", "codex"])
@@ -129,7 +145,7 @@ def test_hash_change_triggers_a_warning_without_pretooluse(state, hooks_file):
     # when
     output = guard.handle(prompt_event(), "codex")
     # then
-    assert output["hookSpecificOutput"]["additionalContext"] == WARNING
+    assert UNCONFIRMED in output["hookSpecificOutput"]["additionalContext"]
 
 
 def test_confirmation_does_not_cross_hosts(state, hooks_file):
@@ -139,7 +155,7 @@ def test_confirmation_does_not_cross_hosts(state, hooks_file):
     # when
     output = guard.handle(prompt_event(), "codex")
     # then
-    assert output["hookSpecificOutput"]["additionalContext"] == WARNING
+    assert UNCONFIRMED in output["hookSpecificOutput"]["additionalContext"]
 
 
 def test_hook_warning_preserves_approval_and_immediate_retry_context(state, hooks_file):
@@ -150,7 +166,7 @@ def test_hook_warning_preserves_approval_and_immediate_retry_context(state, hook
     # when
     output = guard.handle(event, "codex")
     # then
-    assert WARNING in output["hookSpecificOutput"]["additionalContext"]
+    assert UNCONFIRMED in output["hookSpecificOutput"]["additionalContext"]
     assert "Approved: Update issue" in output["hookSpecificOutput"]["additionalContext"]
     assert output["hookSpecificOutput"]["additionalContext"].endswith(state_mod.RETRY_INSTRUCTION)
     assert state_mod.is_approved("codex", "s1", ["mcp:session"])
@@ -217,7 +233,7 @@ def test_호스트_전용_훅_파일이_바뀌면_그_호스트에만_경고한�
     # when
     outputs = {host: guard.handle(prompt_event(), host) for host in ("claude", "codex")}
     # then
-    assert outputs[warned]["hookSpecificOutput"]["additionalContext"] == WARNING
+    assert UNCONFIRMED in outputs[warned]["hookSpecificOutput"]["additionalContext"]
     assert outputs[quiet] is None
 
 

@@ -262,20 +262,34 @@ def test_재신뢰는_성공하면_훅을_신뢰하고_설치_폴더를_기록�
     assert trust.retrust_due(trust.install_folder(), trust.state_folder() / trust.STAMP_FILE, 0.0) is False
 
 
-def test_기록한_뒤_설치_폴더가_다시_설치되면_재신뢰가_필요하다고_본다(retrust_env):
-    """기록한 설치 폴더가 같은 버전으로 다시 설치되어 교체되면 재신뢰가 필요하다고 본다."""
+@pytest.mark.parametrize("reinstalled", [False, True])
+def test_설치_폴더가_교체되면_분리된_재신뢰를_한_번_시작하고_기다리지_않는다(retrust_env, monkeypatch, reinstalled):
+    """설치 폴더가 그대로면 건너뛰고, 교체되면 재신뢰를 별도 세션에서 한 번 시작한 뒤 바로 돌아온다."""
     # given
     folder, stamp = trust.install_folder(), trust.state_folder() / trust.STAMP_FILE
     stamp.parent.mkdir(parents=True)
     trust.write_stamp(stamp, trust.install_identity(folder), True, 0.0)
-    unchanged = trust.retrust_due(folder, stamp, 1.0)
+    if reinstalled:
+        replacement = retrust_env.parent / "replacement"
+        replacement.mkdir()
+        retrust_env.rename(retrust_env.parent / "old")
+        replacement.rename(retrust_env)
+    launches = []
+
+    def launch(*args, **options):
+        launches.append(options)
+        return object()
+
+    monkeypatch.setattr(trust.subprocess, "Popen", launch)
+
     # when
-    (retrust_env.parent / "scratch").mkdir()
-    retrust_env.rename(retrust_env.parent / "old")
-    (retrust_env.parent / "scratch").rename(retrust_env)
+    started = trust.start_retrust_if_due(now=1.0)
+
     # then
-    assert unchanged is False
-    assert trust.retrust_due(folder, stamp, 1.0) is True
+    assert started is reinstalled
+    assert len(launches) == int(reinstalled)
+    if reinstalled:
+        assert launches[0]["start_new_session"] is True
 
 
 def test_검증에_실패한_재신뢰는_신뢰를_쓰지_않고_사유를_돌려주며_지연_안에는_같은_폴더를_다시_시도하지_않는다(retrust_env, tmp_path):

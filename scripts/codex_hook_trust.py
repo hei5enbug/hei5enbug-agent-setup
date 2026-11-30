@@ -313,6 +313,14 @@ def read_stamp(path: Path) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def retrust_failed(home: Path) -> bool:
+    previous = read_stamp(state_folder() / STAMP_FILE)
+    if previous.get("ok") is not False:
+        return False
+    identity = install_identity(install_folder(home))
+    return identity is not None and previous.get("identity") == identity
+
+
 def write_stamp(path: Path, identity: str, ok: bool, at: float) -> None:
     descriptor, temporary = tempfile.mkstemp(prefix=".retrust-", dir=path.parent)
     with os.fdopen(descriptor, "w", encoding="utf-8") as stream:

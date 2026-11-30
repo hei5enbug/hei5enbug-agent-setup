@@ -354,7 +354,7 @@ def _user_rule_problems(rules_dir: Path) -> list[Problem]:
     return problems
 
 
-def _confirmed_hook_problem() -> Problem | None:
+def _confirmed_hook_problem(codex_home: Path) -> Problem | None:
     try:
         import approval_state
 
@@ -370,7 +370,13 @@ def _confirmed_hook_problem() -> Problem | None:
         confirmed = None
     if digest == confirmed:
         return None
-    return Problem("codex-hooks-trust", "The approval guard is unconfirmed on Codex; trust the plugin hooks in /hooks.")
+
+    import codex_hook_trust
+
+    message = "The approval guard is unconfirmed on Codex."
+    if codex_hook_trust.retrust_failed(codex_home):
+        message += " Trust the plugin hooks in /hooks."
+    return Problem("codex-hooks-trust", message)
 
 
 def _codex_problems(host: str, codex_home: Path) -> list[Problem]:
@@ -382,7 +388,7 @@ def _codex_problems(host: str, codex_home: Path) -> list[Problem]:
         return problems
     if state == "invalid":
         problems.append(Problem("codex-config-invalid", "Codex config.toml is not valid TOML; hei5enbug did not check it."))
-    hook = _confirmed_hook_problem()
+    hook = _confirmed_hook_problem(codex_home)
     if hook is not None:
         problems.append(hook)
     rules_dir = codex_home / "rules"
