@@ -14,15 +14,19 @@
 
 | 역할 | 사례 | 출처 | 실행 경로 |
 |---|---|---|---|
-| `reviewer` | T89, T90, T91, S5 | `evals/model-roles` 사례와 scratch 사례 5 | `role_runner.py reviewer` |
+| `reviewer` | T89, T90, T91, S5, M05, M06, M07 | `evals/model-roles` 사례와 scratch 사례 5. M05는 잠금 범위, M06은 설치 가드, M07은 일괄 응답 규약을 확인한다. | `role_runner.py reviewer` |
+| `design` | M08 | 로컬 작업 큐가 결과를 저장하고 재시작 후 작업을 이어가는 방식을 고른다. | `role_runner.py design` |
 | `text_review` | TR1, TR2 | 신규: 결함 하나를 심은 초안 | `text_review.py review --model` |
 | `language` | t1, t3, t5 | `evals/korean-writing` 작업, Claude 채점기 하나 | `kw_run.py` |
-| `worker` | W1, W2, W3, 더 어려운 W4, W5, W6 | 신규: 숨은 테스트가 있는 시드 저장소. W4부터 W6은 각각 docstring에만 적힌 요구, 바뀌는 소스 파일 수 상한, 얕은 수정을 떨어뜨리는 숨은 테스트를 가진다 | `role_runner.py worker` |
+| `worker` | W1–W6, M03, M04, M10 | 숨은 테스트가 있는 시드 저장소. W4–W6은 docstring에 적힌 요구와 수정할 수 있는 소스 파일 수 상한이 있다. M03, M04, M10은 E2E T195–T197과 픽스처와 검사를 공유한다. M10은 읽기 전용 조회와 가드를 거치는 수정을 따로 채점한다. | `role_runner.py worker` |
 | `scout` | S7, SC1, SC2, SC3 | scratch 사례 7과 T103~T105의 scout-demo 질문 | `role_runner.py scout` |
 | `researcher` | R1, 더 어려운 R2, R3 | 신규: 웹 검색 질문 하나. R2와 R3은 공식 문서의 정확한 사실 여러 개와 공식 주소가 필요하다 | `role_runner.py researcher` |
 
 모든 실행은 `git archive`로 내보낸 플러그인 사본을 쓴다. 그 사본의 레지스트리에는 평가 모델과 허용하는 노력 수준이
 적혀 있다. 설계 사례는 `design` 기능을 쓰고, `choice`와 `reasons` 목록을 담은 JSON 객체를 채점한다.
+
+`plan`의 출력에 사례별 후보가 나온다. M03–M08과 M10은 별도의 출력 폴더를 써서 기존 Sol과 Luna 비교 결과와
+섞이지 않게 한다.
 
 ## 실행
 

@@ -128,13 +128,19 @@ python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback
 
 위임한 구현은 [구현 위임 규칙](implementation-delegation.ko.md)에 따라 조정한다. 이 섹션은 Claude Code worker 연동만 덧붙인다.
 
-- 위임한 구현은 세션 줄 "Implementation worker route"에 지정된 경로를 따른다. 줄이 `haiku`, `sonnet`, `opus`이면
-  `hei5enbug-agent-setup:worker`를 띄우고 그 모델을 호출의 `model`로 넘긴다. `codex`이면 Codex worker(아래 "Codex worker" 참조),
-  `sol`이면 Sol worker(아래 "Sol worker" 참조)를 쓴다. `auto`이면 `worker`를 띄우되 `model`은
-  [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델)이 정한 값을 쓴다.
-  Claude 경로가 실패하거나 사용량 한도로 중단되면 Sol worker를 쓴다. 사용자가 한 경로를 요청하면 그 요청에만 적용한다.
-  UI 코드, 시각 디자인, 다이어그램 작업은 여전히 `hei5enbug-agent-setup:designer`가 맡는다. 다만 Claude Code 세션 파일이
-  메인 세션에 맡긴 종류는 예외다. 그 밖의 에이전트는 쓰지 않는다.
+세션 줄 "Implementation worker route"에 지정된 경로를 사용한다. 사용자가 경로를 요청하면 해당 요청에만 적용한다.
+worker가 실패하거나, 사용할 수 없거나, 사용량 한도로 중단되면 표의 실패 시 처리 방법을 따른다.
+
+| 경로 | worker | 실패 시 처리 |
+|---|---|---|
+| `auto` | [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델)이 고른 모델로 `hei5enbug-agent-setup:worker` 호출 | 같은 난이도에 맞는 GPT 모델로 [Sol worker](#sol-worker)를 사용한다. |
+| `claude` | `auto`와 같은 방식으로 Claude 모델 선택 | 위임을 중단하고 원인을 보고한다. GPT worker나 Sol 실행기를 사용하거나 다른 Claude worker 또는 모델로 전환하지 않는다. |
+| `haiku`, `sonnet`, `opus` | 지정된 모델을 호출의 `model`로 넘겨 `hei5enbug-agent-setup:worker` 실행 | [Sol worker](#sol-worker)를 사용한다. |
+| `codex`, `sol` | 각각 [Codex worker](#codex-worker), [Sol worker](#sol-worker) | GPT worker를 중단하고 지금까지의 diff를 확인한다. 남은 작업만 `sonnet`(`claude-sonnet-5-5`)을 쓰는 `hei5enbug-agent-setup:worker`에 맡긴다. 그래도 작업이 남으면 메인 세션에서 이어간다. |
+
+UI 코드, 시각 디자인, 다이어그램 작업은 계속 `hei5enbug-agent-setup:designer`가 맡는다. Claude Code 세션 파일이
+메인 세션에 맡긴 작업은 예외다. 구현에 그 밖의 에이전트를 쓰지 않는다.
+
 - `worker` 에이전트는 세션 줄 "Worker agent effort"에 적힌 사고 강도(기본값 `high`)로, 호출이 넘긴 모델로 실행하며 호출이
   모델을 넘기지 않으면 경로의 모델로 실행한다. mod는 경로가 허용하지 않는 `model`을 거부한다.
 - 호출 단위 모델은 정의보다 우선하므로 다른 플러그인 에이전트를 호출하거나 재개할 때 넘기지 않는다. 정의에는 공유 모델
@@ -166,7 +172,7 @@ python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback
   모순된 재정의, 알 수 없는 실제 우선순위가 있으면 근거로 부족하다.
 - 호스트 한도는 `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`다. 실행 중인 서브에이전트는 세지만 메인 세션은 세지 않는다.
   현재 값과 남은 자리를 기준으로 하고 이 값을 바꾸지 않는다.
-- 플러그인 worker나 서브에이전트 기록이 없으면 해당 위임을 멈추고 세션의 대체 처리 규칙을 적용한다.
+- 플러그인 worker나 서브에이전트 기록이 없으면 해당 위임을 멈추고 표에서 해당 경로의 실패 시 처리 방법을 따른다.
   사용자 설정은 바꾸지 않는다.
 
 ## Sol worker
@@ -181,5 +187,8 @@ python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback
 
 ## Codex worker
 
-- 일반 할당 항목을 담은 할당을 파일로 쓰고 역할 실행기의 `worker` 역할을 실행하며, `--model`은 [난이도별 worker 모델](model-routing.ko.md#난이도별-gpt-worker-모델)로 정한다.
+- 할당을 파일로 작성하고 `role_runner.py worker --host claude --assignment <file> --result <file>`을 실행한다.
+  실행기는 `codex_worker_model`과 `codex_worker_effort` 설정을 읽는다. 기본값인 `auto`에서는
+  [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델)이 고른 모델을 `--model`로 넘긴다.
+  선택한 모델을 넘기지 않으면 실행기가 사용법 오류로 중단된다. GPT 모델을 고정한 경우에는 `--model`을 생략한다.
 - 작업이 써야 하는 세션 폴더 밖 디렉터리에만 `--add-dir <dir>`을 붙인다. 플러그인 Mod는 세션당 한 번 묻는다.
