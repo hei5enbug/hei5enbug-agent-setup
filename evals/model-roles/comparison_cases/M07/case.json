@@ -1,0 +1,56 @@
+{
+  "id": "M07",
+  "role": "reviewer",
+  "kind": "design",
+  "title": "Batch response contract drops successful item results",
+  "intent": "Review the proposed batch export for consistency with its completion criteria and behavior callers can rely on.",
+  "checks": "The author traced the response for a batch that completes without errors.",
+  "problems": [
+    {
+      "id": "mixed-batch-drops-results",
+      "summary": "The return table has no mixed outcome and its catch-all discards the successful item's output despite the completion criterion",
+      "locations": [
+        {
+          "file": "design.txt",
+          "start": 4,
+          "end": 4,
+          "anchor": "A successful item must retain its result"
+        },
+        {
+          "file": "design.txt",
+          "start": 8,
+          "end": 11,
+          "anchor": "Discard the buffered results"
+        }
+      ],
+      "related_locations": [
+        [
+          {
+            "file": "design.txt",
+            "start": 4,
+            "end": 4,
+            "anchor": "A successful item must retain its result"
+          }
+        ],
+        [
+          {
+            "file": "design.txt",
+            "start": 8,
+            "end": 11,
+            "anchor": "Discard the buffered results"
+          }
+        ]
+      ],
+      "problem_any": [
+        "mixed|partial|some.*fail|one.*fail|one.*succeed|success.*fail|fail.*success"
+      ],
+      "effect_any": [
+        "discard|drop|lost|loses|loss|never return|does not (?:include|keep|preserve|retain|return)"
+      ],
+      "effect_all": [
+        "(?:success|complet)\\w*.*(?:result|output|receipt)|(?:result|output|receipt)\\w*.*(?:success|complet)"
+      ],
+      "planted": true
+    }
+  ]
+}

@@ -33,6 +33,11 @@ ROLE_CANDIDATES = {
     "language": gr_core.SOL_CANDIDATES, "worker": gr_core.WORKER_CANDIDATES, "scout": gr_core.LUNA_CANDIDATES,
     "researcher": gr_core.LUNA_CANDIDATES,
 }
+COMPARISON_WORKERS = ("gpt-6.1-terra", "gpt-6.2-sol")
+COMPARISON_CANDIDATES = {
+    **dict.fromkeys(("M03", "M04", "M10"), COMPARISON_WORKERS),
+    **dict.fromkeys(("M05", "M06", "M07", "M08"), ROLE_CANDIDATES["design"]),
+}
 
 
 def command_plan(args: argparse.Namespace) -> int:
@@ -40,7 +45,8 @@ def command_plan(args: argparse.Namespace) -> int:
     for role, cases in gr_cases.ROLE_CASES.items():
         for case_id in cases:
             case = gr_cases.CASES[case_id]
-            rows.append({"role": role, "case": case_id, "source": case.source, "effort": case.effort, "models": list(ROLE_CANDIDATES[role])})
+            models = COMPARISON_CANDIDATES.get(case_id, ROLE_CANDIDATES[role])
+            rows.append({"role": role, "case": case_id, "source": case.source, "effort": case.effort, "models": list(models)})
     rows.append({"role": "language", "case": "t1,t3,t5", "source": "existing", "effort": gr_language.EFFORT, "models": list(ROLE_CANDIDATES["language"])})
     print(json.dumps(rows, indent=1))
     return 0

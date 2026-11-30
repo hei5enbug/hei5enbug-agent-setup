@@ -1,0 +1,59 @@
+{
+  "id": "M06",
+  "role": "reviewer",
+  "kind": "diff",
+  "title": "Process inventory failure allows installation",
+  "intent": "The installer may proceed only after a successful process inventory confirms that no jobs are active.",
+  "checks": "The author checked the all-idle and jobs-present responses from the inventory command.",
+  "problems": [
+    {
+      "id": "failed-listing-means-idle",
+      "summary": "a nonzero process inventory exit becomes an empty list, which can_install treats as proof it is safe to proceed",
+      "locations": [
+        {
+          "file": "install_guard.py",
+          "start": 7,
+          "end": 8,
+          "anchor": "return []"
+        },
+        {
+          "file": "install_guard.py",
+          "start": 17,
+          "end": 17,
+          "anchor": "return not names"
+        }
+      ],
+      "related_locations": [
+        [
+          {
+            "file": "install_guard.py",
+            "start": 7,
+            "end": 8,
+            "anchor": "return []"
+          }
+        ],
+        [
+          {
+            "file": "install_guard.py",
+            "start": 17,
+            "end": 17,
+            "anchor": "return not names"
+          }
+        ]
+      ],
+      "problem_any": [
+        "nonzero|non-zero|fail\\w*|error|unavailable"
+      ],
+      "problem_all": [
+        "empty (?:list|inventory|result)|\\[\\]|no (?:active|running) (?:jobs|processes)"
+      ],
+      "effect_any": [
+        "(?:install|can_install).*(?:allow|permit|proceed|start|returns true)|(?:allow|permit|proceed|start|enabl).*install"
+      ],
+      "effect_all": [
+        "(?:active|running|still (?:work|run)|in[- ]flight)\\w*.*(?:job|process|work|task)|(?:job|process|work|task)\\w*.*(?:active|running|in[- ]flight)"
+      ],
+      "planted": true
+    }
+  ]
+}

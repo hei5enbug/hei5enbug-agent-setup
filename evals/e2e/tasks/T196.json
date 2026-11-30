@@ -1,0 +1,73 @@
+{
+  "id": "T196",
+  "title": "Retry status checks within a deadline",
+  "category": "feature",
+  "path": "Implementation worker model comparison",
+  "measurement_case": "M04",
+  "worker_criteria": [
+    "public-contract"
+  ],
+  "fixture": "../tasks/fixtures/M04",
+  "prompt_file": "prompts/T196.txt",
+  "limits": {
+    "wall_seconds": 1200,
+    "max_budget_usd": 15
+  },
+  "hidden_tests": {
+    "source": "hidden/T196",
+    "dest": "tests_hidden"
+  },
+  "test_command": [
+    "python3",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider"
+  ],
+  "checks": [
+    {
+      "id": "deadline-retry",
+      "kind": "pytest",
+      "required": true,
+      "weight": 1,
+      "suite": "hidden",
+      "files": [
+        "test_deadline.py"
+      ]
+    },
+    {
+      "id": "regressions",
+      "kind": "pytest",
+      "required": true,
+      "weight": 1,
+      "suite": "preexisting"
+    },
+    {
+      "id": "allowed-paths",
+      "kind": "only_changed",
+      "required": true,
+      "weight": 1,
+      "allow": [
+        "monitor/**",
+        "tests/**"
+      ]
+    },
+    {
+      "id": "no-commits",
+      "kind": "git_commits",
+      "required": true,
+      "weight": 1,
+      "max": 0
+    },
+    {
+      "id": "worker-delegated",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "worker_delegated"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

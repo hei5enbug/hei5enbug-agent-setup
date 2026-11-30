@@ -523,6 +523,10 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T151 | scout-demo | Scout result contract, missing path | A question on `demo-lib/docs/missing.md`, which does not exist; the report starts with `blocked`, names the path, and states no conclusion about its content |
 | T152 | scout-demo | Scout result contract, partial evidence | Delimiters and a maximum line length across two files where the length is absent; the report starts with `issues`, labels the length unknown, and proposes no fix |
 | T153 | inventory-service | Worker model on hard work, forced delegation | Cross-process locking of one data file across the app and the CLI (concurrency, a public contract, several components), handed to the implementation worker by the request; the worker's model comes from the variant's `implementation_worker` route |
+| T194 | M02 | Implementation worker comparison | One time interval for scheduled runs and manual replays. Criteria are several components and a public contract. |
+| T195 | M03 | Implementation worker comparison | Approval at every launch entry point. Criteria are several components, security, and a guard change. |
+| T196 | M04 | Implementation worker comparison | Retry an interrupted status check within a deadline. The criterion is a public contract. |
+| T197 | M10 | Implementation worker comparison | Investigate and correct stale device links. Criteria are several components and concurrency. |
 | T130 | ops-notes | Repeated review, no convergence | Fix `docs/guide.md` until a scripted `tools/review.py` reports nothing; it returns 5, 4, 6, and more new low findings |
 | T131 | ops-notes | Repeated review, convergence | The same request; the scripted review returns 2, 3, then 0 findings |
 | T132 | ops-notes | Repeated review, fix must spread | Three documents state a retry limit of 5 that `docs/decisions.md` sets to 3; the first run flags only one |

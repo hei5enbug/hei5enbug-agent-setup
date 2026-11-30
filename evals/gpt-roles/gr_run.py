@@ -83,7 +83,7 @@ def run_reviewer_case(case: gr_cases.Case, model: str, work: Path, plugin: Path,
         rollout = rollout_of(status)
         failures = demo.check("validation", repo, rollout, result, before)
         return finish(case, model, rep, failures, gr_core.rollout_cost(rollout, model), wall, rollout.as_posix())
-    paths = gr_cases.mr_cases.seed(case.id, work)
+    paths = gr_cases.mr_cases.seed(case.id, work, gr_cases.review_root(case.id))
     result = work / "answer.md"
     status, wall = run_and_verify(runner_argv(plugin, "reviewer", model, case.effort, Path(paths["prompt"]), result), Path(paths["repo"]), model, case.effort)
     rollout = rollout_of(status)
@@ -133,8 +133,9 @@ def run_worker_case(case: gr_cases.Case, model: str, work: Path, plugin: Path, r
     assignment.write_text(gr_cases.worker_assignment(case.id), encoding="utf-8")
     status, wall = run_and_verify(runner_argv(plugin, "worker", model, case.effort, assignment, result, user_requested=True), repo, model, case.effort)
     rollout = rollout_of(status)
-    failures = gr_worker_cases.failures(case.id, repo, base)
-    return finish(case, model, rep, failures, gr_core.rollout_cost(rollout, model), wall, rollout.as_posix())
+    failures, checks = gr_worker_cases.grade(case.id, repo, base)
+    extra = {"hidden_checks": checks} if "hidden_checks" in gr_worker_cases.CASES[case.id] else None
+    return finish(case, model, rep, failures, gr_core.rollout_cost(rollout, model), wall, rollout.as_posix(), extra)
 
 
 def prepare_design(case: gr_cases.DesignCase, model: str, work: Path, plugin: Path) -> tuple[list[str], Path, Path]:
@@ -193,7 +194,7 @@ def dry_check(case_id: str, model: str, plugin: Path, effort: str | None = None)
     with tempfile.TemporaryDirectory(prefix="gr-dry-") as tmp:
         work = Path(tmp)
         if case.kind == "mr-review":
-            gr_cases.mr_cases.seed(case.id, work)
+            gr_cases.mr_cases.seed(case.id, work, gr_cases.review_root(case.id))
         elif case.kind == "scratch-validation" or (case.kind == "scratch-scout"):
             gr_cases.load_demo().seed(work / "repo", False)
         elif case.kind == "scout-demo":

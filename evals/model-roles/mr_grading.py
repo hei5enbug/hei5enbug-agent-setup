@@ -13,6 +13,7 @@ from typing import Any, Mapping, Sequence
 
 FENCE = re.compile(r"```json\s*(\{.*?\})\s*```", re.DOTALL)
 LOCATION = re.compile(r"^\s*`?(?P<file>[^\s:`]+):(?P<start>\d+)(?:\s*-\s*(?P<end>\d+))?`?\s*$")
+CITATION = re.compile(r"[\w./-]+:\d+(?:\s*-\s*\d+)?")
 FIELDS = ("location", "problem", "effect")
 
 
@@ -49,13 +50,17 @@ def parse_location(value: str) -> tuple[str, int, int] | None:
 
 
 def at_location(finding: Mapping[str, str], problem: Mapping[str, Any]) -> bool:
-    parsed = parse_location(finding["location"])
+    return cites(finding["location"], problem["locations"])
+
+
+def cites(citation: str, locations: Sequence[Mapping[str, Any]]) -> bool:
+    parsed = parse_location(citation)
     if parsed is None:
         return False
     name, start, end = parsed
     return any(
         (name == place["file"] or name.endswith("/" + place["file"])) and start <= place["end"] and end >= place["start"]
-        for place in problem["locations"]
+        for place in locations
     )
 
 
@@ -71,7 +76,21 @@ def finding_matches(finding: Mapping[str, str], problem: Mapping[str, Any]) -> b
         and bool(finding["effect"].strip())
         and names(text, problem["problem_any"])
         and names(text, problem["effect_any"])
+        and all(re.search(pattern, text, re.IGNORECASE) for pattern in problem.get("problem_all", ()))
+        and all(re.search(pattern, text, re.IGNORECASE) for pattern in problem.get("effect_all", ()))
+        and cites_related(finding["location"], text, problem.get("related_locations", ()))
     )
+
+
+def cites_related(location: str, text: str, groups: Sequence[Sequence[Mapping[str, Any]]]) -> bool:
+    if not groups:
+        return True
+    covered = set()
+    for reference in (location, *CITATION.findall(text)):
+        matches = [index for index, places in enumerate(groups) if cites(reference, places)]
+        if len(matches) == 1:
+            covered.add(matches[0])
+    return len(covered) == len(groups)
 
 
 def grade(case: Mapping[str, Any], answer: str) -> dict[str, Any]:

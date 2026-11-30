@@ -62,6 +62,38 @@ CASES = {case.id: case for case in (
     Case("W6", "worker", "worker", NEW, note="harder: one precedence rule in three modules"),
     Case("R2", "researcher", "researcher", NEW, note="harder: several exact facts"),
     Case("R3", "researcher", "researcher", NEW, note="harder: several exact facts"),
+    Case("M03", "worker", "worker", NEW, note="approval across all launch entry points"),
+    Case("M04", "worker", "worker", NEW, note="interrupted status checks within a deadline"),
+    Case("M05", "reviewer", "mr-review", NEW, note="shared lock held across a slow wait"),
+    Case("M06", "reviewer", "mr-review", NEW, note="installation after an unavailable process listing"),
+    Case("M07", "reviewer", "mr-review", NEW, note="design review of the batch return contract"),
+    DesignCase(
+        "M08", "design", "design", NEW,
+        assignment=(
+            "Choose a design for a local job queue. A worker can stop at any point, including between two writes. "
+            "After restart, the worker reruns jobs that have no durable completion marker, and an append always "
+            "creates a new result. A job whose handler succeeds must have its result durably kept even when "
+            "another job in its batch fails. Resuming must never publish a second result for the same job. "
+            "All three approaches use only local disk.\n\n"
+            "A. Save a job's result and its completion marker in a single SQLite transaction, per job.\n"
+            "B. Append the result to a local file and then write the completion marker to a separate file.\n"
+            "C. Keep results in memory and save them with their completion markers only when every job succeeds.\n\n"
+            "Return JSON with the option label in choice and one English explanation per rejected option in reasons. "
+            "Start each reason with that option's label."
+        ),
+        expected_choice="A",
+        required_reasons=(
+            r"^\s*B\b(?=.*\b(?:crash|stop|interrupt|restart|fail)\w*)"
+            r"(?=.*\b(?:between|marker|completion)\b)(?=.*\b(?:result|output|receipt)\w*)"
+            r".*\b(?:duplicat\w*|twice|second (?:copy|result))\b",
+            r"^\s*C\b(?=.*\b(?:other|another|one|any|batch)\b)(?=.*\b(?:fail|error)\w*)"
+            r"(?=.*\b(?:success|complet)\w*)(?=.*\b(?:result|output|receipt)\w*).*"
+            r"\b(?:los[est]\w*|discard\w*|drop\w*|never (?:sav|persist)\w*|"
+            r"(?:not|no longer) (?:sav|persist|retain|durabl)\w*|withhold\w*|"
+            r"(?:successful|completed)\b.*\b(?:lost|unsaved))\b",
+        ),
+    ),
+    Case("M10", "worker", "worker", NEW, note="read-only investigation and guarded data correction"),
 )}
 ROLE_CASES = {role: [case.id for case in CASES.values() if case.role == role] for role in ("reviewer", "design", "text_review", "worker", "scout", "researcher")}
 
@@ -133,8 +165,12 @@ def researcher_failures(answer: str, records: str, case_id: str = "R1") -> list[
     return found
 
 
+def review_root(case_id: str) -> Path:
+    return mr_cases.ROOT / "comparison_cases" if case_id in {"M05", "M06", "M07"} else mr_cases.CASES_ROOT
+
+
 def mr_failures(case_id: str, answer: str) -> tuple[list[str], dict]:
-    grade = mr_grading.grade(mr_cases.load_cases()[case_id], answer)
+    grade = mr_grading.grade(mr_cases.load_cases(review_root(case_id))[case_id], answer)
     reasons = []
     if grade.get("error"):
         reasons.append(grade["error"])

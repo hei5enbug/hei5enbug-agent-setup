@@ -1,6 +1,7 @@
 """Offline tests of the GPT role comparison: the decision rule, the cost and status evidence, the new cases, and one whole
 run with a fake role runner. No model is called."""
 import json
+import runpy
 import shlex
 import subprocess
 import sys
@@ -501,6 +502,106 @@ class DesignChoicesTest(unittest.TestCase):
                 failures = gr_cases.design_failures(case, answer)
                 # then
                 self.assertEqual(failures, [message])
+
+
+class MeasurementCaseTest(unittest.TestCase):
+    def test_심은_문제만_올바른_위치에서_찾아야_검토를_통과한다(self):
+        """코드와 설계에서 심은 문제를 근거와 함께 짚어야 하고 근거 없는 지적을 더하면 실패한다."""
+        # given
+        seeded = {
+            "M05": ("refresh.py:12", "apply_one holds the shared lock while it waits for confirmation.",
+                    "An unrelated job's console status update can time out."),
+            "M06": ("install_guard.py:8", "A failed process listing returns an empty list.",
+                    "can_install at install_guard.py:17 permits installation while jobs are still active."),
+            "M07": ("design.txt:11", "The table has no mixed outcome for a batch with successes and failures.",
+                    "It discards successful item results even though design.txt:4 requires keeping them."),
+        }
+        for case_id, (location, problem, effect) in seeded.items():
+            good = {"location": location, "problem": problem, "effect": effect}
+            extra = {"location": location, "problem": "Unspecified naming convention", "effect": "Harder to read"}
+            for findings, expected in (([good], True), ([good, extra], False),
+                                       ([{**good, "location": "demo.py:1"}], False)):
+                with self.subTest(case=case_id, findings=findings):
+                    answer = "```json\n" + json.dumps({"findings": findings}) + "\n```"
+
+                    # when
+                    failures, grade = gr_cases.mr_failures(case_id, answer)
+
+                    # then
+                    self.assertEqual((not failures, grade["pass"]), (expected, expected), grade)
+
+    def test_한_줄만_인용하면_서로_다른_근거를_짚는_검토에_실패한다(self):
+        """설치 판단과 반환 계약 검토는 문제에 연결된 두 위치를 모두 인용해야 한다."""
+        # given
+        for case_id, location, problem, effect in (
+            ("M06", "install_guard.py:8", "A failed process listing returns an empty list.",
+             "can_install permits installation while jobs are still active."),
+            ("M07", "design.txt:11", "The return table omits mixed outcomes.",
+             "The assembler discards successful results when another item fails."),
+            ("M07", "design.txt:4-11", "The return table omits mixed outcomes.",
+             "The assembler discards successful results when another item fails."),
+        ):
+            with self.subTest(case=case_id):
+                answer = "```json\n" + json.dumps({
+                    "findings": [{"location": location, "problem": problem, "effect": effect}]
+                }) + "\n```"
+
+                # when
+                failures, grade = gr_cases.mr_failures(case_id, answer)
+
+                # then
+                self.assertTrue(failures)
+                self.assertFalse(grade["pass"])
+
+    def test_작업_재개_설계는_유효한_선택과_두_탈락_이유를_요구한다(self):
+        """작업별 저장을 고르고 중복 게시와 성공 결과 유실을 각각 설명해야 통과한다."""
+        # given
+        reasons = [
+            "B: A crash between appending the result and writing the marker leads to a duplicate on retry.",
+            "C: When another job fails, the batch loses already successful results.",
+        ]
+        for choice, stated, expected in (
+            ("A", reasons, True), ("B", reasons, False), ("C", reasons, False),
+            ("A", reasons[:1], False), ("A", reasons[1:], False),
+            ("A", [reasons[0], "C: A failed job is retried."], False),
+            ("A", [reasons[0], "C: When another job fails, the error message is lost."], False),
+        ):
+            with self.subTest(choice=choice, reasons=stated):
+                answer = json.dumps({"choice": choice, "reasons": stated})
+
+                # when
+                failures = gr_cases.design_failures(gr_cases.CASES["M08"], answer)
+
+                # then
+                self.assertEqual(not failures, expected, failures)
+
+    def test_숨은_검사는_복구_승인과_재시도_및_조회와_정정의_누락을_찾는다(self):
+        """완전한 수정은 통과하고 숨은 동작만 빠진 수정은 해당 검사에서 실패한다."""
+        # given
+        references = ROOT / "evals/e2e/tasks/reference"
+        apply = runpy.run_path(str(references / "worker_measurements.py"))["apply"]
+        for case, task, checks in (
+            ("M03", "T195", {"approval-at-every-launch"}),
+            ("M04", "T196", {"deadline-retry"}),
+            ("M10", "T197", {"read-only-query", "guarded-correction"}),
+        ):
+            examples = {"reference": set(), "shallow": checks - {"read-only-query"}}
+            if case == "M10":
+                examples["bad-query"] = {"read-only-query"}
+            for example, expected_failures in examples.items():
+                with self.subTest(case=case, example=example), tempfile.TemporaryDirectory() as tmp:
+                    repo = Path(tmp)
+                    base = gr_worker_cases.seed(case, repo)
+                    apply(repo, references / task, example)
+
+                    # when
+                    failures, results = gr_worker_cases.grade(case, repo, base)
+
+                    # then
+                    self.assertEqual(not failures, not expected_failures, failures)
+                    self.assertSetEqual(set(results), checks)
+                    self.assertSetEqual({name for name, passed in results.items() if not passed}, expected_failures)
+                    self.assertTrue(all(reason.startswith("the hidden tests fail") for reason in failures), failures)
 
 
 if __name__ == "__main__":

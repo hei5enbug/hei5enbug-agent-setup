@@ -11,15 +11,19 @@ Each run uses one candidate, one case, and one effort. A deterministic grader ma
 
 | Role | Cases | Source | Run through |
 |---|---|---|---|
-| `reviewer` | T89, T90, T91, S5 | `evals/model-roles` cases and scratch case 5 | `role_runner.py reviewer` |
+| `reviewer` | T89, T90, T91, S5, M05, M06, M07 | `evals/model-roles` cases and scratch case 5. M05 checks lock scope, M06 checks the installation guard, and M07 checks a batch response contract. | `role_runner.py reviewer` |
+| `design` | M08 | Choose how a local job queue saves results and resumes after restart. | `role_runner.py design` |
 | `text_review` | TR1, TR2 | new: a draft with one planted defect | `text_review.py review --model` |
 | `language` | t1, t3, t5 | `evals/korean-writing` tasks, one Claude grader | `kw_run.py` |
-| `worker` | W1, W2, W3; harder W4, W5, W6 | new: seeded repositories with hidden tests; W4 to W6 each have a requirement only a docstring states, a cap on changed source files, and hidden tests that fail a shallow fix | `role_runner.py worker` |
+| `worker` | W1–W6, M03, M04, M10 | Seeded repositories with hidden tests. W4–W6 have a requirement in a docstring and a cap on changed source files. M03, M04, and M10 share fixtures and checks with E2E T195–T197. M10 scores the read-only query and the guarded correction separately. | `role_runner.py worker` |
 | `scout` | S7, SC1, SC2, SC3 | scratch case 7 and the scout-demo questions of T103 to T105 | `role_runner.py scout` |
 | `researcher` | R1; harder R2, R3 | new: one web search question; R2 and R3 need several exact facts from official documentation and an official URL | `role_runner.py researcher` |
 
 Each run uses a plugin copy exported with `git archive`. The copy's registry lists the evaluation models and their allowed
 efforts. Design cases use the `design` capability and grade a JSON object with a `choice` and a list of `reasons`.
+
+The `plan` output lists the candidates for each case. Use a separate output folder for M03–M08 and M10 so their
+results stay separate from the original Sol and Luna comparison.
 
 ## Run
 

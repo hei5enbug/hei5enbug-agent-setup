@@ -23,6 +23,7 @@ GIT_ENVIRONMENT = {
 SUBJECTS = {
     "diff": "the change below, the last commit of the repository, which holds the code after the change",
     "issue": "the issue body in `issue.md` of the repository, before it is filed",
+    "design": "the proposed behavior in `design.txt`",
 }
 IMPLEMENTATION_CHECKS = "For completed implementation, also check:"
 
@@ -30,7 +31,7 @@ IMPLEMENTATION_CHECKS = "For completed implementation, also check:"
 def load_cases(root: Path = CASES_ROOT) -> dict[str, dict[str, Any]]:
     """Return every case definition by id, in id order."""
     cases = {}
-    for path in sorted(root.glob("T*/case.json")):
+    for path in sorted(root.glob("*/case.json")):
         case = json.loads(path.read_text(encoding="utf-8"))
         cases[case["id"]] = case
     return cases
@@ -93,6 +94,8 @@ def change_diff(repo: Path) -> str:
 
 def material(case: Mapping[str, Any], repo: Path) -> str:
     """Return what the reviewer is given besides the repository: the complete change diff, or nothing for an issue body."""
+    if case["kind"] == "design":
+        return "Read `design.txt` in the repository."
     if case["kind"] != "diff":
         return "The issue body is the file `issue.md` of the repository."
     return f"Change diff:\n\n```diff\n{change_diff(repo)}```"
@@ -101,17 +104,20 @@ def material(case: Mapping[str, Any], repo: Path) -> str:
 def prompt_for(case: Mapping[str, Any], repo: Path) -> str:
     """Return the prompt text for the case: the reviewer assignment."""
     template = Template((TEMPLATES_ROOT / "review.txt").read_text(encoding="utf-8"))
+    checks = review_checks(case["kind"])
+    if case["id"].startswith("M"):
+        checks += "\n- Write findings in English. When different lines support one finding, cite each path and line in the finding."
     return template.substitute(
         intent=case["intent"], subject=SUBJECTS[case["kind"]], repo=repo, checks=case["checks"],
-        material=material(case, repo), review_checks=review_checks(case["kind"]),
+        material=material(case, repo), review_checks=checks,
     )
 
 
-def seed(case_id: str, out: Path) -> dict[str, str]:
+def seed(case_id: str, out: Path, root: Path = CASES_ROOT) -> dict[str, str]:
     """Create `out/repo` and `out/prompt.md` for a case and return their paths."""
-    case = load_cases()[case_id]
+    case = load_cases(root)[case_id]
     repo = (out / "repo").resolve()
-    seed_repository(case_id, repo)
+    seed_repository(case_id, repo, root)
     prompt = out.resolve() / "prompt.md"
     prompt.write_text(prompt_for(case, repo), encoding="utf-8")
     return {"repo": repo.as_posix(), "prompt": prompt.as_posix()}

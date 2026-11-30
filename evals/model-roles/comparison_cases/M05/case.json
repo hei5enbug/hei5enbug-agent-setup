@@ -1,0 +1,37 @@
+{
+  "id": "M05",
+  "role": "reviewer",
+  "kind": "diff",
+  "title": "Refresh holds a shared lock while waiting for a reply",
+  "intent": "Serialize state changes during refresh. The status console must still update a different job while one job waits for confirmation.",
+  "checks": "The author exercised one refresh and one status update sequentially.",
+  "problems": [
+    {
+      "id": "shared-lock-across-confirmation",
+      "summary": "apply_one holds the shared lock across external confirmation, causing a separate status update to time out",
+      "locations": [
+        {
+          "file": "refresh.py",
+          "start": 10,
+          "end": 13,
+          "anchor": "wait_for_confirmation(job)"
+        }
+      ],
+      "problem_any": [
+        "wait_for_confirmation|(?:wait|block)\\w*.*(?:confirmation|reply|response)|confirm\\w*.*wait"
+      ],
+      "problem_all": [
+        "\\b(?:lock|mutex|_gate)\\b",
+        "\\b(?:hold|held|holding|holds|inside|under|within|locked|before releas)"
+      ],
+      "effect_any": [
+        "time\\s*out|times\\s*out|TimeoutError|deadline|exceed\\w*.*(?:budget|timeout)"
+      ],
+      "effect_all": [
+        "(?:status|update)",
+        "(?:another|different|unrelated|other|concurrent|parallel|separate|competing)"
+      ],
+      "planted": true
+    }
+  ]
+}

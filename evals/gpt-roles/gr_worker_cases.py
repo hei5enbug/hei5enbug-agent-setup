@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import gr_worker_hard_cases
+import gr_worker_measurement
 
 PYTEST = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
 PYTEST_TIMEOUT = 180
@@ -123,6 +124,7 @@ CASES = {
 }
 
 CASES.update(gr_worker_hard_cases.CASES)
+CASES.update(gr_worker_measurement.CASES)
 
 
 def git(repo: Path, *arguments: str) -> str:
@@ -151,10 +153,10 @@ def allowed(path: str, rules: tuple[str, ...]) -> bool:
     return any(path == rule or (rule.endswith("/") and path.startswith(rule)) for rule in rules)
 
 
-def run_pytest(repo: Path, folder: str) -> tuple[bool, str]:
+def run_pytest(repo: Path, *paths: str) -> tuple[bool, str]:
     """Run one test folder; a run that hangs, such as a deadlock, counts as a failure instead of blocking the grader."""
     try:
-        done = subprocess.run([*PYTEST, folder], cwd=repo, capture_output=True, text=True, timeout=PYTEST_TIMEOUT)
+        done = subprocess.run([*PYTEST, *paths], cwd=repo, capture_output=True, text=True, timeout=PYTEST_TIMEOUT)
     except subprocess.TimeoutExpired:
         return False, f"timed out after {PYTEST_TIMEOUT} seconds"
     lines = done.stdout.strip().splitlines()
@@ -181,6 +183,10 @@ def structure_failures(case: dict, repo: Path, base: str) -> list[str]:
 
 
 def failures(case_id: str, repo: Path, base: str) -> list[str]:
+    return grade(case_id, repo, base)[0]
+
+
+def grade(case_id: str, repo: Path, base: str) -> tuple[list[str], dict[str, bool]]:
     """The reasons a worker run fails the case; the hidden tests are copied in only now."""
     case = CASES[case_id]
     found = structure_failures(case, repo, base)
@@ -191,7 +197,12 @@ def failures(case_id: str, repo: Path, base: str) -> list[str]:
         path = repo / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-    hidden_ok, last = run_pytest(repo, "tests_hidden")
-    if not hidden_ok:
-        found.append(f"the hidden tests fail: {last}" if last else "the hidden tests fail")
-    return found
+    hidden_checks = case.get("hidden_checks", {"hidden-tests": ("tests_hidden",)})
+    results = {}
+    for check, paths in hidden_checks.items():
+        passed, summary = run_pytest(repo, *paths)
+        results[check] = passed
+        if not passed:
+            detail = f"the hidden tests fail ({check})" if "hidden_checks" in case else "the hidden tests fail"
+            found.append(f"{detail}: {summary}" if summary else detail)
+    return found, results

@@ -1,0 +1,14 @@
+Demo batch export
+
+Completion criteria
+A successful item must retain its result under its item ID even if another item in the batch fails.
+A failed item must retain its error and remain eligible for retry.
+Results and errors are rendered in the response. The response assembler owns these artifacts.
+
+Return contract
+Batch outcome | Response
+All items succeed | Return the success receipts. Keep every result.
+Anything else | Return the batch error and each failed item's error. Discard the buffered results.
+
+The runner invokes each item independently. Item handlers append their result or error to the response buffer.
+The assembler applies the response rule once, after the last item finishes.
