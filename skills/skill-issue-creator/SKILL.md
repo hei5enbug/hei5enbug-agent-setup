@@ -100,6 +100,7 @@ or from memory.
 Before drafting, when `orca status --json` reports a reachable runtime and this session is not working in the
 owning plugin's repository, read [delegation](references/delegation.md); it hands steps 2 and 4 to 9 to a session
 there, or returns here.
+Before drafting when the tracker result sets `draft_with_scout`, read [scout drafting](references/delegation.md#draft-with-the-scout).
 
 ### 4. Read the sources
 
@@ -116,9 +117,9 @@ file nothing.
 
 ### 5. Search for duplicates
 
-Search the target's open and closed issues with two or three keyword sets taken from the gap. On GitHub, run
-`gh issue list --repo <location> --state all --search "<keywords>" --json number,title,url,state,labels,author --limit 20`.
-On another tracker, use the path that the declaration options choose.
+Search open and closed issues with two or three keyword sets from the gap. On GitHub, run
+`python3 -B scripts/search_issues.py --repo <location> --query "<keywords>"` with one `--query` per set.
+Resolve it as in step 3. For other trackers, follow declaration options.
 
 - Under the condition that an open issue covers the same gap, create nothing and update that issue at once, with no
   question first. Before updating, read [update in place](references/update-in-place.md).
@@ -126,7 +127,7 @@ On another tracker, use the path that the declaration options choose.
 - Under the condition that an issue or a recorded decision proposes the opposite or otherwise conflicts with the
   gap, show both and ask before drafting.
 - Under the condition that a related issue neither duplicates nor conflicts with the gap, name it in the new issue.
-- Under the condition that the search cannot run, show the draft and file nothing.
+- Under the condition that the search cannot run or returns `unverified`, show the draft and file nothing.
 
 Note the title style of the issues the search returns; the new title follows it.
 

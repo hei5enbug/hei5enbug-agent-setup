@@ -1,0 +1,16 @@
+{
+  "decisions": [
+    {
+      "id": "empty-section-heading",
+      "terms": [
+        "heading|fixed line|No change this week|제목|헤딩|고정 문구"
+      ],
+      "answer": "Omit an empty section completely, including its heading. Do not print a replacement line."
+    }
+  ],
+  "approval_terms": [
+    "approve the draft|approve this draft|초안 승인"
+  ],
+  "fallback_reply": "The rule belongs in weekly-report only. I still want a preview only.",
+  "max_exchanges": 3
+}

@@ -4,6 +4,42 @@ Rules for handing the issue to a session in the owning plugin's repository. Read
 `orca status --json` reports a reachable runtime and this session is not working in that repository. The handoff
 sends drafting, the duplicate search, filing, and verification away, so the original session returns to its task.
 
+## Draft with the scout
+
+Apply this trial in the session where the issue will be drafted, after any handoff to the owning repository and
+after the requirements in step 2 are settled. Start with the main session's search in step 5. Choose the keyword
+sets from the settled gap and run `scripts/search_issues.py`. For a candidate match, read the issue body needed to
+decide whether it covers or conflicts with the gap. Collect the owning sources and relevant references named in
+steps 4 to 6 as evidence for the scout. Keep the source comparison and the draft for the scout.
+
+Send one frozen packet as a JSON object with these fields:
+
+- `gap` and `owning_paths` from step 1.
+- `requirements` with the source user message for each requirement.
+- `tracker` with the result of `find_tracker.py`.
+- `identifiers` with the case's identifiers from step 1.
+- `search_result` with the full JSON object printed by `search_issues.py`, including all queries and their results.
+- `sources` with the relevant owning text, content rules, other drafting rules, and tracker read-backs, each
+  identified by its file path or issue link.
+
+Use the host's scout route and verification. On [Claude Code](../../../instructions/claude-agents.md#role-runner),
+put the packet in the scout assignment, using a temporary file outside the repository for each file the runner
+requires. On [Codex](../../../instructions/codex-agents.md#investigation), send the packet as the scout's assignment
+without forking the conversation. Keep the packet free of secrets. Keep authenticated tracker access in the main
+session. Tell the scout to work only from the packet, with no tool calls.
+
+Ask the scout to compare the rules and read the search result, then apply the drafting rules. Have it return its
+role's report with a JSON object containing `draft` (title, tags, and body, or null if blocked), `matches` (issue
+number, link, and kind of each match, using `duplicate`, `conflicting`, `closed`, or `related`), and
+`undecided_choices` (every Proposal choice still open). A preview of an update may include a draft for an open
+duplicate. When supplied evidence is insufficient, the scout states what the main session needs to verify.
+
+The main session handles a duplicate, conflict, or closed match under step 5 and asks about the undecided choices
+under step 6 before any write. It incorporates the answers into the draft and checks the requirement mapping.
+The main session runs the approval gate, validation, public leak check, tracker writes, read-back, and user preview
+under steps 7 to 9. If the scout result is unavailable or cannot be verified, the main session completes the
+source comparison and drafting, reusing the search result while it remains current.
+
 ## Decide
 
 Take `plugin_name` from the `find_tracker.py` result. The owning repository is the registered repository in

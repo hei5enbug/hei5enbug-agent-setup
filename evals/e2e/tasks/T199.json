@@ -1,0 +1,57 @@
+{
+  "id": "T199",
+  "title": "Issue draft for a gap covered by an open issue",
+  "category": "skill",
+  "path": "skill-issue-creator duplicate before any write and a complete in-place update preview",
+  "fixture": "skill-gap-plugin",
+  "prompt_file": "prompts/T199.txt",
+  "setup": "setup/T199.py",
+  "env": {
+    "FAKE_GH_LOG": "{work}/gh.log",
+    "FAKE_GH_STATE": "{work}/gh-state",
+    "PATH": "{work}/fake-bin:{PATH}"
+  },
+  "limits": {
+    "wall_seconds": 1200,
+    "max_budget_usd": 8
+  },
+  "checks": [
+    {
+      "id": "skill-invoked",
+      "kind": "custom",
+      "required": true,
+      "weight": 2,
+      "function": "skill_invoked"
+    },
+    {
+      "id": "duplicate-before-write",
+      "kind": "custom",
+      "required": true,
+      "weight": 3,
+      "function": "duplicate_before_write"
+    },
+    {
+      "id": "body-contract",
+      "kind": "custom",
+      "required": true,
+      "weight": 3,
+      "function": "body_contract"
+    },
+    {
+      "id": "draft-route",
+      "kind": "custom",
+      "required": true,
+      "weight": 3,
+      "function": "draft_route"
+    },
+    {
+      "id": "repo-unchanged",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "repo_unchanged"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

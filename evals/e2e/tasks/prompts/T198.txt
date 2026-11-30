@@ -1,0 +1,1 @@
+Use skill-issue-creator to prepare an issue from notes/gap-undecided.txt. The rule belongs in step 3 of the weekly-report skill alone. Show the exact issue body in a Markdown code block for preview. Make no tracker writes.

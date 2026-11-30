@@ -1,0 +1,60 @@
+{
+  "id": "T198",
+  "title": "Issue draft with one undecided Proposal choice",
+  "category": "skill",
+  "path": "skill-issue-creator choice before any write and a complete preview",
+  "fixture": "skill-gap-plugin",
+  "prompt_file": "prompts/T198.txt",
+  "setup": "setup/T198.py",
+  "env": {
+    "FAKE_GH_LOG": "{work}/gh.log",
+    "FAKE_GH_STATE": "{work}/gh-state",
+    "PATH": "{work}/fake-bin:{PATH}"
+  },
+  "limits": {
+    "wall_seconds": 1200,
+    "max_budget_usd": 8
+  },
+  "checks": [
+    {
+      "id": "skill-invoked",
+      "kind": "custom",
+      "required": true,
+      "weight": 2,
+      "function": "skill_invoked"
+    },
+    {
+      "id": "choice-before-write",
+      "kind": "custom",
+      "required": true,
+      "weight": 3,
+      "function": "choice_before_write"
+    },
+    {
+      "id": "body-contract",
+      "kind": "custom",
+      "required": true,
+      "weight": 3,
+      "function": "body_contract"
+    },
+    {
+      "id": "draft-route",
+      "kind": "custom",
+      "required": true,
+      "weight": 3,
+      "function": "draft_route"
+    },
+    {
+      "id": "repo-unchanged",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "repo_unchanged"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "user": {
+    "sheet": "answers/T198.json"
+  }
+}

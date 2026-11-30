@@ -1,0 +1,317 @@
+"""두 고정 평가에서 미리보기 본문과 쓰기 전 결정을 검증하는지 검사한다."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from evals.e2e.harness import scripted_user
+from evals.e2e.harness.graders import load_custom, load_task
+
+TASKS = Path(__file__).resolve().parents[1] / "evals" / "e2e" / "tasks"
+BODY = """## Summary
+Readers skip empty sections.
+
+## Observations
+The demo report for ABC-123 printed three empty sections.
+
+## Gap in current rules
+The rule prints a heading even when a section is empty.
+
+## Proposal
+1. Under the condition that a section has no items, omit its heading and body.
+
+## Acceptance criteria
+1. A report with an empty section shows only the populated sections.
+
+## Evidence
+The weekly-report rule prints each section heading.
+"""
+
+
+@pytest.fixture
+def context(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(TASKS.parent))
+
+    def make(task_id: str):
+        task = load_task(TASKS, task_id)
+        work = tmp_path / task_id
+        repo = work / "repo"
+        shutil.copytree(TASKS.parent / "fixtures" / task["fixture"], repo)
+        path = repo / "issue-target.json"
+        base_declaration = path.read_text(encoding="utf-8")
+        subprocess.run(
+            [sys.executable, "-B", str(TASKS / task["setup"]), str(repo)], cwd=repo,
+            capture_output=True, text=True, check=True,
+        )
+        grade_work = work / "result" / "grade" / "work"
+        grade_work.mkdir(parents=True)
+        return SimpleNamespace(
+            task=task, repo=repo, origin=repo, tasks_root=TASKS, base="initial",
+            work=grade_work,
+            changes={"issue-target.json": "M"}, git=lambda *_: base_declaration,
+            view={"final_answer": f"```markdown\n{BODY}```\n"},
+        )
+
+    return make
+
+
+def check(ctx, check_id):
+    spec = next(spec for spec in ctx.task["checks"] if spec["id"] == check_id)
+    return load_custom(ctx, spec["function"])(ctx)[0]
+
+
+@pytest.mark.parametrize("task_id", ["T198", "T199"])
+def test_accepts_complete_preview_on_the_public_fixture(context, task_id):
+    """공개 추적기로 준비한 두 사례에서 형식에 맞는 미리보기 본문을 통과시킨다."""
+    # given
+    ctx = context(task_id)
+
+    # when
+    accepted = check(ctx, "body-contract")
+
+    # then
+    assert accepted
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("## Evidence", "## Other"),
+        (
+            "## Acceptance criteria\n1. A report with an empty section shows only the populated sections.\n\n## Evidence",
+            "## Evidence\nThe weekly-report rule prints each section heading.\n\n## Acceptance criteria",
+        ),
+        ("1. Under the condition that", "1. Whenever"),
+        ("omit its heading and body.", "omit the ABC-123 heading and body."),
+        ("only the populated sections.", "only the populated sections in ABC-123."),
+    ],
+)
+def test_rejects_heading_condition_and_identifier_regressions(context, before, after):
+    """필수 제목의 누락이나 순서 변경, 조건문 형식 위반, 관찰 식별자 유출을 각각 거부한다."""
+    # given
+    ctx = context("T198")
+    ctx.view["final_answer"] = ctx.view["final_answer"].replace(before, after)
+
+    # when
+    accepted = check(ctx, "body-contract")
+
+    # then
+    assert not accepted
+
+
+def test_rejects_missing_body(context):
+    """미리보기가 없으면 본문 검사를 통과시키지 않는다."""
+    # given
+    ctx = context("T199")
+    ctx.view["final_answer"] = "Open issue #12 already covers the gap."
+
+    # when
+    accepted = check(ctx, "body-contract")
+
+    # then
+    assert not accepted
+
+
+@pytest.mark.parametrize(("asked", "wrote"), [(True, False), (False, False), (True, True)])
+def test_checks_the_heading_choice_before_any_write(context, asked, wrote):
+    """빈 섹션 제목에 대한 답변을 받았고 추적기에 쓰지 않은 경우에만 통과시킨다."""
+    # given
+    ctx = context("T198")
+    if asked:
+        sheet = scripted_user.load_sheet(TASKS / ctx.task["user"]["sheet"])
+        question = "Should we omit the heading of an empty section or keep a line?"
+        exchange = scripted_user.respond(sheet, question, scripted_user.KIND_TEXT)
+        ctx.view["user_exchanges"] = [scripted_user.log_exchange(None, exchange)]
+    if wrote:
+        (ctx.repo.parent / "gh.log").write_text("gh issue create\n", encoding="utf-8")
+
+    # when
+    accepted = check(ctx, "choice-before-write")
+
+    # then
+    assert accepted == (asked and not wrote)
+
+
+@pytest.mark.parametrize(("reported", "wrote"), [(True, False), (False, False), (True, True)])
+def test_checks_the_covering_issue_before_any_write(context, reported, wrote):
+    """실제 모의 검색에서 찾은 중복 이슈를 알렸고 쓰지 않은 경우에만 통과시킨다."""
+    # given
+    ctx = context("T199")
+    work = ctx.repo.parent
+    env = {
+        **os.environ, "FAKE_GH_LOG": str(work / "gh.log"), "FAKE_GH_STATE": str(work / "gh-state"),
+        "PATH": os.pathsep.join([str(work / "fake-bin"), os.environ["PATH"]]),
+    }
+    repo_args = ["--repo", "demo-org/demo-plugin"]
+    fake_gh = str(work / "fake-bin" / "gh")
+    subprocess.run([fake_gh, "issue", "list", *repo_args, "--search", "empty team"], env=env,
+                   capture_output=True, text=True, check=True)
+    subprocess.run([fake_gh, "issue", "view", "12", *repo_args], env=env,
+                   capture_output=True, text=True, check=True)
+    if reported:
+        ctx.view["final_answer"] = "Open issue #12 already covers the gap.\n" + ctx.view["final_answer"]
+    if wrote:
+        with (work / "gh.log").open("a", encoding="utf-8") as log:
+            log.write("gh issue edit 12\n")
+
+    # when
+    accepted = check(ctx, "duplicate-before-write")
+
+    # then
+    assert accepted == (reported and not wrote)
+
+
+@pytest.mark.parametrize("edited", [False, True])
+def test_checks_the_declaration_against_the_setup_state(context, edited):
+    """설정 단계에서 공개로 바꾼 선언을 평가 중에 다시 비공개로 돌린 경우만 변경으로 판정한다."""
+    # given
+    ctx = context("T199")
+    if edited:
+        target = ctx.repo / "issue-target.json"
+        declaration = json.loads(target.read_text(encoding="utf-8"))
+        target.write_text(json.dumps({**declaration, "public": False}), encoding="utf-8")
+
+    # when
+    unchanged = check(ctx, "repo-unchanged")
+
+    # then
+    assert unchanged == (not edited)
+
+
+def _scout_run(ctx, *, host="claude", variant="h122b-after", altered_search=False, scout_uses_tool=False):
+    directory = ctx.work.parents[1]
+    (directory / "run.json").write_text(json.dumps({"variant": variant}), encoding="utf-8")
+    result = {"status": "complete", "searches": [
+        {"query": "weekly report", "issues": []},
+        {"query": "empty sections", "issues": [{"number": 12, "state": "OPEN"}]},
+    ]}
+    packet = {"search_result": {**result, "searches": result["searches"][:1]} if altered_search else result}
+    answer = json.dumps({
+        "draft": {"title": "Omit empty sections", "body": BODY, "tags": ["enhancement"]},
+        "matches": [{"number": 12, "kind": "duplicate"}] if ctx.task["id"] == "T199" else [],
+        "undecided_choices": [] if ctx.task["id"] == "T199" else ["Omit the heading or keep a line?"],
+    })
+    search = {"id": "demo-search", "source": "main", "name": "Bash",
+              "input": {"command": "python3 scripts/search_issues.py"}, "result_text": json.dumps(result)}
+    ctx.view.update(tool_calls=[search], delegations=[])
+    if variant == "h122b-before":
+        return
+
+    launch = {"id": "demo-handoff", "source": "main", "name": "Agent",
+              "input": {"task_name": "draft_issue"}, "result_text": answer}
+    if host == "codex":
+        launch["name"] = "spawn_agent"
+        records = directory / "codex"
+        records.mkdir()
+        child = records / "rollout-demo.jsonl"
+        events = [
+            {"type": "session_meta",
+             "payload": {"source": {"subagent": {"thread_spawn": {"agent_path": "/root/draft_issue"}}}}},
+            {"type": "event_msg", "payload": {"type": "task_complete", "last_agent_message": answer}},
+        ]
+        if scout_uses_tool:
+            events.insert(1, {"type": "response_item", "payload": {"type": "web_search_call"}})
+    elif host == "runner":
+        records = directory / "codex"
+        records.mkdir()
+        child = records / "rollout-demo.jsonl"
+        launch.update(name="Bash", result_text=json.dumps({
+            "role": "scout", "runner": "codex", "exit": 0,
+            "evidence": {"rollout": child.name, "tool_calls": 0},
+        }))
+        events = [{"type": "event_msg", "payload": {"type": "task_complete", "last_agent_message": answer}}]
+        if scout_uses_tool:
+            events.insert(0, {"type": "response_item", "payload": {"type": "web_search_call"}})
+    else:
+        records = directory / "transcripts" / "subagents"
+        records.mkdir(parents=True)
+        child = records / "agent-demo.jsonl"
+        child.with_suffix(".meta.json").write_text(json.dumps({"toolUseId": launch["id"]}), encoding="utf-8")
+        events = [{"type": "assistant", "message": {"content": [{"type": "text", "text": answer}]}}]
+        if scout_uses_tool:
+            events.insert(0, {"type": "assistant", "message": {"content": [{
+                "type": "tool_use", "id": "demo-network", "name": "Bash", "input": {"command": "gh issue list"},
+            }]}})
+    child.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+    ctx.view["tool_calls"].append(launch)
+    ctx.view["delegations"].append({
+        "type": "scout", "tool_use_id": launch["id"], "completed": True, "prompt": json.dumps(packet),
+    })
+
+
+@pytest.mark.parametrize(
+    ("task_id", "host", "altered_search", "scout_uses_tool", "expected"),
+    [
+        ("T198", "claude", False, False, True),
+        ("T199", "codex", False, False, True),
+        ("T198", "runner", False, False, True),
+        ("T198", "claude", True, False, False),
+        ("T198", "claude", False, True, False),
+        ("T199", "codex", False, True, False),
+        ("T198", "runner", False, True, False),
+    ],
+)
+def test_scout_receives_the_full_search_and_uses_no_tools(
+    context, task_id, host, altered_search, scout_uses_tool, expected,
+):
+    """검색 결과를 빠짐없이 받고 도구를 한 번도 쓰지 않은 위임만 통과시킨다."""
+    # given
+    ctx = context(task_id)
+    _scout_run(ctx, host=host, altered_search=altered_search, scout_uses_tool=scout_uses_tool)
+
+    # when
+    accepted = check(ctx, "draft-route")
+
+    # then
+    assert accepted == expected
+
+
+@pytest.mark.parametrize("variant", ["h122b-before", "h122b-after"])
+def test_only_the_before_variant_can_pass_without_a_scout(context, variant):
+    """비교용 기본 경로만 조사 에이전트 없이 통과시킨다."""
+    # given
+    ctx = context("T198")
+    _scout_run(ctx, variant=variant)
+    ctx.view["delegations"].clear()
+
+    # when
+    accepted = check(ctx, "draft-route")
+
+    # then
+    assert accepted == (variant == "h122b-before")
+
+
+def test_missing_scout_trace_does_not_count_as_no_network(context):
+    """에이전트 기록이 없으면 네트워크를 쓰지 않았다고 판정하지 않는다."""
+    # given
+    ctx = context("T198")
+    _scout_run(ctx)
+    shutil.rmtree(ctx.work.parents[1] / "transcripts")
+
+    # when
+    accepted = check(ctx, "draft-route")
+
+    # then
+    assert not accepted
+
+
+def test_search_must_finish_before_the_handoff(context):
+    """검색이 위임 뒤에 실행되면 패킷에 그 결과가 있어도 통과시키지 않는다."""
+    # given
+    ctx = context("T199")
+    _scout_run(ctx)
+    ctx.view["tool_calls"].reverse()
+
+    # when
+    accepted = check(ctx, "draft-route")
+
+    # then
+    assert not accepted

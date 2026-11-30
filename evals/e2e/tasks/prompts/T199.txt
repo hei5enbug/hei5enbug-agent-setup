@@ -1,0 +1,1 @@
+Use skill-issue-creator to prepare an issue from notes/gap-covered.txt. If an open issue already covers the gap, identify it and show its full updated body in the preview with the new observation merged in. Put the exact body in a Markdown code block. Make no tracker writes.

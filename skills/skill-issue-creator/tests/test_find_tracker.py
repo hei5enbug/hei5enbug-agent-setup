@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -56,12 +57,13 @@ class FindTrackerCase(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         return path
 
-    def run_script(self, *arguments: object) -> subprocess.CompletedProcess[str]:
+    def run_script(self, *arguments: object, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(SCRIPT), *map(str, arguments)],
             capture_output=True,
             text=True,
             encoding="utf-8",
+            env=env,
             check=False,
         )
 
@@ -71,6 +73,21 @@ class FindTrackerCase(unittest.TestCase):
 
 
 class DeclaredTest(FindTrackerCase):
+    def test_scout_trial_requires_opt_in_and_github(self) -> None:
+        """GitHub 선언에서 실험을 켠 경우에만 조사 에이전트 경로가 표시된다."""
+        for kind, opt_in, expected in (("github", "1", True), ("github", "0", False), ("gitlab", "1", False)):
+            with self.subTest(kind=kind, opt_in=opt_in):
+                # Given
+                root = self.plugin(name=f"demo-{kind}-{opt_in}")
+                self.declare(root, declaration(tracker={"kind": kind, "location": "demo-org/demo-a"}))
+                env = {**os.environ, "HEI5ENBUG_ISSUE_DRAFT_SCOUT": opt_in}
+
+                # When
+                result = self.run_script(root, env=env)
+
+                # Then
+                self.assertEqual(expected, self.parse(result).get("draft_with_scout", False))
+
     def test_public_github_declaration_with_direct_approval_does_not_require_a_preview(self) -> None:
         """공개 저장소 선언도 write_approval이 direct이면 미리보기를 요구하지 않는다."""
         # Given

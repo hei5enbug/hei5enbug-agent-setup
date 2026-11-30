@@ -1,0 +1,7 @@
+{
+  "name": "h122b-after",
+  "ref": "HEAD",
+  "env": {
+    "HEI5ENBUG_ISSUE_DRAFT_SCOUT": "1"
+  }
+}
