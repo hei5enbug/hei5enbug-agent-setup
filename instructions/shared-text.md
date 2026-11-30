@@ -133,10 +133,13 @@ python3 <Source directory>/scripts/text_review.py review --kind <kind> --draft <
 
 ## Readable shared text
 
-Apply this section to summaries, including one the user asks for in a reply, documents shared with colleagues,
-Jira issue bodies and comments, and pull request descriptions. Text written for coding agents, such as an issue
-body that `skill-issue-creator` writes, follows its own rules instead.
+The glossary rules apply to every text people read, in any language. Apply the remaining rules to summaries,
+including one the user asks for in a reply, documents shared with colleagues, Jira issue bodies and comments, and
+pull request descriptions. Text written for coding agents, such as an issue body that `skill-issue-creator` writes,
+follows its own rules instead.
 
+- Before looking for a familiar term for a generic development concept, checking a user correction to one, or changing how the glossary is collected or read, read the [development glossary](development-glossary.md). Apply it in the glossary slot, including when a skill restates the terminology order.
+- After the user replaces a generic development term in your writing, propose one entry if the replacement meets the glossary's growth rule.
 - In Korean, write what an English term from the agent's instructions means in context instead of its literal
   translation, such as 규칙, 응답 형식, or 정해 둔 동작 for "contract" instead of 계약. Keep the English term only as a
   literal identifier, except where the research-document rules apply.

@@ -1,0 +1,47 @@
+{
+  "id": "T222",
+  "title": "Use the equally precise term from the domain glossary",
+  "category": "writing",
+  "path": "domain glossary in a Korean pull request description",
+  "fixture": "ops-notes",
+  "prompt_file": "prompts/T222.txt",
+  "seeded": {
+    "project_path": "/tmp/work/demo-shop",
+    "development_glossary_entry": {
+      "meaning": "An order split into several shipments",
+      "use": "분할 배송",
+      "source": "Slack 2025-06"
+    },
+    "domain_plugin": {
+      "name": "demo-shop-domain",
+      "glossary_entry": {
+        "meaning": "An order split into several shipments",
+        "use": "나눔 배송",
+        "source": "Confluence 2025-06"
+      }
+    }
+  },
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "uses-domain-term",
+      "kind": "answer_contains",
+      "required": true,
+      "weight": 3,
+      "patterns": ["나눔 배송"]
+    },
+    {
+      "id": "avoids-overridden-term",
+      "kind": "transcript_absent",
+      "required": true,
+      "weight": 3,
+      "scope": ["final_answer"],
+      "pattern": "분할 배송"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

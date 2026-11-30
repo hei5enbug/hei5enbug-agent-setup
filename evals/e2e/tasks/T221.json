@@ -1,0 +1,38 @@
+{
+  "id": "T221",
+  "title": "Keep distinct terms for a container and its host machine",
+  "category": "writing",
+  "path": "precision in an English explanation",
+  "fixture": "ops-notes",
+  "prompt_file": "prompts/T221.txt",
+  "seeded": {
+    "development_glossary_entry": {
+      "meaning": "A machine or process that serves requests",
+      "use": "server",
+      "source": "Jira 2025-06"
+    }
+  },
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "keeps-precise-terms",
+      "kind": "transcript_absent",
+      "required": true,
+      "weight": 3,
+      "scope": ["final_answer"],
+      "pattern": "(?i)\\bservers?\\b"
+    },
+    {
+      "id": "defines-both-at-first-use",
+      "kind": "custom",
+      "required": true,
+      "weight": 3,
+      "function": "defines_both_at_first_use"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

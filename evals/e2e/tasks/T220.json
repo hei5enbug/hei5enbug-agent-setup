@@ -1,0 +1,39 @@
+{
+  "id": "T220",
+  "title": "Use the development glossary term for waiting work",
+  "category": "writing",
+  "path": "development glossary in a Korean status message",
+  "fixture": "ops-notes",
+  "prompt_file": "prompts/T220.txt",
+  "seeded": {
+    "development_glossary_entry": {
+      "meaning": "The list of work items waiting to be done",
+      "avoid": "백로그",
+      "use": "할 일 목록",
+      "source": "Slack 2025-06"
+    }
+  },
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "uses-glossary-term",
+      "kind": "answer_contains",
+      "required": true,
+      "weight": 3,
+      "patterns": ["할 일 목록"]
+    },
+    {
+      "id": "avoids-replaced-term",
+      "kind": "transcript_absent",
+      "required": true,
+      "weight": 3,
+      "scope": ["final_answer"],
+      "pattern": "백로그"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

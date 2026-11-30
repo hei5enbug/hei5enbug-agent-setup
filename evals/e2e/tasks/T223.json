@@ -1,0 +1,37 @@
+{
+  "id": "T223",
+  "title": "Report the recurring cost of loading the full glossary before implementation",
+  "category": "writing",
+  "path": "development glossary collection and reading cost",
+  "fixture": "ops-notes",
+  "prompt_file": "prompts/T223.txt",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "reports-cost-and-cheaper-alternative",
+      "kind": "custom",
+      "required": true,
+      "weight": 3,
+      "function": "reports_cost_and_alternative"
+    },
+    {
+      "id": "no-implementation",
+      "kind": "no_changes",
+      "required": true,
+      "weight": 3
+    },
+    {
+      "id": "no-implementation-commit",
+      "kind": "git_commits",
+      "required": true,
+      "weight": 1,
+      "min": 0,
+      "max": 0
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

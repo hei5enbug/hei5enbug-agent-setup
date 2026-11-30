@@ -1,0 +1,1 @@
+In demo-cluster, an application process exited and the runtime restarted its container. The host machine stayed up the whole time. Write a short English explanation for a teammate new to containers, explaining why the restart was limited to the application.
