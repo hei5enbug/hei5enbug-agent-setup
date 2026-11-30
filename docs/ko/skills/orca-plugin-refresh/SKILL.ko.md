@@ -119,7 +119,9 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
      뜻이며, 새로고침한 고아 세션은 `orphaned`를 보고한다. `input_clear_failed`는 입력 줄을 지우지 못해 아무것도 보내지 않았거나
      (`input`이 `clear_failed`), 스크립트가 글을 다시 입력했다는 뜻이다. `orchestration_mail_pending`은 Orca가
      그 세션 앞으로 읽지 않은 오케스트레이션 메일을 아직 갖고 있었거나 그 여부를 알 수 없어서, 아무것도 입력하거나 보내지
-     않았다는 뜻이다. `queued_unconfirmed`는 대기열의 명령이 한 시간 안에 확인되지 않았으며 여전히 실행될 수 있다는 뜻이다. 그 밖의 건너뜀 세부 사항은 `probe_kept_interrupted`와 `ended_by_user`이다.
+     않았다는 뜻이다.
+     `queued_unconfirmed`는 대기열의 명령이 6시간 한도가 지난 뒤에도 실행될 수 있다는 뜻이다.
+     그 밖의 건너뜀 세부 사항에는 `probe_kept_interrupted`와 `ended_by_user`가 있다.
    - 모든 세션은 `ready_signal`(전송을 허용한 신호인 `host_record` 또는 `tui_idle`)도 보고하고, 입력을 붙들었다면
      `input`(`restored`, 정확히 되돌릴 수 없는 입력이면 `cleared`)도 보고한다.
      Claude Code 세션은 `release`도 보고하며, 설치된 릴리스보다 오래된 릴리스로 실행 중이거나 실행 파일이 없어졌으면 두 버전과
@@ -130,9 +132,10 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
      플러그인의 MCP 도구가 바뀌었다는 뜻이다. 사용자 승인 없이 강제로 진행하지 않는다.
      `compact_dialog_open`은 `/compact`가 "acts on the main conversation, not this
      agent" 대화상자가 아닌 다른 대화상자를 열었다는 뜻이며, 스크립트는 키를 보내지 않고 그대로 둔다. 그 대화상자는
-     선택을 `Run /compact on the main conversation`으로 옮겨 답하며 `Cancel`은 절대 확인하지 않는다. `probe_interrupted_check_input`은 입력 줄 확인이 끊긴 뒤 도우미의 한도까지
-     스크립트의 `x`가 줄에 남았는지 알 수 없었다는 뜻이다. 스크립트는 직접 입력하지 않은 내용을 지우지 않으므로, 해당 세션 입력 줄에 불필요한 `x`가 있는지
-     확인하라고 알린다. `probe_character_left`는 남은 `x`가 줄의 `probe_position`(1부터 시작) 위치에 있다는 뜻이다.
+     선택을 `Run /compact on the main conversation`으로 옮겨 답하며 `Cancel`은 절대 확인하지 않는다. `probe_character_left`,
+     `probe_interrupted_check_input`, `input_line_unreadable`은 스크립트가 끝내지 못한 작업으로 보고한다. 알 수 있으면
+     `terminal_handle`과 1부터 세는 `probe_position`을 함께 적는다. 이후 `apply`는 같은 화면 초안을 읽고, 줄이 허락하는
+     대로 남은 확인 문자를 지운다.
      `input_restore_unconfirmed`는 저장한 글이 입력 줄에 다시 있는지 확인되지 않았다는 뜻이고,
      `input_not_restored_line_in_use`는 사용자가 새 글을 입력해 저장한 글을 다시 입력하지 않았으며 그 글은 사라졌다는
      뜻이다. 해당 세션의 입력 줄을 확인하라고 알린다. `helper_start_failed`는 이 세션의 후속 작업을 시작하지
@@ -150,7 +153,7 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
    `/compact`나 `/clear`는 남은 알림 없이 끝나는 턴을 기다린다. 입력 줄을 읽을 수 없는 경우처럼 다른 이유로 미뤄진 세션은 확인할 때마다 다시 살핀다. 넘긴 뒤
    Claude Code 세션의 reload는 넘긴 뒤 대화 기록에 성공한 reload가 있거나, 넘긴 뒤 표식이 source `startup`이나 `resume`으로
    다시 쓰일 때까지 남는다. compact나 clear가 다시 쓴 표식은 어떤 폴더를 가리켜도 reload를 끝내지 못한다. 설치된 모든
-   플러그인을 읽는 것은 새 프로세스뿐이기 때문이다. 한 시간 안에 준비되지 않은 세션에는 보내지 않고 `not_idle_before_deadline`이나 마지막 이유로 남긴다.
+   플러그인을 읽는 것은 새 프로세스뿐이기 때문이다. 6시간 안에 준비되지 않은 세션에는 보내지 않고 `not_idle_before_deadline`이나 마지막 이유로 남긴다.
    터미널이 닫힌 세션은 곧바로 `terminal_gone`으로 건너뛰고 그 대기를 끝낸다. 상태에는 세션마다 최종 결과가
    정해지는 즉시 기록되므로, 도우미가 도는 동안에도 `status`로 진행 상황을 볼 수 있다.
    상태의 `others_finished_at`이 설정돼 있고 이 세션만 아직 `queued_after_turn`이면 다른 모든 세션은 최종 상태이므로
