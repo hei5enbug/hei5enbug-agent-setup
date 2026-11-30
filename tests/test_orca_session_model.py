@@ -36,19 +36,25 @@ class CodexWorkerRowTest(unittest.TestCase):
     def test_auto와_Sonnet_경로는_난이도별_모델을_알리고_고정_모델은_그_모델만_알린다(self):
         """auto와 claude-sonnet-5-5는 gpt-6-luna와 gpt-6.2-sol을 난이도 규칙으로, gpt-6.1-terra는 xhigh와 함께 그것만 적는다."""
         # Given
-        luna, sol = REGISTRY["runner"]["worker_models"]
+        luna = "gpt-6-luna"
+        sol = "gpt-6.2-sol"
+        terra_model = "gpt-6.1-terra"
 
         # When
         default = self.row()
+        auto = self.row(**{MODEL_VARIABLE: "auto"})
         sonnet = self.row(**{MODEL_VARIABLE: "claude-sonnet-5-5"})
-        terra = self.row(**{MODEL_VARIABLE: "gpt-6.1-terra", EFFORT_VARIABLE: "xhigh"})
+        terra = self.row(**{MODEL_VARIABLE: terra_model, EFFORT_VARIABLE: "xhigh"})
 
         # Then
-        for text in (default, sonnet):
+        self.assertEqual(default, auto)
+        for text in (auto, sonnet):
             self.assertIn(f"`{luna}` for easy work", text)
             self.assertIn(f"`{sol}` for hard or unsure work", text)
-        self.assertIn("`gpt-6.1-terra` at `xhigh`", terra)
+            self.assertNotIn(terra_model, text)
+        self.assertIn(f"`{terra_model}` at `xhigh`", terra)
         self.assertNotIn(luna, terra)
+        self.assertNotIn(sol, terra)
 
     def test_시작_차단_사유는_Codex_고용_worker_행과_다른_세션_행의_gpt_sol_핀을_함께_적는다(self):
         """사유는 pin을 참조해 다른 세션 행에 gpt-sol 핀을 적고, 작업자 행에는 설정이 정한 모델을 적는다."""

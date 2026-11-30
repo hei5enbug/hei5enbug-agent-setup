@@ -12,7 +12,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REAL_PYTHON = os.path.realpath(sys.executable)
 EVENT = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": "/tmp/work",
-                    "tool_input": {"command": "git push origin demo-a"}})
+                    "tool_input": {"command": "git commit -m demo"}})
 
 
 @pytest.fixture

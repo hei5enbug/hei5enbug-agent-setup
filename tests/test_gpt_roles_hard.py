@@ -100,10 +100,20 @@ TokenBucket(3, 0).remaining()
             os.kill(pid, 0)
 
     def test_사례_표에_새_사례가_역할별로_들어_있다(self):
-        self.assertEqual(gr_cases.ROLE_CASES["worker"][-3:], list(HARD))
-        self.assertEqual(gr_cases.ROLE_CASES["researcher"], ["R1", "R2", "R3"])
-        for case_id in HARD:
-            self.assertIn("at most", gr_cases.worker_assignment(case_id))
+        """작업자와 조사 역할은 각각 등록된 사례를 실행하며 어려운 작업자 과제에는 수정 범위 상한이 있다."""
+        # Given
+        expected_workers = ["W1", "W2", "W3", *HARD, "M03", "M04", "M10"]
+        expected_researchers = ["R1", "R2", "R3"]
+
+        # When
+        cases_by_role = gr_cases.ROLE_CASES
+        hard_assignments = [gr_cases.worker_assignment(case_id) for case_id in HARD]
+
+        # Then
+        self.assertEqual(cases_by_role["worker"], expected_workers)
+        self.assertEqual(cases_by_role["researcher"], expected_researchers)
+        for assignment in hard_assignments:
+            self.assertIn("at most", assignment)
 
 
 class HardResearcherCasesTest(unittest.TestCase):

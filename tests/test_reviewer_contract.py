@@ -75,14 +75,18 @@ class ReviewerContractTest(unittest.TestCase):
         # Given
         manifest = json.loads((REPO_ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
         mirror = (REPO_ROOT / "docs/ko/agents/reviewer.ko.md").read_text(encoding="utf-8")
+        role_pinning = manifest["userConfig"]["role_pinning"]
 
         # When
-        agents = manifest["agents"]
+        reviewer_entries = [
+            entry for entry in manifest["agents"]
+            if Path(entry).name in ("reviewer.md", "reviewer.ko.md")
+        ]
 
         # Then
-        self.assertEqual(agents.count("./agents/reviewer.md"), 1)
-        self.assertEqual(len(agents), 4)
-        self.assertIn("reviewer", manifest["userConfig"]["role_pinning"]["description"])
+        self.assertEqual(reviewer_entries, ["./agents/reviewer.md"])
+        self.assertIs(role_pinning["default"], True)
+        self.assertIn("Run plugin agents on their pinned model and effort", role_pinning["description"])
         self.assertIn("영어 원본: [reviewer.md](../../../agents/reviewer.md)", mirror)
         self.assertIn("비권위", mirror)
 

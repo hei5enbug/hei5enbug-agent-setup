@@ -87,7 +87,7 @@ def codex_worker_text(registry: dict) -> str:
     model, effort, _ = plugin_toggles.worker_setting()
     if model not in ("auto", registry["pins"]["claude-sonnet"]):
         return f"`{model}` at `{effort}` (the `codex_worker_model` and `codex_worker_effort` settings)"
-    easy, hard = registry["runner"]["worker_models"]
+    easy, hard = registry["runner"]["worker_auto_models"]
     return (
         f"`{easy}` for easy work or `{hard}` for hard or unsure work, by the worker model by difficulty rule, at "
         f"`{effort}` (the `codex_worker_effort` setting)"

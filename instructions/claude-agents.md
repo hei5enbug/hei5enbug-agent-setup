@@ -140,7 +140,7 @@ Apply the failure column when a worker fails, is unavailable, or stops on a usag
 | `auto` | `hei5enbug-agent-setup:worker` with the call model from [Worker model by difficulty](model-routing.md#worker-model-by-difficulty) | Use the [Sol worker](claude-agents.md#sol-worker) with the GPT model for the same difficulty. |
 | `claude` | Same Claude model selection as `auto` | Stop the delegation and report the cause. Never run a GPT worker or the Sol runner, or switch to another Claude worker or model. |
 | `haiku`, `sonnet`, `opus` | `hei5enbug-agent-setup:worker` with the named model as the call's `model` | Use the [Sol worker](claude-agents.md#sol-worker). |
-| `codex`, `sol` | [Codex worker](claude-agents.md#codex-worker) or [Sol worker](claude-agents.md#sol-worker), respectively | Stop the GPT worker, inspect its partial diff, and continue only unfinished work with `hei5enbug-agent-setup:worker` on `sonnet` (`claude-sonnet-5-5`). If that fallback cannot complete, continue in the main session. |
+| `codex`, `sol` | [Codex worker](claude-agents.md#codex-worker) or [Sol worker](claude-agents.md#sol-worker), respectively | Stop the GPT worker, inspect its partial diff, and continue only unfinished work with `hei5enbug-agent-setup:worker` on `sonnet` (`claude-sonnet-5-5`). If work remains after the fallback, continue in the main session. |
 
 `hei5enbug-agent-setup:designer` still takes UI code, visual design, and diagram work, except the kinds the Claude Code
 session file assigns to the main session. Never use any other implementation agent.
