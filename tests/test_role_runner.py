@@ -3138,10 +3138,11 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertEqual(1, len(self.executions()))
 
     def test_병렬_한도가_1이면_쌍을_하나씩_차례로_실행한다(self):
-        """가용 메모리가 1GiB라 한도가 1이면 세 쌍의 자식은 겹치지 않고 하나가 끝난 뒤 다음이 시작된다."""
+        """병렬 한도의 최댓값을 1로 두면 세 쌍의 자식은 겹치지 않고 하나가 끝난 뒤 다음이 시작된다.
+        잡는 회귀: 한도가 1인데 둘째 쌍이 첫 쌍이 끝나기 전에 시작되는 문제."""
         # Given
         pairs = self.pair_args("A", "B", "C")
-        env = {**self.BUDGET_ENV, "HEI5ENBUG_AVAILABLE_MEMORY_MB_FOR_TESTS": "1024", "CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP": "0"}
+        env = {**self.BUDGET_ENV, "HEI5ENBUG_PARALLEL_LIMIT_MAX": "1", "CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP": "0"}
 
         # When
         completed = self.run_runner("scout", *pairs, assignment=False, result=False, config={"sleep": 0.5}, extra_env=env)
