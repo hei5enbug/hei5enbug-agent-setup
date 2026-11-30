@@ -28,7 +28,7 @@ LUNA_EFFORT_TEXT = " or ".join(f"`{effort}`" for effort in LUNA_EFFORTS)
 LUNA_DENIAL = f"GPT Luna assignments must use `{LUNA_MODEL}` with {LUNA_EFFORT_TEXT}."
 AUTO_WORKER = "auto"
 CLAUDE_WORKER_ROUTE = REGISTRY["pins"]["claude-sonnet"]
-GPT_WORKER_MODELS = tuple(REGISTRY["runner"]["worker_models"])
+AUTO_WORKER_MODELS = tuple(REGISTRY["runner"]["worker_auto_models"])
 
 
 def toml_name(text: str) -> str | None:
@@ -170,7 +170,7 @@ def allowed_efforts(entry: dict) -> list[str]:
 
 def worker_models(setting: str) -> tuple[str, ...]:
     """Return the GPT models a worker spawn may use: both for `auto` and the Sonnet route (its fallback), else the configured one."""
-    return GPT_WORKER_MODELS if setting in (AUTO_WORKER, CLAUDE_WORKER_ROUTE) else (setting,)
+    return AUTO_WORKER_MODELS if setting in (AUTO_WORKER, CLAUDE_WORKER_ROUTE) else (setting,)
 
 
 def pinned_pairs(name: str, home: Path, session=None) -> tuple[list[dict] | None, str | None]:

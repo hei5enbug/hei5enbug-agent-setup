@@ -12,6 +12,7 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import plugin_toggles  # noqa: E402
+import role_runner  # noqa: E402
 
 PLUGIN_KEY = "hei5enbug-agent-setup@hei5enbug"
 CODEX_DEFAULT = ("auto", "high")
@@ -39,11 +40,11 @@ class WorkerSettingTest(unittest.TestCase):
         )
 
     def resolve(self):
-        model, effort, notice = plugin_toggles.worker_setting()
+        model, effort, notice = plugin_toggles.worker_setting("codex")
         return (model, effort), notice
 
     def test_Codex는_저장된_설정이_없으면_매니페스트_기본값을_알림_없이_쓴다(self):
-        """settings.json이 없어도 기본 gpt-6-luna와 high를 돌려주고 알림은 없다."""
+        """settings.json이 없으면 기본값인 auto와 high를 알림 없이 돌려준다."""
         # Given
         settings = self.config / "settings.json"
 
@@ -100,7 +101,7 @@ class WorkerSettingTest(unittest.TestCase):
         pair, notice = self.resolve()
 
         # Then
-        self.assertEqual(("auto", "high"), pair)
+        self.assertEqual(CODEX_DEFAULT, pair)
         self.assertIsNone(notice)
 
     def test_Codex는_고정_모델과_auto와_Sonnet_경로를_저장값으로_받는다(self):
@@ -144,6 +145,83 @@ class WorkerSettingTest(unittest.TestCase):
         # Then
         self.assertEqual(("gpt-6-luna", "high"), pair)
         self.assertIsNone(notice)
+
+    def test_Claude의_Codex_경로는_활성_옵션의_모델과_effort를_실행_명령에_넣는다(self):
+        """Claude의 Codex 경로는 Terra와 xhigh를 자식 Codex 명령에 그대로 전달한다."""
+        # Given
+        self.save({"codex_worker_model": "gpt-6.2-sol", "codex_worker_effort": "high"})
+        os.environ["CLAUDE_PLUGIN_OPTION_CODEX_WORKER_MODEL"] = " GPT-6.1-Terra "
+        os.environ["CLAUDE_PLUGIN_OPTION_CODEX_WORKER_EFFORT"] = "xhigh"
+
+        # When
+        command = self.worker_command("worker", "--host", "claude")
+
+        # Then
+        self.assertEqual("gpt-6.1-terra", command[command.index("-m") + 1])
+        self.assertIn('model_reasoning_effort="xhigh"', command)
+
+    def test_Claude의_Codex_경로는_auto에서_난이도별_모델을_요구한다(self):
+        """auto에서 난이도별 모델을 넘기지 않거나 Terra를 넘기면 실행 전에 사용법 오류를 돌려준다."""
+        # Given
+        route = ("worker", "--host", "claude")
+
+        # When
+        with self.assertRaises(role_runner.UsageError) as missing:
+            self.worker_command(*route)
+        with self.assertRaises(role_runner.UsageError) as terra:
+            self.worker_command(*route, "--model", "gpt-6.1-terra")
+
+        # Then
+        for failure in (missing, terra):
+            self.assertIn("auto requires --model gpt-6-luna or gpt-6.2-sol", str(failure.exception))
+
+    def test_Claude의_Codex_경로는_auto에서_고른_모델을_실행_명령에_넣는다(self):
+        """auto에서 작업 난이도에 따라 고른 Luna나 Sol은 high로 실행한다."""
+        # Given
+        choices = ("gpt-6-luna", "gpt-6.2-sol")
+
+        # When
+        commands = [self.worker_command("worker", "--host", "claude", "--model", model) for model in choices]
+
+        # Then
+        self.assertEqual(list(choices), [command[command.index("-m") + 1] for command in commands])
+        for command in commands:
+            self.assertIn('model_reasoning_effort="high"', command)
+
+    def test_Claude의_Codex_경로는_medium을_무시하고_기본값을_쓴다(self):
+        """Terra에 medium을 지정하면 auto와 high로 돌아가고 무시한 값을 알린다."""
+        # Given
+        self.save({"codex_worker_model": "gpt-6.1-terra", "codex_worker_effort": "medium"})
+
+        # When
+        with mock.patch("sys.stderr") as stderr:
+            command = self.worker_command("worker", "--host", "claude", "--model", "gpt-6.2-sol")
+
+        # Then
+        self.assertEqual("gpt-6.2-sol", command[command.index("-m") + 1])
+        self.assertIn('model_reasoning_effort="high"', command)
+        self.assertIn("medium", stderr.write.call_args_list[0].args[0])
+
+    def test_Sol_경로는_Codex_worker_옵션이_있어도_Sol과_high를_쓴다(self):
+        """Sol 경로는 Codex worker 설정이 Terra와 xhigh여도 Sol과 high로 실행한다."""
+        # Given
+        self.save({"codex_worker_model": "gpt-6.1-terra", "codex_worker_effort": "xhigh"})
+        instructions = str(REPO_ROOT / "agents/worker.md")
+
+        # When
+        command = self.worker_command("implementation", "--host", "claude", "--fallback", "--instructions", instructions)
+
+        # Then
+        self.assertEqual("gpt-6.2-sol", command[command.index("-m") + 1])
+        self.assertIn('model_reasoning_effort="high"', command)
+
+    def worker_command(self, *route):
+        assignment = self.base / "assignment.txt"
+        assignment.write_text("Update the demo limit.", encoding="utf-8")
+        result = str(self.base / "result.txt")
+        args = role_runner.build_parser().parse_args([*route, "--assignment", str(assignment), "--result", result])
+        run = role_runner.plan(args)
+        return role_runner.codex_command(run, str(self.base), result, [])
 
     def test_Codex는_두_환경_변수가_있으면_설정_파일을_읽지_않는다(self):
         """두 키가 모두 환경 변수로 오면 깨진 settings.json이 있어도 알림 없이 그 값을 쓴다."""
@@ -337,6 +415,26 @@ class WorkerSettingTest(unittest.TestCase):
         # Then
         self.assertEqual(CODEX_DEFAULT, pair)
         self.assertIn("not allowed", notice)
+
+
+class WorkerComparisonTest(unittest.TestCase):
+    def test_Opus가_기준에_해당하는_사례를_더_많이_통과해야_어려운_일이다(self):
+        """Opus가 두 건, Sonnet이 한 건을 통과한 기준만 고르고 동률, 패배, 사례가 없는 기준은 뺀다."""
+        # Given
+        criteria = {"A": ("security", "concurrency"), "B": ("security",), "C": ("security",), "D": ("hook-or-guard",)}
+        outcomes = {"A": (True, True), "B": (False, True), "C": (False, False), "D": (True, False)}
+        models = ("claude-sonnet-5-5", "claude-opus-5-5")
+        record = {"results": [
+            {"case": case, "model": model, "passed": passed}
+            for case, passes in outcomes.items()
+            for model, passed in zip(models, passes)
+        ]}
+
+        # When
+        hard = plugin_toggles.qualifying_criteria(record, criteria)
+
+        # Then
+        self.assertEqual(["security"], hard)
 
 
 if __name__ == "__main__":

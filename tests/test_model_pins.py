@@ -234,6 +234,7 @@ class ModelPinTest(unittest.TestCase):
         self.assertEqual(
             {
                 "scout.md": PINS["claude-sonnet"],
+                "browser-reader.md": PINS["claude-haiku"],
                 "worker.md": PINS["claude-haiku"],
                 "designer.md": PINS["claude-opus"],
                 "reviewer.md": PINS["claude-opus"],
@@ -366,7 +367,7 @@ class ModelPinTest(unittest.TestCase):
         self.assertNotEqual(model_family(primary["model"]), model_family(fallback["model"]))
 
     def test_사고_강도_범위는_지정_항목에만_있고_하한은_high이며_상한은_xhigh이다(self):
-        """실행기, Codex 에이전트, Codex 쪽 agent 항목, 모든 대체 항목은 high에서 xhigh까지 범위를 갖고, Claude 플러그인 에이전트와 Claude 쪽 agent 항목은 범위가 없다."""
+        """Codex 브라우저 조회 역할과 Claude 기본 역할의 사고 강도는 고정이며, 범위가 있는 설정은 high부터 xhigh까지 허용한다."""
         # Given
         ranged, fixed = [], []
         for capability, hosts in REGISTRY["capabilities"].items():
@@ -378,7 +379,8 @@ class ModelPinTest(unittest.TestCase):
             fixed.append((f"claude_agents.{name}", {k: v for k, v in entry.items() if k != "fallback"}))
             ranged.append((f"claude_agents.{name}.fallback", entry["fallback"]))
         for name, entry in REGISTRY["codex_agents"].items():
-            ranged.append((f"codex_agents.{name}", {k: v for k, v in entry.items() if k != "fallback"}))
+            cases = fixed if name == "browser-reader" else ranged
+            cases.append((f"codex_agents.{name}", {k: v for k, v in entry.items() if k != "fallback"}))
             ranged.append((f"codex_agents.{name}.fallback", entry["fallback"]))
         runner = REGISTRY["runner"]
         ranged.append(("runner", {"effort": runner["effort"], "max_effort": runner.get("max_effort")}))
@@ -503,7 +505,7 @@ class ModelPinTest(unittest.TestCase):
         efforts = set(REGISTRY["efforts"])
         models = set(PINS.values())
         aliases = {key.split("-", 1)[1] for key in PINS if key.startswith("claude-")}
-        routes = {"auto", "codex", "sol"}
+        routes = {"auto", "claude", "codex", "sol"}
 
         # When
         outside_models = [value for value in options["codex_worker_model"]["options"] if value not in models | {"auto"}]
@@ -518,6 +520,7 @@ class ModelPinTest(unittest.TestCase):
 
         # Then
         self.assertEqual(([], [], []), (outside_models, outside_efforts, outside_routes))
+        self.assertEqual(("auto", "high"), defaults["codex"])
         self.assertNotIn("worker_model", options)
         self.assertIn("opus", options["implementation_worker"]["options"])
         for host, (model, effort) in defaults.items():

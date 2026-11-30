@@ -1152,7 +1152,7 @@ test("모델을 넘기지 않은 worker 호출은 레지스트리 고정값으�
   expect([data.roles[SESSION][0].model, data.roles[SESSION][0].effort]).toEqual([WORKER_PINNED, "high"]);
 });
 
-for (const setting of [undefined, "auto", "codex", "sol", "unknown"]) {
+for (const setting of [undefined, "auto", "claude", "codex", "sol", "unknown"]) {
   test(`implementation_worker가 ${setting}이면 worker는 opus, fable, GPT 모델과 알 수 없는 모델 호출을 거부한다`, { options: { implementation_worker: setting } }, async ($, on) => {
     // given
     const data = environment(on);

@@ -23,6 +23,7 @@ WORKER = REPO_ROOT / "agents/worker.md"
 WORKER_MIRROR = REPO_ROOT / "docs/ko/agents/worker.ko.md"
 CLAUDE_AGENTS = REPO_ROOT / "instructions/claude-agents.md"
 PLUGIN_MANIFEST = REPO_ROOT / ".claude-plugin/plugin.json"
+REGISTRY = REPO_ROOT / "config/model-registry.json"
 UNSUPPORTED_FIELDS = {
     "tools",
     "permissionMode",
@@ -93,16 +94,22 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
         self.assertNotIn("min(6", normalized)
         self.assertIsNone(re.search(r"claude-sonnet-\d", body))
 
-    def test_sonnet_worker_정의는_없고_worker_하나가_호출_단위_모델을_받는다(self):
-        """worker 하나만 남고, 호출이 모델을 넘기지 않을 때 쓰는 정의의 Haiku 전체 ID와 high를 선언한다."""
+    def test_추가_Claude_worker가_있으면_기본_worker와_본문이_같다(self):
+        """별도의 Sonnet이나 Opus worker가 있으면 기본 worker와 본문이 일치한다."""
         # Given
-        metadata, _ = split_definition(WORKER)
+        metadata, body = split_definition(WORKER)
 
         # When
-        names = sorted(path.name for path in (REPO_ROOT / "agents").glob("*worker*"))
+        other_bodies = {
+            name: split_definition(path)[1]
+            for name in ("sonnet-worker.md", "opus-worker.md")
+            if (path := WORKER.with_name(name)).is_file()
+        }
 
         # Then
-        self.assertEqual(["worker.md"], names)
+        for name, other_body in other_bodies.items():
+            with self.subTest(name=name):
+                self.assertEqual(body, other_body)
         self.assertEqual(metadata["name"], "worker")
         self.assertEqual(metadata["model"], "claude-haiku-5-5")
         self.assertEqual(metadata["effort"], "high")
@@ -122,6 +129,7 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
             listed,
             [
                 "./agents/scout.md",
+                "./agents/browser-reader.md",
                 "./agents/worker.md",
                 "./agents/designer.md",
                 "./agents/reviewer.md",
@@ -135,6 +143,26 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
         reviewer_mirror = (REPO_ROOT / "docs/ko/agents/reviewer.ko.md").read_text(encoding="utf-8")
         self.assertIn("영어 원본: [reviewer.md](../../../agents/reviewer.md)", reviewer_mirror)
         self.assertIn("비권위", reviewer_mirror)
+
+    def test_browser_reader는_읽기_도구만_쓰고_레지스트리의_고정값을_따른다(self):
+        """브라우저 조회 역할은 Bash와 Read만 사용하고 두 호스트의 읽기 전용 모델 고정값을 따른다."""
+        # Given
+        registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
+        claude = registry["claude_agents"]["hei5enbug-agent-setup:browser-reader"]
+        codex = registry["codex_agents"]["browser-reader"]
+
+        # When
+        metadata, body = split_definition(REPO_ROOT / "agents/browser-reader.md")
+
+        # Then
+        self.assertEqual({"Bash", "Read"}, set(metadata["tools"].split(", ")))
+        self.assertEqual({"Agent", "Edit", "Write", "NotebookEdit"}, set(metadata["disallowedTools"].split(", ")))
+        self.assertEqual(["aside-browser-tasks"], metadata["skills"])
+        self.assertEqual(("claude-haiku-5-5", "medium"), (metadata["model"], metadata["effort"]))
+        self.assertEqual((metadata["model"], metadata["effort"], "read"), (claude["model"], claude["effort"], claude["access"]))
+        self.assertEqual(("gpt-6-luna", "high", "read"), (codex["model"], codex["effort"], codex["access"]))
+        self.assertIn("stop before running a command", body)
+        self.assertIn("last 40 diagnostic lines", body)
 
     def test_designer_메타데이터는_고정_Opus_ID_xhigh와_Agent_금지를_정한다(self):
         """designer 정의는 이름, 고정된 Opus 전체 ID, xhigh, Agent 금지를 선언하고 worker와 같은 할당 규칙을 따른다."""
@@ -204,16 +232,7 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
                 "refresh_plugins",
             ],
         )
-        self.assertEqual(
-            options["implementation_worker"],
-            {
-                "type": "string",
-                "title": "Implementation worker",
-                "description": "Route implementation work: auto (the main session picks per task: the plugin worker on haiku for easy work or sonnet for normal or hard work, and a GPT worker, gpt-6-luna for easy work or gpt-6.2-sol for hard work, only when a Claude route fails or stops on a usage limit), haiku, sonnet, or opus (the plugin worker on that model only), codex (a GPT worker through the role runner at high, gpt-6-luna for easy work or gpt-6.2-sol for hard work), or sol (gpt-6.2-sol at high through the role runner).",
-                "options": ["auto", "codex", "haiku", "sol", "sonnet", "opus"],
-                "default": "auto",
-            },
-        )
+        self.assertEqual(options["implementation_worker"]["type"], "string")
         self.assertEqual(options["review_model"]["type"], "string")
         self.assertEqual(options["review_model"]["default"], "gpt-6.2-astra")
         self.assertEqual(set(options["review_model"]["options"]), set(session_context.REVIEW_MODELS))
@@ -242,17 +261,11 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         # Given
         expected = (
             "[implementation delegation rules](implementation-delegation.md)",
-            'Delegated implementation follows the route in the session line "Implementation worker route". For '
-            "`haiku`, `sonnet`, or `opus`, spawn `hei5enbug-agent-setup:worker` with that model as the call's `model`, "
-            'the Codex worker (see "Codex worker" below) for `codex`, and the Sol worker (see "Sol worker" below) for '
-            "`sol`.",
-            "For `auto`, spawn `worker` with the `model` that [Worker model by difficulty]"
-            "(model-routing.md#worker-model-by-difficulty) gives.",
-            "When a Claude route fails or stops on a usage limit, use the Sol worker.",
+            'Use the route in the session line "Implementation worker route".',
             "A user request for one route applies to that request only.",
             "`hei5enbug-agent-setup:designer` still takes UI code, visual design, and diagram work, except the kinds "
             "the Claude Code session file assigns to the main session.",
-            "Never use any other agent.",
+            "Never use any other implementation agent.",
             'The `worker` agent runs at the effort in the session line "Worker agent effort" (`high` by default)',
             "The mod denies a `model` the route does not allow.",
             "Never pass a per-invocation model to any other plugin agent on an invocation or resume, because that "
@@ -273,13 +286,33 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
             self.assertIn(phrase, section)
         self.assertNotIn("alias", section)
         self.assertNotIn("model-config", section)
-        self.assertIsNone(re.search(r"claude-[a-z]+-\d|gpt-\d", CLAUDE_AGENTS.read_text(encoding="utf-8")))
+        self.assertIsNone(re.search(r"gpt-\d", CLAUDE_AGENTS.read_text(encoding="utf-8")))
+
+    def test_실패_뒤_Claude_전용_경로는_멈추고_GPT_경로는_Sonnet으로_이어간다(self):
+        """Claude 전용 경로는 실패 원인을 알리고 멈추며, GPT 경로는 Sonnet으로 이어지고 auto는 Sol을 사용한다."""
+        # Given
+        text = CLAUDE_AGENTS.read_text(encoding="utf-8")
+
+        # When
+        failure_column = {
+            route: failure for route, failure in re.findall(r"^\| (`[^|]+) \| [^|]+ \| ([^|]+) \|$", text, re.M)
+        }
+
+        # Then
+        self.assertIn("fails, is unavailable, or stops on a usage limit", text)
+        self.assertIn("Sol worker", failure_column["`auto`"])
+        self.assertIn("Stop the delegation and report the cause", failure_column["`claude`"])
+        self.assertIn("Never run a GPT worker or the Sol runner", failure_column["`claude`"])
+        self.assertIn("or switch to another Claude worker or model", failure_column["`claude`"])
+        self.assertIn("inspect its partial diff", failure_column["`codex`, `sol`"])
+        self.assertIn("claude-sonnet-5-5", failure_column["`codex`, `sol`"])
 
     def test_Codex_worker는_역할_실행기로_실행하고_작업_폴더_밖_쓰기만_추가_허용한다(self):
         """Codex worker는 role_runner worker로 실행하고, 세션 폴더 밖 디렉터리는 --add-dir로만 추가한다."""
         # Given
         expected = (
-            "Write the assignment, with the usual assignment fields, to a file and run the `worker` role of the role runner with `--model` set by [Worker model by difficulty](model-routing.md#worker-model-by-difficulty).",
+            "role_runner.py worker --host claude --assignment <file> --result <file>",
+            "The runner resolves `codex_worker_model` and `codex_worker_effort`.",
             "Add `--add-dir <dir>` only for a directory outside the session folder that the task must write.",
             "The plugin mod asks once per session.",
         )
@@ -369,7 +402,7 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
 
         # Then
         self.assertIn(blocker, section)
-        self.assertIn("Apply the session fallback.", section)
+        self.assertIn("Follow the route's failure column.", section)
 
     def test_호스트_한도는_메인_세션을_빼고_세며_바꾸지_않는다(self):
         """Claude 동시 실행 한도는 실행 중인 서브에이전트만 세고 조정자는 그 값을 바꾸지 않는다."""

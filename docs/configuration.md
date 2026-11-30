@@ -88,7 +88,7 @@ never writes Codex or Claude settings. Only the allowlisted changes in [Host set
 | Risk labels on tool calls | `risk_highlight` | Not applicable |
 | Work board band for subagents, runner jobs, and long Bash calls | `work_board` | Not applicable |
 | Secret redaction in tool results | `secret_redaction` | Not applicable |
-| Implementation worker route | `implementation_worker` (`auto`, `codex`, `haiku`, `sol`, `sonnet`, or `opus`) | Not applicable |
+| Implementation worker route | `implementation_worker` (`auto`, `claude`, `codex`, `haiku`, `sol`, `sonnet`, or `opus`) | Not applicable |
 | Claude Code worker effort | `worker_effort` (default `high`) | Not applicable |
 | Codex worker model and effort | `codex_worker_model` (`auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, or `claude-sonnet-5-5`, default `auto`) and `codex_worker_effort` (`high` or `xhigh`, default `high`) | `HEI5ENBUG_CODEX_WORKER_MODEL` and `HEI5ENBUG_CODEX_WORKER_EFFORT` |
 | Codex service tier | `codex_service_tier` (`default` or `fast`, default `default`) | `HEI5ENBUG_CODEX_SERVICE_TIER` |
@@ -153,9 +153,9 @@ settings and lets an environment variable override it. A change applies from the
 
 | Host | Option | Values | Default | Effect |
 |---|---|---|---|---|
-| Claude Code | `implementation_worker` | `auto`, `haiku`, `sonnet`, `opus`, `codex`, `sol` | `auto` | `auto`: the main session picks the `worker` agent's model per assignment, `haiku` for easy work and `sonnet` for normal or hard work, and the mod denies any other model. `haiku`, `sonnet`, and `opus` run the `worker` agent on that model only. `codex` runs a GPT worker through the role runner on the Codex worker model and effort settings below, and `sol` runs `gpt-6.2-sol`. A GPT worker, `gpt-6-luna` for easy work or `gpt-6.2-sol` for hard work, is also the fallback when a Claude route fails or stops on a usage limit. |
-| Codex | `codex_worker_model` | `auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, `claude-sonnet-5-5` | `auto` | `auto`: the main session picks per assignment, `gpt-6-luna` for easy work and `gpt-6.2-sol` for hard or unsure work, and the agent guard allows exactly those two models. A fixed GPT value allows only that model, and `gpt-6.1-terra` runs at `high` or `xhigh` only. The same setting names the model of an Orca worker session that an agent starts, with `auto` and `claude-sonnet-5-5` resolved by that difficulty rule. `claude-sonnet-5-5` runs the Claude Sonnet route first through the role runner, and the GPT worker is its fallback. Claude Sonnet is also the fallback when the GPT worker fails or stops on a usage limit. |
-| Codex | `codex_worker_effort` | `high`, `xhigh` | `high` | The lowest effort a worker spawn may use; each spawn may also use `xhigh`. |
+| Claude Code | `implementation_worker` | `auto`, `claude`, `haiku`, `sonnet`, `opus`, `codex`, `sol` | `auto` | `auto` and `claude` use Haiku for easy work and Sonnet for normal or hard work. On failure, `auto` falls back to a GPT worker by difficulty and `claude` stops delegation and reports the cause. `haiku`, `sonnet`, and `opus` select the model of the Claude worker. `codex` uses the GPT worker settings below, and `sol` uses `gpt-6.2-sol` at `high`. `codex` and `sol` fall back to Claude Sonnet. |
+| Codex and Claude Code’s `codex` route | `codex_worker_model` | `auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, or `claude-sonnet-5-5` on the Codex host | `auto` | `auto` picks `gpt-6-luna` for easy work and `gpt-6.2-sol` for hard or unsure work. On Claude Code, the runner requires that choice as `--model` and returns a usage error if it is missing. A fixed GPT value selects that model. The same setting names the model of an Orca worker session, with `auto` and `claude-sonnet-5-5` resolved by difficulty. In Codex, `claude-sonnet-5-5` runs first through the role runner, with a GPT worker as its fallback. Claude Sonnet is the fallback when a primary GPT worker fails. |
+| Codex and Claude Code’s `codex` route | `codex_worker_effort` | `high`, `xhigh` | `high` | Sets the runner’s effort or the lowest effort for a Codex worker spawn. |
 
 Before this setting, the Codex implementation worker ran Claude Sonnet through the role runner, and the GPT worker
 was only its fallback. A Codex user who saved `gpt-6-luna` or `gpt-6.2-sol` keeps that model as a fixed worker, now the

@@ -507,7 +507,7 @@ class RoleRunnerTest(unittest.TestCase):
             ["scout", "--model", "gpt-5.6-luna"],
             ["reviewer", "--model", "gpt-5.6-luna"],
             ["researcher", "--model", "gpt-5.6-luna"],
-            ["worker", "--model", "gpt-6.1-terra"],
+            ["worker", "--model", "gpt-6.2-astra"],
             ["agent", "--name", "hei5enbug-agent-setup:scout", "--fallback", "--model", "gpt-5.6-luna"],
         ]
 

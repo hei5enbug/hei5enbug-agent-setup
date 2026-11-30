@@ -51,6 +51,7 @@ Measured on 2026-10-28 with CLI 1.26.1023:
   It runs Aside's own model, so ask it for source URLs and verify any fact the result depends on.
 - Use the REPL whenever you must see the page yourself, such as a visual check.
 - Never read raw `aside exec` output into the context; use the recipe below.
+- Before a text-only fact lookup, read [Browser fact lookups](../../instructions/model-routing.md#browser-fact-lookups).
 
 ## Writes
 

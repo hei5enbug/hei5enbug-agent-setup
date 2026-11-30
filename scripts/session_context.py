@@ -158,6 +158,7 @@ def render_claude_settings(effort: str | None = None, notice: str | None = None)
     option = plugin_toggles.option_value("implementation_worker")
     route = {
         "auto": "Auto (`auto`)",
+        "claude": "Claude (`claude`)",
         "codex": "Codex (`codex`)",
         "haiku": "Haiku (`haiku`)",
         "sol": "Sol (`sol`)",
@@ -202,7 +203,7 @@ def render_context(root: Path, host: str, kind: str = "main") -> str:
         f"hei5enbug-agent-setup instructions for {host}.\n"
         f"Source directory: {root.as_posix()}\n"
         f"Instructions (`{INSTRUCTIONS_VARIABLE}`): {(root / 'instructions').as_posix()}. "
-        f"Every `{INSTRUCTIONS_VARIABLE}/` link below names a file in that directory.\n\n"
+        f"`{INSTRUCTIONS_VARIABLE}/` links resolve there.\n\n"
         + "\n\n".join(sources)
         + "\n"
     )
@@ -303,10 +304,11 @@ def write_terminal_marker(root: Path, host: str, event: dict) -> None:
 
 
 CODEX_AGENTS = {
-    "scout": "codex-scout.toml",
-    "worker": "codex-worker.toml",
-    "designer": "codex-designer.toml",
-    "reviewer": "codex-reviewer.toml",
+    "scout": "standalone-agents/codex-scout.toml",
+    "worker": "standalone-agents/codex-worker.toml",
+    "designer": "standalone-agents/codex-designer.toml",
+    "reviewer": "standalone-agents/codex-reviewer.toml",
+    "browser-reader": ".codex/agents/browser-reader.toml",
 }
 RETIRED_CODEX_AGENTS = {
     "scout": {
@@ -317,6 +319,7 @@ RETIRED_CODEX_AGENTS = {
     },
     "explorer": {"bfde4fbbe2740152ad537d576612a34619a57a45adb56072e3f945610ef820af"},
     "worker": {
+        "aa93215943e46ed6dfc1a7c0703eae404065839f0cbd313cc1a811611311e174",
         "ce4488d0323832dc1563481875e7c26d693092c94865c37a4b4b89afd8274f83",
         "249b194b8c9e0cea3ff687298e58cee99ca6c330f79e04162029a60e2ecfeff0",
         "89d72db180d2d0a16707804125af045ac5bb81baa2d751bad078747258b84d49",
@@ -358,7 +361,7 @@ def provision_codex_agents(root: Path) -> None:
     agents = (Path(home) if home else Path.home() / ".codex") / "agents"
     retire_codex_agents(agents)
     for name, bundled in CODEX_AGENTS.items():
-        source = root / "standalone-agents" / bundled
+        source = root / bundled
         target = agents / f"{name}.toml"
         if not source.is_file() or target.exists():
             continue

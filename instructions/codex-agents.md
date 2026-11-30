@@ -11,7 +11,7 @@ resume; in the last case, apply its effective-settings checks first. Other dispa
 
 - Never use the built-in `default` or `explorer` agents. Always pass `agent_type`, because an omitted type runs
   `default`.
-- The session hook installs the plugin's `scout`, `worker`, `designer`, and `reviewer` roles in
+- The session hook installs the plugin's `scout`, `worker`, `designer`, `reviewer`, and `browser-reader` roles in
   `~/.codex/agents/` when absent. It replaces only unmodified copies from earlier plugin versions and never overwrites
   a file the user changed. The roles become available in the next Codex session.
 - The plugin's agent guard hook denies an omitted type, `default`, `explorer`, and every type without a role
@@ -71,8 +71,8 @@ This section adds only the Codex worker integration.
   `python3 <Source directory>/scripts/role_runner.py implementation --host codex --fallback --instructions <Source directory>/agents/worker.md --add-dir <dir> --assignment <file> --result <file>`,
   run from the folder that holds the allowed paths. When it exits 3 or 4, inspect the partial diff and spawn the
   `worker` role by difficulty as above.
-- When the spawned `worker` fails verification or stops on a usage limit, inspect the partial diff and run the same
-  runner command, which runs `claude-sonnet-5-5` as the cross-family fallback.
+- When the GPT `worker` is primary and fails, is unavailable, or stops on a usage limit, stop its run and inspect its
+  partial diff. Give the remaining work to the same runner command, which runs `claude-sonnet-5-5` as the fallback.
 - Full-history forks inherit the parent model and effort and reject overrides. Never spawn a worker that way;
   set `fork_turns` to `"none"` or a positive integer, or leave `fork_context` off, and put the bounded task
   context in the assignment.
@@ -87,7 +87,7 @@ This section adds only the Codex worker integration.
 - The host limit is `agents.max_concurrent_threads_per_session`, which counts spawned threads but not the main
   thread. Use its current value and open slots; never change it.
 - Missing worker tools, a missing `worker` role file, an unavailable model or effort, an incompatible user
-  configuration, or unverified effective settings stop the affected delegation. Apply the session fallback.
+  configuration, or unverified effective settings stop the affected delegation. Use the route's fallback above.
 - Codex spawns sub-agents only when the user, `AGENTS.md`, or skill instructions ask for them. The plugin's
   session hook keeps a marked block in `~/.codex/AGENTS.md` that grants this; it is removed when
   `HEI5ENBUG_SUBAGENT_POLICY=off` and takes effect from the next session. When authorization is absent,

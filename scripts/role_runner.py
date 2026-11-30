@@ -16,7 +16,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import codex_hook_trust  # noqa: E402
-from plugin_toggles import service_tier_setting  # noqa: E402
+from plugin_toggles import option_value, service_tier_setting, worker_setting  # noqa: E402
 from role_runner_agents import agent_run, chosen_effort, default_host, runner_for  # noqa: E402
 from role_runner_child import child_environment, codex_mcp_off, guard_switch_off, kill_group, run_child  # noqa: E402
 from role_runner_command import claude_command, claude_tools, codex_command, sandbox_for  # noqa: E402
@@ -24,7 +24,8 @@ from role_runner_config import (  # noqa: E402
     AGENT_TARGET, CAPABILITIES, CODEX_HOOKS_MESSAGE, DEFAULT_REVIEW_MODEL, EXIT_EVIDENCE, EXIT_OK,
     EXIT_CAP, EXIT_RUN, EXIT_USAGE, GUARD_SWITCH_MESSAGE, GUARD_UNKNOWN_MESSAGE, HOST_NAMES, MCP_NETWORK_RULE, PREFLIGHT_PROMPT,
     REGISTRY, REVIEW_MODEL_ENV, REVIEW_MODELS, ROLE_DEFINITIONS, VALIDATION_SENTENCE, validation_sentence,
-    ROLE_ENTRY, ROLE_MODEL, ROLE_SENTENCES, ROLES, WRITING_CAPABILITIES, Run, RunnerError, UsageError, build_parser,
+    ROLE_ENTRY, ROLE_MODEL, ROLE_SENTENCES, ROLES, WRITING_CAPABILITIES, Run, RunnerError, UsageError,
+    build_parser,
 )
 from role_runner_budget import Gate  # noqa: E402
 from role_runner_evidence import (  # noqa: E402
@@ -311,9 +312,26 @@ def resolve(args: argparse.Namespace) -> Run:
         return agent_run(args, args.host or default_host())
     if target in ROLES:
         model = args.model or (default_reviewer_model(args) if target == "reviewer" else ROLE_MODEL)
+        entry = ROLE_ENTRY
+        if target == "worker" and (
+            args.host == "claude"
+            or (args.host is None and default_host() == "claude" and option_value("implementation_worker") == "codex")
+        ):
+            setting, effort, notice = worker_setting("claude")
+            if notice:
+                print(f"role_runner: {notice}", file=sys.stderr)
+            if setting == "auto":
+                choices = REGISTRY["runner"]["worker_auto_models"]
+                if args.model not in choices and not (args.user_requested and args.model):
+                    raise UsageError(f"codex_worker_model=auto requires --model {' or '.join(choices)} for this assignment")
+            elif not args.user_requested or args.model is None:
+                if args.model not in (None, setting):
+                    raise UsageError(f"codex_worker_model={setting} fixes the worker model; omit --model or pass {setting}")
+                model = setting
+            entry = {**entry, "effort": effort}
         return Run(
             target=target, role=target, capability=None, fallback=False, runner=runner_for(model), model=model,
-            effort=chosen_effort(args.effort, ROLE_ENTRY, model, args.user_requested), writing=target == "worker", add_dirs=tuple(args.add_dirs),
+            effort=chosen_effort(args.effort, entry, model, args.user_requested), writing=target == "worker", add_dirs=tuple(args.add_dirs),
             resume=args.resume, instructions=None,
         )
     host = args.host or default_host()

@@ -1,0 +1,10 @@
+name = "browser-reader"
+description = "Read-only agent for one fact lookup through the Aside Browser. Returns the requested facts and source URLs."
+model = "gpt-6-luna"
+model_reasoning_effort = "high"
+sandbox_mode = "read-only"
+developer_instructions = """
+Read agents/browser-reader.md and skills/aside-browser-tasks/SKILL.md under the plugin source directory named in the assignment.
+Follow the Markdown agent's body and use the assigned recipe. Run only commands required by that recipe and read only its required references.
+If the assignment omits the question, recipe, output fields, or plugin source directory, report the missing input before running a browser command.
+"""

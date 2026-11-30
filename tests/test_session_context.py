@@ -745,7 +745,7 @@ class SessionContextTest(unittest.TestCase):
 
                 # Then
                 self.assertIn(
-                    f"Instructions (`$I`): {instructions.as_posix()}. Every `$I/` link below names a file in that directory.\n",
+                    f"Instructions (`$I`): {instructions.as_posix()}. `$I/` links resolve there.\n",
                     context,
                 )
                 links = re.findall(r"\]\(\$I/([^)\s]+)\)", context)
@@ -1566,7 +1566,7 @@ class SessionContextTest(unittest.TestCase):
         self.assertIn("Codex worker model: `auto` at `high`.\n", self.context(result))
 
     def test_Codex_세션은_설정이_없으면_기본_Codex_worker_모델을_알린다(self):
-        """저장된 설정이 없으면 매니페스트 기본값 auto와 high를 알리고 알림은 붙지 않는다."""
+        """저장된 설정이 없으면 기본값인 auto와 high를 별도 알림 없이 표시한다."""
         # Given
         env = {"CLAUDE_CONFIG_DIR": str(self.base / "empty claude config")}
 
@@ -1587,6 +1587,22 @@ class SessionContextTest(unittest.TestCase):
         self.context(self.run_hook("claude"))
         self.assertFalse(self.scout.exists())
         self.assertFalse(self.worker.exists())
+
+    def test_Codex는_프로젝트_밖에서도_번들의_브라우저_조회_역할을_설치한다(self):
+        """플러그인을 별도 프로젝트에서 사용해도 번들의 브라우저 조회 역할을 Codex에 설치한다."""
+        # Given
+        source = self.root / ".codex/agents/browser-reader.toml"
+        source.parent.mkdir(parents=True)
+        role = 'name = "browser-reader"\ndeveloper_instructions = "Answer one read-only question."\n'
+        source.write_text(role, encoding="utf-8")
+        installed = self.codex_home / "agents/browser-reader.toml"
+
+        # When
+        result = self.run_hook("codex")
+
+        # Then
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(role, installed.read_text(encoding="utf-8"))
 
     def test_unwritable_codex_home_still_delivers_context(self):
         self.codex_home.write_text("not a directory", encoding="utf-8")

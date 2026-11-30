@@ -7,6 +7,7 @@ Codex session follows it; native trials cover that.
 from __future__ import annotations
 
 import re
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -33,8 +34,8 @@ class CodexWorkerContractTest(unittest.TestCase):
             "implementation --host codex --fallback --instructions <Source directory>/agents/worker.md --add-dir <dir> "
             "--assignment <file> --result <file>",
             "When it exits 3 or 4, inspect the partial diff and spawn the `worker` role by difficulty as above.",
-            "When the spawned `worker` fails verification or stops on a usage limit, inspect the partial diff and run the "
-            "same runner command, which runs `claude-sonnet-5-5` as the cross-family fallback.",
+            "When the GPT `worker` is primary and fails, is unavailable, or stops on a usage limit, stop its run and inspect its partial diff.",
+            "Give the remaining work to the same runner command, which runs `claude-sonnet-5-5` as the fallback.",
         )
 
         # When
@@ -63,6 +64,32 @@ class CodexWorkerContractTest(unittest.TestCase):
                 )
                 self.assertNotIn("link the implementation execution rules", text)
                 self.assertIn("the plugin rules are inactive", text)
+
+    def test_Codex_worker_두_정의가_할당된_작업의_의무를_모두_밝힌다(self):
+        """Codex worker 정의 두 곳에 편집 범위, 변경 보존, 검사, 위임 금지, 보고 의무가 모두 들어 있다."""
+        # Given
+        paths = (".codex/agents/worker.toml", "standalone-agents/codex-worker.toml")
+        required = (
+            r"edit only allowed paths",
+            r"preserve other (workers' )?changes",
+            r"run only assigned checks",
+            r"do not widen scope|keep the assigned scope",
+            r"do not [^.]*start another agent|start no other agent",
+            r"report missing decisions (and|or) conflict(ing changes|s) to the coordinator",
+            r"return changed paths, check results, and blockers",
+        )
+
+        # When
+        bodies = {
+            path: " ".join(tomllib.loads((REPO_ROOT / path).read_text())["developer_instructions"].lower().split())
+            for path in paths
+        }
+
+        # Then
+        for path, body in bodies.items():
+            for duty in required:
+                with self.subTest(path=path, duty=duty):
+                    self.assertRegex(body, duty)
 
     def test_Codex_designer_정의는_design_기능의_기술_설계_문서와_허용_경로_문서_쓰기를_포함한다(self):
         """designer TOML의 설명과 지침은 design 기능의 기술 설계 문서 초안 작성과 허용 경로의 문서 파일 쓰기를 포함한다."""
@@ -175,7 +202,7 @@ class CodexWorkerContractTest(unittest.TestCase):
             "Missing worker tools",
             "an unavailable model or effort",
             "unverified effective settings stop the affected delegation",
-            "Apply the session fallback.",
+            "Use the route's fallback above.",
         )
 
         # When
@@ -305,7 +332,7 @@ class CodexWorkerContractTest(unittest.TestCase):
         self.assertIn("Never use the built-in `default` or `explorer` agents.", built_in)
         self.assertIn("Always pass `agent_type`, because an omitted type runs `default`.", built_in)
         self.assertIn(
-            "installs the plugin's `scout`, `worker`, `designer`, and `reviewer` roles in "
+            "installs the plugin's `scout`, `worker`, `designer`, `reviewer`, and `browser-reader` roles in "
             "`~/.codex/agents/` when absent",
             built_in,
         )

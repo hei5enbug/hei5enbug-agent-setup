@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 
@@ -95,10 +96,10 @@ def valid_worker_pair(model: object, effort: object) -> bool:
     )
 
 
-def worker_setting() -> tuple[str, str, str | None]:
+def worker_setting(host: str = "codex") -> tuple[str, str, str | None]:
     """Resolve the Codex worker model and effort from the manifest, with an optional notice for an ignored value.
 
-    Each key comes from its HEI5ENBUG_ variable and otherwise from the saved Claude plugin options.
+    Each key comes from its HEI5ENBUG_ variable, its active Claude plugin option on Claude, or the saved options.
     An invalid value or pair resets both keys to the manifest defaults; a broken settings file ignores only the saved keys.
     """
     manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["userConfig"]
@@ -108,6 +109,8 @@ def worker_setting() -> tuple[str, str, str | None]:
     values: dict = {}
     for key in keys:
         text = os.environ.get(variable_name(key, "codex"), "").strip().lower()
+        if not text and host == "claude":
+            text = os.environ.get(variable_name(key, "claude"), "").strip().lower()
         if text:
             values[key] = text
     problem = None
@@ -121,9 +124,29 @@ def worker_setting() -> tuple[str, str, str | None]:
     for key, value in zip(keys, pair):
         if value not in manifest[key]["options"]:
             return *defaults, f"Ignored {key} {ascii(value)[:40]}; using defaults."
+    if host == "claude" and pair[0] not in ("auto", *registry["runner"]["worker_models"]):
+        return *defaults, f"Ignored {keys[0]} {pair[0]} for the GPT worker; using defaults."
     if pair[1] not in registry["effort_rules"].get(pair[0], [pair[1]]):
         return *defaults, f"Ignored {keys[0]} {pair[0]} at {pair[1]}, which is not allowed; using defaults."
     return pair[0], pair[1], note
+
+
+def qualifying_criteria(record: Mapping, criteria_by_case: Mapping[str, Sequence[str]]) -> list[str]:
+    """Return the criteria on which Opus passed more cases than Sonnet in the recorded comparison."""
+    passed = {
+        (result["case"], result["model"])
+        for result in record.get("results", [])
+        if result["passed"] is True
+    }
+    criteria = {criterion for labels in criteria_by_case.values() for criterion in labels}
+    hard = []
+    for criterion in sorted(criteria):
+        cases = [case for case, labels in criteria_by_case.items() if criterion in labels]
+        opus = sum((case, "claude-opus-5-5") in passed for case in cases)
+        sonnet = sum((case, "claude-sonnet-5-5") in passed for case in cases)
+        if opus > sonnet:
+            hard.append(criterion)
+    return hard
 
 
 def claude_worker_effort() -> tuple[str, str | None]:
