@@ -2,13 +2,12 @@
 
 This evaluation decides which GPT model each role of the registry runs, by the owner's rules of 2026-11-20. Roles that run
 `gpt-6.1-sol` compare `gpt-6.1-sol`, `gpt-6.2-sol`, `gpt-6.1-terra`, and `gpt-6-luna`. Roles that run `gpt-5.6-luna` compare
-`gpt-5.6-luna` and `gpt-6-luna`. Starting a run is the only step that costs model calls; the decision, the grading, and the
-cost reading cost none, and `tests/test_gpt_roles.py` tests them. No candidate is an Astra model.
+`gpt-5.6-luna` and `gpt-6-luna`. The runner also accepts `gpt-6-astra` and `gpt-6.2-astra` for evaluations.
+The decision, grading, and cost calculations run offline and have tests in `tests/test_gpt_roles.py`.
 
 ## Cases
 
-Each case is one run of one candidate at the role's registry effort, graded by a fixed pass or fail rule. A role's decision reads
-only that role's cases.
+Each run uses one candidate, one case, and one effort. A deterministic grader marks it as passed or failed.
 
 | Role | Cases | Source | Run through |
 |---|---|---|---|
@@ -19,14 +18,15 @@ only that role's cases.
 | `scout` | S7, SC1, SC2, SC3 | scratch case 7 and the scout-demo questions of T103 to T105 | `role_runner.py scout` |
 | `researcher` | R1; harder R2, R3 | new: one web search question; R2 and R3 need several exact facts from official documentation and an official URL | `role_runner.py researcher` |
 
-The role runner starts only the models its registry lists, so every run uses a copy of the plugin that `git archive` exports
-and whose `runner.review_models` also lists every candidate. The repository's registry is not changed.
+Each run uses a plugin copy exported with `git archive`. The copy's registry lists the evaluation models and their allowed
+efforts. Design cases use the `design` capability and grade a JSON object with a `choice` and a list of `reasons`.
 
 ## Run
 
 ```text
 python3 evals/gpt-roles/gr_cli.py plan
-python3 evals/gpt-roles/gr_cli.py run T89 gpt-6.2-sol --out $WORK
+python3 evals/gpt-roles/gr_cli.py run T89 gpt-6.2-sol --out "$WORK" --effort high
+python3 evals/gpt-roles/gr_cli.py records --out "$WORK"
 python3 evals/gpt-roles/gr_cli.py language-results --out $WORK
 python3 evals/gpt-roles/gr_cli.py decide --out $WORK
 ```
@@ -36,14 +36,20 @@ status line, a model other than the candidate in the rollout, or a model without
 request in the run's own Codex rollout (`harness/pricing.py`); wall time is the runner's own duration. A case with several reps
 counts as passed only when every rep passed, and by its mean cost and wall time.
 
+`--effort` overrides the case's default. The evaluation enables `max` for both Astra models, `gpt-6.1-terra`, and
+`gpt-6.2-sol`. Text review uses its fixed effort. `--dry-run` prints the command without calling a model.
+
+`records` prints one row per case, model, and effort. Pass `--deciding-case W4` to require reps 1 and 2 at each recorded
+W4 effort.
+
 The scratch case 7 check compares the total without thousands separators, because a correct answer such as `3,075` failed the
 original check.
 
 ## Decision
 
-`decide` applies `docs/dev-rules/evaluation.md` per role: pass every case, drop a candidate more than 1.5 times and 60 seconds
-slower on a case, take the lowest cost, and let the faster candidate win within 10 percent or $0.05. It then prints the registry
-rows to change:
+`decide` applies `docs/dev-rules/evaluation.md` to the `high` results per role. It requires every case to pass and drops a
+candidate more than 1.5 times and 60 seconds slower on a case. It takes the lowest cost and lets the faster candidate win
+within 10 percent or $0.05. It then prints the registry rows to change.
 
 - `gpt-6.2-sol` replaces `gpt-6.1-sol` everywhere only when it passes every case `gpt-6.1-sol` passes in every sol role, is
   dropped on no case, and costs less over all sol-role cases outside the tie band. A role that `gpt-6.1-terra` or `gpt-6-luna`

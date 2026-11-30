@@ -4,11 +4,13 @@ write one result file. Starting a run is the only step that costs model calls.""
 from __future__ import annotations
 
 import json
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -18,10 +20,24 @@ import gr_text_cases
 import gr_worker_cases
 
 RUNNER_TIMEOUT = 1500
+DESIGN_INSTRUCTIONS = (
+    "Choose one option that meets the assignment's constraints. Return only a JSON object with the exact option "
+    "label in `choice` and a list of strings in `reasons` explaining which constraints rule out the other options. "
+    "Make no file edits.\n"
+)
 
 
 class CaseError(RuntimeError):
     """The run could not be graded: no verified status, no rollout, or an unpriced model. The case is rerun, not failed."""
+
+
+def case_with_effort(case_id: str, model: str, effort: str | None) -> gr_cases.Case:
+    case = gr_cases.CASES[case_id]
+    selected = case.effort if effort is None else effort
+    allowed = (case.effort,) if case.kind == "text-review" else gr_core.allowed_efforts(model)
+    if selected not in allowed:
+        raise CaseError(f"{case_id} with {model} allows effort {', '.join(allowed)}")
+    return replace(case, effort=selected)
 
 
 def runner_path(plugin: Path) -> Path:
@@ -121,6 +137,25 @@ def run_worker_case(case: gr_cases.Case, model: str, work: Path, plugin: Path, r
     return finish(case, model, rep, failures, gr_core.rollout_cost(rollout, model), wall, rollout.as_posix())
 
 
+def prepare_design(case: gr_cases.DesignCase, model: str, work: Path, plugin: Path) -> tuple[list[str], Path, Path]:
+    repo, assignment = work / "repo", work / "assignment.txt"
+    instructions, result = work / "instructions.txt", work / "answer.json"
+    repo.mkdir()
+    gr_worker_cases.git(repo, "init", "-q", "-b", "main")
+    assignment.write_text(case.assignment, encoding="utf-8")
+    instructions.write_text(DESIGN_INSTRUCTIONS, encoding="utf-8")
+    argv = runner_argv(plugin, "design", model, case.effort, assignment, result, ("--instructions", str(instructions)), user_requested=True)
+    return argv, repo, result
+
+
+def run_design_case(case: gr_cases.DesignCase, model: str, work: Path, plugin: Path, rep: int) -> dict[str, Any]:
+    argv, repo, answer = prepare_design(case, model, work, plugin)
+    status, wall = run_and_verify(argv, repo, model, case.effort)
+    rollout = rollout_of(status)
+    failures = gr_cases.design_failures(case, answer.read_text(encoding="utf-8"))
+    return finish(case, model, rep, failures, gr_core.rollout_cost(rollout, model), wall, rollout.as_posix())
+
+
 def run_text_review_case(case: gr_cases.Case, model: str, work: Path, plugin: Path, rep: int) -> dict[str, Any]:
     """text_review.py prints no rollout path, so the review's own rollout is found by its temporary folder name and start time."""
     paths = gr_text_cases.seed(case.id, work)
@@ -138,16 +173,23 @@ def run_text_review_case(case: gr_cases.Case, model: str, work: Path, plugin: Pa
 
 RUNNERS = {"mr-review": run_reviewer_case, "scratch-validation": run_reviewer_case, "scratch-scout": run_scout_case,
            "scout-demo": run_scout_case, "researcher": run_researcher_case, "worker": run_worker_case,
-           "text-review": run_text_review_case}
+           "text-review": run_text_review_case, "design": run_design_case}
 
 
-def dry_check(case_id: str, model: str, plugin: Path) -> dict[str, Any]:
+def dry_check(case_id: str, model: str, plugin: Path, effort: str | None = None) -> dict[str, Any]:
     """Check a unit without a model call: the plugin copy lists the model, and the case seeds in a throwaway folder. Returns the
     command the run would start."""
-    case = gr_cases.CASES[case_id]
-    listed = json.loads((plugin / "config" / "model-registry.json").read_text(encoding="utf-8"))["runner"]["review_models"]
-    if model not in listed:
+    case = case_with_effort(case_id, model, effort)
+    registry = json.loads((plugin / "config" / "model-registry.json").read_text(encoding="utf-8"))
+    runner = registry["runner"]
+    if model not in runner["review_models"]:
         raise CaseError(f"the plugin copy's role runner does not list {model}")
+    levels = registry["efforts"]
+    allowed = registry["effort_rules"].get(model, levels)
+    if case.role == "reviewer":
+        allowed = set(allowed) & set(levels[:levels.index(runner["max_effort"]) + 1])
+    if case.effort not in allowed:
+        raise CaseError(f"the plugin copy does not allow {model} at {case.effort}; use a fresh --out folder")
     with tempfile.TemporaryDirectory(prefix="gr-dry-") as tmp:
         work = Path(tmp)
         if case.kind == "mr-review":
@@ -161,17 +203,22 @@ def dry_check(case_id: str, model: str, plugin: Path) -> dict[str, Any]:
             gr_worker_cases.seed(case.id, work / "repo")
         elif case.kind == "text-review":
             gr_text_cases.seed(case.id, work)
-        role = {"mr-review": "reviewer", "scratch-validation": "reviewer"}.get(case.kind, case.role)
-        command = (["text_review.py", "review", "--model", model] if case.kind == "text-review"
-                   else runner_argv(plugin, role, model, case.effort, Path("assignment.md"), Path("result.md"),
-                                    ("--validation",) if case.kind == "scratch-validation" else (), role not in ("reviewer",)))
-    return {"case": case_id, "model": model, "effort": case.effort, "command": " ".join(command)}
+        if case.kind == "design":
+            command, _, _ = prepare_design(case, model, work, plugin)
+        elif case.kind == "text-review":
+            command = ["text_review.py", "review", "--model", model]
+        else:
+            command = runner_argv(plugin, case.role, model, case.effort, Path("assignment.md"), Path("result.md"),
+                                  ("--validation",) if case.kind == "scratch-validation" else (), case.role != "reviewer")
+    return {"case": case_id, "model": model, "effort": case.effort, "command": shlex.join(command)}
 
 
-def execute(case_id: str, model: str, out: Path, rep: int, plugin: Path) -> dict[str, Any]:
+def execute(case_id: str, model: str, out: Path, rep: int, plugin: Path, effort: str | None = None) -> dict[str, Any]:
     """Run one case on one model and write its result file; a run that cannot be graded raises CaseError and writes none."""
-    case = gr_cases.CASES[case_id]
-    work = out / "work" / f"{case.role}__{case.id}__{model}__r{rep}"
+    case = case_with_effort(case_id, model, effort)
+    if rep < 1:
+        raise CaseError("--rep must be at least 1")
+    work = out / "work" / gr_core.run_name(case.role, case.id, model, case.effort, rep)
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     result = RUNNERS[case.kind](case, model, work, plugin, rep)

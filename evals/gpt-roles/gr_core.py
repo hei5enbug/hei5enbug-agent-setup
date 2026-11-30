@@ -21,14 +21,21 @@ from harness import pricing, usage  # noqa: E402
 
 SOL_CANDIDATES = ("gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna")
 LUNA_CANDIDATES = ("gpt-5.6-luna", "gpt-6-luna")
-ALL_CANDIDATES = tuple(dict.fromkeys(SOL_CANDIDATES + LUNA_CANDIDATES))
+ASTRA_CANDIDATES = ("gpt-6-astra", "gpt-6.2-astra")
+WORKER_CANDIDATES = tuple(dict.fromkeys(SOL_CANDIDATES + LUNA_CANDIDATES))
+ALL_CANDIDATES = WORKER_CANDIDATES + ASTRA_CANDIDATES
+EFFORTS = ("high", "xhigh", "max")
+MAX_EFFORT_MODELS = (*ASTRA_CANDIDATES, "gpt-6.1-terra", "gpt-6.2-sol")
 EXTRA_RUNNER_MODELS = ALL_CANDIDATES
 RESULT_KEYS = ("role", "case", "model", "effort", "rep", "passed", "failures", "cost_usd", "wall_seconds", "rollout")
 
 
+def allowed_efforts(model: str) -> tuple[str, ...]:
+    return EFFORTS if model in MAX_EFFORT_MODELS else EFFORTS[:-1]
+
+
 def plugin_copy(out: Path, ref: str = "HEAD", extra_models: tuple[str, ...] = EXTRA_RUNNER_MODELS) -> Path:
-    """Export `ref` of this repository into `out` (git archive, as the harness does) and let its role runner start the
-    extra candidate models. The copy changes only `runner.review_models`; nothing in the repository itself changes."""
+    """Export `ref` and configure the copied role runner for the evaluation's models and efforts."""
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -37,8 +44,12 @@ def plugin_copy(out: Path, ref: str = "HEAD", extra_models: tuple[str, ...] = EX
         archive.extractall(out, filter="data")
     registry_path = out / "config" / "model-registry.json"
     registry = json.loads(registry_path.read_text(encoding="utf-8"))
-    listed = registry["runner"]["review_models"]
-    registry["runner"]["review_models"] = [*listed, *(model for model in extra_models if model not in listed)]
+    runner = registry["runner"]
+    runner["review_models"] = list(dict.fromkeys((*runner["review_models"], *extra_models)))
+    runner["max_effort"] = EFFORTS[-1]
+    for model in ALL_CANDIDATES:
+        if model in runner["review_models"]:
+            registry["effort_rules"][model] = allowed_efforts(model)
     registry_path.write_text(json.dumps(registry, indent=2) + "\n", encoding="utf-8")
     return out
 
@@ -128,16 +139,26 @@ def run_timed(argv: list[str], cwd: Path, stdin: str | None = None, env: dict[st
     return done, round(time.monotonic() - started, 3)
 
 
-def result_path(out: Path, role: str, case: str, model: str, rep: int) -> Path:
-    return out / "results" / f"{role}__{case}__{model}__r{rep}.json"
+def run_name(role: str, case: str, model: str, effort: str, rep: int) -> str:
+    return f"{role}__{case}__{model}__{effort}__r{rep}"
+
+
+def result_path(out: Path, role: str, case: str, model: str, effort: str, rep: int) -> Path:
+    return out / "results" / f"{run_name(role, case, model, effort, rep)}.json"
 
 
 def write_result(out: Path, result: dict[str, Any]) -> Path:
-    path = result_path(out, result["role"], result["case"], result["model"], result["rep"])
+    path = result_path(out, result["role"], result["case"], result["model"], result["effort"], result["rep"])
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return path
 
 
 def load_results(out: Path) -> list[dict[str, Any]]:
-    return [json.loads(path.read_text(encoding="utf-8")) for path in sorted((out / "results").glob("*.json"))]
+    results = {}
+    for path in sorted((out / "results").glob("*.json")):
+        result = json.loads(path.read_text(encoding="utf-8"))
+        name = run_name(result["role"], result["case"], result["model"], result["effort"], result["rep"])
+        if path.stem == name or name not in results:
+            results[name] = result
+    return [results[name] for name in sorted(results)]

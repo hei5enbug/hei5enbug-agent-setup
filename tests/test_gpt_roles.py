@@ -1,11 +1,13 @@
 """Offline tests of the GPT role comparison: the decision rule, the cost and status evidence, the new cases, and one whole
 run with a fake role runner. No model is called."""
 import json
+import shlex
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "evals" / "gpt-roles"))
@@ -19,8 +21,8 @@ import gr_text_cases  # noqa: E402
 import gr_worker_cases  # noqa: E402
 
 
-def row(role, case, model, passed=True, cost=0.10, wall=60.0, rep=1):
-    return {"role": role, "case": case, "model": model, "effort": "high", "rep": rep, "passed": passed, "failures": [],
+def row(role, case, model, passed=True, cost=0.10, wall=60.0, rep=1, effort="high"):
+    return {"role": role, "case": case, "model": model, "effort": effort, "rep": rep, "passed": passed, "failures": [],
             "cost_usd": cost, "wall_seconds": wall, "rollout": ""}
 
 
@@ -69,9 +71,48 @@ class EfficiencyRuleTest(unittest.TestCase):
         self.assertEqual(gr_decide.role_decision(table, ("x", "y"), ["A"])["status"], "tie")
 
     def test_두_번째_반복은_평균으로_세고_한_번이라도_실패하면_실패다(self):
-        table = self.table(row("reviewer", "A", "x", cost=0.10, rep=1), row("reviewer", "A", "x", passed=False, cost=0.30, rep=2))
+        """기존 판정은 높은 노력의 반복만 합치고 그중 하나라도 실패하면 실패를 기록한다."""
+        # given
+        results = [row("reviewer", "A", "x", cost=0.10), row("reviewer", "A", "x", passed=False, cost=0.30, rep=2),
+                   row("reviewer", "A", "x", cost=0.90, effort="max")]
+        # when
+        table = self.table(*results)
+        # then
         self.assertFalse(table["x"]["A"]["passed"])
         self.assertAlmostEqual(table["x"]["A"]["cost"], 0.20)
+
+
+class RecordResultsTest(unittest.TestCase):
+    def test_사례와_모델이_같아도_노력마다_반복을_따로_기록한다(self):
+        """같은 사례와 모델의 다른 노력은 별도 행이 되고 각 행의 반복을 함께 센다."""
+        # given
+        results = [
+            row("worker", "W4", "gpt-6.1-terra", passed=False, cost=0.10, wall=9),
+            row("worker", "W4", "gpt-6.1-terra", cost=0.50, wall=15, rep=2),
+            row("worker", "W4", "gpt-6.1-terra", cost=0.75, wall=36, effort="max"),
+            row("worker", "W4", "gpt-6.1-terra", cost=0.85, wall=48, rep=2, effort="max"),
+        ]
+        # when
+        records = gr_decide.record_results(results, {"W4"})
+        # then
+        self.assertEqual(records, [
+            {"role": "worker", "case": "W4", "model": "gpt-6.1-terra", "effort": "high", "reps": 2,
+             "passed": False, "cost_usd": 0.30, "wall_seconds": 12},
+            {"role": "worker", "case": "W4", "model": "gpt-6.1-terra", "effort": "max", "reps": 2,
+             "passed": True, "cost_usd": 0.80, "wall_seconds": 42},
+        ])
+
+    def test_결정을_좌우하는_사례는_두_번째_반복을_요구한다(self):
+        """결정을 좌우하는 사례는 한 번만 통과한 노력에서 결과 행을 확정할 수 없다."""
+        with tempfile.TemporaryDirectory() as tmp:
+            # given
+            gr_core.write_result(Path(tmp), row("worker", "W4", "gpt-6.1-terra", effort="max"))
+            # when
+            done = subprocess.run([sys.executable, str(ROOT / "evals" / "gpt-roles" / "gr_cli.py"), "records",
+                                   "--out", tmp, "--deciding-case", "W4"], capture_output=True, text=True)
+            # then
+            self.assertEqual(done.returncode, 3)
+            self.assertIn("W4/gpt-6.1-terra/max requires reps 1 and 2", json.loads(done.stdout)["error"])
 
 
 def sol_rows(new_cost, old_cost=1.0, new_passes=True, role_set=gr_decide.SOL_ROLES):
@@ -169,12 +210,21 @@ class EvidenceTest(unittest.TestCase):
             found = gr_core.rollouts_since(0, "text-review-", "gpt-6.2-sol", home)
             self.assertEqual([path.name for path in found], ["rollout-b.jsonl"])
 
-    def test_플러그인_사본은_러너가_후보_모델을_시작하도록_목록만_늘린다(self):
+    def test_플러그인_사본에서만_평가_모델과_노력을_허용한다(self):
+        """플러그인 사본의 러너는 평가 모델과 노력을 허용하고 저장소 설정에는 영향이 없다."""
         with tempfile.TemporaryDirectory() as tmp:
+            # given
+            source = ROOT / "config" / "model-registry.json"
+            before = source.read_bytes()
+            # when
             copy = gr_core.plugin_copy(Path(tmp) / "plugin")
-            listed = json.loads((copy / "config" / "model-registry.json").read_text())["runner"]["review_models"]
-            self.assertIn("gpt-6.2-sol", listed)
-            self.assertIn("gpt-6-luna", listed)
+            # then
+            registry = json.loads((copy / "config" / "model-registry.json").read_text())
+            self.assertTrue({"gpt-6.2-sol", "gpt-6-luna", "gpt-6-astra", "gpt-6.2-astra"} <= set(registry["runner"]["review_models"]))
+            self.assertEqual(registry["runner"]["max_effort"], "max")
+            self.assertIn("max", registry["effort_rules"]["gpt-6.1-terra"])
+            self.assertNotIn("max", registry["effort_rules"]["gpt-6-luna"])
+            self.assertEqual(source.read_bytes(), before)
             self.assertTrue((copy / "scripts" / "role_runner.py").is_file())
 
 
@@ -307,16 +357,21 @@ class LanguageResultsTest(unittest.TestCase):
 
 
 FAKE_RUNNER = '''#!/usr/bin/env python3
-import json, sys, time
+import json, sys
 from pathlib import Path
 args = sys.argv[1:]
 role, model, effort = args[0], args[args.index("--model") + 1], args[args.index("--effort") + 1]
 result = Path(args[args.index("--result") + 1])
-text = Path("slugs/text.py")
-text.write_text(text.read_text().replace("out.append(char if char.isalnum() else \\"-\\")", "out.append(char if char.isalnum() else \\"-\\")").replace(
-    "return \\"\\".join(out).strip(\\"-\\")", "import re\\n    return re.sub(\\"-+\\", \\"-\\", \\"\\".join(out)).strip(\\"-\\")"))
-result.write_text("done")
-rollout = Path(sys.argv[0]).parent / "rollout.jsonl"
+if role == "design":
+    assert Path(args[args.index("--assignment") + 1]).read_text() == "Choose A, B or C."
+    assert "JSON object" in Path(args[args.index("--instructions") + 1]).read_text()
+    result.write_text(json.dumps({"choice": "B", "reasons": ["It survives a restart.", "It keeps one copy."]}))
+else:
+    text = Path("slugs/text.py")
+    text.write_text(text.read_text().replace('return "".join(out).strip("-")',
+        'import re\\n    return re.sub("-+", "-", "".join(out)).strip("-")'))
+    result.write_text("done")
+rollout = result.with_name("rollout.jsonl")
 usage = {"input_tokens": 100000, "cached_input_tokens": 0, "output_tokens": 10000}
 lines = [{"type": "session_meta", "payload": {"cwd": "/x"}}, {"type": "turn_context", "payload": {"model": model, "effort": effort}},
          {"type": "event_msg", "payload": {"type": "token_count", "info": {"last_token_usage": usage, "total_token_usage": usage}}}]
@@ -341,18 +396,66 @@ class DryCheckTest(unittest.TestCase):
             with self.assertRaises(gr_run.CaseError):
                 gr_run.dry_check("W1", "gpt-5.6-luna", plugin)
 
+    def test_가짜_러너로_아스트라와_테라의_평가_명령을_미리_확인한다(self):
+        """두 아스트라 후보와 최고 노력의 테라로 실행할 명령을 모델 호출 없이 확인한다."""
+        with tempfile.TemporaryDirectory() as tmp:
+            # given
+            out = Path(tmp)
+            plugin = gr_core.plugin_copy(out / "plugin")
+            fake = plugin / "scripts" / "role_runner.py"
+            marker = out / "runner-started"
+            fake.write_text(f"from pathlib import Path\nPath({str(marker)!r}).touch()\n" + FAKE_RUNNER, encoding="utf-8")
+            cli = [sys.executable, str(ROOT / "evals" / "gpt-roles" / "gr_cli.py"), "run"]
+            for case, model, effort in (("T89", "gpt-6-astra", "high"), ("T89", "gpt-6.2-astra", "xhigh"),
+                                        ("W4", "gpt-6.1-terra", "max")):
+                with self.subTest(case=case, model=model, effort=effort):
+                    # when
+                    done = subprocess.run([*cli, case, model, "--out", tmp, "--effort", effort, "--dry-run"],
+                                          capture_output=True, text=True)
+                    # then
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    report = json.loads(done.stdout)
+                    self.assertEqual((report["case"], report["model"], report["effort"]), (case, model, effort))
+                    argv = shlex.split(report["command"])
+                    self.assertEqual(argv[argv.index("--effort") + 1], effort)
+                    self.assertFalse(marker.exists())
+
+    def test_지원하지_않는_노력으로는_실행할_수_없다(self):
+        """모델이나 실행 경로가 허용하지 않는 노력은 실행 명령을 만들기 전에 거부한다."""
+        with tempfile.TemporaryDirectory() as tmp:
+            # given
+            plugin = gr_core.plugin_copy(Path(tmp) / "plugin")
+            for case, model, effort in (("W4", "gpt-6-luna", "max"), ("TR1", "gpt-6.2-sol", "xhigh")):
+                with self.subTest(case=case, model=model, effort=effort):
+                    # when
+                    with self.assertRaises(gr_run.CaseError) as error:
+                        gr_run.dry_check(case, model, plugin, effort)
+                    # then
+                    self.assertIn("allows effort", str(error.exception))
+
 
 class WholeRunTest(unittest.TestCase):
     def test_가짜_러너로_작업자_사례_한_번을_끝까지_돌리고_결과_파일을_쓴다(self):
+        """작업자 사례를 같은 반복 번호로 다시 실행해도 노력이 다르면 두 결과가 모두 남는다."""
         with tempfile.TemporaryDirectory() as tmp:
-            plugin = Path(tmp) / "plugin"
+            # given
+            out, plugin = Path(tmp) / "out", Path(tmp) / "plugin"
             (plugin / "scripts").mkdir(parents=True)
             (plugin / "scripts" / "role_runner.py").write_text(FAKE_RUNNER, encoding="utf-8")
-            result = gr_run.execute("W1", "gpt-6.2-sol", Path(tmp) / "out", 1, plugin)
+            first = gr_run.execute("W1", "gpt-6.2-sol", out, 1, plugin)
+            legacy = out / "results" / "worker__W1__gpt-6.2-sol__r1.json"
+            legacy.write_text(json.dumps({**first, "passed": False}), encoding="utf-8")
+            # when
+            result = gr_run.execute("W1", "gpt-6.2-sol", out, 1, plugin, "max")
+            # then
+            self.assertTrue(first["passed"], first["failures"])
             self.assertTrue(result["passed"], result["failures"])
             self.assertAlmostEqual(result["cost_usd"], 0.2 + 0.1)
-            self.assertTrue(gr_core.result_path(Path(tmp) / "out", "worker", "W1", "gpt-6.2-sol", 1).is_file())
-            self.assertEqual(len(gr_core.load_results(Path(tmp) / "out")), 1)
+            self.assertEqual({path.name for path in (out / "results").iterdir()},
+                             {legacy.name, "worker__W1__gpt-6.2-sol__high__r1.json", "worker__W1__gpt-6.2-sol__max__r1.json"})
+            self.assertEqual(gr_core.load_results(out), [first, result])
+            self.assertNotEqual(first["rollout"], result["rollout"])
+            self.assertTrue(Path(first["rollout"]).is_file())
 
     def test_러너가_검증하지_못하면_채점하지_않고_오류를_낸다(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -362,6 +465,42 @@ class WholeRunTest(unittest.TestCase):
             with self.assertRaises(gr_run.CaseError):
                 gr_run.execute("W1", "gpt-6.2-sol", Path(tmp) / "out", 1, plugin)
             self.assertEqual(gr_core.load_results(Path(tmp) / "out") if (Path(tmp) / "out" / "results").exists() else [], [])
+
+
+class DesignChoicesTest(unittest.TestCase):
+    def design_case(self):
+        return gr_cases.DesignCase("D-demo", "design", "design", "new", assignment="Choose A, B or C.",
+                                   expected_choice="B", required_reasons=(r"survives a restart", r"one copy"))
+
+    def test_유효한_선택과_두_제약을_제시하면_설계_사례를_통과한다(self):
+        """설계 사례는 실행기가 고른 유효한 선택지와 두 제약을 읽어 통과로 기록한다."""
+        with tempfile.TemporaryDirectory() as tmp:
+            # given
+            out, plugin = Path(tmp) / "out", Path(tmp) / "plugin"
+            (plugin / "scripts").mkdir(parents=True)
+            (plugin / "scripts" / "role_runner.py").write_text(FAKE_RUNNER, encoding="utf-8")
+            case = self.design_case()
+            # when
+            with patch.dict(gr_cases.CASES, {case.id: case}):
+                result = gr_run.execute(case.id, "gpt-6-astra", out, 1, plugin, "xhigh")
+            # then
+            self.assertTrue(result["passed"], result["failures"])
+            self.assertEqual((result["role"], result["effort"]), ("design", "xhigh"))
+            self.assertEqual(gr_core.load_results(out), [result])
+
+    def test_잘못된_선택이나_빠진_제약이_있으면_설계_사례를_실패한다(self):
+        """선택지가 틀리거나 필요한 제약을 빠뜨렸거나 JSON 형식이 아니면 설계 사례에 실패한다."""
+        # given
+        case = self.design_case()
+        wrong_choice = json.dumps({"choice": "A", "reasons": ["It survives a restart.", "It keeps one copy."]})
+        missing_reason = json.dumps({"choice": "B", "reasons": ["It survives a restart."]})
+        for answer, message in ((wrong_choice, "expected option B"), (missing_reason, "no reason matches one copy"),
+                                ("I choose B.", "the design answer is not valid JSON")):
+            with self.subTest(answer=answer):
+                # when
+                failures = gr_cases.design_failures(case, answer)
+                # then
+                self.assertEqual(failures, [message])
 
 
 if __name__ == "__main__":

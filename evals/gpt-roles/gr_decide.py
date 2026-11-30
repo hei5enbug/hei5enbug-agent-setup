@@ -39,12 +39,33 @@ def tied(first: float, second: float) -> bool:
     return gap <= TIE_DOLLARS or gap <= TIE_PERCENT * min(first, second)
 
 
+def record_results(results: Iterable[dict[str, Any]], deciding_cases: set[str]) -> list[dict[str, Any]]:
+    """Aggregate each case, model, and effort into one record with the mean cost and wall time per rep."""
+    grouped: dict[tuple[str, str, str, str], dict[int, dict[str, Any]]] = defaultdict(dict)
+    for item in results:
+        key = (item["role"], item["case"], item["model"], item["effort"])
+        grouped[key][item["rep"]] = item
+    missing = deciding_cases - {case for _, case, _, _ in grouped}
+    if missing:
+        raise ValueError(f"no results for deciding cases: {', '.join(sorted(missing))}")
+    rows = []
+    for (role, case, model, effort), by_rep in sorted(grouped.items()):
+        if case in deciding_cases and by_rep.keys() != {1, 2}:
+            raise ValueError(f"{case}/{model}/{effort} requires reps 1 and 2, found {sorted(by_rep)}")
+        items = by_rep.values()
+        reps = len(items)
+        rows.append({"role": role, "case": case, "model": model, "effort": effort, "reps": reps,
+                     "passed": all(item["passed"] for item in items),
+                     "cost_usd": round(sum(item["cost_usd"] for item in items) / reps, 6),
+                     "wall_seconds": round(sum(item["wall_seconds"] for item in items) / reps, 3)})
+    return rows
+
+
 def cells(results: Iterable[dict[str, Any]], role: str) -> dict[str, dict[str, dict[str, Any]]]:
-    """model -> case -> {passed, cost, wall} over the role's result files; several reps pass only when all reps pass and
-    count by their mean cost and wall time."""
+    """Return model -> case -> {passed, cost, wall} for the original high-effort comparison."""
     grouped: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
     for result in results:
-        if result["role"] == role:
+        if result["role"] == role and result["effort"] == "high":
             grouped[result["model"]][result["case"]].append(result)
     table: dict[str, dict[str, dict[str, Any]]] = {}
     for model, by_case in grouped.items():
@@ -91,7 +112,7 @@ def total_cost(table: dict[str, dict[str, dict[str, Any]]], model: str) -> float
 
 
 def role_cases(results: list[dict[str, Any]], role: str) -> list[str]:
-    return sorted({item["case"] for item in results if item["role"] == role})
+    return sorted({item["case"] for item in results if item["role"] == role and item["effort"] == "high"})
 
 
 def sol_decision(results: list[dict[str, Any]]) -> dict[str, Any]:

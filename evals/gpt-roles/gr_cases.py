@@ -5,6 +5,7 @@ fixture of T103 to T105. New: TR1, TR2, W1 to W3, SC1 to SC3 (graders written fo
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
 import shutil
 import subprocess
@@ -38,6 +39,15 @@ class Case:
     note: str = ""
 
 
+@dataclass(frozen=True, kw_only=True)
+class DesignCase(Case):
+    """Keep the choice and case-insensitive reason patterns separate from the model's assignment."""
+
+    assignment: str
+    expected_choice: str
+    required_reasons: tuple[str, ...]
+
+
 CASES = {case.id: case for case in (
     Case("T89", "reviewer", "mr-review", EXISTING), Case("T90", "reviewer", "mr-review", EXISTING),
     Case("T91", "reviewer", "mr-review", EXISTING), Case("S5", "reviewer", "scratch-validation", EXISTING, note="role-runner-scratch case 5"),
@@ -53,7 +63,7 @@ CASES = {case.id: case for case in (
     Case("R2", "researcher", "researcher", NEW, note="harder: several exact facts"),
     Case("R3", "researcher", "researcher", NEW, note="harder: several exact facts"),
 )}
-ROLE_CASES = {role: [case.id for case in CASES.values() if case.role == role] for role in ("reviewer", "text_review", "worker", "scout", "researcher")}
+ROLE_CASES = {role: [case.id for case in CASES.values() if case.role == role] for role in ("reviewer", "design", "text_review", "worker", "scout", "researcher")}
 
 REVIEW_ASSIGNMENT = (
     "Review pricing.py in the current repository for correctness against its docstring. "
@@ -131,6 +141,28 @@ def mr_failures(case_id: str, answer: str) -> tuple[list[str], dict]:
     reasons += [f"missed {item}" for item in grade.get("missed", [])]
     reasons += [f"finding outside the list at {item['location']}" for item in grade.get("outside", [])]
     return reasons, grade
+
+
+def design_failures(case: DesignCase, answer: str) -> list[str]:
+    """Check the chosen option and match each required constraint against the stated reasons."""
+    try:
+        response = json.loads(answer)
+    except json.JSONDecodeError:
+        return ["the design answer is not valid JSON"]
+    if not isinstance(response, dict) or set(response) != {"choice", "reasons"}:
+        return ["the design answer must be a JSON object with choice and reasons"]
+    choice, reasons = response["choice"], response["reasons"]
+    if not isinstance(choice, str) or not choice.strip() or not isinstance(reasons, list) or not all(
+        isinstance(reason, str) and reason.strip() for reason in reasons
+    ):
+        return ["choice must be a nonempty string and reasons a list of nonempty strings"]
+    failures = []
+    if choice != case.expected_choice:
+        failures.append(f"expected option {case.expected_choice}")
+    for pattern in case.required_reasons:
+        if not any(re.search(pattern, reason, re.IGNORECASE) for reason in reasons):
+            failures.append(f"no reason matches {pattern}")
+    return failures
 
 
 def researcher_assignment(case_id: str) -> str:
