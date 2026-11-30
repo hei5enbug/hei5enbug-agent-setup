@@ -142,14 +142,38 @@ the same scanner before it is posted. It also reads the list that the plugin own
 
 ## Required checks at commit and push
 
-A `PreToolUse` hook on `Bash`, `scripts/required_checks_hook.py`, runs on both hosts. When a command runs `git commit`
-or `git push`, including with global options such as `-C` or `-c`, or inside `&&`, `;`, `|`, or a subshell, it adds one
-reminder to the model's context: before a commit or push, the reply lists each check that the project instructions or a
-changed skill require, as done or as not done with its reason, and a check not done is never waived by judging the
-change small. Any other command, malformed input, and a missing command produce no output. The hook never blocks or
-approves anything; it only adds context. It exists because, in 7 of 1,259 Claude Code main sessions between 2026-10-04
-and 2026-11-03, the agent finished, committed, or pushed with a required check skipped by its own judgment or offered
-instead of run.
+The Bash dispatcher runs `scripts/required_checks_hook.py` before a tool call. The hook reminds the agent to list each
+required check before a commit or an allowed push. It denies a push when any selected tip lacks whole-suite evidence
+or the hook needs an explicit refspec to resolve the tips locally.
+
+### Whole-suite evidence
+
+From the repository that supplies the pushed refs, use the following commands to record whole-suite evidence.
+Replace `<plugin-root>` with the plugin's source directory.
+
+| Action | Command |
+| --- | --- |
+| Save or replace the whole suite for the repository | `python3 "<plugin-root>/scripts/required_checks.py" suite '<command>' ...` |
+| Run one saved command on a clean checkout of the ref's tip | `python3 "<plugin-root>/scripts/required_checks.py" run -- <command> [args...]` |
+| Record the user's approval to push a commit with unrelated failures | `python3 "<plugin-root>/scripts/required_checks.py" allow --commit <commit>` |
+
+The evidence store records the repository, commit, command, checkout cleanliness, exit code, and output tail. A
+passing clean-tree record covers later pushes of that exact commit. Approval covers failed clean-tree runs already
+recorded for the saved suite at the approved commit. See [whole-suite evidence](../instructions/push-evidence.md)
+for the suite selection and failure rules.
+
+The table shows when the hook looks for evidence. The hook uses local Git reads and the saved evidence.
+
+| Push target | What the hook checks |
+| --- | --- |
+| Branch or other ref | It checks the source commit unless the destination's local remote-tracking ref already equals it. |
+| Explicit, all, or automatically followed tag | It checks the tagged commit unless a remote-tracking ref of the destination remote already contains it. |
+| Deletion | It requires no evidence. |
+| Matching refs, `--all`, `--mirror`, or an unresolved default | It asks for an explicit refspec. |
+
+A timeout or internal error reports one line with the evidence command and a retry step. The Bash dispatcher's
+`onFailure` setting blocks the call on Claude Code. On Codex, `onFailure` has no effect and a failed `PreToolUse`
+hook lets the tool call continue.
 
 ## Orca session start
 

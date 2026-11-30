@@ -149,6 +149,32 @@ def test_내부_오류를_낸_검사는_이름으로_알리되_막지_않고_뒤
     assert calls() == ["broken", "after"]
 
 
+@pytest.mark.parametrize(("outcome", "status"), [
+    pytest.param("raise RuntimeError('detail')", 1, id="증거 검사 내부 오류를 전달한다"),
+    pytest.param("time.sleep(30)", 1, id="증거 검사 시간 초과를 전달한다"),
+    pytest.param("return 0", 0, id="제시간에 마친 증거 검사는 통과한다"),
+])
+def test_push_evidence_failure_propagates_to_host(fakes, outcome, status):
+    """푸시 증거 검사 실패는 호스트에 넘기고 성공하면 남은 검사를 실행한다."""
+    # given
+    evidence = fakes("evidence", outcome)
+    after = fakes("later", "return 0")
+    checks = (fake_check(ORDER[1], evidence, limit=0.3), fake_check(ORDER[2], after))
+
+    # when
+    stdout, stderr, code = dispatcher.run_checks(event_bytes("git push origin main"), checks,
+                                                start=hook_runtime.time.time())
+
+    # then
+    assert code == status and stdout == ""
+    if status:
+        assert stderr.count("\n") == 1
+        assert "required_checks.py run --" in stderr and "retry the push" in stderr
+        assert "detail" not in stderr and calls() == ["evidence"]
+    else:
+        assert stderr == "" and calls() == ["evidence", "later"]
+
+
 def test_입력에_필요한_낱말이_없으면_그_검사는_불러오지도_않는다(fakes):
     # given
     skipped = fakes("skipped", "return 0")

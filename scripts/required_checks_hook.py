@@ -1,8 +1,4 @@
-"""PreToolUse hook: before a git commit or push, remind the agent to list the checks its instructions require.
-
-It only adds context and never blocks. The input is parsed only when its raw text contains git and a commit or push
-word.
-"""
+"""Check whole-suite push evidence and remind the agent to list required checks."""
 
 from __future__ import annotations
 
@@ -10,6 +6,9 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
+
+import hook_runtime
 
 SEPARATORS = "();<>|&\n"
 WHITESPACE = " \t\r"
@@ -103,28 +102,59 @@ def runs_commit_or_push(command: str) -> bool:
     return any(git_subcommand(tokens) in REQUIRED_SUBCOMMANDS for tokens in segments_of(command))
 
 
-def command_of(raw: str) -> str | None:
+def event_of(raw: str) -> tuple[str, object, object] | None:
     try:
         event = json.loads(raw)
     except ValueError:
         return None
     tool_input = event.get("tool_input") if isinstance(event, dict) else None
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
-    return command if isinstance(command, str) else None
+    if not isinstance(command, str):
+        return None
+    return command, event.get("cwd"), tool_input.get("workdir")
+
+
+def command_of(raw: str) -> str | None:
+    event = event_of(raw)
+    return event[0] if event else None
+
+
+def evidence_decision(command: str, cwd: Path) -> str | None:
+    from required_checks import Evidence, PushResolutionError, push_command_denial, state_path
+
+    try:
+        return push_command_denial(Evidence(state_path()), command, cwd)
+    except PushResolutionError as error:
+        return str(error)
 
 
 def main() -> int:
     raw = sys.stdin.read()
     if "git" not in raw or ("commit" not in raw and "push" not in raw):
         return 0
-    command = command_of(raw)
-    if command is not None and runs_commit_or_push(command):
-        output = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": MESSAGE}}
+    event = event_of(raw)
+    if event is None:
+        return 0
+    command, event_cwd, workdir = event
+    output = {"hookSpecificOutput": {"hookEventName": "PreToolUse"}}
+    if "git" in command and "push" in command:
+        try:
+            cwd = Path(event_cwd) if isinstance(event_cwd, str) and event_cwd else Path.cwd()
+            if isinstance(workdir, str) and workdir:
+                cwd /= workdir
+            reason = evidence_decision(command, cwd)
+        except Exception:
+            print(hook_runtime.required_checks_failure("could not check push evidence"), file=sys.stderr)
+            return 1
+        if reason:
+            output["hookSpecificOutput"].update(permissionDecision="deny", permissionDecisionReason=reason)
+            print(json.dumps(output, ensure_ascii=False))
+            return 0
+    if runs_commit_or_push(command):
+        output["hookSpecificOutput"]["additionalContext"] = MESSAGE
         print(json.dumps(output, ensure_ascii=False))
     return 0
 
 
 if __name__ == "__main__":
-    import hook_runtime
-
     sys.exit(hook_runtime.run("required_checks_hook.py", main))

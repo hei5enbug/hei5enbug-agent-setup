@@ -186,8 +186,17 @@ def report_error(script: str, error: BaseException | str) -> None:
     print(error_message(script, error), file=sys.stderr)
 
 
-def timeout_result(script: str, event: object, budget: float) -> tuple[str, str, int]:
+def required_checks_failure(reason: str) -> str:
+    return (
+        f"hei5enbug-agent-setup required checks hook {reason}. "
+        "Check the evidence with required_checks.py run -- <command> and retry the push."
+    )
+
+
+def timeout_result(script: str, event: object, budget: float, raw: bytes = b"") -> tuple[str, str, int]:
     """The stdout text, stderr text, and exit status of a hook that ran out of time."""
+    if script == "required_checks_hook.py" and event == "PreToolUse" and b"git" in raw and b"push" in raw:
+        return "", required_checks_failure("ran out of time checking push evidence") + "\n", 1
     if event not in DENY_EVENTS or script not in DENY_STYLES:
         return "", "", 0
     if _push_scan is None:
@@ -339,7 +348,7 @@ def run(script: str, main) -> int:
     _deadline = started_at(now) + budget
     left = _deadline - now
     if left <= 0:
-        return _emit(script, event, budget, real_out, real_err)
+        return _emit(script, event, budget, raw, real_out, real_err)
     sys.stdin = io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", errors="replace")
     out, err = _stream(), _stream()
     sys.stdout, sys.stderr = out, err
@@ -361,7 +370,7 @@ def run(script: str, main) -> int:
     except HookTimeout:
         _disarm()
         sys.stdout, sys.stderr = real_out, real_err
-        return _emit(script, event, budget, real_out, real_err)
+        return _emit(script, event, budget, raw, real_out, real_err)
     finally:
         sys.stdout, sys.stderr = real_out, real_err
         _push_scan = None
@@ -381,8 +390,8 @@ def _finish(script: str, main) -> int:
     return code if isinstance(code, int) else 0
 
 
-def _emit(script: str, event: object, budget: float, real_out, real_err) -> int:
-    text, error_text, code = timeout_result(script, event, budget)
+def _emit(script: str, event: object, budget: float, raw: bytes, real_out, real_err) -> int:
+    text, error_text, code = timeout_result(script, event, budget, raw)
     if text:
         real_out.write(text)
         real_out.flush()
@@ -411,7 +420,7 @@ def run_budgeted(script: str, main, raw: bytes, event: object, budget: float, st
     deadline = start + budget
     left = deadline - time.time()
     if left <= 0:
-        return CheckResult(*timeout_result(script, event, budget))
+        return CheckResult(*timeout_result(script, event, budget, raw))
     real = sys.stdin, sys.stdout, sys.stderr
     sys.stdin = io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", errors="replace")
     out, err = _stream(), _stream()
@@ -435,7 +444,7 @@ def run_budgeted(script: str, main, raw: bytes, event: object, budget: float, st
     except HookTimeout:
         _disarm()
         sys.stdin, sys.stdout, sys.stderr = real
-        return CheckResult(*timeout_result(script, event, budget))
+        return CheckResult(*timeout_result(script, event, budget, raw))
     finally:
         sys.stdin, sys.stdout, sys.stderr = real
         _deadline = None

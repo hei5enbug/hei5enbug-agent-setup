@@ -1,12 +1,15 @@
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+from test_required_checks import checkout, git  # noqa: F401
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = REPO_ROOT / "scripts"
@@ -84,4 +87,53 @@ def test_Bash_입력_ls_tmp_work은_어떤_훅도_실행_파일을_부르거나_
                                capture_output=True, env=environment, timeout=60, cwd=base)
         assert again.returncode in (0, 1), again.stderr
     assert calls.read_text() == ""
+    assert net.read_text() == ""
+
+
+@pytest.mark.parametrize("current", [
+    pytest.param(True, id="목적지가 최신이면 허용한다"),
+    pytest.param(False, id="목적지가 다르고 증거가 없으면 거부한다"),
+])
+def test_push_evidence_uses_only_local_git_reads(sandbox, checkout, tmp_path, current):
+    """푸시 증거를 허용하거나 거부할 때 Git의 로컬 읽기 명령만 실행한다."""
+    # given
+    base, stubs, calls, guard = sandbox
+    net = base / "net.log"
+    calls.write_text("")
+    net.write_text("")
+    git(checkout.directory, "remote", "add", "origin", "https://example.com/demo.git")
+    if current:
+        git(checkout.directory, "update-ref", "refs/remotes/origin/main", "HEAD")
+    probe = tmp_path / "git-probe"
+    probe.mkdir()
+    git_probe = probe / "git"
+    real_git = shutil.which("git")
+    git_probe.write_text(
+        f"#!{sys.executable}\n"
+        "import os, sys\n"
+        "args = sys.argv[1:]\n"
+        "verb = args[args.index('-C') + 2]\n"
+        f"with open({str(calls)!r}, 'a') as log:\n"
+        "    log.write('git ' + verb + '\\n')\n"
+        "assert os.environ['GIT_ALLOW_PROTOCOL'] == ''\n"
+        "assert verb in ('config', 'for-each-ref', 'remote', 'rev-parse', 'symbolic-ref')\n"
+        f"os.execv({real_git!r}, [{real_git!r}, *args])\n",
+        encoding="utf-8",
+    )
+    git_probe.chmod(0o700)
+    payload = json.dumps({"hook_event_name": "PreToolUse", "cwd": str(checkout.directory), "tool_name": "Bash",
+                          "tool_input": {"command": "git push origin refs/heads/main:refs/heads/main"}})
+    environment = {"PATH": os.pathsep.join((str(probe), str(stubs))), "HOME": str(base / "home"),
+                   "XDG_STATE_HOME": str(base / "state"), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+                   "PYTHONPATH": str(guard), "NET_LOG": str(net)}
+
+    # when
+    result = subprocess.run([sys.executable, str(SCRIPTS / "required_checks_hook.py")], input=payload,
+                            text=True, capture_output=True, env=environment, timeout=10, cwd=base)
+
+    # then
+    assert result.returncode == 0, result.stderr
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    assert output.get("permissionDecision") == (None if current else "deny")
+    assert {"git config", "git rev-parse"} == set(calls.read_text().splitlines())
     assert net.read_text() == ""

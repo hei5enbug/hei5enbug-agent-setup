@@ -69,6 +69,7 @@ Before reporting the work finished, and before each commit or push, list every c
 or a skill you used or changed require for this change, such as an evaluation, a test run, or a final review, and
 show each as done, or as not done with its reason. Never waive one by your own judgment of the change's size or kind.
 Do not commit or push while one is not done unless the user agrees after seeing that list.
+Before each push, read [whole-suite evidence](push-evidence.md).
 
 ## Unfinished agreed items
 

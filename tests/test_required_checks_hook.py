@@ -1,4 +1,4 @@
-"""PreToolUse hook that reminds the agent to list required checks before a commit or push. It never blocks."""
+"""Check the required-checks hook's Bash input and response."""
 
 from __future__ import annotations
 
@@ -7,6 +7,12 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+
+import pytest
+
+from test_required_checks import PYTHON_SUITE, checkout, record  # noqa: F401
+from required_checks import Evidence, state_path
+import required_checks_hook
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "required_checks_hook.py"
 MESSAGE = (
@@ -32,33 +38,33 @@ class RequiredChecksHookTest(unittest.TestCase):
         output = json.loads(result.stdout)
         self.assertEqual(output["hookSpecificOutput"]["additionalContext"], MESSAGE)
 
-    def test_커밋과_푸시_명령은_필수_검사_목록_알림을_출력한다(self):
+    def test_커밋_명령은_필수_검사_목록_알림을_출력한다(self):
         # Given
-        commands = ["git commit -m x", "git -C /tmp/work push origin main"]
+        commands = ["git commit -m x", "git -C /tmp/work commit -m x"]
 
         for command in commands:
             with self.subTest(command=command):
                 # When / Then
                 self.assert_reminder(command)
 
-    def test_복합_명령_안의_커밋과_푸시도_알림을_출력한다(self):
+    def test_복합_명령_안의_커밋도_알림을_출력한다(self):
         # Given
         commands = [
             "cd /tmp/work && git add -A && git commit -m x",
-            "(git push)",
+            "(git commit -m demo)",
             "git status; git -c user.name=demo commit -m x",
-            "echo done | git push origin main",
-            "cd /tmp/work\ngit push origin main",
-            "git -C '/tmp/work (copy)' push",
+            "echo done | git commit -m demo",
+            "cd /tmp/work\ngit commit -m demo",
+            "git -C '/tmp/work (copy)' commit -m demo",
             "if true; then git commit -m demo; fi",
-            "if false; then echo a; elif true; then git push; else echo b; fi",
+            "if false; then echo a; elif true; then git commit -m demo; else echo b; fi",
             "if false; then echo a; else git commit -m demo; fi",
-            "while true; do git push; done",
+            "while true; do git commit -m demo; done",
             "until false; do git commit -m demo; break; done",
-            "! git push origin main",
-            "{ git push origin main; }",
+            "! git commit -m demo",
+            "{ git commit -m demo; }",
             "if ! git commit -m demo; then echo failed; fi",
-            "if true; then if true; then git push; fi; fi",
+            "if true; then if true; then git commit -m demo; fi; fi",
         ]
 
         for command in commands:
@@ -109,5 +115,50 @@ class RequiredChecksHookTest(unittest.TestCase):
         self.assertEqual(result.stdout.count("\n"), 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
+@pytest.mark.parametrize("passed", [
+    pytest.param(False, id="증거가 없으면 도구 호출을 거부한다"),
+    pytest.param(True, id="증거가 있으면 도구 호출을 허용한다"),
+])
+def test_pretooluse_checks_push_evidence(checkout, passed):
+    """작업 디렉터리에서 가리키는 푸시 커밋의 테스트 증거에 따라 결정한다."""
+    # given
+    evidence = Evidence(state_path())
+    evidence.save_suite(checkout, [PYTHON_SUITE])
+    if passed:
+        record(evidence, checkout)
+    event = {"hook_event_name": "PreToolUse", "cwd": str(checkout.directory.parent), "tool_name": "Bash",
+             "tool_input": {"command": "git status && git push origin main", "workdir": checkout.directory.name}}
+
+    # when
+    result = run_hook(json.dumps(event))
+
+    # then
+    assert result.returncode == 0, result.stderr
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    if passed:
+        assert "permissionDecision" not in output
+        assert "lists each check" in output["additionalContext"]
+    else:
+        assert output["permissionDecision"] == "deny"
+        assert "demo-tests python" in output["permissionDecisionReason"]
+
+
+def test_evidence_error_returns_one_retry_line(monkeypatch, capsys):
+    """증거 판정에서 예외가 나면 추적 정보 없이 재시도와 증거 명령을 안내한다."""
+    # given
+    import io
+
+    def fail(*_args):
+        raise RuntimeError("demo detail")
+
+    monkeypatch.setattr(required_checks_hook, "evidence_decision", fail)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(bash_event("git push origin main")))
+
+    # when
+    code = required_checks_hook.main()
+    result = capsys.readouterr()
+
+    # then
+    assert code == 1 and result.out == "" and result.err.count("\n") == 1
+    assert "required_checks.py run --" in result.err and "retry the push" in result.err
+    assert "demo detail" not in result.err
