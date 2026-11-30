@@ -28,9 +28,9 @@
 작업에서도 다른 저장소의 worktree 아래에 worktree를 두지 않는다. 그 worktree들은
 [Orca worktree 그룹](orca-groups.ko.md)대로 티켓으로 묶는다. 플러그인 훅은 그런 부모를 거부한다.
 
-- 파일을 전혀 수정하지 않는 세션은 새 터미널로 실행한다. 작업 저장소에서는 현재 worktree에서 실행하거나 Orca
-  orchestration의 `worker-start --worktree current --model <id> --effort <level>`로 실행하고, 다른 저장소에서는
-  대상의 workspace에서 실행한다.
+- 파일을 전혀 수정하지 않는 세션은 작업 저장소에서는 현재 worktree에서, 다른 저장소에서는 대상의 workspace에서
+  실행한다. "터미널에서 에이전트 시작"대로 시작하거나, 작업 저장소에서는 Orca orchestration의
+  `worker-start --worktree current --model <id> --effort <level>`를 쓴다.
 - 파일을 수정하는 세션은 아래 2~6단계로 하위 worktree를 만든다. 작업 저장소에서 Orca orchestration을 쓰면
   `worker-start --worktree new-child --name <branch> --base-branch <base> --model <id> --effort <level>`를 사용하고
   4단계를 적용한다. `new-top-level`은 사용하지 않는다.
@@ -38,8 +38,8 @@
   호스트 자체 worktree 도구로는 만들지 않는다. 그래야 Orca가 목록에 보여 준다. 플러그인 훅은 그 도구가 worktree를
   만들려 할 때 거부한다.
 - 세션 시작은 `--agent`를 붙인 `orca worktree create`, `orca agent launch`, `orca orchestration worker-start`, 그리고
-  `--command`가 `claude`나 `codex`를 실행하는 `orca terminal create`다. 모두 새 세션의 역할에 따라 새 세션의 모델과
-  effort를 적어야 하며, 사용자의 최신 프롬프트가 그 세션의 모델이나 effort를 정했다면 그것이 우선한다.
+  `claude`나 `codex`를 실행하는 `orca terminal create`나 `orca terminal send`다. 모두 새 세션의 역할에 따라 모델과
+  effort를 적으며, 사용자의 최신 프롬프트가 그것을 정했다면 그것이 우선한다.
 
   | 새 세션의 역할 | Claude Code | Codex |
   |---|---|---|
@@ -69,11 +69,11 @@
    `git -C <clone> worktree list --porcelain`에서 선택한 브랜치의 worktree를 찾은 뒤, 아래에서 처음 맞는 경우를 따른다.
    - 그 worktree가 Orca 목록에 자기 항목을 가지고 있다: `orca terminal list --worktree id:<worktree id> --json`으로
      확인한다. 그곳에 에이전트 터미널이 열려 있으면 사용자에게 그 터미널로 작업 요약을 보낼지 묻는다. 없으면
-     `orca terminal create --worktree id:<worktree id> --command "<host command>" --json`으로 에이전트를 시작하고 5단계로 진행한다.
+     "터미널에서 에이전트 시작"대로 에이전트를 시작하고 5단계로 진행한다.
    - 그 worktree가 자기 항목이 없다: workspace 안에 있는 worktree이고, Orca는 workspace의 터미널 중 어느 것이
      그 안에서 실행 중인지 구분하지 못한다. 사용자에게 workspace의 터미널 제목을 보여 주고, 그중 하나로 작업 요약을
-     보낼지, 아니면 새 터미널을 `orca terminal create --worktree id:<workspace id>
-     --title <branch> --command "cd '<worktree path>' && <host command>" --json`으로 시작할지 묻고, 이후 5단계로 진행한다.
+     보낼지, 아니면 그곳에서 "터미널에서 에이전트 시작"대로 에이전트를 시작할지 묻는다. 시작 명령은
+     `cd '<worktree path>' && <host command>`를 쓰고, 터미널을 만들면 `--title <branch>`를 붙인다.
    - 해당 브랜치의 worktree가 없다: "세션 위치"에서 정한 부모를 사용해
      `orca worktree create --repo id:<repoId> --name <branch> --base-branch <base>
      --agent <host> --model <id> --effort <level> --parent-worktree <parent> --json`을 실행한다.
@@ -83,15 +83,43 @@
    실행한다. 이미 로컬이나 `origin`에 있으면 `git -C <worktree path> switch <branch>`를 실행한 뒤,
    `git -C <worktree path> branch -D <Orca branch>`로 Orca가 만든 미사용 브랜치를 삭제한다.
    `orca worktree show`는 이전 이름을 표시할 수 있으므로 `orca worktree list`에서 이름을 확인한다.
-5. `orca terminal create`가 돌려준 핸들을 사용한다. `orca worktree create` 뒤에는
+5. 사용했거나 만든 터미널의 핸들을 사용한다. `orca worktree create` 뒤에는
    `orca terminal list --worktree id:<worktree id> --json`으로 에이전트 터미널을 찾는다.
    `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms 60000 --json`을 실행하고,
    `wait.satisfied`가 true이고 "다른 세션에 메시지 보내기"가 허용할 때만 보낸다. 더 긴 시간 제한으로 한 번 더
    기다리고, 여전히 false이면 인수인계가 시작되지 않았다고 보고한다.
 6. `orca terminal send --terminal <handle> --text "<brief>" --enter --json`으로 작업 요약을 보낸다.
-   요약에는 목표, 파일 경로를 포함해 지금까지 찾은 근거, 브랜치와 기준 브랜치, 수용 검사를 명시한다.
+   요약에는 목표, 파일 경로를 포함해 지금까지 찾은 근거, 브랜치와 기준 브랜치, 수용 검사를 명시한다. 결과 하나를
+   받는 작업 요약은 "결과 하나를 받는 인수인계"도 따른다.
 
    전송 결과가 `accepted: true`이면 인수인계가 끝난 것이다. 작업 완료를 기다리지 않는다.
+
+### 터미널에서 에이전트 시작
+
+- 한 번도 쓰지 않은 셸 터미널은 셸만 실행한다. `orca terminal read --terminal <handle> --screen --json`에는 빈 입력 줄의
+  셸 프롬프트만 보이고, `--screen` 없이 읽은 출력에는 이전 명령이 없다. 터미널 목록과 두 읽기를 확인하되 화면 읽기를
+  마지막에 한다. 하나라도 실패하거나 불확실하면 그 터미널은 건드리지 않는다.
+- 기존 workspace나 worktree에 한 번도 쓰지 않은 셸이 있으면 `orca terminal send --terminal <handle> --text "<host command>" --enter --json`으로
+  에이전트를 시작하고, 5단계에서 그 핸들을 쓴다. 그렇지 않으면
+  `orca terminal create --worktree id:<id> --command "<host command>" --json`을 쓴다.
+- Orca 상태 훅은 세션의 첫 프롬프트에서 한 번도 쓰지 않은 형제 셸을 닫는다.
+
+### 결과 하나를 받는 인수인계
+
+- 결과 하나를 받는 작업 요약은 보낸 쪽 터미널을 보고받을 곳으로 적는다. 보낸 쪽이 인수인계를 위해 대리 세션의
+  터미널을 만들었거나 한 번도 쓰지 않은 셸에서 에이전트를 시작했으면, 작업 요약 끝에
+  "This terminal belongs to the handoff; close it after your report."를 붙인다. 이미 에이전트를 실행한 터미널로
+  보내는 작업 요약에는 이 문장을 넣지 않는다.
+- 대리 세션은 보고하기 전에 자기 저장소에 [Orca worktree 상태](orca-worktree-status.ko.md)의 "작업이 끝날 때의 정리"를
+  실행하고, [세션 정리](session-cleanup.ko.md)의 "세션을 끝내도 되는지 답하기"를 따른다. 결과와 유지한 worktree마다의
+  이름과 이유를 `orca orchestration send --to <sender handle> --from "$ORCA_TERMINAL_HANDLE" --subject "Result" --body "<report>"
+  --type status --json`으로 보낸다.
+- 보고가 보낸 쪽에 닿으면 대리 세션은 마지막 동작으로 자기 소유의 인수인계 터미널만
+  `orca terminal close --terminal "$ORCA_TERMINAL_HANDLE" --json`으로 닫는다. 보고를 전달할 수 없거나, 남은 항목이 종료를
+  막거나, 질문이나 승인 프롬프트가 열려 있거나, 대리 세션의 백그라운드 작업이 아직 돌면 터미널을 열어 둔다. 보고를 보낼 수
+  있으면 무엇 때문에 열어 두었는지 보낸 쪽에 알린다.
+- 대리 세션의 터미널이 닫히면 보낸 쪽은 대리 세션의 자식 worktree에 "작업이 끝날 때의 정리"를 적용한다. Orca 상태 훅도
+  "인수인계 후"에 따라 보낸 쪽이 만든 자식을 확인한다.
 
 ## 다른 세션에 메시지 보내기
 
@@ -119,7 +147,9 @@ Orca CLI나 런타임을 사용할 수 없으면 일반 Git worktree를 사용�
 
 - 현재 요청에 대해 작업 저장소에서 할 일이 남지 않으면, [세션 정리](session-cleanup.ko.md)가 정한 대로 세션에 남은
   항목을 확인하고, 남은 것이 없을 때만 대상 worktree의 세션에서 계속하고 이 세션은 종료하라고 사용자에게 한 줄로
-  권한다. 남은 것이 있으면 권하지 않고 그 항목을 처리하거나 그것에 관해 묻는다. 세션을 직접 종료하지 않는다.
+  권한다. 남은 것이 있으면 권하지 않고 그 항목을 처리하거나 그것에 관해 묻는다.
+- 세션을 직접 종료하지 않는다. 다만 "결과 하나를 받는 인수인계"가 말하는 자기 소유의 인수인계 터미널과, 아래 정리나
+  "완료된 구성원 정리"가 허용하는 이 세션이 시작한 하위 세션은 예외다.
 - 할 일이 남았으면 계속 진행하고, 대상의 결과가 필요할 때만 `orca terminal read --terminal <handle> --json`으로
   읽는다.
 - 작업이 끝나면 이 저장소와 작업 티켓의 완료된 자식 worktree를, 어느 세션이 시작했든,
@@ -128,9 +158,9 @@ Orca CLI나 런타임을 사용할 수 없으면 일반 Git worktree를 사용�
 - 그룹 구성원에게는 [Orca worktree 그룹](orca-groups.ko.md)의 정리 절차가 아래의 병합된 작업 항목을 대신한다.
   그 뒤의 사용되지 않는 worktree 항목은 구성원에게도 적용된다.
 - 이 세션이 시작한 하위 세션의 작업이 기준 브랜치에 병합되면 그 터미널을 닫고, 이 세션이 그 worktree와 브랜치를
-  만든 경우에는 그 하위 worktree와 로컬 브랜치도 삭제하며, 답변에 각각의 이름을 명시한다.
-  workspace 클론, 현재 worktree, 기준 브랜치, 원격 브랜치는 절대 닫거나 삭제하지 않는다. 먼저 터미널이 열린 질문 없이
-  유휴 상태인지, worktree에 커밋하지 않은 변경이 없는지, 다른 해시로 적용된 커밋을 포함해 브랜치의 모든 커밋 내용이
+  만든 경우에는 그 하위 worktree에 "작업이 끝날 때의 정리"를 적용하며, 답변에 각각의 이름을 명시한다.
+  workspace 클론, 현재 worktree, 기준 브랜치, 원격 브랜치는 절대 닫거나 삭제하지 않는다. 먼저 터미널이 열린 질문,
+  승인 프롬프트, 입력한 글, 남은 백그라운드 작업 없이 유휴 상태인지, worktree에 커밋하지 않은 변경이 없는지, 다른 해시로 적용된 커밋을 포함해 브랜치의 모든 커밋 내용이
   기준 브랜치에 들어 있는지, `git status --porcelain --ignored`에 `__pycache__`, `.pytest_cache`, `node_modules`처럼
   다시 만들 수 있는 캐시만 나열되는지 확인한다. 검사에 실패하면 대신 한 번 제안하고 무시된 파일을 나열한다.
   사용자가 승인한 것만 삭제하며, 그 밖의 경우에는 사용자가 요청할 때만 worktree나 브랜치를 삭제한다.

@@ -2,7 +2,8 @@
 
 The [work efficiency](work-efficiency.md) rules link this file. Read it when the user's requested work is complete,
 or the session has no remaining work in its own scope, and the session created files that are not tracked project
-content, and before answering whether the session can end or recommending that the user end it.
+content, and before answering whether the session can end, recommending that the user end it, or closing a
+handoff-owned terminal.
 
 ## When to offer
 
@@ -34,8 +35,9 @@ item that is still unanswered, once, as "Answering whether the session can end" 
 
 ## Answering whether the session can end
 
-When the user asks whether the session can end, be closed, or be stopped, and before the session recommends ending
-it, list its remaining items before answering, then act on each. A remaining item is one of:
+When the user asks whether the session can end, be closed, or be stopped, or the session plans to recommend ending
+it or to close its handoff-owned terminal, list its remaining items before answering or sending the report, then
+act on each. A remaining item is one of:
 
 - a worktree, folder, or file the session created that this file or "Cleanup when the task ends" in
   [Orca worktree status](orca-worktree-status.md) would remove or offer, including a Git worktree that Orca does not
@@ -61,7 +63,8 @@ Handle each item:
 
 Lead the reply with the items handled or asked about, not with "yes". Say the session can end only when no other item
 remains; with none remaining, say that it can and ask nothing. The recommendation to end after a handoff in
-[cross-repository work](cross-repository.md) follows the same check.
+[cross-repository work](cross-repository.md) follows the same check. A delegate can close its handoff-owned terminal
+only when this check permits ending.
 
 ## Deleting
 

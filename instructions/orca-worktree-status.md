@@ -43,19 +43,22 @@ Before its final report, check each child worktree of the session's own reposito
 repository, of the task's ticket group, whichever session started it. The group is every worktree that carries the
 ticket's issue link as a reference or its exact key in its display name or branch. Run both lookups of "Grouping" in
 [Orca worktree groups](orca-groups.md), the reference lookup and the exact-key search, and check the worktrees of
-both, even when the reference lookup finds some. A task with no ticket checks only the repository's child worktrees.
+both, even when the reference lookup finds some. A task with no ticket checks the repository's child worktrees.
+The sender of a [handoff for one result](cross-repository.md#handoff-for-one-result) also checks the child worktree
+where it started the delegate once the delegate's terminal is closed.
 Never remove a main clone, the current worktree, a worktree with child worktrees, or a remote branch.
 
-A worktree is finished when its base holds the content of every commit of its branch, including commits applied under
-another hash, and it has no terminal or only idle ones with no open question, or when no agent session runs in it and
-its branch is pushed: after `git fetch`, `git rev-list --count @{upstream}..HEAD` is 0, so a branch with no upstream
-does not pass. For a finished worktree:
+A worktree is finished when it has no terminal or only never-used shell terminals, and either its base holds the
+content of every commit of its branch, including commits applied under another hash, or its branch is pushed.
+To confirm it is pushed, run `git fetch` and confirm `git rev-list --count @{upstream}..HEAD` is 0. A branch with no
+upstream fails that check. For a finished worktree:
 
 1. Confirm that `git status --porcelain` is empty and that `git status --porcelain --ignored` lists only regenerable
    caches or build output, such as `__pycache__`, `.pytest_cache`, or `node_modules`.
-2. Close its terminals, which `orca terminal list --worktree id:<worktree id> --json` lists, with
-   `orca terminal close --terminal <handle> --json`, or `orca orchestration worker-release --dispatch <id> --json`
-   for a worker.
+2. List its terminals with `orca terminal list --worktree id:<worktree id> --json`. Close them with
+   `orca terminal close --terminal <handle> --json` only when each is a never-used shell as defined in
+   [cross-repository work](cross-repository.md#starting-an-agent-in-a-terminal). If any terminal fails that check,
+   keep the worktree and its terminals.
 3. Confirm that no process has its working directory inside, for example with `lsof -d cwd -Fpn`, and that
    `orca ports --worktree id:<worktree id> --json` lists no listener. Stop a process that the worktree's own session
    started. Closing a terminal does not stop a process that detached into a session of its own, such as a daemon or a

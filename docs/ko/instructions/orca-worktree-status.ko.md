@@ -45,19 +45,21 @@
 최종 보고 전에 세션 자신의 저장소의 자식 worktree 각각과, 어느 저장소든 작업 티켓 그룹의 worktree 각각을, 어느 세션이
 시작했든 확인한다. 그룹은 티켓의 이슈 링크를 참조로 갖거나 정확한 키를 표시 이름이나 브랜치에 담은 모든 worktree다.
 [Orca worktree 그룹](orca-groups.ko.md)의 "구성"에 있는 두 조회, 즉 참조 조회와 정확한 키 검색을 모두 실행하고, 참조 조회가
-무언가를 찾았더라도 두 결과의 worktree를 모두 확인한다. 티켓이 없는 작업은 저장소의 자식 worktree만
-확인한다. 주 클론, 현재 worktree, 자식 worktree가 있는 worktree, 원격 브랜치는 절대 삭제하지 않는다.
+무언가를 찾았더라도 두 결과의 worktree를 모두 확인한다. 티켓이 없는 작업은 저장소의 자식 worktree를
+확인한다. [결과 하나를 받는 인수인계](cross-repository.ko.md#결과-하나를-받는-인수인계)를 보낸 쪽은 대리 세션의 터미널이
+닫히면 대리 세션을 시작한 자식 worktree도 확인한다. 주 클론, 현재 worktree, 자식 worktree가 있는 worktree, 원격 브랜치는 절대 삭제하지 않는다.
 
-worktree가 완료된 것은, 기준 브랜치가 다른 해시로 적용된 커밋을 포함해 브랜치의 모든 커밋의 내용을 담고 있으며 터미널이
-없거나 열린 질문 없이 유휴 상태인 터미널만 있을 때, 또는 에이전트 세션이 실행되지 않고 브랜치가 푸시되었을 때다. 푸시된
-경우란 `git fetch` 뒤 `git rev-list --count @{upstream}..HEAD`가 0인 것이며, 업스트림이 없는 브랜치는 통과하지 못한다.
+worktree가 완료된 것은 터미널이 없거나 한 번도 쓰지 않은 셸 터미널만 있고, 기준 브랜치가 다른 해시로 적용된 커밋을
+포함해 브랜치의 모든 커밋의 내용을 담고 있거나 브랜치가 푸시되었을 때다. 푸시되었는지는 `git fetch` 뒤
+`git rev-list --count @{upstream}..HEAD`가 0인지로 확인하며, 업스트림이 없는 브랜치는 통과하지 못한다.
 완료된 worktree에는 다음을 수행한다.
 
 1. `git status --porcelain`이 비어 있고 `git status --porcelain --ignored`가 `__pycache__`, `.pytest_cache`,
    `node_modules` 같이 다시 만들 수 있는 캐시나 빌드 산출물만 나열하는지 확인한다.
-2. `orca terminal list --worktree id:<worktree id> --json`이 나열하는 터미널을
-   `orca terminal close --terminal <handle> --json`으로 닫는다. worker이면
-   `orca orchestration worker-release --dispatch <id> --json`을 사용한다.
+2. `orca terminal list --worktree id:<worktree id> --json`으로 터미널을 나열한다. 각 터미널이
+   [다른 저장소 작업](cross-repository.ko.md#터미널에서-에이전트-시작)이 정의한 한 번도 쓰지 않은 셸일 때만
+   `orca terminal close --terminal <handle> --json`으로 닫는다. 그 검사에 실패하는 터미널이 하나라도 있으면 worktree와
+   터미널을 그대로 둔다.
 3. 작업 디렉터리가 그 안에 있는 프로세스가 없는지, 예를 들어 `lsof -d cwd -Fpn`으로 확인하고,
    `orca ports --worktree id:<worktree id> --json`에 리스너가 없는지 확인한다. worktree의 세션이 시작한 프로세스는
    중단한다. 터미널을 닫아도 데몬이나 컨테이너처럼 별도 세션으로 분리된 프로세스는 중단되지 않는다.

@@ -1,16 +1,19 @@
-"""Tell a never-used shell terminal from a used one, for the worktree cleanup run.
+"""Identify never-used shell terminals and close them in the session's own worktree.
 
 A never-used shell terminal runs no agent, shows only a shell prompt with an empty input line, and holds no command in
-its output. The caller passes in `run`, a function that runs `orca <arguments> --json` and returns the parsed payload or
-None, so this module starts no process of its own and never sends input to a terminal.
+its output.
 """
 
 from __future__ import annotations
 
+import re
+import time
 from collections.abc import Callable
 
 PROMPT_ENDINGS = ("%", "$", "#", ">", "❯")
+EARLIER_PROMPT = re.compile(r"(?:^|\s)[%$#>]|❯")
 BANNER = "Last login"
+BUDGET_SECONDS = 4.0
 
 Run = Callable[..., "dict | None"]
 
@@ -21,7 +24,7 @@ def is_bare_prompt(line: str) -> bool:
     if not text or not text.endswith(PROMPT_ENDINGS):
         return False
     before = text[:-1]
-    return not before or before[-1].isspace() or text.endswith("❯")
+    return not EARLIER_PROMPT.search(before) and (not before or before[-1].isspace() or text.endswith("❯"))
 
 
 def lines_of(tail: object) -> list[str] | None:
@@ -47,7 +50,9 @@ def read_terminal(run: Run, handle: str, screen: bool) -> dict | None:
         terminal = payload["result"]["terminal"]
     except (KeyError, TypeError):
         return None
-    if not isinstance(terminal, dict) or terminal.get("status") != "running" or terminal.get("draft"):
+    if not isinstance(terminal, dict) or terminal.get("status") != "running":
+        return None
+    if terminal.get("draft") or terminal.get("agentIdentity") or terminal.get("process"):
         return None
     if screen and terminal.get("source") != "screen":
         return None
@@ -62,3 +67,36 @@ def never_used(run: Run, handle: str) -> bool:
     screen = read_terminal(run, handle, screen=True)
     return screen is not None and only_prompts(screen.get("tail")) and len(
         [line for line in lines_of(screen["tail"]) if line.strip()]) == 1
+
+
+def sibling_terminals(run: Run, own_handle: str) -> list[dict]:
+    payload = run("terminal", "list")
+    try:
+        terminals = payload["result"]["terminals"]
+    except (KeyError, TypeError):
+        return []
+    if not isinstance(terminals, list):
+        return []
+    terminals = [item for item in terminals if isinstance(item, dict) and isinstance(item.get("handle"), str)]
+    own = next((item for item in terminals if item["handle"] == own_handle), None)
+    if own is None or not isinstance(own.get("worktreeId"), str):
+        return []
+    return [item for item in terminals if item.get("worktreeId") == own["worktreeId"]]
+
+
+def close_unused(run: Run, own_handle: str, budget: float = BUDGET_SECONDS) -> list[str]:
+    """Close never-used shell terminals beside the current session within the shared command budget."""
+    deadline = time.monotonic() + budget
+
+    def run_within_budget(*arguments: str) -> dict | None:
+        remaining = deadline - time.monotonic()
+        return run(*arguments, timeout=remaining) if remaining > 0 else None
+
+    closed: list[str] = []
+    for terminal in sibling_terminals(run_within_budget, own_handle):
+        handle = terminal["handle"]
+        if handle == own_handle or terminal.get("agentIdentity") or terminal.get("process"):
+            continue
+        if never_used(run_within_budget, handle) and run_within_budget("terminal", "close", "--terminal", handle):
+            closed.append(handle)
+    return closed

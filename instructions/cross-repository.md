@@ -25,19 +25,18 @@ unless the user names an Orca folder workspace to group a ticket's worktrees und
 repository's worktree, also in a task that changes several repositories; the ticket ties those worktrees, as in
 [Orca worktree groups](orca-groups.md). A plugin hook denies such a parent.
 
-- A session that edits no file runs as a new terminal: in the current worktree for the working repository, or with
-  Orca orchestration `worker-start --worktree current --model <id> --effort <level>`, and in the target's workspace for
-  another repository.
+- A session that edits no file runs in the current worktree for the working repository, or in the target's workspace
+  for another repository. Start it as "Starting an agent in a terminal" says, or use Orca orchestration
+  `worker-start --worktree current --model <id> --effort <level>` in the working repository.
 - A session that edits files gets a child worktree through steps 2 to 6 below. With Orca orchestration in the working
   repository, use `worker-start --worktree new-child --name <branch> --base-branch <base> --model <id> --effort
   <level>` and apply step 4; never `new-top-level`.
 - Create a new worktree for a task in an Orca terminal with `orca worktree create ... --parent-worktree active`, never
   with the host's own worktree tool such as `EnterWorktree`, so that Orca lists it. A plugin hook denies that tool
   when it would create a worktree.
-- A session start is `orca worktree create` with `--agent`, `orca agent launch`, `orca orchestration worker-start`, or
-  `orca terminal create` whose `--command` runs `claude` or `codex`. Every one names the new session's model and
-  effort by the new session's role, unless the user's own latest prompt names a model or effort for it, which then
-  wins:
+- A session start is `orca worktree create` with `--agent`, `orca agent launch`, `orca orchestration worker-start`,
+  or `orca terminal create` or `orca terminal send` that runs `claude` or `codex`. Every one names the new session's
+  model and effort by its role unless the user's latest prompt names them:
 
   | Role of the new session | Claude Code | Codex |
   |---|---|---|
@@ -64,12 +63,12 @@ repository's worktree, also in a task that changes several repositories; the tic
    the target's workspace is the entry with that path in `orca worktree list --repo id:<repoId> --json`. Look for a
    worktree on the chosen branch in `git -C <clone> worktree list --porcelain`, then take the first case that applies:
    - The worktree has its own entry in the Orca list: check `orca terminal list --worktree id:<worktree id> --json`.
-     If an agent terminal is open there, ask the user whether to send the brief to it. Otherwise start one with
-     `orca terminal create --worktree id:<worktree id> --command "<host command>" --json` and continue at step 5.
+     If an agent terminal is open there, ask the user whether to send the brief to it. Otherwise start the agent as
+     "Starting an agent in a terminal" says and continue at step 5.
    - The worktree has no entry of its own: it sits inside the workspace, and Orca cannot tell which of the
      workspace's terminals runs in it. Show the user the workspace's terminal titles and ask whether to send the brief
-     to one of them, or to start a new terminal with `orca terminal create --worktree id:<workspace id> --title <branch>
-     --command "cd '<worktree path>' && <host command>" --json`, then continue at step 5.
+     to one of them or to start the agent there as "Starting an agent in a terminal" says. Use
+     `cd '<worktree path>' && <host command>` as the launch command and `--title <branch>` if creating a terminal.
    - No worktree is on the branch: run `orca worktree create --repo id:<repoId> --name <branch> --base-branch <base>
      --agent <host> --model <id> --effort <level> --parent-worktree <parent> --json` with the parent from "Session
      placement". Pass no `--prompt`.
@@ -79,14 +78,43 @@ repository's worktree, also in a task that changes several repositories; the tic
    `git -C <worktree path> switch <branch>`, then delete Orca's unused branch with
    `git -C <worktree path> branch -D <Orca branch>`. Confirm the name in `orca worktree list`, because
    `orca worktree show` can still report the old one.
-5. Use the handle that `orca terminal create` returned. After `orca worktree create`, find the agent terminal with
+5. Use the handle of the terminal that you used or created. After `orca worktree create`, find the agent terminal with
    `orca terminal list --worktree id:<worktree id> --json`. Run
    `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms 60000 --json`, and send only when
    `wait.satisfied` is true and "Messaging another session" allows it. Wait once more with a longer timeout, and if it
    is still false, report the handoff as not started.
 6. Send the brief with `orca terminal send --terminal <handle> --text "<brief>" --enter --json`. The brief states the
-   goal, the evidence found so far with file paths, the branch and base, and the acceptance checks. The handoff is
-   done when the send reports `accepted: true`; do not wait for the work to finish.
+   goal, the evidence found so far with file paths, the branch and base, and the acceptance checks. A brief for one
+   result also follows "Handoff for one result". The handoff is done when the send reports `accepted: true`; do not wait
+   for the work to finish.
+
+### Starting an agent in a terminal
+
+- A never-used shell terminal runs only its shell. Its `orca terminal read --terminal <handle> --screen --json`
+  shows only a shell prompt with an empty input line, and its output read without `--screen` shows no earlier command.
+  Check the terminal list and both reads, with the screen read last. Leave it alone if any check fails or is uncertain.
+- To start an agent in an existing workspace or worktree with a never-used shell, use
+  `orca terminal send --terminal <handle> --text "<host command>" --enter --json` and use that handle in step 5.
+  Otherwise use `orca terminal create --worktree id:<id> --command "<host command>" --json`.
+- The Orca status hook closes never-used sibling shells at a session's first prompt.
+
+### Handoff for one result
+
+- A brief for one result names the sender's terminal as the report destination. When the sender created the
+  delegate's terminal for the handoff or started the agent in a never-used shell, the brief ends with
+  "This terminal belongs to the handoff; close it after your report." Leave that sentence out when sending the
+  brief to a terminal that already ran an agent.
+- The delegate runs "Cleanup when the task ends" in [Orca worktree status](orca-worktree-status.md) for its repository
+  and follows "Answering whether the session can end" in [session cleanup](session-cleanup.md) before reporting.
+  It sends the result and each kept worktree's name and reason with
+  `orca orchestration send --to <sender handle> --from "$ORCA_TERMINAL_HANDLE" --subject "Result" --body "<report>"
+  --type status --json`.
+- After the report reaches the sender, the delegate closes only its own handoff-owned terminal as its last action,
+  with `orca terminal close --terminal "$ORCA_TERMINAL_HANDLE" --json`. Leave the terminal open when the report
+  cannot be delivered, a remaining item blocks ending, a question or approval prompt is open, or the delegate's
+  background work still runs. Tell the sender what kept it open when the report can be sent.
+- Once the delegate's terminal closes, the sender applies "Cleanup when the task ends" to the delegate's child
+  worktree. The Orca status hook also checks a child the sender created under "After the handoff".
 
 ## Messaging another session
 
@@ -116,7 +144,8 @@ protected value into it; the session that needs the file reports it to the user.
 - When the working repository has nothing left for the current request, check the session's remaining items as
   [session cleanup](session-cleanup.md) says, and only when none remains recommend in one line that the user continue
   in the target worktree's session and end this one; otherwise act on or ask about the items instead of recommending.
-  Never end a session yourself.
+- Never end a session yourself, except for your own handoff-owned terminal as "Handoff for one result" says or a
+  child session you started when the cleanup below or "Cleanup of finished members" allows it.
 - Otherwise continue the remaining work, and read the target with `orca terminal read --terminal <handle> --json` only
   when its result is needed.
 - When the task ends, finished child worktrees of this repository and of the task's ticket are removed as "Cleanup
@@ -125,9 +154,9 @@ protected value into it; the session that needs the file reports it to the user.
 - For a member of a group, the cleanup in [Orca worktree groups](orca-groups.md) replaces the merged-work bullet
   below; the unused-worktree bullet after it applies to a member too.
 - When a child session that this session started has its work merged into the base, close its terminal and, when
-  this session created them, its child worktree and that worktree's local branch, and name each in the reply.
-  Never close the workspace clone, the current worktree, the base branch, or a remote branch. First confirm that
-  the terminal is idle with no open question, that the worktree has no uncommitted change, that the base holds the
+  this session created its child worktree, apply "Cleanup when the task ends" to that worktree. Name each in the
+  reply. Never close the workspace clone, the current worktree, the base branch, or a remote branch. First confirm that the terminal is idle with no open question, approval prompt, typed input, or remaining
+  background work, that the worktree has no uncommitted change, that the base holds the
   content of every commit of the branch, including commits applied under another hash, and that
   `git status --porcelain --ignored` lists only regenerable caches such as `__pycache__`, `.pytest_cache`, or
   `node_modules`. When a check fails, offer once instead and list the ignored files; remove only what the user

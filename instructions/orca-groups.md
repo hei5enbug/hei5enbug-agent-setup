@@ -51,9 +51,10 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
   a decision, a pull request link, a deployment or merge order, or a blocker. It never shares routine progress.
 - A worker sends it with `orca orchestration send --to @all --subject <topic> --body <text> --json`, which reaches the
   other members, and with no `--to`, which reaches the coordinator's Run. The coordinator sends to one member with
-  `--to dispatch:<id>`. A member that is not a worker sends to `run:<run id>`. Never address a terminal handle, except
-  for the answer in the next bullet: that mailbox is lost when the terminal closes. Never type a shared change into
-  another session's input line; any terminal send still follows "Messaging another session".
+  `--to dispatch:<id>`. A member that is not a worker sends to `run:<run id>`. Use a terminal handle only for the
+  answer below or for a direct [handoff for one result](cross-repository.md#handoff-for-one-result). That mailbox is
+  lost when the terminal closes. Never type a shared change into another session's input line. Any terminal send
+  follows "Messaging another session" in [cross-repository work](cross-repository.md).
 - A member that needs another member's answer to continue asks the coordinator and ends its turn. A worker runs
   `orca orchestration ask --question <text>`, and the coordinator answers with
   `orca orchestration reply --id <message id> --body <text>`. `ask` fails outside a Dispatch, so a member that is not a
@@ -80,12 +81,14 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
 
 Any session of the group removes its finished worktrees when its task ends, as "Cleanup when the task ends" in
 [Orca worktree status](orca-worktree-status.md) says, whichever session started them. In addition, when a member is
-finished, the coordinator ends the member's session at once, as the paragraph below says, and the Orca status hook
-removes the member's child worktree that the coordinator created, as "After the handoff" in cross-repository work says;
-when the coordinator itself finishes, it sweeps the whole group once more for a finished member the hook left or missed,
-by the same checks and steps. For a member that worked in a main checkout, stop only its background work, processes, and
-terminal; never touch the checkout or its default branch.
+finished, the coordinator ends the member's session at once if the coordinator started it, as the paragraph below says.
+The Orca status hook removes the member's child worktree that the coordinator created, as "After the handoff" says in
+[cross-repository work](cross-repository.md). A handoff for one result follows the closing rule there.
+When the coordinator itself finishes, it sweeps the whole group once more for a finished member the hook left or missed,
+by the same checks and steps. When the coordinator started a member in a main checkout, stop only the member's
+background work, processes, and terminal. Keep the checkout and its default branch.
 
 Before the coordinator closes a worker's terminal, have the worker stop its own background work, such as background
-shell tasks and monitors, and confirm none remain. Afterwards confirm that no terminal, process, or listener of the
-member remains, and report each item closed.
+shell tasks and monitors, and confirm none remain. Confirm that the terminal has no open question, approval prompt,
+or typed input. Afterwards confirm that no terminal, process, or listener of the member remains, and report each item
+closed.
