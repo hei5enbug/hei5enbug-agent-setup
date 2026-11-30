@@ -14,6 +14,7 @@ REAL_PYTHON = os.path.realpath(sys.executable)
 LAUNCHER_COMMAND = re.compile(r'sh "\$\{CLAUDE_PLUGIN_ROOT\}/scripts/hook_python\.sh" ([a-z_]+\.py)')
 PROGRAMS = ("git", "gh", "orca", "find", "mkdir", "ls", "date", "sysctl", "uname", "ps", "pgrep", "sleep", "cat",
             "rm", "mv", "codex", "claude", "kubectl", "az", "aws", "psql", "curl", "hostname", "whoami", "id", "env")
+FIRST_PROMPT_CLEANUP = ("orca_status_hook.py", "UserPromptSubmit")
 NETWORK_GUARD = (
     "import os, socket\n"
     "def _record(*args, **kwargs):\n"
@@ -76,5 +77,11 @@ def test_Bash_입력_ls_tmp_work은_어떤_훅도_실행_파일을_부르거나_
     # then
     assert result.returncode in (0, 1), result.stderr
     assert "Traceback" not in result.stderr
+    if (script, event) == FIRST_PROMPT_CLEANUP:
+        assert calls.read_text() == "orca terminal list --json\n"
+        calls.write_text("")
+        again = subprocess.run(["/bin/sh", str(SCRIPTS / "hook_python.sh"), script], input=payload, text=True,
+                               capture_output=True, env=environment, timeout=60, cwd=base)
+        assert again.returncode in (0, 1), again.stderr
     assert calls.read_text() == ""
     assert net.read_text() == ""

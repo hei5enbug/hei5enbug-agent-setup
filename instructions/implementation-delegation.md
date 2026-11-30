@@ -36,9 +36,9 @@ files alone do not prove independence.
 
 ## Parallel runs
 
-- Compare the planned peak across the whole request with the memory recommendation from the prompt. If the
-  [shared delegation rules](session/common.md#delegation) call for a question, give the recommended number and its
-  memory reason. Offer to run all at once, use the recommendation, or use another number.
+- Compare the planned peak across the whole request with the memory recommendation from the prompt. Ask once only
+  before that launch if the planned peak exceeds the memory recommendation and the user gave no choice: give the
+  recommended number and its memory reason. Offer to run all at once, use the recommendation, or use another number.
 - Record an explicit choice from the prompt or the answer before launching. Use
   `python3 <Source directory>/scripts/parallel_limit.py choose --session HOST:SESSION` with the parallel choice
   session from the prompt. Add `--limit <n>` for a number or `--unlimited` to run all at once.

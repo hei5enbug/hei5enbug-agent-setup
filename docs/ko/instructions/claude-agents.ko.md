@@ -33,6 +33,7 @@ python3 <Source directory>/scripts/role_runner.py <scout|researcher|reviewer|wor
 `--effort xhigh`는 [공유 모델 라우팅](model-routing.ko.md#역할-설정-유지)의 사고 강도 규칙에 따라서만 붙인다.
 같은 대상의 읽기 전용 할당이 여럿이면 [공유 위임 규칙](session/common.ko.md#위임)에 따라 한 번의 호출에서 `--assignment`와
 `--result`를 반복한다. 실행기는 쌍마다 상태 줄을 출력한다.
+요청의 첫 병렬 시작이나 `choose` 실행 전에 [병렬 실행](implementation-delegation.ko.md#병렬-실행)을 읽는다.
 
 에이전트 모드는 플러그인 에이전트의 다른 모델 계열 대체 항목을 실행하며, 역할 대신 에이전트의 레지스트리 이름이나 설치된 플러그인이
 선언한 역할 이름을 받는다.

@@ -33,6 +33,7 @@ writing capability, or a `write` agent. Add `--effort xhigh` only under the effo
 [shared model routing](model-routing.md#keep-role-settings-fixed). For several read-only assignments of one target,
 repeat `--assignment` and `--result` in one call under the [shared delegation rules](session/common.md#delegation).
 The runner prints one status line per pair.
+Before a request's first parallel launch or running `choose`, read [parallel runs](implementation-delegation.md#parallel-runs).
 
 Agent mode runs a plugin agent's cross-family fallback, and takes the agent's registry name, or a role an installed
 plugin declares, in place of a role:

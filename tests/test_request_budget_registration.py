@@ -57,10 +57,14 @@ class RequestBudgetRegistrationTest(unittest.TestCase):
         documents = [(instructions / name).read_text(encoding="utf-8") for name in refs]
 
         # then
-        self.assertIn("request's first parallel launch", rules)
-        self.assertIn("Ask once only before that launch if the planned peak exceeds the memory recommendation", rules)
-        self.assertIn("and the user gave no choice", rules)
-        self.assertIn("[parallel runs](../implementation-delegation.md)", rules)
+        delegation = " ".join(documents[0].split())
+        for host in (documents[1], documents[2]):
+            entry = " ".join(host.split())
+            self.assertIn("Before a request's first parallel launch or running `choose`, read", entry)
+            self.assertIn("[parallel runs](implementation-delegation.md#parallel-runs)", entry)
+        self.assertNotIn("first parallel launch", rules)
+        self.assertIn("Ask once only before that launch if the planned peak exceeds the memory recommendation", delegation)
+        self.assertIn("and the user gave no choice", delegation)
         self.assertIn("Ask no parallel question after that launch", documents[0])
         self.assertIn("across compaction and automatic continuations", documents[0])
         self.assertIn("choose --session HOST:SESSION", documents[0])

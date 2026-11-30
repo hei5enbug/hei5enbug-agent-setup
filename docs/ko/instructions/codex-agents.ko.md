@@ -120,7 +120,8 @@ python3 <Source directory>/scripts/verify_spawn.py --parent "$CODEX_THREAD_ID" -
 
 기능 항목은 [capability 표](model-routing.ko.md#기능별-고정값)에서 `codex` 항목을 찾는다. 기능은 `investigation`,
 `implementation`, `design`, `language`, `review` 다섯 개다. 아래 '대체' 절의 대체 규칙을 적용한다.
-병렬 실행을 시작하기 전에 [공유 위임 규칙](session/common.ko.md#위임)을 따른다.
+병렬 실행을 시작하기 전에 [공유 위임 규칙](session/common.ko.md#위임)을 따른다. 요청의 첫 병렬 시작이나 `choose`
+실행 전에 [병렬 실행](implementation-delegation.ko.md#병렬-실행)을 읽는다.
 
 [기능별 고정값 표](model-routing.ko.md#기능별-고정값)에서 Codex 쪽 해당 기능 항목을 찾는다.
 
