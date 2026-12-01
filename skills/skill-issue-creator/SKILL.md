@@ -221,6 +221,8 @@ Resolve `scripts/check_filed.py` as in "3. Find the tracker". On GitHub, run
 `python3 scripts/check_filed.py github --repo <location> --number <number> --title "<title>" --format <body_format>`
 with one `--label "<label>"` per expected tag. On another tracker, read the issue back using the declaration options,
 confirm its title and every tag, and pass its body on stdin to `python3 scripts/check_filed.py body --format <body_format>`.
+For either command, pass `--headings "<label 1>" ... "<label 6>"` with the six section labels in the approved draft's
+order. Omit `--headings` to use the English defaults.
 For an `html` body on that tracker, also run the declaration options' rendered check. On a public tracker, search the
 Proposal and Acceptance criteria for the case's identifiers again.
 

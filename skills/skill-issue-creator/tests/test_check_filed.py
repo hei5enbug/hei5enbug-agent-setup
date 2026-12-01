@@ -18,6 +18,7 @@ SCRIPT = SKILL / "scripts" / "check_filed.py"
 REPO = "demo-org/demo-plugin"
 TITLE = "demo-skill: report the gap"
 GOOD_SECTIONS = ("Summary", "Observations", "Gap in current rules", "Proposal", "Acceptance criteria", "Evidence")
+KOREAN_SECTIONS = ("요약", "관찰 내용", "현행 규칙의 빈틈", "제안", "인수 기준", "근거")
 FAKE_GH = """#!/usr/bin/env python3
 import json, os, sys
 record = json.loads(open(os.environ["RECORDED_GH"], encoding="utf-8").read())
@@ -202,6 +203,19 @@ class GitHubModeTests(CheckFiledCase):
         self.assertEqual(0, code)
         self.assertEqual("pass", self.statuses(outcome)["section_order"])
 
+    def test_github_accepts_localized_headings(self) -> None:
+        """GitHub에서 다시 읽은 한국어 제목을 초안과 같은 순서로 검증한다."""
+        # given
+        self.record_issue(markdown(KOREAN_SECTIONS), html(KOREAN_SECTIONS))
+        arguments = ["github", "--repo", REPO, "--number", "7", "--title", TITLE, "--headings", *KOREAN_SECTIONS]
+
+        # when
+        code, outcome = self.run_script(arguments)
+
+        # then
+        self.assertEqual(0, code)
+        self.assertEqual("pass", self.statuses(outcome)["section_order"])
+
     def test_코드_안의_표시는_날_마크업으로_세지_않는다(self) -> None:
         """코드 블록 안의 ## 와 **는 렌더 결과의 날 마크업이 아니다."""
         # given
@@ -234,15 +248,43 @@ class BodyModeTests(CheckFiledCase):
     def test_html_본문에_이스케이프된_엔티티가_있으면_보고하고_1로_끝난다(self) -> None:
         """AC3: html 본문의 &lt;h2&gt;는 escaped_entity로 보고된다."""
         # given
-        text = html(extra="\n<p>&lt;h2&gt; Summary</p>")
+        text = html(extra="\n<pre><code>\n&lt;h2&gt; 예제\n</code></pre>\n<p>&lt;h2&gt; Summary</p>")
 
         # when
         code, outcome = self.body("html", text)
 
         # then
         self.assertEqual(1, code)
-        self.assertIn("escaped_entity", self.kinds(outcome))
+        self.assertEqual([{"kind": "escaped_entity", "line": len(text.splitlines())}], outcome["findings"])
         self.assertEqual("pass", self.statuses(outcome)["section_order"])
+
+    def test_html_multiline_code_is_excluded_from_markup_checks(self) -> None:
+        """여러 줄짜리 HTML 코드 블록 안에서 이스케이프된 태그는 마크업 오류로 세지 않는다."""
+        # given
+        text = html(extra="\n<pre><code>\n&lt;h2&gt; 예제\n</code></pre>")
+
+        # when
+        code, outcome = self.body("html", text)
+
+        # then
+        self.assertEqual(0, code)
+        self.assertEqual("pass", self.statuses(outcome)["raw_markup"])
+
+    def test_body_accepts_localized_headings(self) -> None:
+        """표준 입력으로 받은 한국어 본문의 제목을 각 서식에서 초안과 같은 순서로 검증한다."""
+        for fmt, render, expected_code in (("markdown", markdown, 0), ("html", html, 0),
+                                          ("jira-wiki", jira, 3), ("plain", plain, 3)):
+            with self.subTest(fmt=fmt):
+                # given
+                text = render(KOREAN_SECTIONS)
+                arguments = ["body", "--format", fmt, "--headings", *KOREAN_SECTIONS]
+
+                # when
+                code, outcome = self.run_script(arguments, stdin=text)
+
+                # then
+                self.assertEqual(expected_code, code)
+                self.assertEqual("pass", self.statuses(outcome)["section_order"])
 
     def test_지라_위키_본문은_순서를_통과하고_날_마크업은_검증_불가로_보고하며_3으로_끝난다(self) -> None:
         """두 Jira 위키 서식 이름 모두 h2. 제목의 순서를 검사하고 마크업은 검증 불가로 보고한다."""
@@ -270,16 +312,18 @@ class BodyModeTests(CheckFiledCase):
         self.assertEqual({"section_order": "pass", "raw_markup": "unverified"}, self.statuses(outcome))
 
     def test_마크다운_본문의_제목이_뒤바뀌면_순서_실패로_1로_끝난다(self) -> None:
-        """markdown 본문에서 Proposal이 Observations보다 앞이면 순서 검사가 실패한다."""
-        # given
-        swapped = ("Summary", "Proposal", "Observations", "Gap in current rules", "Acceptance criteria", "Evidence")
+        """마크다운 본문에서 제안이 관찰보다 앞에 나오면 언어와 관계없이 순서 검사가 실패한다."""
+        for headings, options in ((GOOD_SECTIONS, []), (KOREAN_SECTIONS, ["--headings", *KOREAN_SECTIONS])):
+            with self.subTest(headings=headings):
+                # given
+                swapped = (headings[0], headings[3], headings[1], headings[2], *headings[4:])
 
-        # when
-        code, outcome = self.body("markdown", markdown(swapped))
+                # when
+                code, outcome = self.run_script(["body", "--format", "markdown", *options], stdin=markdown(swapped))
 
-        # then
-        self.assertEqual(1, code)
-        self.assertEqual("fail", self.statuses(outcome)["section_order"])
+                # then
+                self.assertEqual(1, code)
+                self.assertIn("not in the required order", outcome["checks"][0]["detail"])
 
     def test_마크다운_본문의_코드_울타리_안_제목은_절로_세지_않는다(self) -> None:
         """울타리 안의 ## Evidence 줄은 제목이 아니므로 Evidence가 없는 본문은 실패한다."""

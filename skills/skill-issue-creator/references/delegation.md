@@ -65,9 +65,9 @@ File the issue in this session, and say why in one line, when any of these holds
    - `orca terminal read --terminal <handle> --screen` shows no open question or approval prompt.
    - Its input line is empty: send `--text x`; when the line then shows only `x`, delete it with `--text $'\x7f'`.
      Otherwise delete the `x`, send nothing to that terminal, and go on to the next one.
-3. When none passes, run `orca terminal create --worktree id:<workspace id> --command "<host command>" --json`, where
-   `<id>` and `<level>` of its `<host command>` are the row of any other session in "Session placement" in the
-   [cross-repository rules](../../../instructions/cross-repository.md). Then run
+3. When none passes, follow [Starting an agent in a terminal](../../../instructions/cross-repository.md#starting-an-agent-in-a-terminal)
+   in the owning workspace. Use the model and effort for any other session in
+   [Session placement](../../../instructions/cross-repository.md#session-placement). Then run
    `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms 60000 --json`. When `wait.satisfied` is
    still false after one longer wait, file in this session.
 
@@ -88,25 +88,28 @@ Send one message with `orca terminal send --terminal <handle> --text "<handoff>"
 - the gap in a few lines, the owning file's path inside the plugin, and the case's identifiers from step 1;
 - the original session's transcript file, with the instruction to read every user message in it and apply the
   requirement and question rules in the delegate's own session;
-- the original terminal handle, and that the delegate reports the issue link back as in "Report back";
+- the original terminal handle and the instruction to follow "Report back".
+
+Follow [Handoff for one result](../../../instructions/cross-repository.md#handoff-for-one-result) for the brief's
+terminal ownership sentence and the sender's cleanup after the delegate's terminal closes.
 
 Include no secret and no local path other than the transcript file. The handoff is done when the send reports
 `accepted: true`; do not wait for the work. Tell the user in one line which workspace's session took the issue and that
 its questions appear there, then continue the original task.
 
-The link arrives in this terminal's Orca mailbox, which keeps it only while this terminal is open. When the host
+The report arrives in this terminal's Orca mailbox, which keeps it only while this terminal is open. When the host
 notifies you when a background command ends, run
 `orca orchestration check --terminal $ORCA_TERMINAL_HANDLE --wait --types status --timeout-ms 1800000 --json` in the
-background and report the link when it returns. Otherwise, or after it times out, run the same check without
-`--wait` once before your final reply.
+background. Otherwise, or after it times out, run the same check without `--wait` once before your final reply.
+When you receive the report, relay the issue result and the details of any kept worktree to the user.
 
 ## Delegate session
 
 Run `skill-issue-creator` from step 2 on, with the transcript file as the source of user messages. Ask the user in this
-session. After step 9, report back.
+session. When the workflow ends, follow "Report back".
 
 ## Report back
 
-Run `orca orchestration send --to <original terminal handle> --from $ORCA_TERMINAL_HANDLE --subject "Issue filed"
---body "<issue link>" --type status --json`, where the handle is the one the handoff names. Send the link or the
-reason nothing was filed, and no draft text.
+Follow [Handoff for one result](../../../instructions/cross-repository.md#handoff-for-one-result) for cleanup,
+report delivery to the original terminal handle, and closing a handoff-owned terminal. Send the issue link or the
+reason nothing was filed, along with each kept worktree's name and reason. Leave out the draft.

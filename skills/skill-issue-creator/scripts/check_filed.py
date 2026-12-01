@@ -5,6 +5,8 @@ Usage:
   check_filed.py github --repo <owner/name> --number <n> --title <title> [--format <format>] [--label <label>]...
   check_filed.py body --format <markdown|html|jira-wiki|jira|plain> < body
 
+Both modes accept --headings with six section labels in the expected order. The default labels are English.
+
 `github` reads the issue and its rendered body through gh. `body` checks a body read from another tracker, given on
 stdin. Prints one JSON object. Exit 0 when every check passes, 1 when any check fails, 3 when no check fails but one
 could not run, 2 on a usage error. A check that cannot run is reported as unverified, never as passed.
@@ -23,7 +25,8 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-SECTIONS = (
+SectionLabels = tuple[tuple[str, ...], ...]
+SECTIONS: SectionLabels = (
     ("Summary",),
     ("Observations",),
     ("Gap in current rules", "Why no existing skill covers it"),
@@ -65,11 +68,11 @@ def normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().casefold()
 
 
-def section_names(fmt: str, body: str) -> list[str]:
+def section_names(fmt: str, body: str, sections: SectionLabels) -> list[str]:
     if fmt == "html":
         return [normalize(TAG.sub("", match)) for match in HEADING_PATTERNS["html"].findall(body)]
     if fmt == "plain":
-        known = {normalize(name) for names in SECTIONS for name in names}
+        known = {normalize(name) for names in sections for name in names}
         lines = body.splitlines()
         return [normalize(line) for index, line in enumerate(lines)
                 if normalize(line) in known and (index + 1 == len(lines) or not lines[index + 1].strip())]
@@ -83,10 +86,10 @@ def section_names(fmt: str, body: str) -> list[str]:
     return names
 
 
-def section_order(fmt: str, body: str) -> dict[str, str]:
-    names = section_names(fmt, body)
+def section_order(fmt: str, body: str, sections: SectionLabels) -> dict[str, str]:
+    names = section_names(fmt, body, sections)
     positions, missing = [], []
-    for options in SECTIONS:
+    for options in sections:
         found = [names.index(normalize(name)) for name in options if normalize(name) in names]
         if found:
             positions.append(min(found))
@@ -118,8 +121,9 @@ def markup_findings(text: str, fmt: str, markers: tuple[tuple[str, re.Pattern[st
     found = [{"kind": kind, "line": number} for number, line in visible_lines(text, fmt)
              for kind, pattern in markers if pattern.search(line)]
     if entities:
-        found += [{"kind": "escaped_entity", "line": number} for number, line in enumerate(text.splitlines(), start=1)
-                  if ESCAPED_TAG.search(CODE_BLOCK.sub("", line))]
+        outside_code = CODE_BLOCK.sub(lambda block: re.sub(r"[^\r\n]+", "", block[0]), text)
+        found += [{"kind": "escaped_entity", "line": number}
+                  for number, line in enumerate(outside_code.splitlines(), start=1) if ESCAPED_TAG.search(line)]
     return sorted(found, key=lambda item: (item["line"], item["kind"]))
 
 
@@ -132,8 +136,8 @@ def raw_markup(text: str, fmt: str, markers: tuple[tuple[str, re.Pattern[str]], 
     return check("raw_markup", PASS, "no raw markup found"), []
 
 
-def body_checks(fmt: str, body: str) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
-    results = [section_order(fmt, body)]
+def body_checks(fmt: str, body: str, sections: SectionLabels) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
+    results = [section_order(fmt, body, sections)]
     if fmt in ("jira", "plain"):
         results.append(check("raw_markup", UNVERIFIED, f"raw markup cannot be checked in {fmt} text"))
         return results, []
@@ -187,7 +191,8 @@ def tag_check(actual: Any, expected: list[str]) -> dict[str, str]:
     return check("tags", PASS, "every tag is present")
 
 
-def issue_checks(issue: dict[str, Any], title: str, labels: list[str], fmt: str) -> list[dict[str, str]]:
+def issue_checks(issue: dict[str, Any], title: str, labels: list[str], fmt: str,
+                 sections: SectionLabels) -> list[dict[str, str]]:
     actual_title = issue.get("title")
     if not isinstance(actual_title, str):
         title_result = check("title", UNVERIFIED, "gh returned no issue title")
@@ -196,17 +201,17 @@ def issue_checks(issue: dict[str, Any], title: str, labels: list[str], fmt: str)
     else:
         title_result = check("title", FAIL, "the title differs")
     body = issue.get("body")
-    order = (section_order(fmt, body) if isinstance(body, str)
+    order = (section_order(fmt, body, sections) if isinstance(body, str)
              else check("section_order", UNVERIFIED, "gh returned no issue body"))
     return [title_result, tag_check(issue.get("labels"), labels), order]
 
 
-def github(repo: str, number: int, title: str, labels: list[str], fmt: str) -> dict[str, Any]:
+def github(repo: str, number: int, title: str, labels: list[str], fmt: str, sections: SectionLabels) -> dict[str, Any]:
     issue, problem = read_issue(repo, number)
     if issue is None:
         results = [check(name, UNVERIFIED, problem) for name in ("title", "tags", "section_order")]
     else:
-        results = issue_checks(issue, title, labels, fmt)
+        results = issue_checks(issue, title, labels, fmt, sections)
     rendered, problem = read_rendered(repo, number)
     if rendered is None:
         return report([*results, check("raw_markup", UNVERIFIED, problem)], [])
@@ -231,7 +236,12 @@ def parse(argv: list[str]) -> argparse.Namespace:
     remote.add_argument("--format", choices=FORMATS, default="markdown")
     local = modes.add_parser("body", help="check a body given on stdin")
     local.add_argument("--format", required=True, choices=FORMATS)
-    return parser.parse_args(argv)
+    for mode in (remote, local):
+        mode.add_argument("--headings", nargs=len(SECTIONS), metavar="LABEL", help="expected labels in draft order")
+    args = parser.parse_args(argv)
+    if args.headings and any(not label.strip() for label in args.headings):
+        parser.error("--headings requires six nonempty labels")
+    return args
 
 
 def main(argv: list[str]) -> int:
@@ -240,10 +250,12 @@ def main(argv: list[str]) -> int:
         return EXIT_CODES[PASS]
     args = parse(argv)
     fmt = "jira" if args.format == "jira-wiki" else args.format
+    sections = tuple((label,) for label in args.headings) if args.headings else SECTIONS
     if args.mode == "github":
-        outcome = github(args.repo, args.number, args.title, args.label, fmt)
+        outcome = github(args.repo, args.number, args.title, args.label, fmt, sections)
     else:
-        results, found = body_checks(fmt, sys.stdin.buffer.read().decode("utf-8", errors="replace"))
+        body = sys.stdin.buffer.read().decode("utf-8", errors="replace")
+        results, found = body_checks(fmt, body, sections)
         outcome = report(results, found)
     print(json.dumps(outcome))
     return EXIT_CODES[outcome["status"]]

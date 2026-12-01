@@ -217,6 +217,8 @@ EOF
 `python3 scripts/check_filed.py github --repo <location> --number <number> --title "<title>" --format <body_format>`를
 기대하는 태그마다 `--label "<label>"`을 하나씩 붙여 실행한다. 다른 트래커에서는 선언 옵션으로 이슈를 다시 읽어 제목과
 모든 태그를 확인하고, 본문을 표준 입력으로 `python3 scripts/check_filed.py body --format <body_format>`에 넘긴다.
+두 명령 모두 승인된 초안에 나온 순서대로 절 제목 여섯 개를 `--headings "<label 1>" ... "<label 6>"`으로 넘긴다.
+`--headings`를 생략하면 기본 영어 제목을 사용한다.
 그 트래커의 `html` 본문이면 선언 옵션의 렌더링 검사도 실행한다.
 공개 트래커에서는 Proposal과 Acceptance criteria에서 사례의 식별자를 다시 검색한다.
 
