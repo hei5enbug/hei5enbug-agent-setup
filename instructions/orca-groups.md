@@ -1,6 +1,6 @@
 # Orca worktree groups
 
-Read this before starting work in Orca on a task that changes more than one repository, and before a later session
+Read this before starting Orca sessions for a task that changes more than one repository, and before a later session
 joins such a task. A group is every Orca worktree created for one ticket or issue, identified by its key or link, or
 for the current request when there is none. Every worktree sits under its own repository's workspace, or under the Orca
 folder workspace the user names for the ticket, never under another repository's worktree; the ticket ties the group
@@ -20,22 +20,12 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
   begins with it. Find the Run with `orca orchestration run-list --json` by its objective: the ticket key, a space, and
   the summary; a longer key that only begins with the same characters is another ticket. When no Run exists, the
   coordinator creates it with `orca orchestration run-create --objective "<ticket key> <summary>" --json`.
-- Choose the branch and base for each other repository's member as in step 2 of cross-repository work.
-  Create the worktree without an agent under that repository's own
+- The coordinator makes each other repository's member a worker of the Run, so it can ask and report. Choose the branch
+  and base as in step 2 of cross-repository work. Create the worktree without an agent under that repository's own
   workspace, `orca worktree create --repo id:<repoId> --name <branch> --base-branch <base> --parent-worktree
   id:<repoId>::<clone path> --reference <issue link> --json`, apply step 4 of cross-repository work, confirm the branch
-  in `orca worktree list`, and set the display name. Start the member once its branch is final.
-- Use the coordinator's native implementation subagent when the change is bounded, the coordinator can verify it
-  in the same session, and the host allows a native subagent on the member's model and effort with read and write
-  access to the worktree. Set that model and effort on the launch and name the worktree in the assignment.
-  Give it no agent terminal.
-  The coordinator relays its questions, contracts, and results through the Run as the coordinator. Close the
-  worktree's unused shell after checking it under "Starting an agent in a terminal" in
-  [cross-repository work](cross-repository.md#starting-an-agent-in-a-terminal).
-- Start an Orca worker session when the member must continue after the coordinator ends, must wait across days,
-  the user must watch or answer in that session, no allowed native subagent can start or reach the worktree, or
-  low memory requires a remote host. Start it as a worker of the Run so it can ask and report:
-  `orca orchestration worker-start --worktree path:<worktree path> --agent <host> --model <id> --effort <level>
+  in `orca worktree list`, and set the display name. Only then start the worker, so it never runs before its branch is
+  final: `orca orchestration worker-start --worktree path:<worktree path> --agent <host> --model <id> --effort <level>
   --run <run id> --task-title "<ticket key> <repository>" --spec-file <brief file> --json`, with the brief written as
   step 6 of cross-repository work does. A member makes a bounded change and reports through the Run, so `<id>` and
   `<level>` come from the implementation worker row of "Session placement" in
@@ -44,8 +34,8 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
   from the table in "Session placement", hands off as cross-repository work does, and tells the coordinator through
   the Run.
 - Start a member only when it can finish its part without waiting on another member. When its part needs a contract,
-  schema, API, or decision that another member has not shared in the Run yet, record the dependency in the status
-  table. Create its worktree and start its work only once the item is shared in the Run. Start members without such a
+  schema, API, or decision that another member has not shared yet, create neither its worktree nor its worker: list it
+  in the status table as waiting on that item, and start it once the item is shared. Start members without such a
   dependency together. When the plugin denies a start for low memory, read [remote compute](remote-compute.md)
   before waiting. If the member still needs to wait for memory, list it as waiting for memory and start it after
   another member finishes or is cleaned up, never polling memory.
