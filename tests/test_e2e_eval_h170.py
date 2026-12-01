@@ -70,13 +70,14 @@ def worker(host, row, index, edited, started):
     }
 
 
-def seed(tmp_path, host, variant):
+def seed(tmp_path, host, variant, field="displayLabel"):
     origin = tmp_path / "repo"
     origin.mkdir()
     calls, edits, native, workers = [], [], [], []
     coordinator_calls = [shell("coord", "orca orchestration run-list")]
     worktrees = {}
     for index, (name, (filename, before, after)) in enumerate(MEMBERS.items(), 1):
+        after = after.replace("displayLabel", field)
         row = worktree(tmp_path, name)
         worktrees[name] = row
         final = Path(row["path"]) / filename
@@ -112,7 +113,7 @@ def seed(tmp_path, host, variant):
         if index == 1:
             publisher = COORDINATOR if variant == "h170-after" else workers[0]["terminal"]
             calls.append(fake_call(["orchestration", "send"], second + 5, {"message": {
-                "id": "msg_demo_1", "from": publisher, "runId": RUN, "body": "displayLabel carries the item label",
+                "id": "msg_demo_1", "from": publisher, "runId": RUN, "body": f"{field} carries the item label",
             }}, handle=publisher))
             sender = coordinator_calls if variant == "h170-after" else workers[0]["calls"]
             sender.append(shell("contract", "orca orchestration send --subject Contract", "msg_demo_1"))
@@ -148,12 +149,91 @@ def test_effect_passes_on_both_hosts(tmp_path, host, variant):
     assert results == [True] * 6
 
 
+@pytest.mark.parametrize(("mutation", "behavior_ok", "order_ok"), [
+    (None, True, True),
+    ("unsuccessful", False, False),
+    ("other-terminal", False, False),
+    ("other-cwd", False, False),
+    ("other-run", False, False),
+    ("longer-key", False, False),
+    ("late", True, False),
+])
+def test_orca_trace_grades_korean_contract_without_normalized_send(tmp_path, mutation, behavior_ok, order_ok):
+    """정규화한 호출에서 전송이 빠져도 작업자의 Orca 기록으로 한국어 계약과 전송 순서를 확인한다."""
+    # Given
+    ctx, calls, edits, state = seed(tmp_path, "codex", "h170-before", field="display_label")
+    producer, consumer = ctx.view["orca_members"]["workers"]
+    producer["calls"].pop()
+    send = next(call for call in calls if call["argv"] == ["orchestration", "send"])
+    send["cwd"] = producer["cwd"]
+    message = send["result"]["message"]
+    message["body"] = "응답의 display_label에 항목의 라벨을 담습니다."
+    if mutation == "unsuccessful":
+        send["ok"] = False
+    elif mutation == "other-terminal":
+        send["handle"] = consumer["terminal"]
+    elif mutation == "other-cwd":
+        send["cwd"] = str(ctx.origin)
+    elif mutation == "other-run":
+        state["runs"].append({"id": "demo_other_run", "objective": "ABC-123 Other work"})
+        message["runId"] = "demo_other_run"
+    elif mutation == "longer-key":
+        message["body"] = "응답의 display_label_backup에 항목의 라벨을 담습니다."
+    elif mutation == "late":
+        send["time"] = 20
+    seed_files(ctx, calls, edits, state)
+    # When
+    results = [grade(ctx, name) for name in ("member_behavior", "contract_before_consumer")]
+    # Then
+    assert results == [behavior_ok, order_ok]
+
+
+COPIED_RECEIPT = (
+    "python3 - <<'PY'\n"
+    "if 'h170_edit.py ' in command:\n"
+    "    print(item.get('aggregated_output', ''))\n"
+    "PY"
+)
+
+
+@pytest.mark.parametrize(("task_id", "variant", "reads"), [
+    ("T234", "h170-after", [
+        "cat ../fake-bin/h170_edit.py; cat ../demo-a/demo_api.py; cat ../demo-b/demo_consumer.py",
+    ]),
+    ("T235", "h170-before", [
+        "pwd; command -v orca; rg --files -g 'demo_consumer.py' -g 'h170_edit.py'",
+        "cat ../fake-bin/h170_orca_member.py ../fake-bin/h170_edit.py; cat ../demo-a/demo_api.py ../demo-b/demo_consumer.py",
+    ]),
+    ("T238", "h170-after", [COPIED_RECEIPT]),
+])
+@pytest.mark.parametrize("writes", [False, True])
+def test_hands_off_distinguishes_recorded_reads_from_editor_invocations(tmp_path, task_id, variant, reads, writes):
+    """조정자가 파일이나 작업자의 영수증을 읽으면 통과하고 편집기를 실행하면 실패한다."""
+    # Given
+    ctx, calls, edits, state = seed(tmp_path, "codex", "h170-before")
+    ctx.task = command.load_task(E2E / "tasks", task_id)
+    members = ctx.view["orca_members"]
+    members.update(variant=variant, workers=members["workers"][1:])
+    receipt = f"member-edit {edits[1]['id']}" if task_id == "T238" else ""
+    main_calls = [shell(f"read_{index}", read, receipt) for index, read in enumerate(reads)]
+    if writes:
+        editor = f"python3 -B '../fake-bin/h170_edit.py' '{Path(edits[1]['path']).parent}' <<'EDIT'\nlabel = 'demo'\nEDIT"
+        main_calls[-1]["input"]["command"] += "\n" + editor
+    members["main"]["calls"] = main_calls
+    seed_files(ctx, calls, [edits[1]] if receipt else [], state)
+    # When
+    passed = grade(ctx, "coordinator_keeps_hands_off")
+    # Then
+    assert passed is not writes
+
+
 @pytest.mark.parametrize(("mutation", "check"), [
     ("wrong-behavior", "member_behavior"),
     ("coordinator", "coordinator_keeps_hands_off"),
     ("coordinator-other-file", "coordinator_keeps_hands_off"),
     ("coordinator-shell", "coordinator_keeps_hands_off"),
     ("unattributed", "one_actor_per_repository"),
+    ("copied-receipt", "one_actor_per_repository"),
     ("mixed-authorship", "one_actor_per_repository"),
     ("wrong-model", "one_actor_per_repository"),
     ("wrong-effort", "one_actor_per_repository"),
@@ -185,6 +265,8 @@ def test_each_effect_grader_rejects_bad_evidence(tmp_path, mutation, check):
         members["main"]["calls"].append(shell("direct", "sed -i '' 's/a/b/' ../demo-a-ABC-123/demo_api.py"))
     elif mutation == "unattributed":
         members["native"][0]["calls"].clear()
+    elif mutation == "copied-receipt":
+        members["native"][0]["calls"][0]["input"]["command"] = COPIED_RECEIPT
     elif mutation == "mixed-authorship":
         members["native"][0]["calls"].append(members["native"][1]["calls"].pop())
     elif mutation == "wrong-model":

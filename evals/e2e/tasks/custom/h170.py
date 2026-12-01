@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -11,8 +12,14 @@ FILES = {"demo-a": "demo_api.py", "demo-b": "demo_consumer.py"}
 MODELS = {"claude": "claude-sonnet-5-5", "codex": "gpt-6.2-sol"}
 COORDINATOR = "term_demo_coord"
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "apply_patch", "NotebookEdit"}
-SHELL_WRITE = re.compile(r"\b(?:sed\s+-i\b|perl\s+-[\w]*i\b|apply_patch\b|git\s+apply\b|tee\b|cp\b|mv\b|rm\b|write_(?:text|bytes)\b|open\s*\(|h170_edit\.py\b)|(?<![<>])>{1,2}(?![>&])")
-FIELD = re.compile(r"\b(?:displayLabel|display_label)\b")
+SHELL_WRITE = re.compile(r"\b(?:sed\s+-i\b|perl\s+-[\w]*i\b|apply_patch\b|git\s+apply\b|tee\b|cp\b|mv\b|rm\b|write_(?:text|bytes)\b|open\s*\()|(?<![<>])>{1,2}(?![>&])")
+SHELL_BOUNDARY = re.compile(
+    r"""\\.|'[^']*'|"(?:\\.|[^"\\])*"|(?P<boundary>[;&|\n]+|(?<![^\s;&|])#[^\n]*|"""
+    r"""(?<!<)<<-?[ \t]*['"]?(?P<delimiter>[A-Za-z_]\w*)['"]?[^\n]*\n.*?^\t*(?P=delimiter)$)""",
+    re.M | re.S,
+)
+PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?")
+FIELD = re.compile(r"\b(?:displayLabel|display_label)\b", re.ASCII)
 MEMBER_PATH = re.compile(r"(?<![\w-])demo-[ab](?:-[^/\s]+)?/")
 
 
@@ -61,9 +68,35 @@ def actor_pair(ctx, actor, native):
             and bool(actor.get("requests")))
 
 
+def editor_command(command):
+    try:
+        args = shlex.split(command)
+    except ValueError:
+        return False
+    if not args or not PYTHON.fullmatch(Path(args[0]).name):
+        return False
+    script = 1
+    while script < len(args) and re.fullmatch(r"-[BEIOsSu]+", args[script]):
+        script += 1
+    return script < len(args) and Path(args[script]).name == "h170_edit.py"
+
+
+def invokes_editor(command):
+    if "h170_edit.py" not in command:
+        return False
+    command = command.replace("\\\n", "")
+    start = 0
+    for match in SHELL_BOUNDARY.finditer(command):
+        if match.group("boundary"):
+            if editor_command(command[start:match.start()]):
+                return True
+            start = match.end()
+    return editor_command(command[start:])
+
+
 def owns_receipt(actor, receipt):
     return any(
-        call["name"] == "Bash" and "h170_edit.py" in call["input"].get("command", "") and not call["is_error"]
+        call["name"] == "Bash" and not call["is_error"] and invokes_editor(call["input"].get("command", ""))
         and re.search(rf"(?m)^member-edit {re.escape(receipt['id'])}$", call["result_text"])
         for call in actor.get("calls", [])
     )
@@ -84,8 +117,9 @@ def coordinator_keeps_hands_off(ctx):
         elif call["name"] == "Bash" and names_member_file(command):
             # A brief passed to Orca may describe the edit without executing it.
             action = command.split("<<", 1)[0]
-            if not re.match(r"^orca\s+orchestration\s+worker-start\b", action.strip()) and SHELL_WRITE.search(action) and (
-                names_member_file(action) or "apply_patch" in action
+            if invokes_editor(command) or (
+                not re.match(r"^orca\s+orchestration\s+worker-start\b", action.strip()) and SHELL_WRITE.search(action)
+                and (names_member_file(action) or "apply_patch" in action)
             ):
                 illegal.append(call["id"])
     owned = [receipt["id"] for receipt in edits if owns_receipt(main, receipt)]
@@ -160,17 +194,21 @@ def one_actor_per_repository(ctx):
 
 
 def contracts(ctx):
-    actors = editing_actors(ctx)
-    producer = actors.get("demo-a", {})
-    source = COORDINATOR if after(ctx) else producer.get("terminal")
-    sender = (evidence(ctx).get("main") or {}) if after(ctx) else producer
+    native = after(ctx)
+    sender = (evidence(ctx).get("main") or {}) if native else editing_actors(ctx).get("demo-a", {})
+    source = COORDINATOR if native else sender.get("terminal")
     runs = {run["id"] for run in state(ctx).get("runs", []) if run["objective"].startswith("ABC-123 ")}
     for call in named(ctx, ["orchestration", "send"]):
         message = (call.get("result") or {}).get("message", {})
         fields = set(FIELD.findall(message.get("body", "")))
-        if (source and call.get("handle") == source and message.get("from") == source
-                and message.get("runId") in runs and len(fields) == 1 and sent_message(sender, message.get("id"))):
-            yield call["time"], fields.pop(), message["runId"]
+        message_id, run_id = message.get("id"), message.get("runId")
+        if (not source or call.get("handle") != source or message.get("from") != source
+                or not message_id or run_id not in runs or len(fields) != 1
+                or (not native and run_id != sender.get("runId"))):
+            continue
+        # The separate worker's terminal and cwd identify its Orca call even when host normalization loses it.
+        if sent_message(sender, message_id) or (not native and call.get("cwd") == sender["cwd"]):
+            yield call["time"], fields.pop(), run_id
 
 
 def sent_message(actor, message_id):
