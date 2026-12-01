@@ -172,6 +172,7 @@ def stream_lines(terminal: dict) -> list[str]:
 
 def listed_terminal(terminal: dict) -> dict:
     entry = {"handle": terminal["handle"], "worktreeId": terminal["worktreeId"], "title": terminal.get("title", ""),
+             "executionHostId": terminal.get("executionHostId", "local"),
              "connected": True, "writable": True, "preview": "\n".join(screen_lines(terminal)[-4:])}
     if terminal.get("agentIdentity"):
         entry["agentIdentity"] = terminal["agentIdentity"]
@@ -181,6 +182,7 @@ def listed_terminal(terminal: dict) -> dict:
 def read_terminal(terminal: dict, screen: bool) -> dict:
     return {"handle": terminal["handle"], "status": "running",
             "tail": screen_lines(terminal) if screen else stream_lines(terminal),
+            "truncated": terminal.get("truncated", False), "limited": terminal.get("limited", False),
             "source": "screen" if screen else "stream"}
 
 

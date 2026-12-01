@@ -579,6 +579,20 @@ test("쓰기 접근 에이전트의 대체 안내는 --add-dir과 --mcp 지침�
   expect(reader.deny).not.toContain("--mcp");
 });
 
+test("Claude 경로의 구현 작업자는 고정에 실패하면 대체 실행 없이 실패 원인을 보고한다", { options: { implementation_worker: "claude" } }, async ($, on) => {
+  // given
+  environment(on, { [SESSION]: [entry("agent-1", { agent: WORKER, mismatch: true })] });
+  on("agent.spawn", (_$, e) => ({ model: e.model, agentId: "agent-2" }));
+
+  // when
+  const spawn = await $.agent.spawn(spawnInput(WORKER, { tool_use_id: "toolu_retry" }));
+
+  // then
+  expect(spawn.agentId).toBeUndefined();
+  expect(spawn.deny).toContain("Stop the delegation and report the cause");
+  expect(spawn.deny).not.toContain("role_runner.py");
+});
+
 test("기록은 7일이 지난 항목만 정리하고 다른 세션의 최근 기록은 남긴다", async ($, on) => {
   // given
   const data = environment(on, {

@@ -138,21 +138,6 @@ def option_after(arguments: list[str], name: str) -> str | None:
     return None
 
 
-def starts_agent_session(tokens: list[str]) -> bool:
-    arguments = orca_arguments(tokens)
-    if arguments is None:
-        return False
-    pair = [token for token in arguments if not token.startswith("-")][:2]
-    if pair == ["worktree", "create"]:
-        return option_after(arguments, "--agent") is not None
-    if pair == ["orchestration", "worker-start"] or pair == ["agent", "launch"]:
-        return True
-    if pair == ["terminal", "create"]:
-        command = option_after(arguments, "--command")
-        return bool(command) and any(runs_agent_program(words) for words in segments_of(command))
-    return False
-
-
 def agent_command_model(words: list[str]) -> str | None:
     """Return the model a `claude` or `codex` command line names with `--model`, `-m`, or `-c model=`, or None."""
     model = option_after(words, "--model") or option_after(words, "-m")
@@ -164,14 +149,18 @@ def agent_command_model(words: list[str]) -> str | None:
     return None
 
 
-def started_models(tokens: list[str]) -> list[str | None]:
+def started_models(arguments: list[str], pair: list[str]) -> list[str | None]:
     """Return the model each agent session this command starts names, None for a session that names none."""
-    if not starts_agent_session(tokens):
-        return []
-    arguments = orca_arguments(tokens) or []
-    if [token for token in arguments if not token.startswith("-")][:2] != ["terminal", "create"]:
+    if pair in (["orchestration", "worker-start"], ["agent", "launch"]) or (
+        pair == ["worktree", "create"] and option_after(arguments, "--agent") is not None
+    ):
         return [option_after(arguments, "--model")]
-    command = option_after(arguments, "--command") or ""
+    if pair == ["terminal", "create"]:
+        command = option_after(arguments, "--command") or ""
+    elif pair == ["terminal", "send"] and "--enter" in arguments:
+        command = option_after(arguments, "--text") or ""
+    else:
+        return []
     return [agent_command_model(words) for words in segments_of(command) if runs_agent_program(words)]
 
 
@@ -197,9 +186,34 @@ def routing_value(arguments: list[str], name: str) -> str:
     return ""
 
 
-def remote_launch(tokens: list[str]) -> bool:
+def terminal_send_target(arguments: list[str]) -> dict:
+    """Look up a possible shell launch by its terminal handle."""
+    handle = routing_value(arguments, "--terminal")
+    if not handle or any(token.partition("=")[0] == "--pairing-code" for token in arguments):
+        return {}
+    command = ["orca", "terminal", "show", "--terminal", handle, "--json"]
+    if environment := routing_value(arguments, "--environment"):
+        command.extend(["--environment", environment])
+    try:
+        result = subprocess.run(command, capture_output=True, text=True,
+                                timeout=hook_runtime.call_timeout(ORCA_TIMEOUT_SECONDS), check=False)
+        terminal = json.loads(result.stdout)["result"]["terminal"]
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return {}
+    if result.returncode == 0 and isinstance(terminal, dict) and terminal.get("handle") == handle:
+        return terminal
+    return {}
+
+
+def remote_execution_host(host: object) -> bool:
+    if not isinstance(host, str):
+        return False
+    kind, _, identifier = host.partition(":")
+    return bool(identifier and kind in {"ssh", "runtime"} and host != "runtime:unresolved-owner")
+
+
+def remote_launch(arguments: list[str]) -> bool:
     """Identify a different execution machine from the command's explicit routing information."""
-    arguments = orca_arguments(tokens) or []
     comment = next((index for index, token in enumerate(arguments) if token.startswith("#")), len(arguments))
     arguments = arguments[:comment]
     environment = routing_value(arguments, "--environment")
@@ -212,9 +226,23 @@ def remote_launch(tokens: list[str]) -> bool:
     if not workspace.startswith("identity:"):
         return False
     owner, separator, worktree = workspace.removeprefix("identity:").partition("|")
-    kind, _, identifier = owner.partition(":")
-    return bool(separator and worktree and identifier and kind in {"ssh", "runtime"}
-                and owner != "runtime:unresolved-owner")
+    return bool(separator and worktree and remote_execution_host(owner))
+
+
+def session_launches(segments: list[list[str]]) -> list[tuple[bool, list[str | None]]]:
+    launches = []
+    for tokens in segments:
+        arguments = orca_arguments(tokens) or []
+        pair = [token for token in arguments if not token.startswith("-")][:2]
+        models = started_models(arguments, pair)
+        if not models:
+            continue
+        target = terminal_send_target(arguments) if pair == ["terminal", "send"] else {}
+        if target.get("agentIdentity"):
+            continue
+        remote = remote_launch(arguments) or remote_execution_host(target.get("executionHostId"))
+        launches.append((remote, models))
+    return launches
 
 
 def memory_reason() -> str | None:
@@ -646,6 +674,7 @@ def main() -> int:
             return 0
     if "orca" not in raw or not (
         any(word in raw for word in PREFILTER_WORDS) or ("agent" in raw and "launch" in raw)
+        or ("terminal" in raw and "send" in raw and "--enter" in raw)
     ):
         return 0
     command = command_of(raw)
@@ -659,15 +688,14 @@ def main() -> int:
     if any(parent_denial(tokens, cwd) for tokens in segments):
         deny(PARENT_REASON)
         return 0
-    reason = memory_reason() if any(
-        starts_agent_session(tokens) and not remote_launch(tokens) for tokens in segments
-    ) else None
+    launches = session_launches(segments)
+    reason = memory_reason() if any(not remote for remote, _ in launches) else None
     if reason is None:
         reason = next((r for r in (completed_denial(tokens, cwd) for tokens in segments) if r), None)
     if reason is None:
         reason = next((r for r in (main_clone_rename_denial(tokens, cwd) for tokens in segments) if r), None)
     if reason is None:
-        reason = orca_session_model.denial([model for tokens in segments for model in started_models(tokens)], event_of(raw))
+        reason = orca_session_model.denial([model for _, models in launches for model in models], event_of(raw))
     if reason:
         deny(reason)
     return 0

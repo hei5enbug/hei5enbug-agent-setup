@@ -160,8 +160,9 @@ session file assigns to the main session. Never use any other implementation age
   request, from the registry and from installed plugins' declared `model-roles.json` files. It fails a run whose
   response came from another model or carried no model evidence: the run's later turns are refused, and the mod blocks
   tool calls from a subagent that answered on another model. A failed run's result is replaced by a warning, and the
-  next spawn of that role is denied once, naming the runner fallback command, before later spawns use the primary pin
-  again. A run whose Agent call returns an error,
+  next spawn of that role is denied once before later spawns use the primary pin again. The denial gives the runner
+  fallback command, except for the `claude` implementation route, where it tells the session to stop and report the
+  cause. A run whose Agent call returns an error,
   or whose final turn ends in an error, is marked failed the same way, but its error result is kept.
   Once per session, check only forced-model and effort limits: `CLAUDE_CODE_SUBAGENT_MODEL`,
   `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, effort overrides such as `CLAUDE_CODE_EFFORT_LEVEL`, and effort caps such as

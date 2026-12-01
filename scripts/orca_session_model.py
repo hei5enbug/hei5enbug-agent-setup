@@ -27,7 +27,8 @@ REASON = (
     "in Codex. Any other session, one that takes over or coordinates work, files an issue, reviews, or whose role is "
     "unclear: `{claude_other}` at `high` in Claude Code, and `{codex_other}` at `high` in Codex. Pass `--model <id> "
     "--effort <level>` to `orca worktree create --agent`, `orca agent launch`, and `orca orchestration worker-start`. "
-    "Inside an `orca terminal create --command`, pass `--model <id> --effort <level>` to the `claude` command, and "
+    "Inside an `orca terminal create --command` or `orca terminal send --text` with `--enter`, pass "
+    "`--model <id> --effort <level>` to the `claude` command, and "
     "`-m <id> -c model_reasoning_effort=\"<level>\"` to the `codex` command."
 )
 

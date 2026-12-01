@@ -8,7 +8,7 @@ parallel limit, and [Orca worktree status](orca-worktree-status.md#cleanup-when-
 Run `python3 <Source directory>/scripts/remote_compute.py check` with a JSON object on stdin before the first heavy
 command or session in the request. Pass `work` as one entry per concurrently planned build, test suite, data job,
 or agent session. Each entry gives a unique `name`, `kind` (`build`, `test`, `data`, or `agent`), `cwd`,
-`repository` (boolean), and `extra_files` (required inputs Git will not deliver, including any tracked edits,
+`repository` (boolean), and `extra_files` (required unprotected inputs Git will not deliver, including tracked edits,
 untracked inputs, and ignored version files). Set `placement` when the user already named or chose where to run.
 Set `asked` or `heavy_started` when the request already had the question or started heavy work.
 
@@ -23,7 +23,10 @@ Set `asked` or `heavy_started` when the request already had the question or star
   them. Verify the target clone and a fetchable ref that contains the exact commit, or determine that a push is
   needed. For files Git will not deliver and for non-repository folders, confirm a file channel to that exact host,
   such as working SFTP or an authorized shared mount. An Orca pairing or workspace alone is insufficient evidence.
-  Confirm an execution workspace and the required tools or a way to install them.
+  Confirm an execution workspace and the required tools or a way to install them. Verify that the host already has
+  any required [protected values](protected-values.md). If a required protected value is unavailable there, set a
+  `blocker` and report the reason. Use the [new worktree contents rule](cross-repository.md#new-worktree-contents)
+  for protected values in both worktrees and temporary folders.
 - Run the script with `offer`. Pass the `check` result, the `host_list` JSON envelope, and `readings` keyed by
   host ID. Each reading gives `available_mib` (whole MiB, 1,048,576 bytes each), `cpu_count`, and `work`
   keyed by the original name.
@@ -49,7 +52,9 @@ Set `asked` or `heavy_started` when the request already had the question or star
 - For SSH, select the ready project with `orca project setups --host ssh:<id>` and create its child worktree with
   `orca worktree create --project <project> --host ssh:<id>` when needed. Use
   `orca terminal create --worktree <exact SSH workspace selector>` so its shell runs on the SSH host.
-  For a session start, use the host-qualified `identity:` selector from `address.worktree` in `orca worktree ps --json`.
+  Discover workspaces with `orca worktree ps --environment local --json`. Match the row's `hostId` to the
+  `ssh:<id>` from the selected host's `selector`.
+  For the session start, use the host-qualified `identity:` selector from `address.worktree`.
   Read, send, wait, and close with `--terminal <returned handle>`. Keep the controlling environment local.
   For the exact argument vector, run the script with `route` and supply the selected `host` row and `command`
   as an array of Orca arguments without the executable, routing flags, or `--json`.
@@ -60,8 +65,8 @@ Set `asked` or `heavy_started` when the request already had the question or star
   commit. Use a ref that resolves to that exact commit as `--base-branch` and `--setup skip` for the new child worktree.
   Confirm its HEAD matches the required commit before copying files or running work. Leave the main clone's branch
   and working files alone. For a non-repository job, create a temporary directory there with `mktemp -d` or its
-  host-native equivalent and copy the needed folder into it over the confirmed channel. Run the job from that copy.
-- Transfer the required inputs Git did not deliver, including ignored version files such as `.tool-versions`.
+  host-native equivalent and copy only the required unprotected files over the confirmed channel. Run the job there.
+- Transfer the required unprotected inputs Git did not deliver, such as an ignored `.tool-versions` file.
   Check the named versions on the host. Install missing versions with the local machine's version manager without
   asking again. Verify executable paths and complete the install to match the local layout, including any missing
   `bin` link in a runtime installation. Set required variables such as `JAVA_HOME` explicitly when running the

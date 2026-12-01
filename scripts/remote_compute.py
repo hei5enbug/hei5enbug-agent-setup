@@ -67,6 +67,8 @@ def route(host: dict, command: list[str]) -> list[str]:
     operation = command[:2]
     if operation in (["project", "setups"], ["worktree", "create"]):
         return ["orca", *command, flag, value, "--environment", "local", "--json"]
+    if operation == ["worktree", "ps"]:
+        return ["orca", *command, "--environment", "local", "--json"]
     target = "--terminal" if operation in (
         ["terminal", "read"], ["terminal", "send"], ["terminal", "wait"], ["terminal", "close"],
     ) else "--worktree"

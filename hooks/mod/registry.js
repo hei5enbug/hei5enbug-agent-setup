@@ -69,7 +69,7 @@ export async function workerPolicy($, options) {
   const fixed = FIXED_WORKER_ALIASES.includes(setting) ? claudeModelId(registry, setting) : undefined;
   const model = fixed ?? entry.model;
   const effort = (await configuredWorkerEffort($, registry, options?.worker_effort, model)) ?? entry.effort;
-  return { models: fixed === undefined ? (entry.call_models ?? [entry.model]) : [fixed], pin: { model, effort }, fallbackEffort: entry.effort };
+  return { models: fixed === undefined ? (entry.call_models ?? [entry.model]) : [fixed], pin: { model, effort }, fallbackEffort: entry.effort, allowFallback: setting !== "claude" };
 }
 
 export async function claudeConfigDir($) {

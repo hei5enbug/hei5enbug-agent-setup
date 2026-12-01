@@ -183,6 +183,25 @@ def test_파일을_보낼_경로가_없으면_로컬에_남는_이유를_돌려�
     ]}
 
 
+def test_필요한_보호_값이_원격에_없으면_파일을_보낼_수_있어도_원격을_제안하지_않는다(build):
+    """이미 보호 값이 있는 호스트만 제안하고 파일 전송 경로로 보호 값을 옮기지 않는다."""
+    # given
+    plan = rc.check({"work": [build]}, local())
+    evidence = {BUILD: {"commit": "fetchable", "file_channel": "SFTP", "blocker": "required credential unavailable"}}
+    guidance = " ".join((ROOT / "instructions" / "remote-compute.md").read_text(encoding="utf-8").split())
+
+    # when
+    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading(evidence)})
+
+    # then
+    assert result == {"question": None, "blocked": [
+        {"host": "demo-remote", "name": BUILD, "reason": "required credential unavailable"},
+    ]}
+    assert "If a required protected value is unavailable there, set a `blocker`" in guidance
+    assert "copy only the required unprotected files" in guidance
+    assert "Transfer the required unprotected inputs Git did not deliver" in guidance
+
+
 def test_복사_경로가_확인된_일반_폴더의_데이터_작업을_원격에_제안한다(tmp_path):
     # given
     folder = tmp_path / "demo-data"
@@ -248,6 +267,8 @@ def test_런타임_파일을_옮겨야_하는_빌드에_별도_푸시_승인이_
                  id="SSH 프로젝트 준비 상태는 호스트 선택자로 조회한다"),
     pytest.param(SSH, ["worktree", "create", "--project", "demo"],
                  ["--host", "ssh:demo-id", "--environment", "local"], id="SSH 작업 트리는 호스트 선택자로 만든다"),
+    pytest.param(SSH, ["worktree", "ps", "--limit", "50"], ["--environment", "local"],
+                 id="SSH 작업 트리를 찾을 때는 작업 트리 선택자 없이 제어 런타임을 조회한다"),
     pytest.param(SSH, ["terminal", "create", "--worktree", "id:demo-worktree"], ["--environment", "local"],
                  id="SSH 터미널은 원격 작업 트리를 지정해 만든다"),
     pytest.param(SSH, ["terminal", "read", "--terminal", "term_demo-a"], ["--environment", "local"],

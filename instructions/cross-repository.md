@@ -91,9 +91,10 @@ repository's worktree, also in a task that changes several repositories; the tic
 
 ### Starting an agent in a terminal
 
-- A never-used shell terminal runs only its shell. Its `orca terminal read --terminal <handle> --screen --json`
-  shows only a shell prompt with an empty input line, and its output read without `--screen` shows no earlier command.
-  Check the terminal list and both reads, with the screen read last. Leave it alone if any check fails or is uncertain.
+- Confirm the terminal list places the shell in the intended worktree on the intended execution host. A never-used
+  shell runs only its shell. Its output read has `truncated: false`, no `limited: true`, and no earlier command. Its
+  `orca terminal read --terminal <handle> --screen --json` shows only a shell prompt with an empty input line. Read
+  the screen last and leave the shell alone if any check fails or is uncertain.
 - To start an agent in an existing workspace or worktree with a never-used shell, use
   `orca terminal send --terminal <handle> --text "<host command>" --enter --json` and use that handle in step 5.
   Otherwise use `orca terminal create --worktree id:<id> --command "<host command>" --json`.

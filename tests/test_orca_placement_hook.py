@@ -164,6 +164,7 @@ START_COMMANDS = {
     "agent launch": "orca agent launch --worktree active --agent claude --json",
     "terminal create running claude": "orca terminal create --worktree active --command '/usr/local/bin/claude --resume' --json",
     "terminal create running codex": "orca-dev terminal create --worktree active --command=codex --json",
+    "terminal send running claude": "orca terminal send --terminal term_demo-a --text claude --enter --json",
     "start inside a substitution": 'handle="$(orca agent launch --worktree active --agent codex --json)"',
     # Regression: the documented shell-prefixed launch `cd '<path>' && <host>` bypasses the gate
     "terminal create with a cd prefix": "orca terminal create --worktree id:demo --title x --command \"cd '/tmp/work' && claude\" --json",
@@ -177,6 +178,7 @@ MODELED_START_COMMANDS = {
     "agent launch": "orca agent launch --worktree active --agent claude --model claude-opus-5-5 --effort high --json",
     "terminal create running claude": "orca terminal create --worktree active --command '/usr/local/bin/claude --model claude-opus-5-5 --effort high --resume' --json",
     "terminal create running codex": "orca-dev terminal create --worktree active --command=\"codex -m gpt-6.1-sol -c model_reasoning_effort=high\" --json",
+    "terminal send running claude": "orca terminal send --terminal term_demo-a --text 'claude --model claude-sonnet-5-5 --effort high' --enter --json",
     "start inside a substitution": 'handle="$(orca agent launch --worktree active --agent codex --model gpt-6.1-sol --effort high --json)"',
     "terminal create with a cd prefix": "orca terminal create --worktree id:demo --title x --command \"cd '/tmp/work' && claude --model claude-opus-5-5 --effort high\" --json",
     "substitution in an unquoted here-document": "cat > /tmp/work/x.md <<EOF\n'$(orca agent launch --agent claude --model claude-opus-5-5 --effort high --json)'\nEOF",
@@ -187,6 +189,7 @@ NOT_START_COMMANDS = [
     "orca terminal create --worktree active --command zsh --json",
     "orca terminal create --worktree active --json",
     "orca terminal send --terminal t1 --text 'run claude' --command claude --enter --json",
+    "orca terminal send --terminal term_demo-a --text 'claude --model claude-sonnet-5-5' --json",
     "orca agent list --json",
     'echo "orca agent launch --agent claude"',
     # Regression: a single-quoted or escaped substitution is literal text, yet was denied on low memory
@@ -211,7 +214,7 @@ class SessionMemoryGateTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "")
 
-    def test_메모리가_기준_미만이면_에이전트_시작_명령_네_형태를_차단한다(self):
+    def test_메모리가_기준_미만이면_에이전트_시작_명령을_차단한다(self):
         # Regression: a start form missing from the gate pushes the machine into swap
         for name, command in START_COMMANDS.items():
             with self.subTest(name=name):
@@ -223,6 +226,37 @@ class SessionMemoryGateTest(unittest.TestCase):
 
                 # Then
                 self.assert_memory_denied(result, available=1500, threshold=2048)
+
+    def test_명령처럼_보이는_메시지도_실행_중인_에이전트에게는_보낼_수_있다(self):
+        """텍스트가 Claude 명령으로 시작해도 실행 중인 에이전트에게 보내면 시작으로 보지 않는다."""
+        # Given
+        terminal = {"handle": "term_demo-a", "executionHostId": "local", "agentIdentity": "claude"}
+        command = "orca terminal send --terminal term_demo-a --text 'claude is ready for review' --enter --json"
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "terminal.json"
+            fixture.write_text(json.dumps({"result": {"terminal": terminal}}), encoding="utf-8")
+
+            # When
+            result = run_hook(bash_event(command), memory_mb="1500", orca_json=str(fixture))
+
+        # Then
+        self.assert_allowed(result)
+
+    def test_SSH_셸에_보낸_에이전트_시작_명령에는_로컬_메모리_제한을_적용하지_않는다(self):
+        """로컬에서 제어하는 SSH 터미널의 실행 호스트를 확인하면 로컬 메모리 부족에도 시작을 허용한다."""
+        # Given
+        terminal = {"handle": "term_demo-a", "executionHostId": "ssh:demo"}
+        command = ("orca terminal send --terminal term_demo-a --environment local "
+                   "--text 'claude --model claude-sonnet-5-5 --effort high' --enter --json")
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "terminal.json"
+            fixture.write_text(json.dumps({"result": {"terminal": terminal}}), encoding="utf-8")
+
+            # When
+            result = run_hook(bash_event(command), memory_mb="1500", orca_json=str(fixture))
+
+        # Then
+        self.assert_allowed(result)
 
     def test_원격_라우팅이_명확하면_로컬_메모리가_부족해도_호스트_조회_없이_시작을_허용한다(self):
         """페어링 서버, SSH 프로젝트와 호스트가 명시된 작업 트리는 로컬 메모리 검사에서 제외한다."""
@@ -947,6 +981,7 @@ class SessionModelRuleTest(unittest.TestCase):
             "M1": "orca agent launch --agent claude --worktree id:demo --json",
             "M2": "orca orchestration worker-start --agent codex --spec-file brief.md --json",
             "M3": "orca terminal create --worktree id:demo --command claude --json",
+            "submitted shell command": "orca terminal send --terminal term_demo-a --text claude --enter --json",
         }
 
         for name, command in cases.items():
@@ -990,6 +1025,7 @@ class SessionModelRuleTest(unittest.TestCase):
             'orca terminal create --command "codex -m gpt-6.1-sol -c model_reasoning_effort=\\"high\\""',
             'orca terminal create --command "claude --effort high --model=claude-sonnet-5-5"',
             'orca terminal create --command "codex -c model=gpt-6.1-sol -c model_reasoning_effort=\\"high\\""',
+            'orca terminal send --terminal term_demo-a --text="cd /tmp/work && codex -m gpt-6.1-sol" --enter --json',
             'orca terminal create --worktree id:demo --command "npm test" --json',
             "orca worktree create --repo id:demo --name ABC-123 --json",
         ]
@@ -1008,6 +1044,10 @@ class SessionModelRuleTest(unittest.TestCase):
         transcript = self.transcript(self.claude_prompt("go"))
         cases = {
             "astra by config": ('orca terminal create --command "codex -c model=gpt-6-astra"', "`gpt-6-astra`"),
+            "astra in submitted shell command": (
+                'orca terminal send --terminal term_demo-a --text "codex -c model=gpt-6-astra" --enter --json',
+                "`gpt-6-astra`",
+            ),
             "codex without a model": ('orca terminal create --command "codex -c model_reasoning_effort=high"', "names no model"),
             "second command names none": (
                 'orca terminal create --command "claude --model claude-opus-5-5 --effort high && codex"', "names no model",

@@ -206,6 +206,9 @@ async function pinSpawn($, e, next, unrecorded, options) {
   const policy = e.subagentType === WORKER_AGENT ? await workerPolicy($, options) : undefined;
   const declared = policy === undefined ? pinned : { ...pinned, primary: policy.pin };
   if (await consumeRetryNotice($, e.subagentType)) {
+    if (policy?.allowFallback === false) {
+      return { deny: `${e.subagentType} failed model verification. Stop the delegation and report the cause.` };
+    }
     return { deny: fallbackDenial($.plugin.root, e.subagentType, declared.access) };
   }
   const registry = await modelRegistry($);

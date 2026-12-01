@@ -6,12 +6,10 @@ its output.
 
 from __future__ import annotations
 
-import re
 import time
 from collections.abc import Callable
 
 PROMPT_ENDINGS = ("%", "$", "#", ">", "❯")
-EARLIER_PROMPT = re.compile(r"(?:^|\s)[%$#>]|❯")
 BANNER = "Last login"
 BUDGET_SECONDS = 4.0
 
@@ -24,7 +22,9 @@ def is_bare_prompt(line: str) -> bool:
     if not text or not text.endswith(PROMPT_ENDINGS):
         return False
     before = text[:-1]
-    return not EARLIER_PROMPT.search(before) and (not before or before[-1].isspace() or text.endswith("❯"))
+    return not any(ending in before for ending in PROMPT_ENDINGS) and (
+        not before or before[-1].isspace() or text.endswith("❯")
+    )
 
 
 def lines_of(tail: object) -> list[str] | None:
@@ -62,7 +62,9 @@ def read_terminal(run: Run, handle: str, screen: bool) -> dict | None:
 def never_used(run: Run, handle: str) -> bool:
     """Read the output, then the screen last, so typing that began in between still shows; judge both."""
     stream = read_terminal(run, handle, screen=False)
-    if stream is None or not only_prompts(stream.get("tail")):
+    if stream is None or stream.get("truncated") is not False or stream.get("limited"):
+        return False
+    if not only_prompts(stream.get("tail")):
         return False
     screen = read_terminal(run, handle, screen=True)
     return screen is not None and only_prompts(screen.get("tail")) and len(
@@ -81,7 +83,11 @@ def sibling_terminals(run: Run, own_handle: str) -> list[dict]:
     own = next((item for item in terminals if item["handle"] == own_handle), None)
     if own is None or not isinstance(own.get("worktreeId"), str):
         return []
-    return [item for item in terminals if item.get("worktreeId") == own["worktreeId"]]
+    host = own.get("executionHostId")
+    if not isinstance(host, str) or not host.strip() or host == "runtime:unresolved-owner":
+        return []
+    return [item for item in terminals if item.get("worktreeId") == own["worktreeId"]
+            and item.get("executionHostId") == host]
 
 
 def close_unused(run: Run, own_handle: str, budget: float = BUDGET_SECONDS) -> list[str]:

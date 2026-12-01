@@ -23,14 +23,16 @@ OWN = "term_own"
 PROMPT = "demo % "
 
 
-def agent(handle: str, worktree: str = "w1") -> dict:
-    return {"handle": handle, "worktreeId": worktree, "agentIdentity": "claude", "screen": ["❯ "]}
+def agent(handle: str, worktree: str = "w1", host: str | None = "local") -> dict:
+    return {"handle": handle, "worktreeId": worktree, "executionHostId": host, "agentIdentity": "claude",
+            "screen": ["❯ "]}
 
 
 def shell(handle: str, worktree: str = "w1", history: tuple[str, ...] = (), typed: str = "",
-          process: str | None = None, **extra) -> dict:
+          process: str | None = None, host: str | None = "local", **extra) -> dict:
     lines = [PROMPT + command for command in history]
-    return {"handle": handle, "worktreeId": worktree, "history": lines, "typed": typed, "process": process, **extra}
+    return {"handle": handle, "worktreeId": worktree, "executionHostId": host, "history": lines, "typed": typed,
+            "process": process, **extra}
 
 
 class StubOrca:
@@ -44,7 +46,8 @@ class StubOrca:
     def __call__(self, *arguments: str, timeout: float | None = None) -> dict | None:
         self.calls.append(arguments)
         if arguments[:2] == ("terminal", "list"):
-            listed = [{key: item[key] for key in ("handle", "worktreeId", "agentIdentity") if key in item}
+            listed = [{key: item[key] for key in ("handle", "worktreeId", "executionHostId", "agentIdentity")
+                       if key in item and item[key] is not None}
                       for item in self.terminals]
             return {"ok": True, "result": {"terminals": listed}}
         found = next((item for item in self.terminals if item["handle"] == arguments[arguments.index("--terminal") + 1]),
@@ -57,8 +60,9 @@ class StubOrca:
         screen = "--screen" in arguments
         shown = [*found["history"]] if found["process"] else [*found["history"], PROMPT + found["typed"]]
         terminal = {"handle": found["handle"], "status": found.get("status", "running"), "source":
-                    "screen" if screen else "stream", "tail": found.get("screen", shown) if screen else [
-                        *found["history"], PROMPT + found["typed"]]}
+                    "screen" if screen else "stream", "tail": found.get("screen" if screen else "stream", shown)}
+        if not screen:
+            terminal.update(truncated=found.get("truncated", False), limited=found.get("limited", False))
         if found.get("draft"):
             terminal["draft"] = found["draft"]
         return {"ok": True, "result": {"terminal": terminal}}
@@ -89,8 +93,10 @@ class CloseUnusedTest(unittest.TestCase):
     def test_쓴_적_없는_셸은_닫고_입력이_있거나_명령을_실행한_셸은_닫지_않는다(self):
         """빈 프롬프트 하나뿐인 셸만 닫히고 입력 중인 셸, 이전 명령이 보이는 셸, 프로세스가 도는 셸은 남는다."""
         # Given
+        attached_redirect = ["demo@example:~$ echo >"]
         terminals = (agent(OWN), shell("empty"), shell("typed", typed="git sta"), shell("ran", history=("ls",)),
-                     shell("busy", history=("sleep 100",), process="sleep 100"), shell("redirect", typed="echo >"))
+                     shell("busy", history=("sleep 100",), process="sleep 100"), shell("redirect", typed="echo >"),
+                     shell("attached", screen=attached_redirect, stream=attached_redirect))
 
         # When
         closed = self.close(*terminals)
@@ -98,10 +104,23 @@ class CloseUnusedTest(unittest.TestCase):
         # Then
         self.assertEqual(closed, ["empty"])
 
-    def test_에이전트_터미널과_세션_자신의_터미널과_다른_워크트리의_터미널은_읽지도_닫지도_않는다(self):
-        """agentIdentity가 있는 터미널, 자기 터미널, 다른 worktreeId의 쓴 적 없는 셸에는 읽기 호출조차 하지 않는다."""
+    def test_이전_출력이_잘렸거나_제한되면_빈_프롬프트가_보여도_셸을_닫지_않는다(self):
+        """오래된 출력이 사라졌거나 읽기 한도를 넘겼으면 셸을 열어 둔다."""
         # Given
-        stub = StubOrca([agent(OWN), agent("other_agent"), shell("elsewhere", worktree="w2")])
+        terminals = (agent(OWN), shell("discarded", truncated=True), shell("limited", limited=True),
+                     shell("unconfirmed", truncated=None))
+
+        # When
+        closed = self.close(*terminals)
+
+        # Then
+        self.assertEqual(closed, [])
+
+    def test_에이전트_터미널과_세션_자신의_터미널과_다른_워크트리의_터미널은_읽지도_닫지도_않는다(self):
+        """다른 호스트나 워크트리의 셸과 호스트를 확인할 수 없는 셸은 읽지도 닫지도 않는다."""
+        # Given
+        stub = StubOrca([agent(OWN), agent("other_agent"), shell("elsewhere", worktree="w2"),
+                         shell("remote_copy", host="ssh:demo"), shell("unknown", host=None)])
 
         # When
         closed = orca_terminal_cleanup.close_unused(stub, OWN)
@@ -109,6 +128,19 @@ class CloseUnusedTest(unittest.TestCase):
         # Then
         self.assertEqual(closed, [])
         self.assertEqual([call[:2] for call in stub.calls], [("terminal", "list")])
+
+    def test_자기_터미널의_호스트를_모르면_셸을_닫지_않는다(self):
+        """자기 터미널과 다른 셸의 호스트가 모두 빠졌어도 같은 호스트로 간주하지 않는다."""
+        # Given
+        for host in (None, "", "runtime:unresolved-owner"):
+            with self.subTest(host=host):
+                terminals = (agent(OWN, host=host), shell("unknown", host=host))
+
+                # When
+                closed = self.close(*terminals)
+
+                # Then
+                self.assertEqual(closed, [])
 
     def test_자기_터미널이_목록에_없으면_아무것도_하지_않는다(self):
         """자기 워크트리를 확인할 수 없으면 쓴 적 없는 셸이 있어도 닫지 않는다."""

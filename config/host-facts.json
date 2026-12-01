@@ -875,6 +875,22 @@
       ]
     },
     {
+      "id": "orca-never-used-shell-evidence",
+      "host": "both",
+      "kind": "host-fact",
+      "statement": "Orca lists a terminal's execution host and distinguishes discarded output from an output limit.",
+      "doc_url": "local evidence: orca terminal read --help; installed CLI terminals/terminal-format.js",
+      "quote": "truncated means requested or older output is no longer retained; limited means the line limit (--limit, default 120 for tail previews) or the size budget cut this response short. terminal.executionHostId",
+      "min_version": "1.4.284",
+      "verified_on": "2026-12-01",
+      "lines": [
+        {
+          "file": "instructions/cross-repository.md",
+          "contains": "shell runs only its shell. Its output read has `truncated: false`, no `limited: true`, and no earlier command."
+        }
+      ]
+    },
+    {
       "id": "orca-rendered-claude-draft-read",
       "host": "claude",
       "kind": "host-fact",
