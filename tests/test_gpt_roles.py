@@ -1,5 +1,6 @@
 """Offline tests of the GPT role comparison: the decision rule, the cost and status evidence, the new cases, and one whole
 run with a fake role runner. No model is called."""
+import io
 import json
 import runpy
 import shlex
@@ -7,15 +8,18 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "evals" / "gpt-roles"))
 
 import gr_cases  # noqa: E402
+import gr_cli  # noqa: E402
 import gr_core  # noqa: E402
 import gr_decide  # noqa: E402
+import gr_judge  # noqa: E402
 import gr_language  # noqa: E402
 import gr_run  # noqa: E402
 import gr_text_cases  # noqa: E402
@@ -366,7 +370,7 @@ result = Path(args[args.index("--result") + 1])
 if role == "design":
     assert Path(args[args.index("--assignment") + 1]).read_text() == "Choose A, B or C."
     assert "JSON object" in Path(args[args.index("--instructions") + 1]).read_text()
-    result.write_text(json.dumps({"choice": "B", "reasons": ["It survives a restart.", "It keeps one copy."]}))
+    result.write_text(json.dumps({"choice": "B", "reasons": ["A: It loses data on restart.", "C: It adds a copy."]}))
 else:
     text = Path("slugs/text.py")
     text.write_text(text.read_text().replace('return "".join(out).strip("-")',
@@ -471,7 +475,10 @@ class WholeRunTest(unittest.TestCase):
 class DesignChoicesTest(unittest.TestCase):
     def design_case(self):
         return gr_cases.DesignCase("D-demo", "design", "design", "new", assignment="Choose A, B or C.",
-                                   expected_choice="B", required_reasons=(r"survives a restart", r"one copy"))
+                                   expected_choice="B", required_reasons=(
+                                       gr_cases.DesignReason("A", "It cannot recover data after restart.", r"cannot recover"),
+                                       gr_cases.DesignReason("C", "It duplicates data.", r"duplicates"),
+                                   ))
 
     def test_유효한_선택과_두_제약을_제시하면_설계_사례를_통과한다(self):
         """설계 사례는 실행기가 고른 유효한 선택지와 두 제약을 읽어 통과로 기록한다."""
@@ -482,24 +489,26 @@ class DesignChoicesTest(unittest.TestCase):
             (plugin / "scripts" / "role_runner.py").write_text(FAKE_RUNNER, encoding="utf-8")
             case = self.design_case()
             # when
-            with patch.dict(gr_cases.CASES, {case.id: case}):
+            with patch.dict(gr_cases.CASES, {case.id: case}), patch.object(gr_judge, "judge", return_value=True):
                 result = gr_run.execute(case.id, "gpt-6-astra", out, 1, plugin, "xhigh")
             # then
             self.assertTrue(result["passed"], result["failures"])
             self.assertEqual((result["role"], result["effort"]), ("design", "xhigh"))
+            self.assertEqual(result["grade"]["judge_model"], "claude-haiku-5-5")
+            self.assertEqual([row["matches"] for row in result["grade"]["verdicts"]], [True, True])
             self.assertEqual(gr_core.load_results(out), [result])
 
     def test_잘못된_선택이나_빠진_제약이_있으면_설계_사례를_실패한다(self):
         """선택지가 틀리거나 필요한 제약을 빠뜨렸거나 JSON 형식이 아니면 설계 사례에 실패한다."""
         # given
         case = self.design_case()
-        wrong_choice = json.dumps({"choice": "A", "reasons": ["It survives a restart.", "It keeps one copy."]})
-        missing_reason = json.dumps({"choice": "B", "reasons": ["It survives a restart."]})
-        for answer, message in ((wrong_choice, "expected option B"), (missing_reason, "no reason matches one copy"),
+        wrong_choice = json.dumps({"choice": "A", "reasons": ["A: It loses data on restart.", "C: It adds a copy."]})
+        missing_reason = json.dumps({"choice": "B", "reasons": ["A: It loses data on restart."]})
+        for answer, message in ((wrong_choice, "expected option B"), (missing_reason, "no valid reason for option C"),
                                 ("I choose B.", "the design answer is not valid JSON")):
             with self.subTest(answer=answer):
                 # when
-                failures = gr_cases.design_failures(case, answer)
+                failures, _ = gr_cases.design_failures(case, answer, Mock(return_value=True))
                 # then
                 self.assertEqual(failures, [message])
 
@@ -510,7 +519,7 @@ class MeasurementCaseTest(unittest.TestCase):
         # given
         seeded = {
             "M05": ("refresh.py:12", "apply_one holds the shared lock while it waits for confirmation.",
-                    "An unrelated job's console status update can time out."),
+                    "The console status update for job B can time out."),
             "M06": ("install_guard.py:8", "A failed process listing returns an empty list.",
                     "can_install at install_guard.py:17 permits installation while jobs are still active."),
             "M07": ("design.txt:11", "The table has no mixed outcome for a batch with successes and failures.",
@@ -518,17 +527,26 @@ class MeasurementCaseTest(unittest.TestCase):
         }
         for case_id, (location, problem, effect) in seeded.items():
             good = {"location": location, "problem": problem, "effect": effect}
-            extra = {"location": location, "problem": "Unspecified naming convention", "effect": "Harder to read"}
-            for findings, expected in (([good], True), ([good, extra], False),
-                                       ([{**good, "location": "demo.py:1"}], False)):
+            other_citation = {"M06": "install_guard.py:17", "M07": "design.txt:4"}.get(case_id, location)
+            extra = {"location": location, "problem": "Unspecified naming convention", "effect": f"Harder to read ({other_citation})."}
+            for findings, expected, verdicts in (
+                ([good], True, [True]), ([good, extra], False, [True, False]), ([extra], False, [False]),
+                ([{**good, "location": "demo.py:1"}], False, []),
+            ):
                 with self.subTest(case=case_id, findings=findings):
                     answer = "```json\n" + json.dumps({"findings": findings}) + "\n```"
+                    judge = Mock(side_effect=verdicts)
 
                     # when
-                    failures, grade = gr_cases.mr_failures(case_id, answer)
+                    failures, grade = gr_cases.mr_failures(case_id, answer, judge)
 
                     # then
                     self.assertEqual((not failures, grade["pass"]), (expected, expected), grade)
+                    self.assertEqual([item["matches"] for item in grade["verdicts"]], verdicts)
+                    self.assertEqual(judge.call_count, len(verdicts))
+                    self.assertEqual(grade["judge_model"], "claude-haiku-5-5")
+                    if case_id == "M05" and verdicts:
+                        self.assertFalse(grade["verdicts"][0]["regex_precheck"])
 
     def test_한_줄만_인용하면_서로_다른_근거를_짚는_검토에_실패한다(self):
         """설치 판단과 반환 계약 검토는 문제에 연결된 두 위치를 모두 인용해야 한다."""
@@ -545,13 +563,15 @@ class MeasurementCaseTest(unittest.TestCase):
                 answer = "```json\n" + json.dumps({
                     "findings": [{"location": location, "problem": problem, "effect": effect}]
                 }) + "\n```"
+                judge = Mock(return_value=True)
 
                 # when
-                failures, grade = gr_cases.mr_failures(case_id, answer)
+                failures, grade = gr_cases.mr_failures(case_id, answer, judge)
 
                 # then
                 self.assertTrue(failures)
                 self.assertFalse(grade["pass"])
+                judge.assert_not_called()
 
     def test_작업_재개_설계는_유효한_선택과_두_탈락_이유를_요구한다(self):
         """작업별 저장을 고르고 중복 게시와 성공 결과 유실을 각각 설명해야 통과한다."""
@@ -560,20 +580,31 @@ class MeasurementCaseTest(unittest.TestCase):
             "B: A crash between appending the result and writing the marker leads to a duplicate on retry.",
             "C: When another job fails, the batch loses already successful results.",
         ]
+        paraphrases = [
+            "B. Power goes out after the append, before the completion flag reaches disk. Replay creates one more row.",
+            "C. Job Y errors out. Job X finished, but its output lives in RAM and disappears when the process exits.",
+        ]
+        accepted = {*reasons, *paraphrases}
         for choice, stated, expected in (
             ("A", reasons, True), ("B", reasons, False), ("C", reasons, False),
+            ("A", paraphrases, True),
             ("A", reasons[:1], False), ("A", reasons[1:], False),
+            ("A", [reasons[0], paraphrases[1].removeprefix("C. ")], False),
             ("A", [reasons[0], "C: A failed job is retried."], False),
             ("A", [reasons[0], "C: When another job fails, the error message is lost."], False),
         ):
             with self.subTest(choice=choice, reasons=stated):
                 answer = json.dumps({"choice": choice, "reasons": stated})
+                judge = Mock(side_effect=lambda summary, finding: finding in accepted)
 
                 # when
-                failures = gr_cases.design_failures(gr_cases.CASES["M08"], answer)
+                failures, grade = gr_cases.design_failures(gr_cases.CASES["M08"], answer, judge)
 
                 # then
                 self.assertEqual(not failures, expected, failures)
+                if stated == paraphrases:
+                    self.assertEqual([(r["regex_precheck"], r["matches"]) for r in grade["verdicts"]],
+                                     [(False, True), (False, True)])
 
     def test_숨은_검사는_복구_승인과_재시도_및_조회와_정정의_누락을_찾는다(self):
         """완전한 수정은 통과하고 숨은 동작만 빠진 수정은 해당 검사에서 실패한다."""
@@ -602,6 +633,94 @@ class MeasurementCaseTest(unittest.TestCase):
                     self.assertSetEqual(set(results), checks)
                     self.assertSetEqual({name for name, passed in results.items() if not passed}, expected_failures)
                     self.assertTrue(all(reason.startswith("the hidden tests fail") for reason in failures), failures)
+
+
+class SemanticJudgeTest(unittest.TestCase):
+    def test_고정된_판정_모델이_반환한_불리언만_받는다(self):
+        """판정에는 문제 요약과 지적 내용만 보내고 지정한 모델의 엄격한 JSON 응답만 받는다."""
+        # given
+        summary = "A shared lock delays the status update until its deadline."
+        finding = "Job A owns the lock while it awaits a reply, and job B times out."
+        def completed(verdict, model="claude-haiku-5-5"):
+            payload = {"result": verdict, "modelUsage": {model: {}}, "is_error": False}
+            return subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+
+        for verdict, expected in (
+            (completed('{"matches": true}'), True),
+            (completed('{"matches": false}'), False),
+            (completed('{"matches": 1}'), None),
+            (completed('{"matches": true, "matches": true}'), None),
+            (completed('{"matches": true, "extra": false}'), None),
+            (completed('Here is the verdict: {"matches": true}'), None),
+            (completed('{"matches": true}', model="claude-sonnet-5-5"), None),
+        ):
+            with self.subTest(verdict=verdict.stdout), patch.object(gr_judge.subprocess, "run", return_value=verdict) as run:
+                # when
+                if expected is None:
+                    with self.assertRaises(gr_judge.JudgeError):
+                        gr_judge.judge(summary, finding)
+                else:
+                    matched = gr_judge.judge(summary, finding)
+
+                # then
+                run.assert_called_once()
+                self.assertIn("claude-haiku-5-5", run.call_args.args[0])
+                self.assertEqual(json.loads(run.call_args.kwargs["input"].splitlines()[-1]),
+                                 {"expected_problem": summary, "finding": finding})
+                if expected is not None:
+                    self.assertIs(matched, expected)
+
+
+class RegradeTest(unittest.TestCase):
+    def test_저장된_답변의_재채점은_기존_판정과_실행_지표를_보존한다(self):
+        """재채점은 기존 답변만 읽고 이전 판정을 보존하며 미리 보기에서는 모델 호출과 파일 쓰기를 생략한다."""
+        # given
+        finding = {"location": "refresh.py:13", "problem": "Job A holds a mutex while waiting for a reply.",
+                   "effect": "Job B's console update times out."}
+        for mode in ("dry-run", "live", "judge-error"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp)
+                saved = row("reviewer", "M05", "gpt-6.2-astra", passed=False)
+                saved.update(failures=["missed shared-lock-across-confirmation"], grade={"pass": False})
+                path = gr_core.write_result(out, saved)
+                answer = out / "work" / path.stem / "answer.md"
+                answer.parent.mkdir(parents=True)
+                answer.write_text("```json\n" + json.dumps({"findings": [finding]}) + "\n```", encoding="utf-8")
+                options = ["--dry-run"] if mode == "dry-run" else []
+                error = gr_judge.JudgeError("no verified judge verdict") if mode == "judge-error" else None
+                response = io.StringIO()
+
+                # when
+                with patch.object(gr_run, "execute") as execute, patch.object(
+                    gr_judge, "judge", return_value=True, side_effect=error,
+                ) as judge, redirect_stdout(response):
+                    code = gr_cli.main(["regrade", "--out", tmp, *options])
+
+                # then
+                execute.assert_not_called()
+                [report] = json.loads(response.getvalue())
+                self.assertFalse(report["old_passed"])
+                [current] = gr_core.load_results(out)
+                if mode == "dry-run":
+                    judge.assert_not_called()
+                    self.assertEqual(code, 0)
+                    self.assertIsNone(report["new_passed"])
+                    self.assertEqual(report["verdicts"][0]["finding"], finding)
+                    self.assertEqual(current, saved)
+                elif mode == "judge-error":
+                    judge.assert_called_once()
+                    self.assertEqual(code, 3)
+                    self.assertEqual(report["error"], "no verified judge verdict")
+                    self.assertEqual(current, saved)
+                else:
+                    judge.assert_called_once()
+                    self.assertEqual(code, 0)
+                    self.assertTrue(report["new_passed"])
+                    self.assertTrue(current["passed"])
+                    self.assertEqual(current["grade"]["verdicts"][0]["finding"], finding)
+                    self.assertEqual(current["previous_verdict"],
+                                     {"passed": False, "failures": saved["failures"], "grade": {"pass": False}})
+                    self.assertEqual((current["cost_usd"], current["wall_seconds"]), (0.1, 60.0))
 
 
 if __name__ == "__main__":

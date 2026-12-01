@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 from io import BytesIO
 from pathlib import Path
@@ -150,7 +151,10 @@ def result_path(out: Path, role: str, case: str, model: str, effort: str, rep: i
 def write_result(out: Path, result: dict[str, Any]) -> Path:
     path = result_path(out, result["role"], result["case"], result["model"], result["effort"], result["rep"])
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        draft = Path(folder) / path.name
+        draft.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        draft.replace(path)
     return path
 
 

@@ -4,12 +4,13 @@
   python3 evals/gpt-roles/gr_cli.py plan
   python3 evals/gpt-roles/gr_cli.py run <case> <model> --out <folder> [--effort high|xhigh|max] [--rep 1]
   python3 evals/gpt-roles/gr_cli.py records --out <folder> [--deciding-case <case>]
+  python3 evals/gpt-roles/gr_cli.py regrade --out <folder> [--dry-run]
   python3 evals/gpt-roles/gr_cli.py language-results --out <folder>
   python3 evals/gpt-roles/gr_cli.py decide --out <folder>
   python3 evals/gpt-roles/gr_cli.py ties --out <folder> --role <role>
 
 `run` writes <folder>/results/<role>__<case>__<model>__<effort>__r<rep>.json and exits 0 whenever it wrote one, whether
-the case passed or not. It exits 3 when the run could not be graded. Only a live run or the language writers call models."""
+the case passed or not. It exits 3 when the run could not be graded. Regrading calls only the semantic judge."""
 
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gr_cases  # noqa: E402
 import gr_core  # noqa: E402
 import gr_decide  # noqa: E402
+import gr_judge  # noqa: E402
 import gr_language  # noqa: E402
 import gr_run  # noqa: E402
 
@@ -62,7 +64,7 @@ def command_run(args: argparse.Namespace) -> int:
             result = gr_run.dry_check(args.case, args.model, plugin, args.effort)
         else:
             result = gr_run.execute(args.case, args.model, out, args.rep, plugin, args.effort)
-    except gr_run.CaseError as error:
+    except (gr_run.CaseError, gr_judge.JudgeError) as error:
         print(json.dumps({"case": args.case, "model": args.model,
                           "effort": args.effort or gr_cases.CASES[args.case].effort, "error": str(error)}))
         return EXIT_UNGRADED
@@ -95,6 +97,41 @@ def command_records(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_regrade(args: argparse.Namespace) -> int:
+    out = Path(args.out).resolve()
+    report = []
+    for saved in gr_core.load_results(out):
+        case = gr_cases.CASES.get(saved["case"])
+        if case is None or (case.id not in gr_cases.REVIEW_COMPARISONS and not isinstance(case, gr_cases.DesignCase)):
+            continue
+        run = gr_core.run_name(saved["role"], case.id, saved["model"], saved["effort"], saved["rep"])
+        row = {"run": run, "old_passed": saved["passed"]}
+        report.append(row)
+        design = isinstance(case, gr_cases.DesignCase)
+        answer_file = out / "work" / run / ("answer.json" if design else "answer.md")
+        judge = (lambda summary, finding: None) if args.dry_run else gr_judge.judge
+        try:
+            answer = answer_file.read_text(encoding="utf-8")
+            if design:
+                failures, grade = gr_cases.design_failures(case, answer, judge)
+            else:
+                failures, grade = gr_cases.mr_failures(case.id, answer, judge)
+            if args.dry_run and grade["verdicts"]:
+                row.update(new_passed=None, judge_model=grade["judge_model"], verdicts=grade["verdicts"])
+                continue
+            row.update(new_passed=not failures, failures=failures, grade=grade)
+            if not args.dry_run:
+                previous = {key: saved[key] for key in ("passed", "failures", "grade") if key in saved}
+                gr_core.write_result(out, {
+                    **saved, "passed": not failures, "failures": failures, "grade": grade,
+                    "previous_verdict": saved.get("previous_verdict", previous),
+                })
+        except (OSError, ValueError, gr_judge.JudgeError) as error:
+            row["error"] = str(error) if isinstance(error, gr_judge.JudgeError) else type(error).__name__
+    print(json.dumps(report, ensure_ascii=False, indent=1))
+    return EXIT_UNGRADED if any("error" in row for row in report) else 0
+
+
 def command_ties(args: argparse.Namespace) -> int:
     group = gr_decide.tie_models(gr_core.load_results(Path(args.out).resolve()), args.role, ROLE_CANDIDATES[args.role])
     print(json.dumps(group))
@@ -114,6 +151,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--ref", default="HEAD", help="revision exported for the plugin copy")
     run.add_argument("--dry-run", action="store_true", help="seed the case in a throwaway folder and print the command; no model call")
     run.set_defaults(handler=command_run)
+    regrade = commands.add_parser("regrade", help="re-score saved comparison answers and retain their original verdicts")
+    regrade.add_argument("--out", required=True)
+    regrade.add_argument("--dry-run", action="store_true", help="show pending judgments without calling models or writing results")
+    regrade.set_defaults(handler=command_regrade)
     for name, handler in (("language-results", command_language_results), ("decide", command_decide),
                           ("records", command_records), ("ties", command_ties)):
         sub = commands.add_parser(name)

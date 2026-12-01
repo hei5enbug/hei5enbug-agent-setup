@@ -1,5 +1,4 @@
-"""Run one case with one candidate model through the role runner or the text review script, and
-write one result file. Starting a run is the only step that costs model calls."""
+"""Run one case with one candidate model through the role runner or text review script and write its result."""
 
 from __future__ import annotations
 
@@ -153,8 +152,8 @@ def run_design_case(case: gr_cases.DesignCase, model: str, work: Path, plugin: P
     argv, repo, answer = prepare_design(case, model, work, plugin)
     status, wall = run_and_verify(argv, repo, model, case.effort)
     rollout = rollout_of(status)
-    failures = gr_cases.design_failures(case, answer.read_text(encoding="utf-8"))
-    return finish(case, model, rep, failures, gr_core.rollout_cost(rollout, model), wall, rollout.as_posix())
+    failures, grade = gr_cases.design_failures(case, answer.read_text(encoding="utf-8"))
+    return finish(case, model, rep, failures, gr_core.rollout_cost(rollout, model), wall, rollout.as_posix(), {"grade": grade})
 
 
 def run_text_review_case(case: gr_cases.Case, model: str, work: Path, plugin: Path, rep: int) -> dict[str, Any]:

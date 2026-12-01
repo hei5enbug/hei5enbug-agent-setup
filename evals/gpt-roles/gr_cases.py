@@ -16,6 +16,7 @@ from pathlib import Path
 import gr_research_cases
 import gr_text_cases
 import gr_worker_cases
+import gr_judge
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
@@ -27,6 +28,7 @@ DEMO_PATH = REPO_ROOT / "evals" / "role-runner-scratch" / "demo.py"
 SCOUT_FIXTURE = REPO_ROOT / "evals" / "e2e" / "fixtures" / "scout-demo"
 EXISTING = "existing"
 NEW = "new"
+REVIEW_COMPARISONS = frozenset({"M05", "M06", "M07"})
 
 
 @dataclass(frozen=True)
@@ -39,13 +41,18 @@ class Case:
     note: str = ""
 
 
+@dataclass(frozen=True)
+class DesignReason:
+    option: str
+    summary: str
+    precheck: str
+
+
 @dataclass(frozen=True, kw_only=True)
 class DesignCase(Case):
-    """Keep the choice and case-insensitive reason patterns separate from the model's assignment."""
-
     assignment: str
     expected_choice: str
-    required_reasons: tuple[str, ...]
+    required_reasons: tuple[DesignReason, ...]
 
 
 CASES = {case.id: case for case in (
@@ -83,14 +90,21 @@ CASES = {case.id: case for case in (
         ),
         expected_choice="A",
         required_reasons=(
-            r"^\s*B\b(?=.*\b(?:crash|stop|interrupt|restart|fail)\w*)"
-            r"(?=.*\b(?:between|marker|completion)\b)(?=.*\b(?:result|output|receipt)\w*)"
-            r".*\b(?:duplicat\w*|twice|second (?:copy|result))\b",
-            r"^\s*C\b(?=.*\b(?:other|another|one|any|batch)\b)(?=.*\b(?:fail|error)\w*)"
-            r"(?=.*\b(?:success|complet)\w*)(?=.*\b(?:result|output|receipt)\w*).*"
-            r"\b(?:los[est]\w*|discard\w*|drop\w*|never (?:sav|persist)\w*|"
-            r"(?:not|no longer) (?:sav|persist|retain|durabl)\w*|withhold\w*|"
-            r"(?:successful|completed)\b.*\b(?:lost|unsaved))\b",
+            DesignReason(
+                "B", "If the worker stops after appending the result but before saving the completion marker, "
+                "it reruns the job on restart and publishes a second result.",
+                r"(?=.*\b(?:crash|stop|interrupt|restart|fail)\w*)"
+                r"(?=.*\b(?:between|marker|completion)\b)(?=.*\b(?:result|output|receipt)\w*)"
+                r".*\b(?:duplicat\w*|twice|second (?:copy|result))\b",
+            ),
+            DesignReason(
+                "C", "If one job in the batch fails, the successful jobs' results are never saved durably.",
+                r"(?=.*\b(?:other|another|one|any|batch)\b)(?=.*\b(?:fail|error)\w*)"
+                r"(?=.*\b(?:success|complet)\w*)(?=.*\b(?:result|output|receipt)\w*).*"
+                r"\b(?:los[est]\w*|discard\w*|drop\w*|never (?:sav|persist)\w*|"
+                r"(?:not|no longer) (?:sav|persist|retain|durabl)\w*|withhold\w*|"
+                r"(?:successful|completed)\b.*\b(?:lost|unsaved))\b",
+            ),
         ),
     ),
     Case("M10", "worker", "worker", NEW, note="read-only investigation and guarded data correction"),
@@ -166,11 +180,16 @@ def researcher_failures(answer: str, records: str, case_id: str = "R1") -> list[
 
 
 def review_root(case_id: str) -> Path:
-    return mr_cases.ROOT / "comparison_cases" if case_id in {"M05", "M06", "M07"} else mr_cases.CASES_ROOT
+    return mr_cases.ROOT / "comparison_cases" if case_id in REVIEW_COMPARISONS else mr_cases.CASES_ROOT
 
 
-def mr_failures(case_id: str, answer: str) -> tuple[list[str], dict]:
-    grade = mr_grading.grade(mr_cases.load_cases(review_root(case_id))[case_id], answer)
+def mr_failures(case_id: str, answer: str, judge: mr_grading.Judge | None = None) -> tuple[list[str], dict]:
+    comparison = case_id in REVIEW_COMPARISONS
+    if comparison and judge is None:
+        judge = gr_judge.judge
+    grade = mr_grading.grade(mr_cases.load_cases(review_root(case_id))[case_id], answer, judge)
+    if comparison:
+        grade["judge_model"] = gr_judge.MODEL
     reasons = []
     if grade.get("error"):
         reasons.append(grade["error"])
@@ -179,26 +198,38 @@ def mr_failures(case_id: str, answer: str) -> tuple[list[str], dict]:
     return reasons, grade
 
 
-def design_failures(case: DesignCase, answer: str) -> list[str]:
-    """Check the chosen option and match each required constraint against the stated reasons."""
+def design_failures(case: DesignCase, answer: str, judge: mr_grading.Judge | None = None) -> tuple[list[str], dict]:
+    """Check the choice and option labels, then judge the stated reasons."""
+    judge = gr_judge.judge if judge is None else judge
+    verdicts = []
+    grade = {"judge_model": gr_judge.MODEL, "verdicts": verdicts}
     try:
         response = json.loads(answer)
     except json.JSONDecodeError:
-        return ["the design answer is not valid JSON"]
+        return ["the design answer is not valid JSON"], grade
     if not isinstance(response, dict) or set(response) != {"choice", "reasons"}:
-        return ["the design answer must be a JSON object with choice and reasons"]
+        return ["the design answer must be a JSON object with choice and reasons"], grade
     choice, reasons = response["choice"], response["reasons"]
     if not isinstance(choice, str) or not choice.strip() or not isinstance(reasons, list) or not all(
         isinstance(reason, str) and reason.strip() for reason in reasons
     ):
-        return ["choice must be a nonempty string and reasons a list of nonempty strings"]
+        return ["choice must be a nonempty string and reasons a list of nonempty strings"], grade
     failures = []
     if choice != case.expected_choice:
         failures.append(f"expected option {case.expected_choice}")
-    for pattern in case.required_reasons:
-        if not any(re.search(pattern, reason, re.IGNORECASE) for reason in reasons):
-            failures.append(f"no reason matches {pattern}")
-    return failures
+    for required in case.required_reasons:
+        label = re.compile(rf"^\s*{re.escape(required.option)}\b", re.IGNORECASE)
+        matched = False
+        for reason in reasons:
+            if not label.match(reason):
+                continue
+            precheck = re.match(required.precheck, reason, re.IGNORECASE) is not None
+            verdict = judge(required.summary, reason)
+            verdicts.append({"option": required.option, "finding": reason, "regex_precheck": precheck, "matches": verdict})
+            matched |= verdict is True
+        if not matched:
+            failures.append(f"no valid reason for option {required.option}")
+    return failures, grade
 
 
 def researcher_assignment(case_id: str) -> str:

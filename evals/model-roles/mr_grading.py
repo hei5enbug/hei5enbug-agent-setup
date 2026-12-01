@@ -1,4 +1,4 @@
-"""Grade one candidate answer against a case's fixed list of real problems, deterministically.
+"""Grade one candidate answer against a case's fixed list of real problems.
 
 An answer ends with one fenced json block of findings. A case passes when every planted problem is named by a finding
 that cites its location and whose text names the problem and its effect, and no finding falls outside the case's
@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 FENCE = re.compile(r"```json\s*(\{.*?\})\s*```", re.DOTALL)
 LOCATION = re.compile(r"^\s*`?(?P<file>[^\s:`]+):(?P<start>\d+)(?:\s*-\s*(?P<end>\d+))?`?\s*$")
 CITATION = re.compile(r"[\w./-]+:\d+(?:\s*-\s*\d+)?")
 FIELDS = ("location", "problem", "effect")
+Judge = Callable[[str, str], bool | None]
 
 
 class FindingsError(ValueError):
@@ -68,17 +69,14 @@ def names(text: str, patterns: Sequence[str]) -> bool:
     return any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
 
 
-def finding_matches(finding: Mapping[str, str], problem: Mapping[str, Any]) -> bool:
-    """A finding names a listed problem when it cites one of its locations, and its text names the problem and an effect."""
+def wording_precheck(finding: Mapping[str, str], problem: Mapping[str, Any]) -> bool:
     text = f"{finding['problem']} {finding['effect']}"
     return (
-        at_location(finding, problem)
-        and bool(finding["effect"].strip())
+        bool(finding["effect"].strip())
         and names(text, problem["problem_any"])
         and names(text, problem["effect_any"])
         and all(re.search(pattern, text, re.IGNORECASE) for pattern in problem.get("problem_all", ()))
         and all(re.search(pattern, text, re.IGNORECASE) for pattern in problem.get("effect_all", ()))
-        and cites_related(finding["location"], text, problem.get("related_locations", ()))
     )
 
 
@@ -93,25 +91,40 @@ def cites_related(location: str, text: str, groups: Sequence[Sequence[Mapping[st
     return len(covered) == len(groups)
 
 
-def grade(case: Mapping[str, Any], answer: str) -> dict[str, Any]:
-    """Return pass, the problems found and missed, and the findings outside the list, for one answer."""
+def grade(case: Mapping[str, Any], answer: str, judge: Judge | None = None) -> dict[str, Any]:
+    """Grade locations and listed problems, using a semantic judge when supplied."""
+    evidence: dict[str, Any] = {"verdicts": []} if judge is not None else {}
     try:
         findings = parse_findings(answer)
     except FindingsError as error:
-        return {"pass": False, "error": str(error), "findings": 0, "found": [], "missed": planted(case), "outside": []}
-    found = {
-        problem["id"] for problem in case["problems"]
-        if any(finding_matches(finding, problem) for finding in findings)
-    }
-    outside = [
-        {"index": index, "location": finding["location"]}
-        for index, finding in enumerate(findings)
-        if not any(finding_matches(finding, problem) for problem in case["problems"])
-    ]
+        return {"pass": False, "error": str(error), "findings": 0, "found": [], "missed": planted(case),
+                "outside": [], **evidence}
+    found, outside = set(), []
+    for index, finding in enumerate(findings):
+        matched = False
+        for problem in case["problems"]:
+            text = f"{finding['problem']} {finding['effect']}"
+            if not at_location(finding, problem) or not cites_related(
+                finding["location"], text, problem.get("related_locations", ())
+            ):
+                continue
+            precheck = wording_precheck(finding, problem)
+            if judge is None:
+                verdict = precheck
+            else:
+                finding_text = f"Problem: {finding['problem']}\nEffect: {finding['effect']}"
+                verdict = judge(problem["summary"], finding_text)
+                evidence["verdicts"].append({"index": index, "problem": problem["id"], "finding": finding,
+                                             "regex_precheck": precheck, "matches": verdict})
+            if verdict is True:
+                found.add(problem["id"])
+                matched = True
+        if not matched:
+            outside.append({"index": index, "location": finding["location"]})
     missed = [item for item in planted(case) if item not in found]
     return {
         "pass": not missed and not outside, "error": None, "findings": len(findings),
-        "found": sorted(found), "missed": missed, "outside": outside,
+        "found": sorted(found), "missed": missed, "outside": outside, **evidence,
     }
 
 
