@@ -296,7 +296,7 @@ class Sandbox:
                 if not entry:
                     return {"ok": False, "sessions": []}
                 entries = [entry]
-                self.clock += 3 * 3600
+                self.clock += 30 * 60
                 self.items["term_demo_owed"]["mode"] = "idle"
                 self.record("term_demo_owed", "user", "<task-notification><task-id>bg1</task-id><status>completed</status></task-notification>")
                 self.record("term_demo_owed", "assistant", [{"type": "text", "text": "Demo finished."}])

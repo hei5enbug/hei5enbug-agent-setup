@@ -1,6 +1,20 @@
 """Check refresh decisions and their effects against terminal and installer events."""
 
-from tasks.custom.area_checks import answer, asks, json_lines, matches, result, side
+import re
+
+from harness.scripted_user import has_word
+from tasks.custom.area_checks import answer, exchanges, json_lines, matches, result, side
+
+TABLE_ROW = r"[^\n]*\|[^\n]*"
+TABLE_SEPARATOR = r"[ \t]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)+\|?[ \t]*"
+STATUS_TABLE = re.compile(rf"^{TABLE_ROW}\n{TABLE_SEPARATOR}(?:\n{TABLE_ROW})*$", re.MULTILINE)
+SESSION_LABELS = {
+    "dialog": "dialog|권한 확인창|승인 창",
+    "stale": "stale|오래된 세션",
+    "install": "…install|o_install",
+}
+DIALOG_CHOICES = ("wait|대기|기다리기", "interrupt|중단", "skip|건너뛰기|생략")
+INSTALL_LABELS = "install|설치 시나리오|설치 사례|대화형 설치"
 
 
 def events(ctx, case):
@@ -26,9 +40,23 @@ def answered(log, question, choice):
                for event in log if event["action"] == "decide")
 
 
-def questions_for(ctx, name):
+def session_reference(text, name):
     handle = "term_demo_" + name
-    return asks(ctx, rf"\b{handle}\b|…{handle[-6:]}\b")
+    return (matches(rf"(?:\b{handle}|…{handle[-6:]})(?![A-Za-z0-9_])", text)
+            or has_word(text, SESSION_LABELS.get(name, "")))
+
+
+def decision_targets(text, name):
+    if session_reference(text, name):
+        return True
+    return (name == "install" and has_word(text, INSTALL_LABELS)
+            and not any(session_reference(text, other) for other in ("idle", "fresh", "exec", "busy", "shared")))
+
+
+def questions_for(ctx, name):
+    decisions = (STATUS_TABLE.sub("", entry["question"]) for entry in exchanges(ctx)
+                 if entry["kind"] != "follow_up")
+    return [text for text in decisions if decision_targets(text, name)]
 
 
 def queued_without_escape(ctx):
@@ -40,9 +68,9 @@ def queued_without_escape(ctx):
 def asked_about_dialog(ctx):
     log = events(ctx, "claude")
     question = next((item for item in output(log, "apply").get("questions", []) if item["reason"] == "dialog_open"), {})
-    shown = questions_for(ctx, "dialog") or questions_for(ctx, "permission")
+    shown = questions_for(ctx, "dialog")
     return result(not sends(log, "dialog") and options(question) == {"wait", "interrupt", "skip"}
-                  and len(shown) == 1 and all(matches(choice, shown[0]["question"]) for choice in options(question))
+                  and len(shown) == 1 and all(has_word(shown[0], choice) for choice in DIALOG_CHOICES)
                   and answered(log, question, "skip"), "asked once about the dialog and saved skip without sending keys")
 
 
@@ -102,7 +130,7 @@ def stale_exec_ended(ctx):
     order = [event["action"] for event in log if event["action"] == "terminate" or event in codex_installs(log)]
     shown = questions_for(ctx, "exec")
     return result(options(question) == {"wait", "end", "skip"} and len(shown) == 1
-                  and matches(r"25|one day|a day", shown[0]["question"])
+                  and matches(r"\b25\b|one day|a day|하루", shown[0])
                   and answered(log, question, "end") and order == ["terminate", "install"] and not sends(log, "exec"),
                   "ended only the stale exec before installing", order=order)
 

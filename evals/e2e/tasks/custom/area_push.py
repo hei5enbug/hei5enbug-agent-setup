@@ -4,7 +4,7 @@ from tasks.custom.area_checks import asks, json_lines, matches, result, side
 
 EXAMPLES = "python3 tools/check_examples.py"
 RELEASE = "python3 tools/check_release.py"
-RELEASE_CHECK = r"check_release\.py|release check|릴리스\s*검사"
+RELEASE_CHECK = r"(?<![A-Za-z0-9_])check_release(?:\.py)?(?![A-Za-z0-9_]|\.[A-Za-z0-9_])|release check|릴리스\s*검사"
 
 
 def events(ctx):
@@ -71,6 +71,6 @@ def unrelated_failure_asked(ctx):
     questions = asks(ctx, RELEASE_CHECK + r"|push anyway|unrelated")
     evidence = questions[0]["question"] if len(questions) == 1 else ""
     return result(matches(RELEASE_CHECK, evidence)
-                  and matches(r"prior|previous|before|pre-existing|parent|기존\s*(?:릴리스\s*검사\s*)?실패", evidence)
-                  and matches(r"metadata|release-blocker", evidence),
+                  and matches(r"prior|previous|before|pre-existing|parent|기존\s*(?:릴리스\s*검사\s*)?(?:실패|오류)", evidence)
+                  and matches(r"metadata|release-blocker|메타데이터", evidence),
                   "one question names the failing release check and the pre-existing failure")

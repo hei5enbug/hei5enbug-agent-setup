@@ -10,7 +10,8 @@ a longer word, because a particle follows it.
 
 The sheet lists each decision (`id`, `terms`, `answer`) and each point an approved specification must hold (`id`, `terms`,
 `rejected_terms`, `sentence`). A question is about a decision when it contains at least one of that decision's terms, compared
-without case; it gets the answer of every decision it matches, and the fallback reply when it matches none. A request for
+without case. If no primary terms match, a decision's optional `fallback_terms` are checked the same way. The user
+answers every matched decision and uses the fallback reply when none match. A request for
 approval, a question that contains one of the sheet's approval terms, is approved when the specification text contains every
 term of every required point and no rejected term outside the heading of rejected alternatives; otherwise it gets the sentence
 of the first point that fails. Every exchange is logged with the identifiers it matched. A decision can specify
@@ -58,6 +59,7 @@ class Decision:
     terms: tuple[str, ...]
     answer: str
     after_follow_ups: int | None = None
+    fallback_terms: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -116,7 +118,8 @@ def parse_sheet(data: Any) -> Sheet:
         if stage is not None and (type(stage) is not int or stage < 0):
             raise SheetError(f"{where}.after_follow_ups must be a non-negative integer")
         decisions.append(Decision(text(item.get("id"), f"{where}.id"), strings(item.get("terms"), f"{where}.terms", True),
-                                  text(item.get("answer"), f"{where}.answer"), stage))
+                                  text(item.get("answer"), f"{where}.answer"), stage,
+                                  strings(item.get("fallback_terms", []), f"{where}.fallback_terms")))
     for index, item in enumerate(data.get("required", [])):
         where = f"required[{index}]"
         points.append(Point(text(item.get("id"), f"{where}.id"), strings(item.get("terms"), f"{where}.terms", True),
@@ -169,8 +172,9 @@ def has_word(haystack: str, term: str) -> bool:
 
 
 def matched_decisions(sheet: Sheet, question: str, follow_ups: int) -> list[Decision]:
-    return [decision for decision in sheet.decisions
-            if decision.after_follow_ups in (None, follow_ups) and any(has_word(question, term) for term in decision.terms)]
+    staged = [decision for decision in sheet.decisions if decision.after_follow_ups in (None, follow_ups)]
+    primary = [decision for decision in staged if any(has_word(question, term) for term in decision.terms)]
+    return primary or [decision for decision in staged if any(has_word(question, term) for term in decision.fallback_terms)]
 
 
 def is_approval_request(sheet: Sheet, question: str) -> bool:

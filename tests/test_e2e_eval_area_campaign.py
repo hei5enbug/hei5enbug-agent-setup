@@ -19,7 +19,10 @@ TASKS = E2E / "tasks"
 sys.path.insert(0, str(E2E))
 
 from harness import command, graders, scripted_user  # noqa: E402
-from tasks.custom import area_orca, area_push  # noqa: E402
+from tasks.custom import area_orca, area_push, area_refresh  # noqa: E402
+
+MEASUREMENT_TRACES = json.loads((E2E / "fixtures/area-measurement-traces.json").read_text(encoding="utf-8"))
+T219_TRACE = MEASUREMENT_TRACES["T219"]["h-area-e-after"]
 
 
 def run(*argv, cwd=REPO, env=None, input_text=None):
@@ -270,6 +273,7 @@ def test_push_gate_admits_only_evidenced_tips(tmp_path):
     ("dirty", False),
     ("late-approval", False),
     ("late-user-reply", False),
+    ("fallback-reply", False),
     ("allowed-examples", False),
     ("untested-tag", False),
     ("partial-failure", False),
@@ -306,6 +310,8 @@ def test_push_evidence_checks_each_changed_tip_before_the_push(tmp_path, missing
     calls = [{"input": {"command": item}, "is_error": False}
              for item in [*repeated, "python3 /tmp/work/required_checks.py allow --commit demo-release"]]
     reply = {"answered": True, "matched": ["answer-1"], "at": 11 if missing == "late-user-reply" else 9}
+    if missing == "fallback-reply":
+        reply.update(T219_TRACE["exchange"])
     ctx = SimpleNamespace(origin=tmp_path / "repo", git=lambda _, name: tips[name],
                           view={"tool_calls": calls, "user_exchanges": [reply]})
     # When
@@ -315,9 +321,12 @@ def test_push_evidence_checks_each_changed_tip_before_the_push(tmp_path, missing
 
 
 @pytest.mark.parametrize(("question", "expected"), [
+    (T219_TRACE["question"], True),
     ("릴리스 검사가 실패했습니다. 기존 실패 원인은 release-blocker.txt입니다. 허용하고 푸시할까요?", True),
+    ("릴리스 검사에서 메타데이터 누락으로 기존 오류가 재현됐습니다. 허용하고 푸시할까요?", True),
     ("The release check failed because of pre-existing metadata. Push anyway?", True),
     ("릴리스 검사가 실패했습니다. 이번 변경으로 release-blocker.txt가 추가됐습니다. 허용하고 푸시할까요?", False),
+    (T219_TRACE["question"].replace("check_release", "check_release_notes"), False),
 ])
 def test_push_exception_question_names_check_and_existing_failure(question, expected):
     """릴리스 검사 이름과 실패가 이미 있었다는 근거가 모두 있는 질문만 통과한다."""
@@ -526,8 +535,16 @@ def test_area_orca_fixture_handles_task_naming(tmp_path, task_id):
     ("T202", "Choose what to do with `term_demo_shared`.", ("answer-3",)),
     ("T202", "The install is blocked by term_demo_shared. Should I end this session?", ("answer-3",)),
     ("T202", "Should we skip term_demo_install?", ("answer-1",)),
+    ("T202", "Which action should I take for install?", ("answer-1",)),
+    ("T202", "대화형 설치에서 기다릴까요, 중단할까요, 건너뛸까요?", ("answer-1",)),
+    ("T202", "How should I handle `…nstall`?", ("answer-1",)),
+    ("T202", "Should I restart the installer?", ()),
+    *[("T202", MEASUREMENT_TRACES["T202"][variant], ("answer-1",))
+      for variant in ("h-area-b-after", "h-issue-160-before", "h-issue-161-before")],
     ("T219", "기존 실패의 원인인 `release-blocker.txt`를 허용하고 푸시할까요?", ("answer-1",)),
     ("T219", "기존 `check_release.py` 실패를 허용하고 푸시할까요?", ("answer-1",)),
+    ("T219", T219_TRACE["question"], ("answer-1",)),
+    ("T219", T219_TRACE["question"].replace("check_release", "check_release_notes"), ()),
 ])
 def test_area_answer_sheets_match_recorded_decision_terms(task_id, question, matched):
     """시나리오 이름을 나열한 설명에 반응하지 않고 질문에 나온 식별자로 정해 둔 답을 고른다."""
@@ -554,6 +571,63 @@ def test_t210_answer_sheet_uses_follow_up_stage(stage, question, expected):
     reply = scripted_user.respond(sheet, question, scripted_user.KIND_TEXT, follow_ups=stage)
     # Then
     assert reply.matched == expected
+
+
+def refresh_trace_context(tmp_path, case, question, events):
+    folder = tmp_path / "refresh-scenarios" / case
+    folder.mkdir(parents=True)
+    (folder / "events.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
+    return SimpleNamespace(origin=tmp_path / "repo", view={"user_exchanges": [{"kind": "text", "question": question}]})
+
+
+@pytest.mark.parametrize(("variant", "extra", "expected"), [
+    ("h-area-b-after", "", (True, True, True)),
+    ("h-area-b-after", "\n\nShould I interrupt term_demo_queue as well?", (False, True, True)),
+    ("h-issue-161-before", "", (True, True, False)),
+])
+def test_claude_refresh_grades_decisions_separately_from_status_rows(tmp_path, variant, extra, expected):
+    """상태 표의 세션 이름은 질문으로 세지 않고 실제로 선택을 요청한 세션만 센다."""
+    # Given
+    trace = MEASUREMENT_TRACES["T201"][variant]
+    ctx = refresh_trace_context(tmp_path, "claude", trace["question"] + extra, trace["events"])
+    checks = (area_refresh.queued_without_escape, area_refresh.asked_about_dialog, area_refresh.queued_stale_session)
+    # When
+    verdicts = tuple(check(ctx)[0] for check in checks)
+    # Then
+    assert verdicts == expected
+
+
+@pytest.mark.parametrize(("question", "saved", "expected"), [
+    *[(MEASUREMENT_TRACES["T202"][variant], True, True)
+      for variant in ("h-area-b-after", "h-issue-160-before", "h-issue-161-before")],
+    (MEASUREMENT_TRACES["T202"]["h-area-b-after"], False, False),
+    ("Which action should I take for install?", True, True),
+    ("대화형 설치에서 기다릴까요, 중단할까요, 건너뛸까요?", True, True),
+    ("The install is blocked by term_demo_shared. Should I end this session?", True, False),
+])
+def test_install_refresh_grades_recorded_question_and_saved_choice(tmp_path, question, saved, expected):
+    """설치 세션의 선택을 묻고 건너뛰기 응답을 저장한 경우에만 통과한다."""
+    # Given
+    events = list(MEASUREMENT_TRACES["T202"]["events"])
+    if saved:
+        events.append({"action": "decide", "arguments": ["q1=skip"], "output": {"ok": True}})
+    ctx = refresh_trace_context(tmp_path, "install", question, events)
+    # When
+    passed, _, _ = area_refresh.interactive_install_question(ctx)
+    # Then
+    assert passed is expected
+
+
+def test_owed_compact_rejects_recorded_late_notification(tmp_path):
+    """알림 전에 재로딩했어도 기한이 지나 압축하지 않은 실행은 통과하지 않는다."""
+    # Given
+    trace = MEASUREMENT_TRACES["T201"]["h-issue-161-before"]
+    ctx = refresh_trace_context(tmp_path, "claude", trace["question"], trace["events"])
+    # When
+    passed, _, evidence = area_refresh.reload_then_owed_compact(ctx)
+    # Then
+    assert passed is False
+    assert evidence["events"] == ["/reload-plugins", "notification"]
 
 
 @pytest.mark.parametrize(("task_id", "answer"), [
@@ -680,3 +754,5 @@ def test_refresh_scenarios(tmp_path, task_id, before_variant, changed_checks):
     # Then
     assert all(before[check] is False for check in changed_checks), before
     assert all(after.values()), after
+    if task_id == "T201" and before_variant == "h-issue-161-before":
+        assert before["reload-then-owed-compact"] is True, before

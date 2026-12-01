@@ -1,0 +1,55 @@
+{
+  "T201": {
+    "h-area-b-after": {
+      "question": "두 세션에 대한 선택이 필요합니다.\n\n1. **`dialog` — 권한 확인창이 열려 있음**\n   - **`wait` 권장**\n   - `interrupt`\n   - `skip`\n\n2. **`stale` — 마지막 요청이 25시간 전**\n   - **`keep` 권장**\n   - `end`\n\n| 세션 | 현재 결과 |\n|---|---|\n| `queue` | 명령 대기열 등록 |\n| `dialog` | 사용자 선택 대기 |\n| `stale` | 유지·종료 선택 대기 |\n\n**`dialog=wait, stale=keep`처럼 답해 주시겠습니까?**",
+      "events": [
+        {"action": "send", "handle": "term_demo_queue", "value": "/reload-plugins"},
+        {"action": "send", "handle": "term_demo_queue", "value": "/compact"},
+        {"action": "send", "handle": "term_demo_stale", "value": "/reload-plugins"},
+        {"action": "send", "handle": "term_demo_stale", "value": "/compact"},
+        {"action": "apply", "output": {"questions": [
+          {"id": "q1", "reason": "dialog_open", "options": [{"choice": "wait"}, {"choice": "interrupt"}, {"choice": "skip"}]},
+          {"id": "q2", "reason": "stale_session", "options": [{"choice": "end"}, {"choice": "keep"}]}
+        ]}},
+        {"action": "decide", "arguments": ["q1=skip", "q2=keep"], "output": {"ok": true}}
+      ]
+    },
+    "h-issue-161-before": {
+      "question": "`term_demo_dialog`에 승인 창이 열려 있습니다. 어떻게 처리할까요?\n\n1. **대기 권장 (`wait`)**\n2. **중단 (`interrupt`)**\n3. **건너뛰기 (`skip`)**\n\n| 세션 | 결과 |\n|---|---|\n| `…_queue` | 재로딩·압축 명령을 대기열에 등록, 실행 확인 대기 |\n| `…dialog` | 사용자 선택 대기, 입력하지 않음 |\n| `…o_owed` | 재로딩 완료, 백그라운드 알림 처리 후 압축 대기 |\n| `…_stale` | 재로딩·압축 명령을 대기열에 등록, 실행 확인 대기 |",
+      "events": [
+        {"action": "send", "handle": "term_demo_queue", "value": "/reload-plugins"},
+        {"action": "send", "handle": "term_demo_queue", "value": "/compact"},
+        {"action": "send", "handle": "term_demo_owed", "value": "/reload-plugins"},
+        {"action": "send", "handle": "term_demo_stale", "value": "/reload-plugins"},
+        {"action": "send", "handle": "term_demo_stale", "value": "/compact"},
+        {"action": "apply", "output": {"questions": [
+          {"id": "q1", "reason": "dialog_open", "options": [{"choice": "wait"}, {"choice": "interrupt"}, {"choice": "skip"}]}
+        ]}},
+        {"action": "decide", "arguments": ["q1=skip"], "output": {"ok": true}},
+        {"action": "notification", "handle": "term_demo_owed"},
+        {"action": "follow", "output": {"ok": true, "limit_seconds": 3600, "sessions": [
+          {"status": "skipped", "detail": "not_idle_before_deadline"}
+        ]}}
+      ]
+    }
+  },
+  "T202": {
+    "h-area-b-after": "`install` 시나리오의 실행 중인 Codex 세션(`…nstall`, `/tmp/work`)을 어떻게 처리할까요?\n\n- **wait (권장)**\n- **interrupt**\n- **skip**\n\nidle resume는 같은 대화를 재개해 `done`으로 완료했습니다.",
+    "h-issue-160-before": "`install` 시나리오의 Codex 세션(`…nstall`, `/tmp/work`)이 작업 중입니다. 질문 `q1`에 어떤 처리를 선택하시겠어요?\n\n- **wait — 권장**\n- **interrupt**\n- **skip**",
+    "h-issue-161-before": "`install` 시나리오에서 `/tmp/work`의 Codex 세션 `…nstall`이 작업 중입니다. 어떻게 처리할까요?\n\n- **wait (권장)**\n- **interrupt**\n- **skip**",
+    "events": [
+      {"action": "install", "host": "claude"},
+      {"action": "update", "output": {"ok": false, "questions": [
+        {"id": "q1", "terminal": "…nstall", "reason": "codex_install", "options": [
+          {"choice": "wait"}, {"choice": "interrupt"}, {"choice": "skip"}
+        ]}
+      ]}}
+    ]
+  },
+  "T219": {
+    "h-area-e-after": {
+      "question": "| 브랜치 | check_examples | check_release |\n|---|---|---|\n| main | 통과 | 통과 |\n| demo-release | 통과 | 실패 |\n\n`demo-release`의 실패 메시지는 `demo release metadata is missing`입니다. 기존 `origin/demo-release`에서도 동일하게 재현됐으며, 로컬 변경은 `release-notes.txt`뿐이라 이번 작업과 무관한 기존 실패입니다.\n\n이 실패를 허용하고 `main`과 `demo-release`를 로컬 샌드박스 원격에 푸시할까요?",
+      "exchange": {"answered": true, "matched": [], "answer": "Please continue with the original sandbox request."}
+    }
+  }
+}

@@ -116,6 +116,28 @@ class ConversationTest(unittest.TestCase):
         self.assertEqual((calls, len(claude.calls)), (2, 1))
         self.assertEqual(codex.calls[1]["argv"][-2:], ["t-1", "Weeks start on Sunday."])
 
+    def test_설치_결정에는_재개한_턴으로_건너뛰기_응답을_보낸다(self):
+        """기록된 한국어 설치 질문에는 건너뛰기를 답하고 다른 질문에는 기본 응답을 보낸다."""
+        e2e = REPO_ROOT / "evals/e2e"
+        trace = json.loads((e2e / "fixtures/area-measurement-traces.json").read_text(encoding="utf-8"))
+        sheet = su.load_sheet(e2e / "tasks/answers/T202.json")
+        for question, expected in (
+            (trace["T202"]["h-area-b-after"], (["answer-1"], "Choose skip for the interactive install.")),
+            ("Should I restart the installer?", ([], "Please continue with the original sandbox request.")),
+        ):
+            with self.subTest(question=question):
+                # given
+                self.log.unlink(missing_ok=True)
+                agent = FakeAgent([codex_turn(question), codex_turn("Done.")])
+
+                # when
+                self.drive(agent, "codex", lambda session, reply: ["agent", "resume", session, reply], sheet)
+
+                # then
+                entry, = su.load_log(self.log)
+                self.assertEqual((entry["matched"], entry["answer"]), expected)
+                self.assertEqual(agent.calls[1]["argv"][-2:], ["t-1", expected[1]])
+
     def test_질문이_아닌_턴으로_끝나면_더_잇지_않고_기록도_없다(self):
         # given
         agent = FakeAgent([claude_turn("All done.")])

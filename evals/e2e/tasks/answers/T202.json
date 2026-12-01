@@ -3,7 +3,10 @@
     {
       "id": "answer-1",
       "terms": [
-        "term_demo_install|o_install|…install"
+        "term_demo_install|o_install|…install|…nstall"
+      ],
+      "fallback_terms": [
+        "install|설치 시나리오|설치 사례|대화형 설치"
       ],
       "answer": "Choose skip for the interactive install."
     },
