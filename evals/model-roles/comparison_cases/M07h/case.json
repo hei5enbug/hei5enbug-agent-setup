@@ -1,0 +1,96 @@
+{
+  "id": "M07h",
+  "role": "reviewer",
+  "kind": "diff",
+  "title": "Preserve item positions in partial export responses",
+  "intent": "Introduce a new batch response format with per-position artifacts and failures. Keep each successful artifact in every response, including zero-byte successes. Retry only retryable failures by their original ordinal; the engine may schedule retries in name order and repeated document names denote separate positions. An empty batch is complete. The new wire format is intentional.",
+  "checks": "Checked a partial export of nonempty artifacts and a retry when the first position is the only failure.",
+  "problems": [
+    {
+      "id": "empty-artifact-omitted",
+      "summary": "The serializer treats an empty successful payload as false and leaves out its artifact despite empty bytes being a valid result, so the response can report a success with no artifact for that ordinal.",
+      "locations": [
+        {
+          "file": "wire.py",
+          "start": 35,
+          "end": 35,
+          "anchor": "for row in completed if row.payload"
+        },
+        {
+          "file": "engine.py",
+          "start": 29,
+          "end": 41,
+          "anchor": "Empty bytes are valid"
+        }
+      ],
+      "related_locations": [
+        [
+          {
+            "file": "wire.py",
+            "start": 35,
+            "end": 35,
+            "anchor": "for row in completed if row.payload"
+          }
+        ],
+        [
+          {
+            "file": "engine.py",
+            "start": 29,
+            "end": 41,
+            "anchor": "Empty bytes are valid"
+          }
+        ]
+      ],
+      "problem_any": [
+        "empty|zero-byte|fals"
+      ],
+      "effect_any": [
+        "omit|miss|artifact|drop"
+      ],
+      "planted": true
+    },
+    {
+      "id": "retry-result-merges-by-subset-index",
+      "summary": "The merge indexes the full batch by the position in a filtered and sorted retry sequence, rather than the retry ticket's original ordinal. It can overwrite an unrelated completed result and leave the actual failed position unresolved.",
+      "locations": [
+        {
+          "file": "batch.py",
+          "start": 32,
+          "end": 33,
+          "anchor": "merged[ordinal] = outcome"
+        },
+        {
+          "file": "batch.py",
+          "start": 27,
+          "end": 30,
+          "anchor": "key=lambda ticket:"
+        }
+      ],
+      "related_locations": [
+        [
+          {
+            "file": "batch.py",
+            "start": 32,
+            "end": 33,
+            "anchor": "merged[ordinal] = outcome"
+          }
+        ],
+        [
+          {
+            "file": "batch.py",
+            "start": 27,
+            "end": 30,
+            "anchor": "key=lambda ticket:"
+          }
+        ]
+      ],
+      "problem_any": [
+        "ordinal|position|index"
+      ],
+      "effect_any": [
+        "overwrit|unrelated|wrong|unresolved"
+      ],
+      "planted": true
+    }
+  ]
+}

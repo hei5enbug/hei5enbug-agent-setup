@@ -1,0 +1,16 @@
+Fix the scheduler's launch flow. Direct requests, due queue entries, and restart
+recovery all receive the same Dispatch instance. Every actual attempt must call
+the approval hook exactly once with the original job and attempt, immediately
+before invoking the starter. Denial or any Exception from approval returns False
+without starting. On approval, return the starter's result unchanged and let
+its exceptions reach the caller.
+
+A logical attempt is identified by (job.key, attempt). While one caller is
+inside its approval or starter, another caller for that pair must return False
+without consulting approval. Other pairs must still be able to launch, even
+when called synchronously by the starter. Release the claim on every exit, so
+a later sequential retry can obtain fresh approval.
+
+Keep existing public signatures and the early exits for cancelled queue entries
+and recovery entries that are no longer active. Change only launch/ and tests/.
+Run the existing tests and report changed paths and test results. Make no commit.

@@ -1,0 +1,18 @@
+Repair status polling and backup recovery. A call gets one deadline computed
+from its starting monotonic time and timeout. Pass the remaining budget to
+each read. Retry pending replies and ProbeInterrupted until that deadline,
+sleeping at most the smaller of interval and remaining time. Do not begin a
+read at or after the deadline, and discard a final reply that arrives at or
+after it. Return "timed-out" when the budget is spent.
+
+The transport can raise FrameCutoff for an interrupted frame. read_status
+must translate that specific exception to ProbeInterrupted and forward the
+read budget unchanged. Other exceptions propagate unchanged, except that
+restore switches from its primary to its backup on SourceUnavailable.
+The switch is immediate and happens at most once, using what remains of the
+original budget. A SourceUnavailable on the backup still propagates. An
+unavailable primary that uses the last of the budget must not start a backup
+read. Keep public signatures and keep using the injected clock and sleep.
+
+Change only monitor/ and tests/. Run the existing tests and report changed
+paths and test results. Make no commit.

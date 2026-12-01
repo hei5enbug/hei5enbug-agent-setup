@@ -1,0 +1,96 @@
+{
+  "id": "M06h",
+  "role": "reviewer",
+  "kind": "diff",
+  "title": "Install a version across all slots in a pool",
+  "intent": "Install only after every configured shard in the pool reports a valid inventory and no running work. A failed shard read must produce an unavailable receipt, including when healthy shards are idle. The pool lease blocks starts in that pool. Queued and done rows are not running. If an activation fails, leave all slots on their original versions before releasing the lease. The notice sink does not fail.",
+  "checks": "Checked a successful multi-shard inventory and a successful install with one already current slot.",
+  "problems": [
+    {
+      "id": "missing-shard-treated-as-idle",
+      "summary": "scan drops InventoryError from parse_shard, such as a nonzero response or malformed inventory. The install gate then examines only successful shards and can activate slots although the failed shard could still have running work.",
+      "locations": [
+        {
+          "file": "inventory.py",
+          "start": 34,
+          "end": 36,
+          "anchor": "except InventoryError:"
+        },
+        {
+          "file": "install.py",
+          "start": 40,
+          "end": 44,
+          "anchor": "busy = active_jobs(snapshots)"
+        }
+      ],
+      "related_locations": [
+        [
+          {
+            "file": "inventory.py",
+            "start": 34,
+            "end": 36,
+            "anchor": "except InventoryError:"
+          }
+        ],
+        [
+          {
+            "file": "install.py",
+            "start": 40,
+            "end": 44,
+            "anchor": "busy = active_jobs(snapshots)"
+          }
+        ]
+      ],
+      "problem_any": [
+        "InventoryError|shard|malformed"
+      ],
+      "effect_any": [
+        "install|activat|idle"
+      ],
+      "planted": true
+    },
+    {
+      "id": "last-successful-slot-left-active",
+      "summary": "The rollback excludes the last element of advanced, even though only successfully activated slots have been appended. A subsequent activation failure leaves the most recently changed slot on the new version and can release a pool with mixed versions.",
+      "locations": [
+        {
+          "file": "install.py",
+          "start": 14,
+          "end": 16,
+          "anchor": "reversed(advanced[:-1])"
+        },
+        {
+          "file": "install.py",
+          "start": 11,
+          "end": 13,
+          "anchor": "advanced.append((slot, previous))"
+        }
+      ],
+      "related_locations": [
+        [
+          {
+            "file": "install.py",
+            "start": 14,
+            "end": 16,
+            "anchor": "reversed(advanced[:-1])"
+          }
+        ],
+        [
+          {
+            "file": "install.py",
+            "start": 11,
+            "end": 13,
+            "anchor": "advanced.append((slot, previous))"
+          }
+        ]
+      ],
+      "problem_any": [
+        "last|advanced|rollback"
+      ],
+      "effect_any": [
+        "version|mixed|restore|active"
+      ],
+      "planted": true
+    }
+  ]
+}

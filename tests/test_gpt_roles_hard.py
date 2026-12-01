@@ -102,7 +102,7 @@ TokenBucket(3, 0).remaining()
     def test_사례_표에_새_사례가_역할별로_들어_있다(self):
         """작업자와 조사 역할은 각각 등록된 사례를 실행하며 어려운 작업자 과제에는 수정 범위 상한이 있다."""
         # Given
-        expected_workers = ["W1", "W2", "W3", *HARD, "M03", "M04", "M10"]
+        expected_workers = ["W1", "W2", "W3", *HARD, "M03", "M03h", "M04", "M04h", "M10", "M10h"]
         expected_researchers = ["R1", "R2", "R3"]
 
         # When

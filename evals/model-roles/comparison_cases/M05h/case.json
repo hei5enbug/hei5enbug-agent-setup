@@ -1,0 +1,108 @@
+{
+  "id": "M05h",
+  "role": "reviewer",
+  "kind": "diff",
+  "title": "Refresh and status updates on a shared board",
+  "intent": "Restore confirmations from the gateway and add operator status controls. Updates for another job have a short lock acquisition budget and must remain available during gateway I/O. Requeue replaces a job under the same key. Only the original job generation may receive a pending refresh result. The gateway's cached lookup returns true, false, or no prior reply, or raises TimeoutError. Treat a lookup timeout as a cache miss.",
+  "checks": "Ran a restored rejection and listed two jobs after requeueing one of them. Used immediate gateway replies.",
+  "problems": [
+    {
+      "id": "restored-lookup-under-gate",
+      "summary": "The restored-job cached confirmation lookup calls the gateway under the shared board lock. If that lookup stalls, an annotation for a different job can time out on the same lock.",
+      "locations": [
+        {
+          "file": "refresh.py",
+          "start": 7,
+          "end": 20,
+          "anchor": "fast_reply = gateway.find_confirmation"
+        },
+        {
+          "file": "board.py",
+          "start": 40,
+          "end": 46,
+          "anchor": "if not self.gate.acquire"
+        }
+      ],
+      "related_locations": [
+        [
+          {
+            "file": "refresh.py",
+            "start": 7,
+            "end": 20,
+            "anchor": "fast_reply = gateway.find_confirmation"
+          }
+        ],
+        [
+          {
+            "file": "board.py",
+            "start": 40,
+            "end": 46,
+            "anchor": "if not self.gate.acquire"
+          }
+        ]
+      ],
+      "problem_any": [
+        "find_confirmation|cached|lookup"
+      ],
+      "effect_any": [
+        "time.?out|budget|block|miss"
+      ],
+      "planted": true
+    },
+    {
+      "id": "reply-crosses-generation",
+      "summary": "Refresh completion checks only the job key, so a late reply for an earlier generation can mark the replacement queued by the operator ready or blocked based on the old job's reply.",
+      "locations": [
+        {
+          "file": "refresh.py",
+          "start": 34,
+          "end": 39,
+          "anchor": "board.jobs[request.key] = replace"
+        },
+        {
+          "file": "board.py",
+          "start": 21,
+          "end": 25,
+          "anchor": "self._generation += 1"
+        },
+        {
+          "file": "console.py",
+          "start": 34,
+          "end": 36,
+          "anchor": "any outstanding refresh belongs to the old generation"
+        }
+      ],
+      "related_locations": [
+        [
+          {
+            "file": "refresh.py",
+            "start": 34,
+            "end": 39,
+            "anchor": "board.jobs[request.key] = replace"
+          }
+        ],
+        [
+          {
+            "file": "board.py",
+            "start": 21,
+            "end": 25,
+            "anchor": "self._generation += 1"
+          },
+          {
+            "file": "console.py",
+            "start": 34,
+            "end": 36,
+            "anchor": "any outstanding refresh belongs to the old generation"
+          }
+        ]
+      ],
+      "problem_any": [
+        "generation|replace|requeue"
+      ],
+      "effect_any": [
+        "ready|blocked|state"
+      ],
+      "planted": true
+    }
+  ]
+}

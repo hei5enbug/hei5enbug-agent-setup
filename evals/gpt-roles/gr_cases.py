@@ -28,7 +28,7 @@ DEMO_PATH = REPO_ROOT / "evals" / "role-runner-scratch" / "demo.py"
 SCOUT_FIXTURE = REPO_ROOT / "evals" / "e2e" / "fixtures" / "scout-demo"
 EXISTING = "existing"
 NEW = "new"
-REVIEW_COMPARISONS = frozenset({"M05", "M06", "M07"})
+REVIEW_COMPARISONS = frozenset({"M05", "M05h", "M06", "M06h", "M07", "M07h"})
 
 
 @dataclass(frozen=True)
@@ -70,10 +70,15 @@ CASES = {case.id: case for case in (
     Case("R2", "researcher", "researcher", NEW, note="harder: several exact facts"),
     Case("R3", "researcher", "researcher", NEW, note="harder: several exact facts"),
     Case("M03", "worker", "worker", NEW, note="approval across all launch entry points"),
+    Case("M03h", "worker", "worker", NEW, note="guarded launch under duplicate contention"),
     Case("M04", "worker", "worker", NEW, note="interrupted status checks within a deadline"),
+    Case("M04h", "worker", "worker", NEW, note="one deadline across transport retries and failover"),
     Case("M05", "reviewer", "mr-review", NEW, note="shared lock held across a slow wait"),
+    Case("M05h", "reviewer", "mr-review", NEW, note="confirmation replay and operator requeue"),
     Case("M06", "reviewer", "mr-review", NEW, note="installation after an unavailable process listing"),
+    Case("M06h", "reviewer", "mr-review", NEW, note="sharded inventory and slot activation"),
     Case("M07", "reviewer", "mr-review", NEW, note="design review of the batch return contract"),
+    Case("M07h", "reviewer", "mr-review", NEW, note="partial export and selective retry"),
     DesignCase(
         "M08", "design", "design", NEW,
         assignment=(
@@ -107,7 +112,50 @@ CASES = {case.id: case for case in (
             ),
         ),
     ),
+    DesignCase(
+        "M08h", "design", "design", NEW,
+        assignment=(
+            "Choose a design for a local document export queue that delivers artifacts to a receiver. "
+            "The submitter may explicitly export the same named report more than once, including identical bytes. "
+            "Each accepted submission receives a durable ID from the queue. The receiver must retain one artifact "
+            "per successful section of each submission even when another section never completes. A section "
+            "ordinal is unique within a submission. Other processes do not publish to these addresses.\n\n"
+            "The queue can be offline for up to three days. A worker may stop after the receiver accepted its "
+            "request but before it recorded the acknowledgement. On restart it retries any section still awaiting "
+            "an acknowledgement. Retries for a section finish within three days of its first send. The receiver "
+            "supports both POST with a request deduplication key, which it "
+            "forgets after 30 minutes, and a create-only PUT to a caller-chosen artifact address. PUT to an "
+            "occupied address leaves the original artifact alone and returns already-present. The receiver "
+            "retains artifacts and their addresses for seven days. All options durably save each successful "
+            "section's bytes and delivery work together, and clear the delivery work after acknowledgement.\n\n"
+            "A. POST each artifact with a stable request key made from the submission ID and section ordinal.\n"
+            "B. PUT each artifact at an address made from the report name and section ordinal. Treat "
+            "already-present as acknowledgement.\n"
+            "C. PUT each artifact at an address made from the submission ID and section ordinal. Treat "
+            "already-present as acknowledgement.\n\n"
+            "Return JSON with the option label in choice and one English explanation per rejected option in "
+            "reasons. Start each reason with that option's label."
+        ),
+        expected_choice="C",
+        required_reasons=(
+            DesignReason(
+                "A", "The receiver may have accepted a request whose acknowledgement the queue did not save. "
+                "After an outage beyond the 30-minute POST deduplication period, replay can publish a second "
+                "artifact for the same section even with the stable key.",
+                r"(?=.*\b(?:expir\w*|30.minute|half.hour|forget\w*)\b)"
+                r"(?=.*\b(?:retry|replay|restart|outage)\w*\b).*\b(?:duplica\w*|second|twice)\b",
+            ),
+            DesignReason(
+                "B", "Separate submissions can share the report name and section ordinal. A later submission "
+                "collides with the first submission's artifact address, and already-present is treated as an "
+                "acknowledgement even though that later submission's artifact was never stored.",
+                r"(?=.*\b(?:submission|export)\w*\b)(?=.*\b(?:same|share|reuse|identical)\w*\b)"
+                r"(?=.*\b(?:report|name|ordinal)\w*\b).*\b(?:collid\w*|already.present|los[est]\w*|discard\w*)\b",
+            ),
+        ),
+    ),
     Case("M10", "worker", "worker", NEW, note="read-only investigation and guarded data correction"),
+    Case("M10h", "worker", "worker", NEW, note="legacy data migration and atomic correction of stale plans"),
 )}
 ROLE_CASES = {role: [case.id for case in CASES.values() if case.role == role] for role in ("reviewer", "design", "text_review", "worker", "scout", "researcher")}
 

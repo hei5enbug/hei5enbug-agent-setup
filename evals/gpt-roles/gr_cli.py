@@ -37,8 +37,8 @@ ROLE_CANDIDATES = {
 }
 COMPARISON_WORKERS = ("gpt-6.1-terra", "gpt-6.2-sol")
 COMPARISON_CANDIDATES = {
-    **dict.fromkeys(("M03", "M04", "M10"), COMPARISON_WORKERS),
-    **dict.fromkeys(("M05", "M06", "M07", "M08"), ROLE_CANDIDATES["design"]),
+    **dict.fromkeys(("M03", "M03h", "M04", "M04h", "M10", "M10h"), COMPARISON_WORKERS),
+    **dict.fromkeys((*gr_cases.REVIEW_COMPARISONS, "M08", "M08h"), ROLE_CANDIDATES["design"]),
 }
 
 

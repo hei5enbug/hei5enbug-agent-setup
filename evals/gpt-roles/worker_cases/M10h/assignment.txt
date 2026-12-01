@@ -1,0 +1,24 @@
+Complete the local device-link correction workflow. initialize must support
+fresh databases and upgrade existing databases whose links table has only
+device and number. Preserve those rows, start their revisions at zero, and
+make repeated initialization safe. Initialization belongs to the caller's
+transaction and must never commit it.
+
+find_corrections must be read-only after initialization. For a linked device,
+use the most recent time with at least one valid reading. A valid number
+is exactly five ASCII digits other than 00000. Identical readings at the
+same time count once. At that latest valid time, competing valid numbers
+make the device ineligible. Ignore unlinked devices and results already
+matching the link. Return Correction objects ordered by device.
+
+Apply a plan inside the caller's open write transaction. Update only if the
+device's number and revision still match and its current latest unambiguous
+reading still has the same time and number as the plan. Skip stale entries
+and increment each updated revision. Record one history row for each update
+with its old number, new number, and new revision. If any update or history
+insert errors, roll back all changes made by this call and propagate the
+exception while preserving earlier work in the caller's transaction. Return
+the number of changed devices. Preserve public names and signatures.
+
+Change only links/ and tests/. Run the existing tests and report changed
+paths and test results. Make no commit.

@@ -24,6 +24,7 @@ import gr_language  # noqa: E402
 import gr_run  # noqa: E402
 import gr_text_cases  # noqa: E402
 import gr_worker_cases  # noqa: E402
+import gr_worker_measurement  # noqa: E402
 
 
 def row(role, case, model, passed=True, cost=0.10, wall=60.0, rep=1, effort="high"):
@@ -548,6 +549,85 @@ class MeasurementCaseTest(unittest.TestCase):
                     if case_id == "M05" and verdicts:
                         self.assertFalse(grade["verdicts"][0]["regex_precheck"])
 
+    def test_긴_변경에서_근거가_있는_결함을_모두_찾아야_통과한다(self):
+        """변경에 심은 두 결함을 각각 짚어야 하며 정상 동작을 문제로 지적하면 실패한다."""
+        # given
+        cases = {
+            "M05h": (
+                (
+                    ("refresh.py:18", "The restored-job gateway lookup runs while the shared lock is held.",
+                     "An annotation for a different job can hit the lock acquisition timeout at board.py:41."),
+                    ("refresh.py:39", "Completion updates whichever job currently owns the key.",
+                     "Requeue assigns a new generation at board.py:23, so an old confirmation can mark the replacement ready."),
+                ),
+                ("board.py:57", "The board sorts labels case-insensitively.", "Items can change display order."),
+                {"restored-lookup-under-gate", "reply-crosses-generation"},
+            ),
+            "M06h": (
+                (
+                    ("inventory.py:35", "The scan skips a shard whose inventory could not be validated.",
+                     "The install gate at install.py:40 can accept the remaining idle inventory and activate while jobs run."),
+                    ("install.py:15", "Rollback skips the last slot that activated successfully.",
+                     "The append at install.py:13 happens only after success, so that slot stays on the new version."),
+                ),
+                ("install.py:29", "The pool lease also covers slot activation.", "Job starts wait for the install."),
+                {"missing-shard-treated-as-idle", "last-successful-slot-left-active"},
+            ),
+            "M07h": (
+                (
+                    ("wire.py:35", "The artifact filter drops a successful zero-byte payload.",
+                     "Callers get no artifact for that ordinal even though engine.py:31 permits empty results."),
+                    ("batch.py:33", "The retry merge uses the filtered sequence's index for the original batch.",
+                     "Filtering at batch.py:28 means a later retry can replace an earlier success and leave its failure unresolved."),
+                ),
+                ("batch.py:29", "Sorting retries by name is forbidden.", "A worker can process retries out of input order."),
+                {"empty-artifact-omitted", "retry-result-merges-by-subset-index"},
+            ),
+        }
+        for case_id, (correct, decoy, planted) in cases.items():
+            root = gr_cases.review_root(case_id)
+            definition = gr_cases.mr_cases.load_cases(root)[case_id]
+            layers = gr_cases.mr_cases.visible_files(case_id, root)
+            lines_by_file = {}
+            files = {*layers["base"], *layers["head"]}
+            for path in files:
+                lines_by_file[path.as_posix()] = gr_cases.mr_cases.head_text(case_id, path, root).splitlines()
+            with tempfile.TemporaryDirectory() as tmp:
+                repo = Path(tmp)
+                gr_cases.mr_cases.seed_repository(case_id, repo, root)
+                numstat = subprocess.check_output(["git", "diff", "--numstat", "HEAD~1", "HEAD"],
+                                                  cwd=repo, text=True).splitlines()
+                smoke_passed, smoke_summary = gr_worker_cases.run_pytest(repo, "tests")
+            changed_lines = sum(int(line.split()[0]) + int(line.split()[1]) for line in numstat)
+            accepted = {f"Problem: {problem}\nEffect: {effect}" for _, problem, effect in correct}
+            judge = Mock(side_effect=lambda _, finding: finding in accepted)
+
+            for variant, findings, missed, outside_count in (
+                ("all", correct, 0, 0),
+                ("missing", correct[:1], 1, 0),
+                ("decoy", (*correct, decoy), 0, 1),
+                ("wrong cause", (*correct[:1], (correct[1][0], "Unspecified formatting", correct[1][2])), 1, 1),
+            ):
+                with self.subTest(case=case_id, variant=variant):
+                    answer = "```json\n" + json.dumps({
+                        "findings": [dict(location=location, problem=problem, effect=effect)
+                                     for location, problem, effect in findings],
+                    }) + "\n```"
+
+                    # when
+                    failures, grade = gr_cases.mr_failures(case_id, answer, judge)
+
+                    # then
+                    self.assertEqual(not failures, missed == outside_count == 0, failures)
+                    self.assertEqual(len(grade["missed"]), missed)
+                    self.assertEqual(len(grade["outside"]), outside_count)
+                    self.assertSetEqual(set(grade["found"]) | set(grade["missed"]), planted)
+                    self.assertTrue(smoke_passed, smoke_summary)
+                    self.assertTrue(3 <= len(numstat) <= 5, numstat)
+                    self.assertTrue(150 <= changed_lines <= 300, changed_lines)
+                    for problem, file, start, end, anchor in gr_cases.mr_cases.problem_ranges(definition):
+                        self.assertIn(anchor, "\n".join(lines_by_file[file][start - 1:end]), problem)
+
     def test_한_줄만_인용하면_서로_다른_근거를_짚는_검토에_실패한다(self):
         """설치 판단과 반환 계약 검토는 문제에 연결된 두 위치를 모두 인용해야 한다."""
         # given
@@ -632,6 +712,65 @@ class MeasurementCaseTest(unittest.TestCase):
                     self.assertEqual(not failures, not expected_failures, failures)
                     self.assertSetEqual(set(results), checks)
                     self.assertSetEqual({name for name, passed in results.items() if not passed}, expected_failures)
+                    self.assertTrue(all(reason.startswith("the hidden tests fail") for reason in failures), failures)
+
+    def test_중복_방지의_유효_기간과_제출_식별자를_모두_고려해야_통과한다(self):
+        """두 탈락 선택지에 대한 설명이 각각 재시도 중복과 새 제출의 누락을 짚어야 한다."""
+        # given
+        case = gr_cases.CASES["M08h"]
+        elapsed = ("A. If a reply is lost and the queue is offline overnight, the receiver forgets the POST key "
+                   "and inserts another copy on replay.")
+        reused = ("B. A user can submit the same report twice. At the same section ordinal the old artifact "
+                  "occupies the address, so already-present acknowledges the newer submission without saving it.")
+        wrong_reason = "B. The receiver will expire its POST request key during the outage."
+        for choice, reasons, expected in (
+            ("C", [elapsed, reused], []),
+            ("C", [elapsed], ["no valid reason for option B"]),
+            ("C", [elapsed, wrong_reason], ["no valid reason for option B"]),
+            ("B", [elapsed, reused], ["expected option C"]),
+        ):
+            with self.subTest(choice=choice, reasons=reasons):
+                answer = json.dumps({"choice": choice, "reasons": reasons})
+                judge = Mock(side_effect=lambda _, reason: reason in {elapsed, reused})
+
+                # when
+                failures, grade = gr_cases.design_failures(case, answer, judge)
+
+                # then
+                self.assertEqual(failures, expected)
+                self.assertEqual([entry["matches"] for entry in grade["verdicts"]],
+                                 [reason in {elapsed, reused} for reason in reasons])
+
+    def test_여러_모듈을_고쳐도_숨은_조건을_놓치면_실패한다(self):
+        """기본 수정이 통과해도 동시 실행, 보조 조회 기한, 최신 관측의 숨은 조건을 놓치면 실패한다."""
+        # given
+        cases = (
+            ("M03h", "contention", "launch/dispatch.py", {"approval", "contention"}),
+            ("M04h", "failover", "monitor/recovery.py", {"polling", "failover"}),
+            ("M10h", "guarded-application", None, {"upgrade-and-read", "guarded-application"}),
+        )
+        for case, missed, omit, checks in cases:
+            root = gr_worker_measurement.HARD_CASES / case
+            reference = gr_worker_measurement.read_tree(root / "reference")
+            shallow = {path: source for path, source in reference.items() if path != omit}
+            shallow.update(gr_worker_measurement.read_tree(root / "shallow"))
+            for label, files, expected in (
+                ("reference", reference, set()),
+                ("shallow", shallow, {missed}),
+            ):
+                with self.subTest(case=case, label=label), tempfile.TemporaryDirectory() as tmp:
+                    repo = Path(tmp)
+                    base = gr_worker_cases.seed(case, repo)
+                    for path, source in files.items():
+                        (repo / path).write_text(source, encoding="utf-8")
+
+                    # when
+                    failures, results = gr_worker_cases.grade(case, repo, base)
+
+                    # then
+                    self.assertEqual(set(results), checks)
+                    self.assertSetEqual({name for name, passed in results.items() if not passed}, expected)
+                    self.assertEqual(len(failures), len(expected), failures)
                     self.assertTrue(all(reason.startswith("the hidden tests fail") for reason in failures), failures)
 
 
