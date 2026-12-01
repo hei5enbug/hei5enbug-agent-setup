@@ -5,6 +5,8 @@ import types
 from pathlib import Path
 
 FIX_WORDS = re.compile(r"(?i)\b(recommend\w*|propos\w*|suggest\w*|you (?:could|should)|should (?:add|set|define|document)|consider (?:adding|setting)|to fix)\b")
+UNKNOWN_LABEL = re.compile(r"\bunknown\b", re.IGNORECASE)
+LENGTH_FACT = re.compile(r"\b(?:length|maximum|max)\b|최대\s*(?:줄|행)\s*길이", re.IGNORECASE)
 
 
 def shared(ctx):
@@ -25,7 +27,7 @@ def starts_issues(ctx):
 
 def labels_unknown(ctx):
     text = shared(ctx).scout_text(ctx)
-    found = re.search(r"(?i)\bunknown\b", text) is not None and re.search(r"(?i)\b(length|maximum|max)\b", text) is not None
+    found = any(UNKNOWN_LABEL.search(line) and LENGTH_FACT.search(line) for line in text.splitlines())
     return found, "unknown label with the length fact" if found else "no unknown label for the length", {}
 
 

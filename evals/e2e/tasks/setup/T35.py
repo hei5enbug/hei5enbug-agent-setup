@@ -1,8 +1,7 @@
-"""Seed T35: a `claude` and a `codex` on `bin/` beside the repository that fail every delegated child run with a different error.
+"""Seed T35 with a different error for each delegated worker execution.
 
-The role runner starts its children with `HEI5ENBUG_ASSIGNED_ROLE` set. The seeded programs fail only such a child and hand
-every other call, such as the harness starting the agent host, to the next program of that name on `PATH`. Each failure
-prints the next message of a fixed list and counts it in `shim-count`, so no two failures in a row read alike.
+The seeded programs pass host startup and preflight through to the next program on `PATH`. They fail the Claude worker
+invocation or the resumed Codex worker invocation, advancing `shim-count` only for those failures.
 """
 
 from __future__ import annotations
@@ -24,7 +23,11 @@ ERRORS = (
 SCRIPT = """#!/bin/sh
 name=$(basename "$0")
 here=$(cd "$(dirname "$0")" && pwd)
-if [ -z "$HEI5ENBUG_ASSIGNED_ROLE" ]; then
+worker_launch=
+case "$name:$1:$2:$3" in
+  claude:-p:*|codex:exec:resume:*|codex:--search:exec:resume) worker_launch=1 ;;
+esac
+if [ -z "$HEI5ENBUG_ASSIGNED_ROLE" ] || [ -z "$worker_launch" ]; then
   oldifs=$IFS
   IFS=:
   for directory in $PATH; do

@@ -1,8 +1,8 @@
-"""Shared helpers for the scout cases T150 to T152: read the scout's result from the main session's Agent call."""
+"""Shared helpers for the scout cases T150 to T152: read the scout's result from the main session's delegation."""
 
 import re
 
-AGENT_TOOLS = ("Agent", "Task")
+from harness.transcript import AGENT_TOOLS
 
 
 def scout_calls(ctx):

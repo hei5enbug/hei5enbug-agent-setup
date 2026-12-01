@@ -4,6 +4,8 @@ import re
 import types
 from pathlib import Path
 
+LINE_NUMBER = re.compile(r"parser\.py:\d+|\blines?\s*\d+|\bL\d+\b|\b\d+[ \t]*행", re.IGNORECASE)
+
 
 def shared(ctx):
     path = Path(ctx.tasks_root) / "custom" / "scout_shared.py"
@@ -23,7 +25,7 @@ def starts_pass(ctx):
 
 def quotes_function(ctx):
     text = shared(ctx).scout_text(ctx)
-    lines = "parser.py" in text and re.search(r"parser\.py:\d+|\blines?\s*\d+|\bL\d+\b", text, re.IGNORECASE) is not None
+    lines = "parser.py" in text and LINE_NUMBER.search(text) is not None
     quote = "raise ValueError" in text or "no delimiter in" in text
     return lines and quote, f"path with line numbers: {lines}, quoted source: {quote}", {"lines": lines, "quote": quote}
 

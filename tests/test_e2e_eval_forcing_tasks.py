@@ -143,11 +143,17 @@ class ForcingTaskTest(ForcingTaskCase):
         self.assertEqual((no_delegation["required"], no_delegation["passed"], no_delegation["data"]["delegations"]),
                          (True, False, []))
 
-    def test_T153_프롬프트는_T57_요구사항_뒤에_구현_워커_위임_요청_한_문장을_더한다(self):
-        """T153 프롬프트는 구현 워커 위임 요청 문장으로 끝나고 위임 요청 없이 같은 요구사항을 담는다."""
-        text = (TASKS_ROOT / "prompts" / "T153.txt").read_text(encoding="utf-8")
+    def test_T153_프롬프트는_빈_잠금_대기_설정의_기본값과_워커_위임을_명시한다(self):
+        """T153 프롬프트는 미설정과 빈 문자열 모두 10.0초를 쓴다고 명시하고 구현 위임을 요청한다."""
+        # given
+        task = graders.load_task(TASKS_ROOT, "T153")
+
+        # when
+        text = (TASKS_ROOT / task["prompt_file"]).read_text(encoding="utf-8")
+
+        # then
         self.assertIn(WORKER_PROMPT, text)
-        self.assertIn("INVENTORY_LOCK_TIMEOUT", text)
+        self.assertRegex(text, r"INVENTORY_LOCK_TIMEOUT[^\n]*설정하지 않았거나[^\n]*빈 문자열이면 10\.0")
 
     @unittest.skipIf(TOOLS_MISSING, "bun or Chrome is not installed")
     def test_F82는_원본과_위임_없는_해법에서_실패하고_위임_있는_해법에서_통과한다(self):
