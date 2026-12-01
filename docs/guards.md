@@ -158,17 +158,18 @@ Replace `<plugin-root>` with the plugin's source directory.
 | Record the user's approval to push a commit with unrelated failures | `python3 "<plugin-root>/scripts/required_checks.py" allow --commit <commit>` |
 
 The evidence store records the repository, commit, command, checkout cleanliness, exit code, and output tail. A
-passing clean-tree record covers later pushes of that exact commit. A checkout with tracked files marked
-`assume-unchanged` or `skip-worktree` cannot earn clean-tree credit. Approval covers failed clean-tree runs already
-recorded for the saved suite at the approved commit. See [whole-suite evidence](../instructions/push-evidence.md)
-for the suite selection and failure rules.
+passing clean-tree record covers later pushes of that exact commit. Files marked `assume-unchanged` or present files
+marked `skip-worktree` must match the Git index. Absent `skip-worktree` files are skipped, including files outside a
+sparse checkout. Approval covers failed clean-tree runs already recorded for the saved suite at the approved commit.
+See [whole-suite evidence](../instructions/push-evidence.md) for the suite selection and failure rules.
 
-The table shows when the hook looks for evidence. The hook uses local Git reads and the saved evidence.
+The table shows when the hook looks for evidence.
 
 | Push target | What the hook checks |
 | --- | --- |
 | Branch or other ref | It checks the exact source commit even when the destination's local remote-tracking ref points to it. |
-| Explicit, all, or automatically followed tag | It checks the exact tagged commit even when a local remote-tracking ref contains it. |
+| Explicit tag or `--tags` | It checks the exact tagged commit even when a local remote-tracking ref contains it. |
+| Automatically followed tag | It checks the exact tagged commit when the tag name is absent from a push destination. It denies the push if it cannot read the destination's tags. |
 | Deletion or dry run | It requires no evidence. |
 | Matching refs, `--all`, `--mirror`, or an unresolved default | It asks for an explicit refspec. |
 | Effective submodule mode `on-demand` or `only` | It asks for separate pushes so it can check each submodule's evidence. |

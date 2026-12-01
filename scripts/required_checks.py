@@ -6,6 +6,7 @@ import argparse
 import os
 import shlex
 import sqlite3
+import stat
 import subprocess
 import sys
 import time
@@ -64,23 +65,31 @@ RECURSE_OPTIONS = frozenset(long_option_prefixes("--recurse-submodules"))
 NO_RECURSE_OPTIONS = frozenset("--no-" + name[2:] for name in RECURSE_OPTIONS)
 
 
-def git(directory: Path, *args: str, config: tuple[str, ...] = (), missing_ok: bool = False) -> str:
+def git(
+    directory: Path, *args: str, config: tuple[str, ...] = (), missing_ok: bool = False,
+    input_data: bytes | None = None,
+) -> str:
+    env = {**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "", "GIT_NO_REPLACE_OBJECTS": "1"}
+    if args[0] == "ls-remote":
+        protocols = ("file", "git", "http", "https", "ssh")
+        allowed = os.environ.get("GIT_ALLOW_PROTOCOL", ":".join(protocols)).split(":")
+        env["GIT_ALLOW_PROTOCOL"] = ":".join(protocol for protocol in protocols if protocol in allowed)
+        env["GIT_TERMINAL_PROMPT"] = "0"
     result = subprocess.run(
         [
             "git", *(word for item in config for word in ("-c", item)),
             "-c", "core.fsmonitor=false", "--no-optional-locks", "-C", str(directory), *args,
         ],
-        stdin=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL if input_data is None else None,
+        input=input_data,
         capture_output=True,
-        text=True,
-        errors="replace",
         timeout=2,
-        env={**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "", "GIT_NO_REPLACE_OBJECTS": "1"},
+        env=env,
         check=False,
     )
     if result.returncode and not (missing_ok and result.returncode == 1):
         raise EvidenceError(f"Git could not complete {args[0]}.")
-    return result.stdout.removesuffix("\n")
+    return result.stdout.decode("utf-8", "surrogateescape").removesuffix("\n")
 
 
 @dataclass(frozen=True)
@@ -101,9 +110,45 @@ class Repository:
             self.directory, "status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none",
         ):
             return False
-        entries = git(self.directory, "ls-files", "-v", "-z").split("\0")
-        # Git uses S for skip-worktree and lowercase tags for assume-unchanged.
-        return not any(entry and (entry[0] == "S" or entry[0].islower()) for entry in entries)
+        entries = git(self.directory, "ls-files", "-v", "--stage", "--full-name", "-z", "--", ":/").split("\0")
+        flagged = [entry for entry in entries if entry and (entry[0] == "S" or entry[0].islower())]
+        if not flagged:
+            return True
+        top = Path(git(self.directory, "rev-parse", "--show-toplevel"))
+        for entry in flagged:
+            details, _, name = entry.partition("\t")
+            flag, mode, blob, _stage = details.split()
+            path = top / name
+            try:
+                file_mode = path.lstat().st_mode
+            except (FileNotFoundError, NotADirectoryError):
+                if flag.upper() == "S":
+                    continue
+                return False
+            if not matches_index(top, path, mode, blob, file_mode):
+                return False
+        return True
+
+
+def matches_index(top: Path, path: Path, mode: str, blob: str, file_mode: int) -> bool:
+    if mode == "120000":
+        return stat.S_ISLNK(file_mode) and git(
+            top, "hash-object", "--stdin", input_data=os.fsencode(path.readlink()),
+        ) == blob
+    if mode == "160000":
+        if not stat.S_ISDIR(file_mode):
+            return False
+        if not (path / ".git").exists():
+            return not any(path.iterdir())
+        submodule = Repository.from_directory(path)
+        return submodule.commit("HEAD") == blob and submodule.clean()
+    if not stat.S_ISREG(file_mode):
+        return False
+    if bool(file_mode & stat.S_IXUSR) != (mode == "100755") and git(
+        top, "config", "--type=bool", "--get", "core.filemode", missing_ok=True,
+    ) != "false":
+        return False
+    return git(top, "hash-object", "--", str(path.relative_to(top))) == blob
 
 
 def shell_targets(command: str) -> Iterable[tuple[Segment, Target | None]]:
@@ -190,7 +235,7 @@ def mapped_ref(ref: str, source: str, destination: str) -> str | None:
     return None
 
 
-def refspecs_for_push(query, target: Target) -> tuple[str, ...]:
+def remote_and_refspecs(query, target: Target) -> tuple[str, tuple[str, ...]]:
     def get(key: str) -> str:
         return query("config", "--get", key, missing_ok=True)
 
@@ -214,19 +259,19 @@ def refspecs_for_push(query, target: Target) -> tuple[str, ...]:
     if option_enabled(target, "--mirror", default=mirror) or option_enabled(target, "--all", "--branches"):
         raise PushResolutionError(EXPLICIT_REFSPEC)
     if specs or option_enabled(target, "--tags"):
-        return specs
+        return remote, specs
     specs = tuple(query("config", "--get-all", f"remote.{remote}.push", missing_ok=True).splitlines())
     if specs:
-        return specs
+        return remote, specs
     mode = get("push.default") or "simple"
     if mode == "nothing":
-        return ()
+        return remote, ()
     if branch and mode in ("simple", "current"):
-        return (f"HEAD:refs/heads/{branch}",)
+        return remote, (f"HEAD:refs/heads/{branch}",)
     if branch and mode in ("upstream", "tracking") and get(f"branch.{branch}.remote") == remote:
         upstream = query("config", "--get-all", f"branch.{branch}.merge", missing_ok=True).splitlines()
         if len(upstream) == 1 and upstream[0].startswith("refs/heads/"):
-            return (f"HEAD:{upstream[0]}",)
+            return remote, (f"HEAD:{upstream[0]}",)
     raise PushResolutionError(EXPLICIT_REFSPEC)
 
 
@@ -261,7 +306,7 @@ def push_tips(repo: Repository, target: Target) -> list[str]:
     def enabled(key: str) -> bool:
         return query("config", "--type=bool", "--get", key, missing_ok=True) == "true"
 
-    specs = refspecs_for_push(query, target)
+    remote, specs = remote_and_refspecs(query, target)
     recurse = next(
         ("no" if name in NO_RECURSE_OPTIONS else value or "on-demand"
          for name, value in reversed(target.options) if name in RECURSE_OPTIONS or name in NO_RECURSE_OPTIONS),
@@ -272,7 +317,8 @@ def push_tips(repo: Repository, target: Target) -> list[str]:
     if recurse in ("on-demand", "only") or (not recurse and enabled("submodule.recurse")):
         raise PushResolutionError("Push each affected submodule separately so its test evidence can be checked.")
     sources = [source for source, _ in pushed_refs(query, specs)]
-    if option_enabled(target, "--tags"):
+    all_tags = option_enabled(target, "--tags")
+    if all_tags:
         sources.extend(query("for-each-ref", "--format=%(refname)", "refs/tags").splitlines())
     if not sources:
         return []
@@ -287,13 +333,35 @@ def push_tips(repo: Repository, target: Target) -> list[str]:
             raise PushResolutionError(EXPLICIT_REFSPEC)
         tips.append(commit)
 
-    if option_enabled(target, "--follow-tags", default=enabled("push.followTags")):
+    if not all_tags and option_enabled(target, "--follow-tags", default=enabled("push.followTags")):
         merged = (f"--merged={commit}" for commit in dict.fromkeys(tips))
+        followed = []
         for entry in query("for-each-ref", "--format=%(objecttype) %(refname)", *merged, "refs/tags").splitlines():
             kind, _, ref = entry.partition(" ")
-            if kind == "tag" and (commit := commit_of(ref)):
-                tips.append(commit)
+            if kind == "tag" and ref not in sources:
+                followed.append(ref)
+        if followed:
+            present = tags_at_every_push_destination(query, remote, followed)
+            tips.extend(commit for ref in followed if ref not in present and (commit := commit_of(ref)))
     return tips
+
+
+def tags_at_every_push_destination(query, remote: str, candidates: list[str]) -> set[str]:
+    try:
+        urls = [remote]
+        if remote in query("remote").split("\n"):
+            urls = query("remote", "get-url", "--all", "--push", "--", remote).split("\n")
+        present = set(candidates)
+        for url in dict.fromkeys(urls):
+            if not url:
+                raise EvidenceError("The push destination has no URL.")
+            refs = query("ls-remote", "--tags", "--refs", "--", url).split("\n")
+            present.intersection_update(line.partition("\t")[2] for line in refs)
+        return present
+    except (EvidenceError, subprocess.TimeoutExpired) as error:
+        raise PushResolutionError(
+            "Could not read tags from the push destination. Retry when it is reachable or use --no-follow-tags."
+        ) from error
 
 
 def state_path() -> Path:

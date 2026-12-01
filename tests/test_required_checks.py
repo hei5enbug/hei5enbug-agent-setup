@@ -37,6 +37,7 @@ def checkout(tmp_path, monkeypatch):
             monkeypatch.delenv(name)
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     path = tmp_path / "demo-a"
     path.mkdir()
@@ -120,14 +121,15 @@ def test_requires_exact_commit(checkout, evidence, direction):
 @pytest.mark.parametrize("dirty_before", [
     pytest.param(True, id="테스트를 시작하기 전에 작업 트리가 더러웠다"),
     pytest.param(False, id="테스트가 작업 트리를 더럽혔다"),
+    pytest.param(None, id="테스트 전후에 작업 트리가 깨끗하다"),
 ])
 @pytest.mark.parametrize("index_flag", [
     pytest.param(None, id="추적되지 않은 파일이 있다"),
     pytest.param("--assume-unchanged", id="변경을 확인하지 않도록 표시한 파일이 있다"),
     pytest.param("--skip-worktree", id="작업 트리 확인에서 제외한 파일이 있다"),
 ])
-def test_dirty_run_does_not_qualify(checkout, evidence, dirty_before, index_flag):
-    """작업 트리가 깨끗하지 않은 테스트의 성공을 푸시 증거로 쓰지 않는다."""
+def test_cleanliness_determines_whether_run_qualifies(checkout, evidence, dirty_before, index_flag):
+    """테스트 전후에 작업 트리가 깨끗할 때만 성공 기록을 푸시 증거로 인정한다."""
     # given
     tip = checkout.commit("HEAD")
     evidence.save_suite(checkout, [PYTHON_SUITE])
@@ -147,7 +149,7 @@ def test_dirty_run_does_not_qualify(checkout, evidence, dirty_before, index_flag
     def runner(_command, _directory):
         if dirty_before:
             restore()
-        else:
+        elif dirty_before is False:
             changed.write_text("changed", encoding="utf-8")
         return 0, ""
 
@@ -158,7 +160,26 @@ def test_dirty_run_does_not_qualify(checkout, evidence, dirty_before, index_flag
     reason = evidence.push_denial(checkout, [tip])
 
     # then
-    assert f"{tip}  demo-tests python" in reason
+    if dirty_before is None:
+        assert reason is None
+    else:
+        assert f"{tip}  demo-tests python" in reason
+
+
+def test_sparse_checkout_run_qualifies(checkout, evidence):
+    """희소 체크아웃에서 범위 밖 파일을 생략해도 깨끗한 실행의 푸시 근거를 인정한다."""
+    # given
+    tip = checkout.commit("HEAD")
+    git(checkout.directory, "sparse-checkout", "set", "--no-cone", "/included.txt")
+    evidence.save_suite(checkout, [PYTHON_SUITE])
+    record(evidence, checkout)
+
+    # when
+    reason = evidence.push_denial(checkout, [tip])
+
+    # then
+    assert not (checkout.directory / "demo.txt").exists()
+    assert reason is None
 
 
 def test_failing_run_is_denied(checkout, evidence):
@@ -285,22 +306,33 @@ def test_branch_requires_evidence_even_with_matching_tracking_ref(checkout, evid
         assert reason.splitlines()[1:] == [f"{tip}  demo-tests python"]
 
 
-@pytest.mark.parametrize("selection", [
-    pytest.param("explicit", id="명시한 태그를 검사한다"),
-    pytest.param("tags", id="전체 태그를 검사한다"),
-    pytest.param("follow", id="태그를 따라 보내는 옵션을 검사한다"),
-    pytest.param("config", id="태그를 따라 보내는 설정을 검사한다"),
+@pytest.mark.parametrize(("selection", "remote_tag"), [
+    pytest.param("explicit", "exact", id="원격에 있어도 명시한 태그를 검사한다"),
+    pytest.param("tags", "exact", id="원격에 있어도 전체 태그를 검사한다"),
+    pytest.param("follow", "missing", id="옵션으로 켰을 때 원격에 없는 태그를 검사한다"),
+    pytest.param("config", "missing", id="설정으로 켰을 때 원격에 없는 태그를 검사한다"),
+    pytest.param("follow", "exact", id="옵션으로 켜도 원격에 있는 태그는 건너뛴다"),
+    pytest.param("config", "different", id="설정으로 켜도 원격에 이름이 같은 태그가 있으면 건너뛴다"),
 ])
 @pytest.mark.parametrize("passed", [
-    pytest.param(True, id="태그 커밋 자체의 증거가 있으면 통과한다"),
-    pytest.param(False, id="태그 커밋의 후속 커밋 증거만 있으면 거부한다"),
+    pytest.param(True, id="태그 커밋 자체의 증거가 있다"),
+    pytest.param(False, id="태그 커밋의 후속 커밋 증거만 있다"),
 ])
-def test_tags_require_evidence_even_when_tracking_ref_contains_them(checkout, evidence, selection, passed):
-    """목적지의 로컬 추적 참조에 태그 커밋이 포함되어도 태그 커밋 자체의 증거를 요구한다."""
+def test_tags_require_evidence_even_when_tracking_ref_contains_them(checkout, evidence, tmp_path, selection,
+                                                                remote_tag, passed):
+    """로컬 추적 참조에 포함되어도 푸시 대상인 태그 커밋의 증거를 요구한다."""
     # given
-    git(checkout.directory, "remote", "add", "origin", "https://example.com/demo.git")
+    destination = tmp_path / "destination.git"
     tagged = commit(checkout.directory, "tagged")
     git(checkout.directory, "tag", "-am", "demo", "demo-tag")
+    if remote_tag == "missing":
+        git(checkout.directory, "init", "-q", "--bare", "--template=", str(destination))
+    else:
+        git(checkout.directory, "clone", "-q", "--bare", "--", ".", str(destination))
+    git(checkout.directory, "remote", "add", "origin", str(tmp_path / "fetch.git"))
+    git(checkout.directory, "remote", "set-url", "--push", "origin", str(destination))
+    if remote_tag == "different":
+        git(checkout.directory, "tag", "-fam", "updated demo", "demo-tag")
     tip = commit(checkout.directory, "tip")
     git(checkout.directory, "update-ref", "refs/remotes/origin/main", tip)
     evidence.save_suite(checkout, [PYTHON_SUITE])
@@ -320,10 +352,26 @@ def test_tags_require_evidence_even_when_tracking_ref_contains_them(checkout, ev
     reason = push_command_denial(evidence, command, checkout.directory)
 
     # then
-    if passed:
+    if passed or (selection in ("follow", "config") and remote_tag != "missing"):
         assert reason is None
     else:
         assert reason.splitlines()[1:] == [f"{tagged}  demo-tests python"]
+
+
+def test_follow_tags_denies_when_remote_lookup_fails(checkout, evidence, tmp_path):
+    """따라 보낼 태그가 있는지 원격에서 확인할 수 없으면 푸시를 거부한다."""
+    # given
+    git(checkout.directory, "remote", "add", "origin", str(tmp_path / "missing.git"))
+    git(checkout.directory, "tag", "-am", "demo", "demo-tag")
+    evidence.save_suite(checkout, [PYTHON_SUITE])
+    record(evidence, checkout)
+
+    # when
+    with pytest.raises(PushResolutionError) as error:
+        push_command_denial(evidence, "git push --follow-tags origin main", checkout.directory)
+
+    # then
+    assert "Could not read tags from the push destination" in str(error.value)
 
 
 @pytest.mark.parametrize(("args", "recursive"), [
