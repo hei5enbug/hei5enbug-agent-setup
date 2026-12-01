@@ -324,7 +324,8 @@ def test_메모리_부족으로_대기하기_전에_원격_실행_규칙을_읽�
     }
 
     # then
-    assert "[remote compute]" not in guidance["session/common.md"]
+    assert ("If heavy work may exceed the memory recommendation, read [remote compute](../remote-compute.md)."
+            in guidance["session/common.md"])
     assert (
         "If the peak exceeds the memory recommendation, read [remote compute](remote-compute.md)"
         " and combine any questions." in guidance["implementation-delegation.md"]

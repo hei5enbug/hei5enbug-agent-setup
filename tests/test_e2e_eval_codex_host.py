@@ -231,25 +231,27 @@ class ModelCapTest(unittest.TestCase):
         self.assertIn("gpt-6.2-astra", message)
         self.assertIn("model cap", message)
 
-    def test_review_model을_기본값으로_두면_두_호스트_모두_역할과_상한을_알리고_거부한다(self):
-        """매니페스트 기본값 gpt-6.2-astra를 그대로 두는 변형은 Claude Code와 Codex 양쪽 review 역할로 거부된다."""
+    def test_review_model을_기본값으로_두면_review_역할은_상한_안이라_거부되지_않는다(self):
+        """매니페스트 기본값 gpt-6.2-sol은 상한 안이므로, 기본값을 그대로 둔 변형은 review 역할로 거부되지 않는다."""
+        # given
+        variants = write_variants(self.root, {"probe": {}})
+
+        # when
+        code, out, err = run_cli("run", "--campaign", "demo", "--hosts", "claude,codex", "--tasks", "T08", "--dry-run",
+                                 "--run-root", str(self.root / "runs"), "--variants", "probe", "--variants-root", str(variants))
+
+        # then
+        self.assertNotIn("role review", err)
+
+    def test_review_model을_한쪽_호스트에만_상한_밖으로_정하면_그_호스트만_거부한다(self):
+        """Claude용 환경 변수만 상한 밖 모델로 정한 변형은 Claude Code 쪽 review 역할로만 거부된다."""
         # given / when
-        message = self.reject({})
+        message = self.reject({"env": {"CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.2-astra"}})
 
         # then
         self.assertIn("role review (Claude Code", message)
-        self.assertIn("role review (Codex", message)
         self.assertIn("gpt-6.2-astra", message)
-        self.assertIn("model cap", message)
-
-    def test_review_model을_한쪽_호스트에만_상한_안으로_정하면_다른_호스트는_거부한다(self):
-        """Claude용 환경 변수만 정한 변형은 Codex 쪽 review 역할로 거부된다."""
-        # given / when
-        message = self.reject({"env": {"CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol"}})
-
-        # then
-        self.assertIn("role review (Codex", message)
-        self.assertNotIn("role review (Claude Code", message)
+        self.assertNotIn("role review (Codex", message)
 
     def test_변형이_환경_변수로_상한_밖_모델을_정하면_그_옵션_역할로_거부한다(self):
         """review_model을 gpt-6.2-astra로 명시한 변형도 거부된다."""

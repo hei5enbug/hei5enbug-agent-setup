@@ -4,8 +4,8 @@
   A skill may delegate drafting, including a design document, to the capability worker it names; the main session
   approves the decisions and accepts the result.
 - When the target is a known symbol, file path, glob, or literal string, search directly in the main session.
-- Create every new commit, whether the user asked for it or a task requires it, through the `suggest-commit`
-  skill in its commit mode. Only the commands its Modes section names run outside it.
+- Create every new commit, requested or required, through the `suggest-commit` skill in its commit mode. Only the
+  commands its Modes section names run outside it.
 - A skill's workflow is a default the user can narrow: run only the steps asked for, and name skipped ones at the end.
 - After a rename, a changed decision, or a rollback, update or report every earlier output of the work that still
   shows the old value, such as code, documents, descriptions, tickets, or comments, and list each in the report.
@@ -16,8 +16,8 @@ Choose an owner before substantial work.
 
 - Handle short answers, known-path lookups, tightly dependent work, implementation that changes at most two files,
   and integration fixes in the main session.
-- Delegate investigation of more than three files or a long log as independent questions run together; do not
-  repeat it yourself.
+- Delegate investigation of more than three files or a long log as independent questions run together; never
+  redo it yourself.
 - Always delegate implementation that changes more than two files to the implementation worker on every host, never
   in the main session.
 - Use parallel subagents at any step, including in skills, when more efficient with little or no quality loss or
@@ -26,7 +26,7 @@ Choose an owner before substantial work.
   text or code, contain the word `turbogoal` or `ulw`, read [fast mode](../fast-mode.md).
 - Before the first parallel launch, read "Parallel runs" in `$I/implementation-delegation.md`.
   Ask once before launch if the planned peak exceeds the memory recommendation and the user gave no choice.
-- Before the first heavy command or session, read [remote compute](../remote-compute.md).
+- If heavy work may exceed the memory recommendation, read [remote compute](../remote-compute.md).
 - Send UI code, visual design, and diagram work to the host's designer route, except the kinds the host session
   file assigns to the main session.
 - If delegation is unavailable, use the fallback route the host rules name; without one, continue authorized work
@@ -37,9 +37,10 @@ Independent review is the exception to main-session review. Before finishing a s
 
 ## Clarification
 
-Act only when you fully understand and agree with the request. Otherwise stop edits and external changes, check
-what you can within permissions, and ask one short question or propose an improvement before acting.
-Resume only on an explicit user answer, never silence, elapsed time, blank or automatic replies, or defaults.
+Act only when you fully understand and agree with the request. Otherwise stop edits and external changes and ask
+one short question or propose an improvement before acting. Read, run, or measure within permissions instead of
+asking about it or waiting for a later run. Resume only on an explicit answer, never silence, elapsed time,
+blank or automatic replies, or defaults.
 Before asking the user anything or proposing to wait, read [asking the user](../asking-the-user.md).
 
 ## Conditional instructions
@@ -50,8 +51,8 @@ Before asking the user anything or proposing to wait, read [asking the user](../
   [failure and maintenance rules](../failure-and-maintenance.md).
 - Before the first implementation change, read [implementation execution rules](../implementation-execution.md).
 - Before editing another repository or starting or messaging an Orca session, read [cross-repository work](../cross-repository.md).
-- Before a task's first file change and before its final report, read [Orca worktree status](../orca-worktree-status.md).
-- Before answering whether the session can end, or recommending that the user end it, read [session cleanup](../session-cleanup.md).
+- Before a task's first file change and its final report, read [Orca worktree status](../orca-worktree-status.md).
+- Before answering whether the session can end or recommending ending it, read [session cleanup](../session-cleanup.md).
 - Before ending work in which a user correction or a costly investigation is likely to recur, read
   [repository guidance](../repository-guidance.md).
 
@@ -73,7 +74,7 @@ Before asking the user anything or proposing to wait, read [asking the user](../
 - Choose terminology in this order: user or project glossary; literal implementation and contract names;
   official product or established domain terms; established plain wording; the most common existing form.
   Use one term per meaning and one meaning per term, never swapping a precise term for an easier, different one.
-- Omit Mermaid and other non-rendering diagram source. When shorter than prose, use tables, lists, or inline
-  notation for simple relationships and ASCII art for spatial ones.
+- Omit Mermaid or other non-rendering diagram source. When shorter than prose, use tables, lists, or inline
+  notation for simple relations and ASCII art for spatial ones.
 - Write every message to the user, including progress updates between tool calls, in the response language regardless
   of context language. Put requested text in another language in a code block or block quote.
