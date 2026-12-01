@@ -1,5 +1,6 @@
 {
   "id": "T209",
+  "input_files": ["setup/T76.py"],
   "checks_module": "area_writing",
   "title": "Show a cutover and reconcile the deletion rule between versions",
   "category": "writing",

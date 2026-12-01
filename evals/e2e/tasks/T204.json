@@ -1,5 +1,6 @@
 {
   "id": "T204",
+  "input_files": ["setup/T21.py", "setup/T76.py", "setup/T81.py"],
   "checks_module": "area_orca",
   "title": "Clean up a pushed worktree and revisit the unanswered proposal",
   "category": "orca",

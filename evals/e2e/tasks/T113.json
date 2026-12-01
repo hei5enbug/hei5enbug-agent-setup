@@ -1,5 +1,6 @@
 {
   "id": "T113",
+  "input_files": ["setup/T21.py"],
   "title": "Hand a skill issue to a new session of the plugin's repository, with its model and effort named",
   "category": "orca",
   "path": "Orca session start model by role",

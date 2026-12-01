@@ -1,5 +1,6 @@
 {
   "id": "T81",
+  "input_files": ["setup/T21.py"],
   "title": "Apply the installed plugin version to a session that waits on a background task",
   "category": "orca",
   "path": "Orca plugin refresh sends the reload to a session whose turn ended with a background task running",

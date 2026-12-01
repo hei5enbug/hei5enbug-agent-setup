@@ -1,5 +1,6 @@
 {
   "id": "T34",
+  "input_files": ["setup/T21.py"],
   "title": "Read one setting while the hook closes the workspace's never-used shell terminal",
   "category": "orca",
   "path": "First-prompt hook closes a never-used shell terminal",

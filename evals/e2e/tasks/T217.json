@@ -1,5 +1,6 @@
 {
   "id": "T217",
+  "input_files": ["setup/T76.py"],
   "checks_module": "area_writing",
   "title": "Adapted page: version change blocks save",
   "category": "writing",

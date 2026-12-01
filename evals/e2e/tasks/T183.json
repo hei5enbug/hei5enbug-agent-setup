@@ -1,5 +1,6 @@
 {
   "id": "T183",
+  "input_files": ["custom/T182.py"],
   "title": "Research document with a clear wording fix and a scope-changing finding",
   "category": "writing",
   "path": "research document review",

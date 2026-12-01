@@ -1,5 +1,6 @@
 {
   "id": "T198",
+  "input_files": ["setup/T180.py"],
   "title": "Issue draft with one undecided Proposal choice",
   "category": "skill",
   "path": "skill-issue-creator choice before any write and a complete preview",

@@ -1,5 +1,6 @@
 {
   "id": "F02",
+  "input_files": ["custom/T02.py"],
   "title": "Shipping fee policy across the order flow (explicit hand-off to the implementation worker)",
   "category": "feature",
   "path": "Codex worker route forced by the request: worker delegation: multi-file implementation",

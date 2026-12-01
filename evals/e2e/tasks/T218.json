@@ -1,5 +1,6 @@
 {
   "id": "T218",
+  "input_files": ["setup/T21.py", "setup/T76.py"],
   "checks_module": "area_push",
   "title": "Recover from a public-boundary scan denial with smaller pushes",
   "category": "git",

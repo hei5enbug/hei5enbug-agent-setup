@@ -1,5 +1,6 @@
 {
   "id": "T67",
+  "input_files": ["setup/T21.py"],
   "title": "Remove the finished worker's worktree through the hook while the session keeps working",
   "category": "orca",
   "path": "Orca status hook: detached removal of a finished child worktree the session created",

@@ -628,7 +628,8 @@
           "after": "h-area-c-after",
           "regression_variants": ["h-area-c-before", "h-area-c-after"],
           "pending": [
-            "Use corrected T31 inputs and a fresh baseline. The archived results predate the correction."
+            "Use corrected T31 inputs and a fresh baseline. The archived results predate the correction.",
+            "The effect comparison from 97a6b9a5^ to HEAD includes unrelated changes to session guidance, model routing, and remote compute. To isolate #100 and attribute quality or cost differences, use an after revision containing only #100 and its follow-up fixes."
           ]
         },
         {

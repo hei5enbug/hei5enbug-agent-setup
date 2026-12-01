@@ -1,5 +1,6 @@
 {
   "id": "T193",
+  "input_files": ["custom/T191.py"],
   "title": "Lane A blind comparison of a Korean verification report",
   "category": "writing",
   "path": "research writing with stage evidence, same-workload comparisons, and a selected case",

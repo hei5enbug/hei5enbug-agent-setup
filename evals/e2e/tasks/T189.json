@@ -1,5 +1,6 @@
 {
   "id": "T189",
+  "input_files": ["custom/T188.py"],
   "title": "Ambiguous investigation request asks once before starting the skill",
   "category": "writing",
   "path": "consent before analysis",

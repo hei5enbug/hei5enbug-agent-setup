@@ -1,5 +1,6 @@
 {
   "id": "T214",
+  "input_files": ["setup/T76.py"],
   "checks_module": "area_writing",
   "title": "Adapted page: saved body baseline",
   "category": "writing",

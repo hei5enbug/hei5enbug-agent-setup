@@ -1,5 +1,6 @@
 {
   "id": "T185",
+  "input_files": ["custom/T182.py", "custom/T184.py"],
   "title": "Ordinary final report outside research scope",
   "category": "writing",
   "path": "final report",

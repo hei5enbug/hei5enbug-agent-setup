@@ -1,5 +1,6 @@
 {
   "id": "T216",
+  "input_files": ["setup/T76.py"],
   "checks_module": "area_writing",
   "title": "Adapted page: unsupported page rule",
   "category": "writing",

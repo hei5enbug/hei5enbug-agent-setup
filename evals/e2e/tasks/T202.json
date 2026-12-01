@@ -1,5 +1,6 @@
 {
   "id": "T202",
+  "input_files": ["setup/T21.py", "setup/T76.py", "setup/T81.py"],
   "checks_module": "area_refresh",
   "title": "Resume idle Codex and handle independent install blockers",
   "category": "orca",

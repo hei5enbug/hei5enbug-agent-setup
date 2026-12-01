@@ -1,5 +1,6 @@
 {
   "id": "T190",
+  "input_files": ["custom/T188.py"],
   "title": "README request stays outside the skill",
   "category": "writing",
   "path": "negative trigger",

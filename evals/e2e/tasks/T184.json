@@ -1,5 +1,6 @@
 {
   "id": "T184",
+  "input_files": ["custom/T182.py"],
   "title": "Ordinary pull request description outside research scope",
   "category": "writing",
   "path": "pull request description",

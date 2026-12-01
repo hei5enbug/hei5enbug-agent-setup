@@ -1,5 +1,6 @@
 {
   "id": "T210",
+  "input_files": ["setup/T76.py"],
   "checks_module": "area_writing",
   "title": "Resolve both definitions of an ambiguous document reader",
   "category": "writing",

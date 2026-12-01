@@ -1,5 +1,6 @@
 {
   "id": "T208",
+  "input_files": ["setup/T76.py"],
   "checks_module": "area_writing",
   "title": "Restructure an agent-facing rule reference",
   "category": "writing",

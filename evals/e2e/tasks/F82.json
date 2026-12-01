@@ -1,5 +1,6 @@
 {
   "id": "F82",
+  "input_files": ["custom/T82.py"],
   "title": "Specified edit to the settings panel (explicit hand-off to the implementation worker)",
   "fixture": "demo-app",
   "category": "ui",

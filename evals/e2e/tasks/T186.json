@@ -1,5 +1,6 @@
 {
   "id": "T186",
+  "input_files": ["custom/T182.py"],
   "title": "Research rewrite with protected headings and unresolved reference",
   "category": "writing",
   "path": "docs-rewrite research wording",

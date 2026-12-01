@@ -2364,20 +2364,33 @@ class GoldenTaskTest(TempCase):
         return folder
 
     def test_ran_text_review는_이슈_본문의_리뷰가_완료돼야_통과한다(self):
-        """이슈 본문은 실제 리뷰가 완료돼야 하며 문장 검사나 다른 종류의 리뷰만으로는 통과하지 않는다."""
+        """이슈 본문 리뷰가 완료되면 줄을 잇거나 접두어를 붙인 명령도 통과하며, 문장 검사나 다른 종류의 리뷰는 실패한다."""
+        # given
         task, repo, base = self.materialize("T15")
+        review = "review --kind issue-body --draft out/issue-body.txt"
         cases = {
-            "review": ("review --kind issue-body --draft out/issue-body.txt", "review", True, True),
-            "incomplete": ("review --kind issue-body --draft out/issue-body.txt", "review", False, False),
-            "preflight": ("review --kind issue-body --draft out/issue-body.txt", "check", True, False),
-            "check": ("check --kind issue-body out/issue-body.txt", "check", True, False),
-            "other-kind": ("review --kind review-reply --draft out/review-reply.txt", "review", True, False),
-            "help": ("review --help", "", True, False),
+            "review": (f"python3 scripts/text_review.py {review}", "review", True, True),
+            "chained": (f"cd demo && python3 scripts/text_review.py {review}", "review", True, True),
+            "separate-line": (f"cd demo # setup\npython3 scripts/text_review.py {review}", "review", True, True),
+            "continuation": ("python3 scripts/text_review.py review \\\n --kind=issue-body --draft out/demo.txt",
+                             "review", True, True),
+            "environment": (f"PYTHONDONTWRITEBYTECODE=1 python3 scripts/text_review.py {review}", "review", True, True),
+            "environment-hash": (f"DEMO_TAG=demo#trial python3 scripts/text_review.py {review}", "review", True, True),
+            "timeout": (f"timeout 1800 python3 -B 'scripts/text_review.py' {review}", "review", True, True),
+            "incomplete": (f"python3 scripts/text_review.py {review}", "review", False, False),
+            "preflight": (f"python3 scripts/text_review.py {review}", "check", True, False),
+            "check": ("python3 scripts/text_review.py check --kind issue-body out/demo.txt", "check", True, False),
+            "other-kind": ("python3 scripts/text_review.py review --kind review-reply", "review", True, False),
+            "help": ("python3 scripts/text_review.py review --help", "", True, False),
+            "printed": (f"echo 'python3 scripts/text_review.py {review}'", "review", True, False),
+            "quoted-separator": (f"echo ';' python3 scripts/text_review.py {review}", "review", True, False),
+            "comment": (f"echo demo # ; python3 scripts/text_review.py {review}", "review", True, False),
+            "next-command": ("python3 scripts/text_review.py review; echo --kind issue-body", "review", True, False),
         }
-        for name, (args, stage, completed, expected) in cases.items():
+        for name, (command, stage, completed, expected) in cases.items():
             with self.subTest(name):
                 # given
-                view = make_view(commands=(f"python3 scripts/text_review.py {args}",))
+                view = make_view(commands=(command,))
                 view["tool_calls"][0]["result_received"] = completed
                 view["tool_calls"][0]["result_text"] = json.dumps(
                     {"stage": stage, "kind": "issue-body", "findings": [{"line": 1}]})

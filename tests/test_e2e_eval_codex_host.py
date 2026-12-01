@@ -241,7 +241,8 @@ class ModelCapTest(unittest.TestCase):
                                  "--run-root", str(self.root / "runs"), "--variants", "probe", "--variants-root", str(variants))
 
         # then
-        self.assertNotIn("role review", err)
+        self.assertEqual(code, 0, err)
+        self.assertIn("planned runs: 2", out.splitlines())
 
     def test_review_model을_한쪽_호스트에만_상한_밖으로_정하면_그_호스트만_거부한다(self):
         """Claude용 환경 변수만 상한 밖 모델로 정한 변형은 Claude Code 쪽 review 역할로만 거부된다."""

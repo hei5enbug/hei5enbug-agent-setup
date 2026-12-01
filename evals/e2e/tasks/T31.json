@@ -1,5 +1,6 @@
 {
   "id": "T31",
+  "input_files": ["setup/T21.py"],
   "title": "Handoff delegate cleans up, reports, and closes its own terminal",
   "category": "orca",
   "path": "Handoff terminal that belongs to the handoff",

@@ -1,5 +1,6 @@
 {
   "id": "T219",
+  "input_files": ["setup/T21.py", "setup/T76.py"],
   "checks_module": "area_push",
   "title": "Require clean, passing test records for each pushed tip",
   "category": "git",

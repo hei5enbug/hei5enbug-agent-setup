@@ -2742,6 +2742,27 @@ class CampaignInputsTest(unittest.TestCase):
             self.run_once()
         self.assertIn("custom:text_review_shared.py", str(caught.exception))
 
+    def test_간접으로_불러오는_번호가_붙은_설정과_채점_파일도_지문에_들어간다(self):
+        """T219의 T76 설정이나 T185의 T182 채점 파일이 바뀌면 해당 과제의 입력 지문도 바뀐다."""
+        source = REPO_ROOT / "evals/e2e/tasks"
+        for task_id, path in (("T219", "setup/T76.py"), ("T185", "custom/T182.py")):
+            with self.subTest(task=task_id, path=path):
+                # given
+                shutil.copyfile(source / f"{task_id}.json", self.cfg.tasks_root / f"{task_id}.json")
+                helper = self.cfg.tasks_root / path
+                helper.parent.mkdir(exist_ok=True)
+                shutil.copyfile(source / path, helper)
+                before = inputs.compute_inputs(self.cfg, [task_id], ["baseline"])
+                with helper.open("a", encoding="utf-8") as stream:
+                    stream.write("\n# changed\n")
+
+                # when
+                after = inputs.compute_inputs(self.cfg, [task_id], ["baseline"])
+
+                # then
+                self.assertNotEqual(before["fingerprint"], after["fingerprint"])
+                self.assertEqual(inputs.changed_inputs(before, after), [f"task-input:{path}"])
+
     def test_채점에_쓰는_text_review_스크립트가_바뀐_채_이어서_실행하면_거부한다(self):
         """공용 채점 파일이 실행하는 scripts/text_review.py가 바뀌어도 지문이 같으면 다른 채점 기준으로 이어지므로 ConfigError로 멈춘다."""
         # given

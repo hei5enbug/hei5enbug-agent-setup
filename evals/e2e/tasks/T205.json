@@ -1,5 +1,6 @@
 {
   "id": "T205",
+  "input_files": ["setup/T21.py", "setup/T76.py", "setup/T81.py"],
   "checks_module": "area_orca",
   "title": "Try the browser route for a required Jira link removal",
   "category": "orca",

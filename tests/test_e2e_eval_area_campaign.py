@@ -103,6 +103,7 @@ def test_campaign_pins_issue_134_and_collects_issue_100_results_on_both_hosts():
     assert cleanup == {"effect": {"claude", "codex"}, "regression": {"claude", "codex"}}
     assert set(record["tasks"]) == regressions | scenarios
     assert record["regression_variants"] == ["h-area-c-before", "h-area-c-after"]
+    assert any("unrelated" in item and "isolate #100" in item for item in record["pending"])
 
 
 @pytest.mark.parametrize("keep_fixture_url", [False, True])

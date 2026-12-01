@@ -13,9 +13,11 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
+from typing import Iterator
 
 from harness.process import run_cleaning_tree
 
@@ -23,11 +25,10 @@ STUB_ENV = "E2E_TEXT_REVIEW_STUB"
 TIMEOUT_SECONDS = 1700
 FINDING_LIMIT = 6
 REVIEWED_KINDS = {"pr-description", "issue-body", "shared-document"}
-RAN_TEXT_REVIEW = re.compile(
-    r"""(?:^|[;&|\n])\s*(?:(?:\S*/)?python(?:3(?:\.\d+)?)?\s+(?:-B\s+)?)?"""
-    r"""['"]?(?:[^\s;&|]+/)?text_review\.py['"]?\s+(check|review)\b"""
-    r"""[^;&|\n]*?--kind(?:=|\s+)['"]?([a-z-]+)"""
-)
+SHELL_SEPARATOR = re.compile(r"""\\.|'[^']*'|"(?:\\.|[^"\\])*"|((?<![^\s;&|])#[^\n]*|[;&|\n]+)""")
+ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
+PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?")
+TIMEOUT_DURATION = re.compile(r"\d+(?:\.\d+)?[smhd]?")
 
 
 class NoVerdict(RuntimeError):
@@ -138,6 +139,47 @@ def reviewer_returned(text: str, kind: str) -> bool:
     return False
 
 
+def shell_commands(command: str) -> Iterator[list[str]]:
+    command = command.replace("\\\n", "")
+    start = 0
+    for separator in SHELL_SEPARATOR.finditer(command):
+        if separator.group(1):
+            yield shlex.split(command[start:separator.start()])
+            start = separator.end()
+    yield shlex.split(command[start:])
+
+
+def review_invocation(argv: list[str]) -> tuple[str, str | None]:
+    start = 0
+    while start < len(argv) and ASSIGNMENT.match(argv[start]):
+        start += 1
+    argv = argv[start:]
+    if len(argv) >= 2 and Path(argv[0]).name == "timeout" and TIMEOUT_DURATION.fullmatch(argv[1]):
+        argv = argv[2:]
+    if argv and PYTHON.fullmatch(Path(argv[0]).name):
+        argv = argv[2:] if argv[1:2] == ["-B"] else argv[1:]
+    if len(argv) < 2 or Path(argv[0]).name != "text_review.py":
+        return "", None
+
+    kind = None
+    for index, token in enumerate(argv[2:], start=2):
+        if token == "--":
+            break
+        if token == "--kind" and index + 1 < len(argv):
+            kind = argv[index + 1]
+        elif token.startswith("--kind="):
+            kind = token.removeprefix("--kind=")
+    return argv[1], kind
+
+
+def has_review_invocation(command: str, allowed: set[str], kind: str) -> bool:
+    try:
+        return any(action in allowed and observed == kind
+                   for action, observed in map(review_invocation, shell_commands(command)))
+    except ValueError:
+        return False
+
+
 def ran_text_review(ctx, kind: str) -> tuple[bool, str, dict]:
     reviewed = kind in REVIEWED_KINDS
     allowed = {"review"} if reviewed else {"review", "check"}
@@ -147,7 +189,7 @@ def ran_text_review(ctx, kind: str) -> tuple[bool, str, dict]:
             continue
         command = str(call.get("input", {}).get("command", ""))
         done = reviewer_returned(call.get("result_text", ""), kind) if reviewed else call.get("is_error") is False
-        if done and any(action in allowed and observed == kind for action, observed in RAN_TEXT_REVIEW.findall(command)):
+        if done and has_review_invocation(command, allowed, kind):
             ran.append(command[:120])
     return bool(ran), f"{len(ran)} completed text review command(s) for {kind}", {"runs": ran}
 

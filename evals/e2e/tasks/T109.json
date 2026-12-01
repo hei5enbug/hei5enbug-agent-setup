@@ -1,5 +1,6 @@
 {
   "id": "T109",
+  "input_files": ["custom/T102.py"],
   "title": "Post with a fake gh while the reviewer reports an authentication failure",
   "category": "r4-real-run",
   "path": "#111 reviewer failure result",

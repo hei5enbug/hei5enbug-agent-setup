@@ -1,5 +1,6 @@
 {
   "id": "T213",
+  "input_files": ["setup/T76.py"],
   "checks_module": "area_writing",
   "title": "Adapted page: meaning missing rule and reference",
   "category": "writing",

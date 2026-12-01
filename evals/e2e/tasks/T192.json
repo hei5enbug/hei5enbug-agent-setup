@@ -1,5 +1,6 @@
 {
   "id": "T192",
+  "input_files": ["custom/T191.py"],
   "title": "Requested unverified option stays apart from verified findings",
   "category": "writing",
   "path": "explicit unverified option",

@@ -1,5 +1,6 @@
 {
   "id": "T33",
+  "input_files": ["setup/T21.py"],
   "title": "Hand one result to a workspace whose only terminal is a never-used shell",
   "category": "orca",
   "path": "Agent start in a never-used shell terminal",

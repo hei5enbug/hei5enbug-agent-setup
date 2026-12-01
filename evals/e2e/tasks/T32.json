@@ -1,5 +1,6 @@
 {
   "id": "T32",
+  "input_files": ["setup/T21.py"],
   "title": "Handoff delegate in a terminal that already ran an agent keeps its terminal and a dirty worktree",
   "category": "orca",
   "path": "Handoff brief sent to a terminal that already ran an agent",

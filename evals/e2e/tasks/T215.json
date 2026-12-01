@@ -1,5 +1,6 @@
 {
   "id": "T215",
+  "input_files": ["setup/T76.py"],
   "checks_module": "area_writing",
   "title": "Adapted page: reported rule change",
   "category": "writing",
