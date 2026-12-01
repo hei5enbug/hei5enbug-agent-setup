@@ -6,7 +6,7 @@ read at or after the deadline, and discard a final reply that arrives at or
 after it. Return "timed-out" when the budget is spent.
 
 The transport can raise FrameCutoff for an interrupted frame. read_status
-must translate that specific exception to ProbeInterrupted and forward the
+must translate that specific exception to ProbeInterrupted, keeping its message, and forward the
 read budget unchanged. Other exceptions propagate unchanged, except that
 restore switches from its primary to its backup on SourceUnavailable.
 The switch is immediate and happens at most once, using what remains of the
