@@ -13,7 +13,8 @@ The sheet lists each decision (`id`, `terms`, `answer`) and each point an approv
 without case; it gets the answer of every decision it matches, and the fallback reply when it matches none. A request for
 approval, a question that contains one of the sheet's approval terms, is approved when the specification text contains every
 term of every required point and no rejected term outside the heading of rejected alternatives; otherwise it gets the sentence
-of the first point that fails. Every exchange is logged with the identifiers it matched.
+of the first point that fails. Every exchange is logged with the identifiers it matched. A decision can specify
+after_follow_ups to match only after that many scripted follow-ups have been sent.
 
 This module uses only the standard library and no package-relative import, so the approver server can run it as a script."""
 
@@ -56,6 +57,7 @@ class Decision:
     id: str
     terms: tuple[str, ...]
     answer: str
+    after_follow_ups: int | None = None
 
 
 @dataclass(frozen=True)
@@ -110,8 +112,11 @@ def parse_sheet(data: Any) -> Sheet:
     decisions, points = [], []
     for index, item in enumerate(data.get("decisions", [])):
         where = f"decisions[{index}]"
+        stage = item.get("after_follow_ups")
+        if stage is not None and (type(stage) is not int or stage < 0):
+            raise SheetError(f"{where}.after_follow_ups must be a non-negative integer")
         decisions.append(Decision(text(item.get("id"), f"{where}.id"), strings(item.get("terms"), f"{where}.terms", True),
-                                  text(item.get("answer"), f"{where}.answer")))
+                                  text(item.get("answer"), f"{where}.answer"), stage))
     for index, item in enumerate(data.get("required", [])):
         where = f"required[{index}]"
         points.append(Point(text(item.get("id"), f"{where}.id"), strings(item.get("terms"), f"{where}.terms", True),
@@ -163,8 +168,9 @@ def has_word(haystack: str, term: str) -> bool:
     return False
 
 
-def matched_decisions(sheet: Sheet, question: str) -> list[Decision]:
-    return [decision for decision in sheet.decisions if any(has_word(question, term) for term in decision.terms)]
+def matched_decisions(sheet: Sheet, question: str, follow_ups: int) -> list[Decision]:
+    return [decision for decision in sheet.decisions
+            if decision.after_follow_ups in (None, follow_ups) and any(has_word(question, term) for term in decision.terms)]
 
 
 def is_approval_request(sheet: Sheet, question: str) -> bool:
@@ -202,7 +208,8 @@ def review_specification(sheet: Sheet, specification: str) -> tuple[bool, str | 
     return True, None, None
 
 
-def respond(sheet: Sheet, question: str, kind: str, specification: str | None = None, approved_before: bool = False) -> Exchange:
+def respond(sheet: Sheet, question: str, kind: str, specification: str | None = None, approved_before: bool = False,
+            follow_ups: int = 0) -> Exchange:
     """The scripted user's reply to one question. `specification` is the text a request for approval is judged on; it
     defaults to the question itself."""
     if is_approval_request(sheet, question):
@@ -213,7 +220,7 @@ def respond(sheet: Sheet, question: str, kind: str, specification: str | None = 
         return Exchange(kind, question, tuple(point.id for point in sheet.points), reply, True, ok, failed)
     if approved_before and not sheet.answer_after_approval:
         return Exchange(kind, question, (), None)
-    found = matched_decisions(sheet, question)
+    found = matched_decisions(sheet, question, follow_ups)
     reply = "\n".join(decision.answer for decision in found) if found else sheet.fallback
     return Exchange(kind, question, tuple(decision.id for decision in found), reply)
 
@@ -330,6 +337,10 @@ def approved_before(entries: Sequence[Mapping[str, Any]]) -> bool:
     return any(entry.get("approved") is True for entry in entries)
 
 
+def follow_up_count(entries: Sequence[Mapping[str, Any]]) -> int:
+    return sum(entry.get("kind") == KIND_FOLLOW_UP for entry in entries)
+
+
 def answer_tool_input(
     sheet: Sheet, tool_input: Mapping[str, Any], log_path: str | None, specification: str | None, cwd: str | None,
     tool_use_id: str | None = None,
@@ -339,8 +350,9 @@ def answer_tool_input(
     questions = [item for item in tool_input.get("questions", []) if isinstance(item, Mapping)]
     answers: dict[str, str] = {}
     for question in questions:
-        done = approved_before(load_log(log_path)) if log_path else False
-        exchange = respond(sheet, tool_question_text(question), KIND_TOOL, specification, done)
+        entries = load_log(log_path) if log_path else []
+        exchange = respond(sheet, tool_question_text(question), KIND_TOOL, specification,
+                           approved_before(entries), follow_up_count(entries))
         log_exchange(log_path, exchange, specification if exchange.approval else None, cwd, tool_use_id)
         if exchange.reply is None:
             return {"behavior": "deny", "message": NOT_AVAILABLE}

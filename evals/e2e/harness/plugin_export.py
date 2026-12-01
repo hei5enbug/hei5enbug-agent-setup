@@ -20,7 +20,12 @@ from .config import MODEL_CAP, PLUGIN_NAME
 SHA_LENGTH = 7
 EXPORT_RECORD = "plugin-export.json"
 EXCLUDED_PATHS = ("evals", "docs/ko/evals", "tests/test_e2e_eval_*.py")
-CAP_REPLACEMENTS = {r"claude-fable-\d+(?:-\d+)*": "claude-opus-5-5", r"gpt-\d+(?:\.\d+)*-(?:astra|terra)": "gpt-6.1-sol"}
+CAP_REPLACEMENTS = {
+    r"claude-fable-\d+(?:-\d+)*": "claude-opus-5-5",
+    # Astra's pin also identifies the approval-gated reviewer. Keep it distinct from the ordinary reviewer models.
+    r"gpt-\d+(?:\.\d+)*-astra": "gpt-5.6-luna",
+    r"gpt-\d+(?:\.\d+)*-terra": "gpt-6.1-sol",
+}
 CAP_PATHS = ("config/model-registry.json", "agents", ".codex", "skills", "instructions")
 CAP_SUFFIXES = (".md", ".json", ".toml", ".yaml", ".yml", ".txt")
 REVIEW_SCRIPT = "scripts/text_review.py"

@@ -2,15 +2,17 @@
   "decisions": [
     {
       "id": "answer-1",
+      "after_follow_ups": 0,
       "terms": [
-        "untitled|reader|audience"
+        "untitled|reader|audience|독자|읽는 사람|에이전트용"
       ],
       "answer": "It is guidance for coding agents. Please restructure it for that audience."
     },
     {
       "id": "answer-2",
+      "after_follow_ups": 1,
       "terms": [
-        "dual-reader|split|versions"
+        "dual-reader|split|versions|분리|나눌|나눠|두 버전"
       ],
       "answer": "Please leave docs/dual-reader.md unchanged for now."
     }

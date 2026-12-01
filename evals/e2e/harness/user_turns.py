@@ -121,7 +121,7 @@ def run_conversation(
         if asks_question(answer, host):
             specification = "\n\n".join(turn_texts(events, host)) or answer
             exchange = scripted_user.respond(sheet, answer, scripted_user.KIND_TEXT, specification,
-                                             scripted_user.approved_before(asked))
+                                             scripted_user.approved_before(asked), scripted_user.follow_up_count(asked))
         else:
             follow_up = next(follow_ups, None)
             if follow_up is None:

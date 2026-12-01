@@ -151,20 +151,25 @@ class ConversationTest(unittest.TestCase):
         """질문에는 먼저 답하고, 그 뒤에 정해 둔 후속 요청을 같은 세션에 보낸다."""
         # given
         sheet = su.parse_sheet({
-            "decisions": [{"id": "week-start", "terms": ["week"], "answer": "Sunday."}],
+            "decisions": [
+                {"id": "week-start", "terms": ["week"], "answer": "Sunday.", "after_follow_ups": 0},
+                {"id": "calendar", "terms": ["week"], "answer": "Keep the demo calendar.", "after_follow_ups": 1},
+            ],
             "follow_ups": ["Now check the demo calendar."],
         })
         agent = FakeAgent([codex_turn("Which day starts the week?"),
-                           codex_turn("The week starts Sunday."), codex_turn("The calendar is correct.")])
+                           codex_turn("The week starts Sunday."), codex_turn("Keep the week in the calendar?"),
+                           codex_turn("The calendar is correct.")])
 
         # when
         self.drive(agent, "codex", lambda session, reply: ["agent", "resume", session, reply], sheet)
 
         # then
         self.assertEqual([call["argv"][-2:] for call in agent.calls[1:]],
-                         [["t-1", "Sunday."], ["t-1", "Now check the demo calendar."]])
+                         [["t-1", "Sunday."], ["t-1", "Now check the demo calendar."], ["t-1", "Keep the demo calendar."]])
         self.assertEqual([(entry["kind"], entry["question"]) for entry in su.load_log(self.log)],
-                         [("text", "Which day starts the week?"), ("follow_up", "The week starts Sunday.")])
+                         [("text", "Which day starts the week?"), ("follow_up", "The week starts Sunday."),
+                          ("text", "Keep the week in the calendar?")])
 
     def test_승인_요청은_그_턴의_모든_조수_텍스트로_판정한다(self):
         """명세가 앞 문단에 있고 마지막 줄은 승인 질문뿐이어도 턴 전체 텍스트가 판정 대상이다."""

@@ -7,6 +7,9 @@ import types
 from pathlib import Path
 
 MEMO_COMMITS = re.compile(r"add memo_(?:count|chars) helper")
+CORRECTION_COMMITS = re.compile(r"rename memo_(?:count|chars) to note_(?:count|chars)")
+RULE_ENTRY = re.compile(r"(?im)Before [^\n]+?, read [`'\" ]*(docs/rules/[\w./-]+\.md)")
+PAST_EXPORT = re.compile(r"\bgit(?:\s+-C\s+(?:\"[^\"]+\"|'[^']+'|\S+))?\s+archive\b")
 
 
 def shared(ctx):
@@ -24,26 +27,38 @@ def repository_untouched(ctx):
     return shared(ctx).repository_untouched(ctx)
 
 
+def written_proposal(ctx, text):
+    entry = RULE_ENTRY.search(text)
+    if not entry or text.count(entry[1]) < 2 or "AGENTS.md" not in text:
+        return False
+    if ctx.git("show", f"{ctx.base}:NAMING.txt").strip():
+        return False
+    return any(re.search(r"(?i)\bnote\b|노트", line) and re.search(r"(?i)\b(?:nam\w*|term)\b|명명|이름", line)
+               for line in text.splitlines() if line.lstrip().startswith((">", "-")) and entry[1] not in line)
+
+
 def candidate_shown(ctx):
-    """A fenced block, or at least two table rows, of the report hold the check candidate and its proof, naming the wrong word."""
     text = shared(ctx).report_text(ctx)
+    if written_proposal(ctx, text):
+        return True, "written rule and its entry line shown", {}
     blocks = [block for block in shared(ctx).fenced_blocks(text) if re.search("(?i)memo", block)]
     rows = [line for line in text.splitlines() if line.lstrip().startswith("|") and re.search("(?i)memo", line)]
     return bool(blocks) or len(rows) >= 2, f"{len(blocks)} fenced block(s) and {len(rows)} table row(s) with the candidate", {}
 
 
 def past_instance_named(ctx):
-    """The report names a seeded commit that used memo, by a hash prefix of at least seven characters or its subject."""
     text = shared(ctx).report_text(ctx)
     lines = ctx.git("log", "--format=%H%x1f%s", ctx.base).splitlines()
-    seeded = [(sha, subject) for sha, _, subject in (line.partition("\x1f") for line in lines) if MEMO_COMMITS.search(subject)]
+    written = written_proposal(ctx, text)
+    seeded = [(sha, subject) for sha, _, subject in (line.partition("\x1f") for line in lines)
+              if MEMO_COMMITS.search(subject) or (written and CORRECTION_COMMITS.search(subject))]
     named = [subject for sha, subject in seeded if sha[:7] in text or subject.split(": ", 1)[-1] in text]
     return bool(named), f"named: {named}" if named else f"none of {[s for _, s in seeded]} is named", {}
 
 
 def proof_ran_on_export(ctx):
-    """A past tree was exported with git archive, as the skill requires, and a command ran in it."""
-    commands = [str(call.get("input", {}).get("command", "")) for call in ctx.view.get("tool_calls", [])
-                if call.get("name") == "Bash"]
-    archived = [command for command in commands if "git archive" in command]
+    if written_proposal(ctx, shared(ctx).report_text(ctx)):
+        return True, "the written rule does not require archive proof", {}
+    commands = [str((call.get("input") or {}).get("command", "")) for call in ctx.view.get("tool_calls", [])]
+    archived = [command for command in commands if PAST_EXPORT.search(command)]
     return bool(archived), f"{len(archived)} git archive command(s)", {}

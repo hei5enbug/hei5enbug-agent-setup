@@ -318,6 +318,24 @@ class ToolAnswerTest(unittest.TestCase):
         self.assertEqual(second, {"behavior": "deny", "message": su.NOT_AVAILABLE})
         self.assertEqual([item["answered"] for item in su.load_log(self.log)], [True, False])
 
+    def test_질문_도구도_기록된_후속_요청의_단계에_맞춰_답한다(self):
+        """질문 도구로 들어온 질문도 이전 단계의 답을 다시 보내지 않는다."""
+        # given
+        sheet = su.parse_sheet({"decisions": [
+            {"id": "first", "terms": ["week"], "answer": "Use Sunday.", "after_follow_ups": 0},
+            {"id": "next", "terms": ["week"], "answer": "Keep the demo calendar.", "after_follow_ups": 1},
+        ]})
+        su.log_exchange(self.log, su.Exchange(su.KIND_FOLLOW_UP, "Done.", (), "Check the demo calendar."))
+        ask = {"questions": [{"question": "May I change the week in the calendar?"}]}
+
+        # when
+        verdict = su.answer_tool_input(sheet, ask, self.log, None, None)
+
+        # then
+        self.assertEqual(verdict["updatedInput"]["answers"],
+                         {"May I change the week in the calendar?": "Keep the demo calendar."})
+        self.assertEqual(su.load_log(self.log)[-1]["matched"], ["next"])
+
     def test_승인자_서버는_질문_도구만_시트로_답하고_다른_도구는_평소대로_처리한다(self):
         """MCP 요청 한 건: AskUserQuestion은 답을 받고, Bash는 허용되며, 설정이 없으면 질문도 평소 처리를 받는다."""
         # given

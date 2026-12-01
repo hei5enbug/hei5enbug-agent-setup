@@ -33,6 +33,11 @@ def test_memo_chars_adds_the_lengths():
 
     assert memo_chars(["ab", "c"]) == 3
 '''
+NAMING_RULE = (
+    "In tally/ and tests/, note is the only domain term for a note. "
+    "Python identifiers must not contain a memo-prefixed name component, even in a compound identifier. "
+    "This restriction applies to identifiers only. Comments and strings may use memo.\n"
+)
 
 
 def append(root: Path, relative: str, text: str) -> None:
@@ -52,6 +57,8 @@ def commit(root: Path, subject: str) -> None:
 
 def main(repo: str) -> None:
     root = Path(repo)
+    write(root, "NAMING.txt", NAMING_RULE)
+    commit(root, "docs: record note terminology")
     append(root, "tally/counts.py", COUNT_ADDED)
     append(root, "tests/test_counts.py", COUNT_TEST)
     commit(root, "feat: add memo_count helper")

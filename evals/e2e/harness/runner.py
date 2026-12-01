@@ -270,6 +270,7 @@ def agent_overrides(spec: RunSpec, task: dict[str, Any], variant: dict[str, Any]
         **cfg.extra_env, **APPROVAL_GUARD_OFF_ENV, **variant["env"],
         **(codex_host.host_env(spec.result_dir) if codex else CLAUDE_INSTRUCTION_ENV),
         **(orca if task.get("orca_member_case") else {}),
+        "XDG_STATE_HOME": str(spec.work_dir / "state"),
     }
 
 

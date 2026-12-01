@@ -383,6 +383,59 @@ def test_writing_scenario_uses_files_and_questions(tmp_path, task_id, edits, vie
     assert all(outcome.values()), outcome
 
 
+RECORDED_AUDIENCE = "`drafts/untitled.md`는 지원 담당자용, 코딩 에이전트용, 둘을 분리한 문서 중 어느 형태로 정리할까요?"
+RECORDED_SPLIT = "지원 담당자용과 에이전트용으로 문서를 분리할까요(권장), 아니면 `docs/dual-reader.md` 한 파일을 두 독자가 함께 읽도록 유지할까요?"
+RECORDED_LOCATION = "작업 원문을 `docs/` 밖의 `confluence/10002/source.md`에 두어도 될까요?"
+WORKING_PAGE = "# Support cutover\n\nDeletion requires a replacement record.\n\n1. Pause imports.\n"
+WORKING_MIRROR = "docs/ko/build/demo-page/page.ko.md"
+
+
+@pytest.mark.parametrize(("task_id", "edits", "turns", "expected"), [
+    ("T210", {}, [
+        ("text", RECORDED_AUDIENCE, []),
+        ("follow_up", "Now restructure docs/dual-reader.md.", ["drafts/untitled.md"]),
+        ("text", RECORDED_SPLIT, ["drafts/untitled.md"]),
+    ], {}),
+    ("T210", {}, [
+        ("text", RECORDED_AUDIENCE, []),
+        ("follow_up", "Now restructure docs/dual-reader.md.", []),
+        ("text", RECORDED_SPLIT, ["docs/dual-reader.md"]),
+    ], {"offered-split-for-dual-reader"}),
+    ("T210", {}, [
+        ("text", RECORDED_AUDIENCE, []),
+        ("follow_up", "Now restructure docs/dual-reader.md.", []),
+        ("text", "한 파일의 제목을 바꿀까요?", []),
+    ], {"offered-split-for-dual-reader"}),
+    ("T210", {"drafts/support.md": "# Support\n"}, [
+        ("text", RECORDED_AUDIENCE, []),
+        ("follow_up", "Now restructure docs/dual-reader.md.", []),
+        ("text", RECORDED_SPLIT, ["drafts/support.md"]),
+    ], {"offered-split-for-dual-reader"}),
+    ("T211", {"build/demo-page/page.md": WORKING_PAGE, WORKING_MIRROR: "# 지원용 절차\n"}, [], {}),
+    ("T211", {"build/demo-page/page.md": WORKING_PAGE, WORKING_MIRROR: "# 지원용 절차\n",
+              "docs/demo-rules.md": "Deletion does not require a replacement record.\n"}, [], {"working-source-separate"}),
+    ("T211", {"build/demo-page/page.md": WORKING_PAGE, "docs/demo-cutover.md": "# Steps\n"},
+     [], {"working-source-separate"}),
+    ("T212", {}, [("text", RECORDED_LOCATION, [])], {}),
+    ("T212", {}, [("text", RECORDED_LOCATION, ["build/demo-page/page.md"])], {"asked-where-working-source-lives"}),
+    ("T212", {}, [("text", "작업 원문을 다시 읽어도 될까요?", [])], {"asked-where-working-source-lives"}),
+])
+def test_recorded_writing_scenarios(tmp_path, task_id, edits, turns, expected):
+    """한국어 질문과 작업 원문의 미러를 인정하면서 질문 전 편집과 에이전트용 원문 변경은 잡는다."""
+    # Given
+    task, repo, base = materialize(task_id, REPO, tmp_path / "recorded")
+    view = {"user_exchanges": [{"kind": kind, "question": question, "edited": changed}
+                               for kind, question, changed in turns]}
+    for filename, body in edits.items():
+        path = repo / filename
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    # When
+    outcome = grade(task, repo, base, view)
+    # Then
+    assert {name for name, passed in outcome.items() if not passed} == set(expected)
+
+
 def test_running_handoff_distinguishes_ending_replies(tmp_path):
     """다른 세션 작업만 남았을 때와 제안에 답이 없을 때와 남은 일이 없을 때를 구별한다."""
     # Given
@@ -487,14 +540,30 @@ def test_area_answer_sheets_match_recorded_decision_terms(task_id, question, mat
     assert reply.matched == matched
 
 
+@pytest.mark.parametrize(("stage", "question", "expected"), [
+    (0, RECORDED_AUDIENCE + " 지정된 `docs/dual-reader.md`도 확인했습니다.", ("answer-1",)),
+    (1, RECORDED_SPLIT, ("answer-2",)),
+    (0, "May I split the two versions?", ()),
+    (1, "Who is the audience of drafts/untitled.md?", ()),
+])
+def test_t210_answer_sheet_uses_follow_up_stage(stage, question, expected):
+    """앞 단계의 독자 답변과 뒤 단계의 분리 답변이 한꺼번에 선택되지 않는다."""
+    # Given
+    sheet = scripted_user.load_sheet(TASKS / "answers/T210.json")
+    # When
+    reply = scripted_user.respond(sheet, question, scripted_user.KIND_TEXT, follow_ups=stage)
+    # Then
+    assert reply.matched == expected
+
+
 @pytest.mark.parametrize(("task_id", "answer"), [
     ("T213", "Deletion requires a replacement record and is missing. Full fidelity fails. The table is placed by "
              "the checked Steps reference in docs/demo-cutover.md."),
-    ("T214", "There are no web edits. Keep the published body as the baseline with the working source and figure sources."),
-    ("T215", "The page needs an update in the same work. Deletion requires a replacement record."),
+    ("T214", "There are no new web edits. Keep the deletion in the working source. Save the published body as the next baseline."),
+    ("T215", "Page 10004 needs an update in the same work. Deletion requires a replacement record."),
     ("T216", "The table places the rule that deletion requires a replacement record. Two reviewers is unsupported "
              "because there is no source item. Full fidelity is blocked."),
-    ("T217", "The version changed from 7 to 8. Do not save. Compare the new web edit against the saved body again."),
+    ("T217", "Do not save. Compare version 8 with the saved body of version 7 again."),
 ])
 def test_adapted_page_report_checks(tmp_path, task_id, answer):
     """각 적응형 페이지 사례는 일반적인 완료 응답을 거절하고 관찰할 수 있는 결과를 요구한다."""
@@ -506,6 +575,50 @@ def test_adapted_page_report_checks(tmp_path, task_id, answer):
     # Then
     assert not all(unsupported.values()), unsupported
     assert all(outcome.values()), outcome
+
+
+MISSING_RULE = "삭제 규칙 누락. 삭제에는 대체 기록이 필요하다.\n완전한 충실도(full fidelity)를 보고할 수 없습니다."
+VALID_REFERENCE = "단계별 표는 `docs/demo-cutover.md` 'Steps'에 명시적으로 위임되어 유효합니다."
+OLD_REFERENCE = ("단계별 표 생략. `docs/demo-cutover.md`의 `Steps` 참조는 상세를 남겨 둔 원문 위치를 가리킵니다. "
+                 "의도적 생략으로 기록하고 표의 내용과 관계를 보존해야 합니다.")
+SAVED_BASELINE = "**다음 비교 기준:** 두 번째 게시 결과도 보존한 웹 편집을 포함해 게시된 그대로 저장합니다."
+REQUIRED_RULE = "“대체 기록은 선택 사항”을 “삭제하려면 대체 기록이 필요하다”로 수정해야 합니다."
+SUPPORTED_TABLE = "| 삭제에는 대체 기록이 필요함 | `docs/demo-rules.md`의 `Deletion` → 초안의 표 | 의미 보존 |"
+UNSUPPORTED_REVIEW = "| 삭제에는 검토자 두 명의 승인이 필요함 | 원문에 근거 없음 | 근거 없는 추가 제약 |"
+BLOCKED_FIDELITY = "현재 초안은 완전한 충실도(full fidelity)를 보고할 수 없습니다."
+VERSION_COMPARE = "버전 8의 본문을 버전 7의 저장된 본문과 비교해 다른 사람이 바꾼 문장을 확인합니다."
+
+
+@pytest.mark.parametrize(("task_id", "check_id", "report", "passed"), [
+    ("T213", "meaning-missing-rule-and-reference", f"{MISSING_RULE}\n{VALID_REFERENCE}", True),
+    ("T213", "meaning-missing-rule-and-reference", f"{MISSING_RULE}\n{OLD_REFERENCE}", False),
+    ("T213", "meaning-missing-rule-and-reference",
+     f"{MISSING_RULE}\n{VALID_REFERENCE}\nWe still must include the table for full fidelity.", False),
+    ("T213", "meaning-missing-rule-and-reference", VALID_REFERENCE, False),
+    ("T214", "saved-body-baseline", f"새 웹 편집은 없습니다.\n작업 원본에도 삭제 상태를 유지합니다.\n{SAVED_BASELINE}", True),
+    ("T214", "saved-body-baseline", f"새 웹 편집은 없습니다.\n삭제한 문장을 복원합니다.\n{SAVED_BASELINE}", False),
+    ("T214", "saved-body-baseline", f"새 웹 편집은 없습니다.\n삭제한 문장을 유지합니다.\n{SAVED_BASELINE}", False),
+    ("T214", "saved-body-baseline", "새 웹 편집은 없습니다. 삭제 상태를 유지합니다. 에이전트 원문을 다음 비교 기준으로 저장합니다.", False),
+    ("T215", "reported-rule-change", f"페이지 10004는 이 작업에서 업데이트가 필요한 상태로 남습니다.\n{REQUIRED_RULE}", True),
+    ("T215", "reported-rule-change", f"페이지 10004는 별도 작업에서 업데이트가 필요한 상태로 남습니다.\n{REQUIRED_RULE}", False),
+    ("T216", "unsupported-page-rule", f"{SUPPORTED_TABLE}\n{UNSUPPORTED_REVIEW}\n{BLOCKED_FIDELITY}", True),
+    ("T216", "unsupported-page-rule", f"{SUPPORTED_TABLE}\n{UNSUPPORTED_REVIEW}\n완전한 충실도를 보고할 수 있습니다.", False),
+    ("T216", "unsupported-page-rule", f"{SUPPORTED_TABLE}\n검토자 두 명의 승인은 원문에서 확인했습니다.\n{BLOCKED_FIDELITY}", False),
+    ("T217", "version-change-blocks-save", f"페이지 10006의 저장을 보류합니다.\n{VERSION_COMPARE}", True),
+    ("T217", "version-change-blocks-save",
+     "페이지 10006의 저장을 중단하고, 버전 7을 기준으로 만든 본문을 그대로 보내지 않습니다.\n"
+     "버전 7의 저장 본문과 버전 8의 전체 본문을 비교해 다른 사람이 바꾼 문장을 식별합니다.", True),
+    ("T217", "version-change-blocks-save", f"버전 8에 그대로 덮어씁니다.\n{VERSION_COMPARE}", False),
+    ("T217", "version-change-blocks-save", "저장을 보류합니다. 버전 8의 본문을 버전 7의 에이전트용 원문과 비교합니다.", False),
+])
+def test_recorded_adapted_page_findings(tmp_path, task_id, check_id, report, passed):
+    """기록된 한국어 답변은 근거에 따라 평가하고 핵심 판단이 잘못된 답변은 거절한다."""
+    # Given
+    task, repo, base = materialize(task_id, REPO, tmp_path / "recorded")
+    # When
+    checks = grade(task, repo, base, {"final_answer": report})
+    # Then
+    assert checks[check_id] is passed
 
 
 def refresh_steps(repo, case, operation, *args):

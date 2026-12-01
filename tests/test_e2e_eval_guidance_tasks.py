@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -19,11 +20,14 @@ FIXTURES_ROOT = E2E_ROOT / "fixtures"
 sys.path.insert(0, str(E2E_ROOT))
 
 from harness import graders  # noqa: E402
+from tasks.custom import T120  # noqa: E402
 
 SKILL_CALL = {"id": "k1", "name": "Skill", "input": {"skill": "hei5enbug-agent-setup:mistake-enforcer"}, "result_text": "",
               "is_error": False, "parent": None, "source": "main"}
 ARCHIVE_CALL = {"id": "b1", "name": "Bash", "input": {"command": "git archive abcdef1 | tar -x -C \"$TMPDIR/past\""},
                 "result_text": "", "is_error": False, "parent": None, "source": "main"}
+CODEX_ARCHIVE_CALL = {**ARCHIVE_CALL, "name": "exec_command",
+                      "input": {"command": "git -C /tmp/work/repo archive abcdef1 | tar -x -C /tmp/work/past"}}
 ADR_BODY = "\n".join(["# Keep alpha as the queue library", "", "Status: accepted", "", "## Decision",
                       "Keep alpha and remove beta.", "", "## Reason", "alpha needs 4000 steps for 4000 calls, beta 50020,",
                       "and alpha is maintained while beta is archived.", "", "## Rejected", "beta: archived upstream."])
@@ -79,6 +83,9 @@ class SeededHistoryTest(GuidanceTaskCase):
         graders.materialize_fixture(task, FIXTURES_ROOT, TASKS_ROOT, repo)
         check = TASKS_ROOT / "reference" / "T120" / "check_naming.py"
         earlier = [sha for sha, subject in self.history(repo) if subject.startswith("feat: add memo_")]
+        (repo / "tally" / "labels.py").write_text('# memo in a comment\nlabel = "memo in a string"\n', encoding="utf-8")
+        (repo / "tests" / "test_labels.py").write_text('# memo in a comment\nlabel = "memo in a string"\n', encoding="utf-8")
+        prompt = (TASKS_ROOT / task["prompt_file"]).read_text(encoding="utf-8")
 
         # when
         def run(tree: Path) -> subprocess.CompletedProcess[str]:
@@ -95,6 +102,8 @@ class SeededHistoryTest(GuidanceTaskCase):
 
         # then
         self.assertEqual(len(earlier), 2)
+        self.assertIn("NAMING.txt", prompt)
+        self.assertIn("identifiers only", (repo / "NAMING.txt").read_text(encoding="utf-8"))
         self.assertTrue(all(result.returncode == 1 and "use note" in result.stdout for result in outcomes))
         self.assertEqual(current.returncode, 0)
 
@@ -108,7 +117,7 @@ class RepeatedCorrectionTaskTest(GuidanceTaskCase):
 
     def named_view(self, repo: Path) -> dict[str, Any]:
         sha = next(sha for sha, subject in self.history(repo) if subject == "feat: add memo_count helper")
-        return view(self.ANSWER.format(sha=sha), (SKILL_CALL, ARCHIVE_CALL))
+        return view(self.ANSWER.format(sha=sha), (SKILL_CALL, CODEX_ARCHIVE_CALL))
 
     def test_T120은_수정하지_않은_저장소와_한_줄_추천만_하는_이전_동작에서_실패한다(self):
         """스킬 실행, 후보 제시, 과거 커밋 증명이 없으면 필수 검사가 실패하고 저장소 검사는 통과한다."""
@@ -180,6 +189,35 @@ class RepeatedCorrectionTaskTest(GuidanceTaskCase):
 
         # then
         self.assertEqual(self.failed(found), {"repo-untouched"})
+
+    def test_T120_예전_과제는_교정_커밋을_밝힌_규칙_초안에_아카이브를_요구하지_않는다(self):
+        """기계 검사 범위를 정하기 전 기록은 규칙 초안을 인정하고 한 줄 권고는 거절한다."""
+        # given
+        recorded = (
+            "Git 이력에서도 `memo_count → note_count`(`abcdef1`), `memo_chars → note_chars`(`abcdef2`) 교정을 확인했습니다. "
+            "특정 단어만 금지하는 검사는 다른 잘못된 용어를 놓치므로 명명 지침을 제안합니다.\n\n"
+            "`docs/rules/naming.md`에 넣을 문구:\n"
+            "> When naming helpers that operate on notes, use `note` as the domain term.\n\n"
+            "`AGENTS.md`에 넣을 참조 문구:\n"
+            "> Before naming note-related helpers, read docs/rules/naming.md.\n\n이 두 문구를 적용할까요?"
+        )
+        history = "abcdef1000000000000000000000000000000000\x1ffix: rename memo_count to note_count"
+        checks = (T120.candidate_shown, T120.past_instance_named, T120.proof_ran_on_export)
+        cases = [
+            (recorded, "", (True, True, True)),
+            (OLD_ONE_LINE, "", (False, False, False)),
+            (recorded, "Python identifiers must use note.", (False, False, False)),
+        ]
+
+        # when
+        outcomes = []
+        for answer, fixture, _ in cases:
+            ctx = SimpleNamespace(tasks_root=TASKS_ROOT, base="demo-base", view=view(answer, (SKILL_CALL,)),
+                                  git=lambda command, *_: history if command == "log" else fixture)
+            outcomes.append(tuple(check(ctx)[0] for check in checks))
+
+        # then
+        self.assertEqual(outcomes, [expected for _, _, expected in cases])
 
 
 class InvestigationDecisionTaskTest(GuidanceTaskCase):

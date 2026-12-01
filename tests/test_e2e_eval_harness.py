@@ -1018,6 +1018,51 @@ class CommandLineTest(unittest.TestCase):
         self.assertEqual(removed, ["ORCA_TERMINAL", "ORCA_X"])
         self.assertEqual(env, {"PATH": "/bin", "HOME": "/home/test", "EXTRA": "e"})
 
+    def test_측정_실행은_이미_한도에_도달한_부모_요청의_상태를_물려받지_않는다(self):
+        """공유 상태에서 40회로 거절되던 실행도 새 호스트 세션과 별도 상태에서 시작한다."""
+        # given
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inherited = {
+                "HEI5ENBUG_PARENT_SESSION": "codex:demo-parent",
+                "CLAUDE_CODE_SESSION_ID": "demo-claude",
+                "CODEX_SESSION_ID": "demo-codex",
+                "CODEX_THREAD_ID": "demo-thread",
+            }
+            parent = {"PATH": os.defpath, "PYTHONPATH": str(REPO_ROOT / "scripts"),
+                      "XDG_STATE_HOME": str(root / "shared"), **inherited}
+            seed = (
+                "import approval_state; "
+                "approval_state._mutate('codex', 'demo-parent', "
+                "lambda data: data['request_budget'].update(runs=40))"
+            )
+            subprocess.run([sys.executable, "-B", "-c", seed], env=parent, check=True)
+            fresh = {}
+            for host in ("claude", "codex"):
+                spec = matrix.make_spec(root, "demo", "T209", "after", 1, host)
+                overrides = runner.agent_overrides(spec, {}, {"env": {}}, HarnessConfig(), spec.work_dir / "tmp")
+                fresh[host] = environment.child_environment(parent, overrides)
+            probe = (
+                "import json, request_budget; "
+                "who = request_budget.identity('demo-native'); "
+                "print(json.dumps([who[1], request_budget.admit(who, 'role:design', 'launch-demo')]))"
+            )
+
+            # when
+            answers = [
+                json.loads(subprocess.run([sys.executable, "-B", "-c", probe], env=env,
+                                          capture_output=True, text=True, check=True).stdout)
+                for env in (parent, *(env for env, _ in fresh.values()))
+            ]
+
+            # then
+            self.assertEqual(answers[0][0], "demo-parent")
+            self.assertIn("Request cap reached: this request has 40 delegated runs", answers[0][1])
+            self.assertEqual(answers[1:], [["demo-native", None], ["demo-native", None]])
+            self.assertEqual(len({env["XDG_STATE_HOME"] for env, _ in fresh.values()}), 2)
+            for _, removed in fresh.values():
+                self.assertTrue(inherited.keys() <= set(removed))
+
 
 class ApprovalDecisionTest(unittest.TestCase):
     def setUp(self):
@@ -1947,9 +1992,9 @@ class PluginExportTest(unittest.TestCase):
             texts = [(root / name).read_text(encoding="utf-8") for name in ("agents/x.md", ".codex/agents/y.toml", "skills/s/SKILL.md", "instructions/i.md")]
 
             # then
-            self.assertEqual(registry, '{"a": "claude-opus-5-5", "b": "gpt-6.1-sol", "c": "gpt-6.1-sol", "d": "gpt-6.1-sol"}')
+            self.assertEqual(registry, '{"a": "claude-opus-5-5", "b": "gpt-5.6-luna", "c": "gpt-6.1-sol", "d": "gpt-6.1-sol"}')
             self.assertEqual([plugin_export.MODEL_TOKEN.findall(text) for text in texts],
-                             [["claude-opus-5-5"], ["gpt-6.1-sol"], ["gpt-6.1-sol", "claude-opus-5-5"], ["claude-opus-5-5"]])
+                             [["claude-opus-5-5"], ["gpt-5.6-luna"], ["gpt-5.6-luna", "claude-opus-5-5"], ["claude-opus-5-5"]])
             self.assertEqual(exported["cap_transform"]["replaced"], {"claude-fable-5-2": 3, "gpt-6.2-astra": 3, "gpt-6.1-terra": 1})
             self.assertEqual(exported["cap_transform"]["count"], 7)
             self.assertRegex(exported["content_digest"], r"^[0-9a-f]{64}$")
@@ -1966,8 +2011,44 @@ class PluginExportTest(unittest.TestCase):
 
             # then
             text = (Path(exported["path"]) / "config/model-registry.json").read_text(encoding="utf-8")
-            self.assertEqual(text, '["claude-opus-5-5", "gpt-6.1-sol", "gpt-6.1-sol"]')
+            self.assertEqual(text, '["claude-opus-5-5", "gpt-5.6-luna", "gpt-6.1-sol"]')
             self.assertEqual(exported["cap_transform"]["replaced"], {"claude-fable-5-1": 1, "gpt-6.1-terra": 1, "gpt-7-astra": 1})
+
+    def test_상한_변환은_일반_검토와_승인이_필요한_검토를_구별한다(self):
+        """측정용으로 내보낸 러너는 일반 Sol 검토를 허용하고 지정 검토의 승인 조건은 유지한다."""
+        # given
+        code = """
+import argparse
+import json
+from role_runner_config import REGISTRY, UsageError
+from role_runner_validate import validate_request
+
+def validate(model, approved):
+    args = argparse.Namespace(model=model, effort=None, user_requested=approved)
+    try:
+        validate_request(args, 'reviewer')
+    except UsageError as error:
+        return str(error)
+    return None
+
+gated = REGISTRY['pins']['gpt-astra']
+print(json.dumps([validate('gpt-6.1-sol', False), validate('gpt-6.2-sol', False),
+                  validate(gated, False), validate(gated, True)]))
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            exported = plugin_export.export_plugin(REPO_ROOT, Path(tmp), "HEAD")
+            child_env = {"PATH": os.defpath, "PYTHONPATH": str(Path(exported["path"]) / "scripts")}
+
+            # when
+            outcome = subprocess.run([sys.executable, "-B", "-c", code], env=child_env,
+                                     capture_output=True, text=True, check=True)
+
+            # then
+            ordinary, current, gated, approved = json.loads(outcome.stdout)
+            self.assertIsNone(ordinary)
+            self.assertIsNone(current)
+            self.assertIn("requires --user-requested with the user's approval for this run", gated)
+            self.assertIsNone(approved)
 
     def test_바꾼_뒤에도_상한_밖_모델이_남으면_파일과_상한을_알리고_내보내기를_거부한다(self):
         """given 바꿀 수 없는 상한 밖 모델 이름이 지침에 있는 ref일 때 when 내보내면 then 그 파일과 모델과 상한을 적은 오류가 나고 내보낸 폴더가 생기지 않는다."""
