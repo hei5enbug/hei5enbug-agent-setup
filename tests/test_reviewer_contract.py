@@ -128,7 +128,7 @@ class ReviewerContractTest(unittest.TestCase):
         self.assertIn("role_runner.py review --host codex --instructions <role file>", codex_review)
         self.assertNotIn("modelUsage", codex_review)
         self.assertIn("On exit 3 or 4, retry once with `--fallback`.", codex_review)
-        self.assertIn("pass `gpt-6.2-sol` and `high` explicitly, or `xhigh`", codex_review)
+        self.assertNotIn("To run the plugin `reviewer` role when a Claude reviewer is unavailable", codex_review)
         self.assertIn("The reviewer returns findings only.", routing_text)
         self.assertIn("reviews the same material once and makes the final decision", routing_text)
         self.assertEqual(routing_text.count("Do not run another review round."), 1)

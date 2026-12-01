@@ -43,8 +43,8 @@
   python3 <Source directory>/scripts/role_runner.py review --host codex --instructions <role file> --assignment <file> --result <file>
   ```
 
-  종료 코드가 0일 때만 결과 파일을 사용한다. 3이나 4이면 `--fallback`으로
-  [기능별 고정값 표](model-routing.ko.md#기능별-고정값)의 항목을 한 번 선택한다. 이 실행도 실패하면 메인 세션에서 계속한다.
+  종료 코드가 0일 때만 결과 파일을 사용한다. 3이나 4이면 `--fallback`으로 한 번 다시 실행해
+  [기능별 고정값 표](model-routing.ko.md#기능별-고정값)의 항목을 쓴다. 이 실행도 실패하면 메인 세션에서 계속한다.
 - 로컬 근거 조사 티켓은 `scout`, 공개 자료 조사는 웹 검색을 쓸 수 있고 설정을 확인한 뒤 `researcher` 실행기 역할에
   맡긴다. 비공개 자료나 인증이 필요한 원격 접근, 이슈 트래커와 풀 리퀘스트 서비스 같은 외부 도구 작업은
   `implementation` 기능으로, 수정은 스킬이 지정한 기능 작업자로 보낸다. 그 밖에는 메인 세션에서 처리한다.

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 import refresh_claims as claims
-from refresh_core import FOLLOW_UP_SECONDS, HANDLE, SESSION_CONTEXT, RefreshError, parse_time, read_marker, run_path, save_json
+from refresh_core import FOLLOW_UP_SECONDS, HANDLE, RefreshError, parse_time, read_marker, run_path, save_json
 from refresh_codex_session import replaced_before_start
 from refresh_dialog import answer_compact_dialog, dialog_open
 from refresh_host_record import COMMAND_RECORD_PREFIXES, TRANSCRIPT_TAIL_BYTES, background_pending, record_state
@@ -24,7 +24,8 @@ from refresh_outcome import (
 )
 from refresh_process import session_process_present, session_release
 from refresh_reload import judge_reload, reload_may_need_force, screen_report
-from refresh_screen import composer_bounds, input_state, codex_fresh, screen_host
+from refresh_session_rules import agent_host, compact_reason, leftover_of, typed_length
+from refresh_screen import input_state, codex_fresh, screen_host
 
 
 CLEAR_TIMEOUT = 60.0
@@ -44,13 +45,6 @@ FINAL_STATUSES = frozenset({"done", "skipped", "failed"})
 OPEN_STATUSES = frozenset({"pending", "sent", "restoring"})
 RELOAD_TIMEOUT = 45.0
 COMPACT_TIMEOUT = 300.0
-
-
-def agent_host(terminal: dict) -> str | None:
-    identity = str(terminal.get("agentIdentity") or "").strip().lower()
-    if identity in {"claude", "claude-code", "claude code"}:
-        return "claude"
-    return "codex" if identity == "codex" else None
 
 
 def marker_host(terminal: dict) -> str | None:
@@ -97,25 +91,6 @@ def host_record(entry: dict, actions: list[str] | None = None) -> str | None:
     if entry["host"] != "claude" or not remaining:
         return None
     return "idle" if remaining[0] == "reload" or (remaining[0] == "compact" and entry.get("compact_while_owing")) else "owing"
-
-
-def compact_reason(host: str, marker: dict | None, target: dict, mode: str) -> str | None:
-    if mode == "never":
-        return None
-    if mode == "always":
-        return "requested"
-    if marker is None:
-        return "session_started_before_markers"
-    if marker.get("schema") != SESSION_CONTEXT.MARKER_SCHEMA or marker.get("host") != host:
-        return "marker_unrecognized"
-    if marker.get("digest") != target.get("digest"):
-        return "instructions_changed"
-    loaded_root = marker.get("root")
-    if host == "codex" and loaded_root != target.get("root"):
-        return "codex_root_replaced"
-    if host == "claude" and not (isinstance(loaded_root, str) and Path(loaded_root).is_dir()):
-        return "claude_root_removed"
-    return None
 
 
 def plan_sessions(orca: Orca, state: dict, mode: str, only: Sequence[str]) -> list[dict]:
@@ -345,11 +320,6 @@ def read_line(orca: Orca, handle: str) -> object:
     return settle(lambda: orca.draft(handle), lambda value: not (isinstance(value, str) and value.strip()), time.sleep, CLEAR_SETTLE_SECONDS)
 
 
-def leftover_of(text: str, line: object) -> bool:
-    """True when the line holds a non-empty piece of `text` at its start or end, which is what an interrupted clear leaves."""
-    return isinstance(line, str) and bool(line.strip()) and (text.startswith(line) or text.endswith(line))
-
-
 def complete_line(orca: Orca, handle: str, text: str, line: str) -> bool:
     """Type back the part of `text` missing around `line` and report whether the draft now equals `text`."""
     missing = text[len(line):] if text.startswith(line) else text[: len(text) - len(line)]
@@ -373,19 +343,6 @@ def recover_clear(orca: Orca, entry: dict, text: str, line: object) -> bool:
     else:
         entry.update(status="failed", detail="input_restore_unconfirmed")
     return True
-
-
-def typed_length(entry: dict, lines: Sequence[str]) -> int:
-    """How many characters the input line may hold, from the observed draft and the composer on screen."""
-    draft = entry.get("observed_draft")
-    length = len(draft) if isinstance(draft, str) else 0
-    if entry["host"] == "codex":
-        prompts = [line.strip()[1:].strip() for line in lines if line.strip().startswith("›")]
-        return max(length, len(prompts[-1]) if prompts else 0)
-    bounds = composer_bounds(lines)
-    if bounds is not None:
-        length = max(length, sum(len(line.strip()) for line in lines[bounds[0] + 1:bounds[1]]))
-    return length
 
 
 def input_cleared(orca: Orca, entry: dict) -> tuple[bool, object]:

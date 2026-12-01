@@ -352,12 +352,7 @@ class CodexWorkerContractTest(unittest.TestCase):
             skill_workers,
         )
         self.assertIn("Accept the result file only on exit 0. On exit 3 or 4, retry once with `--fallback`.", skill_workers)
-        self.assertIn(
-            "To run the plugin `reviewer` role when a Claude reviewer is unavailable, pass `gpt-6.2-sol` and `high` explicitly, "
-            "or `xhigh` under [shared model routing](model-routing.md#keep-role-settings-fixed)",
-            skill_workers,
-        )
-        self.assertIn("Verify the spawned role below.", skill_workers)
+        self.assertNotIn("To run the plugin `reviewer` role when a Claude reviewer is unavailable", skill_workers)
         self.assertNotIn("claude -p", skill_workers)
         self.assertNotIn("modelUsage", skill_workers)
         self.assertNotIn("substitution", skill_workers)
