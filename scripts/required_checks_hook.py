@@ -86,7 +86,7 @@ def without_control_words(tokens: list[str]) -> list[str]:
     return tokens[index:]
 
 
-def git_subcommand(tokens: list[str]) -> str | None:
+def git_subcommand_index(tokens: list[str] | tuple[str, ...]) -> int | None:
     index = 0
     while index < len(tokens) and (ASSIGNMENT.match(tokens[index]) or tokens[index] in WRAPPERS):
         index += 1
@@ -95,7 +95,12 @@ def git_subcommand(tokens: list[str]) -> str | None:
     index += 1
     while index < len(tokens) and tokens[index].startswith("-"):
         index += 2 if tokens[index] in OPTIONS_WITH_VALUE else 1
-    return tokens[index] if index < len(tokens) else None
+    return index if index < len(tokens) else None
+
+
+def git_subcommand(tokens: list[str]) -> str | None:
+    index = git_subcommand_index(tokens)
+    return tokens[index] if index is not None else None
 
 
 def runs_commit_or_push(command: str) -> bool:
@@ -117,6 +122,18 @@ def event_of(raw: str) -> tuple[str, object, object] | None:
 def command_of(raw: str) -> str | None:
     event = event_of(raw)
     return event[0] if event else None
+
+
+def runs_push(command: str) -> bool:
+    if "git" not in command or "push" not in command:
+        return False
+    try:
+        from required_checks import shell_targets
+
+        return any(target and target.tool == "git" and target.kind == "push"
+                   for _, target in shell_targets(command))
+    except Exception:
+        return True
 
 
 def evidence_decision(command: str, cwd: Path) -> str | None:
@@ -144,11 +161,9 @@ def main() -> int:
                 cwd /= workdir
             reason = evidence_decision(command, cwd)
         except Exception:
-            print(hook_runtime.required_checks_failure("could not check push evidence"), file=sys.stderr)
-            return 1
+            reason = hook_runtime.required_checks_failure("could not check push evidence") if runs_push(command) else None
         if reason:
-            output["hookSpecificOutput"].update(permissionDecision="deny", permissionDecisionReason=reason)
-            print(json.dumps(output, ensure_ascii=False))
+            print(json.dumps(hook_runtime.pretool_denial(reason), ensure_ascii=False))
             return 0
     if runs_commit_or_push(command):
         output["hookSpecificOutput"]["additionalContext"] = MESSAGE

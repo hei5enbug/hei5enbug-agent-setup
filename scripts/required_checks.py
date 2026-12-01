@@ -11,13 +11,12 @@ import sys
 import time
 from collections.abc import Callable, Iterable, Sequence
 from contextlib import closing
-from dataclasses import dataclass
-from fnmatch import fnmatchcase
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from boundary_shell import Target
+    from boundary_shell import Segment, Target
 
 OUTPUT_TAIL_BYTES = 8192
 SCHEMA = """
@@ -55,6 +54,16 @@ class PushResolutionError(EvidenceError):
 EXPLICIT_REFSPEC = "Cannot resolve the pushed refs locally. Use an explicit refspec such as HEAD:refs/heads/main."
 
 
+def long_option_prefixes(name: str) -> tuple[str, ...]:
+    return tuple(name[:length] for length in range(3, len(name) + 1))
+
+
+DRY_RUN_OPTIONS = long_option_prefixes("--dry-run")
+REPO_OPTIONS = long_option_prefixes("--repo")
+RECURSE_OPTIONS = frozenset(long_option_prefixes("--recurse-submodules"))
+NO_RECURSE_OPTIONS = frozenset("--no-" + name[2:] for name in RECURSE_OPTIONS)
+
+
 def git(directory: Path, *args: str, config: tuple[str, ...] = (), missing_ok: bool = False) -> str:
     result = subprocess.run(
         [
@@ -88,24 +97,49 @@ class Repository:
         return git(self.directory, "rev-parse", "--verify", "--end-of-options", f"{revision}^{{commit}}")
 
     def clean(self) -> bool:
-        return not git(
+        if git(
             self.directory, "status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none",
-        )
+        ):
+            return False
+        entries = git(self.directory, "ls-files", "-v", "-z").split("\0")
+        # Git uses S for skip-worktree and lowercase tags for assume-unchanged.
+        return not any(entry and (entry[0] == "S" or entry[0].islower()) for entry in entries)
 
 
-def push_command_denial(evidence: Evidence, command: str, cwd: Path) -> str | None:
-    """Check a push whose source refs can be determined locally."""
+def shell_targets(command: str) -> Iterable[tuple[Segment, Target | None]]:
     scanner = str(Path(__file__).resolve().parents[1] / ".githooks")
     if scanner not in sys.path:
         sys.path.insert(0, scanner)
     from boundary_agent import iter_segments
     from boundary_shell import classify
 
-    prior_changes = False
     for segment in iter_segments(command):
-        target = classify(segment.tokens)
+        yield segment, classify(segment.tokens)
+
+
+def push_target_with_option_values(segment: Segment, target: Target) -> Target:
+    from boundary_shell import PUSH_VALUES, parse_options, without_redirects
+    from required_checks_hook import git_subcommand_index
+
+    index = git_subcommand_index(segment.tokens)
+    if index is None:
+        raise PushResolutionError(EXPLICIT_REFSPEC)
+    value_options = PUSH_VALUES | RECURSE_OPTIONS | {
+        prefix for option in PUSH_VALUES if option.startswith("--") for prefix in long_option_prefixes(option)
+    }
+    options, positionals = parse_options(list(segment.tokens[index + 1:]), value_options)
+    return replace(target, options=options, positionals=without_redirects(positionals))
+
+
+def push_command_denial(evidence: Evidence, command: str, cwd: Path) -> str | None:
+    """Check a push whose source refs can be determined locally."""
+    prior_changes = False
+    for segment, target in shell_targets(command):
         if target is None or target.tool != "git" or target.kind != "push":
-            prior_changes = prior_changes or segment.tokens != ("git", "status")
+            read_only_status = segment.tokens[:2] == ("git", "status") and not any(
+                char in segment.text for char in "<>$`"
+            )
+            prior_changes = prior_changes or not read_only_status
             continue
         if target.has_option("--help", "-h"):
             continue
@@ -115,6 +149,15 @@ def push_command_denial(evidence: Evidence, command: str, cwd: Path) -> str | No
             or any(item.startswith(("--namespace", "--config-env")) for item in segment.tokens)
         ):
             raise PushResolutionError("Run the push from its checkout with a literal git command.")
+        target = push_target_with_option_values(segment, target)
+        if option_enabled(target, "-n", *DRY_RUN_OPTIONS):
+            if "$" in segment.text or "`" in command or any(
+                token[:1] in ("-", "*", "?", "[", "{") and any(char in token for char in "*?[{")
+                for token in segment.tokens
+            ):
+                raise PushResolutionError("Use literal push arguments so dry-run mode can be checked.")
+            prior_changes = True
+            continue
         if option_enabled(target, "-d", "--delete"):
             continue
         if prior_changes:
@@ -147,11 +190,11 @@ def mapped_ref(ref: str, source: str, destination: str) -> str | None:
     return None
 
 
-def refspecs_for_push(query, target: Target) -> tuple[str, tuple[str, ...]]:
+def refspecs_for_push(query, target: Target) -> tuple[str, ...]:
     def get(key: str) -> str:
         return query("config", "--get", key, missing_ok=True)
 
-    remote_option = next((value for name, value in reversed(target.options) if name == "--repo"), "")
+    remote_option = next((value for name, value in reversed(target.options) if name in REPO_OPTIONS), "")
     remote = target.positionals[0] if target.positionals else remote_option or ""
     specs = target.positionals[1:]
     if any(char in remote for char in ("$", '`')):
@@ -171,19 +214,19 @@ def refspecs_for_push(query, target: Target) -> tuple[str, tuple[str, ...]]:
     if option_enabled(target, "--mirror", default=mirror) or option_enabled(target, "--all", "--branches"):
         raise PushResolutionError(EXPLICIT_REFSPEC)
     if specs or option_enabled(target, "--tags"):
-        return remote, specs
+        return specs
     specs = tuple(query("config", "--get-all", f"remote.{remote}.push", missing_ok=True).splitlines())
     if specs:
-        return remote, specs
+        return specs
     mode = get("push.default") or "simple"
     if mode == "nothing":
-        return remote, ()
+        return ()
     if branch and mode in ("simple", "current"):
-        return remote, (f"HEAD:refs/heads/{branch}",)
+        return (f"HEAD:refs/heads/{branch}",)
     if branch and mode in ("upstream", "tracking") and get(f"branch.{branch}.remote") == remote:
         upstream = query("config", "--get-all", f"branch.{branch}.merge", missing_ok=True).splitlines()
         if len(upstream) == 1 and upstream[0].startswith("refs/heads/"):
-            return remote, (f"HEAD:{upstream[0]}",)
+            return (f"HEAD:{upstream[0]}",)
     raise PushResolutionError(EXPLICIT_REFSPEC)
 
 
@@ -211,21 +254,6 @@ def pushed_refs(query, specs: tuple[str, ...]) -> Iterable[tuple[str, str]]:
             yield source, destination
 
 
-def tracking_refs(query, remote: str) -> tuple[list[tuple[str, str]], list[str]]:
-    fetch = query("config", "--get-all", f"remote.{remote}.fetch", missing_ok=True).splitlines()
-    if not fetch:
-        return [("refs/heads/*", f"refs/remotes/{remote}/*")], []
-    mappings, exclusions = [], []
-    for spec in fetch:
-        if spec.startswith("^"):
-            exclusions.append(spec[1:])
-        else:
-            source, _, destination = spec.removeprefix("+").partition(":")
-            if destination.startswith("refs/"):
-                mappings.append((source, destination))
-    return mappings, exclusions
-
-
 def push_tips(repo: Repository, target: Target) -> list[str]:
     def query(*args: str, missing_ok: bool = False) -> str:
         return git(repo.directory, *args, config=target.git_config, missing_ok=missing_ok)
@@ -233,61 +261,38 @@ def push_tips(repo: Repository, target: Target) -> list[str]:
     def enabled(key: str) -> bool:
         return query("config", "--type=bool", "--get", key, missing_ok=True) == "true"
 
-    remote, specs = refspecs_for_push(query, target)
-    recurse = query("config", "--get", "push.recurseSubmodules", missing_ok=True).lower()
-    if (target.has_option("--recurse-submodules") or recurse in ("on-demand", "only")
-            or not recurse and enabled("submodule.recurse")):
+    specs = refspecs_for_push(query, target)
+    recurse = next(
+        ("no" if name in NO_RECURSE_OPTIONS else value or "on-demand"
+         for name, value in reversed(target.options) if name in RECURSE_OPTIONS or name in NO_RECURSE_OPTIONS),
+        None,
+    )
+    if recurse is None:
+        recurse = query("config", "--get", "push.recurseSubmodules", missing_ok=True).lower()
+    if recurse in ("on-demand", "only") or (not recurse and enabled("submodule.recurse")):
         raise PushResolutionError("Push each affected submodule separately so its test evidence can be checked.")
-    local_refs = list(pushed_refs(query, specs))
+    sources = [source for source, _ in pushed_refs(query, specs)]
     if option_enabled(target, "--tags"):
-        local_refs.extend((ref, ref) for ref in query("for-each-ref", "--format=%(refname)", "refs/tags").splitlines())
-    if not local_refs:
+        sources.extend(query("for-each-ref", "--format=%(refname)", "refs/tags").splitlines())
+    if not sources:
         return []
-
-    mappings, exclusions = tracking_refs(query, remote)
 
     def commit_of(ref: str) -> str:
         return query("rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}", missing_ok=True)
 
-    tips, tag_tips, pushed_commits = [], [], []
-    for source, destination in dict.fromkeys(local_refs):
+    tips = []
+    for source in dict.fromkeys(sources):
         commit = commit_of(source)
         if not commit:
             raise PushResolutionError(EXPLICIT_REFSPEC)
-        pushed_commits.append(commit)
-        source_ref = source if source.startswith("refs/") else query(
-            "rev-parse", "--symbolic-full-name", "--verify", "--quiet", "--end-of-options", source, missing_ok=True,
-        )
-        if not destination:
-            destination = source_ref
-        elif not destination.startswith("refs/"):
-            destination = f"refs/heads/{destination}"
-        if destination.startswith("refs/tags/"):
-            tag_tips.append(commit)
-        elif not any(fnmatchcase(destination, exclusion) for exclusion in exclusions) and any(
-            commit_of(tracking) == commit
-            for pattern, local in mappings if (tracking := mapped_ref(destination, pattern, local))
-        ):
-            continue
-        else:
-            tips.append(commit)
+        tips.append(commit)
 
     if option_enabled(target, "--follow-tags", default=enabled("push.followTags")):
-        merged = (f"--merged={commit}" for commit in dict.fromkeys(pushed_commits))
+        merged = (f"--merged={commit}" for commit in dict.fromkeys(tips))
         for entry in query("for-each-ref", "--format=%(objecttype) %(refname)", *merged, "refs/tags").splitlines():
             kind, _, ref = entry.partition(" ")
             if kind == "tag" and (commit := commit_of(ref)):
-                tag_tips.append(commit)
-
-    for commit in dict.fromkeys(tag_tips):
-        roots = [local.partition("*")[0].rstrip("/") for _, local in mappings]
-        matches = query("for-each-ref", "--format=%(refname)", f"--contains={commit}", "--", *roots) if roots else ""
-        if not any(
-            (source := mapped_ref(local_ref, local, pattern)) is not None
-            and not any(fnmatchcase(source, exclusion) for exclusion in exclusions)
-            for local_ref in matches.splitlines() for pattern, local in mappings
-        ):
-            tips.append(commit)
+                tips.append(commit)
     return tips
 
 

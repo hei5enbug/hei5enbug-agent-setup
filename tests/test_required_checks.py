@@ -121,24 +121,38 @@ def test_requires_exact_commit(checkout, evidence, direction):
     pytest.param(True, id="테스트를 시작하기 전에 작업 트리가 더러웠다"),
     pytest.param(False, id="테스트가 작업 트리를 더럽혔다"),
 ])
-def test_dirty_run_does_not_qualify(checkout, evidence, dirty_before):
+@pytest.mark.parametrize("index_flag", [
+    pytest.param(None, id="추적되지 않은 파일이 있다"),
+    pytest.param("--assume-unchanged", id="변경을 확인하지 않도록 표시한 파일이 있다"),
+    pytest.param("--skip-worktree", id="작업 트리 확인에서 제외한 파일이 있다"),
+])
+def test_dirty_run_does_not_qualify(checkout, evidence, dirty_before, index_flag):
     """작업 트리가 깨끗하지 않은 테스트의 성공을 푸시 증거로 쓰지 않는다."""
     # given
     tip = checkout.commit("HEAD")
     evidence.save_suite(checkout, [PYTHON_SUITE])
-    untracked = checkout.directory / "untracked.txt"
+    changed = checkout.directory / ("demo.txt" if index_flag else "untracked.txt")
+    if index_flag:
+        git(checkout.directory, "update-index", index_flag, "demo.txt")
+
+    def restore():
+        if index_flag:
+            changed.write_text("first", encoding="utf-8")
+        else:
+            changed.unlink(missing_ok=True)
+
     if dirty_before:
-        untracked.touch()
+        changed.write_text("changed", encoding="utf-8")
 
     def runner(_command, _directory):
         if dirty_before:
-            untracked.unlink()
+            restore()
         else:
-            untracked.touch()
+            changed.write_text("changed", encoding="utf-8")
         return 0, ""
 
     evidence.record_run(checkout, PYTHON_SUITE, runner=runner, clock=lambda: 42)
-    untracked.unlink(missing_ok=True)
+    restore()
 
     # when
     reason = evidence.push_denial(checkout, [tip])
@@ -219,7 +233,11 @@ def test_each_tip_requires_evidence(checkout, evidence, deletion_only):
     pytest.param(False, id="앞에 상태 확인이 있어도 증거가 없으면 푸시를 거부한다"),
     pytest.param(True, id="앞에 상태 확인이 있어도 증거가 있으면 푸시를 허용한다"),
 ])
-def test_push_in_a_shell_chain(checkout, evidence, passed):
+@pytest.mark.parametrize("status", [
+    pytest.param("git status", id="기본 상태를 확인한다"),
+    pytest.param("git status --short", id="짧은 형식으로 상태를 확인한다"),
+])
+def test_push_in_a_shell_chain(checkout, evidence, passed, status):
     """같은 셸 명령줄에서 상태 확인 뒤에 오는 푸시도 현재 브랜치 끝의 증거를 요구한다."""
     # given
     tip = checkout.commit("HEAD")
@@ -228,7 +246,7 @@ def test_push_in_a_shell_chain(checkout, evidence, passed):
         record(evidence, checkout)
 
     # when
-    reason = push_command_denial(evidence, "git status && git push", checkout.directory)
+    reason = push_command_denial(evidence, f"{status} && git push", checkout.directory)
 
     # then
     if passed:
@@ -237,30 +255,31 @@ def test_push_in_a_shell_chain(checkout, evidence, passed):
         assert reason.splitlines()[1:] == [f"{tip}  demo-tests python"]
 
 
-@pytest.mark.parametrize("current", [
-    pytest.param(True, id="목적지의 추적 참조가 같으면 통과한다"),
-    pytest.param(False, id="목적지의 추적 참조가 다르면 거부한다"),
+@pytest.mark.parametrize("passed", [
+    pytest.param(True, id="같은 끝 커밋의 증거가 있으면 통과한다"),
+    pytest.param(False, id="추적 참조가 같아도 증거가 없으면 거부한다"),
 ])
 @pytest.mark.parametrize("source", [
     pytest.param("main", id="브랜치를 다른 이름으로 푸시한다"),
     pytest.param("demo-tag", id="태그를 브랜치로 푸시한다"),
 ])
-def test_branch_uses_destination_tracking_ref(checkout, evidence, current, source):
-    """브랜치나 태그를 다른 이름의 브랜치로 푸시하면 목적지 브랜치와 비교한다."""
+def test_branch_requires_evidence_even_with_matching_tracking_ref(checkout, evidence, passed, source):
+    """목적지의 로컬 추적 참조가 같아도 다시 만들 수 있는 브랜치의 끝 커밋을 확인한다."""
     # given
-    parent = checkout.commit("HEAD")
     tip = commit(checkout.directory, "second")
     git(checkout.directory, "remote", "add", "origin", "https://example.com/demo.git")
     git(checkout.directory, "tag", "demo-tag")
     git(checkout.directory, "update-ref", "refs/remotes/origin/main", tip)
-    git(checkout.directory, "update-ref", "refs/remotes/origin/demo-target", tip if current else parent)
+    git(checkout.directory, "update-ref", "refs/remotes/origin/demo-target", tip)
     evidence.save_suite(checkout, [PYTHON_SUITE])
+    if passed:
+        record(evidence, checkout)
 
     # when
     reason = push_command_denial(evidence, f"git push origin {source}:demo-target", checkout.directory)
 
     # then
-    if current:
+    if passed:
         assert reason is None
     else:
         assert reason.splitlines()[1:] == [f"{tip}  demo-tests python"]
@@ -272,22 +291,24 @@ def test_branch_uses_destination_tracking_ref(checkout, evidence, current, sourc
     pytest.param("follow", id="태그를 따라 보내는 옵션을 검사한다"),
     pytest.param("config", id="태그를 따라 보내는 설정을 검사한다"),
 ])
-@pytest.mark.parametrize("reachable", [
-    pytest.param(True, id="해당 원격에서 도달할 수 있으면 통과한다"),
-    pytest.param(False, id="다른 원격만 도달할 수 있으면 거부한다"),
+@pytest.mark.parametrize("passed", [
+    pytest.param(True, id="태그 커밋 자체의 증거가 있으면 통과한다"),
+    pytest.param(False, id="태그 커밋의 후속 커밋 증거만 있으면 거부한다"),
 ])
-def test_tags_use_destination_reachability(checkout, evidence, selection, reachable):
-    """해당 원격의 추적 참조가 포함하는 태그 커밋은 증거를 다시 요구하지 않는다."""
+def test_tags_require_evidence_even_when_tracking_ref_contains_them(checkout, evidence, selection, passed):
+    """목적지의 로컬 추적 참조에 태그 커밋이 포함되어도 태그 커밋 자체의 증거를 요구한다."""
     # given
     git(checkout.directory, "remote", "add", "origin", "https://example.com/demo.git")
-    parent = checkout.commit("HEAD")
     tagged = commit(checkout.directory, "tagged")
     git(checkout.directory, "tag", "-am", "demo", "demo-tag")
     tip = commit(checkout.directory, "tip")
-    git(checkout.directory, "update-ref", "refs/remotes/origin/main", tip if reachable else parent)
-    git(checkout.directory, "update-ref", "refs/remotes/demo-other/main", tip)
+    git(checkout.directory, "update-ref", "refs/remotes/origin/main", tip)
     evidence.save_suite(checkout, [PYTHON_SUITE])
     record(evidence, checkout)
+    if passed:
+        git(checkout.directory, "checkout", "-q", "--detach", tagged)
+        record(evidence, checkout)
+        git(checkout.directory, "checkout", "-q", "main")
     command = {
         "explicit": "git push origin demo-tag",
         "tags": "git push origin --tags",
@@ -299,10 +320,82 @@ def test_tags_use_destination_reachability(checkout, evidence, selection, reacha
     reason = push_command_denial(evidence, command, checkout.directory)
 
     # then
-    if reachable:
+    if passed:
         assert reason is None
     else:
         assert reason.splitlines()[1:] == [f"{tagged}  demo-tests python"]
+
+
+@pytest.mark.parametrize(("args", "recursive"), [
+    pytest.param("", True, id="설정에서 재귀 푸시를 켜면 하위 모듈을 따로 확인한다"),
+    pytest.param("--recurse-submodules=no", False, id="명령에서 재귀 푸시를 끈다"),
+    pytest.param("--no-recurse-submodules", False, id="부정 옵션으로 재귀 푸시를 끈다"),
+    pytest.param("--recurse-submodules=check", False, id="하위 모듈 참조를 확인만 한다"),
+    pytest.param("--no-recurse-submodules --recurse-submodules=only", True, id="마지막 옵션으로 재귀 푸시를 켠다"),
+    pytest.param("--recurse-submodules=on-demand --no-recurse-submodules", False, id="마지막 옵션으로 재귀 푸시를 끈다"),
+])
+def test_cli_submodule_mode_overrides_config(checkout, evidence, args, recursive):
+    """하위 모듈 참조를 푸시하는 유효 설정에서만 하위 모듈을 따로 푸시하도록 안내한다."""
+    # given
+    git(checkout.directory, "config", "push.recurseSubmodules", "on-demand")
+    evidence.save_suite(checkout, [PYTHON_SUITE])
+    record(evidence, checkout)
+    command = f"git push {args} origin main"
+
+    # when
+    if recursive:
+        with pytest.raises(PushResolutionError) as error:
+            push_command_denial(evidence, command, checkout.directory)
+    else:
+        reason = push_command_denial(evidence, command, checkout.directory)
+
+    # then
+    if recursive:
+        assert "Push each affected submodule separately" in str(error.value)
+    else:
+        assert reason is None
+
+
+@pytest.mark.parametrize(("args", "dry_run"), [
+    pytest.param("--dry-run", True, id="긴 옵션으로 실제 푸시를 하지 않는다"),
+    pytest.param("-n", True, id="짧은 옵션으로 실제 푸시를 하지 않는다"),
+    pytest.param("--no-dry-run -n", True, id="마지막 옵션으로 모의 실행을 켠다"),
+    pytest.param("-n 'refs/heads/demo-*:refs/heads/demo-*'", True, id="와일드카드 참조도 모의 실행에서는 증거를 건너뛴다"),
+    pytest.param("-n --no-dry-run", False, id="마지막 옵션으로 모의 실행을 끈다"),
+    pytest.param("-n --no-dry", False, id="축약한 마지막 옵션으로 모의 실행을 끈다"),
+    pytest.param("--push-opt --dry-run", False, id="푸시 옵션의 값으로 모의 실행을 켤 수 없다"),
+])
+def test_effective_dry_run_needs_no_evidence(checkout, evidence, args, dry_run):
+    """모의 실행에서는 증거를 생략하고 모의 실행을 끄면 증거를 다시 요구한다."""
+    # given
+    tip = checkout.commit("HEAD")
+    evidence.save_suite(checkout, [PYTHON_SUITE])
+
+    # when
+    reason = push_command_denial(evidence, f"git push origin main {args}", checkout.directory)
+
+    # then
+    if dry_run:
+        assert reason is None
+    else:
+        assert reason.splitlines()[1:] == [f"{tip}  demo-tests python"]
+
+
+@pytest.mark.parametrize("option", [
+    pytest.param("$DEMO_PUSH_ARGS", id="셸 변수가 모의 실행 옵션을 바꿀 수 있다"),
+    pytest.param("--no-dry-*", id="파일 이름 확장이 모의 실행 옵션을 바꿀 수 있다"),
+])
+def test_dry_run_with_unresolved_options_is_denied(checkout, evidence, option):
+    """셸에서 모의 실행을 끄는 옵션이 만들어질 수 있으면 푸시를 거부한다."""
+    # given
+    command = f"git push -n origin main {option}"
+
+    # when
+    with pytest.raises(PushResolutionError) as error:
+        push_command_denial(evidence, command, checkout.directory)
+
+    # then
+    assert "Use literal push arguments" in str(error.value)
 
 
 @pytest.mark.parametrize(("command", "explicit"), [

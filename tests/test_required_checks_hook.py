@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import subprocess
 import sys
 import unittest
@@ -12,7 +13,6 @@ import pytest
 
 from test_required_checks import PYTHON_SUITE, checkout, record  # noqa: F401
 from required_checks import Evidence, state_path
-import required_checks_hook
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "required_checks_hook.py"
 MESSAGE = (
@@ -143,22 +143,27 @@ def test_pretooluse_checks_push_evidence(checkout, passed):
         assert "demo-tests python" in output["permissionDecisionReason"]
 
 
-def test_evidence_error_returns_one_retry_line(monkeypatch, capsys):
-    """증거 판정에서 예외가 나면 추적 정보 없이 재시도와 증거 명령을 안내한다."""
+def test_locked_evidence_store_denies_push(checkout):
+    """증거 저장소가 잠기면 푸시를 거부하고 재시도와 증거 명령을 한 줄로 안내한다."""
     # given
-    import io
-
-    def fail(*_args):
-        raise RuntimeError("demo detail")
-
-    monkeypatch.setattr(required_checks_hook, "evidence_decision", fail)
-    monkeypatch.setattr(sys, "stdin", io.StringIO(bash_event("git push origin main")))
+    evidence = Evidence(state_path())
+    evidence.save_suite(checkout, [PYTHON_SUITE])
+    lock = sqlite3.connect(evidence.path)
+    lock.execute("BEGIN EXCLUSIVE")
+    event = {"hook_event_name": "PreToolUse", "cwd": str(checkout.directory), "tool_name": "Bash",
+             "tool_input": {"command": "git push origin main"}}
 
     # when
-    code = required_checks_hook.main()
-    result = capsys.readouterr()
+    try:
+        result = run_hook(json.dumps(event))
+    finally:
+        lock.close()
 
     # then
-    assert code == 1 and result.out == "" and result.err.count("\n") == 1
-    assert "required_checks.py run --" in result.err and "retry the push" in result.err
-    assert "demo detail" not in result.err
+    assert (result.returncode, result.stderr) == (0, "")
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny"
+    reason = output["permissionDecisionReason"]
+    assert "could not check" in reason and "\n" not in reason
+    assert "required_checks.py run --" in reason and "retry the push" in reason
+    assert "database is locked" not in reason

@@ -158,7 +158,8 @@ Replace `<plugin-root>` with the plugin's source directory.
 | Record the user's approval to push a commit with unrelated failures | `python3 "<plugin-root>/scripts/required_checks.py" allow --commit <commit>` |
 
 The evidence store records the repository, commit, command, checkout cleanliness, exit code, and output tail. A
-passing clean-tree record covers later pushes of that exact commit. Approval covers failed clean-tree runs already
+passing clean-tree record covers later pushes of that exact commit. A checkout with tracked files marked
+`assume-unchanged` or `skip-worktree` cannot earn clean-tree credit. Approval covers failed clean-tree runs already
 recorded for the saved suite at the approved commit. See [whole-suite evidence](../instructions/push-evidence.md)
 for the suite selection and failure rules.
 
@@ -166,14 +167,14 @@ The table shows when the hook looks for evidence. The hook uses local Git reads 
 
 | Push target | What the hook checks |
 | --- | --- |
-| Branch or other ref | It checks the source commit unless the destination's local remote-tracking ref already equals it. |
-| Explicit, all, or automatically followed tag | It checks the tagged commit unless a remote-tracking ref of the destination remote already contains it. |
-| Deletion | It requires no evidence. |
+| Branch or other ref | It checks the exact source commit even when the destination's local remote-tracking ref points to it. |
+| Explicit, all, or automatically followed tag | It checks the exact tagged commit even when a local remote-tracking ref contains it. |
+| Deletion or dry run | It requires no evidence. |
 | Matching refs, `--all`, `--mirror`, or an unresolved default | It asks for an explicit refspec. |
+| Effective submodule mode `on-demand` or `only` | It asks for separate pushes so it can check each submodule's evidence. |
 
-A timeout or internal error reports one line with the evidence command and a retry step. The Bash dispatcher's
-`onFailure` setting blocks the call on Claude Code. On Codex, `onFailure` has no effect and a failed `PreToolUse`
-hook lets the tool call continue.
+When the evidence check times out or hits an internal error, it denies the push and gives the evidence command and
+a retry step in the reason.
 
 ## Orca session start
 
@@ -441,12 +442,13 @@ and answers on its own:
   guard, and the question dialog guard return a denial. The reason names the plugin and the hook and tells the agent
   to retry after the load drops or check which sessions are using the machine. The public boundary hooks block with
   exit status 2 and the same text on stderr.
-- The one exception is a public boundary hook that runs out of time while it scans the commits a push sends. Its
+- A public boundary hook that runs out of time while scanning the commits a push sends uses a different reason. Its
   message says the push is too large to check within the budget instead of blaming the machine, gives the number of
   commits and the total size of the changed files' contents it must scan in the range, which counts each whole
   changed file and not its diff, and tells the agent to push the history in smaller
-  first-parent batches. The range excludes the history of a protected remote that is already published. Every other
-  timeout, including one in the git steps that run before the scan, keeps the machine-busy message.
+  first-parent batches. The range excludes the history of a protected remote that is already published. A public
+  boundary timeout before the scan keeps the machine-busy message.
+- The required checks hook denies a push when its [evidence check](#whole-suite-evidence) times out.
 - Every other hook, including a `Stop` hook that would otherwise continue the turn, exits with status 0 and no output,
   so the agent's work continues.
 
@@ -454,9 +456,10 @@ The three `PreToolUse` checks on `Bash`, the public boundary hook, the required 
 hook, run in one process, `scripts/bash_pretool_checks.py`, registered with a 40-second timeout, the sum of their own.
 It runs them in that order on the same input, each within half of the timeout it declares, counted from its own start
 except for the first, which counts from the launcher start. The first deny ends the run and is returned with the name
-of the check that denied. A check that raises or runs out of its budget answers as it does alone, and the remaining
-checks still run; a failure that does not block reaches the user as a system message. The reminder and notice text of
-the checks that pass is merged into one answer. The Orca placement hook keeps its own registration for `EnterWorktree`,
+of the check that denied. A check that raises or runs out of its budget uses its own failure or timeout behavior. If
+it allows the call, the dispatcher continues with the remaining checks and reports any error as a system message.
+The reminder and notice text of the checks that pass is merged into one answer.
+The Orca placement hook keeps its own registration for `EnterWorktree`,
 and `scripts/hook_python.sh` exits 0 for `orca_status_hook.py` before choosing an interpreter when
 `ORCA_TERMINAL_HANDLE` is unset or empty.
 

@@ -193,10 +193,25 @@ def required_checks_failure(reason: str) -> str:
     )
 
 
+def push_from_event(raw: bytes) -> bool:
+    if b"git" not in raw or b"push" not in raw:
+        return False
+    from required_checks_hook import command_of, runs_push
+
+    command = command_of(raw.decode("utf-8", "replace"))
+    return command is not None and runs_push(command)
+
+
+def pretool_denial(message: str) -> dict:
+    return {"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": message}}
+
+
 def timeout_result(script: str, event: object, budget: float, raw: bytes = b"") -> tuple[str, str, int]:
     """The stdout text, stderr text, and exit status of a hook that ran out of time."""
-    if script == "required_checks_hook.py" and event == "PreToolUse" and b"git" in raw and b"push" in raw:
-        return "", required_checks_failure("ran out of time checking push evidence") + "\n", 1
+    if script == "required_checks_hook.py" and event == "PreToolUse" and push_from_event(raw):
+        output = pretool_denial(required_checks_failure("ran out of time checking push evidence"))
+        return json.dumps(output, ensure_ascii=False) + "\n", "", 0
     if event not in DENY_EVENTS or script not in DENY_STYLES:
         return "", "", 0
     if _push_scan is None:

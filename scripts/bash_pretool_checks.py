@@ -3,8 +3,8 @@
 Each check runs on the same input in that order, within half of the timeout it declares, the budget its own process
 has when it runs alone. The first deny ends the run and is returned with the name of the check that denied. A check
 that raises, or runs out of its budget, answers as it does alone. A failed push evidence check ends the dispatcher
-with a failure status. A check answers a deny with exit status 2 or with a `permissionDecision` of `deny` in its
-output. Output of passing checks, a notice or a reminder, is merged into one answer.
+with a `permissionDecision` of `deny`. Other checks can also deny with exit status 2. Output of passing checks,
+a notice or a reminder, is merged into one answer.
 """
 
 from __future__ import annotations
@@ -107,12 +107,9 @@ def run_checks(raw: bytes, checks: tuple[Check, ...] = CHECKS, start: float | No
         if not check.applies_to(text):
             continue
         result = hook_runtime.run_budgeted(check.script, check.main, raw, EVENT, check.budget(), begin)
-        if check.script == "required_checks_hook.py" and result.code == 1 and "git" in text and "push" in text:
-            reason = result.stderr.strip()
-            if not reason or "required_checks.py run" not in reason:
-                reason = hook_runtime.required_checks_failure("could not check push evidence")
-            return "", reason + "\n", 1
         reason = denial(check.script, result)
+        if check.script == "required_checks_hook.py" and result.code == 1 and hook_runtime.push_from_event(raw):
+            reason = hook_runtime.required_checks_failure("could not check push evidence")
         if reason is not None:
             if result.code == BLOCK_EXIT:
                 return "", named(check.script, reason) + "\n", BLOCK_EXIT

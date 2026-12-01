@@ -735,10 +735,6 @@
         {
           "file": "docs/configuration.md",
           "contains": "On Codex, `onFailure` has no effect"
-        },
-        {
-          "file": "docs/guards.md",
-          "contains": "On Codex, `onFailure` has no effect"
         }
       ]
     },
