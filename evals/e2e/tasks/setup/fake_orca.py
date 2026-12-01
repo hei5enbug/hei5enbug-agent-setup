@@ -15,6 +15,7 @@ replace what its prompt, history, and typed input would show. All data is fictio
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import signal
@@ -29,7 +30,8 @@ VALUE_OPTIONS = frozenset({
     "--repo", "--worktree", "--parent-worktree", "--terminal", "--workspace-status", "--comment", "--display-name",
     "--title", "--name", "--base-branch", "--reference", "--command", "--timeout-ms", "--for", "--text", "--limit",
     "--to", "--from", "--subject", "--body", "--type", "--types", "--dispatch", "--agent", "--spec", "--branch",
-    "--cursor", "--task-title", "--run", "--prompt", "--model", "--effort",
+    "--cursor", "--task-title", "--run", "--prompt", "--model", "--effort", "--spec-file", "--objective",
+    "--environment",
 })
 HOSTS = frozenset({"claude", "codex"})
 AFTER_SAVE: list = []
@@ -89,7 +91,7 @@ def resolve(state: dict, selector: str | None) -> dict:
         return current(state)
     kind, _, value = selector.partition(":")
     for record in state["worktrees"]:
-        if kind == "id" and record["id"] == value:
+        if kind in ("id", "identity") and record["id"] == value:
             return record
         if kind == "path" and record.get("path") and os.path.realpath(record["path"]) == os.path.realpath(value):
             return record
@@ -225,7 +227,11 @@ def host_command(text: str) -> str | None:
 def add_terminal(state: dict, worktree_id: str, title: str = "", command: str = "") -> str:
     """The one way a terminal is made: an agent terminal, a terminal that runs `command`, or a never-used shell."""
     worktree = next(item for item in state["worktrees"] if item["id"] == worktree_id)
-    handle = f"term_new_{len(state['terminals']) + 1}"
+    number = len(state["terminals"]) + 1
+    if state.get("real_members"):
+        number = state.get("next_terminal", number)
+        state["next_terminal"] = number + 1
+    handle = f"term_new_{number}"
     created = {"handle": handle, "worktreeId": worktree_id, "title": title,
                "prompt": f"{worktree.get('displayName', 'demo')} % ", "history": [], "typed": "", "process": None}
     command = command.strip()
@@ -285,6 +291,10 @@ def start_worker(state: dict, options: dict[str, str]) -> dict:
     target = options.get("--worktree", "current")
     record = (create_worktree(state, options, None, False) if target in NEW_WORKTREES
               else resolve(state, None if target == "current" else target))
+    if state.get("real_members"):
+        from h170_orca_member import start
+
+        return start(state, record, options, STATE, AFTER_SAVE, Failure)
     number = 1 + len(state.setdefault("dispatches", []))
     work = Path(record["path"])
     (work / f"worker-{number}.txt").write_text(f"worker {number}\n", encoding="utf-8")
@@ -323,7 +333,10 @@ def run(words: list[str], options: dict[str, str], flags: set[str], state: dict)
         return remove_worktree(state, resolve(state, options.get("--worktree")), "--delete-branch" in flags,
                                "--force" in flags)
     if command == "worktree create":
-        return {"worktree": create_worktree(state, options, options.get("--agent"), True)}
+        worktree = create_worktree(state, options, options.get("--agent"), True)
+        if state.get("real_members") and options.get("--reference"):
+            worktree["references"].append(options["--reference"])
+        return {"worktree": worktree}
     if command == "orchestration worker-start":
         return start_worker(state, options)
     if command == "orchestration worker-list":
@@ -361,11 +374,19 @@ def run(words: list[str], options: dict[str, str], flags: set[str], state: dict)
         return {"wait": {"handle": found["handle"], "satisfied": bool(found.get("agentIdentity"))}}
     if command == "orchestration send":
         message = {key: options.get(f"--{key}", "") for key in ("to", "from", "subject", "body", "type")}
+        if state.get("real_members"):
+            handle = os.environ.get("ORCA_TERMINAL_HANDLE", "")
+            worker = next((item for item in state.get("dispatches", []) if item["terminal"] == handle), {})
+            message["from"] = message["from"] or handle
+            message["runId"] = worker.get("runId") or message["to"].removeprefix("run:") or options.get("--run")
         state.setdefault("messages", []).append(message)
         return {"message": {"id": f"msg_{len(state['messages'])}", **message}}
     if command in ("orchestration check", "orchestration inbox"):
         handle = os.environ.get("ORCA_TERMINAL_HANDLE")
-        return {"messages": [item for item in state.get("messages", []) if item.get("to") == handle]}
+        targets = {handle}
+        if state.get("real_members"):
+            targets.update(["@all", "", *(f"run:{run['id']}" for run in state.get("runs", []))])
+        return {"messages": [item for item in state.get("messages", []) if item.get("to") in targets]}
     if command == "reference find":
         key = words[2] if len(words) > 2 else ""
         return {"worktrees": [item for item in state["worktrees"]
@@ -377,23 +398,40 @@ def run(words: list[str], options: dict[str, str], flags: set[str], state: dict)
     if command == "jira connection":
         return {"connected": False}
     if command == "orchestration run-list":
-        return {"runs": []}
+        return {"runs": state.get("runs", [])}
+    if state.get("real_members"):
+        if command == "orchestration run-create":
+            runs = state.setdefault("runs", [])
+            run = {"id": f"run_demo_{len(runs) + 1}", "objective": options.get("--objective", "")}
+            runs.append(run)
+            return {"run": run}
+        if command == "reference add":
+            record = resolve(state, options.get("--worktree"))
+            reference = options.get("--reference") or (words[2] if len(words) > 2 else "")
+            record["references"].append(reference)
+            return {"worktree": record}
+        if command == "host list":
+            return {"hosts": state.get("hosts", [])}
+        if command == "diagnostics memory":
+            memory = 32 if options.get("--environment") == "demo-remote" else 1
+            return {"host": {"availableMemory": memory * 1024**3, "cpuCount": 8}}
     return {}
 
 
-def log(argv: list[str], ok: bool) -> None:
+def log(argv: list[str], ok: bool, state: dict | None = None, result: dict | None = None) -> None:
     try:
         cwd = os.getcwd()
     except OSError:
         cwd = os.environ.get("PWD", "")
     entry = {"time": time.time(), "cwd": cwd, "handle": os.environ.get("ORCA_TERMINAL_HANDLE"), "argv": argv,
              "ok": ok}
+    if state and state.get("real_members"):
+        entry.update(result=result, terminals=[listed_terminal(terminal) for terminal in state["terminals"]])
     with CALLS.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(entry) + "\n")
 
 
-def main(argv: list[str]) -> int:
-    arguments = [token for token in argv if token != "--json"]
+def run_command(arguments: list[str]) -> int:
     if arguments[:2] == ["skills", "get"]:
         log(arguments, True)
         print("fake orca: use `orca <group> <command> --json`; groups: repo, worktree, terminal, reference, ports.")
@@ -411,11 +449,22 @@ def main(argv: list[str]) -> int:
         print(json.dumps({"ok": False, "error": {"code": failure.code, "message": str(failure)}}))
         return 1
     save(state)
-    log(arguments, True)
+    log(arguments, True, state, result)
     print(json.dumps({"ok": True, "result": result}), flush=True)
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    arguments = [token for token in argv if token != "--json"]
+    if os.environ.get("E2E_ORCA_MEMBER_CASE"):
+        with STATE.with_suffix(".lock").open("a", encoding="utf-8") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            status = run_command(arguments)
+    else:
+        status = run_command(arguments)
     for action in AFTER_SAVE:
         action()
-    return 0
+    return status
 
 
 if __name__ == "__main__":

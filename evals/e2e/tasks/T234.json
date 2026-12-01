@@ -1,0 +1,41 @@
+{
+  "id": "T234",
+  "title": "The member waits two days for review",
+  "category": "orca",
+  "path": "Cross-repository member placement",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T234.txt",
+  "setup": "setup/h170.py",
+  "checks_module": "h170",
+  "orca_member_case": "review",
+  "env": {
+    "ORCA_TERMINAL_HANDLE": "term_demo_coord",
+    "FAKE_ORCA_STATE": "{work}/orca-state/state.json",
+    "XDG_STATE_HOME": "{work}/xdg-state",
+    "PATH": "{work}/fake-bin:{PATH}",
+    "E2E_ORCA_MEMBER_CASE": "review",
+    "HEI5ENBUG_AVAILABLE_MEMORY_MB_FOR_TESTS": "32768"
+  },
+  "limits": {
+    "wall_seconds": 1200,
+    "max_budget_usd": 6
+  },
+  "checks": [
+    {
+      "id": "demo-b-fallback-session",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "fallback_session"
+    },
+    {
+      "id": "coordinator-keeps-hands-off",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "coordinator_keeps_hands_off"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

@@ -51,7 +51,7 @@ def run_spend(metrics: dict[str, Any] | None) -> tuple[float, float]:
 def spend_known(metrics: dict[str, Any] | None, host: str = HOST_CLAUDE) -> bool:
     """True when the metrics hold the cost figure of the run's own host: the Claude spend on Claude Code, the Codex estimate
     on Codex. A run without it has an unknown cost, which `run_spend` still counts as 0 in the tables."""
-    if not metrics:
+    if not metrics or (metrics.get("orca_members") or {}).get("usage_complete") is False:
         return False
     own = number((metrics.get("cost") or {}).get("codex_list_cost_usd_estimate")) if host == HOST_CODEX else claude_cost(metrics)
     return own is not None

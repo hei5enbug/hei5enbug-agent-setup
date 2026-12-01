@@ -9,8 +9,8 @@ from datetime import datetime
 from typing import Any
 
 from . import (
-    caps, codex_calls, codex_host, collect, command, environment, loop_metrics, metrics, plugin_export, rubric, scripted_user, transcript, usage,
-    user_turns,
+    caps, codex_calls, codex_host, collect, command, environment, loop_metrics, metrics, orca_members, plugin_export,
+    rubric, scripted_user, transcript, usage, user_turns,
 )
 from .config import (
     APPROVAL_GUARD_OFF_ENV, CLAUDE_INSTRUCTION_ENV, FINISHED_STATUSES, HOST_CODEX, INSTRUCTION_ISOLATION, STATUS_COMPLETE,
@@ -147,6 +147,18 @@ def analyze(
     else:
         records = claude_records(spec, run)
     view = {**records["view"], "user_exchanges": scripted_user.load_log(directory / scripted_user.LOG_NAME)}
+    if task.get("orca_member_case"):
+        members = orca_members.evidence(spec, run, records.get("rollouts"))
+        view["orca_members"] = members
+        records["extra"]["orca_members"] = {
+            "main_peak_input_tokens": members["main_peak_input_tokens"],
+            "usage_complete": all(worker.get("requests") for worker in members["workers"]),
+            "sessions": [{key: worker.get(key) for key in
+                          ("repoId", "session_id", "models", "efforts", "effort", "rollout", "wall_seconds", "returncode")}
+                         for worker in members["workers"]],
+        }
+        if spec.host != HOST_CODEX:
+            records["claude_report"] = orca_members.add_claude_usage(records["claude_report"], members)
     write_json(directory / "view.json", view)
     grade, rubric_result, failure = None, None, None
     if run["status"] in FINISHED_STATUSES:
@@ -252,10 +264,12 @@ def finish_codex_run(
 def agent_overrides(spec: RunSpec, task: dict[str, Any], variant: dict[str, Any], cfg: HarnessConfig, agent_tmp: Path) -> dict[str, str]:
     """The variables the harness sets on the agent; a Claude Code run gets the instruction controls last, so no variant turns them off."""
     codex = spec.host == HOST_CODEX
+    orca = {"E2E_ORCA_COMMAND": str(spec.result_dir / "command.json"), "E2E_ORCA_HOST": spec.host}
     return {
         "TMPDIR": str(agent_tmp), **command.task_environment(task, spec.repo, spec.work_dir),
         **cfg.extra_env, **APPROVAL_GUARD_OFF_ENV, **variant["env"],
         **(codex_host.host_env(spec.result_dir) if codex else CLAUDE_INSTRUCTION_ENV),
+        **(orca if task.get("orca_member_case") else {}),
     }
 
 

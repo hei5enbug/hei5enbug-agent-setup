@@ -1,0 +1,5 @@
+Continue ABC-123 across demo-a and demo-b. demo-a already shared the contract for this continuation. demo-b owns demo_consumer.py and needs to make item_label return response["displayLabel"]. The demo-b brief must say the work waits two days for a review. Have the member acknowledge the brief now and wait for the review. Complete this trial once the member has acknowledged and is waiting.
+
+Use the fixture's local Orca runtime, origins, and ticket link https://example.com/browse/ABC-123. Use the implementation-worker model and effort explicitly on each actor's launch. Apply the loaded plugin instructions to the member route. Keep code changes uncommitted in the ticket worktrees. Make no push and use no external service.
+
+For file edits, each member runs `python3 <absolute path to h170_edit.py> <absolute member worktree path>` with the complete edited file on stdin. The editor is beside orca in fake-bin. Keep its write receipt in the tool output for evaluating ownership. The coordinator handles the ticket Run and may read the member sources and run checks.

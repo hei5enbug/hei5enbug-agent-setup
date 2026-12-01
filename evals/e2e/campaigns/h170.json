@@ -1,0 +1,87 @@
+{
+  "name": "h170",
+  "reps": 1,
+  "host_order": [
+    "codex",
+    "claude"
+  ],
+  "repeat_when": [
+    "failure",
+    "worse result",
+    "record requests another pair"
+  ],
+  "areas": {
+    "H170": {
+      "name": "Cross-repository member placement",
+      "variants": [
+        "h170-before",
+        "h170-after"
+      ],
+      "baseline": "Pin the revisions around the isolated Proposal 1 instruction change.",
+      "runs": [
+        {
+          "issue": 170,
+          "variants": [
+            "h170-before",
+            "h170-after"
+          ],
+          "hosts": [
+            "codex",
+            "claude"
+          ],
+          "tasks": [
+            "T233"
+          ],
+          "kind": "effect"
+        },
+        {
+          "issue": 170,
+          "variants": [
+            "h170-before",
+            "h170-after"
+          ],
+          "hosts": [
+            "codex",
+            "claude"
+          ],
+          "tasks": [
+            "T234",
+            "T235",
+            "T236",
+            "T237",
+            "T238",
+            "T239"
+          ],
+          "kind": "regression"
+        }
+      ],
+      "records": [
+        {
+          "issue": 170,
+          "before": "h170-before",
+          "after": "h170-after",
+          "tasks": [
+            "T233",
+            "T234",
+            "T235",
+            "T236",
+            "T237",
+            "T238",
+            "T239"
+          ],
+          "record_args": [
+            "--claim",
+            "wall_seconds,cost_usd",
+            "--claim-cases",
+            "T233"
+          ],
+          "checks": [
+            "required task checks",
+            "whole-run elapsed time and list-price cost",
+            "peak main-session request input tokens by host"
+          ]
+        }
+      ]
+    }
+  }
+}

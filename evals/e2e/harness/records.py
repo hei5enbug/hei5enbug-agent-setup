@@ -29,7 +29,7 @@ VERDICTS = frozenset({PASS, FAIL, REPEAT, NOT_MEASURED, INVESTIGATE, BASELINE, A
 VERDICT_SUBJECTS = frozenset({"quality", "wall_seconds", "cost_usd", "claim"})
 TOP_FIELDS = ("issue", "cases", "variants", "runs", "verdicts")
 RUN_REQUIRED = ("case", "variant", "host", "models", "checks", "wall_seconds", "cost_usd")
-RUN_OPTIONAL = ("rep", "reviews", "review_stand_in", "hooks", "passed", "loop")
+RUN_OPTIONAL = ("rep", "reviews", "review_stand_in", "hooks", "passed", "loop", "main_peak_input_tokens")
 TOP_OPTIONAL = ("candidates",)
 LOOP_COUNTS = ("reviewer_runs", "main_turns")
 LOOP_TOKENS = ("main_tokens", "main_tokens_loop")
@@ -101,6 +101,8 @@ def run_problems(position: str, run: Any, cases: Sequence[str], variants: Mappin
         problems.append(f"{position} passed is not true or false")
     if "loop" in run:
         problems += loop_problems(position, run["loop"])
+    if "main_peak_input_tokens" in run and run["main_peak_input_tokens"] is not None and not count_ok(run["main_peak_input_tokens"]):
+        problems.append(f"{position} main_peak_input_tokens is not a nonnegative integer or null")
     if "wall_seconds" in run and run["wall_seconds"] is not None and not is_number(run["wall_seconds"]):
         problems.append(f"{position} wall_seconds is not a positive number or null")
     if "cost_usd" in run and run["cost_usd"] is not None and not is_number(run["cost_usd"], allow_zero=True):
@@ -341,8 +343,17 @@ def run_models(result_dir: Path, host: str, metrics: Mapping[str, Any]) -> dict[
         if status and known_model(status.get("model")):
             roles.setdefault(f"{ROLE_RUNNER_PREFIX}{status.get('role') or 'unknown'}",
                              {"model": known_model(status["model"]), "effort": known_effort(status.get("effort"))})
+    member_rollouts = set()
+    members = (read_json(result_dir / "metrics.json", {}) or {}).get("orca_members") or {}
+    for member in members.get("sessions", []):
+        if member.get("rollout"):
+            member_rollouts.add(member["rollout"])
+        models, efforts = member.get("models") or [], member.get("efforts") or []
+        if len(models) == 1 and known_model(models[0]) and member.get("repoId") in ("demo-a", "demo-b"):
+            effort = efforts[0] if len(efforts) == 1 else (member.get("effort") if host != HOST_CODEX and not efforts else None)
+            roles[f"orca-member:{member['repoId']}"] = {"model": known_model(models[0]), "effort": known_effort(effort)}
     if host == HOST_CODEX:
-        roles.update(codex_children(result_dir, set(collect.rollout_roles(calls))))
+        roles.update(codex_children(result_dir, set(collect.rollout_roles(calls)) | member_rollouts))
     rubric = read_json(result_dir / "grade" / "rubric.json", {}) or {}
     if known_model(rubric.get("grader")):
         effort = RUBRIC_FALLBACK_EFFORT if rubric.get("fallback") else RUBRIC_EFFORT
@@ -432,6 +443,9 @@ def campaign_runs(run_root: Path, campaign: str, variants: Sequence[str], tasks:
                  "models": run_models(result_dir, host, row), "checks": checks,
                  "wall_seconds": summary["wall_seconds"], "cost_usd": summary["cost_usd"]}
         entry["passed"] = summary["passed"]
+        member_metrics = (read_json(result_dir / "metrics.json", {}) or {}).get("orca_members")
+        if isinstance(member_metrics, Mapping):
+            entry["main_peak_input_tokens"] = member_metrics.get("main_peak_input_tokens")
         if isinstance(row.get("review_loop"), Mapping):
             entry["loop"] = loop_entry(row["review_loop"])
         reviews = next((check["data"]["reviews"] for check in grade["checks"]

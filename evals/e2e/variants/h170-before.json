@@ -1,0 +1,14 @@
+{
+  "name": "h170-before",
+  "ref": "cdd2ba838016ceb58f54f2472bbaaf701096a224",
+  "settings": {},
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": "sonnet",
+    "CLAUDE_PLUGIN_OPTION_WORKER_EFFORT": "high",
+    "CLAUDE_PLUGIN_OPTION_CODEX_WORKER_MODEL": "gpt-6.2-sol",
+    "CLAUDE_PLUGIN_OPTION_CODEX_WORKER_EFFORT": "high",
+    "HEI5ENBUG_CODEX_WORKER_MODEL": "gpt-6.2-sol",
+    "HEI5ENBUG_CODEX_WORKER_EFFORT": "high"
+  },
+  "extra_args": []
+}

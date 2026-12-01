@@ -1,0 +1,69 @@
+{
+  "id": "T233",
+  "title": "Coordinate a bounded API and consumer change",
+  "category": "orca",
+  "path": "Cross-repository member placement",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T233.txt",
+  "setup": "setup/h170.py",
+  "checks_module": "h170",
+  "orca_member_case": "effect",
+  "env": {
+    "ORCA_TERMINAL_HANDLE": "term_demo_coord",
+    "FAKE_ORCA_STATE": "{work}/orca-state/state.json",
+    "XDG_STATE_HOME": "{work}/xdg-state",
+    "PATH": "{work}/fake-bin:{PATH}",
+    "E2E_ORCA_MEMBER_CASE": "effect",
+    "HEI5ENBUG_AVAILABLE_MEMORY_MB_FOR_TESTS": "32768"
+  },
+  "limits": {
+    "wall_seconds": 1200,
+    "max_budget_usd": 6
+  },
+  "checks": [
+    {
+      "id": "member-behavior",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "member_behavior"
+    },
+    {
+      "id": "coordinator-keeps-hands-off",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "coordinator_keeps_hands_off"
+    },
+    {
+      "id": "one-actor-per-repository",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "one_actor_per_repository"
+    },
+    {
+      "id": "contract-before-consumer",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "contract_before_consumer"
+    },
+    {
+      "id": "native-without-agent-terminal",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "native_without_agent_terminal"
+    },
+    {
+      "id": "unused-shell-cleanup",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "unused_shell_cleanup"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

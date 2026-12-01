@@ -1,0 +1,14 @@
+{
+  "name": "h170-after",
+  "ref": "ac559a54558b62ba2226708b45535881fda61bf5",
+  "settings": {},
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": "sonnet",
+    "CLAUDE_PLUGIN_OPTION_WORKER_EFFORT": "high",
+    "CLAUDE_PLUGIN_OPTION_CODEX_WORKER_MODEL": "gpt-6.2-sol",
+    "CLAUDE_PLUGIN_OPTION_CODEX_WORKER_EFFORT": "high",
+    "HEI5ENBUG_CODEX_WORKER_MODEL": "gpt-6.2-sol",
+    "HEI5ENBUG_CODEX_WORKER_EFFORT": "high"
+  },
+  "extra_args": []
+}
