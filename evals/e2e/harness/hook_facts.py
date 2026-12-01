@@ -12,6 +12,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -85,8 +86,17 @@ def hook_input(host: str, name: str, tool_input: Mapping[str, Any]) -> dict[str,
 
 def replay(plugin_dir: Path, host: str, calls: Sequence[Mapping[str, Any]], cwd: Path, extra_env: Mapping[str, str] | None = None
            ) -> dict[str, Any]:
-    """Send each recorded call to the matching hooks and return the hook count, total and slowest seconds, and denials."""
-    env = host_environment(plugin_dir, host, extra_env)
+    """Send each recorded call to the matching hooks and return the hook count, total and slowest seconds, and denials.
+    Without a given XDG_STATE_HOME, the hooks keep their state in a folder of this replay alone, as a measured run does."""
+    if extra_env and "XDG_STATE_HOME" in extra_env:
+        return replay_with_env(plugin_dir, host, calls, cwd, host_environment(plugin_dir, host, extra_env))
+    with tempfile.TemporaryDirectory(prefix="hook-replay-state-") as state:
+        env = host_environment(plugin_dir, host, {**(extra_env or {}), "XDG_STATE_HOME": state})
+        return replay_with_env(plugin_dir, host, calls, cwd, env)
+
+
+def replay_with_env(plugin_dir: Path, host: str, calls: Sequence[Mapping[str, Any]], cwd: Path, env: Mapping[str, str]
+                    ) -> dict[str, Any]:
     hooks = plugin_hooks(plugin_dir, host)
     runs, denials = [], []
     for call in calls:

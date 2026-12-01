@@ -85,6 +85,26 @@ class HookFactsTest(unittest.TestCase):
         bad = records.run_problems("runs[0]", {**run, "hooks": 3}, ["T1"], {"a": {}})
         self.assertEqual((good, bad), ([], ["runs[0] hooks is not an object"]))
 
+    def test_재생은_공유_상태의_요청_예산을_쓰지_않는다(self):
+        """같은 재생을 요청 상한보다 많이 반복해도 요청 예산 훅이 거부하지 않는다."""
+        # given
+        codex_home = self.root / "codex-home"
+        (codex_home / "agents").mkdir(parents=True)
+        (codex_home / "agents" / "worker.toml").write_text('name = "worker"\n', encoding="utf-8")
+        calls = [{"name": "spawn_agent", "id": "1", "input": {"subagent_type": "worker", "prompt": "작업", "task_name": "w1",
+                                                              "model": "gpt-6.2-sol", "reasoning_effort": "high"}}]
+        env = {"CODEX_HOME": str(codex_home), "HEI5ENBUG_CODEX_WORKER_MODEL": "auto", "HEI5ENBUG_CODEX_WORKER_EFFORT": "high",
+               "HEI5ENBUG_CODEX_REQUEST_RUN_CAP": "1"}
+        shared = self.root / "shared-state"
+
+        # when
+        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(shared)}):
+            results = [hook_facts.replay(REPO_ROOT, "codex", calls, self.root, env) for _ in range(3)]
+
+        # then
+        self.assertEqual([r["replay_denials"] for r in results], [[], [], []])
+        self.assertFalse(shared.exists())
+
     def test_Codex_재생의_worker_생성은_Codex로_평가되고_agent_type_worker로_읽힌다(self):
         """Codex 재생의 spawn_agent는 agent_type과 message로 가드에 가고, worker 짝이 아닌 모델은 worker 이름으로 거부된다."""
         # given
