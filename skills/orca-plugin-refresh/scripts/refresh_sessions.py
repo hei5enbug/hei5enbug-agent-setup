@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import os
 import re
 import time
@@ -8,7 +7,7 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 import refresh_claims as claims
-from refresh_core import HANDLE, SESSION_CONTEXT, RefreshError, parse_time
+from refresh_core import FOLLOW_UP_SECONDS, HANDLE, SESSION_CONTEXT, RefreshError, parse_time, read_marker
 from refresh_codex_session import replaced_before_start
 from refresh_dialog import answer_compact_dialog, dialog_open
 from refresh_host_record import COMMAND_RECORD_PREFIXES, TRANSCRIPT_TAIL_BYTES, background_pending, record_state
@@ -80,17 +79,6 @@ def terminal_host(orca: Orca, terminal: dict, sleep: Callable[[float], None] = t
         if attempt < SCREEN_REREADS:
             sleep(SCREEN_REREAD_SECONDS)
     return host if host == "claude" and session_process_present(terminal["handle"]) else None
-
-
-def read_marker(handle: str) -> dict | None:
-    directory = SESSION_CONTEXT.marker_directory()
-    if directory is None or not HANDLE.fullmatch(handle):
-        return None
-    try:
-        payload = json.loads((directory / f"{handle}.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    return payload if isinstance(payload, dict) else None
 
 
 def host_record(entry: dict, actions: list[str] | None = None) -> str | None:
@@ -450,10 +438,14 @@ def fail_restore(entry: dict, detail: str) -> None:
         entry.update(status="failed", detail=detail)
 
 
-def release_held(orca: Orca, entry: dict) -> bool:
+def release_held(orca: Orca, entry: dict, live: dict[str, dict] | None = None) -> bool:
     """Give a cleared draft back once the entry has no action left; True while the entry still holds input."""
     if not entry.get("input_held") or entry["status"] in ("pending", "sent"):
         return False
+    if live is not None and terminal_gone(entry, live):
+        drop_held(entry)
+        entry.update(status="failed", detail="input_restore_unconfirmed")
+        return True
     if entry["status"] != "restoring":
         entry["outcome"] = (entry["status"], entry.get("detail"))
         entry.update(status="restoring", restore_started=time.time())
@@ -470,6 +462,7 @@ def release_held(orca: Orca, entry: dict) -> bool:
         return True
     if time.time() - entry["restore_started"] < RESTORE_WAIT_SECONDS and orca.mail_pending(handle):
         return True
+    deadline = entry.get("deadline", entry["restore_started"] + FOLLOW_UP_SECONDS)
     try:
         try:
             line = read_line(orca, handle)
@@ -477,16 +470,21 @@ def release_held(orca: Orca, entry: dict) -> bool:
             line = None
         wait, line, cleaned = recover_probe(orca, entry, line)
         if wait not in (None, PROBE_KEPT) or not isinstance(line, str):
-            if time.time() - entry["restore_started"] < RESTORE_WAIT_SECONDS:
+            if time.time() < deadline:
                 return True
-            empty = False
+            empty, failure = False, "input_restore_unconfirmed"
         elif not cleaned and text is not None and line != text and leftover_of(text, line):
             failure = "input_restore_unconfirmed"
             empty = complete_line(orca, handle, text, line)
         else:
-            empty = cleaned or line_empty(orca, handle, entry.setdefault("line_probes", {}))[0]
-            if not empty and time.time() - entry["restore_started"] < RESTORE_WAIT_SECONDS:
-                return True
+            empty, observed = (True, line) if cleaned else line_empty(orca, handle, entry.setdefault("line_probes", {}))
+            if not empty:
+                if not isinstance(observed, str) or has_pending_probe(entry):
+                    if time.time() < deadline:
+                        return True
+                    failure = "input_restore_unconfirmed"
+                elif time.time() - entry["restore_started"] < RESTORE_WAIT_SECONDS:
+                    return True
             if empty:
                 failure = "input_restore_unconfirmed"
                 if text is None:
@@ -781,7 +779,7 @@ def drive(orca: Orca, sessions: list[dict], state: dict, deadline: float, sleep:
         except RefreshError:
             live = None
         for entry in active:
-            if release_held(orca, entry):
+            if release_held(orca, entry, live):
                 continue
             if live is None:
                 entry["detail"] = "terminal_list_unavailable"

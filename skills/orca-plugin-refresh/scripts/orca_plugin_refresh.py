@@ -26,7 +26,7 @@ import refresh_sessions as driver  # noqa: E402
 from refresh_claude_update import attach_claude_update, run_claude_update  # noqa: E402
 from refresh_codex_release import cached_root, install_time, prepare_marketplaces, verify_files, verify_hook  # noqa: E402
 from refresh_core import (  # noqa: E402
-    CODEX_HOOK_TRUST, HANDLE, HOSTS, MARKETPLACE, PLUGIN, PLUGIN_ID, PLUGIN_ROOT, RUN_ID, SESSION_CONTEXT, RefreshError,
+    CODEX_HOOK_TRUST, FOLLOW_UP_SECONDS, HANDLE, HOSTS, MARKETPLACE, PLUGIN, PLUGIN_ID, PLUGIN_ROOT, RUN_ID, SESSION_CONTEXT, RefreshError,
     exclusive, executable, load_plugin_script, load_run, now, parse_time, run, run_json, run_path, save_json, state_root, update_run,
 )
 from refresh_feed import RunFeed  # noqa: E402
@@ -74,7 +74,6 @@ from refresh_probe import DRAFT_UNJUDGED, PROBE_KEY, PROBE_LEFT, PROBE_UNJUDGED,
 from refresh_sessions import HELD_INPUT, OPEN_STATUSES, host_record, release_held  # noqa: E402
 
 RUNTIME_PATHS = ("skills", "instructions", "scripts", "hooks", "config", "agents", "standalone-agents", ".claude-plugin", ".codex-plugin")
-FOLLOW_UP_SECONDS = 6 * 60 * 60
 SELF_WAIT_SECONDS = FOLLOW_UP_SECONDS
 NOTIFY_SECONDS = 120
 DEFAULT_APPLY_SECONDS = 20

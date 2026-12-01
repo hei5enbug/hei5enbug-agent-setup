@@ -161,6 +161,7 @@ class ProbeInterruptedTest(unittest.TestCase):
     def test_새_apply가_혼자_남은_확인_글자를_하나_지우고_명령을_보낸다(self):
         """확인 글자를 쓴 직후 읽기가 실패해도, 새 apply에서 그 글자 하나만 지우고 명령을 보낸다."""
         # Given
+        self.write_marker(HANDLE, "claude", transcript=Path(self.temp.name) / "demo-original.jsonl")
         fake = ScreenReadOrca([terminal(HANDLE, "claude")], ghosts={HANDLE: "demo suggestion"}, on_send=self.simulate)
         fake.fail_after_probe = True
         original = self.session(fake)
@@ -178,6 +179,95 @@ class ProbeInterruptedTest(unittest.TestCase):
         self.assertEqual("demo suggestion", fake.screen(HANDLE)[1])
         self.assertEqual([(HANDLE, "/reload-plugins")], fake.sent)
         self.assertEqual("done", restarted["status"])
+
+    def test_대화가_바뀌면_앞선_확인의_기록으로_새_대화의_글자를_지우지_않는다(self):
+        """같은 터미널에서 다른 대화가 시작되면 앞선 확인 기록을 버리고 새 대화에 사용자가 쓴 글자는 그대로 둔다."""
+        # Given
+        self.write_marker(HANDLE, "claude", transcript=Path(self.temp.name) / "demo-original.jsonl")
+        fake = ScreenReadOrca([terminal(HANDLE, "claude")], ghosts={HANDLE: ONE})
+        fake.fail_after_probe = True
+        self.pump(fake, self.session(fake), 2)
+        self.write_marker(HANDLE, "claude", transcript=Path(self.temp.name) / "demo-replacement.jsonl")
+        fake.typed[HANDLE] = "x"
+        entry = self.session(fake)
+
+        # When
+        self.pump(fake, entry, 1)
+
+        # Then
+        self.assertEqual("x", fake.draft(HANDLE))
+        self.assertEqual([(HANDLE, "x")], fake.keystrokes)
+        self.assertEqual([], fake.sent)
+        self.assertFalse(refresh_probe.has_pending_probe(entry))
+
+    def test_보내지_못한_확인_글자의_기록으로_사용자가_쓴_글자를_지우지_않는다(self):
+        """확인 키가 거부되거나 전송 전에 막히면 그 뒤에 사용자가 쓴 글자를 지우지 않는다."""
+        # Given
+        self.write_marker(HANDLE, "claude", transcript=Path(self.temp.name) / "demo-original.jsonl")
+        for code in ("input_not_accepted", "already_running", "session_claimed", "command_failed"):
+            with self.subTest(code=code):
+                fake = ScreenReadOrca([terminal(HANDLE, "claude")], ghosts={HANDLE: ONE})
+                error = refresh.RefreshError(code, "Probe was not sent.")
+                if code == "command_failed":
+                    error.__cause__ = OSError("Could not start Orca.")
+                with base.patch.object(fake, "keys", side_effect=error):
+                    self.pump(fake, self.session(fake), 2)
+                fake.typed[HANDLE] = "x"
+                entry = self.session(fake)
+
+                # When
+                self.pump(fake, entry, 1)
+
+                # Then
+                self.assertEqual("x", fake.draft(HANDLE))
+                self.assertEqual([], fake.keystrokes)
+                self.assertFalse(refresh_probe.has_pending_probe(entry))
+
+    def test_대화의_신원을_확인하지_못하면_확인_글자를_지우지_않는다(self):
+        """확인 키는 보내졌지만 대화의 신원을 모르면 초안이 그 글자 하나인 경우에도 그대로 둔다."""
+        # Given
+        fake = ScreenReadOrca([terminal(HANDLE, "claude")], ghosts={HANDLE: ONE})
+        fake.fail_after_probe = True
+        self.pump(fake, self.session(fake), 2)
+        entry = self.session(fake)
+
+        # When
+        self.pump(fake, entry, 1)
+
+        # Then
+        self.assertEqual("x", fake.draft(HANDLE))
+        self.assertEqual([(HANDLE, "x")], fake.keystrokes)
+        self.assertEqual(("pending", "probe_interrupted_check_input"), (entry["status"], entry["detail"]))
+
+    def test_초안을_세_분_넘게_읽지_못해도_기한_안에_다시_읽으면_복원한다(self):
+        """지운 초안을 복원하기 전에 화면 읽기가 세 분 넘게 실패해도 글을 메모리에 두고 기한 안에 읽기가 돌아오면 복원한다."""
+        # Given
+        clock = base.SimulatedClock(self, refresh_follow, refresh_sessions, refresh_probe)
+        start = clock.time()
+
+        def after_send(fake, handle, command):
+            self.simulate(fake, handle, command)
+            fake.unreadable = "missing"
+
+        fake = ScreenReadOrca([terminal(HANDLE, "claude")], typed={HANDLE: "demo draft"}, on_send=after_send)
+        entry = self.session(fake)
+        entry["deadline"] = start + 240
+        waiting = []
+
+        def sleep(seconds):
+            clock.sleep(2)
+            if clock.time() - start == 190:
+                waiting.append((entry["status"], list(fake.keystrokes)))
+                fake.unreadable = None
+
+        # When
+        refresh.follow_up(fake, [entry], self.state, sleep=sleep)
+
+        # Then
+        self.assertEqual([("restoring", fake.keystrokes[:-1])], waiting)
+        self.assertEqual([(HANDLE, "/reload-plugins")], fake.sent)
+        self.assertEqual("demo draft", fake.draft(HANDLE))
+        self.assertEqual(("done", "restored"), (entry["status"], entry["input"]))
 
     def test_초안이_다른_추천으로_바뀌어도_확인_글자가_없으면_기다렸다가_안정되면_다시_확인해_보낸다(self):
         """확인 뒤 추천 문구가 글자 없이 바뀌면 실패로 두지 않고 대기로 남기며, 새 문구가 안정되면 다음 확인이 끝나 명령을 보내고 done으로 끝난다."""
@@ -242,6 +332,8 @@ class ProbeInterruptedTest(unittest.TestCase):
         recovered, blocked = HANDLE, "term_demo-b"
         # Given
         fake = ScreenReadOrca([terminal(handle, "claude") for handle in (recovered, blocked)], on_send=self.simulate)
+        for handle in (recovered, blocked):
+            self.write_marker(handle, "claude", transcript=Path(self.temp.name) / f"{handle}.jsonl")
         entries = refresh.plan_sessions(fake, self.state, "never", [])
         live = {item["handle"]: item for item in fake.terminals()}
         for entry in entries:

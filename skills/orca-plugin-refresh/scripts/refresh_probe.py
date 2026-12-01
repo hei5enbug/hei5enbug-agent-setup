@@ -6,7 +6,7 @@ import time
 from typing import Callable
 
 import refresh_claims as claims
-from refresh_core import RefreshError, save_json, state_root
+from refresh_core import RefreshError, read_marker, save_json, state_root
 from refresh_orca import Orca
 
 
@@ -16,6 +16,12 @@ PROBE_KEPT = "probe_kept_interrupted"
 PROBE_UNJUDGED = "probe_interrupted_check_input"
 PROBE_LEFT = "probe_character_left"
 DRAFT_UNJUDGED = "input_line_unreadable"
+
+
+def conversation(handle: str) -> str | None:
+    marker = read_marker(handle) or {}
+    path = marker.get("transcript_path")
+    return digest(path) if marker.get("host") == "claude" and isinstance(path, str) and path else None
 
 
 def settle(read: Callable[[], object], until: Callable[[object], bool], sleep: Callable[[float], None], seconds: float = 3.0) -> object:
@@ -77,12 +83,22 @@ def claude_draft_state(orca: Orca, handle: str, draft: str, sleep: Callable[[flo
     if not claims.take(handle) or probe_record(handle):
         return "interrupted"
     before = digest(draft)
-    record = {"before": before, "length": len(draft)}
+    origin = conversation(handle)
+    record = {"before": before, "length": len(draft), "conversation": origin}
     save_json(probe_path(handle), record)
     try:
         orca.keys(handle, PROBE_KEY)
+    except RefreshError as error:
+        if error.code in claims.TRANSIENT or error.code == "input_not_accepted" or (
+            error.code == "command_failed" and isinstance(error.__cause__, OSError)
+        ):
+            clear_probe(handle)
+        return "interrupted"
+    try:
         probed = settle(lambda: orca.draft(handle), lambda value: value != draft, sleep)
     except RefreshError:
+        return "interrupted"
+    if conversation(handle) != origin:
         return "interrupted"
     position = probe_position(draft, probed)
     if probed == draft or position is None:
@@ -136,6 +152,12 @@ def has_pending_probe(entry: dict) -> bool:
     return entry.get("host") == "claude" and bool(entry.get("probe_before") or probe_record(entry["handle"]))
 
 
+def finish_recovery(entry: dict) -> None:
+    clear_probe(entry["handle"])
+    for key in ("probe_before", "probe_position", "draft_seen"):
+        entry.pop(key, None)
+
+
 def recover_probe(orca: Orca, entry: dict, shown: object, sleep: Callable[[float], None] = time.sleep) -> tuple[str | None, object, bool]:
     """Return the wait reason, current draft, and whether cleanup confirmed an empty input line."""
     handle = entry["handle"]
@@ -152,6 +174,10 @@ def recover_probe(orca: Orca, entry: dict, shown: object, sleep: Callable[[float
     before = record.get("before") or entry.get("probe_before")
     if before is None:
         return PROBE_KEPT, shown, False
+    origin, current = record.get("conversation"), conversation(handle)
+    if origin and current and current != origin:
+        finish_recovery(entry)
+        return PROBE_KEPT, shown, False
     cleaned = False
     if not clean_line(shown, before):
         if shown != PROBE_KEY:
@@ -164,7 +190,7 @@ def recover_probe(orca: Orca, entry: dict, shown: object, sleep: Callable[[float
                         break
             return PROBE_UNJUDGED, shown, False
         try:
-            if orca.draft(handle) != PROBE_KEY:
+            if not origin or orca.draft(handle) != PROBE_KEY or conversation(handle) != origin:
                 return PROBE_UNJUDGED, shown, False
         except RefreshError:
             return PROBE_UNJUDGED, None, False
@@ -182,9 +208,7 @@ def recover_probe(orca: Orca, entry: dict, shown: object, sleep: Callable[[float
                 entry["probe_position"] = 1
             return PROBE_UNJUDGED, shown, False
         cleaned = not shown or digest(shown) == before
-    clear_probe(handle)
-    for key in ("probe_before", "probe_position", "draft_seen"):
-        entry.pop(key, None)
+    finish_recovery(entry)
     return PROBE_KEPT, shown, cleaned
 
 

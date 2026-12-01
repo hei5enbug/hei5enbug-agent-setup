@@ -348,7 +348,7 @@ def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[flo
             for entry in active:
                 report()
                 entry.pop("recovered_draft", None)
-                if release_held(orca, entry):
+                if release_held(orca, entry, live):
                     continue
                 queue_now = False
                 if entry["status"] == "pending":

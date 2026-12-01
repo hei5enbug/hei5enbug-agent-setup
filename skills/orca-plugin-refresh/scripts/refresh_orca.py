@@ -224,8 +224,11 @@ class Orca:
         with self.typing_lock():
             claims.refuse(handle)
             send = self.call("terminal", "send", "--terminal", handle, "--text", text).get("send")
-        if not isinstance(send, dict) or send.get("accepted") is not True:
+        accepted = send.get("accepted") if isinstance(send, dict) else None
+        if accepted is False:
             raise RefreshError("input_not_accepted", "Orca did not accept the keystroke.")
+        if accepted is not True:
+            raise RefreshError("orca_invalid", "Orca did not report whether it accepted the keystroke.")
 
     def close(self, handle: str) -> None:
         with self.typing_lock():

@@ -25,6 +25,7 @@ HANDLE = re.compile(r"^[A-Za-z0-9._:-]{1,200}$")
 RUN_STATE_WAIT_SECONDS = 60.0
 SESSIONS_LOCK_WAIT_SECONDS = 30.0
 HOST_COMMAND_TIMEOUT = 180.0
+FOLLOW_UP_SECONDS = 6 * 60 * 60
 SUBCOMMAND_WORDS = 3
 
 
@@ -61,6 +62,17 @@ def load_plugin_script(name: str):
 
 SESSION_CONTEXT = load_plugin_script("session_context")
 CODEX_HOOK_TRUST = load_plugin_script("codex_hook_trust")
+
+
+def read_marker(handle: str) -> dict | None:
+    directory = SESSION_CONTEXT.marker_directory()
+    if directory is None or not HANDLE.fullmatch(handle):
+        return None
+    try:
+        payload = json.loads((directory / f"{handle}.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
 
 
 def executable(name: str) -> str:

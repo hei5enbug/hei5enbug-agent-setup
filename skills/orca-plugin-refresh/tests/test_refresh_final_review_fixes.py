@@ -6,6 +6,7 @@ import os
 import time
 import unittest
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -502,6 +503,7 @@ class ProbeBackspaceTest(unittest.TestCase):
     def test_확인_글자를_지우는_백스페이스가_잠금_시간을_넘기면_새로고침으로_보고하지_않고_글자_위치를_알린다(self):
         """term_demo-a의 확인 글자를 지우는 백스페이스가 막히면 명령을 보내지 않고 failed, probe_character_left와 글자 위치로 끝낸다."""
         # Given
+        self.write_marker(A, "claude", transcript=Path(self.temp.name) / "demo-original.jsonl")
         fake = DeniedBackspaceOrca([terminal(A, "claude")], on_send=self.simulate, ghosts={A: ONE})
         live = {A: terminal(A, "claude")}
         entry = refresh.plan_sessions(fake, self.state, "never", [])[0]
