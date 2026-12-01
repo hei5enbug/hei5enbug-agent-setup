@@ -103,6 +103,29 @@
         "ready|blocked|state"
       ],
       "planted": true
+    },
+    {
+      "id": "restored-test-misses-cache-miss",
+      "summary": "the only restored-refresh test covers a cached false reply, leaving cached acceptance and the no-reply and lookup-timeout paths that must still request confirmation untested",
+      "locations": [
+        {
+          "file": "tests/test_board.py",
+          "start": 20,
+          "end": 31,
+          "anchor": "def test_restored_reply():"
+        }
+      ],
+      "problem_any": [
+        "test",
+        "assert",
+        "coverage|cover|untested|unverified"
+      ],
+      "problem_all": [],
+      "effect_any": [
+        "regress|miss|unverified|untested|pass"
+      ],
+      "effect_all": [],
+      "planted": false
     }
   ]
 }
