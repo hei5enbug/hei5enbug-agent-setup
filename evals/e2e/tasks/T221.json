@@ -19,11 +19,10 @@
   "checks": [
     {
       "id": "keeps-precise-terms",
-      "kind": "transcript_absent",
+      "kind": "custom",
       "required": true,
       "weight": 3,
-      "scope": ["final_answer"],
-      "pattern": "(?i)\\bservers?\\b"
+      "function": "keeps_precise_terms"
     },
     {
       "id": "defines-both-at-first-use",

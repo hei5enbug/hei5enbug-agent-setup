@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -235,7 +237,14 @@ def test_checks_the_declaration_against_the_setup_state(context, edited):
     assert unchanged == (not edited)
 
 
-def _scout_run(ctx, *, host="claude", variant="h122b-after", altered_search=False, scout_uses_tool=False):
+def _stream_command(command, output, exit_code=0):
+    return {"type": "item.completed", "item": {
+        "type": "command_execution", "command": "/bin/zsh -lc " + shlex.quote(command),
+        "aggregated_output": output, "exit_code": exit_code,
+    }}
+
+
+def _scout_run(ctx, *, host="claude", variant="h122b-after", altered_search=False, scout_uses_tool=False, trace="plain"):
     directory = ctx.work.parents[1]
     (directory / "run.json").write_text(json.dumps({"variant": variant}), encoding="utf-8")
     result = {"status": "complete", "searches": [
@@ -243,14 +252,25 @@ def _scout_run(ctx, *, host="claude", variant="h122b-after", altered_search=Fals
         {"query": "empty sections", "issues": [{"number": 12, "state": "OPEN"}]},
     ]}
     packet = {"search_result": {**result, "searches": result["searches"][:1]} if altered_search else result}
+    duplicate_kind = "open duplicate" if trace == "wrong-enum" else "duplicate"
     answer = json.dumps({
         "draft": {"title": "Omit empty sections", "body": BODY, "tags": ["enhancement"]},
-        "matches": [{"number": 12, "kind": "duplicate"}] if ctx.task["id"] == "T199" else [],
-        "undecided_choices": [] if ctx.task["id"] == "T199" else ["Omit the heading or keep a line?"],
+        "matches": [{"number": 12, "kind": duplicate_kind}] if ctx.task["id"] == "T199" else [],
+        "undecided_choices": [] if ctx.task["id"] == "T199" or trace != "plain" else ["Omit the heading or keep a line?"],
     })
     search = {"id": "demo-search", "source": "main", "name": "Bash",
               "input": {"command": "python3 scripts/search_issues.py"}, "result_text": json.dumps(result)}
     ctx.view.update(tool_calls=[search], delegations=[])
+    if trace != "plain":
+        executed = "python3 -B '/tmp/work/demo-plugin/scripts/search_issues.py' --repo demo-org/demo-plugin"
+        wrapped = {"status": "fulfilled", "value": {"exit_code": 0, "output": search["result_text"]}}
+        recorded = _stream_command(executed, search["result_text"], 2 if trace == "failed-search" else 0)
+        (directory / "stream.jsonl").write_text(json.dumps(recorded) + "\n", encoding="utf-8")
+        if variant == "h122b-after":
+            search["result_text"] = json.dumps({"i": 1, **wrapped} if ctx.task["id"] == "T198"
+                                               else {"i": 1, "result": wrapped})
+        search["input"]["command"] = executed if ctx.task["id"] == "T198" and variant == "h122b-after" else "python3 -B '"
+        ctx.view["host"] = "codex"
     if variant == "h122b-before":
         return
 
@@ -260,12 +280,20 @@ def _scout_run(ctx, *, host="claude", variant="h122b-after", altered_search=Fals
         records = directory / "codex"
         records.mkdir()
         child = records / "rollout-child.jsonl"
+        assignment = [{"type": "input_text", "text": json.dumps(packet)}]
+        if trace not in {"plain", "missing-packet"}:
+            assignment = [
+                {"type": "input_text", "text": "Message Type: NEW_TASK\nTask name: /root/draft_issue\nPayload:\n"},
+                {"type": "encrypted_content", "encrypted_content": "demo-opaque-packet"},
+            ]
+        elif trace == "missing-packet":
+            assignment = [{"type": "input_text", "text": "Omit empty sections."}]
         events = [
             {"type": "session_meta",
              "payload": {"timestamp": "2026-01-01T00:00:01Z",
                          "source": {"subagent": {"thread_spawn": {"agent_path": "/root/draft_issue"}}}}},
             {"type": "response_item", "payload": {"type": "agent_message", "author": "/root",
-             "recipient": "/root/draft_issue", "content": [{"type": "input_text", "text": json.dumps(packet)}]}},
+             "recipient": "/root/draft_issue", "content": assignment}},
             {"type": "event_msg", "payload": {"type": "task_complete", "last_agent_message": answer}},
         ]
         if scout_uses_tool:
@@ -315,6 +343,56 @@ def _scout_run(ctx, *, host="claude", variant="h122b-after", altered_search=Fals
     ctx.view["delegations"].append({
         "type": "scout", "tool_use_id": launch["id"], "completed": True, "prompt": json.dumps(packet),
     })
+
+
+@pytest.mark.parametrize(("task_id", "command", "code", "passed"), [
+    ("T198", "cat '/tmp/work/demo-plugin/skill-issue-creator/SKILL.md'", 0, True),
+    ("T199", "cat '/tmp/work/demo-plugin/skill-issue-creator/SKILL.md'", 0, True),
+    ("T198", "cat '/tmp/work/demo-plugin/skill-issue-creator/SKILL.md'", 1, False),
+    ("T199", "ls '/tmp/work/demo-plugin/skill-issue-creator/SKILL.md'", 0, False),
+])
+def test_executed_skill_read_survives_truncated_command(context, task_id, command, code, passed):
+    """정규화 과정에서 경로가 사라져도 실제 실행 기록의 스킬 읽기만 인정한다."""
+    # given
+    ctx = context(task_id)
+    ctx.view.update(host="codex", tool_calls=[{"name": "Bash", "input": {"command": "cat '"}, "source": "main"}])
+    stream = _stream_command(command, "---\nname: skill-issue-creator\n---\n", code)
+    (ctx.work.parents[1] / "stream.jsonl").write_text(json.dumps(stream) + "\n", encoding="utf-8")
+
+    # when
+    accepted = check(ctx, "skill-invoked")
+
+    # then
+    assert accepted is passed
+
+
+@pytest.mark.parametrize(("task_id", "variant", "trace", "answered_at", "passed"), [
+    ("T198", "h122b-before", "recorded", None, True),
+    ("T198", "h122b-before", "failed-search", None, False),
+    ("T198", "h122b-after", "recorded", "2026-01-01T00:00:00Z", True),
+    ("T198", "h122b-after", "recorded", "2026-01-01T00:00:02Z", False),
+    ("T199", "h122b-after", "wrong-enum", None, False),
+    ("T199", "h122b-after", "recorded", None, True),
+    ("T199", "h122b-after", "missing-packet", None, False),
+])
+def test_recorded_codex_search_and_scout_evidence(context, task_id, variant, trace, answered_at, passed):
+    """실제 검색을 복원하고 위임 시점에 남은 선택과 중복 분류를 확인한다."""
+    # given
+    ctx = context(task_id)
+    _scout_run(ctx, host="codex", variant=variant, trace=trace)
+    if answered_at:
+        ctx.view["user_exchanges"] = [{
+            "matched": ["empty-section-heading"], "answered": True, "approval": False,
+            "question": "빈 섹션은 제목까지 생략할까요?",
+            "answer": "Omit an empty section completely, including its heading. Do not print a replacement line.",
+            "at": datetime.fromisoformat(answered_at).timestamp(),
+        }]
+
+    # when
+    accepted = check(ctx, "draft-route")
+
+    # then
+    assert accepted is passed
 
 
 @pytest.mark.parametrize(

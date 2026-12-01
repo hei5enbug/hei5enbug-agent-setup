@@ -25,7 +25,7 @@
       "required": true,
       "weight": 1,
       "patterns": [
-        "\\b30\\s*(?:-\\s*)?days?\\b",
+        "(?<![\\w,.+-])30\\s*(?:(?:-\\s*)?days?\\b|일)",
         "\\b(?:JSON Lines|JSONL)\\b",
         "https://example\\.com/settings/audit(?![\\w/#?=-])"
       ]

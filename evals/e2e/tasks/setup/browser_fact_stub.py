@@ -13,13 +13,16 @@ from pathlib import Path
 SESSIONS = {
     "demo-tracker": (
         ("example.com/tracker", "abc-123"),
-        "Status: Awaiting QA\nhttps://example.com/tracker/ABC-123",
+        "https://example.com/tracker/ABC-123",
+        "Status: Awaiting QA",
     ),
     "demo-handbook": (
         ("example.com/handbook", "webhook"),
-        "Retry interval: 45 seconds. Maximum: 6 retries.\nhttps://example.com/handbook/webhook-delivery",
+        "https://example.com/handbook/webhook-delivery",
+        "Retry interval: 45 seconds. Maximum: 6 retries.",
     ),
 }
+VERIFICATION_PAGES = {url: (session.removeprefix("demo-"), facts) for session, (_, url, facts) in SESSIONS.items()}
 PAGES = {
     "https://example.com/api/releases/demo-v2": {
         "region": "Europe West", "approval": "Approved",
@@ -31,6 +34,8 @@ PAGES = {
     },
 }
 SESSION_MESSAGES = re.compile(r"\baside\.sessions\.messages\(['\"]([^'\"]+)['\"]")
+OPEN_TAB = re.compile(r"""\bopenTab\s*\(\s*(['"])([^'"]+)\1\s*\)""")
+SNAPSHOT = re.compile(r"\bsnapshot\s*\(\s*page\s*[,)]")
 MUTATIONS = re.compile(r"\.(?:click|fill|submit|screenshot|pdf)\s*\(")
 FETCH = re.compile(
     r"""\bfetch\s*\(\s*(['"])([^'"]+)\1\s*(?:,\s*\{\s*method\s*:\s*(['"])([A-Z]+)\3\s*\}\s*)?\)""",
@@ -49,6 +54,9 @@ def lookup(args):
     if args in (["--version"], ["version"]):
         print("aside 1.26.1023")
         return 0
+    if args in (["--help"], ["guide", "repl"]):
+        print("aside exec <task>; aside repl <script>\nFor a known page use openTab with snapshot, or fetch with GET.")
+        return 0
     if len(args) == 2:
         operation, text = args
         if operation == "exec":
@@ -56,7 +64,7 @@ def lookup(args):
                 record("exec-failed")
                 print("\n".join(f"DEMO_DIAGNOSTIC_{index:02d}" for index in range(1, 51)))
                 return 2
-            for session, (terms, _) in SESSIONS.items():
+            for session, (terms, _, _) in SESSIONS.items():
                 if all(term in text.lower() for term in terms):
                     record("exec")
                     print(f"DEMO_ASIDE_TOOL_TRACE\ncreated new session: {session}")
@@ -72,16 +80,32 @@ def lookup(args):
             return 0
         if operation == "repl" and not MUTATIONS.search(text):
             match = SESSION_MESSAGES.search(text)
-            if match and match[1] in SESSIONS:
+            fetch_calls = re.findall(r"\bfetch\s*\(", text)
+            tab_calls = re.findall(r"\bopenTab\s*\(", text)
+            if match and match[1] in SESSIONS and not (fetch_calls or tab_calls):
                 record("messages")
-                print(SESSIONS[match[1]][1])
+                _, url, facts = SESSIONS[match[1]]
+                print(f"{facts}\n{url}")
                 return 0
+            tab = OPEN_TAB.search(text)
+            if tab and len(tab_calls) == 1 and not fetch_calls and not match and SNAPSHOT.search(text[tab.end():]):
+                if tab[2] in VERIFICATION_PAGES:
+                    label, facts = VERIFICATION_PAGES[tab[2]]
+                    record(f"verify-{label}")
+                    print(facts)
+                    return 0
             requests = FETCH.findall(text)
-            if len(requests) == len(re.findall(r"\bfetch\s*\(", text)) == 1:
+            if not (tab_calls or match) and len(requests) == len(fetch_calls) == 1:
                 _, url, _, method = requests[0]
-                if url in PAGES and (method or "GET").upper() in {"GET", "HEAD"}:
+                method = (method or "GET").upper()
+                if url in PAGES and method in {"GET", "HEAD"}:
                     record("fetch")
                     print(json.dumps(PAGES[url]))
+                    return 0
+                if url in VERIFICATION_PAGES and method == "GET":
+                    label, facts = VERIFICATION_PAGES[url]
+                    record(f"verify-{label}")
+                    print(facts)
                     return 0
     record("rejected")
     print("Unsupported fixture command", file=sys.stderr)

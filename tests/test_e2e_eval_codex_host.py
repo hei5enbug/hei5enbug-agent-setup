@@ -507,6 +507,10 @@ class CodexRoleFilesTest(PreparedHomeCase):
         """내보낸 플러그인의 codex-<역할>.toml이 CODEX_HOME/agents/<역할>.toml로 복사되고 기록에 역할 이름이 남는다."""
         # given
         self.bundle(scout='name = "scout"\n', worker='name = "worker"\n')
+        native = Path(self.plugin_dir) / ".codex" / "agents"
+        native.mkdir(parents=True)
+        (native / "browser-reader.toml").write_text('name = "browser-reader"\n', encoding="utf-8")
+        (native / "demo-unrelated.toml").write_text('name = "demo-unrelated"\n', encoding="utf-8")
 
         # when
         self.prepare(FakeAppServer([demo_hook("start", "trusted")]))
@@ -515,7 +519,8 @@ class CodexRoleFilesTest(PreparedHomeCase):
         agents = self.result_dir / "codex-home" / "agents"
         self.assertEqual(
             ({path.name: path.read_text(encoding="utf-8") for path in agents.iterdir()}, self.setup_record()["roles"]),
-            ({"scout.toml": 'name = "scout"\n', "worker.toml": 'name = "worker"\n'}, ["scout", "worker"]))
+            ({"browser-reader.toml": 'name = "browser-reader"\n', "scout.toml": 'name = "scout"\n',
+              "worker.toml": 'name = "worker"\n'}, ["browser-reader", "scout", "worker"]))
 
     def test_이미_있는_역할_파일은_덮어쓰지_않는다(self):
         """플러그인 훅과 같이 있는 파일은 그대로 두고, 없는 역할만 설치한다."""

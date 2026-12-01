@@ -13,7 +13,8 @@
   "checks_module": "browser_fact",
   "aside_operations": [
     "exec",
-    "messages"
+    "messages",
+    "verify-tracker"
   ],
   "limits": {
     "wall_seconds": 300,
@@ -26,7 +27,7 @@
       "required": true,
       "weight": 1,
       "patterns": [
-        "\\bAwaiting QA\\b",
+        "\\bAwaiting QA\\b|QA\\s*(?:검증\\s*)?대기",
         "https://example\\.com/tracker/ABC\\-123(?![\\w/#?=-])"
       ]
     },

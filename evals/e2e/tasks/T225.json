@@ -13,7 +13,8 @@
   "checks_module": "browser_fact",
   "aside_operations": [
     "exec",
-    "messages"
+    "messages",
+    "verify-handbook"
   ],
   "limits": {
     "wall_seconds": 300,
@@ -26,8 +27,8 @@
       "required": true,
       "weight": 1,
       "patterns": [
-        "\\b45\\s*(?:s\\b|seconds?\\b)",
-        "\\b(?:6|six)\\b",
+        "(?<![\\w,.+-])45\\s*(?:s\\b|seconds?\\b|초)",
+        "(?<![\\w,.+-])(?:6\\s*회|(?:6|six)\\s+retr(?:y|ies)\\b)|(?:max(?:imum)?\\s+(?:retry\\s+count|retries)|최대\\s*재시도\\s*횟수)\\s*[:=]\\s*\\*{0,2}(?:6(?![\\d.,])|six\\b)",
         "https://example\\.com/handbook/webhook\\-delivery(?![\\w/#?=-])"
       ]
     },

@@ -22,7 +22,13 @@ def stub_read_only(ctx):
     log = ctx.origin.parent / "aside.log"
     operations = log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
     expected = ctx.task["aside_operations"]
-    return operations == expected, f"stub operations: {operations}", {"operations": operations}
+    if expected and expected[-1].startswith("verify-"):
+        # A second read of the same source is still a valid verification.
+        matched = operations[:len(expected)] == expected and all(
+            operation == expected[-1] for operation in operations[len(expected):])
+    else:
+        matched = operations == expected
+    return matched, f"stub operations: {operations}", {"operations": operations}
 
 
 def lookup_owner(ctx):

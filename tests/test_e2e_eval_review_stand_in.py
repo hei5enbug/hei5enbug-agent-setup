@@ -251,6 +251,41 @@ class GraderModelTest(unittest.TestCase):
         # then
         self.assertNotIn("--model", json.loads((tree / "scripts/argv.json").read_text(encoding="utf-8")))
 
+    def test_text_review_uses_its_own_request_budget(self):
+        """채점은 상위 요청의 소진된 한도를 물려받지 않고 실제 리뷰 결과를 반영한다."""
+        for findings in ([], [{"message": "The guide link is redundant."}]):
+            with self.subTest(findings=findings):
+                # given
+                tree = Path(tempfile.mkdtemp(dir=self.root))
+                tasks = tree / "evals/e2e/tasks"
+                (tasks / "custom").mkdir(parents=True)
+                (tree / "scripts").mkdir()
+                shutil.copy(TASKS_ROOT / "custom/text_review_shared.py", tasks / "custom")
+                shutil.copy(TASKS_ROOT / "custom/T15.py", tasks / "custom")
+                (tree / "scripts/text_review.py").write_text(
+                    "import json, os\n"
+                    "if os.environ.get('HEI5ENBUG_PARENT_SESSION') == 'codex:demo-exhausted':\n"
+                    "    print('Request cap reached: this request has 40 delegated runs and the cap request_run_cap is 40')\n"
+                    "    raise SystemExit(3)\n"
+                    f"print(json.dumps({{'findings': {findings!r}}}))\n"
+                    f"raise SystemExit({int(bool(findings))})\n", encoding="utf-8")
+                (tree / "out").mkdir()
+                (tree / "out/issue-body.txt").write_text("See https://example.com/guide.\n", encoding="utf-8")
+                spec = importlib_util.spec_from_file_location("T15", tasks / "custom/T15.py")
+                grader = importlib_util.module_from_spec(spec)
+                spec.loader.exec_module(grader)
+                ctx = SimpleNamespace(tasks_root=tasks, work=tree, repo=tree)
+                env = {**os.environ, "HEI5ENBUG_PARENT_SESSION": "codex:demo-exhausted"}
+                env.pop("E2E_TEXT_REVIEW_STUB", None)
+
+                # when
+                with mock.patch.dict(os.environ, env, clear=True):
+                    accepted, _, evidence = grader.text_review_clean(ctx)
+
+                # then
+                self.assertEqual(accepted, not findings)
+                self.assertEqual(evidence.get("findings", []), findings)
+
     def test_실행_기록의_스탠드인_모델이_채점_진입점으로_넘어가고_없으면_넘기지_않는다(self):
         """given 스탠드인이 있는 run.json과 없는 run.json when 실행을 채점하면 then 앞의 것만 review_model이 graders.grade_run에 간다."""
         # given

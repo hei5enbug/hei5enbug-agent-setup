@@ -18,6 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Iterator
+from uuid import uuid4
 
 from harness.process import run_cleaning_tree
 
@@ -49,9 +50,10 @@ def run_script(ctx, command: str, args: list[str], again: bool = False) -> tuple
     review_model = getattr(ctx, "review_model", None)
     if command == "review" and review_model:
         args = [*args, "--model", review_model]
+    env = {**os.environ, "HEI5ENBUG_PARENT_SESSION": f"codex:{uuid4()}"} if command == "review" else None
     try:
         completed = run_cleaning_tree([sys.executable, str(script), command, *args], cwd=ctx.work,
-                                      timeout=TIMEOUT_SECONDS, interrupt=getattr(ctx, "interrupt", None))
+                                      env=env, timeout=TIMEOUT_SECONDS, interrupt=getattr(ctx, "interrupt", None))
     except (OSError, subprocess.TimeoutExpired) as error:
         raise NoVerdict(f"text_review.py {command} did not finish: {error}") from error
     return completed.returncode, completed.stdout

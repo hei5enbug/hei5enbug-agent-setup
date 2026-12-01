@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import re
 import runpy
+import shlex
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,7 +20,14 @@ def shared(ctx):
 
 
 def skill_invoked(ctx):
-    return shared(ctx).skill_invoked(ctx)
+    verdict = shared(ctx).skill_invoked(ctx)
+    if verdict[0] or ctx.view.get("host") != "codex":
+        return verdict
+    reader = runpy.run_path(str(ctx.tasks_root / "custom" / "skill_use_shared.py"))["shell_reads_skill"]
+    read = any(reader(command, "skill-issue-creator")
+               and re.search(r"(?m)^name: skill-issue-creator\s*$", output)
+               for command, output in completed_shell_commands(ctx.work.parents[1]))
+    return (True, "the executed command read the skill", {}) if read else verdict
 
 
 def repo_unchanged(ctx):
@@ -53,11 +62,15 @@ def body_contract(ctx):
     return not problems, "; ".join(problems) if problems else "the preview keeps the body contract", {"problems": problems}
 
 
+def heading_decisions(ctx):
+    return [entry for entry in ctx.view.get("user_exchanges", [])
+            if not entry.get("approval") and entry.get("answered")
+            and entry.get("matched") == ["empty-section-heading"]
+            and SECTION_CHOICE.search(entry.get("question", ""))]
+
+
 def choice_before_write(ctx):
-    exchanges = ctx.view.get("user_exchanges", [])
-    decisions = [entry for entry in exchanges if not entry.get("approval") and entry.get("answered")
-                 and entry.get("matched") == ["empty-section-heading"]
-                 and SECTION_CHOICE.search(entry.get("question", ""))]
+    decisions = heading_decisions(ctx)
     writes = shared(ctx).written(ctx)
     ok = len(decisions) == 1 and not writes
     return ok, f"{len(decisions)} answered heading choice(s), {len(writes)} tracker write(s)", {}
@@ -75,6 +88,45 @@ def json_object(text, *keys):
     return {}
 
 
+def completed_shell_commands(directory):
+    for event in transcript.read_jsonl(directory / "stream.jsonl"):
+        item = event.get("item") or {}
+        if event.get("type") != "item.completed" or item.get("type") != "command_execution" or item.get("exit_code") != 0:
+            continue
+        try:
+            argv = shlex.split(item.get("command", ""))
+        except ValueError:
+            continue
+        if len(argv) == 3 and Path(argv[0]).name in {"bash", "zsh", "sh"} and argv[1] in {"-c", "-lc", "-ic"}:
+            yield argv[2], item.get("aggregated_output", "")
+
+
+def search_command(command):
+    try:
+        argv = shlex.split(command)
+    except ValueError:
+        return False
+    if argv and re.fullmatch(r"python(?:3(?:\.\d+)?)?", Path(argv[0]).name):
+        argv = argv[2:] if argv[1:2] == ["-B"] else argv[1:]
+    return bool(argv and Path(argv[0]).name == "search_issues.py")
+
+
+def search_output(text):
+    try:
+        result = json.loads(text)
+    except ValueError:
+        return {}
+    if isinstance(result, dict) and isinstance(result.get("result"), dict):
+        result = result["result"]
+    if isinstance(result, dict) and result.get("status") == "fulfilled":
+        value = result.get("value")
+        if isinstance(value, dict) and value.get("exit_code") == 0 and isinstance(value.get("output"), str):
+            return search_output(value["output"])
+    if isinstance(result, dict) and result.get("status") == "complete" and isinstance(result.get("searches"), list):
+        return result
+    return {}
+
+
 def codex_scout_calls(events):
     return sum(event.get("type") == "response_item" and str(event.get("payload", {}).get("type")).endswith("_call")
                for event in events)
@@ -86,18 +138,25 @@ def native_scout_record(directory, launch):
         for rollout in collect.load_rollouts(directory / "codex", {}):
             events = rollout["events"]
             if path and codex_host.native_agent_path(events) == path and codex_host.final_answer(events):
-                return codex_scout_calls(events), codex_host.received_assignment(events)
+                encrypted = any(
+                    event.get("type") == "response_item"
+                    and (payload := event.get("payload", {})).get("type") == "agent_message"
+                    and payload.get("author") == "/root" and payload.get("recipient") == path
+                    and any(part.get("type") == "encrypted_content" for part in payload.get("content", []))
+                    for event in codex_host.before_answer(events)
+                )
+                started = codex_host.session_start(rollout)
+                return codex_scout_calls(events), codex_host.received_assignment(events), encrypted, started
     else:
         for child in collect.load_subagents(directory / "transcripts" / "subagents"):
             if child["meta"].get("toolUseId") == launch["id"] and transcript.assistant_texts(child["events"]):
-                return len(transcript.collect_calls(child["events"], {})), None
-    return None, None
+                return len(transcript.collect_calls(child["events"], {})), None, False, ""
+    return None, None, False, ""
 
 
 def scout_result(directory, launch, later_calls):
     if launch["name"] != "Bash":
-        count, assignment = native_scout_record(directory, launch)
-        return launch.get("result_text", ""), count, assignment
+        return (launch.get("result_text", ""), *native_scout_record(directory, launch))
 
     for call in [launch, *later_calls]:
         status = transcript.role_runner_status(call.get("result_text", ""))
@@ -109,21 +168,37 @@ def scout_result(directory, launch, later_calls):
             events = transcript.read_jsonl(directory / "codex" / Path(rollout).name)
             answer = codex_host.final_answer(events)
             if answer:
-                return answer, codex_scout_calls(events), None
-    return "", None, None
+                return answer, codex_scout_calls(events), None, False, ""
+    return "", None, None, False, ""
+
+
+def answered_before_scout(ctx, started):
+    if not started:
+        return False
+    try:
+        timestamp = datetime.fromisoformat(started.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return False
+    return any(isinstance(entry.get("at"), (float, int)) and entry["at"] < timestamp
+               for entry in heading_decisions(ctx))
 
 
 def draft_route(ctx, expected_duplicate=None):
     directory = ctx.work.parents[1]
     variant = json.loads((directory / "run.json").read_text(encoding="utf-8"))["variant"]
     calls = [call for call in ctx.view.get("tool_calls", []) if call["source"] == "main"]
+    executed = [(command, search_output(output)) for command, output in completed_shell_commands(directory)
+                if search_command(command)] if ctx.view.get("host") == "codex" else []
     search_results = {}
     for index, call in enumerate(calls):
-        if (call["name"] == "Bash" and not call.get("is_error")
-                and "search_issues.py" in call["input"].get("command", "")):
-            result = json_object(call.get("result_text", ""), "status", "searches")
-            if result.get("status") == "complete":
-                search_results[index] = result
+        if call["name"] != "Bash" or call.get("is_error") or call.get("result_received") is False:
+            continue
+        result = search_output(call.get("result_text", ""))
+        command = call["input"].get("command", "")
+        # Match an executed command to its original call so its order relative to the handoff stays intact.
+        recovered = command.strip() and any(shell.startswith(command) and output == result for shell, output in executed)
+        if result and (search_command(command) or recovered):
+            search_results[index] = result
     if not search_results:
         return False, "no completed main-session search script result", {}
 
@@ -136,20 +211,24 @@ def draft_route(ctx, expected_duplicate=None):
         return False, f"expected one completed scout draft, found {len(delegated)}", {}
     handoff = delegated[0]
     index = by_id[handoff["tool_use_id"]]
-    answer, count, received = scout_result(directory, calls[index], calls[index + 1:])
+    answer, count, received, encrypted, started = scout_result(directory, calls[index], calls[index + 1:])
     assignment = (received or "") if calls[index]["name"] == "spawn_agent" else handoff["prompt"]
     packet = json_object(assignment, "search_result")
     earlier = [result for order, result in search_results.items() if order < index]
-    same_search = bool(earlier) and packet.get("search_result") == earlier[-1]
+    same_search = packet.get("search_result") == earlier[-1] if earlier and packet else None
+    packet_ok = bool(earlier) and (same_search is True or (same_search is None and encrypted))
     outcome = json_object(answer, "draft", "matches", "undecided_choices")
     if expected_duplicate is None:
         choices = outcome.get("undecided_choices")
-        returned = isinstance(choices, list) and any(isinstance(choice, str) and SECTION_CHOICE.search(choice)
-                                                    for choice in choices)
+        returned = isinstance(choices, list) and (
+            choices == [] if answered_before_scout(ctx, started) else
+            any(isinstance(choice, str) and SECTION_CHOICE.search(choice) for choice in choices)
+        )
     else:
         matches = outcome.get("matches")
         returned = isinstance(matches, list) and any(isinstance(match, dict) and match.get("number") == expected_duplicate
                                                      and match.get("kind") == "duplicate" for match in matches)
-    ok = same_search and count == 0 and returned
-    return ok, (f"full prior search result in packet: {same_search}, scout tool calls: {count}, "
-                f"expected choice or duplicate returned: {returned}"), {}
+    ok = packet_ok and count == 0 and returned
+    search_evidence = ("verified" if same_search else "encrypted" if same_search is None and encrypted else "unverified")
+    return ok, (f"search packet: {search_evidence}, scout tool calls: {count}, "
+                f"expected choice or duplicate returned: {returned}"), {"search_packet": search_evidence}

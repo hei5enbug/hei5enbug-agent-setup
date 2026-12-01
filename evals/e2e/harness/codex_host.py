@@ -115,15 +115,20 @@ def install_role_files(result_dir: Path, plugin_dir: str) -> list[str]:
     The plugin's session hook writes the same files, but only for the next session, so the first session of a run would
     list no `agent_type` in its `spawn_agent` tool. A file that exists stays. Returns the installed role names."""
     agents = result_dir / CODEX_HOME_NAME / AGENTS_DIR_NAME
+    plugin = Path(plugin_dir)
+    sources = {source.name.removeprefix(ROLE_SOURCE_PREFIX): source
+               for source in (plugin / ROLE_SOURCE_DIR).glob(f"{ROLE_SOURCE_PREFIX}*.toml")}
+    reader = plugin / ".codex" / "agents" / "browser-reader.toml"
+    if reader.is_file():
+        sources.setdefault(reader.name, reader)
     installed = []
-    for source in sorted((Path(plugin_dir) / ROLE_SOURCE_DIR).glob(f"{ROLE_SOURCE_PREFIX}*.toml")):
-        name = source.name[len(ROLE_SOURCE_PREFIX):-len(".toml")]
-        target = agents / f"{name}.toml"
+    for filename, source in sorted(sources.items()):
+        target = agents / filename
         if target.exists():
             continue
         agents.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-        installed.append(name)
+        installed.append(target.stem)
     return installed
 
 

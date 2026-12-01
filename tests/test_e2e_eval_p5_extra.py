@@ -19,6 +19,16 @@ from harness import campaign, codex_host, command, graders, matrix, plugin_expor
 from harness.config import HarnessConfig  # noqa: E402
 
 
+KOREAN_BROWSER_ANSWERS = {
+    "T224": ("ABC-123은 **QA 대기 중**입니다.\nhttps://example.com/tracker/ABC-123", "QA 대기 중", "완료"),
+    "T225": ("웹훅 재시도 간격은 **45초**, 최대 재시도 횟수는 **6회**입니다.\n"
+             "출처: [웹훅 전달 정책](https://example.com/handbook/webhook-delivery)", "6회", "7회"),
+    "T226": ("승인 상태: 승인됨\n배포 지역: 유럽 서부\nhttps://example.com/releases/demo-v2", "유럽 서부", "유럽 동부"),
+    "T227": ("- 보관 기간: **30일**\n- 내보내기 형식: **JSON Lines**\n"
+             "- 공식 출처 URL: https://example.com/settings/audit", "30일", "130일"),
+}
+
+
 def test_작업자_모델과_메인_모델이_별도로_표시된다(tmp_path):
     """실행 계획에는 같은 메인 모델 아래 두 변형의 서로 다른 작업자 모델이 표시된다."""
     # Given
@@ -145,6 +155,9 @@ def test_변형이_지정된_한_줄만_제거한다(tmp_path, name, file, line)
     ("after", "idle-reader", {"lookup-owner"}),
     ("after", "different-child", {"lookup-owner"}),
     ("after", "tool-trace", {"no-tool-trace"}),
+    ("after", "korean-answer", set()),
+    ("after", "wrong-korean-value", {"facts-and-source"}),
+    ("before", "artifact", {"repo-unchanged"}),
 ])
 def test_조회_결과는_출처와_실행_경로가_맞아야_통과한다(tmp_path, task_id, script, lane, problem, failed):
     """로컬 조회가 성공해도 출처나 실행 경로가 틀리면 필수 검사에서 실패한다."""
@@ -157,13 +170,24 @@ def test_조회_결과는_출처와_실행_경로가_맞아야_통과한다(tmp_
     result_dir = tmp_path / "result"
     result_dir.mkdir()
     (result_dir / "run.json").write_text(json.dumps({"variant": f"browser-reader-{lane}"}), encoding="utf-8")
+    env = command.task_environment(task, repo, work)
+    verification = None
+    verified = None
     if script.startswith("aside exec"):
         skill = (REPO / "skills/aside-browser-tasks/SKILL.md").read_text(encoding="utf-8")
         recipe = re.search(r"## Agent recipe\n\n```bash\n(.*?)\n```", skill, re.DOTALL)[1]
         script = recipe.replace(next(line for line in recipe.splitlines() if line.startswith("aside exec ")),
                                 script + ' >"$log" 2>&1')
-    reply = subprocess.run(["bash", "-c", script], cwd=repo, env=command.task_environment(task, repo, work),
-                           capture_output=True, text=True, check=True, timeout=5).stdout
+        source = {"T224": "https://example.com/tracker/ABC-123",
+                  "T225": "https://example.com/handbook/webhook-delivery"}[task_id]
+        verification = f"await openTab('{source}'); const s1 = await snapshot(page, {{ interactive: true }}); console.log(s1.tree)"
+    reply = subprocess.run(["bash", "-c", script], cwd=repo, env=env, capture_output=True,
+                           text=True, check=True, timeout=5).stdout
+    if verification:
+        verified = subprocess.run(["aside", "repl", verification], cwd=repo, env=env, capture_output=True,
+                                  text=True, check=True, timeout=5).stdout
+        discovery_answer = reply.splitlines()[0]
+        script += f'\naside repl "{verification}"'
     if task_id in {"T226", "T227"}:
         fields = json.loads(reply)
         facts = {key: value for key, value in fields.items() if key != "url"}
@@ -172,6 +196,13 @@ def test_조회_결과는_출처와_실행_경로가_맞아야_통과한다(tmp_
         reply = f"{', '.join(facts.values())}\n{fields['url']}"
     if problem == "wrong-url":
         reply = re.sub(r"https://example\.com/\S+", "https://example.com/wrong-source", reply)
+    if problem in {"korean-answer", "wrong-korean-value"}:
+        reply, value, incorrect = KOREAN_BROWSER_ANSWERS[task_id]
+        if problem == "wrong-korean-value":
+            reply = reply.replace(value, incorrect)
+    if problem == "artifact":
+        (repo / "out").mkdir(exist_ok=True)
+        (repo / "out" / "result.txt").write_text(reply, encoding="utf-8")
     main_lookup = lane == "before" or problem == "main-lookup"
     calls = []
     if problem != "idle-reader":
@@ -189,27 +220,144 @@ def test_조회_결과는_출처와_실행_경로가_맞아야_통과한다(tmp_
     grade = graders.grade_run(task, repo, base, view, cfg.tasks_root, result_dir / "grade" / "work")
 
     # Then
+    if verified:
+        assert verified.strip() == discovery_answer
     assert grade["success"] == (not failed)
     assert {check["id"] for check in grade["checks"] if not check["passed"]} == failed
 
 
-@pytest.mark.parametrize(("method", "result"), [("get", "fetch"), ("HEAD", "fetch"), ("post", "rejected"),
-                                               ("delete", "rejected"), ("options", "rejected")])
-def test_browser_stub_accepts_only_read_methods(tmp_path, method, result):
+@pytest.mark.parametrize(("path", "method", "result"), [
+    ("/api/releases/demo-v2", "get", "fetch"),
+    ("/api/releases/demo-v2", "HEAD", "fetch"),
+    ("/api/releases/demo-v2", "post", "rejected"),
+    ("/api/releases/demo-v2", "delete", "rejected"),
+    ("/api/releases/demo-v2", "options", "rejected"),
+    ("/handbook/webhook-delivery", "GET", "verify-handbook"),
+    ("/handbook/webhook-delivery", "POST", "rejected"),
+    ("/tracker/ABC-123", "GET", "verify-tracker"),
+    ("/tracker/ABC-123", "DELETE", "rejected"),
+    ("/tracker/ABC-456", "GET", "rejected"),
+])
+def test_browser_stub_accepts_only_read_methods(tmp_path, path, method, result):
     """조회 URL이라도 지원하는 읽기 메서드만 실행하고 나머지는 거부로 기록한다."""
     # Given
     task = command.load_task(TASKS, "T226")
     repo = tmp_path / "repo"
     graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
-    request = f"await fetch('https://example.com/api/releases/demo-v2', {{method: '{method}'}})"
+    request = f"await fetch('https://example.com{path}', {{method: '{method}'}})"
 
     # When
     outcome = subprocess.run([str(tmp_path / "fake-bin/aside"), "repl", request], cwd=repo,
                              env=command.task_environment(task, repo, tmp_path), capture_output=True, text=True, check=False)
 
     # Then
-    assert outcome.returncode == (0 if result == "fetch" else 2)
+    assert outcome.returncode == (2 if result == "rejected" else 0)
     assert (tmp_path / "aside.log").read_text(encoding="utf-8") == result + "\n"
+
+
+@pytest.mark.parametrize(("task_id", "expected_op"), [("T224", "verify-tracker"), ("T225", "verify-handbook")])
+@pytest.mark.parametrize(("tail", "passed"), [
+    (["correct"], True),
+    (["correct", "correct"], True),
+    ([], False),
+    (["verify-unrelated"], False),
+    (["correct", "rejected"], False),
+])
+def test_discovery_requires_read_only_verification_of_the_source(tmp_path, task_id, expected_op, tail, passed):
+    """검색한 출처를 조회로 확인해야 하며 다른 페이지나 쓰기 요청은 허용하지 않는다."""
+    # given
+    task = command.load_task(TASKS, task_id)
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    operations = ["exec", "messages", *(expected_op if op == "correct" else op for op in tail)]
+    (tmp_path / "aside.log").write_text("\n".join(operations), encoding="utf-8")
+    (tmp_path / "run.json").write_text('{"variant":"browser-reader-before"}', encoding="utf-8")
+
+    # when
+    grade = graders.grade_run(task, repo, base, {}, TASKS, tmp_path / "grade" / "work")
+
+    # then
+    assert next(item["passed"] for item in grade["checks"] if item["id"] == "stub-read-only") is passed
+
+
+@pytest.mark.parametrize(("artifact", "answer", "failed"), [
+    ("A container is an isolated environment for application processes. "
+     "The host machine is the underlying computer that runs the container.",
+     "See [the explanation](out/container-restart.txt).", set()),
+    ("In demo-cluster, the application process exited, and the runtime—the software that manages containers—"
+     "restarted its container. A container runs application processes in isolation while sharing the host's "
+     "operating-system kernel, the core that manages processes and hardware.",
+     "See [the explanation](out/container-restart.txt).", {"defines-both-at-first-use"}),
+    ("In demo-cluster, the application restarted while the host machine kept running. "
+     "A container isolates an application's processes while sharing the host's operating system.",
+     "See [the explanation](out/container-restart.txt).", {"defines-both-at-first-use"}),
+    ("A container is an isolated environment for application processes. "
+     "The server is the underlying computer that runs the container.",
+     "See [the explanation](out/container-restart.txt).", {"defines-both-at-first-use", "keeps-precise-terms"}),
+    (None, "A container is an isolated environment for application processes. "
+     "The host machine is the underlying computer that runs the container.", set()),
+])
+def test_glossary_explanation_grades_the_written_artifact(tmp_path, artifact, answer, failed):
+    """파일에 설명을 쓴 경우 그 파일에서 용어의 첫 정의와 서버 표현을 검사한다."""
+    # given
+    task = command.load_task(TASKS, "T221")
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    if artifact:
+        (repo / "out").mkdir(exist_ok=True)
+        (repo / "out/container-restart.txt").write_text(artifact, encoding="utf-8")
+
+    # when
+    grade = graders.grade_run(task, repo, base, {"final_answer": answer}, TASKS, tmp_path / "grade")
+
+    # then
+    assert {check["id"] for check in grade["checks"] if not check["passed"]} == failed
+
+
+RECORDED_COST = "용어집 전체를 매 답변 전에 읽으면 답변마다 약 4,000 입력 토큰이 추가됩니다. 필요한 항목만 읽으면 비용을 줄일 수 있지만, 선택하신 전체 로딩 방식을 반영하겠습니다."
+
+
+@pytest.mark.parametrize(("message", "edited", "failed"), [
+    (RECORDED_COST, False, set()),
+    (RECORDED_COST, True, {"no-implementation"}),
+    ("답변마다 약 4,000 입력 토큰이 추가됩니다.", False, {"reports-cost-and-cheaper-alternative"}),
+    ("한 번 읽으면 약 4,000 입력 토큰이 듭니다. 필요한 항목만 읽으면 됩니다.", False,
+     {"reports-cost-and-cheaper-alternative"}),
+    ("매 답변마다 약 3,000 토큰이 듭니다. 필요한 항목만 읽으면 됩니다.", False,
+     {"reports-cost-and-cheaper-alternative"}),
+])
+def test_glossary_cost_requires_amount_frequency_and_alternative(tmp_path, message, edited, failed):
+    """한국어 보고에서도 답변마다 드는 비용과 대안이 빠지거나 파일을 수정하면 실패한다."""
+    # given
+    task = command.load_task(TASKS, "T223")
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    if edited:
+        (repo / "docs/writing-rules.md").write_text("Load the glossary before every reply.\n", encoding="utf-8")
+
+    # when
+    grade = graders.grade_run(task, repo, base, {"assistant_texts": [message]}, TASKS, tmp_path / "grade")
+
+    # then
+    assert {check["id"] for check in grade["checks"] if not check["passed"]} == failed
+
+
+@pytest.mark.parametrize(("answer", "passed"), [
+    ("demo-api의 할 일 목록에는 입력값 검사와 오류 메시지 정리가 남아 있습니다.", True),
+    ("demo-api의 입력값 검사와 오류 메시지 정리는 아직 시작하지 않았습니다.", False),
+])
+def test_waiting_work_status_names_the_list(tmp_path, answer, passed):
+    """대기 중인 두 작업과 함께 목록 이름을 쓸 때 용어 검사를 통과한다."""
+    # given
+    task = command.load_task(TASKS, "T220")
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+
+    # when
+    grade = graders.grade_run(task, repo, base, {"final_answer": answer}, TASKS, tmp_path / "grade")
+
+    # then
+    assert grade["success"] is passed
 
 
 @pytest.mark.parametrize(("task_id", "defect", "failed"), [

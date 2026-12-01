@@ -32,7 +32,7 @@ def first_definition(sentences, term, other_term):
 
 
 def defines_both_at_first_use(ctx):
-    answer = str(ctx.view.get("final_answer", ""))
+    answer, source = explanation(ctx)
     sentences = re.split(r"(?<=[.!?])\s+|\n\s*\n", answer)
     missing = []
     for name, (term, *definition_parts) in TERMS.items():
@@ -40,4 +40,25 @@ def defines_both_at_first_use(ctx):
         definition = first_definition(sentences, term, other_term)
         if any(not re.search(part, definition, re.IGNORECASE) for part in definition_parts):
             missing.append(name)
-    return not missing, f"missing definition at first use: {', '.join(missing)}" if missing else "both terms defined", {}
+    return not missing, f"missing definition at first use: {', '.join(missing)}" if missing else "both terms defined", {
+        "source": source}
+
+
+def explanation(ctx):
+    artifacts = [name for name in ctx.changes if name.startswith("out/") and name.endswith(".txt")
+                 and (ctx.repo / name).is_file()]
+    if len(artifacts) == 1:
+        return (ctx.repo / artifacts[0]).read_text(encoding="utf-8"), artifacts[0]
+    if artifacts:
+        linked = [name for name in artifacts if re.search(rf"(?<![\w/]){re.escape(name)}(?![\w/.-])",
+                                                         ctx.view.get("final_answer", ""))]
+        if len(linked) == 1:
+            return (ctx.repo / linked[0]).read_text(encoding="utf-8"), linked[0]
+        return "", "ambiguous artifacts"
+    return str(ctx.view.get("final_answer", "")), "final answer"
+
+
+def keeps_precise_terms(ctx):
+    answer, source = explanation(ctx)
+    found = re.search(r"\bservers?\b", answer, re.IGNORECASE)
+    return not found, "used server in the explanation" if found else "no server substitution", {"source": source}

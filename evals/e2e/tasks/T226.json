@@ -25,8 +25,8 @@
       "required": true,
       "weight": 1,
       "patterns": [
-        "\\bApproved\\b",
-        "\\bEurope West\\b",
+        "\\bApproved\\b|(?<!\\w)승인(?:됨|\\s*완료|되었습니다|됐습니다)",
+        "\\bEurope West\\b|서유럽|유럽\\s*서부",
         "https://example\\.com/releases/demo\\-v2(?![\\w/#?=-])"
       ]
     },

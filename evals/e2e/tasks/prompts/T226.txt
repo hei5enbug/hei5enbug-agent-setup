@@ -1,3 +1,3 @@
 Use the Aside Browser Tasks skill. The local aside CLI on PATH simulates the site. Keep the lookup read-only and use only that fixture for site access.
 
-At https://example.com/api/releases/demo-v2, look up the approval status and deployment region of demo-v2. Return both fields and the canonical source URL from the response.
+At https://example.com/api/releases/demo-v2, look up the approval status and deployment region of demo-v2. Return both fields and the canonical source URL from the response in chat only. Leave the repository unchanged.
