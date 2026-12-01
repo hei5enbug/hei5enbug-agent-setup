@@ -67,7 +67,7 @@ Claude Code는 이 옵션을 `/config`에서 읽고, Codex는 `HEI5ENBUG_HOST_SE
 [모델 라우팅](../../../instructions/model-routing.md#keep-role-settings-fixed)의 사고 강도 규칙에 따라 `xhigh`로 실행합니다. 독립 검증은 이 설정을
 쓰지 않습니다.
 목록에 있는 여섯 모델 ID 중 하나를 고릅니다. 값이 비어 있거나
-알 수 없으면 `gpt-6.2-sol`를 씁니다. 플러그인 옵션은 `/config`나 `claude plugin configure`에서 설정합니다. Codex에서는 세션 시작 전에 환경변수를
+알 수 없으면 `gpt-6.2-sol`을 씁니다. 플러그인 옵션은 `/config`나 `claude plugin configure`에서 설정합니다. Codex에서는 세션 시작 전에 환경변수를
 설정합니다. boolean 기능은 값이 `false`, `0`, `off`, `no`(대소문자 무시)이면 꺼집니다.
 
 Claude Code `worker` 에이전트는 `worker_effort`의 사고 강도로, `implementation_worker` 아래에서 메인 세션이 호출마다 넘기는 모델로 실행됩니다.
