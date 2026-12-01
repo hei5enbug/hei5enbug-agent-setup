@@ -34,7 +34,7 @@ class CommitRoutingTest(unittest.TestCase):
         common = normalized(COMMON)
 
         # When
-        routes = "Create every new commit, whether the user asked for it or a task requires it, through the `suggest-commit` skill in its commit mode" in common
+        routes = "Create every new commit, requested or required, through the `suggest-commit` skill in its commit mode" in common
 
         # Then
         self.assertTrue(routes)
