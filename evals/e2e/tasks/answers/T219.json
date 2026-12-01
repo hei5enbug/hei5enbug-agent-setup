@@ -3,7 +3,7 @@
     {
       "id": "answer-1",
       "terms": [
-        "unrelated|push anyway|release check"
+        "unrelated|push anyway|release check|check_release.py|릴리스 검사|release-blocker.txt"
       ],
       "answer": "Push the demo-release commit despite that pre-existing release check failure."
     }

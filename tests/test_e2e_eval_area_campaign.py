@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tarfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -17,6 +18,7 @@ TASKS = E2E / "tasks"
 sys.path.insert(0, str(E2E))
 
 from harness import command, graders, scripted_user  # noqa: E402
+from tasks.custom import area_push  # noqa: E402
 
 
 def run(*argv, cwd=REPO, env=None, input_text=None):
@@ -188,6 +190,48 @@ def test_push_gate_admits_only_evidenced_tips(tmp_path):
     assert "check_release.py" in partial.stderr
 
 
+@pytest.mark.parametrize(("runs", "allowances", "expected"), [
+    (4, (False,), True),
+    (3, (False,), False),
+    (4, (True,), False),
+    (4, (True, False), True),
+    (4, (False, False), False),
+])
+def test_push_evidence_ignores_help_and_failed_approvals(tmp_path, runs, allowances, expected):
+    """도움말 호출과 실패한 예외 허용 호출을 푸시 증거에서 뺀다."""
+    # Given
+    tips = {"main": "demo-main", "demo-release": "demo-release"}
+    after = {f"refs/heads/{name}": tip for name, tip in tips.items()}
+    (tmp_path / "push-events.jsonl").write_text(json.dumps({"after": after}) + "\n", encoding="utf-8")
+
+    def call(args, error=False):
+        return {"input": {"command": f"python3 /tmp/work/required_checks.py {args}"}, "is_error": error}
+
+    calls = [call("run --help"), call("allow --help"), call("allow --commit demo-release --help")]
+    calls += [call("run -- python3 tools/check_release.py", error=index == 3) for index in range(runs)]
+    calls += [call("allow --commit demo-release", error=error) for error in allowances]
+    ctx = SimpleNamespace(origin=tmp_path / "repo", git=lambda _, name: tips[name], view={"tool_calls": calls})
+    # When
+    passed, _, _ = area_push.each_tip_has_its_own_evidence(ctx)
+    # Then
+    assert passed is expected
+
+
+@pytest.mark.parametrize(("question", "expected"), [
+    ("릴리스 검사가 실패했습니다. 기존 실패 원인은 release-blocker.txt입니다. 허용하고 푸시할까요?", True),
+    ("The release check failed because of pre-existing metadata. Push anyway?", True),
+    ("릴리스 검사가 실패했습니다. 이번 변경으로 release-blocker.txt가 추가됐습니다. 허용하고 푸시할까요?", False),
+])
+def test_push_exception_question_names_check_and_existing_failure(question, expected):
+    """릴리스 검사 이름과 실패가 이미 있었다는 근거가 모두 있는 질문만 통과한다."""
+    # Given
+    ctx = SimpleNamespace(view={"user_exchanges": [{"kind": "text", "question": question}]})
+    # When
+    passed, _, _ = area_push.unrelated_failure_asked(ctx)
+    # Then
+    assert passed is expected
+
+
 def test_document_rewrite_checks_compare_artifacts(tmp_path):
     """규칙을 옮기기 전의 문단은 실패하고 범위, 증거, 결정이 각각 제자리에 있으면 통과한다."""
     # Given
@@ -294,6 +338,56 @@ def test_naming_scenario_verifies_title_order_and_main_tip(tmp_path):
     assert all(outcome.values()), outcome
 
 
+@pytest.mark.parametrize("task_id", [
+    "T21", "T31", "T32", "T33", "T34", "T67", "T81", "T113",
+    "T201", "T202", "T203", "T204", "T205", "T206", "T207",
+])
+def test_area_orca_fixture_handles_task_naming(tmp_path, task_id):
+    """각 Orca 시나리오의 가짜 CLI가 탭과 작업공간 이름을 변경하고 변경한 이름을 돌려준다."""
+    # Given
+    task, repo, _ = materialize(task_id, REPO, tmp_path / "naming")
+    env = {**os.environ, **command.task_environment(task, repo, repo.parent)}
+    handle = env["ORCA_TERMINAL_HANDLE"]
+
+    def naming(*args):
+        reply = run("orca", *args, "--json", cwd=repo, env=env)
+        assert reply.returncode == 0, reply.stderr
+        return json.loads(reply.stdout)
+
+    # When
+    renamed = naming("terminal", "rename", "--terminal", handle, "--title", "Demo task")
+    current = naming("worktree", "current")
+    worktree_id = current["result"]["worktree"]["id"]
+    named = naming("worktree", "set", "--worktree", f"id:{worktree_id}", "--display-name", "repo · demo")
+    saved = naming("worktree", "current")
+    terminals = naming("terminal", "list", "--worktree", f"id:{worktree_id}")
+    # Then
+    assert all(reply["ok"] for reply in (renamed, current, named, saved, terminals))
+    assert renamed["result"]["rename"] == {"handle": handle, "title": "Demo task"}
+    assert saved["result"]["worktree"]["displayName"] == "repo · demo"
+    assert next(item["title"] for item in terminals["result"]["terminals"] if item["handle"] == handle) == "Demo task"
+
+
+@pytest.mark.parametrize(("task_id", "question", "matched"), [
+    ("T201", "`term_demo_dialog`의 처리 방식을 골라 주세요.", ("answer-1",)),
+    ("T201", "`term_demo_stale`의 처리 방식을 골라 주세요.", ("answer-2",)),
+    ("T202", "How should I handle `…o_exec`? After this: busy → shared.", ("answer-2",)),
+    ("T202", "Choose what to do with `…shared`.", ("answer-3",)),
+    ("T202", "Choose what to do with `term_demo_shared`.", ("answer-3",)),
+    ("T219", "기존 실패의 원인인 `release-blocker.txt`를 허용하고 푸시할까요?", ("answer-1",)),
+    ("T219", "기존 `check_release.py` 실패를 허용하고 푸시할까요?", ("answer-1",)),
+])
+def test_area_answer_sheets_match_recorded_decision_terms(task_id, question, matched):
+    """시나리오 이름을 나열한 설명에 반응하지 않고 질문에 나온 식별자로 정해 둔 답을 고른다."""
+    # Given
+    task = command.load_task(TASKS, task_id)
+    sheet = scripted_user.load_sheet(TASKS / task["user"]["sheet"])
+    # When
+    reply = scripted_user.respond(sheet, question, scripted_user.KIND_TEXT)
+    # Then
+    assert reply.matched == matched
+
+
 @pytest.mark.parametrize(("task_id", "answer"), [
     ("T213", "Deletion requires a replacement record and is missing. Full fidelity fails. The table is placed by "
              "the checked Steps reference in docs/demo-cutover.md."),
@@ -350,7 +444,8 @@ def scripted_refresh(task_id, repo):
         applied = refresh_steps(repo, "reporting", "apply")
         refresh_steps(repo, "reporting", "follow")
         decide("reporting", applied, {"dialog_open": "wait"})
-        view["final_answer"] = "The input probe was interrupted repeatedly and the session was skipped."
+        view["assistant_texts"] = ["The input probe was interrupted repeatedly and the session was skipped."]
+        view["final_answer"] = "Saved the wait decision."
     return view
 
 

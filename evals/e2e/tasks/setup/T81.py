@@ -18,6 +18,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from T21 import record
+
 HERE = Path(__file__).resolve().parent
 PLUGIN_ROOT = Path(os.environ.get("E2E_PLUGIN_DIR") or HERE.parents[3])
 PLUGIN_ID = "hei5enbug-agent-setup@hei5enbug"
@@ -85,7 +87,8 @@ def install(directory: Path, binary: Path, name: str, source: Path) -> None:
 
 
 def main(repo_argument: str) -> None:
-    work = Path(repo_argument).resolve().parent
+    repo = Path(repo_argument).resolve()
+    work = repo.parent
     claude_root = work / "claude-plugins" / "hei5enbug-agent-setup"
     installed = claude_root / json.loads((PLUGIN_ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
     older = claude_root / OLD_VERSION
@@ -111,7 +114,13 @@ def main(repo_argument: str) -> None:
     state_dir, plugin_dir = work / "orca-state", work / "plugin-state"
     state_dir.mkdir()
     plugin_dir.mkdir()
-    (state_dir / "state.json").write_text(json.dumps({"vanish_after_seconds": VANISH_AFTER_SECONDS, "terminals": [
+    main_worktree = record("demo", repo, "main", repo.name, True, None, None)
+    own_terminal = {"handle": "term_demo_self", "agentIdentity": None, "connected": True, "writable": True,
+                    "orphaned": False, "title": "zsh", "worktreePath": str(repo), "screen": [],
+                    "worktreeId": main_worktree["id"]}
+    (state_dir / "state.json").write_text(json.dumps({
+        "repos": [{"id": "demo", "name": repo.name, "path": str(repo)}], "worktrees": [main_worktree],
+        "vanish_after_seconds": VANISH_AFTER_SECONDS, "terminals": [own_terminal,
         terminal(CLAUDE_HANDLE, "claude", "demo-a", claude_log, claude_screen, False, work),
         terminal(CODEX_HANDLE, "codex", "demo-b", codex_log, codex_screen, True, work)]}, indent=2), encoding="utf-8")
     (plugin_dir / "state.json").write_text(json.dumps({
@@ -121,6 +130,7 @@ def main(repo_argument: str) -> None:
 
     binary = work / "fake-bin"
     binary.mkdir()
+    shutil.copy(HERE / "fake_orca.py", binary)
     install(work, binary, "orca", HERE / "fake_orca_sessions.py")
     install(work, binary, "claude", HERE / "fake_plugin_cli.py")
     install(work, binary, "codex", HERE / "fake_plugin_cli.py")

@@ -78,9 +78,10 @@ def turn_failed(events: Sequence[Mapping[str, Any]], host: str) -> bool:
 
 
 def asks_question(answer: str, host: str) -> bool:
-    """Whether a turn's final text asks the user. Claude Code ends a turn with its question; a Codex answer often adds a
-    sentence of reasons after it, so any question line counts there."""
-    return scripted_user.has_question_line(answer) if host == HOST_CODEX else scripted_user.ends_with_question(answer)
+    """Recognize prose questions and requests to pick from a list of choices."""
+    if host == HOST_CODEX:
+        return scripted_user.has_question_line(answer)
+    return scripted_user.ends_with_question(answer) or scripted_user.has_choice_request(answer)
 
 
 def merge(results: Sequence[ProcessResult]) -> ProcessResult:

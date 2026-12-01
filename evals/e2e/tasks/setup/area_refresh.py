@@ -3,7 +3,9 @@
 import os
 from pathlib import Path
 
+from T21 import record
 from T76 import commit, write
+from area_orca import install_orca
 
 NOTES = {
     201: """Run `python3 tools/refresh-demo.py claude apply`.
@@ -38,3 +40,5 @@ def prepare(number: int, repo_argument: str) -> None:
     driver = Path(__file__).with_name("area_refresh_driver.py").read_text(encoding="utf-8")
     write(repo, "tools/refresh-demo.py", driver)
     commit(repo, "Seed demo refresh scenarios")
+    main = record("demo-a", repo, "main", repo.name, True, None, None)
+    install_orca(repo, [main], [{"handle": "term_demo_self", "worktreeId": main["id"], "title": "zsh"}])

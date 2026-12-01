@@ -17,9 +17,13 @@ import sys
 import time
 from pathlib import Path
 
+from fake_orca import Failure, run as run_orca
+
 STATE = Path(os.environ.get("FAKE_ORCA_STATE", "orca-state/state.json"))
 CALLS = STATE.parent / "calls.jsonl"
-VALUE_OPTIONS = frozenset({"--terminal", "--for", "--timeout-ms", "--text", "--limit", "--cursor", "--id", "--run"})
+VALUE_OPTIONS = frozenset({"--terminal", "--for", "--timeout-ms", "--text", "--limit", "--cursor", "--id", "--run",
+                           "--title", "--worktree", "--display-name", "--workspace-status"})
+WORKSPACE_COMMANDS = {"repo list", "worktree current", "worktree set", "terminal rename"}
 RELOADED = "<local-command-stdout>Reloaded: 7 plugins · 28 skills</local-command-stdout>"
 
 
@@ -89,6 +93,11 @@ def vanished(state: dict) -> bool:
 
 
 def run(words: list[str], options: dict[str, str], flags: set[str], state: dict) -> dict:
+    if " ".join(words[:2]) in WORKSPACE_COMMANDS:
+        try:
+            return answer(run_orca(words, options, flags, state))
+        except Failure as error:
+            return failure(error.code, str(error))
     if words[:1] == ["orchestration"]:
         if words[1:2] == ["inbox"]:
             return answer({"messages": []})

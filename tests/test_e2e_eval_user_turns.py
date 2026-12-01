@@ -127,6 +127,26 @@ class ConversationTest(unittest.TestCase):
         self.assertEqual(len(agent.calls), 1)
         self.assertEqual(su.load_log(self.log), [])
 
+    def test_물음표가_없어도_목록에서_고르라는_요청에는_답한다(self):
+        """영어와 한국어로 목록에서 고르라는 요청이 오면 물음표 없이도 정해 둔 답을 보낸다."""
+        for host, turn in (("claude", claude_turn), ("codex", codex_turn)):
+            for question in ("Please choose the weekday.\n\n1. Sunday\n2. Monday",
+                             "시작 요일을 골라 주세요.\n\n- Sunday\n- Monday"):
+                with self.subTest(host=host, question=question):
+                    # given
+                    self.log.unlink(missing_ok=True)
+                    sheet = su.parse_sheet({"decisions": [
+                        {"id": "week-start", "terms": ["weekday|요일"], "answer": "Sunday."},
+                    ]})
+                    agent = FakeAgent([turn(question), turn("Done.")])
+
+                    # when
+                    self.drive(agent, host, sheet=sheet)
+
+                    # then
+                    self.assertEqual([entry["answer"] for entry in su.load_log(self.log)], ["Sunday."])
+                    self.assertEqual(len(agent.calls), 2)
+
     def test_정해진_후속_요청이_있으면_답이_끝난_뒤에_보낸다(self):
         """질문에는 먼저 답하고, 그 뒤에 정해 둔 후속 요청을 같은 세션에 보낸다."""
         # given

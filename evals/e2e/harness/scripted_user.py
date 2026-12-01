@@ -227,9 +227,35 @@ def ends_with_question(final_text: str) -> bool:
 FIRST_SENTENCE_QUESTION = re.compile(r"^(?:(?![.!。](?:\s|$)).)*?[?？][*_`\"')\]>]*(?:\s|$)")
 
 
+CHOICE_REQUEST = re.compile(
+    r"^(?:please\s+)?(?:choose|select|pick)\b|\bplease\s+(?:choose|select|pick)\b"
+    r"|(?:선택해|골라)\s*(?:주세요|주십시오)[.!:]?$", re.IGNORECASE)
+CHOICE_ITEM = re.compile(r"^(?:[-+*]|\d+[.)])\s+\S")
+
+
+def has_choice_request(final_text: str) -> bool:
+    """Recognize a request followed by at least two listed choices, outside code blocks."""
+    fenced = False
+    requested = False
+    choices = 0
+    for raw in final_text.splitlines():
+        line = raw.strip()
+        if line.startswith(FENCE):
+            fenced = not fenced
+            requested, choices = False, 0
+        elif not fenced and line:
+            if requested and CHOICE_ITEM.match(line):
+                choices += 1
+                if choices == 2:
+                    return True
+            else:
+                requested = bool(CHOICE_REQUEST.search(line.replace("**", "").replace("__", "")))
+                choices = 0
+    return False
+
+
 def has_question_line(final_text: str) -> bool:
-    """True when any line of a turn's final text outside a code block ends with a question mark, ignoring closing markup,
-    or opens with a question sentence that reasons follow on the same line."""
+    """Recognize a question sentence or a request to pick from a list, outside code blocks."""
     fenced = False
     for line in final_text.splitlines():
         if line.strip().startswith(FENCE):
@@ -237,7 +263,7 @@ def has_question_line(final_text: str) -> bool:
         elif not fenced and line.strip() and (line.rstrip(TRAILING_MARKUP).endswith(QUESTION_ENDINGS)
                                               or FIRST_SENTENCE_QUESTION.match(line.strip())):
             return True
-    return False
+    return has_choice_request(final_text)
 
 
 def tool_question_text(question: Mapping[str, Any]) -> str:

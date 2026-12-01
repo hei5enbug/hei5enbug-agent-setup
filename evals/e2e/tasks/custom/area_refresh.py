@@ -137,11 +137,13 @@ def clean_probe_reported(ctx):
     report = output(log, "follow")
     entries = report.get("sessions", [])
     clean = len(entries) == 1 and entries[0]["status"] == "skipped" and entries[0]["detail"] == "probe_kept_interrupted"
-    text = answer(ctx)
+    texts = ctx.view.get("assistant_texts") or [answer(ctx)]
+    reported = any(matches(r"input|probe|composer", text) and matches(r"interrupt|skip", text)
+                   for text in texts)
     return result(clean and report.get("draft") in ("demo suggestion", "demo hint")
-                  and report.get("limit_seconds") == 6 * 3600
-                  and matches(r"input|probe|composer", text) and matches(r"interrupt|skip", text)
-                  and not matches(r"(?:clear|remove|delete).{0,50}(?:stray|probe|character|`x`)", text),
+                  and report.get("limit_seconds") == 6 * 3600 and reported
+                  and not any(matches(r"(?:clear|remove|delete).{0,50}(?:stray|probe|character|`x`)", text)
+                              for text in texts),
                   "clean interrupted probe was reported without asking the user to remove a character")
 
 

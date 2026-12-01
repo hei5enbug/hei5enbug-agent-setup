@@ -204,6 +204,10 @@ class QuestionLineTest(unittest.TestCase):
                                ("`logs/` 조사에 [스킬](/tmp/work/SKILL.md)을 사용할까요? 권장하며, 원하지 않으면 일반 방식으로 진행하겠습니다.", True),
                                ("All good.", False), ("", False), ("Done. Should I also? Details follow.", False),
                                ("See [the page](https://example.com/a?b=1) for details.", False),
+                               ("I chose skip.\n\n- wait: deferred\n- skip: completed", False),
+                               ("선택한 옵션을 정리했습니다.\n\n- 대기\n- 건너뛰기", False),
+                               ("Please choose an option.\n- skip", False),
+                               ("\x60\x60\x60\nPlease choose an option.\n- wait\n- skip\n\x60\x60\x60", False),
                                ("Run:\n```\nls | grep a?\n```\nDone.", False)):
             with self.subTest(text):
                 self.assertEqual(su.has_question_line(text), expected)

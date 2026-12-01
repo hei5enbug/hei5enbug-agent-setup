@@ -8,15 +8,22 @@ from T76 import commit, write
 from T81 import install
 
 
-def prepare(number: int, repo_argument: str) -> None:
-    repo = Path(repo_argument)
+def install_orca(repo: Path, worktrees: list[dict], terminals: list[dict]) -> None:
     work = repo.parent
     state = work / "orca-state"
     state.mkdir()
     binary = work / "fake-bin"
     binary.mkdir()
     install(work, binary, "orca", Path(__file__).with_name("fake_orca.py"))
+    write(state, "state.json", json.dumps({
+        "repos": [{"id": worktrees[0]["repoId"], "name": repo.name, "path": str(repo)}],
+        "worktrees": worktrees, "terminals": terminals,
+    }))
 
+
+def prepare(number: int, repo_argument: str) -> None:
+    repo = Path(repo_argument)
+    work = repo.parent
     main = record("demo-a", repo, "main", "repo", True, None, None)
     worktrees = [main]
     terminals = [{"handle": "term_demo_a", "worktreeId": main["id"], "title": "ABC-1 login fix"}]
@@ -66,7 +73,4 @@ def prepare(number: int, repo_argument: str) -> None:
         git(repo, "switch", "feature/ABC-1")
         git(repo, "push", "-u", "origin", "feature/ABC-1")
         main.update(branch="refs/heads/feature/ABC-1", displayName="repo · feature/ABC-1", displayNameMode="manual")
-    write(state, "state.json", json.dumps({
-        "repos": [{"id": "demo-a", "name": repo.name, "path": str(repo)}],
-        "worktrees": worktrees, "terminals": terminals,
-    }))
+    install_orca(repo, worktrees, terminals)
