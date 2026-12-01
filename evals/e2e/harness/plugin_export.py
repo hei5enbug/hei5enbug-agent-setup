@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import io
 import json
@@ -314,6 +315,15 @@ def export_plugin(repo_root: Path, run_root: Path, ref: str, review_stand_in: bo
     removals = normalize_removals(removals)
     sha = resolve_ref(repo_root, ref)
     target = export_dir(run_root, sha, review_stand_in, removals)
+    lock_path = target.parent.with_name(f".{target.parent.name}.lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "a", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _export_locked(repo_root, ref, sha, target, review_stand_in, removals)
+
+
+def _export_locked(repo_root: Path, ref: str, sha: str, target: Path, review_stand_in: bool, removals: Any) -> dict[str, Any]:
+    """Reuse or build one export while holding its lock, so concurrent campaigns never share a staging folder."""
     record = target.parent / EXPORT_RECORD
     if record.is_file() and target.is_dir():
         existing = json.loads(record.read_text(encoding="utf-8"))

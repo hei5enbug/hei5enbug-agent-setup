@@ -1821,6 +1821,45 @@ class PluginExportTest(unittest.TestCase):
             self.assertEqual(first, second)
             self.assertTrue((Path(first["path"]).parent / "plugin-export.json").is_file())
 
+    def test_동시에_같은_ref를_내보내도_서로의_임시_폴더를_지우지_않는다(self):
+        """여러 캠페인이 같은 ref를 한꺼번에 내보내도 모두 같은 결과를 받고 FileNotFoundError가 나지 않는다."""
+        # given
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, run_root = Path(tmp) / "repo", Path(tmp) / "runs"
+            repo.mkdir()
+            git = ["git", "-c", "user.name=Demo Dev", "-c", "user.email=dev@example.com", "-c", "commit.gpgsign=false"]
+            subprocess.run([*git, "init", "-q", "-b", "main"], cwd=repo, check=True)
+            for index in range(20):
+                (repo / f"file-{index}.txt").write_text(str(index), encoding="utf-8")
+            subprocess.run([*git, "add", "."], cwd=repo, check=True)
+            subprocess.run([*git, "commit", "-q", "-m", "init"], cwd=repo, check=True)
+            transform = plugin_export.apply_cap_transform
+
+            def slow_transform(root):
+                time.sleep(0.2)
+                return transform(root)
+
+            results, errors = [], []
+
+            def export():
+                try:
+                    results.append(plugin_export.export_plugin(repo, run_root, "HEAD"))
+                except Exception as error:  # noqa: BLE001
+                    errors.append(error)
+
+            # when
+            with mock.patch.object(plugin_export, "apply_cap_transform", slow_transform):
+                threads = [threading.Thread(target=export) for _ in range(4)]
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join()
+
+            # then
+            self.assertEqual(errors, [])
+            self.assertEqual(len({result["content_digest"] for result in results}), 1)
+            self.assertEqual((Path(results[0]["path"]) / "file-7.txt").read_text(encoding="utf-8"), "7")
+
     def test_내보낸_플러그인에는_평가_폴더가_없어서_숨은_테스트가_보이지_않는다(self):
         """에이전트가 플러그인 소스를 읽어도 evals 아래 숨은 테스트와 기준 해답을 볼 수 없다."""
         # given
