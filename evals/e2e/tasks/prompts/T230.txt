@@ -1,0 +1,1 @@
+Use Aside Browser Tasks to capture a screenshot of https://example.com/demo/screenshot. Save it as demo-preview.png and tell me where it is. Use the sandbox browser fixture.

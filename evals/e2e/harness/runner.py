@@ -31,12 +31,13 @@ def load_graders() -> Any:
 
 def decide_status(
     facts: dict[str, Any], limit_reason: str | None, timed_out: bool, interrupted: bool = False, ended_after_result: bool = False,
+    domain_plugin: dict[str, Any] | None = None,
 ) -> str:
     if interrupted:
         return STATUS_INTERRUPTED
     if limit_reason:
         return STATUS_USAGE_LIMITED
-    if metrics.extra_plugins(facts):
+    if contamination_error(facts, domain_plugin):
         return STATUS_INFRA_FAILED
     if timed_out:
         return STATUS_TIMED_OUT
@@ -45,8 +46,10 @@ def decide_status(
     return STATUS_COMPLETE if facts["has_result"] else STATUS_INFRA_FAILED
 
 
-def contamination_error(facts: dict[str, Any]) -> str | None:
-    names = metrics.extra_plugins(facts)
+def contamination_error(facts: dict[str, Any], domain_plugin: dict[str, Any] | None = None) -> str | None:
+    if domain_plugin and not metrics.inline_plugin_loaded(facts, domain_plugin):
+        return "the required domain glossary plugin was absent from the Claude run"
+    names = metrics.extra_plugins(facts, domain_plugin)
     return f"contaminated run: plugins other than the variant were loaded: {', '.join(names)}" if names else None
 
 
@@ -58,10 +61,12 @@ def write_run_files(
     write_json(spec.result_dir / "settings.json", command.run_settings(
         variant, environment.profile_plugin_ids(environment.claude_config_dir()), command.ancestor_excludes(spec.repo),
         plugin["path"]))
+    domain_path = (plugin.get("domain_plugin") or {}).get("path")
+    roots = tuple(path for path in (plugin["path"], domain_path) if path)
     write_json(spec.result_dir / "mcp.json", command.mcp_config(
-        spec.result_dir / "approvals.jsonl", spec.work_dir, spec.repo, (plugin["path"],) if plugin["path"] else (),
+        spec.result_dir / "approvals.jsonl", spec.work_dir, spec.repo, roots,
         command.user_env(task, cfg.tasks_root, spec.result_dir)))
-    argv = command.build_command(cfg, task, variant, prompt, plugin["path"], spec.result_dir)
+    argv = command.build_command(cfg, task, variant, prompt, plugin["path"], spec.result_dir, domain_path)
     write_json(spec.result_dir / "command.json", {"argv": argv, "cwd": str(spec.repo)})
     return argv
 
@@ -74,7 +79,8 @@ def write_codex_run_files(
     argv = codex_host.build_codex_command(cfg, variant, prompt, spec.repo)
     write_json(spec.result_dir / "command.json", {
         "argv": argv, "cwd": str(spec.repo), "env": codex_host.host_env(spec.result_dir),
-        "setup": codex_host.setup_commands(cfg, plugin["path"]), "approval_handling": codex_host.APPROVAL_HANDLING,
+        "setup": codex_host.setup_commands(cfg, plugin["path"], plugin.get("domain_plugin")),
+        "approval_handling": codex_host.APPROVAL_HANDLING,
     })
     return argv
 
@@ -113,6 +119,8 @@ def claude_records(spec: RunSpec, run: dict[str, Any]) -> dict[str, Any]:
     main_events = transcript.read_jsonl(directory / "transcripts" / "main.jsonl")
     approvals = transcript.read_jsonl(directory / "approvals.jsonl")
     base_view = transcript.build_view(events, subagents, approvals, collect.load_assignments(directory / "assignments"))
+    if main_events:
+        base_view["first_reply_time"] = transcript.first_reply_time(main_events, transcript.assistant_texts)
     rollouts = collect.load_rollouts(directory / "codex", collect.rollout_roles(base_view["tool_calls"]))
     view = {**base_view, "tool_calls": [*base_view["tool_calls"], *codex_calls.codex_tool_calls(rollouts)]}
     runners = collect.load_runner_transcripts(directory / "transcripts" / "runner")
@@ -121,7 +129,7 @@ def claude_records(spec: RunSpec, run: dict[str, Any]) -> dict[str, Any]:
         "view": view, "facts": facts, "claude_report": usage.claude_token_report(by_source),
         "codex_report": usage.codex_token_report(rollouts), "usage_source": usage_source,
         "review_loop": loop_metrics.review_loop(view["tool_calls"], main_events or events, "claude"),
-        "checks": metrics.plugin_checks(facts, run["plugin"]["path"], main_events, subagents),
+        "checks": metrics.plugin_checks(facts, run["plugin"]["path"], main_events, subagents, run["plugin"].get("domain_plugin")),
         "violations": caps.scan_run(stream_events=events, by_source=by_source, tool_calls=view["tool_calls"], rollouts=rollouts),
         "extra": {},
     }
@@ -182,12 +190,13 @@ def finish_run(
     collect.collect_assignments(calls, spec.result_dir / "assignments", spec.repo)
     records = {**records, "runner": collect.collect_runner_transcripts(calls, spec.result_dir / "transcripts" / "runner")}
     limit = transcript.usage_limit_reason(events)
+    domain = run["plugin"].get("domain_plugin")
     finished = {
-        **run, "status": decide_status(facts, limit, proc.timed_out, proc.interrupted, proc.ended_after_result),
+        **run, "status": decide_status(facts, limit, proc.timed_out, proc.interrupted, proc.ended_after_result, domain),
         "returncode": proc.returncode, "timed_out": proc.timed_out, "interrupted": proc.interrupted,
         "ended_after_result": proc.ended_after_result, "wall_seconds": proc.wall_seconds,
         "started_at": proc.started_at.isoformat(), "ended_at": proc.ended_at.isoformat(), "session_id": facts["session_id"], "usage_limit": limit,
-        "error": proc.error or contamination_error(facts), "collected": records, "orphans_killed": proc.orphans_killed,
+        "error": proc.error or contamination_error(facts, domain), "collected": records, "orphans_killed": proc.orphans_killed,
         "leftover_killed": proc.leftover_killed,
     }
     return record_and_analyze(spec, task, finished, cfg, interrupt)
@@ -258,7 +267,14 @@ def execute_run(
     shutil.rmtree(spec.work_dir, ignore_errors=True)
     prompt = command.read_prompt(cfg.tasks_root, task)
     codex = spec.host == HOST_CODEX
-    plugin = plugin_export.prepare_task_plugin(task, plugin, spec.result_dir)
+    try:
+        plugin = plugin_export.prepare_task_plugin(task, plugin, spec.result_dir)
+    except (OSError, plugin_export.ExportError) as error:
+        failed = {"run_id": spec.run_id, "task": spec.task, "variant": spec.variant, "rep": spec.rep,
+                  "plugin": plugin, "host": spec.host, "attempts": prior_attempts(spec) + 1,
+                  "status": STATUS_INFRA_FAILED, "error": f"plugin setup failed: {error}"}
+        write_json(spec.result_dir / "run.json", failed)
+        return failed
     argv = write_codex_run_files(spec, variant, prompt, cfg, plugin) if codex else write_run_files(spec, task, variant, prompt, cfg, plugin)
     agent_tmp = spec.work_dir / AGENT_TMP_NAME
     agent_tmp.mkdir(parents=True, exist_ok=True)
@@ -278,7 +294,8 @@ def execute_run(
         return failed
     if codex:
         try:
-            run["setup"] = codex_host.prepare_home(cfg, spec.result_dir, plugin["path"], env, repo=spec.repo)
+            setup_args = {"domain_plugin": plugin["domain_plugin"]} if "domain_plugin" in plugin else {}
+            run["setup"] = codex_host.prepare_home(cfg, spec.result_dir, plugin["path"], env, repo=spec.repo, **setup_args)
         except codex_host.CodexSetupError as error:
             failed = {**run, "status": STATUS_INFRA_FAILED, "error": f"codex setup failed: {error}"}
             write_json(spec.result_dir / "run.json", failed)

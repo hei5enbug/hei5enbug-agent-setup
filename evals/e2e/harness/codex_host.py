@@ -69,14 +69,18 @@ def build_codex_resume(cfg: HarnessConfig, variant: dict[str, Any], session_id: 
     ]
 
 
-def setup_commands(cfg: HarnessConfig, plugin_dir: str | None) -> list[list[str]]:
+def setup_commands(cfg: HarnessConfig, plugin_dir: str | None, domain_plugin: Mapping[str, str] | None = None) -> list[list[str]]:
     """The two commands that install the exported plugin; none for a run that loads no plugin."""
     if plugin_dir is None:
         return []
-    return [
-        [cfg.codex_bin, "plugin", "marketplace", "add", plugin_dir],
-        [cfg.codex_bin, "plugin", "add", f"{PLUGIN_NAME}@{marketplace_name(plugin_dir)}"],
-    ]
+    plugins = [(PLUGIN_NAME, plugin_dir, marketplace_name(plugin_dir))]
+    if domain_plugin:
+        name = domain_plugin["name"]
+        plugins.append((name, domain_plugin["path"], name))
+    return [command for name, path, marketplace in plugins for command in (
+        [cfg.codex_bin, "plugin", "marketplace", "add", path],
+        [cfg.codex_bin, "plugin", "add", f"{name}@{marketplace}"],
+    )]
 
 
 def host_env(result_dir: Path) -> dict[str, str]:
@@ -129,12 +133,14 @@ def tail(text: str | None) -> str:
 
 def prepare_home(
     cfg: HarnessConfig, result_dir: Path, plugin_dir: str | None, env: Mapping[str, str], source_home: Path | None = None,
-    repo: Path | None = None,
+    repo: Path | None = None, domain_plugin: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Create CODEX_HOME and the ZDOTDIR, link the credentials, install the exported plugin, and trust its hooks there.
     A run with no plugin directory installs nothing and trusts no hook.
 
     `repo` is the folder the hooks are listed for; it defaults to the result folder. Returns the record."""
+    if domain_plugin and not Path(domain_plugin["path"]).is_dir():
+        raise CodexSetupError("the required domain glossary plugin directory is missing")
     write_zprofile(result_dir / ZDOTDIR_NAME, env.get("PATH"))
     link_auth(result_dir, source_home or auth_home(os.environ))
     if plugin_dir is None:
@@ -142,7 +148,7 @@ def prepare_home(
         write_json(result_dir / SETUP_RECORD, record)
         return record
     steps: list[dict[str, Any]] = []
-    for argv in setup_commands(cfg, plugin_dir):
+    for argv in setup_commands(cfg, plugin_dir, domain_plugin):
         try:
             done = subprocess.run(argv, env=dict(env), cwd=result_dir, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                                   timeout=SETUP_TIMEOUT_SECONDS, check=False)
@@ -192,16 +198,46 @@ def label_rollouts(rollouts: list[dict[str, Any]]) -> tuple[list[dict[str, Any]]
     main = {**ordered[0], "role": "main"}
     main_calls = [{**call, "source": "main"} for call in codex_calls.rollout_tool_calls(main["events"], "main", main["name"])]
     roles = collect.rollout_roles(main_calls)
+    native = {call["input"]["agent_path"]: call for call in main_calls
+              if call["name"] == codex_calls.NATIVE_AGENT_TOOL and not call["is_error"]}
     labelled, calls = [main], list(main_calls)
     for rollout in ordered[1:]:
-        child = {**rollout, "role": roles.get(rollout["name"], "unknown")}
+        launch = native.get(native_agent_path(rollout["events"]))
+        role = launch["input"]["subagent_type"] if launch else roles.get(rollout["name"], "unknown")
+        child = {**rollout, "role": role}
         labelled.append(child)
-        calls += codex_calls.rollout_tool_calls(child["events"], child["role"], child["name"])
+        child_calls = codex_calls.rollout_tool_calls(child["events"], child["role"], child["name"])
+        calls += [{**call, "parent": launch["id"]} for call in child_calls] if launch else child_calls
     return labelled, calls
 
 
 def payload_of(event: dict[str, Any]) -> dict[str, Any]:
     return event.get("payload") if isinstance(event.get("payload"), dict) else {}
+
+
+def native_agent_path(events: list[dict[str, Any]]) -> str | None:
+    meta = next((payload_of(event) for event in events if event.get("type") == "session_meta"), {})
+    source = meta.get("source")
+    spawn = source.get("subagent", {}).get("thread_spawn", {}) if isinstance(source, dict) else {}
+    return spawn.get("agent_path")
+
+
+def received_assignment(events: list[dict[str, Any]]) -> str:
+    path = native_agent_path(events)
+    for event in events:
+        payload = payload_of(event)
+        if assistant_messages([event]):
+            break
+        if event.get("type") == "response_item" and (
+            (payload.get("type") == "agent_message" and payload.get("author") == "/root"
+             and payload.get("recipient") == path)
+            or (payload.get("type") == "message" and payload.get("role") == "user")
+        ):
+            parts = payload.get("content") or []
+            text = "".join(str(part.get("text", "")) for part in parts if isinstance(part, dict)).strip()
+            if text:
+                return text
+    return ""
 
 
 def session_facts(events: list[dict[str, Any]]) -> dict[str, Any]:
@@ -294,6 +330,7 @@ def load_records(spec: RunSpec, run: dict[str, Any], expected_model: str) -> dic
     assignments = collect.load_assignments(directory / "assignments")
     view = {
         "final_answer": final_answer(main["events"]), "assistant_texts": assistant_messages(main["events"]),
+        "first_reply_time": transcript.first_reply_time(main["events"], assistant_messages),
         "tool_calls": calls, "delegations": native_completion(transcript.build_delegations(main_calls, assignments),
                                                               main_calls, answered_before_report(main["events"])),
         "final_answer_order": final_answer_order(main["events"]), "approvals": [], "permission_denials": [], "host": "codex",

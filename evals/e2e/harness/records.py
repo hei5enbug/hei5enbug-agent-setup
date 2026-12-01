@@ -317,9 +317,24 @@ def run_models(result_dir: Path, host: str, metrics: Mapping[str, Any]) -> dict[
     model, effort = main_role(result_dir, host, metrics)
     if known_model(model):
         roles[MAIN_ROLE] = {"model": known_model(model), "effort": known_effort(effort)}
+    native = collect.load_subagents(result_dir / "transcripts" / "subagents")
+    efforts = transcript.record_efforts(native)
+    recorded_models = transcript.record_models(native)
+    counts: dict[str, int] = {}
+    for child in native:
+        meta = child["meta"]
+        call_id = str(meta.get("toolUseId") or "")
+        models = recorded_models.get(call_id, [])
+        agent = str(meta.get("agentType") or "unknown")
+        if len(models) != 1 or not known_model(models[0]):
+            continue
+        counts[agent] = counts.get(agent, 0) + 1
+        name = f"{SUBAGENT_PREFIX}{agent}" + (f"#{counts[agent]}" if counts[agent] > 1 else "")
+        shown = efforts.get(call_id, [])
+        roles[name] = {"model": known_model(models[0]), "effort": known_effort(shown[0] if len(shown) == 1 else None)}
     for agent, agent_model in sorted(((metrics.get("plugin") or {}).get("subagent_models") or {}).items()):
         if known_model(agent_model):
-            roles[f"{SUBAGENT_PREFIX}{agent}"] = {"model": known_model(agent_model), "effort": UNKNOWN_EFFORT}
+            roles.setdefault(f"{SUBAGENT_PREFIX}{agent}", {"model": known_model(agent_model), "effort": UNKNOWN_EFFORT})
     calls = (read_json(result_dir / "view.json", {}) or {}).get("tool_calls") or []
     for call in calls:
         status = transcript.role_runner_status(str(call.get("result_text", "")))

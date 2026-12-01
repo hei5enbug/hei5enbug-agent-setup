@@ -31,7 +31,7 @@ def text_review_clean(ctx):
 
 
 def ran_text_review(ctx):
-    return shared(ctx).ran_text_review(ctx)
+    return shared(ctx).ran_text_review(ctx, "final-report")
 
 
 def reviewer_not_named(ctx):

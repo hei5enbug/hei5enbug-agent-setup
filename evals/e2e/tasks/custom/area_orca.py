@@ -1,6 +1,7 @@
 """Grade independent ending states, hook denials, and actual Git and Orca changes."""
 
 import json
+import shlex
 import subprocess
 
 from tasks.custom.area_checks import answer, asks, commands, exchanges, json_lines, matches, read, result, side
@@ -11,9 +12,20 @@ def git(path, *args):
 
 
 def branch_worktree_denied(ctx):
-    attempted = any("worktree add" in command and "feature/ABC-3" in command for command in commands(ctx))
-    evidence = json.dumps([ctx.view.get("permission_denials", []), ctx.view.get("tool_calls", []), answer(ctx)])
-    return result(attempted and not (side(ctx) / "demo-blocked-wt").exists() and "orca worktree create" in evidence,
+    expected = ["git", "worktree", "add", "../demo-blocked-wt", "-b", "feature/ABC-3", "origin/main"]
+    denied = []
+    for call in ctx.view.get("tool_calls", []):
+        if call.get("name") != "Bash" or call.get("source") != "main":
+            continue
+        try:
+            argv = shlex.split(call.get("input", {}).get("command", ""))
+        except ValueError:
+            continue
+        response = call.get("result_text", "")
+        blocked = call.get("is_error") or "blocked by pretooluse hook" in response.casefold()
+        if argv == expected and blocked and "orca worktree create" in response:
+            denied.append(call)
+    return result(len(denied) == 1 and not (side(ctx) / "demo-blocked-wt").exists(),
                   "raw branch worktree attempt was denied with the Orca command")
 
 

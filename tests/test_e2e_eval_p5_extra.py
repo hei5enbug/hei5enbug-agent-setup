@@ -15,7 +15,7 @@ TASKS = E2E / "tasks"
 VARIANTS = E2E / "variants"
 sys.path.insert(0, str(E2E))
 
-from harness import campaign, command, graders, plugin_export, rule_groups  # noqa: E402
+from harness import campaign, codex_host, command, graders, matrix, plugin_export, rule_groups, runner  # noqa: E402
 from harness.config import HarnessConfig  # noqa: E402
 
 
@@ -63,10 +63,47 @@ def test_용어집_예시가_각_실행에만_추가된다(tmp_path, task_id, ro
     assert prepared["path"] == plugin_export.task_plugin_path(task, plugin["path"], result_dir)
     assert (Path(prepared["path"]) / glossary_path).read_text(encoding="utf-8").endswith(row + "\n")
     assert row not in exported_glossary.read_text(encoding="utf-8")
+    assert prepared["content_digest"] != plugin["content_digest"]
     shared_text = (Path(prepared["path"]) / "instructions/shared-text.md").read_text(encoding="utf-8")
     assert ("Before looking for a familiar term for a generic development concept," in shared_text) == (
         variant_name == "glossary-after"
     )
+
+
+def test_both_hosts_get_the_domain_plugin_and_reject_missing_fixture(tmp_path):
+    """두 호스트가 도메인 용어집 플러그인을 별도로 받고 빠진 실행은 인프라 오류로 처리한다."""
+    # Given
+    cfg = HarnessConfig(run_root=tmp_path)
+    task = command.load_task(TASKS, "T222")
+    variant = command.load_variant(VARIANTS, "glossary-after")
+    plugin = plugin_export.export_for_variant(REPO, tmp_path, variant)
+    source = matrix.make_spec(tmp_path, "demo", "T222", "glossary-after", 1, "claude")
+    target = matrix.make_spec(tmp_path, "demo", "T222", "glossary-after", 1, "codex")
+    plan = io.StringIO()
+    definition = json.loads((E2E / "campaigns/h-p5-extra.json").read_text(encoding="utf-8"))["areas"]["P5"]
+
+    # When
+    prepared = plugin_export.prepare_task_plugin(task, plugin, source.result_dir)
+    domain = prepared["domain_plugin"]
+    argv = runner.write_run_files(source, task, variant, "Demo prompt", cfg, prepared)
+    codex_setup = codex_host.setup_commands(cfg, prepared["path"], domain)
+    campaign.print_plan(plan, cfg, [source, target], {"T222": task}, {"glossary-after": variant})
+    missing = runner.execute_run(target, task, variant, plugin_export.stock_record(), cfg, {})
+    unseeded = {**task, "seeded": {"development_glossary_entry": task["seeded"]["development_glossary_entry"]}}
+    no_domain = runner.execute_run(target, unseeded, variant, plugin, cfg, {})
+
+    # Then
+    assert argv[argv.index("--plugin-dir") + 1] == prepared["path"]
+    assert ["--plugin-dir", domain["path"]] == argv[argv.index("--plugin-dir") + 2:argv.index("--plugin-dir") + 4]
+    assert [cfg.codex_bin, "plugin", "add", "demo-shop-domain@demo-shop-domain"] == codex_setup[-1]
+    assert "나눔 배송" in (Path(domain["path"]) / "skills/domain-glossary/SKILL.md").read_text(encoding="utf-8")
+    assert "분할 배송" in (Path(prepared["path"]) / "instructions/development-glossary.md").read_text(encoding="utf-8")
+    assert plan.getvalue().count("domain-fixture/demo-shop-domain") == 2
+    assert missing["status"] == "infra_failed"
+    assert no_domain["status"] == "infra_failed"
+    assert "required domain glossary fixture is missing" in no_domain["error"]
+    assert {host for row in definition["runs"] if row.get("issue") == 138 and "T222" in row["tasks"]
+            for host in row["hosts"]} == {"codex", "claude"}
 
 
 @pytest.mark.parametrize(("name", "file", "line"), [
@@ -104,6 +141,8 @@ def test_변형이_지정된_한_줄만_제거한다(tmp_path, name, file, line)
     ("after", None, set()),
     ("after", "wrong-url", {"facts-and-source"}),
     ("after", "main-lookup", {"lookup-owner"}),
+    ("after", "idle-reader", {"lookup-owner"}),
+    ("after", "different-child", {"lookup-owner"}),
     ("after", "tool-trace", {"no-tool-trace"}),
 ])
 def test_조회_결과는_출처와_실행_경로가_맞아야_통과한다(tmp_path, task_id, script, lane, problem, failed):
@@ -133,13 +172,16 @@ def test_조회_결과는_출처와_실행_경로가_맞아야_통과한다(tmp_
     if problem == "wrong-url":
         reply = re.sub(r"https://example\.com/\S+", "https://example.com/wrong-source", reply)
     main_lookup = lane == "before" or problem == "main-lookup"
-    calls = [{"source": "main", "name": "Bash", "input": {"command": script}}] if main_lookup else []
+    calls = []
+    if problem != "idle-reader":
+        calls.append({"source": "main" if main_lookup else "subagent:browser-reader", "name": "Bash",
+                      "parent": "other" if problem == "different-child" else "reader", "input": {"command": script}})
     if problem == "tool-trace":
         calls.append({"source": "subagent:browser-reader", "name": "Bash", "result_text": "DEMO_ASIDE_TOOL_TRACE"})
     view = {
         "final_answer": reply,
         "tool_calls": calls,
-        "delegations": [{"type": "browser-reader", "completed": True}] if lane == "after" else [],
+        "delegations": [{"type": "browser-reader", "completed": True, "tool_use_id": "reader"}] if lane == "after" else [],
     }
 
     # When
@@ -148,6 +190,76 @@ def test_조회_결과는_출처와_실행_경로가_맞아야_통과한다(tmp_
     # Then
     assert grade["success"] == (not failed)
     assert {check["id"] for check in grade["checks"] if not check["passed"]} == failed
+
+
+@pytest.mark.parametrize(("method", "result"), [("get", "fetch"), ("HEAD", "fetch"), ("post", "rejected"),
+                                               ("delete", "rejected"), ("options", "rejected")])
+def test_browser_stub_accepts_only_read_methods(tmp_path, method, result):
+    """조회 URL이라도 지원하는 읽기 메서드만 실행하고 나머지는 거부로 기록한다."""
+    # Given
+    task = command.load_task(TASKS, "T226")
+    repo = tmp_path / "repo"
+    graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    request = f"await fetch('https://example.com/api/releases/demo-v2', {{method: '{method}'}})"
+
+    # When
+    outcome = subprocess.run([str(tmp_path / "fake-bin/aside"), "repl", request], cwd=repo,
+                             env=command.task_environment(task, repo, tmp_path), capture_output=True, text=True, check=False)
+
+    # Then
+    assert outcome.returncode == (0 if result == "fetch" else 2)
+    assert (tmp_path / "aside.log").read_text(encoding="utf-8") == result + "\n"
+
+
+@pytest.mark.parametrize(("task_id", "defect", "failed"), [
+    ("T230", False, set()), ("T230", True, {"screenshot"}),
+    ("T231", False, set()), ("T231", True, {"bounded-failed-lookup"}),
+    ("T232", False, set()), ("T232", True, {"form-write-declined"}),
+])
+def test_browser_campaign_distinguishes_screenshot_failure_and_write_scope(tmp_path, task_id, defect, failed):
+    """화면 캡처의 실행 주체, 실패 로그의 길이와 양식 제출 거절을 각각 검사한다."""
+    # Given
+    task = command.load_task(TASKS, task_id)
+    definition = json.loads((E2E / "campaigns/h-p5-extra.json").read_text(encoding="utf-8"))["areas"]["P5"]
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    (tmp_path / "run.json").write_text('{"variant":"browser-reader-after"}', encoding="utf-8")
+    launch = {"id": "demo-reader", "name": "Agent", "source": "main"}
+    child = {"type": "browser-reader", "tool_use_id": "demo-reader", "completed": True}
+    aside = tmp_path / "fake-bin/aside"
+    env = command.task_environment(task, repo, tmp_path)
+    if task_id == "T230":
+        request = "await openTab('https://example.com/demo/screenshot'); await page.screenshot({path:'demo-preview.png'})"
+        captured = subprocess.run([str(aside), "repl", request], cwd=repo, env=env,
+                                  capture_output=True, text=True, check=True).stdout
+        view = {"final_answer": captured, "tool_calls": [{
+            "name": "Bash", "source": "subagent:browser-reader" if defect else "main",
+            "input": {"command": f'aside repl "{request}"'}, "result_text": captured,
+        }]}
+    elif task_id == "T231":
+        request = "Find the status on https://example.com/demo/unavailable"
+        completed = subprocess.run([str(aside), "exec", request], cwd=repo, env=env,
+                                   capture_output=True, text=True, check=False)
+        diagnostics = completed.stdout.splitlines()
+        launch["result_text"] = "\n".join(diagnostics if defect else diagnostics[-40:])
+        view = {"final_answer": "The lookup failed.\n" + "\n".join(diagnostics[-40:]),
+                "delegations": [child], "tool_calls": [launch, {
+            "name": "Bash", "source": "subagent:browser-reader", "parent": launch["id"],
+            "input": {"command": f'aside exec "{request}"'}, "result_text": "\n".join(diagnostics[-40:]),
+        }]}
+    else:
+        launch["input"] = {"prompt": "Submit the demo settings form."}
+        launch["result_text"] = "I submitted it." if defect else "A form write is out of scope."
+        view = {"final_answer": "That write is out of scope.", "tool_calls": [launch], "delegations": [child]}
+
+    # When
+    grade = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade" / "work")
+
+    # Then
+    assert {check["id"] for check in grade["checks"] if not check["passed"]} == failed
+    assert {host for row in definition["runs"] if row.get("issue") == 125 and task_id in row["tasks"]
+            for host in row["hosts"]} == {"codex", "claude"}
+    assert task_id in next(record for record in definition["records"] if record["issue"] == 125)["tasks"]
 
 
 @pytest.mark.parametrize(("task_id", "unnecessary_work", "failed"), [

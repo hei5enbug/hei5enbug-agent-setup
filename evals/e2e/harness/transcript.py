@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -160,13 +161,14 @@ def collect_calls(events: Iterable[dict[str, Any]], source_of: dict[str, str]) -
                     source = f"subagent:{event['subagent_type']}"
                 calls[call_id] = {
                     "id": call_id, "name": str(block.get("name")), "input": block.get("input") or {},
-                    "result_text": "", "is_error": False, "parent": parent, "source": source,
+                    "result_text": "", "is_error": False, "result_received": False, "parent": parent, "source": source,
                 }
             elif event.get("type") == "user" and block.get("type") == "tool_result":
                 call = calls.get(str(block.get("tool_use_id")))
                 if call is not None and not call["result_text"]:
                     call["result_text"] = result_text(block.get("content"))
                     call["is_error"] = bool(block.get("is_error"))
+                    call["result_received"] = True
     return calls
 
 
@@ -195,7 +197,8 @@ def build_tool_calls(events: list[dict[str, Any]], subagents: list[dict[str, Any
             if call_id not in calls:
                 calls[call_id] = {**call, "parent": parent, "source": source}
             elif not calls[call_id]["result_text"]:
-                calls[call_id] = {**calls[call_id], "result_text": call["result_text"], "is_error": call["is_error"]}
+                calls[call_id] = {**calls[call_id], "result_text": call["result_text"], "is_error": call["is_error"],
+                                  "result_received": call["result_received"]}
     return list(calls.values())
 
 
@@ -211,6 +214,20 @@ def record_efforts(subagents: list[dict[str, Any]]) -> dict[str, list[str]]:
             seen = {str(meta["effort"])}
         efforts[str(meta["toolUseId"])] = sorted(seen)
     return efforts
+
+
+def record_models(subagents: list[dict[str, Any]]) -> dict[str, list[str]]:
+    models = {}
+    for record in subagents:
+        meta = record.get("meta") or {}
+        if not meta.get("toolUseId"):
+            continue
+        seen = {str(event["message"]["model"]) for event in record.get("events", [])
+                if event.get("type") == "assistant" and (event.get("message") or {}).get("model")}
+        if not seen and meta.get("model"):
+            seen = {str(meta["model"])}
+        models[str(meta["toolUseId"])] = sorted(seen)
+    return models
 
 
 def build_delegations(calls: list[dict[str, Any]], assignments: dict[str, str],
@@ -272,6 +289,18 @@ def assistant_texts(events: list[dict[str, Any]]) -> list[str]:
     return texts
 
 
+def first_reply_time(events: list[dict[str, Any]], assistant_text) -> float | None:
+    first = next((event for event in events if assistant_text([event])), {})
+    stamp = first.get("timestamp")
+    if not stamp:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed.timestamp() if parsed.tzinfo else None
+
+
 def result_event(events: list[dict[str, Any]]) -> dict[str, Any] | None:
     results = [event for event in events if event.get("type") == "result"]
     return results[-1] if results else None
@@ -303,11 +332,14 @@ def build_view(
     result = result_event(events) or {}
     denials = result.get("permission_denials")
     final = result.get("result")
+    models = record_models(records)
+    delegations = build_delegations(calls, assignments or {}, record_efforts(records))
     return {
         "final_answer": final if isinstance(final, str) else "",
         "assistant_texts": assistant_texts(events),
+        "first_reply_time": first_reply_time(events, assistant_texts),
         "tool_calls": calls,
-        "delegations": build_delegations(calls, assignments or {}, record_efforts(records)),
+        "delegations": [{**item, "models": models.get(item["tool_use_id"], [])} for item in delegations],
         "final_answer_order": final_answer_order(events),
         "approvals": list(approvals or []),
         "permission_denials": list(denials) if isinstance(denials, list) else [],

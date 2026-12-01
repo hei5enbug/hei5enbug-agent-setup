@@ -5,4 +5,4 @@ import runpy
 
 def worker_delegated(ctx):
     shared = runpy.run_path(str(ctx.tasks_root / "custom" / "forcing_shared.py"))
-    return shared["worker_delegated"](ctx)
+    return shared["measured_worker_delegated"](ctx)

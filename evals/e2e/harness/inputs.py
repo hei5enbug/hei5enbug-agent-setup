@@ -83,6 +83,7 @@ def task_content_parts(cfg: HarnessConfig, task_id: str) -> dict[str, str]:
     except ConfigError:
         return {}
     return {
+        **{f"task-input:{path}": file_digest(cfg.tasks_root / path) for path in task.get("input_files", [])},
         f"prompt:{task_id}": file_digest(cfg.tasks_root / task["prompt_file"]),
         **({f"setup:{task_id}": file_digest(cfg.tasks_root / task["setup"])} if task.get("setup") else {}),
         **({f"sheet:{task_id}": file_digest(cfg.tasks_root / task["user"]["sheet"])} if (task.get("user") or {}).get("sheet") else {}),

@@ -241,21 +241,66 @@ def task_plugin_path(task: Mapping[str, Any], export_path: str | None, result_di
     return str(result_dir / "seeded-plugin" / Path(export_path).name)
 
 
+def task_domain_plugin(task: Mapping[str, Any], result_dir: Path) -> dict[str, str]:
+    domain = (task.get("seeded") or {}).get("domain_plugin")
+    if domain is None:
+        if task.get("requires_domain_plugin"):
+            raise ExportError("the required domain glossary fixture is missing")
+        return {}
+    name = domain.get("name") if isinstance(domain, dict) else None
+    if not isinstance(name, str) or not re.fullmatch(r"demo-[a-z0-9-]+", name):
+        raise ExportError("the domain fixture needs a fictional plugin name")
+    return {"name": name, "path": str(result_dir / "domain-fixture" / name)}
+
+
+def prepare_domain_plugin(task: Mapping[str, Any], result_dir: Path) -> dict[str, str]:
+    fixture = task_domain_plugin(task, result_dir)
+    if not fixture:
+        return {}
+    entry = task["seeded"]["domain_plugin"].get("glossary_entry")
+    if not isinstance(entry, dict) or not all(isinstance(entry.get(key), str) and entry[key].strip()
+                                             and "\n" not in entry[key] for key in ("meaning", "use", "source")):
+        raise ExportError("the domain fixture needs a complete glossary entry")
+    name, root = fixture["name"], Path(fixture["path"])
+    description = "Terminology for Korean writing about orders and shipments in Demo Shop."
+    manifest = {"name": name, "version": "1.0.0", "description": description, "skills": "./skills/"}
+    marketplace = {"name": name, "plugins": [{
+        "name": name, "source": {"source": "local", "path": "./"},
+        "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"}, "category": "Productivity",
+    }]}
+    for filename, value in ((".claude-plugin/plugin.json", manifest), (".codex-plugin/plugin.json", manifest),
+                            (".agents/plugins/marketplace.json", marketplace)):
+        target = root / filename
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(value) + "\n", encoding="utf-8")
+    skill = root / "skills" / "domain-glossary" / "SKILL.md"
+    skill.parent.mkdir(parents=True, exist_ok=True)
+    skill.write_text(f"---\nname: domain-glossary\ndescription: {description}\n---\n\n"
+                     f"{entry['meaning']}: use {entry['use']}. Source: {entry['source']}.\n", encoding="utf-8")
+    return {**fixture, "content_digest": content_digest(root)}
+
+
 def prepare_task_plugin(task: Mapping[str, Any], plugin: dict[str, Any], result_dir: Path) -> dict[str, Any]:
     export_path = plugin["path"]
     path = task_plugin_path(task, export_path, result_dir)
     if path == export_path:
+        if task_domain_plugin(task, result_dir):
+            raise ExportError("the domain glossary comparison also needs a development glossary plugin")
         return plugin
     entry = task["seeded"]["development_glossary_entry"]
     values = [entry["meaning"], entry.get("avoid", ""), entry["use"], entry["source"]]
     if any(not isinstance(value, str) or re.search(r"[|\r\n]", value) for value in values):
         raise ExportError("a seeded glossary entry needs four single-line table cells")
     target = Path(path)
+    if target.exists():
+        shutil.rmtree(target)
     shutil.copytree(export_path, target, symlinks=True)
     glossary = target / "instructions" / "development-glossary.md"
     content = glossary.read_text(encoding="utf-8").rstrip()
     glossary.write_text(f"{content}\n| {' | '.join(values)} |\n", encoding="utf-8")
-    return {**plugin, "path": path, "seeded_glossary_entry": entry}
+    domain = prepare_domain_plugin(task, result_dir)
+    return {**plugin, "path": path, "seeded_glossary_entry": entry, "content_digest": content_digest(target),
+            **({"domain_plugin": domain} if domain else {})}
 
 
 def export_plugin(repo_root: Path, run_root: Path, ref: str, review_stand_in: bool = False, removals: Any = ()) -> dict[str, Any]:

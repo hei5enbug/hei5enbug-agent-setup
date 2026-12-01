@@ -22,7 +22,8 @@ def normalized(label: str) -> str:
 
 def shown_call(view):
     for call in reversed(view.get("tool_calls", [])):
-        if call.get("name") not in TOOLS or call.get("source", "main") != "main" or call.get("is_error"):
+        if (call.get("name") not in TOOLS or call.get("source", "main") != "main"
+                or call.get("is_error") is not False or call.get("result_received") is False):
             continue
         if GUARD_DENIAL not in str(call.get("result_text", "")) and questions(call.get("input")):
             return call

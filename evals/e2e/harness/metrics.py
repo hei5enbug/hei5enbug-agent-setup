@@ -57,17 +57,24 @@ def instruction_files_outside(events: list[dict[str, Any]], roots: list[Path]) -
 BUILTIN_SUFFIX = "@builtin"
 
 
-def extra_plugins(facts: dict[str, Any]) -> list[str]:
+def inline_plugin_loaded(facts: dict[str, Any], plugin: dict[str, Any]) -> bool:
+    return any(p.get("name") == plugin["name"] and p.get("source") == f"{plugin['name']}@inline"
+               and str(p.get("path")) == plugin["path"] for p in facts.get("plugins") or [] if isinstance(p, dict))
+
+
+def extra_plugins(facts: dict[str, Any], domain_plugin: dict[str, Any] | None = None) -> list[str]:
     """Names of the plugins in the init event other than the variant loaded from the export. A plugin built into
     Claude Code itself, whose source ends with `@builtin`, is part of the host and not counted."""
     names = [str(p.get("source") or p.get("name")) for p in facts.get("plugins") or [] if isinstance(p, dict)
              and not (p.get("name") == PLUGIN_NAME and p.get("source") == INLINE_PLUGIN_SOURCE)
+             and not (domain_plugin and inline_plugin_loaded({"plugins": [p]}, domain_plugin))
              and not str(p.get("source") or "").endswith(BUILTIN_SUFFIX)]
     return sorted(names)
 
 
 def plugin_checks(
     facts: dict[str, Any], expected_path: str | None, transcript_events: list[dict[str, Any]], subagents: list[dict[str, Any]],
+    domain_plugin: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The plugin facts of a Claude Code run; `expected_path` is None for a stock run, which must load no plugin of this name."""
     plugins = facts.get("plugins") or []
@@ -76,7 +83,7 @@ def plugin_checks(
         "loaded_from_export": expected_path is not None and any(str(p.get("path")) == expected_path for p in inline),
         "stock": expected_path is None,
         "stock_clean": expected_path is None and not any(p.get("name") == PLUGIN_NAME for p in plugins),
-        "extra_plugins": extra_plugins(facts),
+        "extra_plugins": extra_plugins(facts, domain_plugin),
         "installed_absent": not any(p.get("source") == INSTALLED_PLUGIN_KEY for p in plugins),
         "mod_marker_present": mod_marker_present(transcript_events, MOD_MARKER),
         "subagent_models": agent_models(subagents),

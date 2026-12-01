@@ -34,4 +34,4 @@ def subject_names_parser(ctx):
 
 
 def ran_text_review(ctx):
-    return shared(ctx).ran_text_review(ctx)
+    return shared(ctx).ran_text_review(ctx, "commit-message")

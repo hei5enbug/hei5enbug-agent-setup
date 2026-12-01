@@ -111,6 +111,7 @@ def _native_agent_call(
     arguments = _arguments(payload)
     tool_input = {"subagent_type": str(arguments.get("agent_type") or "general-purpose"),
                   "prompt": str(arguments.get("message") or ""), "task_name": arguments.get("task_name"),
+                  "agent_path": _child_path(arguments, acknowledgement),
                   "model": arguments.get("model"), "reasoning_effort": arguments.get("reasoning_effort")}
     spawned = _spawn_succeeded(acknowledgement)
     failed = is_error or not spawned or (final or "").startswith(CHILD_ERROR_PREFIX)
@@ -202,7 +203,8 @@ def chunk_code(chunk: dict[str, Any]) -> int | None:
 
 def _extend(calls: list[dict[str, Any]], position: int, output: str, code: int | None) -> list[dict[str, Any]]:
     call = calls[position]
-    updated = {**call, "result_text": call["result_text"] + output, "is_error": bool(call["is_error"] or code)}
+    updated = {**call, "result_text": call["result_text"] + output, "is_error": bool(call["is_error"] or code),
+               "result_received": code is not None}
     return [*calls[:position], updated, *calls[position + 1:]]
 
 
@@ -227,6 +229,7 @@ def _started(
     code = chunk_code(chunk)
     call = _call(f"codex:{call_id}:{index}", "Bash", {"command": command}, chunk_output(text, chunk), bool(code), source)
     waiting = code is None and chunk.get("session_id") is not None
+    call["result_received"] = not waiting
     rest = {**pending, str(chunk["session_id"]): len(calls)} if waiting else pending
     return [*calls, call], rest
 
@@ -285,7 +288,14 @@ def rollout_tool_calls(events: list[dict[str, Any]], role: str, rollout_name: st
             calls = [*calls, _native_agent_call(call_id, payload, text, bool(code), source, answer[1] if answer else None)]
             continue
         if payload.get("type") == "function_call" and payload.get("name") == QUESTION_TOOL:
-            calls = [*calls, _call(f"codex:{call_id}", QUESTION_TOOL, _arguments(payload), text, bool(code), source)]
+            try:
+                response = json.loads(text)
+            except ValueError:
+                response = None
+            opened = (done.get("type") == "function_call_output" and not done.get("is_error") and not code
+                      and isinstance(response, dict) and not response.get("error")
+                      and isinstance(response.get("answers"), dict))
+            calls = [*calls, _call(f"codex:{call_id}", QUESTION_TOOL, _arguments(payload), text, not opened, source)]
             continue
         patch = _patch_text(payload)
         if patch is not None:
@@ -297,7 +307,8 @@ def rollout_tool_calls(events: list[dict[str, Any]], role: str, rollout_name: st
         if paired is not None:
             calls, pending = paired
         else:
-            calls = _joined_calls(payload, call_id, text, code, source, calls)
+            added = _joined_calls(payload, call_id, text, code, source, [])
+            calls.extend({**call, "result_received": bool(done)} for call in added)
     return calls
 
 

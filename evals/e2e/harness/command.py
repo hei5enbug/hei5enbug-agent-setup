@@ -224,6 +224,7 @@ def mcp_config(
 
 def build_command(
     cfg: HarnessConfig, task: dict[str, Any], variant: dict[str, Any], prompt: str, plugin_dir: str | None, run_dir: Path,
+    domain_plugin: str | None = None,
 ) -> list[str]:
     """The full agent command. It never passes bypass or permission-mode flags: runs start in the user's default mode.
     A variant with no plugin gets no `--plugin-dir`.
@@ -233,6 +234,7 @@ def build_command(
         cfg.claude_bin, "-p", "--model", main_model(variant, HOST_CLAUDE), "--effort", AGENT_EFFORT,
         "--output-format", "stream-json", "--verbose", "--include-hook-events",
         *(["--plugin-dir", plugin_dir] if plugin_dir and not is_stock(variant) else []),
+        *(["--plugin-dir", domain_plugin] if domain_plugin else []),
         "--settings", str(run_dir / "settings.json"), "--setting-sources", CLAUDE_SETTING_SOURCES,
         "--mcp-config", str(run_dir / "mcp.json"), "--strict-mcp-config",
         "--permission-prompt-tool", APPROVER_TOOL,

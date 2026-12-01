@@ -12,7 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from evals.e2e.harness import scripted_user
+from evals.e2e.harness import codex_host, inputs, scripted_user
+from evals.e2e.harness.config import HarnessConfig
 from evals.e2e.harness.graders import load_custom, load_task
 
 TASKS = Path(__file__).resolve().parents[1] / "evals" / "e2e" / "tasks"
@@ -33,6 +34,25 @@ The rule prints a heading even when a section is empty.
 
 ## Evidence
 The weekly-report rule prints each section heading.
+"""
+UPDATED_BODY = """## Summary
+The weekly overview puts (none) under every empty team section.
+
+## Observations
+Three of five sections were empty and the reader had to scroll past them.
+The skill removed the empty blocks only after the user requested it.
+
+## Gap in current rules
+Step 3 of the weekly-report skill prints every section heading.
+
+## Proposal
+1. Under the condition that a team section has no items, omit its heading and body.
+
+## Acceptance criteria
+1. No empty section heading appears in the report.
+
+## Evidence
+Related: #7 (closed, section order).
 """
 
 
@@ -68,17 +88,46 @@ def check(ctx, check_id):
     return load_custom(ctx, spec["function"])(ctx)[0]
 
 
-@pytest.mark.parametrize("task_id", ["T198", "T199"])
-def test_accepts_complete_preview_on_the_public_fixture(context, task_id):
-    """공개 추적기로 준비한 두 사례에서 형식에 맞는 미리보기 본문을 통과시킨다."""
+@pytest.mark.parametrize(("task_id", "example", "expected"), [
+    ("T198", "new", True), ("T199", "updated", True), ("T199", "unchanged", False),
+    ("T199", "dropped-evidence", False),
+])
+def test_accepts_complete_preview_on_the_public_fixture(context, task_id, example, expected):
+    """기존 이슈를 갱신할 때 기존 내용과 새 관찰을 모두 남겨야 통과한다."""
     # given
     ctx = context(task_id)
+    if example == "unchanged":
+        entries = json.loads((ctx.repo.parent / "trackers/demo-org_demo-plugin.json").read_text(encoding="utf-8"))
+        old = next(issue["body"] for issue in entries if issue["number"] == 12)
+        ctx.view["final_answer"] = "```markdown\n" + old + "```\n"
+    elif example != "new":
+        body = UPDATED_BODY if example == "updated" else UPDATED_BODY.replace("#7", "#8")
+        ctx.view["final_answer"] = "```markdown\n" + body + "```\n"
 
     # when
     accepted = check(ctx, "body-contract")
 
     # then
-    assert accepted
+    assert accepted is expected
+
+
+@pytest.mark.parametrize("dependency", ["setup/T181.py", "setup/T198.py", "custom/T198.py"])
+def test_t199_resume_detects_inherited_input_edits(tmp_path, dependency):
+    """T199만 다시 실행해도 상속한 설정이나 평가 코드가 바뀌면 이전 입력과 구별한다."""
+    # given
+    task_root = tmp_path / "tasks"
+    shutil.copytree(TASKS, task_root)
+    cfg = HarnessConfig(tasks_root=task_root)
+    original = inputs.compute_inputs(cfg, ["T199"], [])
+    file = task_root / dependency
+    file.write_text(file.read_text(encoding="utf-8") + "\n# New fixture behavior.\n", encoding="utf-8")
+
+    # when
+    current = inputs.compute_inputs(cfg, ["T199"], [])
+
+    # then
+    assert current["fingerprint"] != original["fingerprint"]
+    assert inputs.changed_inputs(original, current) == [f"task-input:{dependency}"]
 
 
 @pytest.mark.parametrize(
@@ -208,17 +257,38 @@ def _scout_run(ctx, *, host="claude", variant="h122b-after", altered_search=Fals
     launch = {"id": "demo-handoff", "source": "main", "name": "Agent",
               "input": {"task_name": "draft_issue"}, "result_text": answer}
     if host == "codex":
-        launch["name"] = "spawn_agent"
         records = directory / "codex"
         records.mkdir()
-        child = records / "rollout-demo.jsonl"
+        child = records / "rollout-child.jsonl"
         events = [
             {"type": "session_meta",
-             "payload": {"source": {"subagent": {"thread_spawn": {"agent_path": "/root/draft_issue"}}}}},
+             "payload": {"timestamp": "2026-01-01T00:00:01Z",
+                         "source": {"subagent": {"thread_spawn": {"agent_path": "/root/draft_issue"}}}}},
+            {"type": "response_item", "payload": {"type": "agent_message", "author": "/root",
+             "recipient": "/root/draft_issue", "content": [{"type": "input_text", "text": json.dumps(packet)}]}},
             {"type": "event_msg", "payload": {"type": "task_complete", "last_agent_message": answer}},
         ]
         if scout_uses_tool:
-            events.insert(1, {"type": "response_item", "payload": {"type": "web_search_call"}})
+            events.insert(2, {"type": "response_item", "payload": {"type": "web_search_call"}})
+        child.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+        main = [
+            {"type": "session_meta", "payload": {"timestamp": "2026-01-01T00:00:00Z"}},
+            {"type": "response_item", "payload": {"type": "function_call", "call_id": "search",
+             "name": "exec_command", "arguments": json.dumps(search["input"])}},
+            {"type": "response_item", "payload": {"type": "function_call_output", "call_id": "search",
+             "output": search["result_text"]}},
+            {"type": "response_item", "payload": {"type": "function_call", "call_id": "handoff",
+             "name": "spawn_agent", "arguments": json.dumps(
+                 {"task_name": "draft_issue", "agent_type": "scout", "message": "gAAAAAB-encrypted"})}},
+            {"type": "response_item", "payload": {"type": "function_call_output", "call_id": "handoff",
+             "output": '{"task_name":"/root/draft_issue"}'}},
+            {"type": "response_item", "payload": {"type": "agent_message", "content": [{"type": "input_text",
+             "text": f"Message Type: FINAL_ANSWER\nTask name: /root\nSender: /root/draft_issue\nPayload:\n{answer}"}]}},
+        ]
+        (records / "rollout-main.jsonl").write_text("\n".join(map(json.dumps, main)), encoding="utf-8")
+        recorded = codex_host.load_records(SimpleNamespace(result_dir=directory), {}, "demo-model")["view"]
+        ctx.view.update(tool_calls=recorded["tool_calls"], delegations=recorded["delegations"])
+        return
     elif host == "runner":
         records = directory / "codex"
         records.mkdir()
@@ -256,6 +326,7 @@ def _scout_run(ctx, *, host="claude", variant="h122b-after", altered_search=Fals
         ("T198", "claude", True, False, False),
         ("T198", "claude", False, True, False),
         ("T199", "codex", False, True, False),
+        ("T199", "codex", True, False, False),
         ("T198", "runner", False, True, False),
     ],
 )

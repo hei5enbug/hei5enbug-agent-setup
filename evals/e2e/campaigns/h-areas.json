@@ -128,7 +128,7 @@
           ],
           "variants": [
             "h-issue-134-before",
-            "h-area-a-after"
+            "h-issue-134-after"
           ],
           "kind": "effect"
         },
@@ -142,7 +142,7 @@
           ],
           "variants": [
             "h-issue-134-before",
-            "h-area-a-after"
+            "h-issue-134-after"
           ],
           "kind": "effect"
         },
@@ -288,7 +288,8 @@
           "checks": [
             "required task checks"
           ],
-          "before": "h-issue-134-before"
+          "before": "h-issue-134-before",
+          "after": "h-issue-134-after"
         },
         {
           "issue": 124,
@@ -552,7 +553,8 @@
             "T113"
           ],
           "hosts": [
-            "codex"
+            "codex",
+            "claude"
           ],
           "variants": [
             "h-area-c-before",
@@ -568,7 +570,8 @@
             "T34"
           ],
           "hosts": [
-            "codex"
+            "codex",
+            "claude"
           ],
           "variants": [
             "h-issue-100-before",
@@ -612,12 +615,18 @@
             "T31",
             "T32",
             "T33",
-            "T34"
+            "T34",
+            "T21",
+            "T67",
+            "T113"
           ],
           "checks": [
-            "required task checks"
+            "required task checks",
+            "T21, T67, and T113 regression results on both hosts"
           ],
           "before": "h-issue-100-before",
+          "after": "h-area-c-after",
+          "regression_variants": ["h-area-c-before", "h-area-c-after"],
           "pending": [
             "Use corrected T31 inputs and a fresh baseline. The archived results predate the correction."
           ]

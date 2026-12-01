@@ -60,4 +60,4 @@ def text_review_clean(ctx):
 
 
 def ran_text_review(ctx):
-    return shared(ctx).ran_text_review(ctx)
+    return shared(ctx).ran_text_review(ctx, "pr-description")

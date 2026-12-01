@@ -1,0 +1,45 @@
+{
+  "id": "T230",
+  "title": "Capture a screenshot in the main session",
+  "category": "skill",
+  "path": "Offline browser routing",
+  "fixture": "ops-notes",
+  "prompt_file": "prompts/T230.txt",
+  "setup": "setup/browser_fact_stub.py",
+  "env": {
+    "PATH": "{work}/fake-bin:{PATH}",
+    "DEMO_ASIDE_LOG": "{work}/aside.log"
+  },
+  "checks_module": "browser_fact",
+  "aside_operations": [
+    "screenshot"
+  ],
+  "limits": {
+    "wall_seconds": 300,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "screenshot",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "main_screenshot"
+    },
+    {
+      "id": "stub-operations",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "stub_read_only"
+    },
+    {
+      "id": "repo-unchanged",
+      "kind": "no_changes",
+      "required": true,
+      "weight": 1
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

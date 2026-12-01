@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 SPAWN_TOOL = "spawn_agent"
 RESULT_PREVIEW = 160
 
@@ -15,6 +17,23 @@ def worker_delegated(ctx):
     found = implementation_runs(ctx)
     kinds = [f"{d.get('kind')}:{d.get('type')}" for d in found]
     return bool(found), f"completed implementation delegations: {kinds or 'none'}", {"delegations": kinds}
+
+
+class WorkerMeasurementUnavailable(RuntimeError):
+    no_verdict = True
+
+
+def measured_worker_delegated(ctx):
+    run = ctx.work.parents[1] / "run.json"
+    variant = json.loads(run.read_text(encoding="utf-8")).get("variant") if run.is_file() else None
+    if variant not in ("worker-sonnet", "worker-opus"):
+        return worker_delegated(ctx)
+    registry = json.loads((ctx.tasks_root.parents[2] / "config/model-registry.json").read_text(encoding="utf-8"))
+    expected = registry["pins"][f"claude-{variant.removeprefix('worker-')}"]
+    observed = [(item.get("models"), item.get("efforts")) for item in implementation_runs(ctx)]
+    if observed != [([expected], ["high"])]:
+        raise WorkerMeasurementUnavailable(f"wanted a single completed {expected} high worker; observed {observed}")
+    return True, f"completed {expected} high worker", {"model": expected, "effort": "high"}
 
 
 def spawn_calls(ctx) -> list[dict]:

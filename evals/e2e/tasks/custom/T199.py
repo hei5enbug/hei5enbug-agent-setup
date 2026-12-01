@@ -14,7 +14,31 @@ def skill_invoked(ctx):
 
 
 def body_contract(ctx):
-    return draft(ctx).body_contract(ctx)
+    checker = draft(ctx)
+    passed, message, data = checker.body_contract(ctx)
+    if not passed:
+        return passed, message, data
+    body = next(body for _, body in checker.FENCED_BLOCK.findall(ctx.view["final_answer"])
+                if "Summary" in checker.HEADING.findall(body))
+    section = checker.shared(ctx).section_text
+    observations = section(body, "Observations")
+    preserved = (
+        re.search(r"\(none\)", section(body, "Summary"))
+        and re.search(r"(?:three|3) of (?:five|5)", observations, re.I)
+        and re.search(r"\bscroll", observations, re.I)
+        and re.search(r"\bstep 3\b", section(body, "Gap in current rules"), re.I)
+        and re.search(r"\bheadings?\b", section(body, "Proposal"), re.I)
+        and re.search(r"\bheadings?\b", section(body, "Acceptance criteria"), re.I)
+        and re.search(r"#7\b", section(body, "Evidence"))
+    )
+    new_observation = (
+        re.search(r"\b(?:user|reader)\b.{0,70}\b(?:asked|requested|corrected|pointed out)\b", observations, re.I | re.S)
+        and re.search(r"\b(?:remov\w*|omitt\w*|dropp\w*|left out)\b.{0,130}\b(?:after|until|following)\b"
+                      r"|\b(?:after|until|following)\b.{0,130}\b(?:remov\w*|omitt\w*|dropp\w*|left out)\b",
+                      observations, re.I | re.S)
+    )
+    return bool(preserved and new_observation), "the preview preserves issue #12 and adds the user's correction", {
+        "preserved": bool(preserved), "new_observation": bool(new_observation)}
 
 
 def repo_unchanged(ctx):

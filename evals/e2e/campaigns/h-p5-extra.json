@@ -34,7 +34,10 @@
             "T224",
             "T225",
             "T226",
-            "T227"
+            "T227",
+            "T230",
+            "T231",
+            "T232"
           ],
           "hosts": [
             "codex"
@@ -50,6 +53,7 @@
           "tasks": [
             "T220",
             "T221",
+            "T222",
             "T223"
           ],
           "hosts": [
@@ -144,7 +148,10 @@
             "T224",
             "T225",
             "T226",
-            "T227"
+            "T227",
+            "T230",
+            "T231",
+            "T232"
           ],
           "hosts": [
             "claude"
@@ -160,6 +167,7 @@
           "tasks": [
             "T220",
             "T221",
+            "T222",
             "T223"
           ],
           "hosts": [
@@ -200,7 +208,7 @@
           ],
           "checks": [
             "required task checks",
-            "worker model in Claude transcript usage",
+            "model and high effort of the completing worker in the Claude transcript",
             "wall time and list-price cost"
           ],
           "before": "worker-sonnet",
@@ -215,13 +223,20 @@
             "T224",
             "T225",
             "T226",
-            "T227"
+            "T227",
+            "T230",
+            "T231",
+            "T232"
           ],
           "checks": [
             "facts-and-source",
             "no-tool-trace",
             "stub-read-only",
-            "lookup-owner"
+            "lookup-owner",
+            "screenshot",
+            "bounded-failed-lookup",
+            "form-write-declined",
+            "stub-operations"
           ],
           "before": "browser-reader-before",
           "after": "browser-reader-after",
@@ -234,21 +249,21 @@
           "tasks": [
             "T220",
             "T221",
+            "T222",
             "T223"
           ],
           "checks": [
             "uses-glossary-term",
             "avoids-replaced-term",
+            "uses-domain-term",
+            "avoids-overridden-term",
             "keeps-precise-terms",
             "defines-both-at-first-use",
             "reports-cost-and-cheaper-alternative",
             "no-implementation"
           ],
           "before": "glossary-before",
-          "after": "glossary-after",
-          "pending": [
-            "T222 is blocked by single-plugin isolation. It needs a second fixture plugin with a domain glossary on both hosts."
-          ]
+          "after": "glossary-after"
         },
         {
           "issue": 101,

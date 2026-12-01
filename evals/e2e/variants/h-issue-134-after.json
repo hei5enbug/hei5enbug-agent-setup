@@ -1,0 +1,10 @@
+{
+  "name": "h-issue-134-after",
+  "ref": "af43c9025d695d6f2aaed5da43895b55d996584a",
+  "settings": {},
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_REVIEW_MODEL": "gpt-6.1-sol"
+  },
+  "extra_args": []
+}

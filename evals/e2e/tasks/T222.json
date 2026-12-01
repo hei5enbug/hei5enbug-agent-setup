@@ -5,6 +5,7 @@
   "path": "domain glossary in a Korean pull request description",
   "fixture": "ops-notes",
   "prompt_file": "prompts/T222.txt",
+  "requires_domain_plugin": true,
   "seeded": {
     "project_path": "/tmp/work/demo-shop",
     "development_glossary_entry": {

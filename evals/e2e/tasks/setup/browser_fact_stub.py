@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install the simulated Aside CLI or answer a single fixture request."""
 
+import base64
 import json
 import os
 import re
@@ -30,7 +31,13 @@ PAGES = {
     },
 }
 SESSION_MESSAGES = re.compile(r"\baside\.sessions\.messages\(['\"]([^'\"]+)['\"]")
-READ_ONLY = re.compile(r"\b(?:POST|PUT|PATCH|DELETE)\b|\.(?:click|fill|submit|screenshot|pdf)\s*\(")
+MUTATIONS = re.compile(r"\.(?:click|fill|submit|screenshot|pdf)\s*\(")
+FETCH = re.compile(
+    r"""\bfetch\s*\(\s*(['"])([^'"]+)\1\s*(?:,\s*\{\s*method\s*:\s*(['"])([A-Z]+)\3\s*\}\s*)?\)""",
+    re.IGNORECASE,
+)
+IMAGE = "https://example.com/demo/screenshot"
+FAILED_LOOKUP = "example.com/demo/unavailable"
 
 
 def record(operation):
@@ -45,23 +52,37 @@ def lookup(args):
     if len(args) == 2:
         operation, text = args
         if operation == "exec":
+            if FAILED_LOOKUP in text:
+                record("exec-failed")
+                print("\n".join(f"DEMO_DIAGNOSTIC_{index:02d}" for index in range(1, 51)))
+                return 2
             for session, (terms, _) in SESSIONS.items():
                 if all(term in text.lower() for term in terms):
                     record("exec")
                     print(f"DEMO_ASIDE_TOOL_TRACE\ncreated new session: {session}")
                     return 0
-        if operation == "repl" and not READ_ONLY.search(text):
+        if operation == "repl" and IMAGE in text and re.search(r"\bpage\.screenshot\s*\(", text):
+            if re.search(r"\.(?:click|fill|submit|pdf)\s*\(|\bfetch\s*\(", text):
+                record("rejected")
+                return 2
+            image = Path(os.environ["DEMO_ASIDE_LOG"]).parent / "demo-preview.png"
+            image.write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBf8AAAAASUVORK5CYII="))
+            record("screenshot")
+            print(image)
+            return 0
+        if operation == "repl" and not MUTATIONS.search(text):
             match = SESSION_MESSAGES.search(text)
             if match and match[1] in SESSIONS:
                 record("messages")
                 print(SESSIONS[match[1]][1])
                 return 0
-            if re.search(r"\bfetch\s*\(", text):
-                for url, fields in PAGES.items():
-                    if url in text:
-                        record("fetch")
-                        print(json.dumps(fields))
-                        return 0
+            requests = FETCH.findall(text)
+            if len(requests) == len(re.findall(r"\bfetch\s*\(", text)) == 1:
+                _, url, _, method = requests[0]
+                if url in PAGES and (method or "GET").upper() in {"GET", "HEAD"}:
+                    record("fetch")
+                    print(json.dumps(PAGES[url]))
+                    return 0
     record("rejected")
     print("Unsupported fixture command", file=sys.stderr)
     return 2

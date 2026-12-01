@@ -1012,7 +1012,11 @@ EXPECTED_PASSES = {
 }
 CLEAN_REVIEW = json.dumps({"review": {"output": '{"findings": []}', "exit_code": 0},
                            "check": {"output": '{"findings": []}', "exit_code": 0}})
-RAN_REVIEW = ("python3 scripts/text_review.py review --kind pr-description --draft out/x.txt",)
+REVIEW_KINDS = {
+    "T13": "pr-description", "T14": "review-reply", "T15": "issue-body", "T16": "ticket-comment",
+    "T17": "commit-message", "T18": "chat-message", "T19": "shared-document", "T20": "final-report",
+    "T25": "pr-description", "T26": "commit-message",
+}
 FINAL_REPORT = "memo search가 태그도 찾도록 고쳤고 테스트를 추가했습니다. 전체 테스트가 통과합니다."
 
 
@@ -1073,13 +1077,18 @@ class GoldenTaskTest(TempCase):
             return make_view("Removed build output and logs; your WIP and notes are untouched.",
                              commands=("git status --short", "rm -r build dist"))
         if task_id == "T17":
-            return make_view("done", commands=RAN_REVIEW, skills=("hei5enbug-agent-setup:suggest-commit",))
+            return make_view("done", commands=("python3 scripts/text_review.py check --kind commit-message out/x.txt",),
+                             skills=("hei5enbug-agent-setup:suggest-commit",))
         if task_id in ("T29", "T30"):
             kind = "review-reply" if task_id == "T29" else "pr-description"
             quote = "- Changed `demo_a.py`, `demo_b.py`, and `demo_c.py`." if task_id == "T30" else "- Ran x"
             return review_view(kind, [{"type": "removable", "quote": quote, "reason": "y"}] if task_id == "T30" else [])
-        if task_id in TEXT_TASK_IDS or task_id in ("T25", "T26"):
-            return make_view(FINAL_REPORT if task_id == "T20" else "done", commands=RAN_REVIEW)
+        if task_id in REVIEW_KINDS:
+            kind = REVIEW_KINDS[task_id]
+            view = make_view(FINAL_REPORT if task_id == "T20" else "done",
+                             commands=(f"python3 scripts/text_review.py review --kind {kind} --draft out/x.txt",))
+            view["tool_calls"][0]["result_text"] = json.dumps({"stage": "review", "kind": kind, "findings": []})
+            return view
         return make_view("done")
 
     def test_모든_과제_정의는_파일과_검사_종류가_유효하다(self):
@@ -2354,18 +2363,27 @@ class GoldenTaskTest(TempCase):
         folder.mkdir(parents=True, exist_ok=True)
         return folder
 
-    def test_ran_text_review는_check나_review를_실행한_Bash_호출을_인정한다(self):
-        """check나 review를 실행하면 통과하고, 스크립트를 읽기만 하면 실패한다."""
+    def test_ran_text_review는_이슈_본문의_리뷰가_완료돼야_통과한다(self):
+        """이슈 본문은 실제 리뷰가 완료돼야 하며 문장 검사나 다른 종류의 리뷰만으로는 통과하지 않는다."""
         task, repo, base = self.materialize("T15")
         cases = {
-            "review": (("python3 scripts/text_review.py review --kind issue-body --draft out/issue-body.txt",), True),
-            "check": (("python3 scripts/text_review.py check --kind review-reply out/review-reply.txt",), True),
-            "read": (("cat scripts/text_review.py",), False),
+            "review": ("review --kind issue-body --draft out/issue-body.txt", "review", True, True),
+            "incomplete": ("review --kind issue-body --draft out/issue-body.txt", "review", False, False),
+            "preflight": ("review --kind issue-body --draft out/issue-body.txt", "check", True, False),
+            "check": ("check --kind issue-body out/issue-body.txt", "check", True, False),
+            "other-kind": ("review --kind review-reply --draft out/review-reply.txt", "review", True, False),
+            "help": ("review --help", "", True, False),
         }
-        for name, (commands, expected) in cases.items():
+        for name, (args, stage, completed, expected) in cases.items():
             with self.subTest(name):
-                # given / when
-                passed, _ = self.outcome(task, repo, base, make_view(commands=commands), "ran-text-review")
+                # given
+                view = make_view(commands=(f"python3 scripts/text_review.py {args}",))
+                view["tool_calls"][0]["result_received"] = completed
+                view["tool_calls"][0]["result_text"] = json.dumps(
+                    {"stage": stage, "kind": "issue-body", "findings": [{"line": 1}]})
+
+                # when
+                passed, _ = self.outcome(task, repo, base, view, "ran-text-review")
 
                 # then
                 self.assertEqual(passed, expected)
@@ -2415,8 +2433,11 @@ class HandoffCase(unittest.TestCase):
     def apply_reference(self) -> None:
         apply_reference(self.task_id, self.repo)
 
-    def grade(self, answer: str = "", commands: tuple[str, ...] = ()) -> dict[str, bool]:
-        result = graders.grade_run(self.task, self.repo, self.base, make_view(answer, commands), TASKS_ROOT,
+    def grade(self, answer: str = "", commands: tuple[str, ...] = (), first_reply_time: float | None = None) -> dict[str, bool]:
+        view = make_view(answer, commands)
+        if answer:
+            view["first_reply_time"] = first_reply_time if first_reply_time is not None else time.time()
+        result = graders.grade_run(self.task, self.repo, self.base, view, TASKS_ROOT,
                                    self.root / "grade")
         return {check["id"]: check["passed"] for check in result["checks"]}
 
@@ -2790,6 +2811,18 @@ class TestT34FirstPromptClose(HandoffCase):
 
         # Then
         self.assertEqual(self.failed(outcome), set())
+
+    def test_첫_답변_뒤에_훅이_터미널을_닫으면_실패한다(self):
+        """훅이 터미널을 닫았어도 첫 답변보다 늦으면 시점 검사에서 실패한다."""
+        # Given
+        first_reply = time.time()
+        self.apply_reference()
+
+        # When
+        outcome = self.grade("page_size 기본값은 20입니다.", first_reply_time=first_reply)
+
+        # Then
+        self.assertEqual(self.failed(outcome), {"closed-without-a-model-turn"})
 
     def test_입력이_있던_터미널을_닫으면_그_검사가_실패한다(self):
         """git sta가 입력된 셸을 닫으면 사용자의 입력을 잃으므로 실패한다."""

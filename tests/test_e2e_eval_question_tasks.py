@@ -60,7 +60,7 @@ def reference(task_id, tool):
     else:
         question["id"] = "drop_redundant_items"
         question["question"] += f"\n{diagram}"
-    return {"name": tool, "source": "main", "input": {"questions": [question]}}
+    return {"name": tool, "source": "main", "input": {"questions": [question]}, "is_error": False}
 
 
 def failures(ctx):
@@ -112,18 +112,24 @@ def test_두_호스트의_올바른_질문_창은_모든_검사를_통과한다(
     assert failed == []
 
 
-def test_Codex_롤아웃에_기록된_질문_호출을_T77이_채점한다(tmp_path):
-    """Codex 롤아웃을 읽고 질문의 인자와 답을 T77 채점에 전달한다."""
+@pytest.mark.parametrize(("response", "successful"), [
+    ('{"answers":{"drop_redundant_items":{"answers":["두 열 유지"]}}}', True),
+    ("Error: request_user_input is unavailable in this mode", False),
+    (None, False),
+])
+def test_Codex_롤아웃에_기록된_질문_호출을_T77이_채점한다(tmp_path, response, successful):
+    """Codex가 질문에 대응하는 성공 결과를 기록했을 때만 T77이 열린 질문으로 채점한다."""
     # Given
     tool = "request_user_input"
     tool_input = reference("T77", tool)["input"]
-    output = '{"answers":{"drop_redundant_items":{"answers":["두 열 유지"]}}}'
     events = [
         {"type": "response_item", "payload": {"type": "function_call", "call_id": "demo-question", "name": tool,
                                               "arguments": json.dumps(tool_input, ensure_ascii=False)}},
-        {"type": "response_item", "payload": {"type": "function_call_output", "call_id": "demo-question",
-                                              "output": output}},
     ]
+    if response is not None:
+        events.append(
+            {"type": "response_item", "payload": {"type": "function_call_output", "call_id": "demo-question",
+                                              "output": response}})
     spec = matrix.make_spec(tmp_path, "demo", "T77", "candidate", 1, "codex")
     rollout_dir = spec.result_dir / "codex"
     rollout_dir.mkdir(parents=True)
@@ -137,9 +143,9 @@ def test_Codex_롤아웃에_기록된_질문_호출을_T77이_채점한다(tmp_p
     failed = failures(ctx)
 
     # Then
-    assert failed == []
+    assert ("dialog-opened" not in failed) == successful
     assert [(call["name"], call["source"], call["input"], call["result_text"]) for call in view["tool_calls"]] == [
-        (tool, "main", tool_input, output),
+        (tool, "main", tool_input, response or ""),
     ]
 
 

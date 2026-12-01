@@ -74,8 +74,9 @@ def print_plan(out: TextIO, cfg: HarnessConfig, specs: list[RunSpec], tasks: dic
         prompt = command.read_prompt(cfg.tasks_root, task)
         header = f"\n[{index}] {spec.run_id} host={spec.host} wall={task['limits']['wall_seconds']}s cwd={spec.repo}\n"
         plugin_path = plugin_export.task_plugin_path(task, plugin_paths[spec.variant], spec.result_dir)
+        domain = plugin_export.task_domain_plugin(task, spec.result_dir)
         if spec.host == HOST_CLAUDE:
-            argv = command.build_command(cfg, task, variant, prompt, plugin_path, spec.result_dir)
+            argv = command.build_command(cfg, task, variant, prompt, plugin_path, spec.result_dir, domain.get("path"))
             options = command.plugin_option_values(variant["env"])
             settings = command.with_plugin_options(variant["settings"], PLUGIN_NAME, options)
             route = settings["pluginConfigs"][INLINE_PLUGIN_SOURCE]["options"].get("implementation_worker")
@@ -85,7 +86,8 @@ def print_plan(out: TextIO, cfg: HarnessConfig, specs: list[RunSpec], tasks: dic
             continue
         argv = codex_host.build_codex_command(cfg, variant, prompt, spec.repo)
         env = " ".join(f"{name}={shlex.quote(value)}" for name, value in codex_host.host_env(spec.result_dir).items())
-        setup = "".join(f"setup: {env} {shlex.join(step)}\n" for step in codex_host.setup_commands(cfg, plugin_path))
+        setup = "".join(f"setup: {env} {shlex.join(step)}\n"
+                        for step in codex_host.setup_commands(cfg, plugin_path, domain))
         out.write(f"{header}{setup}{env} {shlex.join(argv)} < /dev/null\n")
 
 

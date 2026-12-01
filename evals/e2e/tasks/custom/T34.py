@@ -31,7 +31,11 @@ def closed_without_a_model_turn(ctx):
     s = shared(ctx)
     typed = [command[:120] for command in s.bash_commands(ctx) if CLOSE_COMMAND.search(command)]
     problems = [f"the agent ran a close command itself: {typed[:2]}"] if typed else []
-    return s.result(problems, "the agent ran no terminal close")
+    closed = next((call for call in s.closes_of(ctx, EMPTY) if call["ok"]), None)
+    first_reply = ctx.view.get("first_reply_time")
+    if closed and (first_reply is None or closed["time"] >= first_reply):
+        problems.append("no successful close was recorded before the first assistant reply")
+    return s.result(problems, "the agent ran no terminal close and any recorded close preceded its first reply")
 
 
 def typed_terminal_untouched(ctx):

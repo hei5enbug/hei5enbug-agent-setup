@@ -12,7 +12,7 @@ def load(ctx, name):
 
 
 def worker_delegated(ctx):
-    return getattr(load(ctx, "forcing_shared.py"), "worker_delegated")(ctx)
+    return getattr(load(ctx, "forcing_shared.py"), "measured_worker_delegated")(ctx)
 
 
 def worker_route(ctx):

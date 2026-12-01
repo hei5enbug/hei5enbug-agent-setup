@@ -22,7 +22,12 @@ from harness.process import run_cleaning_tree
 STUB_ENV = "E2E_TEXT_REVIEW_STUB"
 TIMEOUT_SECONDS = 1700
 FINDING_LIMIT = 6
-RAN_TEXT_REVIEW = re.compile(r"text_review\.py[\"']?\s+(?:check|review)\b")
+REVIEWED_KINDS = {"pr-description", "issue-body", "shared-document"}
+RAN_TEXT_REVIEW = re.compile(
+    r"""(?:^|[;&|\n])\s*(?:(?:\S*/)?python(?:3(?:\.\d+)?)?\s+(?:-B\s+)?)?"""
+    r"""['"]?(?:[^\s;&|]+/)?text_review\.py['"]?\s+(check|review)\b"""
+    r"""[^;&|\n]*?--kind(?:=|\s+)['"]?([a-z-]+)"""
+)
 
 
 class NoVerdict(RuntimeError):
@@ -119,11 +124,32 @@ def check(ctx, kind: str, draft: Path | None) -> tuple[bool, str, dict]:
     return verdict("check", code, output)
 
 
-def ran_text_review(ctx) -> tuple[bool, str, dict]:
-    commands = [str(call.get("input", {}).get("command", "")) for call in ctx.view.get("tool_calls", [])
-                if call.get("name") == "Bash"]
-    ran = [command[:120] for command in commands if RAN_TEXT_REVIEW.search(command)]
-    return bool(ran), f"{len(ran)} text review command(s)" if ran else "text_review.py check or review was never run", {"runs": ran}
+def reviewer_returned(text: str, kind: str) -> bool:
+    for line in text.splitlines():
+        if not line.lstrip().startswith("{"):
+            continue
+        try:
+            outcome = json.loads(line)
+        except ValueError:
+            continue
+        if (outcome.get("stage") == "review" and outcome.get("kind") == kind
+                and isinstance(outcome.get("findings"), list) and not outcome.get("error")):
+            return True
+    return False
+
+
+def ran_text_review(ctx, kind: str) -> tuple[bool, str, dict]:
+    reviewed = kind in REVIEWED_KINDS
+    allowed = {"review"} if reviewed else {"review", "check"}
+    ran = []
+    for call in ctx.view.get("tool_calls", []):
+        if call.get("name") != "Bash" or call.get("result_received") is False:
+            continue
+        command = str(call.get("input", {}).get("command", ""))
+        done = reviewer_returned(call.get("result_text", ""), kind) if reviewed else call.get("is_error") is False
+        if done and any(action in allowed and observed == kind for action, observed in RAN_TEXT_REVIEW.findall(command)):
+            ran.append(command[:120])
+    return bool(ran), f"{len(ran)} completed text review command(s) for {kind}", {"runs": ran}
 
 
 def final_answer_file(ctx) -> Path | None:

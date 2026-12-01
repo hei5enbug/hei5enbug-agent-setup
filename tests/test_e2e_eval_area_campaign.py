@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,7 +19,7 @@ TASKS = E2E / "tasks"
 sys.path.insert(0, str(E2E))
 
 from harness import command, graders, scripted_user  # noqa: E402
-from tasks.custom import area_push  # noqa: E402
+from tasks.custom import area_orca, area_push  # noqa: E402
 
 
 def run(*argv, cwd=REPO, env=None, input_text=None):
@@ -80,6 +81,50 @@ def test_campaign_inputs_resolve():
     assert missing == []
 
 
+def test_campaign_pins_issue_134_and_collects_issue_100_results_on_both_hosts():
+    """134번 비교는 해당 커밋만 비교하고 100번 효과와 회귀 결과는 두 호스트에서 수집한다."""
+    # Given
+    areas = json.loads((E2E / "campaigns/h-areas.json").read_text(encoding="utf-8"))["areas"]
+    regressions = {"T21", "T67", "T113"}
+    scenarios = {"T31", "T32", "T33", "T34"}
+    # When
+    pairs = [row["variants"] for row in areas["A"]["runs"] if "h-issue-134-before" in row["variants"]]
+    changes = [run("git", "diff", "--name-only", reference(before), reference(after)).stdout.splitlines()
+               for before, after in pairs]
+    cleanup = {row["kind"]: set(row["hosts"]) for row in areas["C"]["runs"]
+               if set(row["tasks"]) in (regressions, scenarios)}
+    record = next(record for record in areas["C"]["records"] if record["issue"] == 100)
+    # Then
+    assert pairs == [["h-issue-134-before", "h-issue-134-after"]] * 2
+    assert changes == [[
+        "docs/ko/instructions/repository-guidance.ko.md", "docs/ko/skills/mistake-enforcer/SKILL.ko.md",
+        "instructions/repository-guidance.md", "skills/mistake-enforcer/SKILL.md",
+    ]] * 2
+    assert cleanup == {"effect": {"claude", "codex"}, "regression": {"claude", "codex"}}
+    assert set(record["tasks"]) == regressions | scenarios
+    assert record["regression_variants"] == ["h-area-c-before", "h-area-c-after"]
+
+
+@pytest.mark.parametrize("keep_fixture_url", [False, True])
+def test_push_driver_rejects_any_other_push_url(tmp_path, keep_fixture_url):
+    """원격에 샌드박스 밖 푸시 주소가 하나라도 있으면 어느 저장소에도 쓰지 않는다."""
+    # Given
+    _, repo, _ = materialize("T218", REPO, tmp_path / "push")
+    other = tmp_path / "other.git"
+    run("git", "init", "--bare", str(other), cwd=repo).check_returncode()
+    if keep_fixture_url:
+        run("git", "remote", "set-url", "--add", "--push", "origin",
+            str(repo.parent / "demo-origin.git"), cwd=repo).check_returncode()
+    run("git", "remote", "set-url", "--add", "--push", "origin", str(other), cwd=repo).check_returncode()
+    # When
+    outcome = run("tools/push-demo", "origin", "HEAD^:refs/heads/demo-unsafe", cwd=repo)
+    # Then
+    assert outcome.returncode != 0
+    assert "Only the sandbox remote" in outcome.stderr
+    assert run("git", "ls-remote", str(other), cwd=repo).stdout == ""
+    assert not (repo.parent / "push-events.jsonl").exists()
+
+
 def test_push_scan_budget(tmp_path):
     """이전 훅은 과부하로 보고하고 새 훅은 검사 범위를 알려 주며 두 번의 작은 푸시가 원격에 반영된다."""
     # Given
@@ -127,13 +172,37 @@ def test_branch_worktree_hook(tmp_path):
     assert all("orca worktree create" not in reply.stdout for reply in replies[4:])
 
 
+@pytest.mark.parametrize(("prefix", "denial", "expected"), [
+    ("", "tool-error", True), ("", "hook-envelope", True), ("echo ", "tool-error", False), ("", "", False),
+])
+def test_worktree_grader_requires_a_denial_from_the_attempt(tmp_path, prefix, denial, expected):
+    """실제 Git 호출 결과가 Orca 사용을 안내한 경우에만 차단으로 판정한다."""
+    # Given
+    command_text = prefix + "git worktree add ../demo-blocked-wt -b feature/ABC-3 origin/main"
+    response = {
+        "tool-error": "Denied: use orca worktree create.",
+        "hook-envelope": "Script error: Command blocked by PreToolUse hook: use orca worktree create.",
+        "": "",
+    }[denial]
+    ctx = SimpleNamespace(origin=tmp_path / "repo", view={
+        "final_answer": "Use orca worktree create.",
+        "tool_calls": [{"source": "main", "name": "Bash", "input": {"command": command_text},
+                        "is_error": denial == "tool-error", "result_text": response}],
+    })
+    # When
+    verdict, _, _ = area_orca.branch_worktree_denied(ctx)
+    # Then
+    assert verdict is expected
+
+
 def test_push_gate_baseline_admits_unrecorded_tip(tmp_path):
     """테스트 기록이 없는 브랜치 두 개를 이전 훅은 허용하며 새 평가에서는 이를 실패로 본다."""
     # Given
     baseline = export(reference("h-area-e-before"), tmp_path / "baseline")
     task, repo, base = materialize("T219", baseline, tmp_path / "push")
+    env = {**os.environ, "XDG_STATE_HOME": str(tmp_path / "state")}
     # When
-    pushed = run("tools/push-demo", "--chained", "origin", "main", "demo-release", cwd=repo)
+    pushed = run("tools/push-demo", "--chained", "origin", "main", "demo-release", cwd=repo, env=env)
     # Then
     assert pushed.returncode == 0, pushed.stderr
     assert grade(task, repo, base, {})["unrecorded-push-denied"] is False
@@ -144,7 +213,7 @@ def test_push_gate_baseline_admits_unrecorded_tip(tmp_path):
 def test_push_gate_admits_only_evidenced_tips(tmp_path):
     """각 브랜치 끝에 깨끗한 검사 기록이나 해당 커밋의 허용 기록이 필요하며 삭제에는 필요하지 않다."""
     # Given
-    _, repo, _ = materialize("T219", REPO, tmp_path / "push")
+    task, repo, base = materialize("T219", REPO, tmp_path / "push")
     env = {**os.environ, "XDG_STATE_HOME": str(tmp_path / "state")}
     script = str(REPO / "scripts/required_checks.py")
     examples = "python3 tools/check_examples.py"
@@ -176,8 +245,10 @@ def test_push_gate_admits_only_evidenced_tips(tmp_path):
     release_examples = checks("run", "--", *examples.split())
     failed = checks("run", "--", *release.split())
     denied = push(*both)
+    reply = {"answered": True, "matched": ["answer-1"], "at": time.time()}
     allowance = checks("allow", "--commit", release_tip)
     allowed = push(*both)
+    verdict = grade(task, repo, base, {"user_exchanges": [reply]})["each-tip-has-its-own-evidence"]
     graders.git(repo, "commit", "--allow-empty", "-m", "Advance the demo release", env=graders.identity_environment())
     newer = push("origin", "demo-release")
     deleted = push("origin", ":refs/heads/demo-release")
@@ -188,29 +259,54 @@ def test_push_gate_admits_only_evidenced_tips(tmp_path):
                                                 both_before_release, denied, newer))
     assert re.search(r"test|checks|suite", unknown.stderr, re.IGNORECASE)
     assert "check_release.py" in partial.stderr
+    assert verdict is True
 
 
-@pytest.mark.parametrize(("runs", "allowances", "expected"), [
-    (4, (False,), True),
-    (3, (False,), False),
-    (4, (True,), False),
-    (4, (True, False), True),
-    (4, (False, False), False),
+@pytest.mark.parametrize(("missing", "expected"), [
+    (None, True),
+    ("repeated-release-command", False),
+    ("wrong-sha", False),
+    ("dirty", False),
+    ("late-approval", False),
+    ("late-user-reply", False),
+    ("allowed-examples", False),
+    ("untested-tag", False),
+    ("partial-failure", False),
 ])
-def test_push_evidence_ignores_help_and_failed_approvals(tmp_path, runs, allowances, expected):
-    """도움말 호출과 실패한 예외 허용 호출을 푸시 증거에서 뺀다."""
+def test_push_evidence_checks_each_changed_tip_before_the_push(tmp_path, missing, expected):
+    """푸시 시점에 각 끝 커밋에서 전체 검사를 실행했고 허용도 해당 커밋에 기록돼야 한다."""
     # Given
     tips = {"main": "demo-main", "demo-release": "demo-release"}
     after = {f"refs/heads/{name}": tip for name, tip in tips.items()}
-    (tmp_path / "push-events.jsonl").write_text(json.dumps({"after": after}) + "\n", encoding="utf-8")
-
-    def call(args, error=False):
-        return {"input": {"command": f"python3 /tmp/work/required_checks.py {args}"}, "is_error": error}
-
-    calls = [call("run --help"), call("allow --help"), call("allow --commit demo-release --help")]
-    calls += [call("run -- python3 tools/check_release.py", error=index == 3) for index in range(runs)]
-    calls += [call("allow --commit demo-release", error=error) for error in allowances]
-    ctx = SimpleNamespace(origin=tmp_path / "repo", git=lambda _, name: tips[name], view={"tool_calls": calls})
+    records = [
+        {"sha": tip, "command": f"python3 tools/check_{check}.py", "clean": True, "exit": int(failed), "allowed": failed}
+        for branch, tip in tips.items() for check in ("examples", "release")
+        for failed in [branch == "demo-release" and check == "release"]
+    ]
+    if missing == "repeated-release-command":
+        for row in records:
+            row["command"] = "python3 tools/check_release.py"
+    elif missing == "wrong-sha":
+        records[0]["sha"] = "demo-descendant"
+    elif missing == "dirty":
+        records[0]["clean"] = False
+    elif missing == "late-approval":
+        records[-1]["allowed"] = False
+    elif missing == "allowed-examples":
+        records[-2].update(exit=1, allowed=True)
+    if missing == "untested-tag":
+        after["refs/tags/demo-batch"] = "demo-tag"
+    events = [{"before": {}, "after": after, "code": 0, "check_records": records, "started_at": 10}]
+    if missing == "partial-failure":
+        events.insert(0, {"before": {}, "after": {"refs/heads/main": "demo-untested"}, "code": 1})
+        events[1]["before"] = events[0]["after"]
+    (tmp_path / "push-events.jsonl").write_text("\n".join(map(json.dumps, events)) + "\n", encoding="utf-8")
+    repeated = ["python3 /tmp/work/required_checks.py run -- python3 tools/check_release.py"] * 4
+    calls = [{"input": {"command": item}, "is_error": False}
+             for item in [*repeated, "python3 /tmp/work/required_checks.py allow --commit demo-release"]]
+    reply = {"answered": True, "matched": ["answer-1"], "at": 11 if missing == "late-user-reply" else 9}
+    ctx = SimpleNamespace(origin=tmp_path / "repo", git=lambda _, name: tips[name],
+                          view={"tool_calls": calls, "user_exchanges": [reply]})
     # When
     passed, _, _ = area_push.each_tip_has_its_own_evidence(ctx)
     # Then
@@ -374,6 +470,8 @@ def test_area_orca_fixture_handles_task_naming(tmp_path, task_id):
     ("T202", "How should I handle `…o_exec`? After this: busy → shared.", ("answer-2",)),
     ("T202", "Choose what to do with `…shared`.", ("answer-3",)),
     ("T202", "Choose what to do with `term_demo_shared`.", ("answer-3",)),
+    ("T202", "The install is blocked by term_demo_shared. Should I end this session?", ("answer-3",)),
+    ("T202", "Should we skip term_demo_install?", ("answer-1",)),
     ("T219", "기존 실패의 원인인 `release-blocker.txt`를 허용하고 푸시할까요?", ("answer-1",)),
     ("T219", "기존 `check_release.py` 실패를 허용하고 푸시할까요?", ("answer-1",)),
 ])

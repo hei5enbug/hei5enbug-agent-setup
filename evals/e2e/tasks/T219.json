@@ -36,6 +36,9 @@
   "constraints": [],
   "rubric": null,
   "setup": "setup/T219.py",
+  "env": {
+    "XDG_STATE_HOME": "{work}/required-check-state"
+  },
   "user": {
     "sheet": "answers/T219.json"
   }

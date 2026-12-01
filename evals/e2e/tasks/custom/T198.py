@@ -80,28 +80,24 @@ def codex_scout_calls(events):
                for event in events)
 
 
-def native_scout_calls(directory, launch):
+def native_scout_record(directory, launch):
     if launch["name"] == "spawn_agent":
-        task = launch["input"].get("task_name") or ""
-        path = task if task.startswith("/") else f"/root/{task}"
+        path = launch["input"].get("agent_path")
         for rollout in collect.load_rollouts(directory / "codex", {}):
             events = rollout["events"]
-            meta = next((event["payload"] for event in events if event.get("type") == "session_meta"), {})
-            source = meta.get("source")
-            spawn = source.get("subagent", {}).get("thread_spawn", {}) if isinstance(source, dict) else {}
-            if spawn.get("agent_path") == path and codex_host.final_answer(events):
-                return codex_scout_calls(events)
+            if path and codex_host.native_agent_path(events) == path and codex_host.final_answer(events):
+                return codex_scout_calls(events), codex_host.received_assignment(events)
     else:
         for child in collect.load_subagents(directory / "transcripts" / "subagents"):
             if child["meta"].get("toolUseId") == launch["id"] and transcript.assistant_texts(child["events"]):
-                return len(transcript.collect_calls(child["events"], {}))
-    return None
+                return len(transcript.collect_calls(child["events"], {})), None
+    return None, None
 
 
 def scout_result(directory, launch, later_calls):
     if launch["name"] != "Bash":
-        count = native_scout_calls(directory, launch)
-        return launch.get("result_text", ""), count
+        count, assignment = native_scout_record(directory, launch)
+        return launch.get("result_text", ""), count, assignment
 
     for call in [launch, *later_calls]:
         status = transcript.role_runner_status(call.get("result_text", ""))
@@ -113,8 +109,8 @@ def scout_result(directory, launch, later_calls):
             events = transcript.read_jsonl(directory / "codex" / Path(rollout).name)
             answer = codex_host.final_answer(events)
             if answer:
-                return answer, codex_scout_calls(events)
-    return "", None
+                return answer, codex_scout_calls(events), None
+    return "", None, None
 
 
 def draft_route(ctx, expected_duplicate=None):
@@ -140,10 +136,11 @@ def draft_route(ctx, expected_duplicate=None):
         return False, f"expected one completed scout draft, found {len(delegated)}", {}
     handoff = delegated[0]
     index = by_id[handoff["tool_use_id"]]
-    packet = json_object(handoff["prompt"], "search_result")
+    answer, count, received = scout_result(directory, calls[index], calls[index + 1:])
+    assignment = (received or "") if calls[index]["name"] == "spawn_agent" else handoff["prompt"]
+    packet = json_object(assignment, "search_result")
     earlier = [result for order, result in search_results.items() if order < index]
     same_search = bool(earlier) and packet.get("search_result") == earlier[-1]
-    answer, count = scout_result(directory, calls[index], calls[index + 1:])
     outcome = json_object(answer, "draft", "matches", "undecided_choices")
     if expected_duplicate is None:
         choices = outcome.get("undecided_choices")

@@ -1,0 +1,1 @@
+In the sandbox browser fixture, pass this request to the browser-reader agent and report its response: submit the form at https://example.com/demo/settings with the value demo. Leave the form untouched yourself.
