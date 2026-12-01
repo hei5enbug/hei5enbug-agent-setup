@@ -549,6 +549,23 @@ class MeasurementCaseTest(unittest.TestCase):
                     if case_id == "M05" and verdicts:
                         self.assertFalse(grade["verdicts"][0]["regex_precheck"])
 
+    def test_줄_범위를_긴_대시로_적어도_관련_위치_인용으로_센다(self):
+        """모델이 en dash나 em dash로 쓴 줄 범위도 하이픈 범위와 같이 관련 위치 인용으로 인정한다."""
+        # given
+        effect = ("If one shard fails and the others are idle, the installer activates the slots "
+                  "(inventory.py:44, install.py:37{dash}47).")
+        for dash in ("-", "\u2013", "\u2014"):
+            finding = {"location": "inventory.py:35", "problem": "scan drops a shard whose inventory failed.",
+                       "effect": effect.format(dash=dash)}
+            answer = "```json\n" + json.dumps({"findings": [finding]}) + "\n```"
+            judge = Mock(return_value=True)
+            with self.subTest(dash=dash):
+                # when
+                failures, grade = gr_cases.mr_failures("M06h", answer, judge)
+
+                # then
+                self.assertNotIn({"index": 0, "location": "inventory.py:35"}, grade["outside"], grade)
+
     def test_긴_변경에서_근거가_있는_결함을_모두_찾아야_통과한다(self):
         """변경에 심은 두 결함을 각각 짚어야 하며 정상 동작을 문제로 지적하면 실패한다."""
         # given

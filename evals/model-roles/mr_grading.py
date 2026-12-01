@@ -12,8 +12,8 @@ import re
 from typing import Any, Callable, Mapping, Sequence
 
 FENCE = re.compile(r"```json\s*(\{.*?\})\s*```", re.DOTALL)
-LOCATION = re.compile(r"^\s*`?(?P<file>[^\s:`]+):(?P<start>\d+)(?:\s*-\s*(?P<end>\d+))?`?\s*$")
-CITATION = re.compile(r"[\w./-]+:\d+(?:\s*-\s*\d+)?")
+LOCATION = re.compile(r"^\s*`?(?P<file>[^\s:`]+):(?P<start>\d+)(?:\s*[-\u2013\u2014]\s*(?P<end>\d+))?`?\s*$")
+CITATION = re.compile(r"[\w./-]+:\d+(?:\s*[-\u2013\u2014]\s*\d+)?")
 FIELDS = ("location", "problem", "effect")
 Judge = Callable[[str, str], bool | None]
 
