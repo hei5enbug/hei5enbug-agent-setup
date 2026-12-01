@@ -71,7 +71,7 @@ from refresh_sessions import (  # noqa: E402
     terminal_host, transcript_outcome, transcript_records, transcript_size, verify,
 )
 from refresh_probe import DRAFT_UNJUDGED, PROBE_KEY, PROBE_LEFT, PROBE_UNJUDGED, claude_draft_state, has_pending_probe  # noqa: E402
-from refresh_sessions import HELD_INPUT, OPEN_STATUSES, host_record, release_held  # noqa: E402
+from refresh_sessions import HELD_INPUT, OPEN_STATUSES, held_input_path, host_record, release_held  # noqa: E402
 
 RUNTIME_PATHS = ("skills", "instructions", "scripts", "hooks", "config", "agents", "standalone-agents", ".claude-plugin", ".codex-plugin")
 SELF_WAIT_SECONDS = FOLLOW_UP_SECONDS
@@ -355,10 +355,10 @@ def commit_apply(run_id: str, mode: str, sessions: list[dict], others: list[dict
                 if own:
                     own.update(status="failed", detail="helper_start_failed", actions=[])
                 for entry in deferred:
-                    entry.update(status="skipped", detail="helper_start_failed", actions=[])
+                    entry.update(status="skipped", detail="helper_start_failed", actions=[], input_held=False)
             else:
                 for entry in deferred:
-                    if entry.get("queued"):
+                    if entry.get("queued") or entry.get("input_held"):
                         claims.transfer(entry["handle"], pid)
             if handed_off and own:
                 own.update(status="queued_after_turn", detail="waits_for_this_turn_to_end")
@@ -384,10 +384,14 @@ def command_apply(run_id: str, mode: str, only: Sequence[str], seconds: int, spa
     state = load_run(run_id)
     orca = Orca()
     sessions = plan_sessions(orca, state, mode, only)
+    drafts = {item["handle"]: item for item in state.get("follow_up", [])
+              if isinstance(item, dict) and (path := held_input_path(item)) is not None and path.is_file()}
     for entry in sessions:
         previous = handled(state, entry["handle"])
         if previous:
             entry.update(status=previous, detail="skipped_by_user" if previous == "skipped" else "already_handled_in_this_run", actions=[], handled=True)
+        elif entry["handle"] in drafts and not entry["initiator"]:
+            entry.update(drafts[entry["handle"]], status="deferred", input_held=True)
         elif (state.get("sessions", {}).get(entry["handle"]) or {}).get("detail") == "ended_by_user":
             entry.update(status="skipped", detail="ended_by_user", actions=[], handled=True)
     others = [entry for entry in sessions if not entry["initiator"] and not entry.get("handled")]

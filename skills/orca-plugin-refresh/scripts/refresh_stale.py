@@ -88,7 +88,7 @@ def settle(entries: Sequence[dict]) -> None:
     them, or asked for one of the five reasons, is left to its own question."""
     for entry in entries:
         if (entry.get("stale") and entry["host"] == "claude" and not entry.get("queued") and not entry.get("handled")
-                and entry["status"] in ("pending", "deferred")
+                and entry["status"] in ("pending", "deferred") and not entry.get("input_held")
                 and entry.get("detail") != DRAFT_UNJUDGED and not has_pending_probe(entry)):
             driver.ask(entry, STALE_REASON)
 

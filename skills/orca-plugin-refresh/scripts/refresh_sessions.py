@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
@@ -7,7 +8,7 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 import refresh_claims as claims
-from refresh_core import FOLLOW_UP_SECONDS, HANDLE, SESSION_CONTEXT, RefreshError, parse_time, read_marker
+from refresh_core import FOLLOW_UP_SECONDS, HANDLE, SESSION_CONTEXT, RefreshError, parse_time, read_marker, run_path, save_json
 from refresh_codex_session import replaced_before_start
 from refresh_dialog import answer_compact_dialog, dialog_open
 from refresh_host_record import COMMAND_RECORD_PREFIXES, TRANSCRIPT_TAIL_BYTES, background_pending, record_state
@@ -314,7 +315,26 @@ def line_empty(orca: Orca, handle: str, probed: dict | None = None, sleep: Calla
     return shown == "empty", draft
 
 
+def held_input_path(entry: dict) -> Path | None:
+    run_id = entry.get("held_input_run")
+    handle = entry.get("handle")
+    if run_id and isinstance(handle, str) and HANDLE.fullmatch(handle):
+        return run_path(run_id).with_suffix(".drafts") / f"{handle}.json"
+    return None
+
+
+def defer_held(entry: dict, run_id: str) -> None:
+    entry["held_input_run"] = run_id
+    save_json(held_input_path(entry), {"text": HELD_INPUT[entry["handle"]]})
+    HELD_INPUT.pop(entry["handle"])
+    entry.update(status="deferred", detail="input_restore_pending")
+
+
 def drop_held(entry: dict) -> None:
+    path = held_input_path(entry)
+    if path is not None:
+        path.unlink(missing_ok=True)
+        entry.pop("held_input_run")
     HELD_INPUT.pop(entry["handle"], None)
     entry.pop("line_probes", None)
     entry["input_held"] = False
@@ -449,7 +469,22 @@ def release_held(orca: Orca, entry: dict, live: dict[str, dict] | None = None) -
     if entry["status"] != "restoring":
         entry["outcome"] = (entry["status"], entry.get("detail"))
         entry.update(status="restoring", restore_started=time.time())
-    handle, text = entry["handle"], HELD_INPUT.get(entry["handle"])
+    handle = entry["handle"]
+    path = held_input_path(entry)
+    restore_deadline = entry["restore_started"] + RESTORE_WAIT_SECONDS
+    deadline = max(entry.get("deadline", entry["restore_started"] + FOLLOW_UP_SECONDS), restore_deadline)
+    if path is not None and handle not in HELD_INPUT:
+        try:
+            if claims.take(handle):
+                HELD_INPUT[handle] = json.loads(path.read_text(encoding="utf-8"))["text"]
+        except (RefreshError, OSError, ValueError, KeyError):
+            pass
+        if handle not in HELD_INPUT:
+            if time.time() >= deadline:
+                entry["input_held"] = False
+                fail_restore(entry, "input_restore_unconfirmed")
+            return True
+    text = HELD_INPUT.get(handle)
     failure = "input_not_restored_line_in_use"
     try:
         blocked = dialog_open(orca.screen(handle)[0])
@@ -460,9 +495,8 @@ def release_held(orca: Orca, entry: dict, live: dict[str, dict] | None = None) -
         entry["input"] = "cleared"
         fail_restore(entry, "compact_dialog_open")
         return True
-    if time.time() - entry["restore_started"] < RESTORE_WAIT_SECONDS and orca.mail_pending(handle):
+    if time.time() < restore_deadline and orca.mail_pending(handle):
         return True
-    deadline = entry.get("deadline", entry["restore_started"] + FOLLOW_UP_SECONDS)
     try:
         try:
             line = read_line(orca, handle)
@@ -473,7 +507,9 @@ def release_held(orca: Orca, entry: dict, live: dict[str, dict] | None = None) -
             if time.time() < deadline:
                 return True
             empty, failure = False, "input_restore_unconfirmed"
-        elif not cleaned and text is not None and line != text and leftover_of(text, line):
+        elif text is not None and line == text:
+            empty = True
+        elif not cleaned and text is not None and leftover_of(text, line):
             failure = "input_restore_unconfirmed"
             empty = complete_line(orca, handle, text, line)
         else:
@@ -483,7 +519,7 @@ def release_held(orca: Orca, entry: dict, live: dict[str, dict] | None = None) -
                     if time.time() < deadline:
                         return True
                     failure = "input_restore_unconfirmed"
-                elif time.time() - entry["restore_started"] < RESTORE_WAIT_SECONDS:
+                elif time.time() < restore_deadline:
                     return True
             if empty:
                 failure = "input_restore_unconfirmed"
@@ -765,13 +801,16 @@ def drive(orca: Orca, sessions: list[dict], state: dict, deadline: float, sleep:
     """Send commands until `deadline`, then stop starting new ones and keep verifying the ones already sent.
 
     A session still pending at the deadline takes the `expire` status: `skipped`, or `deferred` for the helper.
+    A draft that still cannot be restored after the foreground wait is deferred with its restoration state.
     """
+    run_id = state.get("run_id")
     while True:
         if time.time() >= deadline:
             for entry in sessions:
                 if entry["status"] == "pending":
                     expire_entry(entry, expire)
-        active = [entry for entry in sessions if entry["status"] in OPEN_STATUSES or entry.get("input_held")]
+        active = [entry for entry in sessions if entry["status"] in OPEN_STATUSES
+                  or (entry.get("input_held") and not entry.get("held_input_run"))]
         if not active:
             return
         try:
@@ -780,6 +819,8 @@ def drive(orca: Orca, sessions: list[dict], state: dict, deadline: float, sleep:
             live = None
         for entry in active:
             if release_held(orca, entry, live):
+                if run_id and entry["status"] == "restoring" and time.time() >= entry["restore_started"] + RESTORE_WAIT_SECONDS:
+                    defer_held(entry, run_id)
                 continue
             if live is None:
                 entry["detail"] = "terminal_list_unavailable"

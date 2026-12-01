@@ -74,8 +74,8 @@ def command_decide(run_id: str, answers: Sequence[str], spawn: Callable[[str], i
             if entry["status"] == "deferred":
                 handed_off, pid = hand_to_helper(saved, run_id, [follow_item(entry, mode, handed)], spawn, bool(saved.get("self")))
                 if not handed_off:
-                    entry.update(status="skipped", detail="helper_start_failed", actions=[])
-                elif entry.get("queued"):
+                    entry.update(status="skipped", detail="helper_start_failed", actions=[], input_held=False)
+                elif entry.get("queued") or entry.get("input_held"):
                     claims.transfer(entry["handle"], pid)
             if pending:
                 saved.setdefault("pending_answers", {})[question_id] = {"handle": entry["handle"], "choice": choice, "saved_at": now(),

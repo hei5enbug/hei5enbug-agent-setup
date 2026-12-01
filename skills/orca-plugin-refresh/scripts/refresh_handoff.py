@@ -7,7 +7,7 @@ from typing import Callable
 from refresh_core import now
 from refresh_probe import DRAFT_UNJUDGED, PROBE_KEPT, PROBE_LEFT, PROBE_UNJUDGED
 from refresh_questions import question_record
-from refresh_sessions import read_marker, transcript_size
+from refresh_sessions import held_input_path, read_marker, transcript_size
 
 
 def public(entry: dict) -> dict:
@@ -70,9 +70,18 @@ def hand_to_helper(state: dict, run_id: str, items: list[dict], spawn: Callable[
         if items:
             state.pop("others_finished_at", None)
         return True, helper["pid"]
+    handles = {item["handle"] for item in items}
+    saved_drafts = [item for item in state.get("follow_up", []) if isinstance(item, dict) and item.get("handle") not in handles
+                    and (path := held_input_path(item)) is not None and path.is_file()]
+    items = [*saved_drafts, *items]
     try:
         pid = spawn(run_id)
     except OSError:
+        drafts = [item for item in items if item.get("held_input_run")]
+        if drafts:
+            retained = {item["handle"] for item in drafts}
+            previous = [item for item in state.get("follow_up", []) if isinstance(item, dict) and item.get("handle") not in retained]
+            state["follow_up"] = [*previous, *drafts]
         return False, None
     state["helper"] = {"pid": pid, "started_at": now()}
     state.pop("helper_finished_at", None)
@@ -90,12 +99,13 @@ def follow_item(entry: dict, mode: str, handed: float) -> dict:
              if queued else handoff_point(entry["handle"]))
     retry_queue = (entry.get("queueable") and entry.get("turn_record") == "busy"
                    and entry.get("detail") in (DRAFT_UNJUDGED, PROBE_UNJUDGED, PROBE_KEPT, "input_settling"))
+    draft = {key: entry[key] for key in ("held_input_run", "outcome", "restore_started")} if entry.get("held_input_run") else {}
     return ({key: entry.get(key) for key in ("handle", "host", "actions", "planned", "title", "worktree", "compact_reason", "detail", "probe_before",
                                              "screen_identified", "input", "ready_signal", "release", "host_release_outdated", "orphaned")}
             | {key: entry[key] for key in ("completed", "note", "compact_after_resume", "probe_position", "queued", "queued_at", "queue_transcript", "queue_offset",
                                            "keep_unrestorable_input", "owes_continue", "compact_while_owing", "probe_cleanup_failure") if entry.get(key)}
             | ({"retry_busy_queue": True} if retry_queue else {})
-            | {"compact_mode": mode, "deferred_at": handed, **point})
+            | {"compact_mode": mode, "deferred_at": handed, **point, **draft})
 
 
 def add_questions(state: dict, entries: list[dict]) -> list[dict]:

@@ -2152,6 +2152,84 @@ class HostRecordFlowTest(unittest.TestCase):
         self.assertEqual([], stored)
         self.assertEqual({}, refresh_sessions.HELD_INPUT)
 
+    def test_전경에서_읽지_못한_초안은_비공개_파일로_도우미에_넘긴다(self):
+        """명령을 보낸 뒤 초안을 계속 읽지 못하면 전경은 두 분 안팎에 반환하고 도우미가 파일에서 읽어 한 번만 되돌린다."""
+        for start_fails in (False, True):
+            with self.subTest(start_fails=start_fails):
+                self.check_draft_handoff(start_fails)
+
+    def check_draft_handoff(self, start_fails):
+        # Given
+        handle = "term_demo-d" if start_fails else "term_demo-c"
+        run_id = ("d" if start_fails else "c") * 32
+        draft = "demo draft"
+        self.marker_with(handle, FINISHED_TURN)
+        fake = FakeOrca([terminal(handle, "claude")], typed={handle: draft}, on_send=self.simulate)
+        read_draft = fake.draft
+        refresh.save_json(refresh.run_path(run_id), {**self.state, "run_id": run_id})
+        clock = SimulatedClock(self, refresh, refresh_sessions, refresh_follow)
+        started = clock.time()
+        self.addCleanup(refresh_sessions.HELD_INPUT.clear)
+
+        def foreground_sleep(seconds):
+            clock.sleep(2)
+            if clock.time() - started > 130:
+                self.fail("apply kept waiting after the foreground restore limit")
+
+        def spawn(run):
+            if start_fails:
+                raise OSError("helper did not start")
+            return 4242
+
+        # When
+        with patch.object(refresh, "Orca", return_value=fake):
+            with patch.object(fake, "draft", side_effect=lambda name: None if fake.sent else read_draft(name)):
+                applied = refresh.command_apply(run_id, "never", [], 20, spawn=spawn, sleep=foreground_sleep)
+            deferred_at = clock.time()
+            files = [path for path in Path(self.temp.name).rglob("*") if path.is_file() and draft in path.read_text()]
+            modes = [path.stat().st_mode & 0o777 for path in files]
+            refresh_sessions.HELD_INPUT.clear()
+            retried = refresh.command_apply(run_id, "never", [], 20, spawn=lambda run: 4242, sleep=clock.sleep) if start_fails else applied
+            refresh.command_self_apply(run_id, sleep=clock.sleep)
+
+        # Then
+        self.assertLessEqual(deferred_at - started, 130)
+        if start_fails:
+            self.assertEqual("helper_start_failed", applied["sessions"][0]["detail"])
+        self.assertTrue(retried["ok"])
+        self.assertEqual("deferred", retried["sessions"][0]["status"])
+        self.assertNotIn(draft, json.dumps(applied))
+        self.assertEqual([0o600], modes)
+        self.assertNotIn(draft, refresh.run_path(run_id).read_text())
+        self.assertTrue(all(not path.exists() for path in files))
+        self.assertEqual([(handle, "/reload-plugins")], fake.sent)
+        self.assertEqual(draft, fake.draft(handle))
+        self.assertEqual(1, fake.keystrokes.count((handle, draft)))
+        saved = refresh.load_run(run_id)["sessions"][handle]
+        self.assertEqual(("done", "restored"), (saved["status"], saved["input"]))
+
+    def test_도우미는_항목_기한이_지나도_복원을_시작한_초안을_다시_읽는다(self):
+        """항목 기한 직전에 복원을 시작해 첫 읽기가 실패해도 도우미는 기한 뒤 읽기가 가능해지면 초안을 되돌린다."""
+        # Given
+        handle, draft = "term_demo-c", "demo draft"
+        fake = FakeOrca([terminal(handle, "claude")])
+        clock = SimulatedClock(self, refresh_sessions, refresh_follow)
+        started = clock.time()
+        entry = {"handle": handle, "host": "claude", "status": "done", "input_held": True, "deadline": started + 1}
+        refresh_sessions.HELD_INPUT[handle] = draft
+        self.addCleanup(refresh_sessions.HELD_INPUT.clear)
+        read_draft = fake.draft
+
+        # When
+        with patch.object(fake, "draft", side_effect=lambda name: None if clock.time() < started + 118 else read_draft(name)):
+            refresh.follow_up(fake, [entry], self.state, sleep=lambda seconds: clock.sleep(2))
+
+        # Then
+        self.assertEqual(("done", "restored"), (entry["status"], entry.get("input")))
+        self.assertEqual(draft, fake.draft(handle))
+        self.assertEqual(1, fake.keystrokes.count((handle, draft)))
+        self.assertEqual({}, refresh_sessions.HELD_INPUT)
+
     def test_지우는_도중_키_전송이_실패해도_남은_앞부분이면_뒷부분을_다시_쳐서_되돌린다(self):
         """백스페이스 도중 Orca 오류로 "draft " 같은 앞부분만 남으면 빠진 뒷부분을 쳐서 같은 글로 확인하고 명령은 보내지 않고 건너뛴다."""
         # Given

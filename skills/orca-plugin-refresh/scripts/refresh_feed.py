@@ -4,6 +4,7 @@ import time
 from typing import Callable
 
 from refresh_core import RUN_STATE_WAIT_SECONDS, RefreshError, exclusive, load_run, now, run_path, save_json
+from refresh_sessions import held_input_path
 
 
 class RunFeed:
@@ -24,8 +25,13 @@ class RunFeed:
             if key in self.seen:
                 continue
             self.seen.add(key)
-            found.append({**item, "actions": list(item["actions"]), "status": "pending", "initiator": False,
-                          "detail": item.get("detail") or "busy", "deadline": item.get("deferred_at", start) + self.follow_seconds})
+            entry = {**item, "actions": list(item["actions"]), "status": "pending", "initiator": False,
+                     "detail": item.get("detail") or "busy", "deadline": item.get("deferred_at", start) + self.follow_seconds}
+            if (path := held_input_path(item)) is not None:
+                if not path.is_file():
+                    continue
+                entry.update(status="restoring", input_held=True)
+            found.append(entry)
         own = state.get("self")
         if isinstance(own, dict) and isinstance(own.get("handle"), str) and isinstance(own.get("actions"), list):
             key = (own["handle"], own.get("deferred_at"), True)

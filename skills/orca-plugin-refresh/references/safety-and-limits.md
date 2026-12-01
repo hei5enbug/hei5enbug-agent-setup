@@ -62,11 +62,14 @@
 - When the draft stays unchanged for five seconds, type one `x`. It replaces a suggestion or extends typed text
   at the cursor. Send one backspace when the draft matches either result exactly, then confirm the original draft.
   When the probe shows typed text of one line without a paste or image
-  placeholder or a leading `-`, the script keeps it only in memory, clears it with backspaces, sends the commands,
-  and types it back without Enter once the last action is confirmed or fails, or before the session is handed to
-  the helper, completing a line that a failed clear left partly cleared; a crash between the clear and the restore
-  loses it. Input that cannot be restored exactly is cleared the same way before the refresh is applied, the
-  report says `cleared`, and the cleared input is not kept anywhere.
+  placeholder or a leading `-`, the script holds it in memory, clears it with backspaces, and sends the commands.
+  It types the draft back without Enter after the last action is confirmed or fails, or before deferring the
+  session. If a failed clear leaves part of the draft, the script completes the line.
+  If the foreground still cannot read the line two minutes after restoration starts, it saves the draft in a
+  private run-state file and reports `deferred` with `input_restore_pending`. The helper keeps trying until the
+  later of the entry deadline and two minutes after restoration starts. The script removes the file after
+  restoration ends if the helper could read the file. A crash while the draft is held only in memory can lose it.
+  The script discards input it cannot restore exactly before refresh and reports it as `cleared`.
   The script checks the draft again just before each send.
 - After an interrupted probe, read the draft at each check. Keep a pending probe across the handoff and any later
   `apply` using draft digests. Wait without typing another probe while the first might still be on the line.
