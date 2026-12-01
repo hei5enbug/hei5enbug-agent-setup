@@ -549,7 +549,9 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         self.assertIn(narrowed, delegation_doc)
         self.assertIn("`role_runner.py agent --name <name> --fallback`", fallback)
         self.assertIn("On runner exit 3 or 4, continue in the main conversation.", fallback)
-        self.assertIn("is denied once, naming the runner fallback command", text)
+        self.assertIn("is denied once, and the denial names the runner fallback command", text)
+        self.assertIn("except for the `claude` implementation route, where it tells the session to stop and report the cause.",
+                      implementation_section())
         self.assertNotIn("fallback pin", text)
         self.assertNotIn("is denied when there is none", text)
 

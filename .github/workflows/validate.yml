@@ -38,32 +38,8 @@ jobs:
             python skills/skill-builder/scripts/quick_validate.py "${skill}"
           done
 
-      - name: Run Python tests
-        env:
-          GIT_CONFIG_GLOBAL: /dev/null
-          GIT_CONFIG_NOSYSTEM: "1"
-        run: |
-          set -euo pipefail
-          for host in claude codex orca; do
-            if command -v "${host}" >/dev/null; then
-              echo "${host} is on PATH before the host CLI installation step" >&2
-              exit 1
-            fi
-          done
-          python -m pytest -n auto -q
-
-      - name: Run Node tests
-        env:
-          GIT_CONFIG_GLOBAL: /dev/null
-          GIT_CONFIG_NOSYSTEM: "1"
-        run: |
-          set -euo pipefail
-          files=$(find skills -path '*/tests/*.mjs' -type f | sort)
-          if [ -n "${files}" ]; then
-            node --test ${files}
-          else
-            echo "no .mjs tests"
-          fi
+      - name: Run Python and Node tests
+        run: python scripts/run_checks.py
 
       - name: Install Claude Code CLI
         run: |

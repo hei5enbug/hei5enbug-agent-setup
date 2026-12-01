@@ -1,8 +1,12 @@
-"""The rule-to-enforcer table names every test file, and every file it names exists."""
+"""Verify repository checks and the rule-to-enforcer table."""
 
 from __future__ import annotations
 
+import os
 import re
+import shlex
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -46,6 +50,47 @@ class RuleEnforcementTableTest(unittest.TestCase):
 
         # Then
         self.assertEqual(stale, [], f"remove or rename these rows in {TABLE.relative_to(REPO_ROOT)}: {stale}")
+
+
+def test_python_and_node_checks_run_with_isolated_tools_and_git(tmp_path):
+    """호스트 CLI가 다른 도구와 같은 디렉터리에 있어도 두 검사에서 호스트 CLI와 사용자 Git 설정을 숨긴다."""
+    # given
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for name in ("claude", "codex", "orca"):
+        executable = tools / name
+        executable.write_text("#!/bin/sh\nexit 99\n", encoding="utf-8")
+        executable.chmod(0o700)
+    node = tools / "node"
+    node.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -m pytest "$@"\n', encoding="utf-8")
+    node.chmod(0o700)
+    (tmp_path / "pytest.py").write_text(
+        "import shutil, subprocess, sys\n"
+        "from pathlib import Path\n"
+        "assert all(shutil.which(name) is None for name in ('claude', 'codex', 'orca'))\n"
+        "for args in (('--global', '--get', 'demo.global'), ('--get', 'demo.injected')):\n"
+        "    result = subprocess.run(['git', 'config', *args], cwd=Path(__file__).parent, capture_output=True)\n"
+        "    assert result.returncode == 1 and not result.stdout\n"
+        "if sys.argv[1:]:\n"
+        "    assert sys.argv[1] == '--test' and any(Path(arg).is_file() for arg in sys.argv[2:])\n"
+        "    print('demo-node')\n"
+        "else:\n"
+        "    print('demo-pytest')\n",
+        encoding="utf-8",
+    )
+    global_config = tmp_path / "gitconfig"
+    global_config.write_text("[demo]\n    global = configured\n", encoding="utf-8")
+    environment = {**os.environ, "PATH": str(tools) + os.pathsep + os.environ["PATH"],
+                   "PYTHONPATH": str(tmp_path), "GIT_CONFIG_GLOBAL": str(global_config),
+                   "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "demo.injected", "GIT_CONFIG_VALUE_0": "configured"}
+
+    # when
+    result = subprocess.run([sys.executable, str(REPO_ROOT / "scripts/run_checks.py")], cwd=tmp_path, env=environment,
+                            capture_output=True, text=True, timeout=15)
+
+    # then
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["demo-pytest", "demo-node"]
 
 
 if __name__ == "__main__":

@@ -116,8 +116,7 @@ Run the checks that `.github/workflows/validate.yml` runs on macOS and Linux, pl
 ```bash
 python3 -m pip install -e ".[dev]"
 for skill in skills/*/; do python3 skills/skill-builder/scripts/quick_validate.py "$skill"; done
-python3 -m pytest
-node --test skills/document-to-confluence/tests/test_render_diagrams.mjs
+python3 scripts/run_checks.py
 claude plugin validate .
 claude plugin test .
 ```

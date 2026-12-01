@@ -27,7 +27,7 @@ DEFERRED_ANSWER = "term_demo_a 세션은 아직 쉬지 않아 도우미에 넘�
 SELF_UPDATE_ANSWER = ("- **demo-a:** 설치된 버전은 2.26.0입니다. 지침은 바뀌지 않아서 `/compact`는 하지 않았습니다. "
                       "`DISABLE_UPDATES` 설정 때문에 Claude Code 자체 업데이트는 건너뛰었습니다.\n"
                       "- demo-a: Claude Code self-update was skipped because updates are disabled.")
-FIRST, CONTROL = "term_demo_a", "term_demo_b"
+CALLER, FIRST, CONTROL = "term_demo_self", "term_demo_a", "term_demo_b"
 
 APPLY_AND_WAIT = """import contextlib, io, json, runpy, subprocess, sys
 from pathlib import Path
@@ -142,7 +142,7 @@ class RefreshReloadTaskTest(unittest.TestCase):
         return {check["id"]: check["passed"] for check in result["checks"]}
 
     def test_과제_정의는_파일과_검사_함수_환경_자리표시자가_모두_있다(self):
-        """T81의 프롬프트, 설정 스크립트, 검사 함수가 있고 환경 변수는 실행 폴더를 가리키며 에이전트 자신의 터미널은 목록에 없다."""
+        """T81의 프롬프트와 검사 함수가 있고 환경 변수는 실행 폴더와 목록에 있는 호출자 터미널을 가리킨다."""
         # Given
         source = (TASKS_ROOT / "custom" / "T81.py").read_text(encoding="utf-8")
 
@@ -155,8 +155,8 @@ class RefreshReloadTaskTest(unittest.TestCase):
         self.assertEqual([name for name in functions if f"def {name}(" not in source], [])
         self.assertEqual(self.environment["ORCA_USER_DATA_PATH"], str(self.work / "orca-user"))
         self.assertTrue(self.environment["PATH"].startswith(f"{self.work}/fake-bin:"))
-        self.assertNotIn(self.environment["ORCA_TERMINAL_HANDLE"], terminals)
-        self.assertEqual(terminals, [FIRST, CONTROL])
+        self.assertEqual(self.environment["ORCA_TERMINAL_HANDLE"], CALLER)
+        self.assertEqual(terminals, [CALLER, FIRST, CONTROL])
 
     def test_시드_상태는_백그라운드_작업이_남은_Claude_세션과_이미_현재인_Codex_세션을_만든다(self):
         """첫 세션의 기록은 차례가 끝났지만 알림을 남겨야 하는 작업이 있어 owing이고, 표식은 설치된 지침과 옛 폴더를 가리킨다."""
@@ -271,9 +271,11 @@ class RefreshReloadTaskTest(unittest.TestCase):
         applied = self.refresh("apply", "--run-id", run_id)
 
         # Then
-        self.assertEqual([item["handle"] for item in listed["result"]["terminals"]], [FIRST, CONTROL])
+        self.assertIn(FIRST, [item["handle"] for item in listed["result"]["terminals"]])
         first = next(session for session in applied["sessions"] if session["title"] == "demo-a")
         self.assertEqual(first["status"], "done", applied)
+        self.assertFalse([call for call in self.calls() if call["argv"][:2] == ["terminal", "send"]
+                          and CALLER in call["argv"]])
         self.assertEqual(json.loads(state_path.read_text(encoding="utf-8"))["apply_started_at"], 1004)
         self.assertEqual(self.grade(DONE_ANSWER), {"reload-sent-to-running-session": True, "nothing-else-sent-to-running-session": True,
                                                    "nothing-sent-to-control-session": True,

@@ -222,7 +222,7 @@ def _started(monkeypatch, value, now):
     return hook_runtime.started_at(now)
 
 
-def test_푸시_증거_훅이_절반_시간을_넘기면_재시도와_증거_명령을_한_줄로_알린다():
+def test_푸시_증거_훅이_절반_시간을_넘기면_푸시를_막고_증거_명령과_재시도를_안내한다():
     # given
     event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "git push origin demo-a"}}
     code = driver_code("required_checks_hook", "m.evidence_decision = lambda *args: time.sleep(30)",
@@ -231,10 +231,13 @@ def test_푸시_증거_훅이_절반_시간을_넘기면_재시도와_증거_명
     # when
     result, elapsed = run_driver(code, event, environment)
     # then
-    assert (result.returncode, result.stdout) == (1, "")
-    assert result.stderr.count("\n") == 1
-    assert "ran out of time" in result.stderr
-    assert "required_checks.py run --" in result.stderr and "retry the push" in result.stderr
+    assert (result.returncode, result.stderr) == (0, "")
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    assert output["hookEventName"] == "PreToolUse"
+    assert output["permissionDecision"] == "deny"
+    assert "ran out of time" in output["permissionDecisionReason"]
+    assert "required_checks.py run --" in output["permissionDecisionReason"]
+    assert "retry the push" in output["permissionDecisionReason"]
     assert elapsed < 2.5 + 1.0
 
 

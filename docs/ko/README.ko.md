@@ -117,8 +117,7 @@ Claude Code CLI가 필요하며 2.1.307 이상이 필요하고 CI는 2.1.307 버
 ```bash
 python3 -m pip install -e ".[dev]"
 for skill in skills/*/; do python3 skills/skill-builder/scripts/quick_validate.py "$skill"; done
-python3 -m pytest
-node --test skills/document-to-confluence/tests/test_render_diagrams.mjs
+python3 scripts/run_checks.py
 claude plugin validate .
 claude plugin test .
 ```
