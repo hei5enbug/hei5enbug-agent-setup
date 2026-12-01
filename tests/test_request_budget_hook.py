@@ -229,31 +229,54 @@ def test_자식_세션은_개수를_초기화하지_않고_부모_개수에_더�
     assert budget.counts(("claude", SESSION))["runs"] == 1
 
 
-@pytest.mark.parametrize(("host", "tool_name", "tool_input"), [
-    ("claude", "Agent", {"subagent_type": "demo-worker", "run_in_background": True}),
-    ("codex", "Agent", {"agent_type": "demo-worker"}),
-    ("codex", "spawn_agent", {"agent_type": "demo-worker"}),
+@pytest.mark.parametrize(("host", "tool_name", "tool_input", "response"), [
+    ("claude", "Agent", {"subagent_type": "demo-worker", "run_in_background": True},
+     {"status": "async_launched", "agentId": "demo-background"}),
+    ("codex", "Agent", {"agent_type": "demo-worker"}, {"agent_id": "demo-background"}),
+    ("codex", "spawn_agent", {"agent_type": "demo-worker"}, '{"agent_id":"demo-background"}'),
 ])
 def test_백그라운드_시작은_하위_에이전트가_멈출_때까지_자리를_지킨다(
-    monkeypatch, host, tool_name, tool_input,
+    monkeypatch, host, tool_name, tool_input, response,
 ):
-    """병렬 한도 1에서 백그라운드 시작의 PostToolUse 뒤에도 둘째는 거부되고, SubagentStop 뒤에는 허용된다."""
+    """같은 유형의 다른 에이전트가 멈춰도 백그라운드 실행은 자기 종료까지 자리를 지킨다."""
     # given
     if host == "codex":
         monkeypatch.setenv("PLUGIN_ROOT", str(REPO_ROOT))
     choose("--limit", "1", host=host)
     fields = {"tool_name": tool_name, "tool_input": tool_input}
     hook.handle(event("PreToolUse", tool_use_id="t1", **fields))
-    hook.handle(event("PostToolUse", tool_use_id="t1", tool_response={}, **fields))
+    hook.handle(event("PostToolUse", tool_use_id="t1", tool_response=response, **fields))
 
     # when
+    hook.handle(event("SubagentStop", agent_type="demo-worker", agent_id="demo-foreground"))
     blocked = hook.handle(event("PreToolUse", tool_use_id="t2", **fields))
-    hook.handle(event("SubagentStop", agent_type="demo-worker"))
+    hook.handle(event("SubagentStop", agent_type="demo-worker", agent_id="demo-background"))
     freed = hook.handle(event("PreToolUse", tool_use_id="t3", **fields))
 
     # then
     assert blocked["hookSpecificOutput"]["permissionDecisionReason"].startswith(budget.LIMIT_MARKER)
     assert freed is None
+
+
+def test_빠르게_끝난_백그라운드_실행은_나중에_시작_응답이_와도_자리를_차지하지_않는다():
+    """종료 이벤트가 시작 응답보다 먼저 와도 다른 백그라운드 실행은 그대로 자리 하나를 차지한다."""
+    # given
+    choose("--limit", "2")
+    fields = {"tool_name": "Agent", "tool_input": {"subagent_type": WORKER, "run_in_background": True}}
+    launch(1, run_in_background=True)
+    hook.handle(event("PostToolUse", tool_use_id="t1", tool_response={"agentId": "demo-slow"}, **fields))
+    launch(2, run_in_background=True)
+    hook.handle(event("SubagentStop", agent_type=WORKER, agent_id="demo-fast"))
+
+    # when
+    before_response = launch(3)
+    hook.handle(event("PostToolUse", tool_use_id="t2", tool_response={"agentId": "demo-fast"}, **fields))
+    after_response, next_launch = launch(4), launch(5)
+
+    # then
+    assert before_response["hookSpecificOutput"]["permissionDecisionReason"].startswith("Parallel limit reached")
+    assert after_response is None
+    assert next_launch["hookSpecificOutput"]["permissionDecisionReason"].startswith("Parallel limit reached")
 
 
 def choose(*choice, host="claude"):

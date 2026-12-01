@@ -30,14 +30,19 @@ def runs_in_background(event: dict) -> bool:
     return isinstance(tool_input, dict) and tool_input.get("run_in_background") is True
 
 
-def response_failed(response: object) -> bool:
-    """Whether a tool response says the launch failed: an error flag or key, or a JSON text with an error key."""
+def response_fields(response: object) -> dict:
     if isinstance(response, str):
         try:
             response = json.loads(response)
         except ValueError:
-            return False
-    return isinstance(response, dict) and bool(response.get("is_error") or response.get("error"))
+            return {}
+    return response if isinstance(response, dict) else {}
+
+
+def response_failed(response: object) -> bool:
+    """Whether a tool response says the launch failed."""
+    fields = response_fields(response)
+    return bool(fields.get("is_error") or fields.get("error"))
 
 
 def on_prompt(event: dict, who: tuple[str, str]) -> dict | None:
@@ -75,10 +80,13 @@ def on_launch(event: dict, who: tuple[str, str]) -> dict | None:
     return deny(reason) if reason else None
 
 
-def on_end(event: dict, who: tuple[str, str], failed: bool) -> None:
+def on_end(event: dict, who: tuple[str, str]) -> None:
+    response = response_fields(event.get("tool_response"))
+    failed = event.get("hook_event_name") == "PostToolUseFailure" or response_failed(response)
+    agent_id = response.get("agentId") or response.get("agent_id")
     request_budget.finish(
         who, agent_kind(event.get("tool_input")), str(event.get("tool_use_id") or ""), ok=not failed,
-        background=runs_in_background(event),
+        agent_id=agent_id if isinstance(agent_id, str) else None,
     )
 
 
@@ -92,14 +100,16 @@ def handle(event: dict) -> dict | None:
     if name == "Stop":
         return on_stop(event, who)
     if name == "SubagentStop":
-        request_budget.end_background(who, event.get("agent_type") if isinstance(event.get("agent_type"), str) else None)
+        agent_id = event.get("agent_id")
+        if isinstance(agent_id, str) and agent_id:
+            request_budget.end_background(who, agent_id)
         return None
     if event.get("tool_name") not in AGENT_TOOLS:
         return None
     if name == "PreToolUse":
         return on_launch(event, who)
     if name in ("PostToolUse", "PostToolUseFailure"):
-        on_end(event, who, name == "PostToolUseFailure" or response_failed(event.get("tool_response")))
+        on_end(event, who)
     return None
 
 

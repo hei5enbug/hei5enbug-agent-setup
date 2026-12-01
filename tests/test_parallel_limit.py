@@ -38,34 +38,24 @@ def test_가용_메모리로_권장_실행_수를_구한다(memory_mib, fraction
     assert result == expected
 
 
-def test_프로세스가_사라졌거나_너무_오래_돈_항목은_더_이상_세지_않는다():
-    """살아 있지 않은 pid 와 실행 시간 제한을 넘긴 항목은 목록에서 빠진다."""
-    # given
-    entries = [entry("a", "s", 2500.0, pid=11), entry("b", "s", 2500.0, pid=22), entry("c", "s", started=0.0, pid=11)]
-
-    # when
-    kept = pl.live_entries(entries, 3000.0, alive=lambda pid: pid == 11)
-    expired = pl.live_entries(entries, 2500.0 + pl.MAX_RUN_SECONDS + 1, alive=lambda pid: True)
-
-    # then
-    assert [item["id"] for item in kept] == ["a"]
-    assert expired == []
-
-
-def test_백그라운드_실행의_종료는_그_세션과_유형에서_가장_오래된_항목을_뺀다():
-    """같은 세션과 유형의 가장 오래된 백그라운드 항목만 빠지고 다른 세션의 것은 남는다."""
+def test_오래된_항목은_같은_프로세스가_살아_있을_때만_유지한다(monkeypatch):
+    """오래 실행해도 소유 프로세스가 그대로면 유지하고 종료되었거나 확인할 수 없거나 PID가 재사용되면 제외한다."""
     # given
     entries = [
-        {**entry("a", "s", 1.0), "background": True, "kind": "x"},
-        {**entry("b", "s", 2.0), "background": True, "kind": "x"},
-        {**entry("c", "t", 0.5), "background": True, "kind": "x"},
+        {**entry("live", "s", 0.0, pid=11), "owner_start": "demo-original"},
+        {**entry("dead", "s", 2500.0, pid=22), "owner_start": "demo-gone"},
+        {**entry("reused", "s", 0.0, pid=33), "owner_start": "demo-before"},
+        entry("legacy", "s", 0.0, pid=44),
+        entry("recent", "s", 2500.0, pid=44),
     ]
+    starts = {11: "demo-original", 33: "demo-replacement", 44: ""}
+    monkeypatch.setattr(pl, "process_start_identity", starts.get, raising=False)
 
     # when
-    remaining = pl.remove_entries(entries, session="s", kind="x")
+    kept = pl.live_entries(entries, 3000.0, alive=lambda pid: pid != 22)
 
     # then
-    assert [item["id"] for item in remaining] == ["b", "c"]
+    assert [item["id"] for item in kept] == ["live", "recent"]
 
 
 def test_호스트_한도(monkeypatch, tmp_path):

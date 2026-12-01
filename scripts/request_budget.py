@@ -109,6 +109,7 @@ def admit(
     """
     run_cap, retry_cap = cap(RUN_CAP_KEY, who[0]), cap(RETRY_CAP_KEY, who[0])
     session = label(who)
+    owner_pid = os.getpid() if pid is None else pid
     with parallel_limit.locked() as path:
         moment = parallel_limit.now() if now is None else now
         entries = parallel_limit.live_entries(parallel_limit.read_entries(path), moment, alive)
@@ -133,27 +134,50 @@ def admit(
         approval_state._mutate(who[0], who[1], change)
         reason = verdict.get("reason")
         if reason is None and "reason" in verdict:
-            entry = {"id": run_id, "session": session, "prompt": prompt, "pid": pid if pid is not None else os.getpid(),
-                     "started": moment, "kind": kind, "background": background}
+            entry = {"id": run_id, "session": session, "prompt": prompt, "pid": owner_pid, "started": moment,
+                     "owner_start": parallel_limit.process_start_identity(owner_pid), "background": background}
             entries = parallel_limit.add_entry(entries, entry)
         parallel_limit.write_entries(path, entries)
     return reason
 
 
-def finish(who: tuple[str, str], kind: str, run_id: str, *, ok: bool, background: bool = False) -> None:
-    """Record how a launch ended and stop counting it as running; a background launch that started well keeps running."""
+def finish(
+    who: tuple[str, str], kind: str, run_id: str, *, ok: bool, agent_id: str | None = None,
+) -> None:
+    """Record the launch result and bind a successful background launch to its agent."""
     def change(data):
         if data["request_budget"]["last"].get(kind) == "running":
             data["request_budget"]["last"][kind] = "ok" if ok else "error"
     approval_state._mutate(who[0], who[1], change)
-    if ok and background:
-        return
-    with parallel_limit.locked() as path:
-        parallel_limit.write_entries(path, parallel_limit.remove_entries(parallel_limit.read_entries(path), run_id=run_id))
-
-
-def end_background(who: tuple[str, str], kind: str | None = None) -> None:
-    """A subagent of this session stopped: stop counting its oldest background launch."""
     with parallel_limit.locked() as path:
         entries = parallel_limit.read_entries(path)
-        parallel_limit.write_entries(path, parallel_limit.remove_entries(entries, session=label(who), kind=kind))
+        session = label(who)
+        for index, entry in enumerate(entries):
+            if entry["id"] != run_id or entry["session"] != session:
+                continue
+            if ok and entry.get("background") and agent_id not in entry.get("stopped_agents", []):
+                entry["agent_id"] = agent_id
+                entry.pop("stopped_agents", None)
+            else:
+                entries.pop(index)
+            parallel_limit.write_entries(path, entries)
+            return
+
+
+def end_background(who: tuple[str, str], agent_id: str) -> None:
+    """Release the matching background launch or remember a stop whose launch response is still pending."""
+    session = label(who)
+    with parallel_limit.locked() as path:
+        entries = parallel_limit.read_entries(path)
+        background = [entry for entry in entries if entry["session"] == session and entry.get("background")]
+        matched = [entry for entry in background if entry.get("agent_id") == agent_id]
+        if matched:
+            parallel_limit.write_entries(path, [entry for entry in entries if entry not in matched])
+            return
+        pending = [entry for entry in background if "agent_id" not in entry]
+        if pending:
+            for entry in pending:
+                stopped = entry.setdefault("stopped_agents", [])
+                if agent_id not in stopped:
+                    stopped.append(agent_id)
+            parallel_limit.write_entries(path, entries)

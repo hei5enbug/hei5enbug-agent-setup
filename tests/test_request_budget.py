@@ -300,20 +300,34 @@ def test_선택한_병렬_한도의_마지막_자리에는_동시에_와도_하�
 
 
 def test_백그라운드_실행은_하위_에이전트가_멈출_때까지_자리를_차지한다(monkeypatch):
-    """백그라운드로 시작해 성공으로 끝난 실행은 end_background 전까지 자리를 차지한다."""
+    """백그라운드 실행은 시작 응답에 담긴 에이전트 ID로 종료할 때까지 자리를 차지한다."""
     # given
     set_caps(monkeypatch, runs=0, retries=0)
     parallel.choose("claude:session-me", 1)
     start(ME, "a", background=True)
-    budget.finish(ME, "agent", "a", ok=True, background=True)
+    budget.finish(ME, "agent", "a", ok=True, agent_id="demo-background")
 
     # when
     blocked = start(ME, "b")
-    budget.end_background(ME)
+    budget.end_background(ME, "demo-background")
     freed = start(ME, "b")
 
     # then
     assert blocked is not None and freed is None
+
+
+def test_살아_있는_역할_실행기는_45분이_지나도_병렬_자리를_지킨다(monkeypatch):
+    """한도 1에서는 같은 역할 실행기 프로세스가 46분째 실행 중일 때 두 번째 시작을 거부한다."""
+    # given
+    set_caps(monkeypatch, runs=0, retries=0)
+    parallel.choose("claude:session-me", 1)
+    start(ME, "a", "role:worker", now=1000.0)
+
+    # when
+    denial = start(ME, "b", "role:scout", now=1000.0 + 46 * 60)
+
+    # then
+    assert denial and denial.startswith("Parallel limit reached")
 
 
 def test_프로세스가_사라진_항목은_더_이상_세지_않는다(monkeypatch):

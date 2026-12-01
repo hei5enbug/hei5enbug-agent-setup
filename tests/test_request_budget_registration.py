@@ -53,7 +53,7 @@ class RequestBudgetRegistrationTest(unittest.TestCase):
         refs = ("implementation-delegation.md", "claude-agents.md", "codex-agents.md", "fast-mode.md")
 
         # when
-        rules = " ".join(common.read_text(encoding="utf-8").split())
+        rules = " ".join(common.read_text(encoding="utf-8").split("## Delegation\n", 1)[1].split("##", 1)[0].split())
         documents = [(instructions / name).read_text(encoding="utf-8") for name in refs]
 
         # then
@@ -62,7 +62,11 @@ class RequestBudgetRegistrationTest(unittest.TestCase):
             entry = " ".join(host.split())
             self.assertIn("Before a request's first parallel launch or running `choose`, read", entry)
             self.assertIn("[parallel runs](implementation-delegation.md#parallel-runs)", entry)
-        self.assertNotIn("first parallel launch", rules)
+        self.assertIn('Before the first parallel launch, read "Parallel runs" in `$I/implementation-delegation.md`.', rules)
+        self.assertIn(
+            "Ask once before launch if the planned peak exceeds the memory recommendation and the user gave no choice.",
+            rules,
+        )
         self.assertIn("Ask once only before that launch if the planned peak exceeds the memory recommendation", delegation)
         self.assertIn("and the user gave no choice", delegation)
         self.assertIn("Ask no parallel question after that launch", documents[0])
@@ -75,6 +79,23 @@ class RequestBudgetRegistrationTest(unittest.TestCase):
             self.assertNotIn("the limit the plugin reports", document)
             self.assertNotIn("denies a launch past it", document)
         self.assertNotIn("nproc", documents[-1])
+
+
+    def test_공유_지시문은_첫_고부하_셸_명령_전에_원격_연산을_확인하게_한다(self):
+        """프롬프트 위치의 권장 수와 관계없이 고부하 셸 명령 전에 각 작업 폴더를 기준으로 메모리를 확인한다."""
+        # given
+        instructions = REPO_ROOT / "instructions"
+
+        # when
+        common = " ".join((instructions / "session" / "common.md").read_text(encoding="utf-8").split())
+        remote = " ".join((instructions / "remote-compute.md").read_text(encoding="utf-8").split())
+
+        # then
+        self.assertIn("Before the first heavy command or session, read [remote compute](../remote-compute.md).", common)
+        self.assertIn("scripts/remote_compute.py check", remote)
+        self.assertIn("before the first heavy command or session in the request", remote)
+        self.assertIn("one entry per concurrently planned build", remote)
+        self.assertIn("`cwd`", remote)
 
 
 if __name__ == "__main__":

@@ -34,7 +34,7 @@ PRESSURE_CRITICAL = 4
 CLAUDE_SUBAGENT_LIMIT_ENV = "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS"
 CLAUDE_SUBAGENT_LIMIT_DEFAULT = 20
 CODEX_LIMIT_KEYS = ("max_concurrent_threads_per_session", "max_threads")
-MAX_RUN_SECONDS = 2700
+MAX_UNVERIFIED_RUN_SECONDS = 2700
 SHELLS = frozenset({"sh", "bash", "zsh", "dash"})
 PS_TIMEOUT_SECONDS = 1
 
@@ -227,8 +227,30 @@ def host_pid() -> int:
     """The process that stands for a launch: this hook's parent, or that parent's parent when it is only a shell."""
     parent = os.getppid()
     name = os.path.basename(process_field(parent, "comm"))
+    if name not in SHELLS:
+        return parent
     grand = process_field(parent, "ppid")
-    return int(grand) if name in SHELLS and grand.isdigit() and int(grand) > 1 else parent
+    return int(grand) if grand.isdigit() and int(grand) > 1 else parent
+
+
+def process_start_identity(pid: int) -> str:
+    """Identify a process instance without launching ps on Linux or macOS."""
+    try:
+        if sys.platform.startswith("linux"):
+            stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+            ticks = stat[stat.rindex(")") + 2:].split()[19]
+            boot = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="utf-8").strip()
+            return f"{boot}:{ticks}"
+        if sys.platform == "darwin":
+            import ctypes
+
+            buffer = ctypes.create_string_buffer(136)
+            size = ctypes.CDLL("/usr/lib/libproc.dylib").proc_pidinfo(pid, 3, 0, buffer, len(buffer))
+            if size == len(buffer):
+                return buffer.raw[120:].hex()
+    except (OSError, UnicodeError, ValueError, IndexError, AttributeError):
+        pass
+    return process_field(pid, "lstart")
 
 
 @contextmanager
@@ -291,24 +313,26 @@ def write_entries(path: Path, entries: list[dict]) -> None:
 
 
 def live_entries(entries: list[dict], now: float, alive=pid_alive) -> list[dict]:
-    """The entries still running: not older than the run time limit and with a process that still exists."""
-    return [entry for entry in entries if now - entry["started"] <= MAX_RUN_SECONDS and alive(entry.get("pid"))]
+    """Keep live owners and expire old entries when the original process can no longer be verified."""
+    live = []
+    starts = {}
+    for entry in entries:
+        pid = entry.get("pid")
+        if not alive(pid):
+            continue
+        if now - entry["started"] > MAX_UNVERIFIED_RUN_SECONDS:
+            if not entry.get("owner_start"):
+                continue
+            if pid not in starts:
+                starts[pid] = process_start_identity(pid)
+            if starts[pid] != entry["owner_start"]:
+                continue
+        live.append(entry)
+    return live
 
 
 def add_entry(entries: list[dict], entry: dict) -> list[dict]:
     return [*[item for item in entries if item["id"] != entry["id"]], entry]
-
-
-def remove_entries(entries: list[dict], run_id: str | None = None, session: str | None = None, kind: str | None = None) -> list[dict]:
-    """The entries without the one named by `run_id`, else without the oldest background run of the session and kind."""
-    if run_id is not None:
-        return [entry for entry in entries if entry["id"] != run_id]
-    pool = sorted(
-        (entry for entry in entries if entry.get("background") and entry["session"] == session
-         and (kind is None or entry.get("kind") == kind)),
-        key=lambda entry: entry["started"],
-    )
-    return [entry for entry in entries if not pool or entry["id"] != pool[0]["id"]]
 
 
 def now() -> float:

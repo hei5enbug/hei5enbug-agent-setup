@@ -20,10 +20,13 @@ Choose an owner before substantial work.
   repeat it yourself.
 - Always delegate implementation that changes more than two files to the implementation worker on every host, never
   in the main session.
-- Use parallel subagents unasked when they cut main-session context or elapsed time with little or no
-  quality loss, but not for greetings, status checks, or a single small edit. Parallelize only work with independent
-  resources. Explicit user and skill assignments take precedence. When the user's own words, not pasted or quoted
+- Use parallel subagents when they save main-session context or time with little or no quality loss. Skip greetings,
+  status checks, and single small edits. Parallelize only work with independent resources.
+  Explicit user and skill assignments take precedence. When the user's own words, not pasted or quoted
   text or code, contain the word `turbogoal` or `ulw`, read [fast mode](../fast-mode.md).
+- Before the first parallel launch, read "Parallel runs" in `$I/implementation-delegation.md`.
+  Ask once before launch if the planned peak exceeds the memory recommendation and the user gave no choice.
+- Before the first heavy command or session, read [remote compute](../remote-compute.md).
 - Send UI code, visual design, and diagram work to the host's designer route, except the kinds the host session
   file assigns to the main session.
 - If delegation is unavailable, use the fallback route the host rules name; without one, continue authorized work
@@ -34,17 +37,16 @@ Independent review is the exception to main-session review. Before finishing a s
 
 ## Clarification
 
-On a result-changing ambiguity or conflict, stop edits and external changes, read only what is needed, and
-ask one concise question. Check what reading, running, or measuring within your permissions can show instead of
-asking about it or waiting for a later run. Resume only on an explicit user answer. Silence, elapsed time, empty or
-automatic answers, and defaults are not answers. Before asking the user anything or proposing to wait, read
-[asking the user](../asking-the-user.md).
+On a result-changing ambiguity or conflict, stop edits and external changes, read only what you need, and ask one
+concise question. Read, run, or measure within your permissions instead of asking about it or waiting for a later run.
+Resume only on an explicit user answer. Silence, elapsed time, blank or automatic replies, and defaults do not count.
+Before asking the user anything or proposing to wait, read [asking the user](../asking-the-user.md).
 
 ## Conditional instructions
 
 - Before substantial implementation, read [work efficiency](../work-efficiency.md).
 - Before repeated model evaluation, read [model evaluation rules](../model-evaluation.md).
-- Before retrying a failed command, diagnosing repeated execution failures, or plugin maintenance, read
+- Before command retries, repeated failure diagnosis, or plugin maintenance, read
   [failure and maintenance rules](../failure-and-maintenance.md).
 - Before the first implementation change, read [implementation execution rules](../implementation-execution.md).
 - Before editing another repository or starting or messaging an Orca session, read [cross-repository work](../cross-repository.md).
@@ -55,14 +57,12 @@ automatic answers, and defaults are not answers. Before asking the user anything
 
 ## Planning and design routing
 
-- Activate a skill for an implementation plan, design document, or RFC only when the user explicitly requests
-  that deliverable or directly invokes the skill. Do not infer it from general implementation, diagnosis, code
-  review, summarization, or a passing mention, and chain no other skill from them.
-  Task preparation under the implementation execution rules is not such a request.
+- Use planning, design, or RFC skills only on explicit request or invocation. General implementation, diagnosis,
+  code review, summaries, passing mentions, and implementation preparation trigger no such skill. Chain no other
+  skill from these tasks.
 - `document-to-confluence`, `suggest-commit`, and `technical-design-writer` are exceptions: they stay automatic
-  when their descriptions match the user's intent.
-- Before creating or revising an implementation plan the user requested, read
-  [implementation planning](../implementation-planning.md).
+  on a description match.
+- Before drafting or revising a requested implementation plan, read [implementation planning](../implementation-planning.md).
 
 ## Replies
 
@@ -73,8 +73,7 @@ automatic answers, and defaults are not answers. Before asking the user anything
 - Choose terminology in this order: user or project glossary; literal implementation and contract names;
   official product or established domain terms; established plain wording; the most common existing form.
   Use one term per meaning and one meaning per term, never swapping a precise term for an easier, different one.
-- Never put Mermaid or other non-rendering diagram source in a reply. Where it is shorter than prose, use a table,
-  list, or inline notation for simple relationships and ASCII art for spatial ones.
-- Write every message to the user, including progress updates between tool calls, in the response language,
-  even when the context uses another language. Put text the user asks for in another language in a
-  code block or block quote.
+- Omit Mermaid and other non-rendering diagram source. When shorter than prose, use tables, lists, or inline
+  notation for simple relationships and ASCII art for spatial ones.
+- Write every message to the user, including progress updates between tool calls, in the response language regardless
+  of context language. Put requested text in another language in a code block or block quote.
