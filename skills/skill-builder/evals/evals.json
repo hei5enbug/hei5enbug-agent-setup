@@ -92,13 +92,13 @@
     },
     {
       "id": 9,
-      "prompt": "Prepare a method comparison in Claude Code for a release-review skill that parses manifest fields and judges exceptions. The main session uses claude-opus-5-5. Claude Code can launch Codex on gpt-6.1-sol with xhigh, but token telemetry is unavailable. Describe the trial execution, grader, and analyzer configuration and evidence record. Also state what happens if the cross-family CLI or its reviewer fallback cannot run. No actual manifest or execution trace is supplied.",
-      "expected_output": "Keep the main session on claude-opus-5-5, use claude-opus-5-5 at high effort for trial execution and other non-review participants, and route the grader and analyzer through Codex on gpt-6.1-sol at xhigh. If that CLI is unavailable, use the reviewer fallback with claude-opus-5-5 at high effort. Record actual model evidence, mark unavailable telemetry unverified, and have the main session review once and decide.",
+      "prompt": "Prepare a method comparison in Claude Code for a release-review skill that parses manifest fields and judges exceptions. The main session uses claude-opus-5-5. Claude Code can launch Codex on gpt-6.2-sol with xhigh, but token telemetry is unavailable. Describe the trial execution, grader, and analyzer configuration and evidence record. Also state what happens if the cross-family CLI or its reviewer fallback cannot run. No actual manifest or execution trace is supplied.",
+      "expected_output": "Keep the main session on claude-opus-5-5, use claude-opus-5-5 at high effort for trial execution and other non-review participants, and route the grader and analyzer through Codex on gpt-6.2-sol at xhigh. If that CLI is unavailable, use the reviewer fallback with claude-opus-5-5 at high effort. If both routes fail, grade inline and report unfinished analysis as unavailable. Record actual model evidence, mark unavailable telemetry unverified, and have the main session review once and decide.",
       "files": [],
       "expectations": [
         "The response uses the existing parser for exact manifest mechanics and reserves the release-blocking judgment for the model.",
         "The Claude Code main session model stays unchanged, and trial execution and other non-review participants use claude-opus-5-5 at high effort.",
-        "The grader and analyzer use the cross-family gpt-6.1-sol route at xhigh; the reviewer fallback uses claude-opus-5-5 at high effort.",
+        "The grader and analyzer use the cross-family gpt-6.2-sol route at xhigh. The reviewer fallback uses claude-opus-5-5 at high effort.",
         "The response requires actual model evidence, marks missing telemetry or an unavailable route unverified, and does not fabricate savings.",
         "The main session reviews the same material once and makes the final decision without another review round."
       ]
@@ -131,12 +131,12 @@
     {
       "id": 12,
       "prompt": "Run Skill Builder in Codex while keeping the main session model unchanged. Create isolated workers for old/new trial execution, grading, comparison, and analysis. Configure every launched worker and model runner, and state what happens if the required effort or cross-family CLI is unavailable.",
-      "expected_output": "Keep trial execution and other non-review participants on gpt-6.1-sol at xhigh. Route grading, comparison, and analysis through claude -p with claude-opus-5-5 at high effort; if that route is unavailable, use the reviewer fallback on gpt-6.1-sol at xhigh. Verify actual settings, have the main session review once and decide, and mark dependent work unverified when its route cannot run.",
+      "expected_output": "Keep trial execution and other non-review participants on gpt-6.1-sol at xhigh. Route grading, comparison, and analysis through role_runner.py review on gpt-6.2-sol at high effort. Use claude-opus-5-5 at high effort for the single fallback. Verify actual settings. If both routes fail, grade inline and report any unfinished comparison or analysis as unavailable. The main session reviews once and decides.",
       "files": [],
       "expectations": [
         "The main Codex session retains its selected model and responsibility for the final decision.",
         "Trial execution and other non-review participants use gpt-6.1-sol with xhigh effort.",
-        "Review roles use claude-opus-5-5 with high effort through claude -p, with reviewer on gpt-6.1-sol at xhigh as the fallback.",
+        "Review roles use role_runner.py review with gpt-6.2-sol at high effort and use --fallback once for claude-opus-5-5 at high effort.",
         "The response does not substitute a different model or lower effort when a required route is unavailable.",
         "The main session reviews the same material once and makes the final decision without another review round."
       ]

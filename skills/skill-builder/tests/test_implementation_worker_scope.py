@@ -100,7 +100,7 @@ class ImplementationWorkerScopeTest(unittest.TestCase):
         self.assertIn("only when the plugin session supplies its path and invocation contract", normalized)
         self.assertIn("In standalone use, run `codex exec` with `gpt-6.2-sol`, `high`, and a read-only sandbox", normalized)
         self.assertIn("verify the model and effort in its rollout `turn_context`", normalized)
-        self.assertIn("The table's reviewer fallback still applies.", normalized)
+        self.assertIn("Use a documented cross-family fallback once if available.", normalized)
 
     def test_시험_및_비검토_참여자는_호스트별_상위_모델을_쓴다(self):
         """Codex는 gpt-6.1-sol과 xhigh, Claude Code는 claude-opus-5-5와 high를 시험 및 비검토 작업에 쓴다."""
@@ -123,8 +123,8 @@ class ImplementationWorkerScopeTest(unittest.TestCase):
         ):
             self.assertNotIn(copied, section)
 
-    def test_검토_역할은_호스트_검토_경로_후_reviewer로_대체한다(self):
-        """기본 검토와 대체 검토가 모두 실패했을 때만 직접 채점하고 보고서에 각 실패 이유를 적는다."""
+    def test_검토_역할은_기능_표의_대체를_한_번만_쓴다(self):
+        """플러그인에서 기능 표의 대체를 한 번 쓰고 두 경로가 모두 실패하면 직접 채점한다."""
         # Given
         section = " ".join(adapter_section().split())
 
@@ -135,10 +135,10 @@ class ImplementationWorkerScopeTest(unittest.TestCase):
         self.assertIn("review persona, grader, comparator, or analyzer", section.lower())
         self.assertIn("Codex", routes)
         self.assertIn("role_runner.py review", routes["Codex"][2])
-        self.assertIn("`--fallback` for `claude-opus-5-5`", routes["Codex"][2])
-        self.assertIn("role_runner.py reviewer", routes["Claude Code"][2])
+        self.assertIn("role_runner.py review`", routes["Claude Code"][2])
         self.assertIn('the model in the session line "Review model" (default `gpt-6.2-sol`), `high`', routes["Claude Code"][2])
-        self.assertIn("use the host’s cross-family fallback", routes["Claude Code"][2])
+        self.assertIn("use the applicable fallback once", section)
+        self.assertIn("the capability table in `instructions/model-routing.md` selects that fallback", section)
         self.assertNotIn("codex exec", routes["Claude Code"][2])
         self.assertIn("host's review route in the table below first", section)
         self.assertRegex(section, r"If both routes fail or are unavailable, grade inline and report why each route")

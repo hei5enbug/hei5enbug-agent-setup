@@ -1,8 +1,7 @@
 """Check that the repository's reviewer pins match the comparison record.
 
-While the record is pending, every pin site holds the baseline pin. Once it is recorded and a role has a winner, every
-site of that role names the winner's model and effort, and no site still names the other Claude model of the
-comparison. A role the record leaves tied, or with no eligible candidate, keeps its baseline until the owner decides.
+An owner override pins both authoring families. Without one, review of GPT-authored work uses the measured winner
+when there is one and the baseline otherwise.
 The record also holds the opponent role of an ended comparison; no pin follows it.
 """
 
@@ -11,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, Mapping
 
-from mr_record import FABLE, OPUS, WINNER, decisions
+from mr_record import FABLE, OPUS, decisions
 
 CLAUDE_ID = re.compile(r"claude-(?:opus|fable)-[\d-]+")
 BASELINE = {
@@ -55,16 +54,9 @@ def word(effort: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![A-Za-z0-9]){re.escape(effort)}(?![A-Za-z0-9])")
 
 
-def expected_models(role: str, decision: Mapping[str, Any] | None) -> set[str]:
-    if decision and decision["status"] == WINNER:
-        return {decision["winner"]["model"]}
-    return set(BASELINE[role]["models"])
-
-
-def site_problems(role: str, read: Callable[[str], str], decision: Mapping[str, Any] | None) -> list[str]:
-    """Return each pin site whose Claude model ids differ from the expected set: the baseline's, or the winner alone."""
+def site_problems(role: str, read: Callable[[str], str], pin: Mapping[str, str] | None) -> list[str]:
     problems = []
-    wanted = expected_models(role, decision)
+    wanted = {pin["model"]} if pin else BASELINE[role]["models"]
     for path, anchor in SITES[role]:
         located = block_around(read(path), anchor)
         if located is None:
@@ -76,10 +68,11 @@ def site_problems(role: str, read: Callable[[str], str], decision: Mapping[str, 
     return problems
 
 
-def effort_problems(role: str, read: Callable[[str], str], decision: Mapping[str, Any] | None) -> list[str]:
-    if not decision or decision["status"] != WINNER:
+def effort_problems(role: str, read: Callable[[str], str], pin: Mapping[str, str] | None) -> list[str]:
+    if not pin:
         return []
-    keep, drop = decision["winner"]["effort"], {"high", "xhigh"} - {decision["winner"]["effort"]}
+    keep = pin["effort"]
+    drop = {"high", "xhigh"} - {keep}
     problems = []
     for path, anchor in EFFORT_LINES[role]:
         located = block_around(read(path), anchor)
@@ -90,25 +83,32 @@ def effort_problems(role: str, read: Callable[[str], str], decision: Mapping[str
     return problems
 
 
-def registry_problems(registry: Mapping[str, Any], decisions: Mapping[str, Any]) -> list[str]:
+def registry_problems(
+    registry: Mapping[str, Any], pin: Mapping[str, str] | None, override: Mapping[str, Any] | None
+) -> list[str]:
     problems = []
-    reviewer = decisions.get("reviewer")
-    want_list = (
-        [reviewer["winner"]["model"]] if reviewer and reviewer["status"] == WINNER
-        else BASELINE["reviewer"]["independent_review"]
-    )
-    if registry["runner"]["independent_review"]["gpt"] != want_list:
-        problems.append(f"registry runner.independent_review.gpt is not {want_list!r}")
+    expected = {"gpt": [pin["model"]] if pin else BASELINE["reviewer"]["independent_review"]}
+    if override:
+        expected["claude"] = [override["claude"]["model"]]
+    independent_review = registry["runner"]["independent_review"]
+    for key, value in expected.items():
+        if independent_review.get(key) != value:
+            problems.append(f"registry runner.independent_review.{key} is not {value!r}")
+    if override:
+        for author in ("gpt", "claude"):
+            effort = override[author]["effort"]
+            if independent_review.get("effort") != effort:
+                problems.append(f"registry runner.independent_review.effort for {author} is not {effort!r}")
     return problems
 
 
 def pin_problems(
     record: Mapping[str, Any], registry: Mapping[str, Any], read: Callable[[str], str]
 ) -> list[str]:
-    """Return every place where the repository's pins disagree with the record: baseline while pending or tied, else the winner."""
-    by_role = decisions(record)
-    problems = registry_problems(registry, by_role)
-    for role in SITES:
-        problems += site_problems(role, read, by_role.get(role))
-        problems += effort_problems(role, read, by_role.get(role))
+    """Check both registry pins under an override and the comparison's GPT-authored review sites."""
+    override = record.get("owner_override")
+    pin = override["gpt"] if override else decisions(record).get("reviewer", {}).get("winner")
+    problems = registry_problems(registry, pin, override)
+    problems += site_problems("reviewer", read, pin)
+    problems += effort_problems("reviewer", read, pin)
     return problems

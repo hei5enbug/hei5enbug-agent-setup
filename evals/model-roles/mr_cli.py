@@ -87,11 +87,16 @@ def command_build(args: argparse.Namespace) -> int:
     roles = recorded_roles()
     results = [json.loads(Path(path).read_text(encoding="utf-8")) for path in args.results]
     record = mr_record.build_record(ISSUE, roles, results)
+    path = Path(args.out)
+    if path.resolve() == RECORD_PATH.resolve() and path.exists():
+        previous = json.loads(path.read_text(encoding="utf-8"))
+        if "owner_override" in previous:
+            record["owner_override"] = previous["owner_override"]
     problems = mr_record.record_problems(record, roles)
     for problem in problems:
         print(f"problem: {problem}")
     if not problems:
-        Path(args.out).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     return 1 if problems else 0
 
 
@@ -100,12 +105,19 @@ def command_check(args: argparse.Namespace) -> int:
     record = json.loads(RECORD_PATH.read_text(encoding="utf-8"))
     registry = json.loads((REPO_ROOT / "config" / "model-registry.json").read_text(encoding="utf-8"))
     problems = mr_record.record_problems(record, roles)
-    problems += mr_pins.pin_problems(record, registry, lambda name: (REPO_ROOT / name).read_text(encoding="utf-8"))
+    if not problems:
+        problems = mr_pins.pin_problems(record, registry, lambda name: (REPO_ROOT / name).read_text(encoding="utf-8"))
     for problem in problems:
         print(f"problem: {problem}")
     print(f"status: {record['status']}")
     for role, decision in mr_record.decisions(record).items():
         print(f"{role}: {decision['status']} {decision['winner'] or ''}")
+    override = record.get("owner_override")
+    if not problems and override:
+        print(f"owner override {override['date']}")
+        for author in ("gpt", "claude"):
+            review = override[author]
+            print(f"{author}-authored: {review['model']}/{review['effort']}")
     return 1 if problems else 0
 
 

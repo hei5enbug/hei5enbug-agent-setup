@@ -243,7 +243,7 @@ class ModelPinTest(unittest.TestCase):
         )
 
     def test_Codex_역할_파일은_모델과_effort를_지정하지_않는다(self):
-        """훅은 설치된 역할 파일을 덮어쓰지 않으므로, 고정 모델과 effort는 지침이 생성할 때마다 넘기고 역할 파일에는 두지 않는다."""
+        """역할 파일에는 모델과 사고 강도를 두지 않고 위임 지침이 각 역할의 실행 경로를 정한다."""
         # Given
         rules = " ".join((REPO_ROOT / "instructions/codex-agents.md").read_text(encoding="utf-8").split())
         expected = {
@@ -262,12 +262,11 @@ class ModelPinTest(unittest.TestCase):
             ),
             "codex-reviewer.toml": (
                 "reviewer", None,
-                "pass `gpt-6.2-sol` and `high` explicitly, or `xhigh` under "
-                "[shared model routing](model-routing.md#keep-role-settings-fixed).",
+                "role_runner.py review --host codex --instructions <role file> --assignment <file> --result <file>",
             ),
         }
 
-        for bundled, (name, effort, spawn_rule) in expected.items():
+        for bundled, (name, effort, dispatch_rule) in expected.items():
             with self.subTest(bundled=bundled):
                 # When
                 definition = tomllib.loads((REPO_ROOT / "standalone-agents" / bundled).read_text(encoding="utf-8"))
@@ -276,7 +275,7 @@ class ModelPinTest(unittest.TestCase):
                 self.assertEqual(name, definition["name"])
                 self.assertNotIn("model", definition)
                 self.assertEqual(effort, definition.get("model_reasoning_effort"))
-                self.assertIn(spawn_rule, rules)
+                self.assertIn(dispatch_rule, rules)
 
     def test_레지스트리의_모델_ID는_모두_pins_값이다(self):
         """레지스트리 안의 모든 모델 ID는 pins의 값과 정확히 같다."""
@@ -346,6 +345,49 @@ class ModelPinTest(unittest.TestCase):
 
         # Then
         self.assertEqual(expected_capability_rows(), rows)
+
+    def test_Codex_스킬_검토는_기능_표의_대체를_한_번만_쓴다(self):
+        """Codex 스킬 검토는 기능 표의 대체를 한 번 사용하고 실패하면 메인 세션에서 이어간다."""
+        # Given
+        host_rules = REPO_ROOT / "instructions/codex-agents.md"
+        adapter = REPO_ROOT / "skills/skill-builder/references/execution-methods.md"
+
+        # When
+        skill_workers = host_rules.read_text(encoding="utf-8").split("## Skill workers", 1)[1].split("\n## ", 1)[0]
+        routing = " ".join(ROUTING.read_text(encoding="utf-8").split())
+        methods = " ".join(adapter.read_text(encoding="utf-8").split())
+
+        # Then
+        self.assertEqual(1, skill_workers.count("`--fallback`"))
+        self.assertNotIn("plugin `reviewer` role", skill_workers)
+        self.assertIn("model-routing.md#capability-pins", skill_workers)
+        self.assertIn("fallback in the capability table once", routing)
+        self.assertIn("capability table", methods)
+        self.assertIn("If both routes fail or are unavailable, grade inline", methods)
+
+    def test_스킬_평가는_검토자와_시험_실행에_각각_정해진_모델을_쓴다(self):
+        """기술 설계와 스킬 빌더 평가는 새 검토자 모델을 쓰고 Codex 시험 실행은 기존 모델을 쓴다."""
+        # Given
+        skills = REPO_ROOT / "skills"
+
+        # When
+        cases = {
+            (skill, case["id"]): (case["prompt"], case["expected_output"], *case["expectations"])
+            for skill in ("technical-design-writer", "skill-builder")
+            for case in json.loads((skills / skill / "evals/evals.json").read_text(encoding="utf-8"))["evals"]
+        }
+        design = " ".join(cases["technical-design-writer", 6])
+        claude_builder = " ".join(cases["skill-builder", 9])
+        codex_builder = " ".join(cases["skill-builder", 12])
+
+        # Then
+        self.assertEqual(2, design.count("`gpt-6.2-sol` at `high`"))
+        self.assertNotIn("gpt-6.1-sol", design)
+        self.assertEqual(3, claude_builder.count("gpt-6.2-sol"))
+        self.assertNotIn("gpt-6.1-sol", claude_builder)
+        self.assertEqual(2, codex_builder.count("gpt-6.1-sol"))
+        self.assertEqual(2, codex_builder.count("gpt-6.2-sol"))
+        self.assertIn("use --fallback once for claude-opus-5-5 at high effort", codex_builder)
 
     def test_Codex_구현_기본은_worker_에이전트이고_대체는_Sonnet_실행기다(self):
         """Codex의 implementation 기본 항목은 gpt-6-luna worker 에이전트이고 대체는 claude-sonnet-5-5 실행기이며 둘은 서로 다른 계열이다."""

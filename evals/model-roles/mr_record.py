@@ -12,6 +12,7 @@ summed wall time over the role's cases decides the tie. Candidates tied on that 
 from __future__ import annotations
 
 import math
+from datetime import date
 from typing import Any, Mapping, Sequence
 
 OPUS = "claude-opus-5-5"
@@ -178,8 +179,28 @@ def _blocks_match(given: Any, wanted: Mapping[str, Any]) -> bool:
     return True
 
 
+def owner_override_problems(override: Any) -> list[str]:
+    if not isinstance(override, dict) or set(override) != {"date", "gpt", "claude"}:
+        return ["owner_override must hold a date and a reviewer pin for each authoring family"]
+    problems = []
+    try:
+        if date.fromisoformat(override["date"]).isoformat() != override["date"]:
+            raise ValueError
+    except (TypeError, ValueError):
+        problems.append("owner_override.date must use YYYY-MM-DD")
+    for author, prefix in (("gpt", "claude-"), ("claude", "gpt-")):
+        pin = override[author]
+        if (
+            not isinstance(pin, dict) or set(pin) != {"model", "effort"}
+            or not isinstance(pin["model"], str) or not pin["model"].startswith(prefix)
+            or pin["effort"] not in ("high", "xhigh")
+        ):
+            problems.append(f"owner_override.{author} must select a cross-family model and effort")
+    return problems
+
+
 def record_problems(record: Any, roles_by_case: Mapping[str, str]) -> list[str]:
-    """Return every way the record breaks its format: header, one result per candidate and case, and the computed roles."""
+    """Validate the header, owner override, results, and computed roles."""
     if not isinstance(record, dict):
         return ["the record is not an object"]
     problems = []
@@ -193,6 +214,8 @@ def record_problems(record: Any, roles_by_case: Mapping[str, str]) -> list[str]:
     status, results = record.get("status"), record.get("results")
     if status not in (PENDING, RECORDED) or not isinstance(results, list):
         return problems + ["status must be pending or recorded, and results a list"]
+    if "owner_override" in record:
+        problems += owner_override_problems(record["owner_override"])
     if status == PENDING:
         if results or record.get("roles") != {}:
             problems.append("a pending record holds no results and no roles")

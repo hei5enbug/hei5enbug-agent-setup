@@ -2,6 +2,17 @@
   "version": 1,
   "issue": 84,
   "status": "recorded",
+  "owner_override": {
+    "date": "2026-12-01",
+    "gpt": {
+      "model": "claude-opus-5-5",
+      "effort": "high"
+    },
+    "claude": {
+      "model": "gpt-6.2-sol",
+      "effort": "high"
+    }
+  },
   "candidates": [
     {
       "model": "claude-opus-5-5",

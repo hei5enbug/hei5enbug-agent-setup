@@ -555,10 +555,17 @@ class CommandTest(unittest.TestCase):
         )
 
     def test_build는_결과_스무_개로_기록을_쓰고_모자라면_쓰지_않는다(self):
-        """결과 파일 스무 개로 record를 쓰고, 하나 모자라면 문제를 출력하고 파일을 만들지 않는다."""
+        """결과 스무 개로 기록을 다시 만들어도 소유자 결정은 남고, 결과가 모자라면 파일을 만들지 않는다."""
         with tempfile.TemporaryDirectory() as temp:
             # Given
             base = Path(temp)
+            canonical = base / "record.json"
+            override = {
+                "date": "2026-01-01",
+                "gpt": {"model": "claude-opus-5-5", "effort": "high"},
+                "claude": {"model": "gpt-6.2-sol", "effort": "high"},
+            }
+            canonical.write_text(json.dumps({"owner_override": override}), encoding="utf-8")
             files = []
             for index, item in enumerate(outcome(wins(3, "T89"))):
                 path = base / f"r{index}.json"
@@ -566,24 +573,28 @@ class CommandTest(unittest.TestCase):
                 files.append(str(path))
 
             # When
-            with patch.object(sys, "argv", ["mr_cli.py", "build", "--results", *files, "--out", str(base / "ok.json")]):
+            with patch.object(mr_cli, "RECORD_PATH", canonical), patch.object(sys, "argv", ["mr_cli.py", "build", "--results", *files]):
                 complete = mr_cli.main()
             with patch.object(sys, "argv", ["mr_cli.py", "build", "--results", *files[1:], "--out", str(base / "bad.json")]):
                 short = mr_cli.main()
 
             # Then
             self.assertEqual((0, 1), (complete, short))
-            self.assertEqual("recorded", json.loads((base / "ok.json").read_text(encoding="utf-8"))["status"])
+            written = json.loads(canonical.read_text(encoding="utf-8"))
+            self.assertEqual("recorded", written["status"])
+            self.assertEqual(override, written["owner_override"])
             self.assertFalse((base / "bad.json").exists())
 
-    def test_과거_검토_기록은_당시_핀을_검사하고_현재_핀은_거부한다(self):
-        """과거 검토 기록은 당시 Fable 설정에서 검사에 통과하며, 새 정책의 Opus 설정에서는 실패한다."""
+    def test_검토_핀은_과거_기록의_승자나_현재_기록의_소유자_결정을_따른다(self):
+        """과거 기록은 Fable 설정으로 통과하고 현재 기록은 소유자가 정한 검토자 설정으로 통과한다."""
         # Given
+        historical_record = json.loads(mr_cli.RECORD_PATH.read_text(encoding="utf-8"))
+        historical_record.pop("owner_override", None)
         registry = copy.deepcopy(REGISTRY)
         registry["runner"]["independent_review"]["gpt"] = [rec.FABLE]
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            files = {"config/model-registry.json": json.dumps(registry)}
+            files = {"config/model-registry.json": json.dumps(registry), "record.json": json.dumps(historical_record)}
             files.update({path: transformed(real_reader, rec.FABLE, "high")(path) for path in BASELINE_REVIEWER_TEXT})
             for name, content in files.items():
                 target = root / name
@@ -592,12 +603,26 @@ class CommandTest(unittest.TestCase):
 
             # When
             with patch.object(sys, "argv", ["mr_cli.py", "check"]):
-                with patch.object(mr_cli, "REPO_ROOT", root):
+                with patch.object(mr_cli, "REPO_ROOT", root), patch.object(mr_cli, "RECORD_PATH", root / "record.json"):
                     historical = mr_cli.main()
                 current = mr_cli.main()
 
             # Then
-            self.assertEqual((0, 1), (historical, current))
+            self.assertEqual((0, 0), (historical, current))
+
+    def test_소유자_결정과_다른_레지스트리_설정은_실패한다(self):
+        """레지스트리의 Claude 작성물 검토자나 기본 사고 강도가 소유자 결정과 다르면 실패한다."""
+        # Given
+        record = json.loads(mr_cli.RECORD_PATH.read_text(encoding="utf-8"))
+        registry = copy.deepcopy(REGISTRY)
+        registry["runner"]["independent_review"].update(claude=["gpt-6.1-terra"], effort="xhigh")
+
+        # When
+        problems = mr_pins.pin_problems(record, registry, real_reader)
+
+        # Then
+        self.assertIn("registry runner.independent_review.claude is not ['gpt-6.2-sol']", problems)
+        self.assertIn("registry runner.independent_review.effort for claude is not 'high'", problems)
 
 
 if __name__ == "__main__":

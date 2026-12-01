@@ -45,7 +45,7 @@ Use these production settings unless a separately approved comparison qualifies 
 | Public researcher | `role_runner.py researcher` with `gpt-6-luna`, `high` (up to `xhigh`), web search | `role_runner.py researcher` with `gpt-6-luna`, `high` (up to `xhigh`), web search; fallback `scout` with `claude-sonnet-5-5`, `medium`, which has web search and fetch tools |
 | Designer (`design` capability) | `role_runner.py design` with `claude-opus-5-5`, `xhigh`; fallback `designer` with `gpt-6.2-sol`, `xhigh` | `designer` agent with `claude-opus-5-5`, `xhigh`; fallback `role_runner.py design --fallback` with `gpt-6.2-sol`, `xhigh` |
 | Skill Builder trial execution and other non-review participants | `gpt-6.1-sol`, `xhigh` | `claude-opus-5-5`, `high` |
-| Skill review role (review persona, grader, comparator, analyzer) | `role_runner.py review` with `gpt-6.2-sol`, `high` (up to `xhigh`); fallback `role_runner.py review --fallback` with `claude-opus-5-5`, `high` (up to `xhigh`) | `role_runner.py review` with the `review_model` setting (default `gpt-6.2-sol`), `high` (up to `xhigh`); see the capability table for fallback |
+| Skill review role (review persona, grader, comparator, analyzer) | `role_runner.py review` with `gpt-6.2-sol`, `high` (up to `xhigh`) | `role_runner.py review` with the `review_model` setting (default `gpt-6.2-sol`), `high` (up to `xhigh`) |
 
 For a simple design-related edit, the main session may skip design or run `design --model` with `claude-sonnet-5-5` (`high`) or `gpt-6.1-terra` (`xhigh`).
 
@@ -103,8 +103,9 @@ and `high` and without the main conversation history. Verify the pin using the h
 A skill review role is read-only judgment work, including a review persona, grader, comparator, or analyzer. Use the
 reviewer route from the table first, following the host's skill-worker instructions. If it is missing,
 unauthenticated, limited, fails to start the pinned model, times out, or lacks model evidence, use the applicable
-fallback in the capability table once. The reviewer returns findings only. The main session reviews
-the same material once and makes the final decision. Do not run another review round.
+fallback in the capability table once. If neither route succeeds, continue in the main session.
+The reviewer returns findings only. The main session reviews the same material once and makes the final decision
+without another review round.
 
 Skill Builder's trial execution and other non-review participants use the host's upper model from the table. A review
 role follows the reviewer route even when Skill Builder requests grading, comparison, or analysis. Target-skill

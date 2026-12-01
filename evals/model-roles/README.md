@@ -67,7 +67,8 @@ earlier attempt, so that the record counts every attempt's cost and time. `grade
 prints the grading of an answer and exits 1 when the case fails.
 
 `mr_cli.py build --results <result files>` writes `record.json` only when every candidate has one result per recorded
-case, retired cases included, so it can rebuild only the original 20-result round.
+case, retired cases included, so it can rebuild only the original 20-result round. Rebuilding the repository's
+`record.json` preserves its owner override.
 
 ## Record
 
@@ -100,18 +101,15 @@ T92 and T93):
    tie, and the candidate with the lowest summed wall time over the role's cases wins the tie. Candidates tied on wall time
    too leave the role `tie`.
 
-`none` and `tie` keep the baseline pin until the owner decides. When Opus wins a role, the role names Opus, and Fable stays
-available only when the user asks for it.
-
 `python3 evals/model-roles/mr_cli.py check` validates the record and compares the repository with it, through
 `tests/test_model_roles_record.py`:
 
-- While the record is pending, or a role is `tie` or `none`, every pin site holds the baseline: the Claude reviewer row
-  names `claude-opus-5-5` and `claude-fable-5-2` in the independent model validation rules, the delegation document, the
-  final review table of `docs/dev-rules/delegation.md`, and their Korean mirrors. No pin changes before a record exists.
-- When a role has a winner, each of its sites names the winner's model and no other Claude model of the comparison, the
-  registry holds the winner's model and effort, and the reviewer table rows name the winner's effort alone. The test
-  fails until every site agrees, and an anchor that no longer finds its line names the file to fix.
+- A dated `owner_override` sets the registry's reviewer model and default effort for each authoring family.
+  The GPT-authored review rules and their Korean mirrors follow that pin.
+- Without an override, the registry and the GPT-authored review rules use the measured winner's pin.
+  A pending record, `tie`, or `none` keeps the original `claude-opus-5-5` and `claude-fable-5-2` baseline.
+
+The check fails when a pin site disagrees and identifies the file when an anchor no longer matches.
 
 Applying a decision also updates the tests that assert the replaced pin text.
 
@@ -138,6 +136,9 @@ costs less than `xhigh`. The opponent role has no winner, because no candidate p
 Measured limit: in round 2 the keyword matcher still counted about eight findings that restate listed problems in other
 words as outside the list, in T92 and T93. None of them changes the reviewer decision, because Opus failed T91 on opinion
 findings that no list holds, and the opponent decision is `none` either way. The opponent role ended with the removal of its skill on 2026-11-23.
+
+2026-12-01. The owner set `claude-opus-5-5` at `high` for GPT-authored work and `gpt-6.2-sol` at `high`
+for Claude-authored work. The comparison record stores this decision in `owner_override`.
 
 ## GPT role comparison (2026-11-20)
 

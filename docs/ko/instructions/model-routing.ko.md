@@ -18,7 +18,7 @@
 | 실제 저장소나 스킬을 수정하는 구현, 또는 이슈 트래커와 풀 리퀘스트 서비스 같은 외부 도구 작업 | `implementation` 기능을 쓴다. |
 | 범위가 한정된 로컬 근거 수집 | 위임이 허용되고 유용할 때 호스트의 scout 역할을 쓴다. |
 | 공개 자료의 읽기 전용 조사 | 공개 도구를 사용할 수 있고 고정 설정을 확인한 경우에만 `investigation` 기능을 쓴다. 그렇지 않으면 메인 세션에서 계속한다. |
-| 스킬 검토 역할(검토 페르소나, grader, comparator, analyzer) | `role_runner.py review`로 `gpt-6.2-sol`, `high`(최대 `xhigh`). 대체는 `role_runner.py review --fallback`의 `claude-opus-5-5`, `high`(최대 `xhigh`) | `role_runner.py review`가 `review_model` 설정(기본 `gpt-6.2-sol`)을 `high`(최대 `xhigh`)로 쓴다. 대체는 기능 표를 따른다. |
+| 스킬 검토 역할(검토 페르소나, grader, comparator, analyzer) | `role_runner.py review`로 `gpt-6.2-sol`, `high`(최대 `xhigh`) | `role_runner.py review`가 `review_model` 설정(기본 `gpt-6.2-sol`)을 `high`(최대 `xhigh`)로 쓴다. |
 | Skill Builder 시험 실행 및 기타 비검토 참여자 | 아래 Skill Builder 어댑터에서 호스트의 상위 모델을 쓴다. |
 | 임시 시험 결과물 | 평가 작업 공간에 둔다. 이를 승인된 구현으로 간주하지 않는다. |
 
@@ -99,7 +99,8 @@ Aside Browser Tasks 스킬이 위임을 지시하면 `browser-reader`에 읽기 
 
 스킬 검토 역할은 검토 페르소나, grader, comparator, analyzer 등을 맡는 읽기 전용 판단 작업이다. 호스트의
 스킬 작업자 규칙에 따라 먼저 표의 reviewer 경로를 사용한다. 그 경로가 없거나 인증되지 않았거나 사용량 제한에
-걸리거나 지정한 모델을 시작하지 못하거나 시간 초과되거나 모델 근거가 없으면 기능 표의 대체 경로를 한 번 실행한다. reviewer는 지적 결과만 반환한다. 메인 세션은 같은 자료를 한 번 직접 검토한 뒤 최종 판단한다.
+걸리거나 지정한 모델을 시작하지 못하거나 시간 초과되거나 모델 근거가 없으면 기능 표의 대체 경로를 한 번 실행한다.
+두 경로가 모두 실패하면 메인 세션에서 계속한다. 검토자는 지적 사항만 반환한다. 메인 세션은 같은 자료를 한 번 검토한 뒤 최종 판단한다.
 추가 검토는 하지 않는다.
 
 Skill Builder의 시험 실행과 기타 비검토 참여자는 표에 나온 호스트의 상위 모델을 사용한다. Skill Builder가
