@@ -10,10 +10,10 @@
 
 요청의 첫 무거운 명령이나 세션 전에 JSON 객체를 표준 입력으로 넘겨 `python3 <Source directory>/scripts/remote_compute.py check`를
 실행한다. `work`에는 동시에 계획한 빌드, 테스트 묶음, 데이터 작업, 에이전트 세션마다 항목 하나를 넣는다. 각 항목에는 고유한
-`name`, `kind`(`build`, `test`, `data`, `agent` 중 하나), `cwd`, `repository`(참거짓 값), `extra_files`(Git이 전달하지 않는
-필수 입력으로, 추적되는 파일의 수정, 추적되지 않는 입력, 무시된 버전 파일을 포함한다)를 적는다. 사용자가 실행 위치를 이미
-말했거나 골랐으면 `placement`를 적는다. 요청에서 이미 질문을 했거나 무거운 작업을 시작했으면 `asked`나 `heavy_started`를
-적는다.
+`name`, `kind`(`build`, `test`, `data`, `agent` 중 하나), `cwd`, `repository`(참거짓 값), `extra_files`를 적는다.
+`extra_files`에는 Git이 전달하지 않는 필수 입력 중 보호 대상이 아닌 항목을 넣는다. 추적 파일의 수정 내용이나 추적되지
+않는 입력, Git이 무시하는 버전 파일이 여기에 포함된다. 사용자가 실행 위치를 이미 말했거나 골랐으면 `placement`를 적는다.
+요청에서 이미 질문을 했거나 무거운 작업을 시작했으면 `asked`나 `heavy_started`를 적는다.
 
 - `probe_hosts`가 참이면 `orca host list --json`을 실행한다. 로컬 행은 건너뛴다. 페어링된 서버마다
   `orca diagnostics memory --environment <name or id> --json`을 실행하고 `result.host.availableMemory`를 바이트 단위로 읽는다.
@@ -25,7 +25,10 @@
 - 로컬보다 가용 메모리가 많은 연결 가능한 호스트마다, 제안하기 전에 어떤 작업을 그 호스트로 옮길 수 있는지 확인한다.
   대상 클론과 정확한 커밋이 든 가져올 수 있는 ref를 확인하거나, 푸시가 필요한지 판단한다. Git이 전달하지 않는 파일과
   저장소가 아닌 폴더는 바로 그 호스트로 파일을 전달할 경로, 예를 들어 동작하는 SFTP나 허가된 공유 마운트를 확인한다. Orca
-  페어링이나 workspace만으로는 근거가 되지 않는다. 실행할 workspace와 필요한 도구, 또는 도구를 설치할 방법을 확인한다.
+  페어링이나 workspace만으로는 근거가 되지 않는다. 실행할 workspace와 필요한 도구 또는 그 설치 방법을 확인한다.
+  해당 호스트에 필요한 [보호 값](protected-values.ko.md)이 이미 있는지 확인한다. 필요한 보호 값을 그 호스트에서 쓸 수 없으면
+  `blocker`를 설정하고 이유를 보고한다. worktree와 임시 폴더의 보호 값에는 모두
+  [새 worktree의 내용](cross-repository.ko.md#새-worktree의-내용) 규칙을 적용한다.
 - `offer`로 스크립트를 실행한다. `check` 결과, `host_list` JSON 응답 전체, 호스트 ID를 키로 한 `readings`를 넘긴다. 각
   측정값에는 `available_mib`(1,048,576바이트 단위의 정수 MiB), `cpu_count`, 원래 이름을 키로 한 `work`를 적는다.
   작업마다 `commit`(저장소이면 `fetchable`, `push`, `unknown` 중 하나), 해당하면 확인된 `file_channel`, 구체적인
@@ -48,19 +51,21 @@
   `orca worktree list`로 정확한 클론과 workspace를 찾는다.
 - SSH에서는 `orca project setups --host ssh:<id>`로 준비된 프로젝트를 고르고, 필요하면
   `orca worktree create --project <project> --host ssh:<id>`로 자식 worktree를 만든다. 셸이 SSH 호스트에서 돌도록
-  `orca terminal create --worktree <exact SSH workspace selector>`를 쓴다. 세션을 시작할 때는
-  `orca worktree ps --json`의 `address.worktree`에 있는 호스트가 붙은 `identity:` 선택자를 쓴다. 읽기, 보내기, 기다리기,
-  닫기는 `--terminal <returned handle>`로 한다. 제어하는 환경은 로컬에 둔다. 정확한 인자 목록이 필요하면 `route`로 스크립트를
-  실행하고, 고른 `host` 행과, 실행 파일, 경로 지정 옵션, `--json`을 뺀 Orca 인자 배열인 `command`를 넘긴다.
+  `orca terminal create --worktree <exact SSH workspace selector>`를 쓴다.
+  `orca worktree ps --environment local --json`으로 workspace를 찾는다. 결과 행의 `hostId`가 선택한 호스트의
+  `selector`에 있는 `ssh:<id>`와 일치하는지 확인한다. 세션을 시작할 때는 `address.worktree`에서 호스트가 명시된
+  `identity:` 선택자를 쓴다. 읽기, 보내기, 기다리기, 닫기는 `--terminal <returned handle>`로 한다. 제어하는 환경은 로컬에 둔다.
+  정확한 인자 목록이 필요하면 `route`로 스크립트를 실행하고, 고른 `host` 행과, 실행 파일, 경로 지정 옵션, `--json`을 뺀
+  Orca 인자 배열인 `command`를 넘긴다.
 - 호스트를 고르면 그 호스트에서의 준비가 허락된 것이다. 추적되는 내용을 바꾸거나 그 호스트 밖에 쓰기 전에는 먼저 묻는다.
   필요한 푸시는 실행 전에 따로 승인을 받는다. 어느 단계가 로그인을 기다리면 사용자에게 한 번 알리고, 로그인이 끝난 뒤
   이어 간다.
 - 저장소에서는 고른 호스트에서 `git --no-pager -C <clone> fetch <remote> <ref>`를 실행하고 필요한 커밋을 확인한다. 새 자식
   worktree에는 그 커밋으로 정확히 풀리는 ref를 `--base-branch`로, `--setup skip`을 함께 쓴다. 파일을 복사하거나 작업을
   실행하기 전에 그 HEAD가 필요한 커밋과 같은지 확인한다. 주 클론의 브랜치와 작업 파일은 건드리지 않는다. 저장소가 아닌
-  작업은 그 호스트에서 `mktemp -d`나 그 호스트의 같은 기능으로 임시 폴더를 만들고, 필요한 폴더를 확인된 경로로 복사한 뒤
-  그 사본에서 작업을 실행한다.
-- `.tool-versions` 같은 무시된 버전 파일을 포함해 Git이 전달하지 않은 필수 입력을 옮긴다. 그 호스트에서 지정된 버전을
+  작업은 그 호스트에서 `mktemp -d`나 그 호스트의 같은 기능으로 임시 폴더를 만든다. 필요한 파일 중 보호 대상이 아닌 파일만
+  확인된 경로로 그 임시 폴더에 복사하고 거기서 작업을 실행한다.
+- Git이 전달하지 않은 필수 입력 중 보호 대상이 아닌 것만 옮긴다. Git이 무시하는 `.tool-versions` 파일이 그 예다. 그 호스트에서 지정된 버전을
   확인한다. 없는 버전은 다시 묻지 않고 로컬 기기의 버전 관리자로 설치한다. 실행 파일 경로를 확인하고, 런타임 설치에 빠진
   `bin` 링크를 포함해 로컬 구성과 같아지도록 설치를 마무리한다. 명령을 실행하거나 에이전트를 시작할 때 `JAVA_HOME` 같은
   필요한 변수를 명시적으로 설정한다. Git 명령마다 `git --no-pager`를 쓴다.

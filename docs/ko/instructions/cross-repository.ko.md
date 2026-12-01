@@ -97,9 +97,10 @@
 
 ### 터미널에서 에이전트 시작
 
-- 한 번도 쓰지 않은 셸 터미널은 셸만 실행한다. `orca terminal read --terminal <handle> --screen --json`에는 빈 입력 줄의
-  셸 프롬프트만 보이고, `--screen` 없이 읽은 출력에는 이전 명령이 없다. 터미널 목록과 두 읽기를 확인하되 화면 읽기를
-  마지막에 한다. 하나라도 실패하거나 불확실하면 그 터미널은 건드리지 않는다.
+- 터미널 목록에서 해당 셸이 작업을 실행할 호스트와 worktree에 있는지 확인한다. 한 번도 쓰지 않은 터미널에서는 셸만 실행 중이다.
+  출력 조회 결과는 `truncated: false`여야 하며, `limited: true`나 이전 명령이 없어야 한다.
+  `orca terminal read --terminal <handle> --screen --json`에는 입력 줄이 빈 셸 프롬프트만 보여야 한다.
+  화면은 마지막에 읽는다. 확인에 실패하거나 결과가 불확실한 항목이 하나라도 있으면 그 터미널은 건드리지 않는다.
 - 기존 workspace나 worktree에 한 번도 쓰지 않은 셸이 있으면 `orca terminal send --terminal <handle> --text "<host command>" --enter --json`으로
   에이전트를 시작하고, 5단계에서 그 핸들을 쓴다. 그렇지 않으면
   `orca terminal create --worktree id:<id> --command "<host command>" --json`을 쓴다.
