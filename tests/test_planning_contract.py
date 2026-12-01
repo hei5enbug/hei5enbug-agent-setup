@@ -35,8 +35,8 @@ class PlanningContractTest(unittest.TestCase):
     def test_model_selection_has_one_canonical_source(self):
         validation = VALIDATION.read_text()
         mapping = (
-            re.compile(r"\| GPT \| `claude-fable-[\d-]+` \| `high` \|"),
-            re.compile(r"\| Claude \| `gpt-[\d.]+-(?:sol|terra)` by default, or `gpt-[\d.]+-astra` \| `high` by default, or `xhigh` \|"),
+            re.compile(r"\| GPT \| `claude-opus-[\d-]+` \| `high` \|"),
+            re.compile(r"\| Claude \| `gpt-[\d.]+-sol` \| `high` \(up to `xhigh`\) \|"),
         )
         for row in mapping:
             self.assertRegex(validation, row)
@@ -70,7 +70,7 @@ class PlanningContractTest(unittest.TestCase):
         validation = " ".join(VALIDATION.read_text().split())
         self.assertIn("## When to review", validation)
         self.assertNotIn("Confirmation gate", validation)
-        self.assertIn("automatically, without a question, exactly once per request", validation)
+        self.assertIn("automatically exactly once per request, in its final stage after all other work is finished", validation)
         self.assertIn("Any earlier review", validation)
         self.assertIn("runs only when the user approves it for that deliverable", validation)
         self.assertIn("write nothing about it inside the deliverable", validation)
@@ -131,8 +131,8 @@ class PlanningContractTest(unittest.TestCase):
         common = " ".join(COMMON.read_text().split())
 
         # When
-        routes_requested_plans = "Before creating or revising an implementation plan the user requested, read" in common
-        excludes_preparation = "Task preparation under the implementation execution rules is not such a request." in common
+        routes_requested_plans = "Before drafting or revising a requested implementation plan, read" in common
+        excludes_preparation = "implementation preparation trigger no such skill." in common
 
         # Then
         self.assertTrue(routes_requested_plans)

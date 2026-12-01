@@ -5,7 +5,6 @@ from __future__ import annotations
 import copy
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -285,7 +284,7 @@ class RecordFormatTest(unittest.TestCase):
 
 PIN_LINES = {
     "instructions/independent-model-validation.md": ("| GPT |", "| GPT | `{model}` | `{effort}` |"),
-    "docs/dev-rules/delegation.md": ("| GPT-authored", "| GPT-authored, including work drafted on `gpt-6.1-sol` | `role_runner.py reviewer --model {model} --effort {effort}` |"),
+    "docs/dev-rules/delegation.md": ("| GPT-authored", "| GPT-authored, including work drafted on `gpt-6.1-sol` | `role_runner.py reviewer --validation --model {model} --effort {effort}` |"),
 }
 
 
@@ -309,26 +308,26 @@ def real_reader(path: str) -> str:
 
 BASELINE_REVIEWER_TEXT = {
     "instructions/independent-model-validation.md": (
-        ("| GPT | `claude-fable-5-2` | `high` |", "| GPT | `claude-opus-5-5` or `claude-fable-5-2` | `high` or `xhigh` |"),
-        ("A GPT-authored result always goes to `claude-fable-5-2` at `high`.",
+        ("| GPT | `claude-opus-5-5` | `high` |", "| GPT | `claude-opus-5-5` or `claude-fable-5-2` | `high` or `xhigh` |"),
+        ("A GPT-authored result always goes to `claude-opus-5-5` at `high`.",
          "The GPT row offers `claude-opus-5-5` or `claude-fable-5-2`."),
     ),
     "docs/instructions-and-delegation.md": (
-        ("a GPT-authored result goes to\n`claude-fable-5-2` at `high`.", "a GPT-authored result goes to\n`claude-opus-5-5` or `claude-fable-5-2`."),
+        ("a GPT-authored result goes to\n`claude-opus-5-5` at `high`.", "a GPT-authored result goes to\n`claude-opus-5-5` or `claude-fable-5-2`."),
     ),
     "docs/ko/instructions/independent-model-validation.ko.md": (
-        ("| GPT | `claude-fable-5-2` | `high` |", "| GPT | `claude-opus-5-5` 또는 `claude-fable-5-2` | `high` 또는 `xhigh` |"),
-        ("GPT가 작성한 결과는 항상 `claude-fable-5-2`를 `high`로 쓴다.", "GPT 행은 `claude-opus-5-5` 또는 `claude-fable-5-2`를 쓴다."),
+        ("| GPT | `claude-opus-5-5` | `high` |", "| GPT | `claude-opus-5-5` 또는 `claude-fable-5-2` | `high` 또는 `xhigh` |"),
+        ("GPT가 작성한 결과는 `claude-opus-5-5`가 `high`로 검토한다.", "GPT 행은 `claude-opus-5-5` 또는 `claude-fable-5-2`를 쓴다."),
     ),
     "docs/ko/docs/instructions-and-delegation.ko.md": (
-        ("GPT가 작성한 결과는 `claude-fable-5-2`가 `high`로 검토합니다.", "GPT가 작성한 결과는 `claude-opus-5-5` 또는 `claude-fable-5-2`가 검토합니다."),
+        ("GPT가 작성한 결과는 `claude-opus-5-5`가 `high`로 검토합니다.", "GPT가 작성한 결과는 `claude-opus-5-5` 또는 `claude-fable-5-2`가 검토합니다."),
     ),
     "docs/dev-rules/delegation.md": (
-        ("`role_runner.py reviewer --model claude-fable-5-2 --effort high` |",
+        ("`role_runner.py reviewer --validation --model claude-opus-5-5 --effort high` |",
          "`role_runner.py reviewer --model claude-opus-5-5`, or `claude-fable-5-2` with `--effort xhigh` when complex |"),
     ),
     "docs/ko/docs/dev-rules/delegation.ko.md": (
-        ("`role_runner.py reviewer --model claude-fable-5-2 --effort high` |",
+        ("`role_runner.py reviewer --validation --model claude-opus-5-5 --effort high` |",
          "`role_runner.py reviewer --model claude-opus-5-5`, 복잡하면 `--effort xhigh`와 함께 `claude-fable-5-2` |"),
     ),
 }
@@ -375,7 +374,7 @@ class PinConsistencyTest(unittest.TestCase):
         )
 
     def test_승자가_정해진_기록이면_모든_핀_위치가_승자만_이름해야_한다(self):
-        """Opus가 검토자 역할을 이긴 기록에서는 현재 저장소가 문제를 돌려주고, 핀을 승자로 바꾼 저장소는 문제가 없다."""
+        """Opus가 이긴 기록에서 후보가 둘인 기준 설정은 실패하고 Opus로 고정한 현재 설정은 통과한다."""
         # Given
         passed = {**wins(0, "T89", "T90", "T91")}
         record = record_of(passed, {0: 0.5, 1: 1.0, 2: 1.0, 3: 1.0})
@@ -383,8 +382,8 @@ class PinConsistencyTest(unittest.TestCase):
         registry["runner"]["independent_review"]["gpt"] = [rec.OPUS]
 
         # When
-        before = mr_pins.pin_problems(record, REGISTRY, real_reader)
-        after = mr_pins.pin_problems(record, registry, transformed(real_reader, rec.OPUS, "high"))
+        before = mr_pins.pin_problems(record, BASELINE_REGISTRY, baseline_reader)
+        after = mr_pins.pin_problems(record, registry, real_reader)
 
         # Then
         self.assertGreaterEqual(len(before), 4)
@@ -577,13 +576,28 @@ class CommandTest(unittest.TestCase):
             self.assertEqual("recorded", json.loads((base / "ok.json").read_text(encoding="utf-8"))["status"])
             self.assertFalse((base / "bad.json").exists())
 
-    def test_저장소의_기록과_핀은_check를_통과한다(self):
-        """저장소의 record.json과 핀 위치는 check 명령을 통과한다. 기록이 대기 중이면 핀은 바뀌지 않은 상태여야 한다."""
-        # When
-        done = subprocess.run([sys.executable, "-B", str(MODEL_ROLES / "mr_cli.py"), "check"], capture_output=True, text=True)
+    def test_과거_검토_기록은_당시_핀을_검사하고_현재_핀은_거부한다(self):
+        """과거 검토 기록은 당시 Fable 설정에서 검사에 통과하며, 새 정책의 Opus 설정에서는 실패한다."""
+        # Given
+        registry = copy.deepcopy(REGISTRY)
+        registry["runner"]["independent_review"]["gpt"] = [rec.FABLE]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            files = {"config/model-registry.json": json.dumps(registry)}
+            files.update({path: transformed(real_reader, rec.FABLE, "high")(path) for path in BASELINE_REVIEWER_TEXT})
+            for name, content in files.items():
+                target = root / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content, encoding="utf-8")
 
-        # Then
-        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+            # When
+            with patch.object(sys, "argv", ["mr_cli.py", "check"]):
+                with patch.object(mr_cli, "REPO_ROOT", root):
+                    historical = mr_cli.main()
+                current = mr_cli.main()
+
+            # Then
+            self.assertEqual((0, 1), (historical, current))
 
 
 if __name__ == "__main__":

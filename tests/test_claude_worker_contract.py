@@ -234,7 +234,7 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
         )
         self.assertEqual(options["implementation_worker"]["type"], "string")
         self.assertEqual(options["review_model"]["type"], "string")
-        self.assertEqual(options["review_model"]["default"], "gpt-6.2-astra")
+        self.assertEqual(options["review_model"]["default"], "gpt-6.2-sol")
         self.assertEqual(set(options["review_model"]["options"]), set(session_context.REVIEW_MODELS))
         self.assertNotIn("sonnet-worker", options["role_pinning"]["description"])
         self.assertEqual(
@@ -270,9 +270,8 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
             "The mod denies a `model` the route does not allow.",
             "Never pass a per-invocation model to any other plugin agent on an invocation or resume, because that "
             "overrides its definition",
-            'Pass `effort: "high"` on the designer call for a change to existing UI; pass no effort for a new screen or '
-            "component, which keeps `xhigh`.",
-            "A per-invocation `effort` on any plugin agent call is allowed only at or below the role's pinned effort; "
+            'use the pinned `xhigh` effort for the designer.',
+            "A per-invocation `effort` on a plugin agent call is allowed only at or below the role's pinned effort; "
             "never raise it.",
             "records it as `call_effort`.",
             "The bullets below apply whenever a plugin agent runs: a runner fallback, the `worker`, and the designer.",
@@ -433,7 +432,7 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         self.assertIn("where `<Source directory>` is the line in the session context", section)
         self.assertIn("Never run `cd` before it.", section)
         self.assertIn(
-            "Add `--model <id>` only for `reviewer` and for a GPT worker's model choice, and `--add-dir <dir>` only for `worker`, a writing capability, or a `write` agent.",
+            "Use `--model <id>` for `reviewer`, GPT worker model selection, or the simple design route",
             section,
         )
         for row in (
@@ -442,7 +441,7 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
             "| 3 or 4 | Read no result file and use the fallback below. |",
             "| `scout` | `hei5enbug-agent-setup:scout` |",
             "| `researcher` | `hei5enbug-agent-setup:scout`, only when public search and fetch tools are available |",
-            "| `reviewer` for a skill review role | `hei5enbug-agent-setup:reviewer` |",
+            "| `reviewer` for a skill review role | Use `hei5enbug-agent-setup:reviewer` after a GPT run.",
             "| `reviewer` for independent validation | None. Report that independent validation was not performed. |",
             "| `worker` | Inspect the partial diff, then `hei5enbug-agent-setup:worker` |",
         ):
@@ -500,7 +499,7 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         # Then
         self.assertIn("A skill review role is read-only judgment work", skill_workers)
         self.assertIn(
-            'Run the `reviewer` role with `--model` set to the model in the session line "Review model".',
+            'Run the `reviewer` role with `--model` set to the session line "Review model".',
             skill_workers,
         )
         self.assertIn(

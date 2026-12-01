@@ -18,7 +18,7 @@
 | 실제 저장소나 스킬을 수정하는 구현, 또는 이슈 트래커와 풀 리퀘스트 서비스 같은 외부 도구 작업 | `implementation` 기능을 쓴다. |
 | 범위가 한정된 로컬 근거 수집 | 위임이 허용되고 유용할 때 호스트의 scout 역할을 쓴다. |
 | 공개 자료의 읽기 전용 조사 | 공개 도구를 사용할 수 있고 고정 설정을 확인한 경우에만 `investigation` 기능을 쓴다. 그렇지 않으면 메인 세션에서 계속한다. |
-| 스킬 검토 역할(검토 페르소나, grader, comparator, analyzer) | 아래 표의 reviewer 경로를 쓴다. |
+| 스킬 검토 역할(검토 페르소나, grader, comparator, analyzer) | `role_runner.py review`로 `gpt-6.2-sol`, `high`(최대 `xhigh`). 대체는 `role_runner.py review --fallback`의 `claude-opus-5-5`, `high`(최대 `xhigh`) | `role_runner.py review`가 `review_model` 설정(기본 `gpt-6.2-sol`)을 `high`(최대 `xhigh`)로 쓴다. 대체는 기능 표를 따른다. |
 | Skill Builder 시험 실행 및 기타 비검토 참여자 | 아래 Skill Builder 어댑터에서 호스트의 상위 모델을 쓴다. |
 | 임시 시험 결과물 | 평가 작업 공간에 둔다. 이를 승인된 구현으로 간주하지 않는다. |
 
@@ -43,9 +43,11 @@ GPT Luna는 `gpt-6-luna`와 `high` 또는 `xhigh`로만 명시적으로 고정�
 | 로컬 scout | `gpt-6-luna`, `high`(최대 `xhigh`) | 읽기 전용 `role_runner.py scout`로 `gpt-6-luna`, `high`(최대 `xhigh`). 대체 경로는 `scout`(`claude-sonnet-5-5`, `medium`) |
 | 구현 worker | `worker`는 [GPT worker 설정](#난이도별-worker-모델)을 쓴다. Sonnet 실행기와 대체 경로는 [Codex 구현](codex-agents.ko.md#구현)을 참조한다. | `implementation_worker`가 [Claude Code 구현 경로](claude-agents.ko.md#구현)를 정한다. `auto`와 `claude`는 난이도에 따라 Claude 모델을 고른다. `claude`는 실패 시 중단한다. `codex`는 GPT worker 설정을 쓴다. |
 | 공개 researcher | 웹 검색을 쓰는 `role_runner.py researcher`로 `gpt-6-luna`, `high`(최대 `xhigh`) | 웹 검색을 쓰는 `role_runner.py researcher`로 `gpt-6-luna`, `high`(최대 `xhigh`). 대체 경로는 웹 검색과 가져오기 도구를 가진 `scout`(`claude-sonnet-5-5`, `medium`) |
-| Designer(`design` 기능) | `designer` 역할로 `gpt-6.2-astra`, `high`(최대 `xhigh`). 대체 경로는 `role_runner.py agent --name designer --fallback`으로 `claude-opus-5-5`, `high`(최대 `xhigh`) | `designer` 에이전트로 `claude-opus-5-5`, `xhigh`(기존 UI를 바꾸는 작업은 호출별 `effort`로 `high`). 대체 경로는 `role_runner.py design`으로 `gpt-6.2-astra`, `high`(최대 `xhigh`) |
+| Designer(`design` 기능) | `role_runner.py design`으로 `claude-opus-5-5`, `xhigh`. 대체는 `designer`의 `gpt-6.2-sol`, `xhigh` | `designer`로 `claude-opus-5-5`, `xhigh`. 대체는 `role_runner.py design --fallback`의 `gpt-6.2-sol`, `xhigh` |
 | Skill Builder 시험 실행 및 기타 비검토 참여자 | `gpt-6.1-sol`, `xhigh` | `claude-opus-5-5`, `high` |
-| 스킬 검토 역할(검토 페르소나, grader, comparator, analyzer) | `role_runner.py review`로 `claude-opus-5-5`, `high`(최대 `xhigh`); 대체는 `gpt-6.1-terra`, `high`(최대 `xhigh`)의 `reviewer` | `role_runner.py reviewer`로 `review_model` 설정값(기본 `gpt-6.2-astra`), `high`(최대 `xhigh`); 대체는 `claude-opus-5-5`, `high`의 `reviewer` |
+| 스킬 검토 역할(검토 페르소나, grader, comparator, analyzer) | `role_runner.py review`로 `gpt-6.2-sol`, `high`(최대 `xhigh`). 대체는 `role_runner.py review --fallback`의 `claude-opus-5-5`, `high`(최대 `xhigh`) | `role_runner.py review`가 `review_model` 설정(기본 `gpt-6.2-sol`)을 `high`(최대 `xhigh`)로 쓴다. 대체는 기능 표를 따른다. |
+
+단순한 설계 관련 수정은 메인 세션이 설계를 생략하거나 `design --model`로 `claude-sonnet-5-5`(`high`) 또는 `gpt-6.1-terra`(`xhigh`)를 선택할 수 있다.
 
 결과를 신뢰하기 전에 호스트 기록과 관련된 비밀이 아닌 설정으로 역할의 실제 모델과 사고 강도를 확인하거나, 호스트
 에이전트 규칙이 정한 강제 장치(Mod의 역할 고정, 역할 실행기의 검증)에 의존한다. 요청한 값, 역할 이름, agent guard
@@ -55,6 +57,15 @@ GPT Luna는 `gpt-6-luna`와 `high` 또는 `xhigh`로만 명시적으로 고정�
 공개 조사를 맡기기 전에 호스트에 필요한 공개 검색 및 가져오기 도구가 노출되는지, researcher 역할이 고정된
 모델과 사고 강도로 실행되는지 확인한다. 둘 중 하나라도 충족하지 않으면 기존 서비스 접근 규칙에 따라 메인
 세션에서 계속한다.
+
+## Astra 사용
+
+- 난이도가 높은 계획이나 설계 초안을 맡기면 `claude-fable-5-2`를 `high`로 쓴다. 사용할 수 없으면 별도 질문 없이
+  `gpt-6.2-astra`를 `xhigh`로 쓰고 결과에 대체 경로를 밝힌다. 레지스트리의 `runner.hard_draft` 고정값을 사용한다.
+  현재 워크트리에서 Fable은 `claude -p`로, Astra는 `codex exec`로 실행한다.
+- 메인 세션이 어려운 작업에 `gpt-6.2-astra`를 제안할 때마다 실행 전에 자유롭게 답을 입력할 수 있는
+  Claude Code의 `AskUserQuestion` 또는 Codex의 `request_user_input`으로 사용자 승인을 받는다.
+  [사용자에게 묻기](asking-the-user.ko.md)를 따른다. 승인 후 역할 실행기를 호출할 때 `--user-requested`를 넘긴다.
 
 ## 난이도별 worker 모델
 
@@ -88,8 +99,7 @@ Aside Browser Tasks 스킬이 위임을 지시하면 `browser-reader`에 읽기 
 
 스킬 검토 역할은 검토 페르소나, grader, comparator, analyzer 등을 맡는 읽기 전용 판단 작업이다. 호스트의
 스킬 작업자 규칙에 따라 먼저 표의 reviewer 경로를 사용한다. 그 경로가 없거나 인증되지 않았거나 사용량 제한에
-걸리거나 지정한 모델을 시작하지 못하거나 시간 초과되거나 모델 근거가 없으면 표의 대체 모델로 플러그인의
-`reviewer`를 사용한다. reviewer는 지적 결과만 반환한다. 메인 세션은 같은 자료를 한 번 직접 검토한 뒤 최종 판단한다.
+걸리거나 지정한 모델을 시작하지 못하거나 시간 초과되거나 모델 근거가 없으면 기능 표의 대체 경로를 한 번 실행한다. reviewer는 지적 결과만 반환한다. 메인 세션은 같은 자료를 한 번 직접 검토한 뒤 최종 판단한다.
 추가 검토는 하지 않는다.
 
 Skill Builder의 시험 실행과 기타 비검토 참여자는 표에 나온 호스트의 상위 모델을 사용한다. Skill Builder가
@@ -129,11 +139,11 @@ Skill Builder의 시험 실행과 기타 비검토 참여자는 표에 나온 �
 |---|---|---|---|---|
 | investigation | `gpt-6-luna` / `high`(최대 `xhigh`) (runner) | `claude-sonnet-5-5` / `medium` (`scout`) | `gpt-6-luna` / `high`(최대 `xhigh`) (`scout`) | `claude-sonnet-5-5` / `medium` (runner) |
 | implementation | `claude-sonnet-5-5` / `high` (`worker`, per-call `model`) | `gpt-6.2-sol` / `high`(최대 `xhigh`) (runner) | Codex worker model 설정, 레지스트리 쌍 `gpt-6-luna` / `high`(최대 `xhigh`) (`worker`) | `claude-sonnet-5-5` / `high`(최대 `xhigh`) (runner) |
-| design | `claude-opus-5-5` / `xhigh` (`designer`) | `gpt-6.2-astra` / `high`(최대 `xhigh`) (runner) | `gpt-6.2-astra` / `high`(최대 `xhigh`) (`designer`) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) |
+| design | `claude-opus-5-5` / `xhigh` (`designer`) | `gpt-6.2-sol` / `xhigh` (runner) | `claude-opus-5-5` / `xhigh` (runner) | `gpt-6.2-sol` / `xhigh` (`designer`) |
 | language | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) |
-| review | `gpt-6.2-astra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high` (`reviewer`) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) | `gpt-6.1-terra` / `high`(최대 `xhigh`) (`reviewer`) |
+| review | `gpt-6.2-sol` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high` (`reviewer`) | `gpt-6.2-sol` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) |
 
 Claude Code의 `review` 기본 항목은 기본 모델 대신 `review_model` 설정을 쓴다. 독립 검증은 이 설정을 쓰지 않는다. 이 기본 항목이 Claude 모델로 정해지면
-Claude Code의 `review` 대체 항목은 `reviewer` 항목 대신 역할 실행기로 `gpt-6.2-astra` / `high`(최대 `xhigh`)를 실행한다. `(runner)`로
+Claude Code의 `review` 대체 항목은 `reviewer` 항목 대신 역할 실행기로 `gpt-6.2-sol` / `high`(최대 `xhigh`)를 실행한다. `(runner)`로
 표시한 항목은 역할 실행기로 실행하고, 에이전트 이름으로 표시한 항목은 그 플러그인 에이전트를 고정된 모델과 사고 강도로
 실행한다.

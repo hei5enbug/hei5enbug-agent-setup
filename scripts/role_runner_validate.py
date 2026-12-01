@@ -5,7 +5,8 @@ from pathlib import Path
 
 from role_runner_agents import accepts_add_dir, runner_for
 from role_runner_config import (
-    AGENT_TARGET, CAPABILITIES, REVIEWER_MODELS, ROLES, VALIDATION_ROLE, WORKER_AGENTS, WORKER_MODELS, UsageError,
+    AGENT_TARGET, CAPABILITIES, REGISTRY, REVIEWER_MODELS, ROLES, SIMPLE_DESIGN, VALIDATION_ROLE,
+    WORKER_AGENTS, WORKER_MODELS, UsageError,
 )
 
 
@@ -62,14 +63,27 @@ def validate_request(args: argparse.Namespace, target: str) -> None:
         return
     if is_worker_choice(args, target):
         return
+    if target == "design" and not args.fallback and args.model in SIMPLE_DESIGN:
+        return
+    astra = REGISTRY["pins"]["gpt-astra"]
+    terra = REGISTRY["pins"]["gpt-terra"]
+    if args.model == astra and not args.user_requested:
+        raise UsageError(f"--model {astra} requires --user-requested with the user's approval for this run")
     if target != "reviewer" and not args.user_requested:
         raise UsageError("--model is allowed only for the reviewer role, or with --user-requested for a model the user named")
-    if args.model not in REVIEWER_MODELS:
+    models = REVIEWER_MODELS
+    if args.user_requested:
+        models = (*models, astra)
+        if target not in ("review", "reviewer") and not (
+            target == AGENT_TARGET and args.name in ("reviewer", "hei5enbug-agent-setup:reviewer")
+        ):
+            models = (*models, terra)
+    if args.model not in models:
         if args.user_requested:
             raise UsageError(
-                f"--model {args.model} is not a model this runner can run ({', '.join(REVIEWER_MODELS)}); no fallback ran"
+                f"--model {args.model} is not a model this runner can run ({', '.join(models)}); no fallback ran"
             )
-        raise UsageError(f"--model must be one of: {', '.join(REVIEWER_MODELS)}")
+        raise UsageError(f"--model must be one of: {', '.join(models)}")
     if target == "researcher" and runner_for(args.model) == "claude":
         raise UsageError(f"--model {args.model} cannot run the researcher role, which needs web search; no fallback ran")
 

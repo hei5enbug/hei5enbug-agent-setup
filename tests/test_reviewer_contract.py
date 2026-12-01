@@ -119,19 +119,16 @@ class ReviewerContractTest(unittest.TestCase):
         routing_text = " ".join(routing.split())
 
         # Then
-        self.assertIn('with `--model` set to the model in the session line "Review model"', claude_review)
-        self.assertIn("| `reviewer` for a skill review role | `hei5enbug-agent-setup:reviewer` |", claude_table)
-        self.assertIn(
-            "`role_runner.py reviewer` with the `review_model` setting (default `gpt-6.2-astra`), `high` (up to `xhigh`); "
-            "fallback `reviewer` with `claude-opus-5-5`, `high`",
-            routing_text,
-        )
-        self.assertIn("fallback `reviewer` with `gpt-6.1-terra`, `high` (up to `xhigh`)", routing_text)
+        self.assertIn('with `--model` set to the session line "Review model"', claude_review)
+        self.assertIn("Use `hei5enbug-agent-setup:reviewer` after a GPT run.", claude_table)
+        self.assertIn("via `review --fallback`", claude_review)
+        self.assertIn("the `review_model` setting (default `gpt-6.2-sol`), `high` (up to `xhigh`)", routing_text)
+        self.assertIn("fallback `role_runner.py review --fallback` with `claude-opus-5-5`", routing_text)
         self.assertIn("Skill Builder trial execution and other non-review participants", routing_text)
         self.assertIn("role_runner.py review --host codex --instructions <role file>", codex_review)
         self.assertNotIn("modelUsage", codex_review)
-        self.assertIn("On runner exit 3 or 4, spawn the plugin `reviewer` role", codex_review)
-        self.assertIn("with `gpt-6.1-terra` and `high` passed explicitly, or `xhigh` under the effort rule", codex_review)
+        self.assertIn("On exit 3 or 4, retry once with `--fallback`.", codex_review)
+        self.assertIn("pass `gpt-6.2-sol` and `high` explicitly, or `xhigh`", codex_review)
         self.assertIn("The reviewer returns findings only.", routing_text)
         self.assertIn("reviews the same material once and makes the final decision", routing_text)
         self.assertEqual(routing_text.count("Do not run another review round."), 1)

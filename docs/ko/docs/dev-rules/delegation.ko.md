@@ -17,12 +17,10 @@
 | 범위가 정해진 구현 및 디버깅(쉬운 작업) | `haiku_worker` | `claude-haiku-5-5` / `xhigh` | `worker` | `gpt-6.2-sol` / `high` |
 | 범위가 정해진 로컬 읽기 전용 근거 조사 | `scout` | `gpt-6-luna` / `high` | `haiku_scout` | `claude-haiku-5-5` / `xhigh` |
 | 메인 세션 초안의 한국어 표현 개선과 문서 전체 검토 | `writer` | `gpt-6.1-terra` / `high` | `haiku_writer` | `claude-haiku-5-5` / `xhigh` |
-| 아래 최종 검토 표가 `gpt-6.1-terra` `high`를 고를 때 한 번 읽기 전용으로 최종 검토 | `code_reviewer` | `gpt-6.1-terra` / `high` | `opus_code_reviewer` | `claude-opus-5-5` / `high` |
 
 - `haiku_worker`와 `sonnet_worker`는 플러그인의 `hei5enbug-agent-setup:worker` 서브에이전트를
-  `model: haiku`와 `model: sonnet`으로 부른 것을 가리킨다. 나머지 `haiku_*` 이름과 `opus_code_reviewer`는 별도
-  Claude Code CLI 프로세스에 붙이는 과제 이름이며, 등록된 `--agent` 이름이 아니다. `worker`, `scout`, `writer`,
-  `code_reviewer`는 Codex 프로젝트 역할이며 새 Codex 세션부터 적용된다.
+  `model: haiku`와 `model: sonnet`으로 부른 것을 가리킨다. 나머지 `haiku_*` 이름은 별도
+  Claude Code CLI 프로세스에 붙이는 과제 이름이며, 등록된 `--agent` 이름이 아니다. `worker`, `scout`, `writer`는 Codex 프로젝트 역할이며 새 Codex 세션부터 적용된다.
 - 쉬운 작업 중 범위가 정해진 로컬 읽기 전용 근거 조사에는 `scout`을 쓴다. 초안을 쓸 모델을 고른 비교가 아직 없으므로,
   사람이 읽는 글의 첫 초안은 한국어 사본을 포함해 메인 세션이 쓰고, `writer`는 그 초안의 한국어 표현을 고치고 문서 전체를
   검토한다. 넣을 문장이 이미 승인된 편집은 메인 세션이 직접 하거나 구현 작업자에게 맡긴다. Claude Code에서는 `writer`를
@@ -71,7 +69,7 @@ Claude fallback은 다음을 따른다.
   하나에서 유지한다.
 - `claude -p`에 표의 전체 모델 ID와 추론 강도,
   `--output-format json --permission-mode dontAsk --strict-mcp-config`를 지정한다.
-- `haiku_scout`과 `opus_code_reviewer`에는 `--tools Read Grep Glob --allowedTools Read Grep Glob`를 추가한다.
+- `haiku_scout`에는 `--tools Read Grep Glob --allowedTools Read Grep Glob`를 추가한다.
 - `haiku_writer`에는 `--tools Read Grep Glob Edit Write --allowedTools Read Grep Glob`와 함께 배정된 각 Markdown 파일과
   미러에 대한 `Edit(//<absolute allowed path>)`를 추가한다. Edit 규칙은 Write에도 적용되고, `//`는 절대 경로를 뜻한다.
 - 배정된 검사는 메인 세션이 실행한다. 이 fallback에는 셸, 네트워크, 위임 도구를 제공하지 않는다.
@@ -86,15 +84,12 @@ CLI로 재개할 때는 언제나 모델과 추론 강도를 다시 적용하고
 | 변경 | 최종 검토 |
 |---|---|
 | 사소함: 오타, 문구, 버전, 메타데이터 수정, 번역, 또는 검사가 모두 확인하는 기계적 수정 | 없음 |
-| 사소하지 않음, Claude 작성 | 기본은 `role_runner.py reviewer --model gpt-6.1-terra --effort high`이며, 플러그인의 독립 모델 검증 규칙에 따라 메인 세션이 어렵거나 범위가 넓은 작업에 선택하면 `--model gpt-6.2-astra --effort xhigh`를 쓴다 |
-| GPT 작성(`gpt-6.1-sol`로 작성한 작업 포함) | `role_runner.py reviewer --model claude-fable-5-2 --effort high` |
+| 사소하지 않음, Claude 작성 | `role_runner.py reviewer --validation --model gpt-6.2-sol --effort high`(최대 `xhigh`) |
+| GPT 작성(`gpt-6.1-sol`로 작성한 작업 포함) | `role_runner.py reviewer --validation --model claude-opus-5-5 --effort high` |
 
-- 이 검토는 요청의 모든 작업이 끝나고 검사를 통과한 뒤 합쳐진 최종 diff를 대상으로 자동으로 한 번 실행하며, 서브에이전트들이 병렬로 작업한 경우에도 같다. 더 이른
-  검토에는 사용자의 승인이 필요하다.
-- 검토자에게 최종 diff, 요구사항, 검사 근거를 전달한다.
-- `gpt-6.2-astra` 검토자는 여러 읽기 전용 서브에이전트에게 영역별로 검토를 나눌 수 있다.
-- Claude가 작성한 변경에서 고른 검토자를 사용할 수 없으면 두 모델 중 다른 하나를 표에 적힌 강도로 쓴다.
-  `gpt-6.1-terra`는 `high`, `gpt-6.2-astra`는 `xhigh`다.
+- 병렬 작업을 포함한 모든 작업을 끝내고 검사를 통과하면, 최종 diff를 합쳐 한 번 검토한다.
+  승인, 검토자 사용 가능 여부, 사고 강도는 [독립 모델 검증](../../../instructions/independent-model-validation.ko.md)을 따른다.
+  검토자에게 최종 diff, 요구사항, 검사 근거를 전달한다.
 - 메인 세션이 지적 사항을 검증하고 완료 여부를 결정하며, 두 번째 검토는 시작하지 않는다.
 
 ## 근거

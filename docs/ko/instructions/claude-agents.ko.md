@@ -29,7 +29,8 @@ python3 <Source directory>/scripts/role_runner.py <scout|researcher|reviewer|wor
 ```
 
 실행기는 역할을 고정된 모델, 사고 강도, 권한으로 실행하고 호스트 기록을 검증한 뒤 JSON 한 줄로 끝난다. 앞에 `cd`를
-실행하지 않는다. `--model <id>`는 `reviewer`와 GPT worker의 모델 선택에만, `--add-dir <dir>`은 `worker`, 쓰기 기능, `write` 에이전트에만 붙인다.
+실행하지 않는다. `--model <id>`는 `reviewer`, GPT worker 모델 선택, [공유 모델 라우팅](model-routing.ko.md#역할-설정-유지)의
+단순 설계 경로에 쓴다. `--add-dir <dir>`은 `worker`, 쓰기 기능, `write` 에이전트에 쓴다.
 `--effort xhigh`는 [공유 모델 라우팅](model-routing.ko.md#역할-설정-유지)의 사고 강도 규칙에 따라서만 붙인다.
 같은 대상의 읽기 전용 할당이 여럿이면 [공유 위임 규칙](session/common.ko.md#위임)에 따라 한 번의 호출에서 `--assignment`와
 `--result`를 반복한다. 실행기는 쌍마다 상태 줄을 출력한다.
@@ -61,7 +62,7 @@ python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback
 |---|---|
 | `scout` | `hei5enbug-agent-setup:scout` |
 | `researcher` | 공개 검색·가져오기 도구를 사용할 수 있을 때만 `hei5enbug-agent-setup:scout` |
-| 스킬 검토 역할의 `reviewer` | `hei5enbug-agent-setup:reviewer` |
+| 스킬 검토 역할의 `reviewer` | GPT로 실행한 뒤에는 `hei5enbug-agent-setup:reviewer`를 사용한다. Claude로 실행한 뒤에는 [스킬 작업자](claude-agents.ko.md#스킬-작업자)를 따른다. |
 | 독립 검증의 `reviewer` | 없음. 독립 검증을 수행하지 못했다고 보고한다. |
 | `worker` | 부분 diff를 살펴본 뒤 `hei5enbug-agent-setup:worker` |
 
@@ -115,7 +116,8 @@ python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback
 ## 스킬 작업자
 
 - 스킬이 맡긴 검토 역할(검토 페르소나, grader, comparator, analyzer)은 읽기 전용 판단 작업이다. 세션 줄 "Review model"의
-  모델을 `--model`로 지정해 `reviewer` 역할을 실행한다.
+  모델을 `--model`로 지정해 `reviewer` 역할을 실행한다. Claude 모델이 실패하면 같은 모델을
+  `HEI5ENBUG_REVIEW_MODEL`에 넣고 기능 표의 GPT 대체 경로인 `review --fallback`을 실행한다.
 - 독립 검증은 독립 모델 검증에 따라 검토 시점이 되면, 그 파일이 고른 검토자의 모델과 강도를 `--model` 등으로 지정해
   `reviewer` 역할로 실행한다. `--validation`도 함께 넘긴다. "Review model" 줄은 독립 검증에 적용하지 않는다.
 - 로컬 근거 조사 티켓과 공개 자료 조사는 `investigation` 기능으로 맡긴다. 검토 역할에는 `scout`를 사용하지
@@ -145,10 +147,9 @@ UI 코드, 시각 디자인, 다이어그램 작업은 계속 `hei5enbug-agent-s
   모델을 넘기지 않으면 경로의 모델로 실행한다. mod는 경로가 허용하지 않는 `model`을 거부한다.
 - 호출 단위 모델은 정의보다 우선하므로 다른 플러그인 에이전트를 호출하거나 재개할 때 넘기지 않는다. 정의에는 공유 모델
   라우팅이 정리한 모델과 사고 강도가 고정되어 있다. 유일한 예외는 "요청한 모델이나 사고 강도" 절의 사용자 요청이며, `worker`에도 적용한다.
-- 기존 UI를 바꾸는 작업은 designer 호출에 `effort: "high"`를 넘기고, 새 화면이나 컴포넌트는 `xhigh`를 유지하도록 effort를
-  넘기지 않는다. 플러그인 에이전트 호출의 호출 단위 `effort`는 역할의 고정 사고 강도 이하일 때만 허용하며, 고정값보다
-  높이지 않는다. mod는 그 값을 해당 에이전트의 모든 요청에 유지하고 `call_effort`로 기록한다. 실행은 그 사고 강도에 맞는지
-  확인한다.
+- 난이도가 높은 설계 초안을 맡기기 전에 [Astra 사용](model-routing.ko.md#astra-사용)을 읽는다. 그 밖의 설계 위임은
+  designer를 고정된 `xhigh`로 실행한다. 플러그인 에이전트 호출에서 지정하는 `effort`는 역할의 고정값 이하여야 한다.
+  mod는 해당 에이전트의 모든 요청에 같은 값을 유지하고 `call_effort`로 기록한다. 실제 실행이 그 값과 일치하는지 확인한다.
 - 아래 항목은 플러그인 에이전트가 실행될 때마다 적용한다. 실행기의 대체 경로, `worker`, designer가 해당한다.
 - 세션 컨텍스트에 `hei5enbug-agent-setup mod: role pinning active` 줄이 있으면 대화마다 첫 프롬프트에 이 줄을 붙이는
   등록된 플러그인 mod의 `prompt.submit` 훅이 역할 고정 활성 상태를 확인한 것이다. mod는 서브에이전트 요청마다 레지스트리와 설치된 플러그인이 선언한

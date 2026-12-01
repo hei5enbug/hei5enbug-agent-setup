@@ -46,19 +46,19 @@ Skill Builder 자체와 그 스킬로 만든 스킬을 개선할 때 적용하�
 작업이다. 근거를 인용해 검토 결과만 반환한다. 파일을 쓰지 않고 에이전트 파일이 정한 JSON을 반환하며, 메인 세션이
 그 JSON을 에이전트 파일이 지정한 경로에 저장한다. 먼저 호스트의 스킬 작업자 지침에 따라 아래 표의 호스트 검토 경로를 사용한다.
 그 경로가 없거나 인증되지 않았거나 사용량 제한에 걸리거나 지정 모델을 시작하지 못하거나 시간 초과되거나 모델 근거가
-없거나 쓸 수 없는 출력을 돌려주면 아래 `reviewer` 대체 경로를 사용하고 대체 사실을 한 번 보고한다. 두 경로가 모두
+없거나 쓸 수 없는 출력을 돌려주면 아래 표의 대체 경로를 사용하고 대체 사실을 한 번 보고한다. 두 경로가 모두
 실패하거나 쓸 수 없으면 대화 안에서 채점하고, 각 경로를 쓸 수 없었던 이유를 보고한다. 어느 경로로도 끝내지 못한
 비교나 분석은 사용할 수 없었다고 보고한다. 메인 세션은 같은 자료를 한 번 직접
 검토해 최종 판단한다. 추가 검토는 하지 않는다.
 
 | 실행 호스트 | 시험 실행 및 기타 비검토 참여자 | 사고 강도 | 검토 경로 |
 |---|---|---|---|
-| Codex | `gpt-6.1-sol` | `xhigh` | `claude -p`와 `claude-opus-5-5`, `high`; 대체는 `gpt-6.1-terra`, `xhigh` `reviewer` |
-| Claude Code | `claude-opus-5-5` | `high` | 세션 줄 "Review model"의 모델(기본 `gpt-6.2-astra`)과 `xhigh`로 `role_runner.py reviewer`; 대체는 `claude-opus-5-5`, `high` `reviewer` |
+| Codex | `gpt-6.1-sol` | `xhigh` | `role_runner.py review`로 `gpt-6.2-sol`, `high`(최대 `xhigh`). 대체는 `--fallback`으로 `claude-opus-5-5` |
+| Claude Code | `claude-opus-5-5` | `high` | `role_runner.py reviewer`에 세션 줄 "Review model"의 모델(기본 `gpt-6.2-sol`)과 `high`(최대 `xhigh`)를 쓴다. 호스트가 정한 다른 모델 계열로 대체한다. |
 | 다른 호스트 | 사용 가능한 상위 모델 | 적합한 최고 지원 강도 | 검증된 교차 계열 검토 경로와 문서화된 대체를 사용한다. 없으면 검토를 사용할 수 없다고 표시한다. |
 
-Claude Code에서는 플러그인 세션이 경로와 호출 계약을 제공할 때만 `role_runner.py`를 사용한다.
-단독 사용에서는 `codex exec`를 `gpt-6.2-astra`, `xhigh`, 읽기 전용 샌드박스로 실행한다. 결과를 받아들이기 전에
+플러그인 세션이 경로와 호출 계약을 제공할 때만 `role_runner.py`를 사용한다.
+단독 사용에서는 `codex exec`를 `gpt-6.2-sol`, `high`, 읽기 전용 샌드박스로 실행한다. 결과를 받아들이기 전에
 rollout의 `turn_context`에서 모델과 사고 강도를 확인한다. 표의 reviewer 대체 경로는 그대로 적용한다.
 
 시험 실행과 기타 비검토 참여자는 호스트 모델 계열의 상위 모델을 사용한다. 검토 역할에는 표의 검토 경로를 쓴다.

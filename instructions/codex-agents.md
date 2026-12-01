@@ -44,10 +44,9 @@ resume; in the last case, apply its effective-settings checks first. Other dispa
   python3 <Source directory>/scripts/role_runner.py review --host codex --instructions <role file> --assignment <file> --result <file>
   ```
 
-  Accept the result file only on exit 0; the runner verifies the model from the host record. On runner exit 3 or 4,
-  spawn the plugin `reviewer` role with `gpt-6.1-terra` and `high` passed explicitly, or `xhigh` under the effort rule
-  in [shared model routing](model-routing.md#keep-role-settings-fixed). Verify it under the spawned role verification
-  section below.
+  Accept the result file only on exit 0. On exit 3 or 4, retry once with `--fallback`.
+  To run the plugin `reviewer` role when a Claude reviewer is unavailable, pass `gpt-6.2-sol` and `high` explicitly,
+  or `xhigh` under [shared model routing](model-routing.md#keep-role-settings-fixed). Verify the spawned role below.
 - Send a local-evidence research ticket to `scout` and bounded public research to the `researcher` runner role when
   web search is available and its settings are verified. Private or authenticated remote access, including external
   tool work such as issue trackers and pull request services, goes to the `implementation` capability, and edits go to
@@ -97,18 +96,15 @@ This section adds only the Codex worker integration.
 
 ## Design work
 
-For the `design` capability (UI code, visual design, diagrams or images, and technical design document drafting), use
-its `codex` entry in the [capability table](model-routing.md#capability-pins). The primary is the plugin `designer` role
-with `gpt-6.2-astra` and `high` passed explicitly on the spawn, or `xhigh` under the effort rule in
-[shared model routing](model-routing.md#keep-role-settings-fixed); verify it under the spawned role verification
-section below. When that route fails, run the fallback once through the role runner from the repository root:
+Before assigning a hard design draft, read [Astra use](model-routing.md#astra-use). For other `design` work,
+run the Codex primary from the repository root:
 
 ```text
-python3 <Source directory>/scripts/role_runner.py agent --name designer --fallback --host codex --add-dir <allowed path> --assignment <file> --result <file>
+python3 <Source directory>/scripts/role_runner.py design --host codex --instructions <Source directory>/agents/designer.md --add-dir <allowed path> --assignment <file> --result <file>
 ```
 
-- Request network access through the normal Codex approval flow if the sandbox blocks it.
-- On runner exit 3 or 4, continue in the main session.
+On runner exit 3 or 4, spawn the plugin `designer` role once with `gpt-6.2-sol` and `xhigh` passed explicitly.
+Verify it under "Spawned role verification" below. If unavailable, continue in the main session.
 
 ## Spawned role verification
 

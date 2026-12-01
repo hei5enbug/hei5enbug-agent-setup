@@ -15,12 +15,10 @@ For repository implementation, use a Claude Code plugin worker subagent by defau
 | Bounded implementation and debugging, easy work | `haiku_worker` | `claude-haiku-5-5` / `xhigh` | `worker` | `gpt-6.2-sol` / `high` |
 | Bounded local, read-only evidence | `scout` | `gpt-6-luna` / `high` | `haiku_scout` | `claude-haiku-5-5` / `xhigh` |
 | Korean wording and whole-document review of a main-session draft | `writer` | `gpt-6.1-terra` / `high` | `haiku_writer` | `claude-haiku-5-5` / `xhigh` |
-| One read-only final review, when the final review table below chooses `gpt-6.1-terra` at `high` | `code_reviewer` | `gpt-6.1-terra` / `high` | `opus_code_reviewer` | `claude-opus-5-5` / `high` |
 
 - `haiku_worker` and `sonnet_worker` name the plugin's `hei5enbug-agent-setup:worker` subagent called with
-  `model: haiku` and `model: sonnet`. The other `haiku_*` names and `opus_code_reviewer` are assignment
-  labels for separate Claude Code CLI processes, not registered `--agent` names. `worker`, `scout`, `writer`, and
-  `code_reviewer` are Codex project roles, which take effect in a fresh Codex session.
+  `model: haiku` and `model: sonnet`. The other `haiku_*` names are assignment
+  labels for separate Claude Code CLI processes, not registered `--agent` names. `worker`, `scout`, and `writer` are Codex project roles, which take effect in a fresh Codex session.
 - Route easy work to `scout` for bounded, local, read-only evidence. The main session writes the first draft of every
   text people read, Korean mirrors included, because no comparison has chosen a drafting model yet; `writer` then
   improves the draft's Korean wording and reviews the whole document. Make an edit whose exact text is already
@@ -72,7 +70,7 @@ For a Claude fallback:
   role's scope keeps one source.
 - Run `claude -p` with the table's full model ID and effort,
   `--output-format json --permission-mode dontAsk --strict-mcp-config`.
-- For `haiku_scout` and `opus_code_reviewer`, add `--tools Read Grep Glob --allowedTools Read Grep Glob`.
+- For `haiku_scout`, add `--tools Read Grep Glob --allowedTools Read Grep Glob`.
 - For `haiku_writer`, add `--tools Read Grep Glob Edit Write --allowedTools Read Grep Glob` plus
   `Edit(//<absolute allowed path>)` for each assigned Markdown file and mirror; an Edit rule also covers Write, and
   `//` marks an absolute path.
@@ -89,15 +87,12 @@ Run one read-only final review of the combined final diff, sized to the change a
 | Change | Final review |
 |---|---|
 | Trivial: a typo, wording, version, or metadata edit, a translation, or a mechanical edit its checks fully cover | None |
-| Claude-authored, not trivial | `role_runner.py reviewer --model gpt-6.1-terra --effort high` by default; `--model gpt-6.2-astra --effort xhigh` when the main session chooses it for difficult or wide work, as the plugin's independent model validation describes |
-| GPT-authored, including work drafted on `gpt-6.1-sol` | `role_runner.py reviewer --model claude-fable-5-2 --effort high` |
+| Claude-authored, not trivial | `role_runner.py reviewer --validation --model gpt-6.2-sol --effort high` (up to `xhigh`) |
+| GPT-authored, including work drafted on `gpt-6.1-sol` | `role_runner.py reviewer --validation --model claude-opus-5-5 --effort high` |
 
-- It runs automatically once, after all work for the request is done and its checks pass, over the combined final
-  diff, also when parallel subagents did the work; any earlier review needs the user's approval.
-- Give the reviewer the final diff, requirements, and check evidence.
-- The `gpt-6.2-astra` reviewer may split the review by area across several read-only subagents.
-- When the chosen reviewer is unavailable on a Claude-authored change, use the other of the two models at its table effort,
-  `gpt-6.1-terra` with `high` or `gpt-6.2-astra` with `xhigh`.
+- Run it once after all work is finished and its checks pass, over the combined final diff, including parallel work.
+  Follow [independent model validation](../../instructions/independent-model-validation.md) for approval, reviewer
+  availability, and effort. Give the reviewer the final diff, requirements, and check evidence.
 - The main session verifies findings and decides acceptance; do not start a second review round.
 
 ## Evidence

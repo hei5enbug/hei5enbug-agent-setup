@@ -43,9 +43,11 @@ Use these production settings unless a separately approved comparison qualifies 
 | Local scout | `gpt-6-luna`, `high` (up to `xhigh`) | `role_runner.py scout` with `gpt-6-luna`, `high` (up to `xhigh`), read-only; fallback `scout` with `claude-sonnet-5-5`, `medium` |
 | Implementation worker | `worker` uses the [GPT worker settings](model-routing.md#worker-model-by-difficulty). For the Sonnet runner and fallback, see [Codex implementation](codex-agents.md#implementation). | `implementation_worker` selects the [Claude Code implementation route](claude-agents.md#implementation). The `auto` and `claude` routes choose the Claude model by difficulty. The `claude` route stops on failure. The `codex` route uses the GPT worker settings. |
 | Public researcher | `role_runner.py researcher` with `gpt-6-luna`, `high` (up to `xhigh`), web search | `role_runner.py researcher` with `gpt-6-luna`, `high` (up to `xhigh`), web search; fallback `scout` with `claude-sonnet-5-5`, `medium`, which has web search and fetch tools |
-| Designer (`design` capability) | `designer` role with `gpt-6.2-astra`, `high` (up to `xhigh`); fallback `role_runner.py agent --name designer --fallback` with `claude-opus-5-5`, `high` (up to `xhigh`) | `designer` agent with `claude-opus-5-5`, `xhigh` (`high` by per-call `effort` for a change to existing UI); fallback `role_runner.py design` with `gpt-6.2-astra`, `high` (up to `xhigh`) |
+| Designer (`design` capability) | `role_runner.py design` with `claude-opus-5-5`, `xhigh`; fallback `designer` with `gpt-6.2-sol`, `xhigh` | `designer` agent with `claude-opus-5-5`, `xhigh`; fallback `role_runner.py design --fallback` with `gpt-6.2-sol`, `xhigh` |
 | Skill Builder trial execution and other non-review participants | `gpt-6.1-sol`, `xhigh` | `claude-opus-5-5`, `high` |
-| Skill review role (review persona, grader, comparator, analyzer) | `role_runner.py review` with `claude-opus-5-5`, `high` (up to `xhigh`); fallback `reviewer` with `gpt-6.1-terra`, `high` (up to `xhigh`) | `role_runner.py reviewer` with the `review_model` setting (default `gpt-6.2-astra`), `high` (up to `xhigh`); fallback `reviewer` with `claude-opus-5-5`, `high` |
+| Skill review role (review persona, grader, comparator, analyzer) | `role_runner.py review` with `gpt-6.2-sol`, `high` (up to `xhigh`); fallback `role_runner.py review --fallback` with `claude-opus-5-5`, `high` (up to `xhigh`) | `role_runner.py review` with the `review_model` setting (default `gpt-6.2-sol`), `high` (up to `xhigh`); see the capability table for fallback |
+
+For a simple design-related edit, the main session may skip design or run `design --model` with `claude-sonnet-5-5` (`high`) or `gpt-6.1-terra` (`xhigh`).
 
 Verify the role's effective model and effort from host records and relevant non-secret settings before relying
 on its result, or rely on the enforcement the host's agent rules name, such as the mod's role pinning or the role
@@ -56,6 +58,15 @@ fallback. Never silently substitute a model or effort, or change user settings t
 For public research, check that the host exposes the required public search and fetch tools and that the
 researcher role resolves to its pinned model and effort. If either condition fails, the main session continues
 under the existing service-access rules.
+
+## Astra use
+
+- For an assigned hard plan or design draft, use `claude-fable-5-2` at `high`. If unavailable, use
+  `gpt-6.2-astra` at `xhigh` automatically and report the fallback in the result. Use the registry’s `runner.hard_draft` pins with
+  `claude -p` for Fable and `codex exec` for Astra in the current worktree.
+- Whenever the main session proposes `gpt-6.2-astra` for difficult work, get the user's approval for that run
+  through Claude Code `AskUserQuestion` or Codex `request_user_input` with free-text input before dispatch.
+  Follow [asking the user](asking-the-user.md). Pass `--user-requested` when invoking the role runner after approval.
 
 ## Worker model by difficulty
 
@@ -91,8 +102,8 @@ and `high` and without the main conversation history. Verify the pin using the h
 
 A skill review role is read-only judgment work, including a review persona, grader, comparator, or analyzer. Use the
 reviewer route from the table first, following the host's skill-worker instructions. If it is missing,
-unauthenticated, limited, fails to start the pinned model, times out, or lacks model evidence, use the plugin
-`reviewer` role with the fallback model from the table. The reviewer returns findings only. The main session reviews
+unauthenticated, limited, fails to start the pinned model, times out, or lacks model evidence, use the applicable
+fallback in the capability table once. The reviewer returns findings only. The main session reviews
 the same material once and makes the final decision. Do not run another review round.
 
 Skill Builder's trial execution and other non-review participants use the host's upper model from the table. A review
@@ -133,12 +144,12 @@ The runner's mechanics are in [Claude Code agents](claude-agents.md#role-runner)
 |---|---|---|---|---|
 | investigation | `gpt-6-luna` / `high` (up to `xhigh`) (runner) | `claude-sonnet-5-5` / `medium` (`scout`) | `gpt-6-luna` / `high` (up to `xhigh`) (`scout`) | `claude-sonnet-5-5` / `medium` (runner) |
 | implementation | `claude-sonnet-5-5` / `high` (`worker`, per-call `model`) | `gpt-6.2-sol` / `high` (up to `xhigh`) (runner) | Codex worker model setting, registry pair `gpt-6-luna` / `high` (up to `xhigh`) (`worker`) | `claude-sonnet-5-5` / `high` (up to `xhigh`) (runner) |
-| design | `claude-opus-5-5` / `xhigh` (`designer`) | `gpt-6.2-astra` / `high` (up to `xhigh`) (runner) | `gpt-6.2-astra` / `high` (up to `xhigh`) (`designer`) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) |
+| design | `claude-opus-5-5` / `xhigh` (`designer`) | `gpt-6.2-sol` / `xhigh` (runner) | `claude-opus-5-5` / `xhigh` (runner) | `gpt-6.2-sol` / `xhigh` (`designer`) |
 | language | `gpt-6.1-terra` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) | `gpt-6.1-terra` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) |
-| review | `gpt-6.2-astra` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (`reviewer`) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) | `gpt-6.1-terra` / `high` (up to `xhigh`) (`reviewer`) |
+| review | `gpt-6.2-sol` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (`reviewer`) | `gpt-6.2-sol` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) |
 
 The Claude Code `review` primary uses the `review_model` setting in place of its default model; independent
 validation does not use it. When that primary
-resolves to a Claude model, the Claude Code `review` fallback is `gpt-6.2-astra` / `high` (up to `xhigh`) through the
+resolves to a Claude model, the Claude Code `review` fallback is `gpt-6.2-sol` / `high` (up to `xhigh`) through the
 role runner instead of the `reviewer` entry. An entry marked `(runner)` runs through the role runner, and an entry
 marked with an agent name runs that plugin agent on its pinned model and effort.

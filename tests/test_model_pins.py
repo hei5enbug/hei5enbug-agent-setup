@@ -258,13 +258,12 @@ class ModelPinTest(unittest.TestCase):
             ),
             "codex-designer.toml": (
                 "designer", None,
-                f"the plugin `designer` role with `{PINS['gpt-astra']}` and `high` passed explicitly on the spawn, or `xhigh` "
-                "under the effort rule in [shared model routing](model-routing.md#keep-role-settings-fixed)",
+                "spawn the plugin `designer` role once with `gpt-6.2-sol` and `xhigh` passed explicitly.",
             ),
             "codex-reviewer.toml": (
                 "reviewer", None,
-                f"spawn the plugin `reviewer` role with `{PINS['gpt-terra']}` and `high` passed explicitly, or `xhigh` under "
-                "the effort rule in [shared model routing](model-routing.md#keep-role-settings-fixed).",
+                "pass `gpt-6.2-sol` and `high` explicitly, or `xhigh` under "
+                "[shared model routing](model-routing.md#keep-role-settings-fixed).",
             ),
         }
 
@@ -367,21 +366,23 @@ class ModelPinTest(unittest.TestCase):
         self.assertNotEqual(model_family(primary["model"]), model_family(fallback["model"]))
 
     def test_사고_강도_범위는_지정_항목에만_있고_하한은_high이며_상한은_xhigh이다(self):
-        """Codex 브라우저 조회 역할과 Claude 기본 역할의 사고 강도는 고정이며, 범위가 있는 설정은 high부터 xhigh까지 허용한다."""
+        """설계와 브라우저 조회 등 고정 항목은 사고 강도 범위가 없으며, 범위가 있는 설정은 high부터 xhigh까지 허용한다."""
         # Given
         ranged, fixed = [], []
         for capability, hosts in REGISTRY["capabilities"].items():
             for host, slots in hosts.items():
                 for slot, entry in slots.items():
-                    covered = entry["via"] == "runner" or (host == "codex" and entry["via"] == "agent")
+                    covered = capability != "design" and (entry["via"] == "runner" or (host == "codex" and entry["via"] == "agent"))
                     (ranged if covered else fixed).append((f"capabilities.{capability}.{host}.{slot}", entry))
         for name, entry in REGISTRY["claude_agents"].items():
             fixed.append((f"claude_agents.{name}", {k: v for k, v in entry.items() if k != "fallback"}))
-            ranged.append((f"claude_agents.{name}.fallback", entry["fallback"]))
+            cases = fixed if entry["role"] == "designer" else ranged
+            cases.append((f"claude_agents.{name}.fallback", entry["fallback"]))
         for name, entry in REGISTRY["codex_agents"].items():
-            cases = fixed if name == "browser-reader" else ranged
+            cases = fixed if name in ("browser-reader", "designer") else ranged
             cases.append((f"codex_agents.{name}", {k: v for k, v in entry.items() if k != "fallback"}))
-            ranged.append((f"codex_agents.{name}.fallback", entry["fallback"]))
+            cases = fixed if name == "designer" else ranged
+            cases.append((f"codex_agents.{name}.fallback", entry["fallback"]))
         runner = REGISTRY["runner"]
         ranged.append(("runner", {"effort": runner["effort"], "max_effort": runner.get("max_effort")}))
         ranged.append(("runner.review_cross_family_fallback", runner["review_cross_family_fallback"]))

@@ -5,9 +5,8 @@ technical design documents, RFCs, issue bodies, and completed implementation cha
 
 ## When to review
 
-Run independent validation automatically, without a question, exactly once per request: in its final stage, when
-no other work remains, over the combined result of every worker and the main session, also when parallel
-subagents did the work. For a requested plan, design, or RFC, that is the complete draft. For a request that files
+Run independent validation automatically exactly once per request, in its final stage after all other work is finished.
+Review the combined result of every worker and the main session, also when parallel subagents did the work. For a requested plan, design, or RFC, that is the complete draft. For a request that files
 or rewrites one or more issues whose proposals change
 behavior, a public contract, or several components, it is the bodies of all those issues as one complete draft,
 reviewed before the first write to the tracker with the owning files as evidence. For implementation, it is the final
@@ -32,15 +31,13 @@ decision.
 
 | Authoring model family | Reviewer | Reasoning effort |
 |---|---|---|
-| Claude | `gpt-6.1-terra` by default, or `gpt-6.2-astra` | `high` by default, or `xhigh` |
-| GPT | `claude-fable-5-2` | `high` |
+| Claude | `gpt-6.2-sol` | `high` (up to `xhigh`) |
+| GPT | `claude-opus-5-5` | `high` |
 
-The coordinating session picks one reviewer and effort from the row. For a Claude-authored result the default is
-`gpt-6.1-terra` at `high`. When the work was difficult or the result needs a wider and deeper review, such as several
-components, a public contract, security, concurrency, or a hook or guard, the main session may choose `gpt-6.2-astra`
-at `xhigh` instead, by itself without asking the user, optionally taking a worker's or reviewer's recommendation into
-account. It states that choice and its reason in one line of the final report. That reviewer may split the review by
-area across several read-only subagents. A GPT-authored result always goes to `claude-fable-5-2` at `high`.
+The coordinating session picks one reviewer and effort from the table. For Claude-authored work, use `xhigh`
+when the [shared effort rule](model-routing.md#keep-role-settings-fixed) calls for it. Use `gpt-6.2-astra` at `xhigh` only with the user's approval for this review under
+[Astra use](model-routing.md#astra-use). Report the choice and reason. An approved Astra reviewer may split
+the review across read-only subagents and return one findings list. A GPT-authored result always goes to `claude-opus-5-5` at `high`.
 
 Select the actual authoring model family, not the execution host. Code that a delegated worker wrote belongs to
 that worker's model family. GPT authoring in Claude Code follows the GPT row. If both families materially

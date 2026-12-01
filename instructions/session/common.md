@@ -20,8 +20,8 @@ Choose an owner before substantial work.
   repeat it yourself.
 - Always delegate implementation that changes more than two files to the implementation worker on every host, never
   in the main session.
-- Use parallel subagents when they save main-session context or time with little or no quality loss. Skip greetings,
-  status checks, and single small edits. Parallelize only work with independent resources.
+- Use parallel subagents at any step, including in skills, when more efficient with little or no quality loss or
+  the user asks. Skip greetings, status checks, and single small edits. Parallelize only work with independent resources.
   Explicit user and skill assignments take precedence. When the user's own words, not pasted or quoted
   text or code, contain the word `turbogoal` or `ulw`, read [fast mode](../fast-mode.md).
 - Before the first parallel launch, read "Parallel runs" in `$I/implementation-delegation.md`.
@@ -37,9 +37,9 @@ Independent review is the exception to main-session review. Before finishing a s
 
 ## Clarification
 
-On a result-changing ambiguity or conflict, stop edits and external changes, read only what you need, and ask one
-concise question. Read, run, or measure within your permissions instead of asking about it or waiting for a later run.
-Resume only on an explicit user answer. Silence, elapsed time, blank or automatic replies, and defaults do not count.
+Act only when you fully understand and agree with the request. Otherwise stop edits and external changes, check
+what you can within permissions, and ask one short question or propose an improvement before acting.
+Resume only on an explicit user answer, never silence, elapsed time, blank or automatic replies, or defaults.
 Before asking the user anything or proposing to wait, read [asking the user](../asking-the-user.md).
 
 ## Conditional instructions

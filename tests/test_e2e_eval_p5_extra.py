@@ -115,7 +115,8 @@ def test_변형이_지정된_한_줄만_제거한다(tmp_path, name, file, line)
     """조회 위임과 규칙 조사 변형은 지정된 문장 한 줄만 제거한다."""
     # Given
     variant = command.load_variant(VARIANTS, name)
-    original = (REPO / file).read_text(encoding="utf-8").splitlines(keepends=True)
+    baseline = Path(plugin_export.export_for_variant(REPO, tmp_path, {**variant, "remove": []})["path"])
+    original = (baseline / file).read_text(encoding="utf-8").splitlines(keepends=True)
     available_rules = rule_groups.list_groups(rule_groups.read_texts(REPO))
 
     # When

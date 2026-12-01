@@ -46,7 +46,7 @@ repository's worktree, also in a task that changes several repositories; the tic
   A session an agent starts never uses `claude-fable-5-2`, `fable`, or `gpt-6.2-astra` unless the user names that
   model. `--model <id> --effort <level>` carries the pair on the three Orca commands and on a `claude` command. On a
   `codex` command the pair is `-m <id> -c model_reasoning_effort="<level>"`. A plugin hook denies a start that names no
-  model or one of those two. The plugin's role runner and agents are not session starts, and keep their pinned models.
+  model or a reserved model without that request. For plugin roles, apply [Astra use](model-routing.md#astra-use).
 - When the plugin denies a session start for low memory, read [remote compute](remote-compute.md) before waiting.
   If the handoff still has to wait, record it as waiting for memory and start it after another session of this
   task finishes or is cleaned up, never polling memory.

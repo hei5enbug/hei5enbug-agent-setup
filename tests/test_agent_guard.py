@@ -129,8 +129,8 @@ class AgentGuardTest(unittest.TestCase):
         pinned = {
             "scout": ("gpt-6-luna", "high"),
             "worker": ("gpt-6-luna", "high"),
-            "designer": ("gpt-6.2-astra", "high"),
-            "reviewer": ("gpt-6.1-terra", "high"),
+            "designer": ("gpt-6.2-sol", "xhigh"),
+            "reviewer": ("gpt-6.2-sol", "high"),
         }
 
         # When
@@ -193,9 +193,9 @@ class AgentGuardTest(unittest.TestCase):
         self.assertEqual(["deny", "deny", "deny", None, "deny", "deny"], decisions)
 
     def test_Codex_scout_designer_reviewer는_high와_xhigh를_허용하고_그_밖의_effort는_거부한다(self):
-        """레지스트리의 범위가 있는 세 역할은 자기 모델의 high와 xhigh 스폰을 허용하고 medium과 max는 거부한다."""
+        """scout과 reviewer는 high와 xhigh를 허용하고, designer는 xhigh만 허용한다."""
         # Given
-        roles = {"scout": "gpt-6-luna", "designer": "gpt-6.2-astra", "reviewer": "gpt-6.1-terra"}
+        roles = {"scout": "gpt-6-luna", "designer": "gpt-6.2-sol", "reviewer": "gpt-6.2-sol"}
         for name in roles:
             self.write(self.codex_home / "agents" / f"{name}.toml", f'name = "{name}"\n')
         efforts = ["high", "xhigh", "medium", "max"]
@@ -207,7 +207,8 @@ class AgentGuardTest(unittest.TestCase):
         }
 
         # Then
-        self.assertEqual({name: [None, None, "deny", "deny"] for name in roles}, decisions)
+        self.assertEqual({"scout": [None, None, "deny", "deny"], "designer": ["deny", None, "deny", "deny"],
+                          "reviewer": [None, None, "deny", "deny"]}, decisions)
 
     def test_Codex_worker는_설정한_effort부터_xhigh까지만_허용한다(self):
         """high 설정은 high와 xhigh를 허용하고, xhigh 설정은 xhigh만 허용하며, 그 밖의 effort는 거부한다."""

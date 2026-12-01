@@ -121,7 +121,7 @@ class CodexWorkerContractTest(unittest.TestCase):
         )
         for lookup in ("developers.openai.com", "learn.chatgpt.com", "model selector"):
             self.assertNotIn(lookup, section)
-        self.assertEqual({"gpt-6-luna", "gpt-6.2-astra", "gpt-6.1-terra"}, set(re.findall(r"gpt-[\w.-]+", re.sub(r"\]\([^)]*\)", "]", text))))
+        self.assertEqual({"gpt-6-luna", "gpt-6.2-sol"}, set(re.findall(r"gpt-[\w.-]+", re.sub(r"\]\([^)]*\)", "]", text))))
 
     def test_전체_기록_fork로는_worker를_만들지_않는다(self):
         """전체 기록 fork는 재정의를 거부하므로 범위를 한정한 맥락으로 worker를 생성한다."""
@@ -230,19 +230,16 @@ class CodexWorkerContractTest(unittest.TestCase):
         for phrase in expected:
             self.assertIn(phrase, section)
 
-    def test_디자인_작업은_designer_역할을_먼저_쓰고_실패하면_실행기_대체를_한_번_쓴다(self):
-        """디자인 작업은 designer 역할로 먼저 실행하고, 실패하면 역할 실행기의 designer 대체 항목을 한 번 쓴다."""
+    def test_디자인_작업은_실행기를_먼저_쓰고_실패하면_designer_역할을_한_번_쓴다(self):
+        """디자인 작업은 역할 실행기로 먼저 실행하고, 실패하면 designer 역할을 한 번 쓴다."""
         # Given
         text = CODEX_AGENTS.read_text(encoding="utf-8")
         expected = (
-            "The primary is the plugin `designer` role with `gpt-6.2-astra` and `high` passed explicitly on the spawn, or "
-            "`xhigh` under the effort rule in [shared model routing](model-routing.md#keep-role-settings-fixed);",
-            "verify it under the spawned role verification section below.",
-            "run the fallback once through the role runner from the repository root:",
-            "python3 <Source directory>/scripts/role_runner.py agent --name designer --fallback --host codex "
+            "role_runner.py design --host codex --instructions <Source directory>/agents/designer.md",
             "--add-dir <allowed path> --assignment <file> --result <file>",
-            "Request network access through the normal Codex approval flow if the sandbox blocks it.",
-            "On runner exit 3 or 4, continue in the main session.",
+            "On runner exit 3 or 4, spawn the plugin `designer` role once with `gpt-6.2-sol` and `xhigh` passed explicitly.",
+            'Verify it under "Spawned role verification" below.',
+            "If unavailable, continue in the main session.",
         )
 
         # When
@@ -354,13 +351,13 @@ class CodexWorkerContractTest(unittest.TestCase):
             "--assignment <file> --result <file>",
             skill_workers,
         )
-        self.assertIn("Accept the result file only on exit 0; the runner verifies the model from the host record.", skill_workers)
+        self.assertIn("Accept the result file only on exit 0. On exit 3 or 4, retry once with `--fallback`.", skill_workers)
         self.assertIn(
-            "On runner exit 3 or 4, spawn the plugin `reviewer` role with `gpt-6.1-terra` and `high` passed explicitly, "
-            "or `xhigh` under the effort rule in [shared model routing](model-routing.md#keep-role-settings-fixed)",
+            "To run the plugin `reviewer` role when a Claude reviewer is unavailable, pass `gpt-6.2-sol` and `high` explicitly, "
+            "or `xhigh` under [shared model routing](model-routing.md#keep-role-settings-fixed)",
             skill_workers,
         )
-        self.assertIn("Verify it under the spawned role verification section below.", skill_workers)
+        self.assertIn("Verify the spawned role below.", skill_workers)
         self.assertNotIn("claude -p", skill_workers)
         self.assertNotIn("modelUsage", skill_workers)
         self.assertNotIn("substitution", skill_workers)

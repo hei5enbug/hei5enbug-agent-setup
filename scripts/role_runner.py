@@ -23,7 +23,7 @@ from role_runner_command import claude_command, claude_tools, codex_command, san
 from role_runner_config import (  # noqa: E402
     AGENT_TARGET, CAPABILITIES, CODEX_HOOKS_MESSAGE, DEFAULT_REVIEW_MODEL, EXIT_EVIDENCE, EXIT_OK,
     EXIT_CAP, EXIT_RUN, EXIT_USAGE, GUARD_SWITCH_MESSAGE, GUARD_UNKNOWN_MESSAGE, HOST_NAMES, MCP_NETWORK_RULE, PREFLIGHT_PROMPT,
-    REGISTRY, REVIEW_MODEL_ENV, REVIEW_MODELS, ROLE_DEFINITIONS, VALIDATION_SENTENCE, validation_sentence,
+    REGISTRY, REVIEW_MODEL_ENV, REVIEW_MODELS, ROLE_DEFINITIONS, SIMPLE_DESIGN, VALIDATION_SENTENCE, validation_sentence,
     ROLE_ENTRY, ROLE_MODEL, ROLE_SENTENCES, ROLES, WRITING_CAPABILITIES, Run, RunnerError, UsageError,
     build_parser,
 )
@@ -292,7 +292,7 @@ def capability_model(target: str, host: str) -> str:
 
 
 def capability_fallback(target: str, host: str, primary: str) -> dict:
-    """Return a capability's fallback entry. A review on Claude whose primary resolves to Claude falls back cross-family to Astra."""
+    """Use the GPT fallback when the configured Claude Code review model is a Claude model."""
     if target == "review" and host == "claude" and runner_for(primary) == "claude":
         return REGISTRY["runner"]["review_cross_family_fallback"]
     return CAPABILITIES[target][host]["fallback"]
@@ -300,7 +300,7 @@ def capability_fallback(target: str, host: str, primary: str) -> dict:
 
 def default_reviewer_model(args: argparse.Namespace) -> str:
     """The reviewer model without --model: a validation run takes the default of the independent review of a
-    Claude-authored result; any other reviewer run takes the review model setting."""
+    Claude-authored result; any other reviewer run uses the runner default."""
     if args.validation:
         return REGISTRY["runner"]["independent_review"]["claude"][0]
     return DEFAULT_REVIEW_MODEL
@@ -337,6 +337,8 @@ def resolve(args: argparse.Namespace) -> Run:
     host = args.host or default_host()
     primary = capability_model(target, host)
     entry = capability_fallback(target, host, primary) if args.fallback else CAPABILITIES[target][host]["primary"]
+    if target == "design" and not args.fallback and args.model in SIMPLE_DESIGN:
+        entry = {**SIMPLE_DESIGN[args.model], "via": "runner"}
     if entry["via"] != "runner" and args.model is None and not args.user_requested:
         raise UsageError(
             f"The {host} {'fallback' if args.fallback else 'primary'} entry of {target} has via {entry['via']!r}; "

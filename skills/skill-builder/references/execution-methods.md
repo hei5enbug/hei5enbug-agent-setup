@@ -52,19 +52,19 @@ A skill-assigned review role, such as a review persona, grader, comparator, or a
 returns findings only and bases every finding or grade on quoted evidence. It returns the JSON its agent file defines
 instead of writing a file, and the main session saves that JSON to the path the agent file names. Use the host's review
 route in the table below first, following the host's skill-worker instructions. If it is missing, unauthenticated,
-limited, fails to start the pinned model, times out, lacks model evidence, or returns unusable output, use the `reviewer`
+limited, fails to start the pinned model, times out, lacks model evidence, or returns unusable output, use the
 fallback in the table below and report the substitution once. If both routes fail or are unavailable, grade inline and
 report why each route could not be used. Report any comparison or analysis that neither route could complete as unavailable.
 The main session reviews the same material once and makes the final decision. Do not run another review round.
 
 | Executing host | Trial and other non-review participants | Effort | Review route |
 |---|---|---|---|
-| Codex | `gpt-6.1-sol` | `xhigh` | `claude -p` with `claude-opus-5-5`, `high`; fallback `reviewer` with `gpt-6.1-terra`, `xhigh` |
-| Claude Code | `claude-opus-5-5` | `high` | `role_runner.py reviewer` with the model in the session line "Review model" (default `gpt-6.2-astra`), `xhigh`; fallback `reviewer` with `claude-opus-5-5`, `high` |
+| Codex | `gpt-6.1-sol` | `xhigh` | `role_runner.py review` with `gpt-6.2-sol`, `high` (up to `xhigh`); use `--fallback` for `claude-opus-5-5` |
+| Claude Code | `claude-opus-5-5` | `high` | `role_runner.py reviewer` with the model in the session line "Review model" (default `gpt-6.2-sol`), `high` (up to `xhigh`); use the host’s cross-family fallback |
 | Other hosts | Available upper model | Highest suitable supported effort | Use a verified cross-family reviewer route and its documented fallback; otherwise mark review unavailable. |
 
-On Claude Code, use `role_runner.py` only when the plugin session supplies its path and invocation contract.
-In standalone use, run `codex exec` with `gpt-6.2-astra`, `xhigh`, and a read-only sandbox instead; verify the
+Use `role_runner.py` only when the plugin session supplies its path and invocation contract.
+In standalone use, run `codex exec` with `gpt-6.2-sol`, `high`, and a read-only sandbox instead; verify the
 model and effort in its rollout `turn_context` before accepting the result. The table's reviewer fallback still applies.
 
 Trial execution and other non-review participants stay on the host's model family at its upper model. Review roles use

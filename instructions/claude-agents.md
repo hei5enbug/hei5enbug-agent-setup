@@ -28,7 +28,8 @@ python3 <Source directory>/scripts/role_runner.py <scout|researcher|reviewer|wor
 ```
 
 It runs the role on its pinned model, effort, and permissions, verifies the host record, and ends with one JSON
-line. Never run `cd` before it. Add `--model <id>` only for `reviewer` and for a GPT worker's model choice, and `--add-dir <dir>` only for `worker`, a
+line. Never run `cd` before it. Use `--model <id>` for `reviewer`, GPT worker model selection, or the simple design
+route in [shared model routing](model-routing.md#keep-role-settings-fixed). Use `--add-dir <dir>` for `worker`, a
 writing capability, or a `write` agent. Add `--effort xhigh` only under the effort rule in
 [shared model routing](model-routing.md#keep-role-settings-fixed). For several read-only assignments of one target,
 repeat `--assignment` and `--result` in one call under the [shared delegation rules](session/common.md#delegation).
@@ -62,7 +63,7 @@ in its status line, with the same model, effort, and sandbox settings.
 |---|---|
 | `scout` | `hei5enbug-agent-setup:scout` |
 | `researcher` | `hei5enbug-agent-setup:scout`, only when public search and fetch tools are available |
-| `reviewer` for a skill review role | `hei5enbug-agent-setup:reviewer` |
+| `reviewer` for a skill review role | Use `hei5enbug-agent-setup:reviewer` after a GPT run. After a Claude run, see [Skill workers](claude-agents.md#skill-workers). |
 | `reviewer` for independent validation | None. Report that independent validation was not performed. |
 | `worker` | Inspect the partial diff, then `hei5enbug-agent-setup:worker` |
 
@@ -116,7 +117,8 @@ delegated work. It covers that work only; the next delegation without a request 
 ## Skill workers
 
 - A skill review role is read-only judgment work, including a review persona, grader, comparator, or analyzer. Run
-  the `reviewer` role with `--model` set to the model in the session line "Review model".
+  the `reviewer` role with `--model` set to the session line "Review model". If a Claude model fails, use
+  the GPT fallback from the capability table via `review --fallback` with the same model in `HEI5ENBUG_REVIEW_MODEL`.
 - Independent validation, when it is due under independent model validation, runs the `reviewer` role with `--model`
   and effort set to the reviewer that file selects. Pass `--validation` too. The "Review model" line does not apply to it.
 - Send a local-evidence research ticket or bounded public research through the `investigation` capability.
@@ -150,8 +152,8 @@ session file assigns to the main session. Never use any other implementation age
 - Never pass a per-invocation model to any other plugin agent on an invocation or resume, because that overrides its
   definition, which pins the model and effort that shared model routing lists. The only exception is the user's own
   request under "Requested model or effort", which also applies to `worker`.
-- Pass `effort: "high"` on the designer call for a change to existing UI; pass no effort for a new screen or
-  component, which keeps `xhigh`. A per-invocation `effort` on any plugin agent call is allowed only at or below the
+- Before assigning a hard design draft, read [Astra use](model-routing.md#astra-use). For other delegated design,
+  use the pinned `xhigh` effort for the designer. A per-invocation `effort` on a plugin agent call is allowed only at or below the
   role's pinned effort; never raise it. The mod keeps it for every request of that agent and records it as
   `call_effort`. Check the run against that effort.
 - The bullets below apply whenever a plugin agent runs: a runner fallback, the `worker`, and the designer.

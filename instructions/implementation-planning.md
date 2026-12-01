@@ -29,6 +29,8 @@ repair adjacent issues unless the user includes them or the requested result can
 
 ## 2. Implementation planning
 
+Before assigning a hard plan draft, read [Astra use](model-routing.md#astra-use).
+
 Choose the smallest implementation strategy that satisfies the frozen scope. Name the concrete modules,
 files, interfaces, schemas, configuration, migrations, and tests that must change when evidence identifies
 them. State behavior and contract changes before listing file edits. Record dependencies and prerequisite

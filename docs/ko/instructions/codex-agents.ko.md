@@ -43,10 +43,9 @@
   python3 <Source directory>/scripts/role_runner.py review --host codex --instructions <role file> --assignment <file> --result <file>
   ```
 
-  결과 파일은 종료 코드 0일 때만 인정하며, 실행기가 호스트 기록으로 모델을 검증한다. 종료 코드 3 또는 4이면 플러그인
-  `reviewer` 역할을 `gpt-6.1-terra`과 `high`를 명시해 시작하며,
-  [공유 모델 라우팅](model-routing.ko.md#역할-설정-유지)의 사고 강도 규칙에 따라 `xhigh`를 전달한다.
-  아래 '생성된 역할 검증' 절을 거친다.
+  종료 코드가 0일 때만 결과 파일을 사용한다. 3이나 4이면 `--fallback`으로 한 번 실행한다.
+  Claude 검토자를 쓸 수 없어 플러그인 `reviewer` 역할을 실행할 때는 `gpt-6.2-sol`과 `high`를 명시한다.
+  [공유 모델 라우팅](model-routing.ko.md#역할-설정-유지)에 따라 `xhigh`까지 높일 수 있다. 아래 절에 따라 역할을 검증한다.
 - 로컬 근거 조사 티켓은 `scout`, 공개 자료 조사는 웹 검색을 쓸 수 있고 설정을 확인한 뒤 `researcher` 실행기 역할에
   맡긴다. 비공개 자료나 인증이 필요한 원격 접근, 이슈 트래커와 풀 리퀘스트 서비스 같은 외부 도구 작업은
   `implementation` 기능으로, 수정은 스킬이 지정한 기능 작업자로 보낸다. 그 밖에는 메인 세션에서 처리한다.
@@ -89,17 +88,15 @@
 
 ## 디자인 작업
 
-`design` 기능(UI 코드, 시각 디자인, 다이어그램이나 이미지, 기술 설계 문서 초안 작성)은 capability 표의 `codex` 항목을
-따른다. 기본 경로는 플러그인 `designer` 역할을 `gpt-6.2-astra`와 `high`를 명시해 생성하는 것이며,
-[공유 모델 라우팅](model-routing.ko.md#역할-설정-유지)의 사고 강도 규칙에 따라 `xhigh`를 전달한다.
-아래 '생성된 역할 검증' 절을 거친다. 그 경로가 실패하면 대체 항목을 한 번 쓴다. 저장소 루트에서 역할 실행기로 실행한다.
+난이도가 높은 설계 초안을 맡기기 전에 [Astra 사용](model-routing.ko.md#astra-사용)을 읽는다.
+그 밖의 `design` 작업은 저장소 루트에서 Codex 기본 경로를 실행한다.
 
 ```text
-python3 <Source directory>/scripts/role_runner.py agent --name designer --fallback --host codex --add-dir <allowed path> --assignment <file> --result <file>
+python3 <Source directory>/scripts/role_runner.py design --host codex --instructions <Source directory>/agents/designer.md --add-dir <allowed path> --assignment <file> --result <file>
 ```
 
-- 샌드박스가 네트워크를 막으면 일반 Codex 승인 흐름으로 네트워크 접근을 요청한다.
-- 실행기가 종료 코드 3 또는 4로 끝나면 메인 세션에서 계속한다.
+종료 코드가 3이나 4이면 플러그인 `designer` 역할을 `gpt-6.2-sol`과 `xhigh`를 명시해 한 번 실행한다.
+아래 절에 따라 검증한다. 이 경로도 사용할 수 없으면 메인 세션에서 계속한다.
 
 ## 생성된 역할 검증
 

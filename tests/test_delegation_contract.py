@@ -24,7 +24,10 @@ def test_두_호스트는_가벼운_위임_기준과_검토_연결만_항상_받
         "Always delegate implementation that changes more than two files to the implementation worker on every host",
         "except the kinds the host session file assigns to the main session",
         "Delegate investigation of more than three files or a long log as independent questions run together",
+        "Use parallel subagents at any step, including in skills, when more efficient with little or no quality loss or the user asks.",
         "Parallelize only work with independent resources",
+        "Act only when you fully understand and agree with the request.",
+        "ask one short question or propose an improvement before acting.",
         "continue authorized work in the main session",
         "Independent review is the exception to main-session review",
     ]
@@ -199,7 +202,7 @@ def test_메인_대체_처리는_부분_작업과_권한_검증을_보존한다(
 
 
 def test_중요_변경의_독립_검토는_개별_승인과_실제_설정_확인을_요구한다():
-    """구현 검토는 최종 단계에서 자동으로 한 번 수행하고 더 이른 검토만 승인을 요구하며, 실제 모델·사고 강도와 미추적 변경까지 확인한다."""
+    """구현 검토는 최종 단계에서 자동으로 한 번 수행하고 더 이른 검토와 Astra 사용에 승인을 요구하며, 실제 모델·사고 강도와 미추적 변경까지 확인한다."""
     # Given
     path = REPO / "instructions/independent-model-validation.md"
 
@@ -210,8 +213,10 @@ def test_중요_변경의_독립_검토는_개별_승인과_실제_설정_확인
     assert "completed implementation changes" in text
     assert "runs only when the user approves it for that deliverable" in text
     assert "exactly one reviewer that the mapping below selects" in text
-    assert "| Claude | `gpt-6.1-terra` by default, or `gpt-6.2-astra` | `high` by default, or `xhigh` |" in text
-    assert "| GPT | `claude-fable-5-2` | `high` |" in text
+    assert "exactly once per request, in its final stage after all other work is finished" in text
+    assert "also when parallel subagents did the work" in text
+    assert "| Claude | `gpt-6.2-sol` | `high` (up to `xhigh`) |" in text
+    assert "| GPT | `claude-opus-5-5` | `high` |" in text
     assert "the `review_model` setting" not in text
     assert "Code that a delegated worker wrote belongs to that worker's model family." in text
     assert "A role runner exit code 3 or 4 means the same." in text
@@ -224,21 +229,25 @@ def test_중요_변경의_독립_검토는_개별_승인과_실제_설정_확인
     assert "Routine author inspection and required tests still run" in text
 
 
-def test_기본_검토자는_terra_high이고_astra_xhigh는_메인_세션이_어려운_작업에_스스로_고르며_나누어_검토할_수_있다():
-    """검토자 선택 문장이 terra/high 기본값, astra/xhigh 선택 조건과 이유 한 줄 보고, 영역별 분할 허용을 잃으면 비용 규칙이 깨지므로 모두 적혀 있어야 한다."""
+def test_Astra는_Fable을_쓸_수_없는_초안에_자동_대체하고_메인_세션의_선택에는_매번_승인이_필요하다():
+    """Astra는 Fable을 쓸 수 없는 어려운 초안에 자동으로 쓰고, 메인 세션이 제안한 실행은 호스트 질문 창에서 매번 승인받는다."""
     # Given
-    text = " ".join((REPO / "instructions/independent-model-validation.md").read_text().split())
+    routing = (REPO / "instructions/model-routing.md").read_text()
+    hard_draft = context.REGISTRY["runner"]["hard_draft"]
+    validation = (REPO / "instructions/independent-model-validation.md").read_text()
 
     # When
-    selection = text.split("## Reviewer selection")[1].split("Select the actual authoring model family")[0]
+    astra = " ".join(routing.split("## Astra use")[1].split("## Worker model by difficulty")[0].split())
 
     # Then
-    assert "the default is `gpt-6.1-terra` at `high`" in selection
-    assert "the main session may choose `gpt-6.2-astra` at `xhigh` instead, by itself without asking the user" in selection
-    for condition in ("difficult", "several components", "a public contract", "security", "concurrency", "a hook or guard"):
-        assert condition in selection
-    assert "states that choice and its reason in one line of the final report" in selection
-    assert "may split the review by area across several read-only subagents" in selection
-    assert "by scope and risk" not in text
-    assert "one bounded component" not in text
-    assert "also when parallel subagents did the work" in text
+    assert hard_draft == {
+        "primary": {"model": "claude-fable-5-2", "effort": "high"},
+        "fallback": {"model": "gpt-6.2-astra", "effort": "xhigh"},
+    }
+    assert "hard plan or design draft, use `claude-fable-5-2` at `high`" in astra
+    assert "If unavailable, use `gpt-6.2-astra` at `xhigh` automatically and report the fallback" in astra
+    assert "get the user's approval for that run" in astra
+    assert "Claude Code `AskUserQuestion` or Codex `request_user_input` with free-text input" in astra
+    assert "Pass `--user-requested`" in astra
+    assert "only with the user's approval for this review" in validation
+    assert "may split" in validation

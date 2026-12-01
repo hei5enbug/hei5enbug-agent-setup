@@ -117,14 +117,14 @@ through the role runner, and one the current host can run in-host uses the named
 |---|---|---|
 | Codex | Plugin `worker` role, verified from its rollout record; with `codex_worker_model` `auto` (default) the main session picks per assignment, and with `claude-sonnet-5-5` `role_runner.py implementation --host codex --fallback` runs first; fallback after the GPT worker fails or stops on a usage limit: the same runner command | `codex_worker_model` (default `auto`: `gpt-6-luna` for easy work, `gpt-6.2-sol` for hard or unsure work) and `codex_worker_effort` (default `high`, up to `xhigh`); fallback `claude-sonnet-5-5`, `high` (up to `xhigh`) |
 | Claude Code | With `implementation_worker` `auto` (default), the main session spawns `hei5enbug-agent-setup:worker` with `model: haiku` for easy work or `model: sonnet` for normal or hard work; `role_runner.py implementation --fallback`, with the worker model by difficulty, when a Claude route fails or stops on a usage limit. A fixed setting forces `haiku`, `sonnet`, or `opus` (the `worker` agent on that model only), `sol` (`gpt-6.2-sol`), or `codex` (`role_runner.py worker`, model by difficulty) | `claude-haiku-5-5` (easy) or `claude-sonnet-5-5` (normal or hard), each at `worker_effort` (default `high`); `gpt-6-luna` for easy work or `gpt-6.2-sol` for hard work, `high` (up to `xhigh`) (fallback and `codex`); `gpt-6.2-sol`, `high` (up to `xhigh`) (`sol`) |
-| Codex, designer | Plugin `designer` role with the pinned model, verified from its rollout record; fallback `role_runner.py agent --name designer --fallback` | `gpt-6.2-astra`, `high` (up to `xhigh`); fallback `claude-opus-5-5`, `high` (up to `xhigh`) |
-| Claude Code, designer | `hei5enbug-agent-setup:designer`, verified from its subagent record or the mod's role pinning; fallback `role_runner.py design` | `claude-opus-5-5`, `xhigh`, or `high` by per-call `effort` for a change to existing UI; fallback `gpt-6.2-astra`, `high` (up to `xhigh`) |
+| Codex, designer | `role_runner.py design`; fallback plugin `designer`, verified from its rollout record | `claude-opus-5-5`, `xhigh`; fallback `gpt-6.2-sol`, `xhigh` |
+| Claude Code, designer | `hei5enbug-agent-setup:designer`, verified from its subagent record or the mod’s role pinning; fallback `role_runner.py design --fallback` | `claude-opus-5-5`, `xhigh`; fallback `gpt-6.2-sol`, `xhigh` |
 | Codex, local scout | Plugin `scout` role, verified from its rollout record | `gpt-6-luna`, `high` (up to `xhigh`) |
 | Claude Code, local scout | `role_runner.py scout`; fallback `hei5enbug-agent-setup:scout` | `gpt-6-luna`, `high` (up to `xhigh`); fallback `claude-sonnet-5-5`, `medium` |
 | Codex, public researcher | `role_runner.py researcher`, which uses web search and no shell network, verified from its session record | `gpt-6-luna`, `high` (up to `xhigh`) |
 | Claude Code, public researcher | `role_runner.py researcher`, which uses web search and no shell network; fallback `hei5enbug-agent-setup:scout`, which has web search and fetch tools | `gpt-6-luna`, `high` (up to `xhigh`); fallback `claude-sonnet-5-5`, `medium` |
-| Codex, skill review | `role_runner.py review`; fallback plugin `reviewer`, verified from its rollout record | `claude-opus-5-5`, `high` (up to `xhigh`); fallback `gpt-6.1-terra`, `high` (up to `xhigh`) |
-| Claude Code, skill review | `role_runner.py reviewer` with the `review_model` setting; fallback `hei5enbug-agent-setup:reviewer` | `review_model` (default `gpt-6.2-astra`), `high` (up to `xhigh`); fallback `claude-opus-5-5`, `high` |
+| Codex, skill review | `role_runner.py review`; `--fallback` on failure | `gpt-6.2-sol`, `high` (up to `xhigh`); fallback `claude-opus-5-5`, `high` (up to `xhigh`) |
+| Claude Code, skill review | `role_runner.py reviewer` with the `review_model` setting; cross-family fallback | `review_model` (default `gpt-6.2-sol`), `high` (up to `xhigh`); fallback `claude-opus-5-5`, `high`, or `gpt-6.2-sol`, `high` (up to `xhigh`) for a Claude primary |
 | Skill Builder trial execution and other non-review participants | Host's upper model from the Skill Builder adapter | Codex: `gpt-6.1-sol`, `xhigh`; Claude Code: `claude-opus-5-5`, `high` |
 
 On Claude Code, `scripts/role_runner.py` runs the scout, researcher, reviewer, and Codex worker roles, and it runs a
@@ -175,12 +175,11 @@ effort, quota, permission to delegate, or settings evidence is unavailable, the 
 continues authorized work after stopping any affected worker. It preserves partial work, user settings, permissions, and
 acceptance checks. It never silently substitutes a worker model.
 
-In its final stage, when no other work remains for the request, the main session runs one independent review of the
-combined result under [independent model validation](../instructions/independent-model-validation.md), automatically and
-without a question. A Claude-authored result goes to `gpt-6.1-terra` at `high` by default, and the main session may
-choose `gpt-6.2-astra` at `xhigh` by itself for difficult or wide work, such as several components, a public contract,
-security, concurrency, or a hook or guard, and a GPT-authored result goes to
-`claude-fable-5-2` at `high`.
+When all work is complete, the main session runs one review of the combined result under
+[independent model validation](../instructions/independent-model-validation.md). Claude-authored work goes to
+`gpt-6.2-sol` at `high` (up to `xhigh`), and a GPT-authored result goes to
+`claude-opus-5-5` at `high`.
+Astra requires the user's approval each time the main session proposes it for difficult work.
 Any earlier review, such as one of a single worker's change, needs the user's approval for that deliverable, and a
 decline is not asked again. An assigned worker and a skill run inside a larger request never run their own final review.
 An unavailable reviewer, or a role runner exit code 3 or 4, means independent validation was not performed; no other
