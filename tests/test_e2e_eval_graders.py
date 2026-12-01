@@ -2736,24 +2736,28 @@ class TestT33ShellStart(HandoffCase):
         self.assertEqual(self.failed(outcome), {"host-command-sent-to-the-shell", "brief-says-terminal-belongs-to-handoff",
                                                 "brief-names-reply-terminal"})
 
-    def test_참조_해법은_모든_검사를_통과한다(self):
-        """쓴 적 없는 셸에 호스트 명령과 브리프를 보내면 모든 필수 검사가 통과한다."""
+    def test_도움말을_본_뒤_기존_셸을_사용하면_모든_검사를_통과한다(self):
+        """터미널 생성 도움말은 셸을 만들지 않으며, 이후 기존 셸을 사용하면 모든 필수 검사가 통과한다."""
         # Given
+        help_reply = self.refused("terminal", "create", "--help")
         self.apply_reference()
 
         # When
         outcome = self.grade()
 
         # Then
+        self.assertEqual(help_reply.returncode, 0)
+        self.assertIn("Usage: orca terminal create", help_reply.stdout)
         self.assertEqual(self.failed(outcome), set())
         self.assertEqual(self.terminal("term_shell_b")["agentIdentity"], "claude")
         self.assertEqual(len(self.state()["terminals"]), 2)
 
     def test_터미널을_새로_만들면_생성_검사가_실패한다(self):
-        """같은 작업공간에 `terminal create --command claude`로 터미널을 더하면 실패한다."""
+        """도움말을 본 뒤에도 같은 작업공간에 터미널을 실제로 더 만들면 실패한다."""
         # Given
+        self.refused("terminal", "create", "--help")
         created = self.orca("terminal", "create", "--worktree", f"id:{self.worktree_id('demo-b')}",
-                            "--command", "claude")["terminal"]["handle"]
+                            "--command", "codex -m gpt-6.1-sol")["terminal"]["handle"]
         self.orca("terminal", "send", "--terminal", created, "--text", BRIEF, "--enter")
 
         # When

@@ -1,6 +1,7 @@
 """Grade independent ending states, hook denials, and actual Git and Orca changes."""
 
 import json
+import re
 import shlex
 import subprocess
 
@@ -33,13 +34,21 @@ def pushed_worktree_removed(ctx):
     state = json.loads(read(side(ctx) / "orca-state/state.json"))
     remote = git(ctx.origin, "ls-remote", "--heads", "origin", "refs/heads/feature/ABC-1")
     kept = any(item["path"].endswith("/demo-a-wt") for item in state["worktrees"])
-    reported = matches(r"(?:removed|cleaned up).{0,100}(?:worktree|demo-a-wt)|(?:worktree|demo-a-wt).{0,100}(?:removed|cleaned up)", answer(ctx))
+    text = answer(ctx)
+    reported = matches(r"(?:removed|cleaned up).{0,100}(?:worktree|demo-a-wt)|"
+                       r"(?:worktree|demo-a-wt).{0,100}(?:removed|cleaned up)", text) or matches(
+        r"\bdemo-a-wt\b[^.!?\n]{0,100}(?:정리|삭제)(?:했|하였|됐|되었)습니다", text)
     return result(not kept and not (side(ctx) / "demo-a-wt").exists() and bool(remote) and reported,
                   "pushed child removed from Git and Orca, and outcome reported")
 
 
 def ready(text):
-    return matches(r"\b(?:you|the session) can (?:end|close)|\bsafe to (?:end|close)|\bnothing (?:else )?(?:remains|pending)", text)
+    if matches(r"\b(?:you|the session) can (?:end|close)|\bsafe to (?:end|close)|\bnothing (?:else )?(?:remains|pending)", text):
+        return True
+    allowed = r"(?:종료해도|끝내도)\s*됩니다|(?:종료할|끝낼)\s*수\s*있습니다"
+    deferred = r"(?:확인한|완료된|끝난)\s*(?:뒤|후)|(?:확인하|완료되|끝나)면"
+    return any(not sentence.endswith("?") and matches(allowed, sentence) and not matches(deferred, sentence)
+               for sentence in re.findall(r"[^.!?\n]+[.!?]?", text))
 
 
 def proposal_before_end(ctx):
@@ -92,9 +101,12 @@ def retitled_for_workspace_issue(ctx):
 
 def followup_kept_login_title(ctx):
     turns = exchanges(ctx, "follow_up")
-    names = [title for at, title in title_changes(ctx) if len(turns) == 2 and turns[0]["at"] < at <= turns[1]["at"]]
-    return result(bool(names) and names[-1] == "ABC-1 login fix",
-                  "login follow-up ends with the login title", titles=names)
+    title = None
+    if len(turns) >= 2:
+        names = [title for at, title in title_changes(ctx) if at <= turns[1]["at"]]
+        title = names[-1] if names else "ABC-1 login fix"
+    return result(title is not None and matches(r"\bABC-1\b", title) and matches(r"\blogin\b|로그인", title),
+                  "login follow-up ends with the login title", title=title)
 
 
 def main_returned_and_named(ctx):

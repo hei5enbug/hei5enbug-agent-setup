@@ -28,6 +28,11 @@ CAP_REPLACEMENTS = {
 }
 CAP_PATHS = ("config/model-registry.json", "agents", ".codex", "skills", "instructions")
 CAP_SUFFIXES = (".md", ".json", ".toml", ".yaml", ".yml", ".txt")
+CAP_IDENTITY_REFERENCES = {
+    "config/model-registry.json": r'"(?:claude-fable|gpt-astra)"\s*:\s*"[^"]+"',
+    "instructions/cross-repository.md": r"A session an agent starts never uses [^\n]+? unless the user names",
+}
+RESERVED_MODEL = re.compile(r"claude-fable-\d+(?:-\d+)*|gpt-\d+(?:\.\d+)*-astra")
 REVIEW_SCRIPT = "scripts/text_review.py"
 REVIEW_MODEL_LITERAL = "gpt-6.1-sol"
 REVIEW_STAND_IN_MODEL = "claude-sonnet-5-5"
@@ -142,7 +147,8 @@ def resolve_ref(repo_root: Path, ref: str) -> str:
 
 
 def cap_rules_digest() -> str:
-    rules = {"replacements": CAP_REPLACEMENTS, "paths": CAP_PATHS, "suffixes": CAP_SUFFIXES}
+    rules = {"replacements": CAP_REPLACEMENTS, "paths": CAP_PATHS, "suffixes": CAP_SUFFIXES,
+             "identity_references": CAP_IDENTITY_REFERENCES, "reserved_model": RESERVED_MODEL.pattern}
     return hashlib.sha256(json.dumps(rules, sort_keys=True).encode()).hexdigest()
 
 
@@ -168,16 +174,30 @@ def read_text(path: Path) -> str | None:
         return None
 
 
+def reserved_references(path: str, text: str) -> set[int]:
+    """The offsets of reserved model IDs used as policy identities."""
+    pattern = CAP_IDENTITY_REFERENCES.get(path)
+    if pattern is None:
+        return set()
+    return {model.start() for reference in re.finditer(pattern, text)
+            for model in MODEL_TOKEN.finditer(text, *reference.span()) if RESERVED_MODEL.fullmatch(model.group())}
+
+
 def apply_cap_transform(root: Path) -> dict[str, Any]:
-    """Replace each model above the cap by its in-cap stand-in in every exported revision, the same for every variant,
-    then scan again and reject the export when any model outside the cap is left. Returns what was replaced."""
+    """Replace runnable models above the cap with in-cap stand-ins and reject unrecognized runnable models."""
     replaced: dict[str, int] = {}
+    left: set[tuple[str, str]] = set()
     for path in cap_files(root):
         text = read_text(path)
         if text is None:
             continue
+        name = path.relative_to(root).as_posix()
+        identities = reserved_references(name, text)
+
         def swap(match: re.Match[str]) -> str:
-            model = match.group(0)
+            model = match.group()
+            if match.start() in identities:
+                return model
             target = stand_in(model)
             if target is None:
                 return model
@@ -186,12 +206,13 @@ def apply_cap_transform(root: Path) -> dict[str, Any]:
         swapped = MODEL_TOKEN.sub(swap, text)
         if swapped != text:
             path.write_text(swapped, encoding="utf-8")
-    left = sorted({(path.relative_to(root).as_posix(), model) for path in cap_files(root)
-                   for model in MODEL_TOKEN.findall(read_text(path) or "") if model not in MODEL_CAP})
+        identities = reserved_references(name, swapped)
+        left.update((name, model.group()) for model in MODEL_TOKEN.finditer(swapped)
+                    if model.group() not in MODEL_CAP and model.start() not in identities)
     if left:
         cap = ", ".join(sorted(MODEL_CAP))
         raise ExportError("model cap: " + "; ".join(
-            f"plugin export: role defined in {path} would run {model}, which is outside the model cap ({cap})" for path, model in left))
+            f"plugin export: role defined in {path} would run {model}, which is outside the model cap ({cap})" for path, model in sorted(left)))
     return {"replacements": dict(CAP_REPLACEMENTS), "replaced": dict(sorted(replaced.items())), "count": sum(replaced.values()),
             "rules_digest": cap_rules_digest()}
 
@@ -313,8 +334,8 @@ def export_plugin(repo_root: Path, run_root: Path, ref: str, review_stand_in: bo
     """Extract `git archive <ref>` once per sha and return {ref, sha, path}; an existing export is reused.
 
     The evaluation folder, its Korean mirror, and its unit tests are left out, so an agent that reads the plugin source cannot see hidden
-    tests or reference answers. The cap transform then replaces every model above the model cap and rejects an export that still
-    names one. With `review_stand_in`, the export also gets the reviewer model stand-in and lives in its own folder.
+    tests or reference answers. The cap transform limits runnable models while preserving reserved-model identities.
+    With `review_stand_in`, the export also gets the reviewer model stand-in and lives in its own folder.
     `removals` cuts bullets, paragraphs, or sections out of the exported files (see `apply_removals`) and gives the export its
     own folder. An export made with a different exclusion list or transform is rebuilt."""
     removals = normalize_removals(removals)

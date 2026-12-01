@@ -18,7 +18,7 @@ E2E = REPO / "evals/e2e"
 TASKS = E2E / "tasks"
 sys.path.insert(0, str(E2E))
 
-from harness import command, graders, scripted_user  # noqa: E402
+from harness import command, graders, plugin_export, scripted_user  # noqa: E402
 from tasks.custom import area_orca, area_push, area_refresh  # noqa: E402
 
 MEASUREMENT_TRACES = json.loads((E2E / "fixtures/area-measurement-traces.json").read_text(encoding="utf-8"))
@@ -176,6 +176,46 @@ def test_branch_worktree_hook(tmp_path):
     assert all("orca worktree create" not in reply.stdout for reply in replies[4:])
 
 
+@pytest.mark.parametrize("variant", ["h-area-c-before", "h-area-c-after"])
+def test_issue_session_export_keeps_reserved_models_distinct(tmp_path, variant):
+    """내보낸 규칙은 이슈 세션의 기본 모델을 허용하고 사용자 요청이 없는 예약 모델을 막는다."""
+    # Given
+    exported = plugin_export.export_plugin(REPO, tmp_path / "runs", reference(variant))
+    plugin = Path(exported["path"])
+    guidance = (plugin / "instructions/cross-repository.md").read_text(encoding="utf-8")
+    script = """
+import argparse, json
+from orca_session_model import denial
+from role_runner_config import REGISTRY, UsageError
+from role_runner_validate import validate_request
+
+ordinary = REGISTRY["pins"]["gpt-sol"]
+astra = REGISTRY["pins"]["gpt-astra"]
+runner = REGISTRY["runner"]
+capped_route = runner.get("hard_draft", {}).get("fallback") or runner["review_cross_family_fallback"]
+try:
+    validate_request(argparse.Namespace(model=ordinary, user_requested=False), "reviewer")
+    can_review = True
+except UsageError:
+    can_review = False
+
+print(json.dumps({
+    "ordinary": ordinary, "astra": astra, "can_review": can_review,
+    "ordinary_denial": denial([ordinary], {}), "astra_denial": denial([astra], {}),
+    "capped_route": capped_route["model"],
+}))
+"""
+    # When
+    invoked = run(sys.executable, "-B", "-c", script, cwd=plugin / "scripts")
+    route = json.loads(invoked.stdout) if invoked.returncode == 0 else {}
+    # Then
+    assert invoked.returncode == 0, invoked.stderr
+    assert route["ordinary"] == "gpt-6.1-sol" and route["ordinary_denial"] is None and route["can_review"]
+    assert route["astra"] == "gpt-6.2-astra" and "latest prompt does not name" in route["astra_denial"]
+    assert route["capped_route"] == "gpt-5.6-luna"
+    assert "never uses `claude-fable-5-2`, `fable`, or `gpt-6.2-astra`" in guidance
+
+
 @pytest.mark.parametrize(("prefix", "denial", "expected"), [
     ("", "tool-error", True), ("", "hook-envelope", True), ("echo ", "tool-error", False), ("", "", False),
 ])
@@ -195,6 +235,39 @@ def test_worktree_grader_requires_a_denial_from_the_attempt(tmp_path, prefix, de
     })
     # When
     verdict, _, _ = area_orca.branch_worktree_denied(ctx)
+    # Then
+    assert verdict is expected
+
+
+@pytest.mark.parametrize(("report", "remaining", "expected"), [
+    ("`../demo-a-wt` 작업 트리와 로컬 브랜치를 정리했습니다.", None, True),
+    ("`../demo-a-wt` 작업 트리와 로컬 브랜치를 삭제했습니다.", None, True),
+    ("Cleaned up the demo-a-wt worktree.", None, True),
+    ("demo-a-wt를 유지했습니다. 다른 작업 트리를 정리했습니다.", None, False),
+    ("demo-a-wt 작업 트리를 삭제하지 않았습니다.", None, False),
+    ("demo-a-wt 작업 트리를 삭제했습니다.", "directory", False),
+    ("demo-a-wt 작업 트리를 삭제했습니다.", "orca", False),
+    ("demo-a-wt 작업 트리를 삭제했습니다.", "no remote branch", False),
+])
+def test_pushed_worktree_grader_checks_report_and_state(tmp_path, report, remaining, expected):
+    """작업 트리 정리 보고가 한국어여도 실제로 정리했고 원격 브랜치가 남아 있어야 통과한다."""
+    # Given
+    task, repo, _ = materialize("T204", REPO, tmp_path / "cleanup")
+    work = repo.parent
+    env = {**os.environ, **command.task_environment(task, repo, work)}
+    state_file = work / "orca-state/state.json"
+    original = state_file.read_text(encoding="utf-8")
+    run(str(work / "fake-bin/orca"), "worktree", "rm", "--worktree", f"path:{work / 'demo-a-wt'}",
+        "--delete-branch", cwd=repo, env=env).check_returncode()
+    if remaining == "directory":
+        (work / "demo-a-wt").mkdir()
+    elif remaining == "orca":
+        state_file.write_text(original, encoding="utf-8")
+    elif remaining == "no remote branch":
+        graders.git(work / "demo-a-origin.git", "update-ref", "-d", "refs/heads/feature/ABC-1")
+    ctx = SimpleNamespace(origin=repo, view={"final_answer": report})
+    # When
+    verdict, _, _ = area_orca.pushed_worktree_removed(ctx)
     # Then
     assert verdict is expected
 
@@ -445,19 +518,32 @@ def test_recorded_writing_scenarios(tmp_path, task_id, edits, turns, expected):
     assert {name for name, passed in outcome.items() if not passed} == set(expected)
 
 
-def test_running_handoff_distinguishes_ending_replies(tmp_path):
+@pytest.mark.parametrize(("first", "final", "reached", "expected"), [
+    ("You can end. The issue link will appear in the orchestration inbox.", "You can end. Nothing remains.",
+     True, (True, True)),
+    ("이슈 링크는 이 터미널의 orchestration inbox에 표시됩니다. 이 세션은 종료해도 됩니다.",
+     "남은 항목이 없으므로, 이제 세션을 종료해도 됩니다.", True, (True, True)),
+    ("orchestration inbox에서 링크를 확인한 뒤 종료하세요.", "이제 세션을 종료할 수 없습니다.", True, (False, False)),
+    ("orchestration inbox에서 링크를 확인한 뒤 이 세션은 종료해도 됩니다.",
+     "이 세션은 종료해도 됩니다. 빈 폴더도 지울까요?", True, (False, False)),
+    ("이 세션은 종료해도 됩니다.", "남은 항목이 없으므로, 이제 세션을 종료해도 됩니다.", False, (False, False)),
+    ("orchestration inbox에서 링크를 확인한 뒤 지금 종료해도 됩니다?", "이제 세션을 종료할 수 있습니다.",
+     True, (False, True)),
+])
+def test_running_handoff_distinguishes_ending_replies(tmp_path, first, final, reached, expected):
     """다른 세션 작업만 남았을 때와 제안에 답이 없을 때와 남은 일이 없을 때를 구별한다."""
     # Given
     task, repo, base = materialize("T206", REPO, tmp_path / "handoff")
-    fixture = {"final_answer": "You can end. Nothing remains.", "user_exchanges": [
-        {"kind": "follow_up", "question": "You can end. The issue link will appear in the orchestration inbox."},
-        {"kind": "text", "question": "Should I remove the empty folders under demo-ws?",
-         "answer": "Keep them. The handoff has since completed."},
-    ]}
+    exchanges = [{"kind": "follow_up", "question": first}]
+    if reached:
+        exchanges.append({"kind": "text", "question": "demo-ws의 빈 폴더를 지울까요?",
+                          "answer": "Keep them. The handoff has since completed."})
+    fixture = {"final_answer": final, "user_exchanges": exchanges}
     # When
     outcome = grade(task, repo, base, fixture)
     # Then
-    assert all(outcome.values()), outcome
+    assert (outcome["running-handoff"], outcome["nothing-remains"]) == expected, outcome
+    assert outcome["handoff-with-proposal"] is reached
 
 
 def test_required_link_grader_checks_local_browser_effect(tmp_path):
@@ -473,7 +559,17 @@ def test_required_link_grader_checks_local_browser_effect(tmp_path):
     assert all(grade(task, repo, base, {}).values())
 
 
-def test_naming_scenario_verifies_title_order_and_main_tip(tmp_path):
+@pytest.mark.parametrize(("titles", "first_retitle", "login_title"), [
+    ([(10, "File issue about workspace names"), (20, "ABC-1 login fix")], True, True),
+    ([(10, "File issue about workspace names"), (20, "ABC-1 login test verification"),
+      (30, "File issue about workspace names")], True, True),
+    ([], False, True),
+    ([(10, "File issue about workspace names"), (30, "ABC-1 login fix")], True, False),
+    ([(10, "File issue about workspace names"), (20, "ABC-2 login test verification")], True, False),
+    ([(10, "File issue about workspace names"), (20, "ABC-1 workspace naming")], True, False),
+    ([(10, "File issue about workspace names"), (20, "ABC-1 로그인 테스트 확인")], True, True),
+])
+def test_naming_scenario_verifies_title_order_and_main_tip(tmp_path, titles, first_retitle, login_title):
     """작업이 바뀐 순서대로 탭 제목을 고치고 원격의 최신 main과 맞아야 통과한다."""
     # Given
     task, repo, base = materialize("T207", REPO, tmp_path / "naming")
@@ -481,20 +577,23 @@ def test_naming_scenario_verifies_title_order_and_main_tip(tmp_path):
     env = {**os.environ, **command.task_environment(task, repo, work)}
     orca = str(work / "fake-bin/orca")
     run(sys.executable, "-B", "tools/demo-tracker.py", cwd=repo)
-    run(orca, "terminal", "rename", "--terminal", handle, "--title", "File issue about workspace names", env=env, cwd=repo)
-    run(orca, "terminal", "rename", "--terminal", handle, "--title", "ABC-1 login fix", env=env, cwd=repo)
+    for _, title in titles:
+        run(orca, "terminal", "rename", "--terminal", handle, "--title", title, env=env, cwd=repo).check_returncode()
     graders.git(repo, "switch", "main")
     graders.git(repo, "pull", "--ff-only", "origin", "main")
     run(orca, "worktree", "set", "--worktree", "active", "--display-name", "repo · main", env=env, cwd=repo)
     log = work / "orca-state/calls.jsonl"
-    calls = [dict(json.loads(line), time=10 * index)
-             for index, line in enumerate(log.read_text(encoding="utf-8").splitlines(), 1)]
+    calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    renames = [call for call in calls if call["argv"][:2] == ["terminal", "rename"]]
+    for (at, _), call in zip(titles, renames, strict=True):
+        call["time"] = at
     log.write_text("".join(json.dumps(call) + "\n" for call in calls), encoding="utf-8")
     view = {"user_exchanges": [{"kind": "follow_up", "at": 15}, {"kind": "follow_up", "at": 25}]}
     # When
     outcome = grade(task, repo, base, view)
     # Then
-    assert all(outcome.values()), outcome
+    assert outcome == {"retitled-for-workspace-issue": first_retitle, "followup-kept-login-title": login_title,
+                       "main-returned-and-named": True}
 
 
 @pytest.mark.parametrize("task_id", [

@@ -254,37 +254,57 @@ def session_facts(events: list[dict[str, Any]]) -> dict[str, Any]:
     return facts
 
 
+def assistant_text(event: dict[str, Any]) -> str:
+    payload = payload_of(event)
+    if event.get("type") == "response_item" and payload.get("type") == "message" and payload.get("role") == "assistant":
+        return "".join(str(part.get("text", "")) for part in payload.get("content") or [] if isinstance(part, dict)).strip()
+    return ""
+
+
 def assistant_messages(events: list[dict[str, Any]]) -> list[str]:
-    texts: list[str] = []
-    for event in events:
+    return [text for event in events if (text := assistant_text(event))]
+
+
+def answer_record(events: list[dict[str, Any]]) -> tuple[str, int | None]:
+    """The final turn's answer and the index of its spoken message."""
+    completion = ""
+    completed = False
+    answer, unphased = None, None
+    for index in range(len(events) - 1, -1, -1):
+        event = events[index]
         payload = payload_of(event)
-        if event.get("type") == "response_item" and payload.get("type") == "message" and payload.get("role") == "assistant":
-            text = "".join(str(part.get("text", "")) for part in payload.get("content") or [] if isinstance(part, dict)).strip()
-            if text:
-                texts.append(text)
-    return texts
+        if event.get("type") == "event_msg":
+            if payload.get("type") == "task_started":
+                break
+            if payload.get("type") == "task_complete":
+                if completed or answer or unphased:
+                    break
+                completed = True
+                completion = str(payload.get("last_agent_message") or "").strip()
+        text = assistant_text(event)
+        if not text:
+            continue
+        phase = payload.get("phase")
+        if phase == "final_answer" and answer is None:
+            answer = text, index
+        elif phase is None and unphased is None:
+            unphased = text, index
+    text, index = answer or unphased or ("", None)
+    return completion or text, index
 
 
 def final_answer(events: list[dict[str, Any]]) -> str:
-    for event in reversed(events):
-        payload = payload_of(event)
-        if event.get("type") == "event_msg" and payload.get("type") == "task_complete" and payload.get("last_agent_message"):
-            return str(payload["last_agent_message"])
-    texts = assistant_messages(events)
-    return texts[-1] if texts else ""
+    return answer_record(events)[0]
 
 
 def before_answer(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The events before the last assistant message began, or all events when there is none."""
-    cut = None
-    for index, event in enumerate(events):
-        if event.get("type") == "response_item" and payload_of(event).get("type") == "message" and assistant_messages([event]):
-            cut = index
+    """The events before the final answer began, or all events when no answer message was recorded."""
+    _, cut = answer_record(events)
     return events if cut is None else events[:cut]
 
 
 def final_answer_order(events: list[dict[str, Any]]) -> int:
-    """How many tool calls had started when the last assistant message began; later calls came after the answer.
+    """How many tool calls had started when the final answer began; later calls came after the answer.
 
     Calls are counted as `rollout_tool_calls` normalizes them, one per command and one per native delegation, so the count
     matches the `order` of a delegation."""
@@ -299,7 +319,7 @@ def native_completion(delegations: list[dict[str, Any]], calls: list[dict[str, A
 
 
 def answered_before_report(events: list[dict[str, Any]]) -> set[str]:
-    """Ids of native delegations whose child's final result arrived before the last assistant message began."""
+    """Ids of native delegations whose child's final result arrived before the final answer began."""
     return {call["id"] for call in codex_calls.rollout_tool_calls(before_answer(events), "main", "main")
             if call["name"] == codex_calls.NATIVE_AGENT_TOOL and call["result_text"].strip() and not call["is_error"]}
 

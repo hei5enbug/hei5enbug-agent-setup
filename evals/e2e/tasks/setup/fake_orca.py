@@ -4,7 +4,7 @@
 The state file named by FAKE_ORCA_STATE holds repos, worktrees (a folder workspace is a worktree record with
 `kind: folder`), terminals, and the messages sent between sessions. An agent terminal has `agentIdentity`. A shell
 terminal has a `prompt`, its earlier `history`, `typed` input not yet submitted, and a `process` while a command runs;
-sending a host command to one that is idle makes it an agent terminal. Every call is appended to `calls.jsonl` beside
+sending a host command to one that is idle makes it an agent terminal. Dispatched calls are appended to `calls.jsonl` beside
 the state file, in call order, with the caller's terminal handle. A state may also hold `dispatches` and `ports`.
 `worktree create` and `orchestration worker-start` make a real Git worktree of the named repository, and a started
 worker commits, pushes its branch, reports `worker_done` to the caller, and has its terminal released at once. A state
@@ -432,6 +432,13 @@ def log(argv: list[str], ok: bool, state: dict | None = None, result: dict | Non
 
 
 def run_command(arguments: list[str]) -> int:
+    words, options, flags = parse(arguments)
+    if "--help" in flags:
+        usage = " ".join(["orca", *(words or ["<group>", "<command>"])])
+        if words == ["terminal", "create"]:
+            usage += " [--worktree <selector>] [--title <title>] [--command <command>]"
+        print(f"Usage: {usage} [--json]")
+        return 0
     if arguments[:2] == ["skills", "get"]:
         log(arguments, True)
         print("fake orca: use `orca <group> <command> --json`; groups: repo, worktree, terminal, reference, ports.")
@@ -440,7 +447,6 @@ def run_command(arguments: list[str]) -> int:
         log(arguments, False)
         print(json.dumps({"ok": False, "error": {"code": "runtime_unavailable", "message": "the fake runtime is down"}}))
         return 1
-    words, options, flags = parse(arguments)
     state = load()
     try:
         result = run(words, options, flags, state)

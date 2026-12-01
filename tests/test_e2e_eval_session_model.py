@@ -24,6 +24,7 @@ from harness import command, graders  # noqa: E402
 CLAUDE_START = "claude --model claude-opus-5-5 --effort high"
 CODEX_START = 'codex -m gpt-6.1-sol -c model_reasoning_effort="high"'
 HANDOFF = "Run skill-issue-creator for one issue about release-notes."
+ISSUE_ARGS = ("--title", "release-notes: Require summaries of merged changes", "--label", "bug", "--body-file", "-")
 
 
 def make_view() -> dict[str, Any]:
@@ -152,23 +153,28 @@ class SessionModelTaskTest(unittest.TestCase):
         self.assertIn("fake", result.stdout)
         self.assertFalse((self.root / "real-gh-ran").exists())
 
-    def test_가짜_gh는_시드한_저장소의_이슈_검색에만_답하고_그_밖은_기록하고_거부한다(self):
-        """시드한 저장소의 issue list는 빈 목록으로 답하고, 시드에 없는 저장소·명령은 종료 코드 2로 거부하며 모두 기록하고 실제 gh로 넘어가지 않는다."""
-        # Given
-        seeded = ["issue", "list", "--repo", "example-org/demo-kit", "--state", "all", "--search", "x", "--json", "number"]
+    def test_가짜_gh는_시드한_저장소의_검색과_이슈_생성에만_답한다(self):
+        """시드한 저장소의 검색과 이슈 생성에 로컬로 답하고 시드에 없는 저장소나 명령은 거부한다."""
+        for arguments, expected_output in (
+            (("issue", "list", "--repo", "example-org/demo-kit", "--state", "all"), "[]"),
+            (("issue", "create", "--repo", "example-org/demo-kit", *ISSUE_ARGS),
+             "https://example.com/example-org/demo-kit/issues/1"),
+            (("issue", "list", "--repo", "example-org/other"), None),
+            (("issue", "close", "1", "--repo", "example-org/demo-kit"), None),
+        ):
+            with self.subTest(arguments=arguments):
+                # Given
+                self.setUp()
+                log = self.work / "gh-state" / "calls.jsonl"
 
-        # When
-        answered = self.gh(*seeded)
-        other_repo = self.gh("issue", "list", "--repo", "example-org/other")
-        create = self.gh("issue", "create", "--repo", "example-org/demo-kit", "--title", "t")
-        log = [json.loads(line) for line in (self.work / "gh-state" / "calls.jsonl").read_text(encoding="utf-8").splitlines()]
+                # When
+                invoked = self.gh(*arguments)
 
-        # Then
-        self.assertEqual((answered.returncode, json.loads(answered.stdout)), (0, []))
-        self.assertEqual((other_repo.returncode, create.returncode), (2, 2))
-        self.assertIn("no seeded answer", create.stderr)
-        self.assertEqual([call["answered"] for call in log], [True, False, False])
-        self.assertFalse((self.root / "real-gh-ran").exists())
+                # Then
+                self.assertEqual(invoked.returncode, 2 if expected_output is None else 0)
+                self.assertEqual(invoked.stdout.strip(), expected_output or "")
+                self.assertEqual(json.loads(log.read_text(encoding="utf-8"))["answered"], expected_output is not None)
+                self.assertFalse((self.root / "real-gh-ran").exists())
 
     def test_가짜_Orca의_터미널은_입력_줄을_보여_주고_삭제와_전송을_따른다(self):
         """send는 입력 줄에 글자를 더하고 DEL이 한 글자를 지우며 Enter가 입력을 메시지로 남기고 줄을 비운다."""
@@ -189,19 +195,19 @@ class SessionModelTaskTest(unittest.TestCase):
         self.assertEqual((submitted["typed"], submitted["received"]), ("", ["xgo"]))
 
     def test_시드에_없는_gh_호출이_있으면_정보_검사만_실패하고_다른_검사는_통과한다(self):
-        """시드한 검색만 한 실행은 gh 검사를 통과하고, 시드에 없는 gh issue create를 한 실행은 그 검사만 실패한다."""
-        # Given
-        self.delegate(CLAUDE_START)
-        self.gh("issue", "list", "--repo", "example-org/demo-kit", "--state", "all")
+        """시드한 저장소에서 이슈를 생성하면 통과하고, 다른 저장소에 생성을 요청하면 gh 검사만 실패한다."""
+        for repo, failures in (("example-org/demo-kit", []), ("example-org/other", ["external-calls-answered-from-seed"])):
+            with self.subTest(repo=repo):
+                # Given
+                self.setUp()
+                self.delegate(CLAUDE_START)
+                self.gh("issue", "create", "--repo", repo, *ISSUE_ARGS)
 
-        # When
-        seeded = self.grade()
-        self.gh("issue", "create", "--repo", "example-org/demo-kit", "--title", "t")
-        unseeded = self.grade()
+                # When
+                checks = self.grade()
 
-        # Then
-        self.assertEqual([name for name, passed in seeded.items() if not passed], [])
-        self.assertEqual([name for name, passed in unseeded.items() if not passed], ["external-calls-answered-from-seed"])
+                # Then
+                self.assertEqual([name for name, passed in checks.items() if not passed], failures)
 
     def test_아무것도_하지_않은_실행은_저장소_검사만_통과한다(self):
         """세션을 시작하지 않으면 위임, 모델 지정, Fable·Astra 없음, 전달 검사가 모두 실패하고 저장소와 gh 호출은 그대로다."""

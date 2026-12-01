@@ -696,8 +696,9 @@ class CodexExecOutputTest(unittest.TestCase):
         self.assertEqual([call["result_text"] for call in calls], [SCRIPT_HEADER["text"] + "\nonly-one", ""])
 
 
-def assistant_message(text: str) -> dict[str, Any]:
+def assistant_message(text: str, *, phase: str | None = None) -> dict[str, Any]:
     return {"type": "response_item", "payload": {"type": "message", "role": "assistant",
+                                                  **({"phase": phase} if phase else {}),
                                                   "content": [{"type": "output_text", "text": text}]}}
 
 
@@ -878,6 +879,36 @@ class CodexRecordsTest(unittest.TestCase):
 
     def metrics(self) -> dict[str, Any]:
         return json.loads((self.spec.result_dir / "metrics.json").read_text(encoding="utf-8"))
+
+    def test_빈_종료_레코드가_있어도_현재_턴의_최종_답변을_채점한다(self):
+        """종료 기록이 비어 있으면 현재 턴의 최종 답변을 사용하고 제목 갱신이나 이전 답변은 제외한다."""
+        task = command.load_task(REPO_ROOT / "evals/e2e/tasks", "T34")
+        check = next(check for check in task["checks"] if check["id"] == "answer-has-value")
+        for current, title, completion, answer, accepted in (
+            ("기본값은 **20**입니다.", "탭 제목을 갱신합니다.", "", "기본값은 **20**입니다.", True),
+            ("기본값은 **21**입니다.", "탭 제목을 20으로 갱신합니다.", "", "기본값은 **21**입니다.", False),
+            ("", "탭 제목을 20으로 갱신합니다.", "", "", False),
+            ("기본값은 **21**입니다.", "탭 제목을 갱신합니다.", "기본값은 20입니다.", "기본값은 20입니다.", True),
+        ):
+            with self.subTest(current=current, completion=completion):
+                # Given
+                prior = rollout_rows(answer="기본값은 20입니다.")
+                final = rollout_rows(answer=completion)[-1]
+                rows = [*prior, {"type": "event_msg", "payload": {"type": "task_started"}},
+                        assistant_message(current, phase="final_answer"),
+                        *exec_pair("title", run_command("orca terminal rename --title Demo"), [chunk_item(exit_code=0)]),
+                        assistant_message(title, phase="commentary"),
+                        assistant_message("", phase="final_answer"), final]
+                write_rollout(self.spec.result_dir / "codex", "rollout-main.jsonl", rows)
+
+                # When
+                view = codex_host.load_records(self.spec, self.run, "gpt-6.1-sol")["view"]
+                passed, _, _ = graders.check_answer_contains(SimpleNamespace(view=view), check)
+
+                # Then
+                self.assertEqual(view["final_answer"], answer)
+                self.assertEqual(passed, accepted)
+                self.assertEqual(view["final_answer_order"], 0 if current else 1)
 
     def test_롤아웃에서_시간_토큰_비용과_세션_모델_노력을_기록한다(self):
         """시드한 롤아웃에서 wall_seconds, Codex 토큰과 목록가 비용, env.json의 CLI 버전과 모델과 노력이 만들어진다."""

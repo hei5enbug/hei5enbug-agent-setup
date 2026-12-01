@@ -72,7 +72,9 @@ def main(repo_argument: str) -> None:
         program = binary / name
         shutil.copy(Path(__file__).with_name(source), program)
         program.chmod(program.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    write(work / "gh-state" / "seed.json", json.dumps({"repos": {"example-org/demo-kit": {"issues": []}}}, indent=2))
+    write(work / "gh-state" / "seed.json", json.dumps({"repos": {
+        "example-org/demo-kit": {"issues": [], "create_receipt": "https://example.com/example-org/demo-kit/issues/1"},
+    }}, indent=2))
 
 
 if __name__ == "__main__":
