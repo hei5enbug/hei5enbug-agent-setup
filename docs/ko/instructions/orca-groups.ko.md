@@ -3,7 +3,7 @@
 > 영어 원본: [orca-groups.md](../../../instructions/orca-groups.md)
 > 이 문서는 사람을 위한 비권위 한국어 번역본이다. 에이전트 실행 시 읽거나 사용하지 않는다.
 
-저장소를 둘 이상 변경하는 작업의 Orca 세션을 시작하기 전, 그리고 나중의 세션이 그런 작업에 참여하기 전에 이 문서를
+Orca에서 저장소를 둘 이상 변경하는 작업을 시작하기 전, 그리고 나중의 세션이 그런 작업에 참여하기 전에 이 문서를
 읽는다. 그룹은 티켓이나 이슈 하나를 위해 만든 모든 Orca worktree이며, 그 키나 링크로 식별한다. 티켓이나 이슈가 없으면
 현재 요청을 기준으로 한다. 모든 worktree는 자기 저장소의 workspace 아래에 두거나, 사용자가 티켓을 위해 정한 Orca 폴더
 workspace 아래에 두며, 다른 저장소의 worktree 아래에는 절대 두지 않는다. 그룹을 묶는 것은 Orca의 계층이 아니라
@@ -23,12 +23,19 @@ workspace 아래에 두며, 다른 저장소의 worktree 아래에는 절대 두
   시작하는 더 긴 키는 제외한다. Run은 `orca orchestration run-list --json`에서 목표로 찾는다. 목표는 티켓 키, 공백,
   요약 순서이며, 같은 문자로 시작하기만 하는 더 긴 키는 다른 티켓이다. Run이 없으면 조정자가
   `orca orchestration run-create --objective "<ticket key> <summary>" --json`으로 만든다.
-- 조정자는 다른 각 저장소의 구성원을 Run의 worker로 만들어 질문하고 보고할 수 있게 한다. 다른 저장소 작업의
-  2단계대로 브랜치와 기준 브랜치를 고른다. 에이전트 없이 해당 저장소 자신의 workspace 아래에
+- 다른 저장소 작업의 2단계에 따라 각 구성원의 브랜치와 기준 브랜치를 정한다. 에이전트 없이 해당 저장소의 workspace 아래에
   `orca worktree create --repo id:<repoId> --name <branch> --base-branch <base> --parent-worktree
   id:<repoId>::<clone path> --reference <issue link> --json`으로 worktree를 만들고, 다른 저장소 작업의 4단계를 적용한
-  뒤 `orca worktree list`에서 브랜치를 확인하고 표시 이름을 설정한다. 그 뒤에만 worker를 시작해 브랜치가 확정되기 전에
-  실행되지 않게 한다.
+  뒤 `orca worktree list`에서 브랜치를 확인하고 표시 이름을 설정한다. 브랜치가 확정된 뒤 구성원의 작업을 시작한다.
+- 변경 범위가 한정되어 조정자가 같은 세션에서 검증할 수 있고, 호스트가 구성원의 모델과 effort로 worktree를 읽고 쓸 수
+  있는 네이티브 구현 서브에이전트 실행을 허용하면 그 서브에이전트에 맡긴다. 실행할 때 모델과 effort를 지정하고, 배정에
+  worktree를 명시한다.
+  에이전트 터미널은 열지 않는다. 조정자가 자신의 이름으로 서브에이전트의 질문, 계약, 결과를 Run에 전달한다.
+  [다른 저장소 작업](cross-repository.ko.md#터미널에서-에이전트-시작)의 "터미널에서 에이전트 시작"에 따라
+  worktree의 셸이 사용된 적 없는지 확인한 뒤 닫는다.
+- 구성원이 조정 세션이 끝난 뒤에도 작업을 계속하거나 며칠에 걸쳐 기다려야 할 때, 사용자가 그 세션을 지켜보거나 답해야
+  할 때, 허용된 네이티브 서브에이전트를 시작할 수 없거나 그 서브에이전트가 worktree에 접근할 수 없을 때, 메모리 부족으로
+  원격 호스트가 필요할 때는 Orca worker 세션을 시작한다. 질문과 보고를 할 수 있도록 Run의 worker로 시작한다.
   `orca orchestration worker-start --worktree path:<worktree path> --agent <host> --model <id> --effort <level>
   --run <run id> --task-title "<ticket key> <repository>" --spec-file <brief file> --json`을 사용하고, 다른 저장소
   작업의 6단계대로 작업 요약을 쓴다. 구성원은 한정된 변경을 하고 Run으로 보고하므로 `<id>`와 `<level>`은
@@ -36,9 +43,9 @@ workspace 아래에 두며, 다른 저장소의 worktree 아래에는 절대 두
 - 나중에 참여하는 세션은 같은 방식으로 "세션 위치"의 표에서 가져온 `--agent <host> --model <id> --effort <level>`을
   붙여 worktree를 만들고, 다른 저장소 작업과 같은 방식으로
   인수인계하며, Run을 통해 조정자에게 알린다.
-- 다른 구성원을 기다리지 않고 자신의 부분을 끝낼 수 있을 때만 구성원을 시작한다. 다른 구성원이 아직 공유하지 않은
-  계약, 스키마, API, 결정이 필요하면 worktree와 worker 모두 만들지 않는다. 상태 표에 해당 항목을 기다리는 것으로
-  적고, 그 항목이 공유된 뒤에 시작한다. 그런 의존성이 없는 구성원은 함께 시작한다.
+- 다른 구성원을 기다리지 않고 자신의 부분을 끝낼 수 있을 때만 구성원을 시작한다. 다른 구성원이 Run에 아직 공유하지 않은
+  계약, 스키마, API, 결정이 필요하면 상태 표에 기다리는 항목을 적는다. 그 항목을 Run에 공유한 뒤에만 worktree를
+  만들고 작업을 시작한다. 그런 의존성이 없는 구성원은 함께 시작한다.
   플러그인이 메모리 부족으로 시작을 거부하면 기다리기 전에 [원격 연산](remote-compute.ko.md)을 읽는다. 그래도 구성원이
   메모리를 기다려야 하면 메모리 대기 상태로 적고, 다른 구성원이 끝나거나 정리된 뒤에 시작한다. 메모리를 폴링하지
   않는다.
