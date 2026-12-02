@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+import signal
 import sys
-import time
+from unittest.mock import patch
 
 from test_public_boundary_hooks import (
     OWN_ORIGIN,
@@ -145,21 +146,83 @@ class PushScanBudgetTests(SandboxCase):
         for index in range(4):
             self.stage("history.txt", f"published {index}\n" * (400 + index * 100))
             published = self.commit(f"published {index}")
+        self.git(self.repo, "branch", "-M", "main")
         self.git(self.repo, "update-ref", "refs/remotes/origin/main", published)
         self.stage("b.txt", "alpha\n" * 500)
         self.commit("first of the batch")
         self.stage("c.txt", "beta\n" * 400)
         self.commit("second of the batch")
 
-    def push_within_budget(self, budget: float, stall: str):
-        payload = {"tool_name": "Bash", "tool_input": {"command": "git push origin HEAD"}, "cwd": str(self.repo)}
-        original = getattr(boundary_git, stall)
-        setattr(boundary_git, stall, lambda *args, **kwargs: time.sleep(30))
-        self.addCleanup(setattr, boundary_git, stall, original)
+    def published_history_with_unpublished_branch(self) -> str:
+        self.stage("published.txt", f"key {SECRET}\n")
+        published = self.commit("published")
+        self.git(self.repo, "branch", "-M", "main")
+        self.git(self.repo, "update-ref", "refs/remotes/origin/main", published)
+        self.git(self.repo, "switch", "-c", "demo-unpublished")
+        self.stage("unpublished.txt", f"key {SECRET}\n")
+        self.commit("unpublished")
+        self.git(self.repo, "switch", "main")
+        return published
+
+    def push_past_budget(self, ref: str, stall: str) -> hook_runtime.CheckResult:
+        command = f"git push origin {ref}"
+        payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(self.repo)}
+        start, budget = 1000.0, 15.0
+
+        def expire(*args, **kwargs):
+            clock.time.return_value = start + budget + 1
+            signal.raise_signal(signal.SIGALRM)
+
         main = lambda: boundary_agent.run(sys.stdin.read(), str(self.repo))
-        return hook_runtime.run_budgeted(
-            "public_boundary_hook.py", main, json.dumps(payload).encode(), "PreToolUse", budget, time.time()
-        )
+        saved_handler = signal.getsignal(signal.SIGALRM)
+        self.addCleanup(signal.signal, signal.SIGALRM, saved_handler)
+        with patch.object(hook_runtime, "time") as clock, patch.object(signal, "setitimer"), patch.object(
+            boundary_git, stall, expire
+        ):
+            clock.time.return_value = start
+            return hook_runtime.run_budgeted(
+                "public_boundary_hook.py", main, json.dumps(payload).encode(), "PreToolUse", budget, start
+            )
+
+    def test_없는_태그로_검사_범위가_넓어져_시간을_넘기면_태그를_먼저_만들라고_안내한다(self) -> None:
+        """아직 없는 태그를 푸시할 때 전체 로컬 브랜치 검사에 시간이 초과되면 태그 이름과 다시 시도하는 방법을 알려 줍니다."""
+        # given
+        self.published_history_with_unpublished_branch()
+
+        # when
+        result = self.push_past_budget("refs/tags/v9.9.9", "read_blobs")
+
+        # then
+        self.assertEqual(2, result.code)
+        self.assertIn("'refs/tags/v9.9.9' does not resolve to a commit yet", result.stderr)
+        self.assertIn("the scan covers HEAD and every local branch (1 commit,", result.stderr)
+        self.assertIn("Create the ref in its own command, then retry the push.", result.stderr)
+        self.assertNotIn("batches", result.stderr)
+
+    def test_공개된_커밋에_태그를_만들고_다시_푸시하면_통과한다(self) -> None:
+        """이미 공개된 커밋을 가리키는 태그를 먼저 만들면 다른 로컬 브랜치의 커밋을 검사하지 않습니다."""
+        # given
+        published = self.published_history_with_unpublished_branch()
+        self.git(self.repo, "tag", "v9.9.9", published)
+
+        # when
+        result = self.hook("git push origin refs/tags/v9.9.9")
+
+        # then
+        self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_시간_초과_안내는_푸시_ref_이름에_든_비밀_값을_숨긴다(self) -> None:
+        """시간이 부족해 검사 결과를 버려도 거부 사유에 ref 이름의 비밀 값이 드러나지 않습니다."""
+        # given
+        self.published_history_with_unpublished_branch()
+
+        # when
+        result = self.push_past_budget(f"refs/tags/{SECRET}", "read_blobs")
+
+        # then
+        self.assertEqual(2, result.code)
+        self.assertIn("'<redacted>' does not resolve to a commit yet", result.stderr)
+        self.assertNotIn(SECRET, result.stderr)
 
     def test_푸시_검사가_예산을_넘기면_보낼_범위의_커밋_수와_변경_크기를_담은_너무_크다는_이유로_막는다(self) -> None:
         """이미 올라간 긴 기록은 세지 않고 새 커밋 두 개와 그 blob 크기만 알려야 하며 바쁨은 말하지 않는다."""
@@ -167,7 +230,7 @@ class PushScanBudgetTests(SandboxCase):
         self.published_history_with_new_batch()
 
         # when
-        result = self.push_within_budget(1.0, "read_blobs")
+        result = self.push_past_budget("main", "read_blobs")
 
         # then
         self.assertEqual(2, result.code)
@@ -187,7 +250,7 @@ class PushScanBudgetTests(SandboxCase):
         self.commit("edit one line")
 
         # when
-        result = self.push_within_budget(1.0, "read_blobs")
+        result = self.push_past_budget("HEAD", "read_blobs")
 
         # then
         self.assertEqual(2, result.code)
@@ -201,7 +264,7 @@ class PushScanBudgetTests(SandboxCase):
         self.published_history_with_new_batch()
 
         # when
-        result = self.push_within_budget(1.0, "range_scope")
+        result = self.push_past_budget("main", "range_scope")
 
         # then
         self.assertEqual(2, result.code)

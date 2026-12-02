@@ -107,7 +107,7 @@ SKIPPED = {
 }
 
 _deadline: float | None = None
-_push_scan: tuple[int, int] | None = None
+_push_scan: tuple[int, int, tuple[str, ...]] | None = None
 
 
 class HookTimeout(BaseException):
@@ -137,10 +137,10 @@ def outcome_and_subject(event: object) -> tuple[str, str]:
     return "the call did not run", "tool call"
 
 
-def push_scan_started(commits: int, size: int) -> None:
-    """Mark that the push scan runs on `commits` commits whose introduced file versions hold `size` bytes to scan."""
+def push_scan_started(commits: int, size: int, missing_refs: tuple[str, ...] = ()) -> None:
+    """Record the commit count, file contents size in bytes, and any unresolved refs that widened the scan."""
     global _push_scan
-    _push_scan = (commits, size)
+    _push_scan = (commits, size, missing_refs)
 
 
 def push_scan_ended() -> None:
@@ -154,10 +154,21 @@ def size_text(size: int) -> str:
     return f"{max(size, 1000) / 1000:.0f} KB"
 
 
-def too_large_message(script: str, event: object, budget: float, commits: int, size: int) -> str:
+def too_large_message(
+    script: str, event: object, budget: float, commits: int, size: int, missing_refs: tuple[str, ...]
+) -> str:
     limit = seconds_text(budget)
     outcome, subject = outcome_and_subject(event)
     plural = "commit" if commits == 1 else "commits"
+    if missing_refs:
+        names = ", ".join(map(repr, missing_refs))
+        refs, verb, create = ("ref", "does", "the ref") if len(missing_refs) == 1 else ("refs", "do", "each ref")
+        return (
+            f"{PLUGIN} {title_of(script)} could not finish checking this {subject} within {limit} seconds, "
+            f"so {outcome}. The push {refs} {names} {verb} not resolve to a commit yet, so the scan covers HEAD "
+            f"and every local branch ({commits} {plural}, about {size_text(size)} of file contents). "
+            f"Create {create} in its own command, then retry the push."
+        )
     return (
         f"{PLUGIN} {title_of(script)} could not finish checking this {subject} within {limit} seconds because the "
         f"push sends {commits} {plural} whose changed files hold about {size_text(size)} of file contents to scan, "

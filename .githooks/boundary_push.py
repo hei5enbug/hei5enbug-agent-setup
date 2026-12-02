@@ -57,14 +57,16 @@ def sends_other_branches(where: Path | str, destination: str | None, config: tup
     return bool(destination and boundary_git.git_lines(where, "config", "--get-all", key, config=config))
 
 
-def pushed_revisions(target: Target, top: Path, expand: Callable[[str], str], other_branches: bool = True) -> list[str]:
-    """The `git rev-list` starting points for everything the push sends.
+def pushed_revisions(
+    target: Target, top: Path, expand: Callable[[str], str], other_branches: bool = True
+) -> tuple[list[str], list[str]]:
+    """The `git rev-list` starting points and the unresolved push sources that widen them.
 
     A push that names no ref sends HEAD's branch, and every local branch when other_branches says its settings may
     send more. A ref that does not exist yet may be created by the same command, so it takes HEAD and every branch.
     """
     if target.has_option("-d", "--delete"):
-        return []
+        return [], []
     revisions: list[str] = []
     if target.has_option(*BRANCH_FLAGS):
         revisions.append("--branches")
@@ -73,7 +75,7 @@ def pushed_revisions(target: Target, top: Path, expand: Callable[[str], str], ot
     if target.has_option("--tags"):
         revisions.append("--tags")
     specs = _refspecs(target)
-    missing = False
+    missing: list[str] = []
     for spec in specs:
         text = expand(spec).removeprefix("+")
         if UNRESOLVED.search(text):
@@ -82,15 +84,17 @@ def pushed_revisions(target: Target, top: Path, expand: Callable[[str], str], ot
         if not source:
             continue
         resolved = f"--glob={source}" if "*" in source else _resolve(top, source)
-        missing = missing or resolved is None
-        revisions.extend([resolved] if resolved else [])
+        if resolved is None:
+            missing.append(source)
+        elif resolved:
+            revisions.append(resolved)
     explicit = target.has_option(*BRANCH_FLAGS, "--mirror", "--tags")
     implicit = not specs and (not explicit or target.has_option("--follow-tags"))
     if (missing or implicit) and boundary_git.has_head(top):
         revisions.append("HEAD")
     if missing or (implicit and other_branches):
         revisions.append("--branches")
-    return revisions
+    return revisions, missing
 
 
 def already_pushed(where: Path | str, context: PushContext, target: Target) -> list[str]:
@@ -106,7 +110,7 @@ def already_pushed(where: Path | str, context: PushContext, target: Target) -> l
     return ["--not", f"--remotes={name}"] if any(context.is_protected(url) for url in urls) else []
 
 
-def _runtime_call(name: str, *args: int) -> None:
+def _runtime_call(name: str, *args: int | tuple[str, ...]) -> None:
     """Tell the hook time limit which phase is running, when this process runs under it."""
     call = getattr(sys.modules.get("hook_runtime"), name, None)
     if call is not None:
@@ -116,11 +120,14 @@ def _runtime_call(name: str, *args: int) -> None:
 def push_findings(target: Target, top: Path, where: Path | str, words, context: PushContext) -> list[str]:
     findings: list[str] = []
     other_branches = sends_other_branches(where, context.destination, target.git_config)
-    revisions = pushed_revisions(target, top, context.expand, other_branches)
+    revisions, missing = pushed_revisions(target, top, context.expand, other_branches)
     if revisions:
+        missing_refs = tuple(dict.fromkeys(
+            "<redacted>" if boundary_git.message_findings("push ref", ref, words) else ref for ref in missing
+        ))
         scanned = revisions + already_pushed(where, context, target)
         scope = boundary_git.range_scope(top, scanned)
-        _runtime_call("push_scan_started", len(scope.shas), scope.size)
+        _runtime_call("push_scan_started", len(scope.shas), scope.size, missing_refs)
         try:
             findings.extend(boundary_git.range_findings(top, scanned, words, scope))
         except Exception:

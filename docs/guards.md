@@ -447,12 +447,13 @@ and answers on its own:
   guard, and the question dialog guard return a denial. The reason names the plugin and the hook and tells the agent
   to retry after the load drops or check which sessions are using the machine. The public boundary hooks block with
   exit status 2 and the same text on stderr.
-- A public boundary hook that runs out of time while scanning the commits a push sends uses a different reason. Its
-  message says the push is too large to check within the budget instead of blaming the machine, gives the number of
-  commits and the total size of the changed files' contents it must scan in the range, which counts each whole
-  changed file and not its diff, and tells the agent to push the history in smaller
-  first-parent batches. The range excludes the history of a protected remote that is already published. A public
+- A public boundary timeout while scanning commits for a push reports the commit count and the total size of the
+  whole changed files in the scan. The range excludes history already published to the protected remote. A public
   boundary timeout before the scan keeps the machine-busy message.
+  - If a source ref does not resolve to a commit yet, the message identifies the ref and explains that the scan
+    covers HEAD and every local branch. It tells the agent to create the ref in its own command, then retry the push.
+  - Otherwise, the message says the push is too large to check and tells the agent to push the history in smaller
+    first-parent batches.
 - The required checks hook denies a push when its [evidence check](#whole-suite-evidence) times out.
 - Every other hook, including a `Stop` hook that would otherwise continue the turn, exits with status 0 and no output,
   so the agent's work continues.
