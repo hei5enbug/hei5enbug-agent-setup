@@ -1,8 +1,9 @@
 import { atom, read, update } from "claude-code";
 import { rolePins } from "./agents.js";
+import { responseLanguage } from "./language.js";
 import {
-  agentJob, cleanText, countParts, dismissKey, displayWidth, fileJob, isActiveAgent, isShown, jobRow, ordered, readStatusFiles, SHELL_SHOW_MS,
-  shellJob, STATE_COLORS,
+  agentJob, cleanText, countParts, dismissKey, displayWidth, fileJob, isActiveAgent, isShown, JOB_GAP, jobRow, ordered,
+  readStatusFiles, removeSuperseded, SHELL_SHOW_MS, shellJob, STATE_COLORS,
 } from "./band.js";
 
 const MAIN = "main";
@@ -19,8 +20,24 @@ const WINDOWS = {
 };
 const SEPARATOR = " · ";
 const COUNT_GAP = "  ";
-const KEEP_ORDER = ["failed", "conflict", "running", "started", "done", "Codex", "ctx", "5h", "wk", "cache"];
-const MODES = ["collapsed", "expanded", "hidden"];
+const KEEP_ORDER = ["failed", "conflict", "running", "queued", "started", "done", "ended", "Codex", "ctx", "5h", "wk", "cache"];
+const MODE_KEY = "boardMode";
+const DEFAULT_MODE = "expanded";
+const MODES = ["hidden", "collapsed", "expanded"];
+const MAX_JOB_ROWS = 8;
+const LABELS = {
+  English: {
+    question: "How should the work board appear?",
+    hidden: "Hidden", collapsed: "Collapsed", expanded: "Expanded", clear: "Clear ended jobs",
+    open: "▾ Expanded", closed: "▸ Collapsed", dismiss: "[Dismiss]", more: (count) => `${count} more`,
+  },
+  Korean: {
+    question: "작업 현황을 어떻게 표시할까요?",
+    hidden: "숨김", collapsed: "접힘", expanded: "펼침", clear: "끝난 작업 지우기",
+    open: "▾ 펼침", closed: "▸ 접힘", dismiss: "[지우기]", more: (count) => `외 ${count}개`,
+    counts: { failed: "실패", running: "실행", queued: "대기", done: "완료" },
+  },
+};
 const DISMISSED_KEY = "boardDismissed";
 const DISMISSED_LIMIT = 500;
 const RETENTION_MS = 7 * DAY;
@@ -34,7 +51,7 @@ const codexUsage = atom({ plugin: "hei5enbug-agent-setup", key: "boardCodex" }, 
 const ticks = atom({ plugin: "hei5enbug-agent-setup", key: "boardTick" }, 0);
 const mainActive = atom({ plugin: "hei5enbug-agent-setup", key: "boardMainActive" }, false);
 const usageStale = atom({ plugin: "hei5enbug-agent-setup", key: "boardUsageStale" }, true);
-const bandMode = atom({ plugin: "hei5enbug-agent-setup", key: "boardMode" }, "collapsed");
+const bandMode = atom({ plugin: "hei5enbug-agent-setup", key: "boardMode" }, DEFAULT_MODE);
 const fileJobs = atom({ plugin: "hei5enbug-agent-setup", key: "boardFiles" }, []);
 const shellJobs = atom({ plugin: "hei5enbug-agent-setup", key: "boardShell" }, {});
 const dismissed = atom({ plugin: "hei5enbug-agent-setup", key: "boardDismissed" }, { session: null, ids: [] });
@@ -45,6 +62,7 @@ let codexPending = false;
 let lastSignature = "";
 let ticking = false;
 let storeQueue = Promise.resolve();
+let modeQueue = Promise.resolve();
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -177,7 +195,7 @@ async function collectJobs($, now, agents) {
     ...files.map(fileJob),
     ...Object.entries(shell).map(([id, record]) => shellJob(id, record)),
   ];
-  return ordered(jobs.filter((job) => isShown(job, now, hidden)));
+  return ordered(removeSuperseded(jobs).filter((job) => isShown(job, now, hidden)));
 }
 
 async function syncDismissed($) {
@@ -190,26 +208,38 @@ async function syncDismissed($) {
   return update($, dismissed, () => ({ session, ids }));
 }
 
-function saveDismissed($, session, ids) {
+async function clearEnded($) {
+  const [now, agents] = await Promise.all([$.clock.now(), $.agent.list()]);
+  await syncDismissed($);
+  const ended = (await collectJobs($, now, agents)).filter((job) => !["running", "queued"].includes(job.state)).map(dismissKey);
+  await dismissJobs($, ended);
+  return ended.length;
+}
+
+function dismissJobs($, ids) {
+  if (ids.length === 0) return Promise.resolve();
   const run = storeQueue.then(async () => {
-    const now = await $.clock.now();
-    const stored = await $.store.get(DISMISSED_KEY);
-    const kept = Object.entries(isRecord(stored) ? stored : {}).filter(([, item]) => isRecord(item) && typeof item.time === "number" && item.time >= now - RETENTION_MS);
-    await $.store.set(DISMISSED_KEY, { ...Object.fromEntries(kept), [session]: { ids, time: now } });
+    const [session, now, stored] = await Promise.all([$.session.id(), $.clock.now(), $.store.get(DISMISSED_KEY)]);
+    const kept = Object.fromEntries(Object.entries(isRecord(stored) ? stored : {})
+      .filter(([, item]) => isRecord(item) && typeof item.time === "number" && item.time >= now - RETENTION_MS));
+    const existing = Array.isArray(kept[session]?.ids) ? kept[session].ids : [];
+    const merged = [...new Set([...existing, ...ids])].slice(-DISMISSED_LIMIT);
+    await $.store.set(DISMISSED_KEY, { ...kept, [session]: { ids: merged, time: now } });
+    await update($, dismissed, () => ({ session, ids: merged }));
   });
   storeQueue = run.catch(() => undefined);
   return run;
 }
 
-async function clearEnded($) {
-  const [now, agents] = await Promise.all([$.clock.now(), $.agent.list()]);
-  await syncDismissed($);
-  const ended = (await collectJobs($, now, agents)).filter((job) => job.state !== "running").map(dismissKey);
-  if (ended.length === 0) return 0;
-  const session = await $.session.id();
-  const held = await update($, dismissed, (value) => ({ session, ids: [...new Set([...value.ids, ...ended])].slice(-DISMISSED_LIMIT) }));
-  await saveDismissed($, session, held.ids);
-  return ended.length;
+function setMode($, choose) {
+  const saved = modeQueue.then(async () => {
+    const previous = await $.store.get(MODE_KEY);
+    const mode = choose(MODES.includes(previous) ? previous : DEFAULT_MODE);
+    await $.store.set(MODE_KEY, mode);
+    await update($, bandMode, () => mode);
+  });
+  modeQueue = saved.catch(() => undefined);
+  return saved;
 }
 
 function sameJson(a, b) {
@@ -290,17 +320,18 @@ async function trackShell($, e, next) {
 }
 
 function usageParts(usage, cache, codex, now) {
+  const usageColor = (percent, goingToRunOut = false) => percent >= 90 ? "error" : goingToRunOut ? "warning" : "success";
   const parts = [];
-  if (typeof usage?.contextPercent === "number") parts.push({ id: "ctx", text: `ctx ${usage.contextPercent}%` });
+  if (typeof usage?.contextPercent === "number") parts.push({ id: "ctx", text: `ctx ${usage.contextPercent}%`, color: usageColor(usage.contextPercent) });
   const rate = hitRate(cache);
-  if (rate !== undefined) parts.push({ id: "cache", text: `cache ${rate}%` });
+  if (rate !== undefined) parts.push({ id: "cache", text: `cache ${rate}%`, color: "success" });
   for (const limit of usage?.rateLimits ?? []) {
     const window = WINDOWS[limit.kind];
     if (window === undefined || typeof limit.percentUsed !== "number") continue;
     const text = `${window.short} ${limit.percentUsed}%`;
-    parts.push(forecast(limit, now)?.isOnTrack === false ? { id: window.short, text, color: "warning" } : { id: window.short, text });
+    parts.push({ id: window.short, text, color: usageColor(limit.percentUsed, forecast(limit, now)?.isOnTrack === false) });
   }
-  if (typeof codex.percent === "number") parts.push({ id: "Codex", text: `Codex ${Math.round(codex.percent)}%` });
+  if (typeof codex.percent === "number") parts.push({ id: "Codex", text: `Codex ${Math.round(codex.percent)}%`, color: usageColor(codex.percent) });
   return parts;
 }
 
@@ -323,32 +354,95 @@ export function fitParts(parts, columns) {
   return kept;
 }
 
-function partsLine(Box, Text, parts) {
-  return Box({
-    flexDirection: "row",
-    children: parts.map((part, index) => Text({
-      wrap: "truncate-end",
-      ...(part.color === undefined ? {} : { color: part.color }),
-      children: [index === 0 ? part.text : `${separatorBefore(parts[index - 1], part)}${part.text}`],
-    })),
-  });
+function partElements(Text, parts) {
+  return parts.map((part, index) => Text({
+    wrap: "truncate-end",
+    ...(part.color === undefined ? {} : { color: part.color }),
+    children: [index === 0 ? part.text : `${separatorBefore(parts[index - 1], part)}${part.text}`],
+  }));
 }
 
-function rowStyle(job) {
-  if (job.state === "failed") return { color: STATE_COLORS.failed };
-  return job.state === "running" ? {} : { dimColor: true };
+function renderJob($, { Box, Text, Button }, job, parts, dismissLabel) {
+  const failed = job.state === "failed";
+  const dimmed = ["done", "ended", "started"].includes(job.state);
+  const children = parts.map((part, index) => {
+    const color = failed ? STATE_COLORS.failed : part.color;
+    return Text({
+      wrap: "truncate-end",
+      ...(color === undefined ? {} : { color }),
+      ...(dimmed || part.dim ? { dimColor: true } : {}),
+      children: [`${index === 0 ? "" : part.gap ?? JOB_GAP}${part.text}`],
+    });
+  });
+  if (failed) {
+    children.push(Text({ children: [JOB_GAP] }), Button({
+      key: `dismiss:${job.id}`, plain: true, label: dismissLabel,
+      onPress: () => dismissJobs($, [dismissKey(job)]),
+    }));
+  }
+  return Box({ key: job.id, flexDirection: "row", children });
+}
+
+function renderBand($, elements, jobs, summary, mode, labels, now, { bodyColumns, maxRows }, theirs) {
+  const { Box, Text, Button } = elements;
+  const columns = Number.isFinite(bodyColumns) ? bodyColumns : Infinity;
+  const append = (content) => Box({ flexDirection: "column", children: [content, ...(theirs ? [theirs] : [])] });
+  const plain = () => append(Box({ key: "board-header", flexDirection: "row", children: partElements(Text, fitParts(summary, columns)) }));
+  if (jobs.length === 0 || mode === "hidden") return plain();
+
+  const expanded = mode === "expanded";
+  const label = expanded ? labels.open : labels.closed;
+  const headerRoom = columns - displayWidth(label) - "[  ]".length - (expanded ? 5 : 1);
+  const header = [...summary];
+  while (header.length && lineWidth(header) > headerRoom) header.pop();
+  if (header.length === 0) return plain();
+  const toggle = Button({
+    key: "board-toggle", label, hotkey: "w", autoFocus: true,
+    onPress: () => setMode($, (mode) => mode === "expanded" ? "collapsed" : "expanded"),
+  });
+  const headerContent = [toggle, Text({ children: [" "] }), ...partElements(Text, header)];
+  if (!expanded) return append(Box({ key: "board-header", flexDirection: "row", children: headerContent }));
+
+  const limit = Math.min(MAX_JOB_ROWS, (maxRows ?? Infinity) - 2);
+  if (limit < 1) return plain();
+  const dismissWidth = displayWidth(labels.dismiss) + JOB_GAP.length;
+  const shown = jobs.slice(0, limit);
+  const rows = shown.map((job) => jobRow(job, now, columns - 4 - (job.state === "failed" ? dismissWidth : 0)));
+  if (rows.some((row) => row === undefined)) return plain();
+  const color = jobs.some((job) => job.state === "failed") ? STATE_COLORS.failed
+    : jobs.some((job) => job.state === "running") ? STATE_COLORS.running : "subtle";
+  const frame = Box({
+    key: "board-frame", flexDirection: "column", borderStyle: "round", borderColor: color, borderDimColor: color === "subtle",
+    paddingX: 1, width: Number.isFinite(columns) ? columns : "100%",
+    children: shown.map((job, index) => renderJob($, elements, job, rows[index], labels.dismiss)),
+  });
+  const top = Box({
+    key: "board-header", position: "absolute", top: 0, left: 2, flexDirection: "row",
+    children: [...headerContent, Text({ children: [" "] })],
+  });
+  const children = [frame, top];
+  if (shown.length < jobs.length) {
+    const more = ` ${labels.more(jobs.length - shown.length)} `;
+    children.push(Box({
+      key: "board-footer", position: "absolute", bottom: 0, right: 2,
+      children: [Text({ dimColor: true, children: [more] })],
+    }));
+  }
+  return append(Box({ position: "relative", flexDirection: "column", children }));
 }
 
 export function registerWorkBoard(on) {
   on("session.start", async ($, e, next) => {
     if (e.isInteractive !== false) {
+      const saved = await $.store.get(MODE_KEY).catch(() => undefined);
+      await update($, bandMode, () => MODES.includes(saved) ? saved : DEFAULT_MODE);
       ticker?.cancel();
       ticker = $.clock.every(TICK_MS, () => void tick($));
     }
     await seedUsage($).catch(() => undefined);
     await $.command.register({
       name: "work-board",
-      description: "Cycle the work band above the prompt: collapsed, expanded, hidden; clear drops ended jobs",
+      description: "Choose how the work board appears or clear ended jobs",
       argumentHint: "[clear]",
       immediate: true,
     });
@@ -357,17 +451,20 @@ export function registerWorkBoard(on) {
 
   on("command.run", { command: "work-board" }, async ($, e) => {
     const asked = String(e.args ?? "").trim().toLowerCase();
-    if (asked === "clear") {
+    if (asked !== "" && asked !== "clear") {
+      $.ui.toast("Work board: use /work-board or /work-board clear");
+      return {};
+    }
+    const labels = LABELS[await responseLanguage($)];
+    const answer = asked === "clear" ? labels.clear
+      : await $.ui.ask(labels.question, [...MODES.map((mode) => labels[mode]), labels.clear]).catch(() => undefined);
+    if (answer === labels.clear) {
       const count = await clearEnded($);
       $.ui.toast(count === 0 ? "Work board: no ended jobs to clear" : `Work board: cleared ${count}`);
       return {};
     }
-    if (asked !== "") {
-      $.ui.toast("Work board: use /work-board or /work-board clear");
-      return {};
-    }
-    const mode = await update($, bandMode, (current) => MODES[(MODES.indexOf(current) + 1) % MODES.length]);
-    $.ui.toast(`Work board: ${mode}`);
+    const mode = MODES.find((mode) => labels[mode] === answer);
+    if (mode !== undefined) await setMode($, () => mode);
     void refreshCodex($).catch(() => undefined);
     return {};
   });
@@ -425,17 +522,14 @@ export function registerWorkBoard(on) {
       ownership($), read($, cacheTotals), read($, usageFigures), read($, codexUsage), $.clock.now(), read($, bandMode), read($, ticks),
     ]);
     const jobs = await collectJobs($, now, view.agents);
-    const counts = countParts(jobs);
-    const columns = e.props.bodyColumns;
+    const language = jobs.length > 0 ? await responseLanguage($) : "English";
+    const counts = countParts(jobs, LABELS[language].counts);
     const conflicted = conflicts(view).size;
     const summary = mode === "hidden"
       ? counts.filter((part) => part.id === "failed")
-      : fitParts([...counts, ...usageParts(usage, cache, codex, now), ...(conflicted > 0 ? [{ id: "conflict", text: `conflict ${conflicted}`, color: "error" }] : [])], columns);
+      : [...counts, ...usageParts(usage, cache, codex, now), ...(conflicted > 0 ? [{ id: "conflict", text: `conflict ${conflicted}`, color: "error" }] : [])];
     if (summary.length === 0) return next(e);
-    const { Box, Text } = $.ui.resolve(e);
-    const width = typeof columns === "number" && Number.isFinite(columns) ? columns : Infinity;
-    const rows = mode === "expanded" ? jobs.map((job) => Text({ wrap: "truncate-end", ...rowStyle(job), children: [jobRow(job, now, width)] })) : [];
     const theirs = await next(e);
-    return Box({ flexDirection: "column", children: [partsLine(Box, Text, summary), ...rows, ...(theirs ? [theirs] : [])] });
+    return renderBand($, $.ui.resolve(e), jobs, summary, mode, LABELS[language], now, e.props, theirs);
   });
 }

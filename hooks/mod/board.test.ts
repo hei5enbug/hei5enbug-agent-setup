@@ -72,7 +72,15 @@ function usageOf(read, creation, input) {
 
 async function texts($, target) {
   const ui = await $.ui.mount({ ...target, surface: "terminal" });
-  const found = await ui.findAll({ type: "Text" });
+  const tree = await ui.drawn();
+  const findHeader = (node) => typeof node === "string" ? undefined : node.props?.key === "board-header"
+    ? node : node.children?.map(findHeader).find(Boolean);
+  const header = findHeader(tree);
+  const found = header ? [
+    ...header.children.filter((part) => part.type === "Text" && part.children.join("").trim())
+      .map((part) => ({ text: part.children.join(""), props: part.props })),
+    await ui.find({ type: "Text", text: "engine band" }),
+  ] : await ui.findAll({ type: "Text" });
   await ui.unmount();
   return found;
 }
@@ -119,7 +127,7 @@ test("서로 다른 두 하위 에이전트가 같은 파일을 고치면 그 �
   // then
   expect(toasts).toEqual(["Edit conflict: src/app.ts (hei5enbug-agent-setup:worker, hei5enbug-agent-setup:designer)"]);
   expect(band.map((item) => [item.text, item.props.color])).toEqual([
-    ["● 2 running", "suggestion"],
+    ["● 2 running", "planMode"],
     [" · conflict 1", "error"],
     ["engine band", undefined],
   ]);
@@ -261,10 +269,10 @@ test("/clear와 /resume 뒤에는 캐시 적중률과 사용량을 비우고 다
   const resumed = await texts($, BAND);
 
   // then
-  expect(seeded.map((item) => [item.text, item.props.color])).toEqual([["ctx 12%", undefined], [" · cache 80%", undefined], [" · 5h 40%", "warning"], ["engine band", undefined]]);
+  expect(seeded.map((item) => [item.text, item.props.color])).toEqual([["ctx 12%", "success"], [" · cache 80%", "success"], [" · 5h 40%", "warning"], ["engine band", undefined]]);
   expect(cleared.map((item) => item.text)).toEqual(["engine band"]);
   expect(afterSubagent.map((item) => item.text)).toEqual(["engine band"]);
-  expect(reseeded.map((item) => [item.text, item.props.color])).toEqual([["ctx 1%", undefined], [" · 5h 10%", undefined], ["engine band", undefined]]);
+  expect(reseeded.map((item) => [item.text, item.props.color])).toEqual([["ctx 1%", "success"], [" · 5h 10%", "success"], ["engine band", undefined]]);
   expect(resumed.map((item) => item.text)).toEqual(["ctx 12%", " · 5h 40%", "engine band"]);
 });
 
@@ -314,7 +322,7 @@ test("classic.SessionStart 훅은 등록하지 않아 /clear 뒤에도 엔진 �
   expect(band.map((item) => item.text)).toEqual(["engine band"]);
 });
 
-test("띠는 평소에도 컨텍스트, 캐시, Claude 5시간과 주간, Codex 사용률을 한 줄로 보이고 예측이 막히는 한도만 경고 색으로 칠한다", async ($, on) => {
+test("작업이 없으면 테두리 없이 사용량을 한 줄로 표시하고, 사용량과 소진 속도에 따라 색을 바꾼다", async ($, on) => {
   // given
   const usage = {
     startedAt: NOW,
@@ -325,21 +333,24 @@ test("띠는 평소에도 컨텍스트, 캐시, Claude 5시간과 주간, Codex 
       { kind: "spend_limit", percentUsed: 50, resetsAt: iso(NOW + HOUR) },
     ],
   };
-  const { clock } = boardWorld(on, { usage, codex: '{"weekly_used_percent": 51.2}' });
+  const { clock } = boardWorld(on, { usage, codex: '{"weekly_used_percent": 90}' });
   await $.session.start({ cwd: CWD, surface: "terminal", isInteractive: true });
   await $.turn.complete(turnEnd("main-1", undefined, usageOf(920, 40, 40)));
   await clock.settle();
 
   // when
   const band = await texts($, BAND);
+  const ui = await $.ui.mount({ ...BAND, surface: "terminal" });
+  const frame = await ui.find({ key: "board-frame" });
 
   // then
+  expect(frame).toBeUndefined();
   expect(band.map((item) => [item.text, item.props.color])).toEqual([
-    ["ctx 34%", undefined],
-    [" · cache 92%", undefined],
-    [" · 5h 10%", undefined],
+    ["ctx 34%", "success"],
+    [" · cache 92%", "success"],
+    [" · 5h 10%", "success"],
     [" · wk 80%", "warning"],
-    [" · Codex 51%", undefined],
+    [" · Codex 90%", "error"],
     ["engine band", undefined],
   ]);
   expect(band.slice(0, 5).map((item) => item.text).join("").length).toBeLessThan(60);
@@ -359,15 +370,15 @@ test("띠는 알려진 값만 보이고 작업 수와 conflict는 0이 아닐 �
 
   // then
   expect(band.map((item) => [item.text, item.props.color])).toEqual([
-    ["● 2 running", "suggestion"],
-    [" · ctx 5%", undefined],
+    ["● 2 running", "planMode"],
+    [" · ctx 5%", "success"],
     [" · conflict 1", "error"],
     ["engine band", undefined],
   ]);
   expect(survey.map((item) => item.text)).toEqual(["engine band"]);
 });
 
-test("띠는 bodyColumns에 맞춰 우선순위가 낮은 항목부터 덜어내 실행 수와 conflict를 먼저, Codex 사용률을 그다음으로 남기며 넓으면 모두 보인다", async ($, on) => {
+test("테두리가 좁아지면 위쪽 항목을 끝부터 빼고 더 좁아지면 한 줄 요약으로 바꾼다", async ($, on) => {
   // given
   const usage = {
     startedAt: NOW,
@@ -384,23 +395,28 @@ test("띠는 bodyColumns에 맞춰 우선순위가 낮은 항목부터 덜어내
   await $.tool.call({ tool: "Edit", file_path: `${CWD}/src/app.ts`, old_string: "a", new_string: "b", agentId: "a1" });
   await $.tool.call({ tool: "Edit", file_path: `${CWD}/src/app.ts`, old_string: "b", new_string: "c", agentId: "a2" });
   const at = async (bodyColumns) => {
-    const found = await texts($, { ...BAND, props: { ...BAND.props, bodyColumns } });
-    return found.filter((item) => item.text !== "engine band");
+    const target = { ...BAND, props: { ...BAND.props, bodyColumns } };
+    const ui = await $.ui.mount({ ...target, surface: "terminal" });
+    const frame = await ui.find({ key: "board-frame" });
+    await ui.unmount();
+    const found = await texts($, target);
+    return { frame, parts: found.filter((item) => item.text !== "engine band") };
   };
 
   // when
-  const narrow = await at(30);
+  const narrow = await at(28);
   const medium = await at(40);
-  const wide = await at(80);
+  const wide = await at(105);
 
   // then
   const width = (items) => items.map((item) => item.text).join("").length;
-  expect(narrow.map((item) => item.text)).toEqual(["● 2 running", " · conflict 1"]);
-  expect(width(narrow)).toBeLessThanOrEqual(30);
-  expect(medium.map((item) => item.text)).toEqual(["● 2 running", " · Codex 51%", " · conflict 1"]);
-  expect(width(medium)).toBeLessThanOrEqual(40);
-  expect(wide.map((item) => item.text)).toEqual(["● 2 running", " · ctx 34%", " · cache 92%", " · 5h 10%", " · wk 80%", " · Codex 51%", " · conflict 1"]);
-  expect(narrow.every((item) => item.props.wrap === "truncate-end")).toBe(true);
+  expect(narrow.frame).toBeUndefined();
+  expect(narrow.parts.map((item) => item.text)).toEqual(["● 2 running", " · conflict 1"]);
+  expect(width(narrow.parts)).toBeLessThanOrEqual(28);
+  expect(medium.frame).toBeDefined();
+  expect(medium.parts.map((item) => item.text)).toEqual(["● 2 running", " · ctx 34%"]);
+  expect(wide.parts.map((item) => item.text)).toEqual(["● 2 running", " · ctx 34%", " · cache 92%", " · 5h 10%", " · wk 80%", " · Codex 51%", " · conflict 1"]);
+  expect(narrow.parts.every((item) => item.props.wrap === "truncate-end")).toBe(true);
 });
 
 test("표시할 값이 없으면 띠는 다른 Mod의 출력만 남긴다", async ($, on) => {

@@ -27,7 +27,7 @@ from role_runner_config import (  # noqa: E402
     ROLE_ENTRY, ROLE_MODEL, ROLE_SENTENCES, ROLES, WRITING_CAPABILITIES, Run, RunnerError, UsageError,
     build_parser,
 )
-from role_runner_budget import Gate  # noqa: E402
+from role_runner_budget import Gate, LIMIT_MARKER  # noqa: E402
 from role_runner_evidence import (  # noqa: E402
     claude_init, claude_result, codex_home, json_lines, require_heartbeat, thread_id_from, turns_before, verify_claude, verify_codex,
 )
@@ -387,12 +387,12 @@ def plan(args: argparse.Namespace) -> Run:
     return run
 
 
-def run_pair(args: argparse.Namespace, run: Run, root: Path, cwd: str, assignment: str, result: str) -> tuple[int, str, str | None]:
+def run_pair(
+    args: argparse.Namespace, run: Run, root: Path, cwd: str, assignment: str, result: str, job: JobStatus,
+) -> tuple[int, str, str | None]:
     """Run one assignment and result pair as a single run would, keeping its status file; return its exit code, status
     line, and error text."""
-    job = JobStatus(KIND_RUN, run.agent or run.role or run.capability or run.target, run.model, run.effort,
-                    assignment_purpose(assignment, run.target))
-    job.start()
+    job.admit()
     pair = argparse.Namespace(**{**vars(args), "assignment": assignment, "result": result, "on_line": job.line})
     outcome = (EXIT_RUN, "", "the runner stopped before the run ended")
     try:
@@ -416,12 +416,18 @@ def settle_pair(pair: argparse.Namespace, run: Run, root: Path, cwd: str) -> tup
 def run_gated(gate: Gate, args: argparse.Namespace, run: Run, root: Path, cwd: str, index: int, assignment: str, result: str):
     """Run one pair once the request budget admits it; a denied pair ends with the cap exit code and the denial."""
     run_id = f"runner-{os.getpid()}-{index}"
-    reason = gate.acquire(run_id)
+    job = JobStatus(KIND_RUN, run.agent or run.role or run.capability or run.target, run.model, run.effort,
+                    assignment_purpose(assignment, run.target, getattr(args, "label", None)), assignment=assignment)
+    reason = gate.acquire(run_id, lambda: job.start(queued=True))
     if reason is not None:
+        queued = reason.startswith(LIMIT_MARKER)
+        if queued and not job.started:
+            job.start(queued=True)
+        job.finish(EXIT_CAP, reason, queued=queued)
         return EXIT_CAP, status(run, False, {"error": reason, "cap": True}, EXIT_CAP), reason
     outcome = (EXIT_RUN, "", None)
     try:
-        outcome = run_pair(args, run, root, cwd, assignment, result)
+        outcome = run_pair(args, run, root, cwd, assignment, result, job)
         return outcome
     finally:
         gate.release(run_id, outcome[0] == EXIT_OK)
@@ -430,7 +436,9 @@ def run_gated(gate: Gate, args: argparse.Namespace, run: Run, root: Path, cwd: s
 def main(argv: list[str] | None = None) -> int:
     root = Path(__file__).resolve().parents[1]
     try:
-        args = build_parser().parse_args(argv)
+        parser = build_parser()
+        parser.add_argument("--label", help="Work board purpose when the assignment has no Task line")
+        args = parser.parse_args(argv)
         run = plan(args)
     except UsageError as error:
         print(f"role_runner: {error}", file=sys.stderr)

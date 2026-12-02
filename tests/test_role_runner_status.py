@@ -9,11 +9,14 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 sys.path.insert(0, str(REPO_ROOT / "tests"))
 import role_runner_child  # noqa: E402
+import role_runner  # noqa: E402
+import role_runner_budget  # noqa: E402
 import role_runner_status  # noqa: E402
 from test_role_runner import FAKE_EXECUTABLE, RUNNER, SESSION, THREAD  # noqa: E402
 
@@ -63,7 +66,7 @@ class JobStatusTest(unittest.TestCase):
         self.assertEqual((started["state"], started["progress"], started["pid"]), ("running", None, os.getpid()))
         self.assertEqual(lined["last_line"], "step one")
         self.assertEqual((ended["state"], ended["exit"], ended["error"]), ("done", 0, None))
-        self.assertEqual((ended["started_at"], ended["ended_at"]), ("2027-01-15T08:00:00Z", "2027-01-15T08:00:05Z"))
+        self.assertEqual((ended["started_at"], ended["ended_at"]), ("2027-01-15T08:00:00.000Z", "2027-01-15T08:00:05.000Z"))
         self.assertEqual([], list(self.folder.glob(".*")))
 
     def test_세션_폴더와_상태_파일은_umask가_열려_있어도_사용자만_읽고_쓴다(self):
@@ -203,7 +206,7 @@ class RunnerStatusTest(unittest.TestCase):
         self.assignment.write_text("\n  Find the answer.\nSECOND LINE\n")
         self.state = self.base / "state"
 
-    def run_runner(self, config: dict, session: str | None) -> subprocess.CompletedProcess:
+    def run_runner(self, config: dict, session: str | None, *flags: str) -> subprocess.CompletedProcess:
         env = {
             "PATH": str(self.bin), "HOME": str(self.base), "CODEX_HOME": str(self.base / "codex-home"),
             "CLAUDE_CONFIG_DIR": str(self.base / "claude-home"), "XDG_STATE_HOME": str(self.state),
@@ -212,7 +215,7 @@ class RunnerStatusTest(unittest.TestCase):
         if session:
             env["CLAUDE_CODE_SESSION_ID"] = session
         command = [sys.executable, str(RUNNER), "scout", "--assignment", str(self.assignment), "--result", str(self.base / "result.md")]
-        return subprocess.run(command, cwd=self.base / "workspace", env=env, capture_output=True, text=True, timeout=60)
+        return subprocess.run([*command, *flags], cwd=self.base / "workspace", env=env, capture_output=True, text=True, timeout=60)
 
     def jobs(self) -> list[dict]:
         folder = self.state / "hei5enbug-agent-setup" / "jobs" / CLAUDE_SESSION
@@ -234,7 +237,91 @@ class RunnerStatusTest(unittest.TestCase):
         job = jobs[0]
         self.assertEqual((job["kind"], job["role"], job["purpose"], job["state"], job["exit"]), ("codex_run", "scout", "Find the answer.", "done", 0))
         self.assertEqual(job["model"], json.loads(with_session.stdout.splitlines()[-1])["model"])
+        self.assertEqual((job["assignment"], job["retry_count"]), (str(self.assignment), 0))
         self.assertIn("turn.completed", job["last_line"])
+
+    def test_Task로_시작하는_첫_줄의_첫_문장이_라벨보다_우선한다(self):
+        """작업 지시의 첫 Task 줄은 머리말과 라벨보다 우선하며 목적에는 첫 문장까지만 기록한다."""
+        # given
+        self.assignment.write_text("Heading\nTask DEMO: Check the report. Keep this private.\nTask NEXT: Other work.\n")
+
+        # when
+        completed = self.run_runner({}, CLAUDE_SESSION, "--label", "fallback label")
+
+        # then
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(self.jobs()[0]["purpose"], "Task DEMO: Check the report.")
+
+    def test_Task_줄이_없으면_라벨이_첫_줄보다_우선한다(self):
+        """Task 줄이 없으면 상태 파일에 첫 줄 대신 사용자가 넘긴 라벨을 목적에 기록한다."""
+        # given
+        self.assignment.write_text("\nRead the inputs.\n")
+
+        # when
+        completed = self.run_runner({}, CLAUDE_SESSION, "--label", "Check report inputs")
+
+        # then
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(self.jobs()[0]["purpose"], "Check report inputs")
+
+    def test_병렬_한도_거절은_대기로_기록하고_다시_호출하면_횟수를_늘린다(self):
+        """병렬 한도로 종료 코드 5를 받은 작업은 대기로 남고 같은 지시를 다시 주면 재시도 횟수가 늘어난다."""
+        # given
+        parser = role_runner.build_parser()
+        args = parser.parse_args(["scout", "--assignment", str(self.assignment), "--result", str(self.base / "result.md")])
+        args.label = None
+        run = role_runner.plan(args)
+        reason = "Parallel limit reached: demo slot unavailable"
+        gate = mock.Mock(spec=role_runner_budget.Gate)
+        gate.acquire.return_value = reason
+        environ = {"XDG_STATE_HOME": str(self.state), "CLAUDE_CODE_SESSION_ID": CLAUDE_SESSION}
+        invoke = (gate, args, run, REPO_ROOT, str(self.base), 0, str(self.assignment), args.result[0])
+
+        # when
+        with mock.patch.dict(os.environ, environ, clear=True):
+            first = role_runner.run_gated(*invoke)
+            self.assignment.write_text("Revised purpose for the same assignment.\n")
+            retry = role_runner.run_gated(*invoke)
+
+        # then
+        self.assertEqual((first[0], retry[0]), (5, 5))
+        self.assertEqual(
+            sorted((job["retry_count"], job["state"], job["exit"], job["purpose"]) for job in self.jobs()),
+            [(0, "queued", 5, "Find the answer."), (1, "queued", 5, "Revised purpose for the same assignment.")],
+        )
+
+    def test_실제로_자리를_기다리는_동안_대기_파일을_쓰고_같은_파일을_완료로_갱신한다(self):
+        """공유 자리가 열리기 전에는 대기로 보이고, 자리가 열린 뒤에는 같은 작업 파일에 완료를 기록한다."""
+        # given
+        parser = role_runner.build_parser()
+        args = parser.parse_args(["scout", "--assignment", str(self.assignment), "--result", str(self.base / "result.md")])
+        args.label = None
+        run = role_runner.plan(args)
+        gate = role_runner_budget.Gate(run, ("claude", CLAUDE_SESSION))
+        states = []
+
+        def admit(*_args, **_kwargs):
+            states.append(self.jobs())
+            return "Parallel limit reached: demo slot unavailable" if len(states) == 1 else None
+
+        environ = {"XDG_STATE_HOME": str(self.state), "CLAUDE_CODE_SESSION_ID": CLAUDE_SESSION}
+
+        # when
+        with (
+            mock.patch.dict(os.environ, environ, clear=True),
+            mock.patch.object(role_runner_budget, "SLOT_CHECK_SECONDS", 0),
+            mock.patch.object(role_runner_budget.request_budget, "admit", side_effect=admit),
+            mock.patch.object(role_runner_budget.request_budget, "finish"),
+            mock.patch.object(role_runner, "settle_pair", return_value=(0, "", None)),
+        ):
+            outcome = role_runner.run_gated(gate, args, run, REPO_ROOT, str(self.base), 0, str(self.assignment), args.result[0])
+
+        # then
+        self.assertEqual(states[0], [])
+        queued, = states[1]
+        completed, = self.jobs()
+        self.assertEqual((queued["state"], queued["exit"], queued["ended_at"]), ("queued", None, None))
+        self.assertEqual((outcome[0], completed["state"], completed["job_id"]), (0, "done", queued["job_id"]))
 
     def test_실패한_실행은_failed와_종료_코드와_오류_글을_남긴다(self):
         """자식이 1로 끝나 종료 코드 3이면 작업 파일은 failed, exit 3, 러너가 stderr에 낸 오류 글이다."""

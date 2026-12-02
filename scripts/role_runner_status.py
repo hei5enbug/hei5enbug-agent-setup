@@ -20,6 +20,7 @@ from pathlib import Path
 KIND_RUN = "codex_run"
 KIND_CAMPAIGN = "e2e_campaign"
 STATE_RUNNING = "running"
+STATE_QUEUED = "queued"
 STATE_DONE = "done"
 STATE_FAILED = "failed"
 PURPOSE_LIMIT = 120
@@ -48,20 +49,27 @@ def jobs_folder(session: str, environ: Mapping[str, str] | None = None) -> Path:
     return Path(state) / "hei5enbug-agent-setup" / "jobs" / session
 
 
-def assignment_purpose(path: str, fallback: str) -> str:
-    """The first non-empty line of an assignment file, at most PURPOSE_LIMIT characters, else the fallback."""
+def assignment_purpose(path: str, fallback: str, label: str | None = None) -> str:
+    first = ""
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
             for line in handle:
-                if line.strip():
-                    return line.strip()[:PURPOSE_LIMIT]
+                stripped = line.strip()
+                if not first:
+                    first = stripped
+                if line.startswith("Task ") and ":" in line:
+                    title, sentence = line.strip().split(":", 1)
+                    first_sentence = re.split(r"(?<=[.!?])\s+", sentence.strip(), maxsplit=1)[0]
+                    return f"{title}: {first_sentence}".rstrip()[:PURPOSE_LIMIT]
+                if line.startswith("Task "):
+                    return stripped[:PURPOSE_LIMIT]
     except OSError:
         pass
-    return fallback[:PURPOSE_LIMIT]
+    return ((label or "").strip() or first or fallback)[:PURPOSE_LIMIT]
 
 
 def timestamp(moment: float) -> str:
-    return datetime.fromtimestamp(moment, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.fromtimestamp(moment, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 class JobStatus:
@@ -69,7 +77,7 @@ class JobStatus:
 
     def __init__(
         self, kind: str, role: str, model: str, effort: str, purpose: str, total: int | None = None, done: int = 0,
-        environ: Mapping[str, str] | None = None, clock: Callable[[], float] = time.time,
+        environ: Mapping[str, str] | None = None, clock: Callable[[], float] = time.time, *, assignment: str | None = None,
     ) -> None:
         self.session = session_id(environ)
         self.folder = jobs_folder(self.session, environ) if self.session else None
@@ -81,9 +89,12 @@ class JobStatus:
             "updated_at": timestamp(clock()), "state": STATE_RUNNING, "last_line": "",
             "progress": None if total is None else {"done": done, "total": total}, "exit": None, "error": None, "ended_at": None,
         }
+        if assignment is not None:
+            self.record.update(assignment=os.path.abspath(assignment), retry_count=0)
+        self.started = False
         self.ended = False
 
-    def start(self) -> None:
+    def start(self, *, queued: bool = False) -> None:
         if self.folder is None:
             return
         with self.lock:
@@ -94,7 +105,43 @@ class JobStatus:
             except OSError:
                 self.folder = None
                 return
+            if "assignment" in self.record:
+                self.record["retry_count"] = self.retry_count()
+            self.started = True
+            if queued:
+                self.record["state"] = STATE_QUEUED
             self.write()
+
+    def retry_count(self) -> int:
+        latest = None
+        latest_start = datetime.min.replace(tzinfo=timezone.utc)
+        for path in self.folder.glob("*.json"):
+            try:
+                previous = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(previous, dict) or previous.get("kind") != self.record["kind"]:
+                    continue
+                matching = previous.get("assignment") == self.record["assignment"] or (
+                    previous.get("role") == self.record["role"] and previous.get("purpose") == self.record["purpose"]
+                )
+                if not matching:
+                    continue
+                started = datetime.fromisoformat(previous["started_at"].replace("Z", "+00:00"))
+                if started >= latest_start:
+                    latest_start, latest = started, previous
+            except (OSError, ValueError, AttributeError, KeyError, TypeError):
+                continue
+        if latest is None or latest.get("state") not in {STATE_FAILED, STATE_QUEUED} or latest.get("exit") in (None, 0):
+            return 0
+        retries = latest.get("retry_count", 0)
+        return 1 + (max(0, retries) if isinstance(retries, int) else 0)
+
+    def admit(self) -> None:
+        if not self.started:
+            self.start()
+        else:
+            with self.lock:
+                self.record["state"] = STATE_RUNNING
+                self.write()
 
     def line(self, text: str) -> None:
         """Record a line the job printed, unless it is blank."""
@@ -118,16 +165,16 @@ class JobStatus:
                 self.record["last_line"] = last_line[:LAST_LINE_LIMIT]
             self.write()
 
-    def finish(self, exit_code: int, error: str | None) -> None:
-        """Mark the job done on exit 0, else failed with the error text; a second call changes nothing."""
-        if self.folder is None:
+    def finish(self, exit_code: int, error: str | None, *, queued: bool = False) -> None:
+        if not self.started:
             return
         with self.lock:
             if self.ended:
                 return
             self.ended = True
+            state = STATE_QUEUED if queued else STATE_DONE if exit_code == 0 else STATE_FAILED
             self.record.update(
-                state=STATE_DONE if exit_code == 0 else STATE_FAILED, exit=exit_code, error=error,
+                state=state, exit=exit_code, error=error,
                 ended_at=timestamp(self.clock()),
             )
             self.write()

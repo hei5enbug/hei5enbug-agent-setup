@@ -21,7 +21,7 @@ A personal agent harness that gives Claude Code and Codex users shared skills, s
 | Skills | Reusable workflows for engineering, documentation, browser work, and maintenance. |
 | Delegation and model routing | Bounded worker assignments with model, effort, and execution checks. |
 | Approval guard | Reads without approval, session approvals for writes and sensitive reads, and repeated approval for destructive calls. |
-| Claude Code mod | Role pinning, built-in agent restrictions, risk labels, a work board, and secret redaction. |
+| Claude Code mod | Role pinning, built-in agent restrictions, risk labels, a work board that opens expanded, and secret redaction. |
 | Response language and DataGrip guards | Response-language checks and database query safeguards. |
 
 Each skill keeps its instructions, references, and scripts together. The same `SKILL.md` works unmodified on both hosts.

@@ -12,10 +12,13 @@ export type BoardFileJob = {
   model: string;
   effort: string;
   purpose: string;
+  assignment: string;
+  retryCount: number;
+  mtime: number;
   pid: number | null;
   startedAt: number | null;
   endedAt: number | null;
-  state: "running" | "done" | "failed";
+  state: "running" | "queued" | "done" | "failed" | "ended";
   lastLine: string;
   progress: { done: number; total: number } | null;
   exit: number | null;

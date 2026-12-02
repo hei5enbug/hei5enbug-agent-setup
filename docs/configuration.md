@@ -86,7 +86,7 @@ never writes Codex or Claude settings. Only the allowlisted changes in [Host set
 | Block built-in subagents | `agent_guard` | `HEI5ENBUG_AGENT_GUARD` |
 | Pin role models | `role_pinning` | Not applicable |
 | Risk labels on tool calls | `risk_highlight` | Not applicable |
-| Work board band for subagents, runner jobs, and long Bash calls | `work_board` | Not applicable |
+| Work board for subagents, runner jobs, e2e campaigns, and long Bash calls (expanded by default) | `work_board` | Not applicable |
 | Secret redaction in tool results | `secret_redaction` | Not applicable |
 | Implementation worker route | `implementation_worker` (`auto`, `claude`, `codex`, `haiku`, `sol`, `sonnet`, or `opus`) | Not applicable |
 | Claude Code worker effort | `worker_effort` (default `high`) | Not applicable |

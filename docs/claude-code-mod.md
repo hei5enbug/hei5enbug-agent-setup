@@ -50,18 +50,28 @@ clean` would delete, or the resources `kubectl delete` would remove. The preview
 normal transcript too, follows the response language, and is cut at the row's edge instead of wrapping, as the label is.
 The decision stays in the permission prompt.
 
-With `work_board` on, a band above the prompt shows the jobs of the session: Claude subagents, role runner runs, e2e
-measurement campaigns, and Bash calls that have run for more than 5 seconds. Collapsed, the default, it is one line: the
-jobs counted by state, such as `● 3 running  ✓ 1 done  ✗ 1 failed`, then context use, the prompt-cache hit rate, the
-Claude 5-hour and weekly use, and the Codex weekly use, with a limit colored when it would run out before it resets, and
-the edit conflict count when there is one. Expanded, it adds one row per job with its kind, model and effort, status,
-elapsed time, purpose, and progress or last output line. `/work-board` cycles the band through collapsed, expanded, and
-hidden for the session, and the hidden band still shows a failure count. A job that ends without an error leaves the
-band 60 seconds later. A failed job stays, with its exit code or error, until `/work-board clear` dismisses it. Each
-row ends at the last whole word that fits the band's width. A role runner run and an e2e campaign write a status file
-under `${XDG_STATE_HOME:-~/.local/state}/hei5enbug-agent-setup/jobs/<session>/`, and its purpose is the first line
-of the assignment or the campaign name. The mod lists that folder every 2 seconds and reads a file again only when its
-modification time or size changed; a running job whose process has ended shows as failed with `process ended`.
+With `work_board` on, the band above the prompt tracks Claude subagents, role runner jobs, e2e measurement campaigns,
+and Bash calls that run longer than 5 seconds. It opens expanded with a rounded frame, state counts and usage across
+the top, and up to 8 job rows. The bottom border counts jobs that did not fit. With no jobs, the band shows only
+the usage line. If the band gets too narrow for the frame, it shows a one-line summary.
+
+The header shows context use, the prompt-cache hit rate, Claude's 5-hour and weekly usage, Codex's weekly usage, and
+any edit conflicts. Usage starts green, turns yellow if its current pace would exhaust a limit before reset, and
+turns red at 90% or more. Rows show failed, running, queued, and done jobs in that order. A row can show the job kind,
+short model name and effort, elapsed time, purpose, and last output line. An e2e campaign with known progress also
+shows a bar and a completed/total count.
+
+The header button toggles between expanded and collapsed. Focus the band and press `w` or activate the button with
+Enter. `/work-board` opens a picker for hidden, collapsed, expanded, and clear ended jobs. The selected view persists
+across sessions. Hidden mode still shows the failure count. Use `/work-board clear` to clear ended jobs or use
+`[Dismiss]` on a failed row to clear it alone. A later run of the same job replaces the failure. Completed jobs and
+jobs whose process ended without a record leave the band after 60 seconds.
+
+Role runner jobs and e2e campaigns write status under `${XDG_STATE_HOME:-~/.local/state}/hei5enbug-agent-setup/jobs/<session>/`.
+The mod lists that folder every 2 seconds and rereads a file when its modification time or size changes. A role
+runner waiting for a parallel slot appears as queued. A retried job shows its retry count. The runner uses the
+assignment's first `Task ` line through its first sentence, then `--label` if supplied, then the first non-empty
+line as its purpose. An e2e job uses the campaign name.
 Claude Code does not document a Bash call's live output, its exit code, or a background Bash call's completion event,
 so a Bash row shows no output line or exit code, and a background call shows only as started. The band makes no model
 call.

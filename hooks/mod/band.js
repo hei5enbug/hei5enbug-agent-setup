@@ -5,16 +5,16 @@ const PID_CHECK_MS = 10 * SECOND;
 const ACTIVE = new Set(["pending", "running", "waiting"]);
 const FAILED_AGENT = new Set(["failed", "killed"]);
 const KINDS = new Set(["codex_run", "e2e_campaign"]);
-const STATES = new Set(["running", "done", "failed"]);
-const STATE_ORDER = ["running", "started", "failed", "done"];
-const MARKS = { running: "●", started: "▸", done: "✓", failed: "✗" };
-export const STATE_COLORS = { running: "suggestion", started: "subtle", done: "success", failed: "error" };
+const STATES = new Set(["running", "queued", "done", "failed"]);
+const STATE_ORDER = ["failed", "running", "queued", "done", "ended", "started"];
+const MARKS = { running: "●", queued: "◌", started: "▸", done: "✓", failed: "✗", ended: "–" };
+export const STATE_COLORS = { running: "planMode", queued: "warning", started: "subtle", done: "success", failed: "error", ended: "subtle" };
+const KIND_COLORS = { codex: "autoAccept", agent: "claude", e2e: "ide", bash: "subtle" };
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const PURPOSE_LIMIT = 120;
 const TEXT_LIMIT = 200;
 const ELLIPSIS = "…";
-const GAP = "  ";
-const MIN_FREE = 16;
+export const JOB_GAP = "  ";
 const WIDE = [
   [0x1100, 0x115f], [0x2e80, 0x303e], [0x3041, 0x33ff], [0x3400, 0x4dbf], [0x4e00, 0x9fff], [0xa000, 0xa4cf],
   [0xac00, 0xd7a3], [0xf900, 0xfaff], [0xfe30, 0xfe4f], [0xff00, 0xff60], [0xffe0, 0xffe6], [0x1f300, 0x1f64f],
@@ -88,12 +88,14 @@ export function parseStatus(text) {
     id: data.job_id,
     kind: data.kind,
     role: cleanText(data.role, 64),
-    model: cleanText(data.model, 64),
+    model: cleanText(data.model),
     effort: cleanText(data.effort, 16),
     purpose: cleanText(data.purpose, PURPOSE_LIMIT),
+    assignment: typeof data.assignment === "string" ? data.assignment : "",
+    retryCount: Number.isSafeInteger(data.retry_count) && data.retry_count > 0 ? data.retry_count : 0,
     pid: Number.isInteger(data.pid) && data.pid > 0 ? data.pid : null,
     startedAt: timeOf(data.started_at),
-    endedAt: data.state === "running" ? null : timeOf(data.ended_at) ?? timeOf(data.updated_at),
+    endedAt: data.state === "running" ? null : timeOf(data.ended_at) ?? (["done", "failed"].includes(data.state) ? timeOf(data.updated_at) : null),
     state: data.state,
     lastLine: cleanText(data.last_line),
     progress: counted ? { done: progress.done, total: progress.total } : null,
@@ -122,14 +124,14 @@ async function processGone($, pid) {
 }
 
 async function liveness($, job, now, mtime) {
-  if (job.state !== "running" || job.pid === null) return job;
+  if (!["running", "queued"].includes(job.state) || job.endedAt !== null || job.pid === null) return job;
   const ended = endedPids.get(job.id);
-  if (ended !== undefined) return { ...job, state: "failed", error: "process ended", endedAt: ended };
+  if (ended !== undefined) return { ...job, state: "ended", endedAt: ended };
   if (now - (pidChecks.get(job.id) ?? 0) < PID_CHECK_MS || now - mtime < PID_CHECK_MS) return job;
   pidChecks.set(job.id, now);
   if (!(await processGone($, job.pid))) return job;
   endedPids.set(job.id, now);
-  return { ...job, state: "failed", error: "process ended", endedAt: now };
+  return { ...job, state: "ended", endedAt: now };
 }
 
 export async function readStatusFiles($, now) {
@@ -151,7 +153,7 @@ export async function readStatusFiles($, now) {
       fileCache.set(path, held);
       if (held.job !== undefined) endedPids.delete(held.job.id);
     }
-    if (held.job !== undefined) jobs.push(await liveness($, held.job, now, mtime));
+    if (held.job !== undefined) jobs.push({ ...await liveness($, held.job, now, mtime), mtime });
   }
   for (const path of fileCache.keys()) if (!seen.has(path)) fileCache.delete(path);
   const ids = new Set(jobs.map((job) => job.id));
@@ -170,7 +172,9 @@ export function agentJob(agent, times, pins) {
   const startedAt = typeof time.startedAt === "number" ? time.startedAt : typeof agent.startTime === "number" ? agent.startTime : null;
   return {
     id: `agent:${agent.id}`,
-    kind: `agent ${shortName(agent.type)}`,
+    kind: "agent",
+    role: shortName(agent.type),
+    identity: [`agent:${agent.type}`, cleanText(agent.description, PURPOSE_LIMIT)],
     model: pin?.model || (typeof time.model === "string" ? time.model : ""),
     effort: pin?.effort ?? "",
     state,
@@ -183,25 +187,45 @@ export function agentJob(agent, times, pins) {
 }
 
 export function fileJob(job) {
-  const family = job.kind === "e2e_campaign" ? "e2e" : job.model.startsWith("claude") ? "claude" : "codex";
-  const progress = job.progress === null ? "" : `${job.progress.done} of ${job.progress.total}`;
+  const kind = job.kind === "e2e_campaign" ? "e2e" : job.model.startsWith("claude") ? "agent" : "codex";
   return {
     id: `file:${job.id}`,
-    kind: [family, shortName(job.role)].filter(Boolean).join(" "),
+    kind,
+    role: shortName(job.role),
+    identity: [job.kind, job.role, job.purpose],
+    assignment: job.assignment,
+    mtime: job.mtime,
     model: job.model,
     effort: job.effort,
     state: job.state,
     startedAt: job.startedAt,
     endedAt: job.endedAt,
     purpose: job.purpose,
-    detail: job.state === "failed" ? job.error || job.lastLine : progress || job.lastLine,
+    detail: job.state === "failed" ? job.error || job.lastLine : job.lastLine,
     failure: job.exit === null ? "failed" : `exit ${job.exit}`,
+    progress: job.progress,
+    retryCount: job.retryCount,
   };
 }
 
 export function shellJob(id, record) {
   const state = record.isBackground ? "started" : record.endedAt === null ? "running" : record.isError ? "failed" : "done";
-  return { id: `bash:${id}`, kind: "bash", model: "", effort: "", state, startedAt: record.startedAt, endedAt: record.endedAt, purpose: record.purpose, detail: "", failure: "failed" };
+  return { id: `bash:${id}`, kind: "bash", identity: ["bash", record.purpose], model: "", effort: "", state, startedAt: record.startedAt, endedAt: record.endedAt, purpose: record.purpose, detail: "", failure: "failed" };
+}
+
+export function removeSuperseded(jobs) {
+  const compareStart = (a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0) || (a.mtime ?? 0) - (b.mtime ?? 0);
+  const latestFirst = [...jobs].sort((a, b) => compareStart(b, a));
+  const identities = new Map();
+  const assignments = new Map();
+  return latestFirst.filter((job) => {
+    const identity = JSON.stringify(job.identity);
+    const later = (latest) => latest !== undefined && compareStart(latest, job) > 0;
+    const replaced = later(identities.get(identity)) || later(assignments.get(job.assignment));
+    if (!identities.has(identity)) identities.set(identity, job);
+    if (job.assignment && !assignments.has(job.assignment)) assignments.set(job.assignment, job);
+    return !replaced || !["failed", "queued"].includes(job.state);
+  });
 }
 
 export function dismissKey(job) {
@@ -210,7 +234,7 @@ export function dismissKey(job) {
 
 export function isShown(job, now, dismissed) {
   if (dismissed.has(dismissKey(job))) return false;
-  if (job.state === "done") return job.endedAt !== null && now - job.endedAt < DONE_KEEP_MS;
+  if (["done", "ended"].includes(job.state)) return job.endedAt !== null && now - job.endedAt < DONE_KEEP_MS;
   if (job.state === "started") return job.startedAt !== null && now - job.startedAt < DONE_KEEP_MS;
   return true;
 }
@@ -220,38 +244,67 @@ export function ordered(jobs) {
   return [...jobs].sort((a, b) => rank(a) - rank(b) || (a.startedAt ?? 0) - (b.startedAt ?? 0) || (a.id < b.id ? -1 : 1));
 }
 
-export function countParts(jobs) {
+export function countParts(jobs, labels = {}) {
   const counts = Object.fromEntries(STATE_ORDER.map((state) => [state, 0]));
   for (const job of jobs) counts[job.state] += 1;
-  return ["running", "started", "done", "failed"]
+  return STATE_ORDER
     .filter((state) => counts[state] > 0)
-    .map((state) => ({ id: state, group: "jobs", text: `${MARKS[state]} ${counts[state]} ${state}`, color: STATE_COLORS[state] }));
+    .map((state) => ({ id: state, group: "jobs", text: `${MARKS[state]} ${counts[state]} ${labels[state] ?? state}`, color: STATE_COLORS[state] }));
 }
 
 function statusText(job) {
-  return job.state === "failed" ? `${MARKS.failed} ${job.failure}` : `${MARKS[job.state]} ${job.state}`;
+  const label = job.state === "failed" && /^exit -?\d+$/.test(job.failure) ? job.failure
+    : job.state === "ended" ? "ended without a record" : job.state === "started" ? "started" : "";
+  return [MARKS[job.state], label].filter(Boolean).join(" ");
 }
 
 function freeText(purpose, detail, room, detailFirst) {
-  if (room <= 0) return "";
-  const both = [purpose, detail].filter(Boolean).join(GAP);
-  if (displayWidth(both) <= room) return both;
-  if (!purpose || !detail) return wordCut(purpose || detail, room) ?? "";
+  if (room <= 0) return ["", ""];
+  const both = [purpose, detail].filter(Boolean).join(JOB_GAP);
+  if (displayWidth(both) <= room) return [purpose, detail];
+  if (!purpose) return ["", wordCut(detail, room) ?? ""];
+  if (!detail) return [wordCut(purpose, room) ?? "", ""];
   const [first, second] = detailFirst ? [detail, purpose] : [purpose, detail];
-  const firstRoom = Math.max(room - GAP.length - displayWidth(second), Math.ceil(room * 0.6));
+  const firstRoom = Math.max(room - JOB_GAP.length - displayWidth(second), Math.ceil(room * 0.6));
   const firstShown = wordCut(first, Math.min(room, firstRoom)) ?? "";
-  const secondShown = wordCut(second, room - displayWidth(firstShown) - (firstShown ? GAP.length : 0)) ?? "";
-  return (detailFirst ? [secondShown, firstShown] : [firstShown, secondShown]).filter(Boolean).join(GAP);
+  const secondRoom = room - displayWidth(firstShown) - (firstShown ? JOB_GAP.length : 0);
+  const secondShown = wordCut(second, secondRoom) ?? "";
+  return detailFirst ? [secondShown, firstShown] : [firstShown, secondShown];
+}
+
+export function modelName(id) {
+  const gpt = /^gpt-(\d+(?:\.\d+)?)-(sol|terra|luna)$/.exec(id);
+  if (gpt) return `${gpt[2]} ${gpt[1]}`;
+  const claude = /^claude-(sonnet|opus|haiku|fable)-(\d+)-(\d+)$/.exec(id);
+  return claude ? `${claude[1]} ${claude[2]}.${claude[3]}` : id;
+}
+
+function progressText(progress) {
+  const filled = Math.floor(8 * Math.min(1, Math.max(0, progress.done / progress.total)));
+  return `▕${"█".repeat(filled)}${"░".repeat(8 - filled)}▏ ${progress.done}/${progress.total}`;
+}
+
+function rowWidth(parts) {
+  return parts.reduce((width, part, index) => width + displayWidth(part.text) + (index ? (part.gap ?? JOB_GAP).length : 0), 0);
 }
 
 export function jobRow(job, now, columns) {
-  const end = job.state === "running" ? now : job.state === "started" ? null : job.endedAt;
+  const end = job.state === "running" ? now : job.endedAt;
   const elapsed = job.startedAt === null || end === null ? "" : elapsedText(end - job.startedAt);
-  const model = [job.model, job.effort].filter(Boolean).join(" ");
-  const head = (withModel) => [job.kind, withModel ? model : "", statusText(job), elapsed].filter(Boolean).join(GAP);
-  let line = head(true);
-  if (model !== "" && columns - displayWidth(line) - GAP.length < MIN_FREE) line = head(false);
-  if (displayWidth(line) > columns) return wordCut(line, columns) ?? "";
-  const tail = freeText(job.purpose, job.detail, columns - displayWidth(line) - GAP.length, job.state === "failed");
-  return tail === "" ? line : `${line}${GAP}${tail}`;
+  const model = [job.model.split(", ").map(modelName).join(", "), job.effort].filter(Boolean).join(" · ");
+  const kind = { text: job.kind, color: KIND_COLORS[job.kind] };
+  const role = { text: job.role, id: "role", gap: " " };
+  const elapsedPart = { text: elapsed, id: "elapsed", dim: true };
+  const progress = job.progress ? progressText(job.progress) : "";
+  const count = job.retryCount > 0 ? `retry ${job.retryCount}` : "";
+  const status = { text: statusText(job), color: STATE_COLORS[job.state] };
+  let parts = [status, kind, role, { text: model }, elapsedPart, { text: progress }, { text: count }]
+    .filter((part) => part.text);
+  for (const optional of ["elapsed", "role"]) {
+    if (rowWidth(parts) > columns) parts = parts.filter((part) => part.id !== optional);
+  }
+  if (rowWidth(parts) > columns) return undefined;
+  const detailText = [job.state, job.failure].some((value) => value && value.toLowerCase() === job.detail.toLowerCase()) ? "" : job.detail;
+  const [purpose, detail] = freeText(job.purpose, detailText, columns - rowWidth(parts) - JOB_GAP.length, job.state === "failed");
+  return [...parts, { text: purpose }, { text: detail, dim: true }].filter((part) => part.text);
 }
