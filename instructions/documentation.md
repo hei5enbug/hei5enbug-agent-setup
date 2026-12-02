@@ -97,5 +97,5 @@ For ordinary documentation, apply these writing mechanics directly:
   convention is not evidence of a unit. Keep unspecified details unspecified, and label proposed choices
   separately from observed facts.
 
-Chat replies use only the terminology and reply-format rules in the common instructions, plus the shared text
-rules for a final report or a summary.
+For chat replies, follow the terminology and reply-format rules in the common instructions and the applicable
+[shared text rules](shared-text.md).

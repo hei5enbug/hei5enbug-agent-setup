@@ -163,6 +163,13 @@ FENCE_OPEN = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 HEADING = re.compile(r"^\s{0,3}#{1,6}\s")
 LINK_TARGET = re.compile(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+LINK_LABEL = re.compile(
+    r"(?<![!\\])\[(?P<markdown>(?:\\.|[^\]\\])+)\]"
+    r"""\(\s*(?:<[^<>]*>|[^\s)<>]+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)"""
+    r"|(?<!\\)<[A-Za-z][A-Za-z0-9+.-]*:[^\s<>|]+\|(?P<chat>[^<>|]+)>"
+)
+LABEL_FORMAT = re.compile(r"(\*{1,3}|_{1,3}|~{1,2}|`+)(.+)\1")
+ITEM_NUMBER = re.compile(r"(?:(?:PR|pull request|issue|ticket|page|message)\s+)?(?:\\?#)?[0-9]+", re.IGNORECASE)
 BARE_URL = re.compile(r"https?://[^\s<>)\]]+")
 URL_TRAILING = ".,;:!?"
 TICKET_KEY = re.compile(r"(?<![A-Za-z0-9_-])([A-Z][A-Z0-9]{1,9})-[0-9]+(?![A-Za-z0-9_-])")
@@ -288,6 +295,23 @@ def ticket_key(lines: list[tuple[int, str]]) -> list[dict]:
     return found
 
 
+def identifier_only_links(lines: list[tuple[int, str]]) -> list[dict]:
+    found = []
+    for number, line in lines:
+        code = list(CODE_SPAN.finditer(line))
+        for match in LINK_LABEL.finditer(line):
+            if any(span.start() <= match.start() < span.end() for span in code):
+                continue
+            label = (match.group("markdown") or match.group("chat")).strip()
+            while wrapper := LABEL_FORMAT.fullmatch(label):
+                label = wrapper.group(2).strip()
+            key = TICKET_KEY.fullmatch(label)
+            if ITEM_NUMBER.fullmatch(label) or (key and key.group(1) not in STANDARD_PREFIXES):
+                found.append(finding("identifier-only-link", number, line))
+                break
+    return found
+
+
 def unchanged_only(lines: list[tuple[int, str]]) -> list[dict]:
     patterns = [re.compile(pattern, re.IGNORECASE) for pattern in UNCHANGED_PATTERNS]
     return [finding("unchanged-only", number, line) for number, line in lines
@@ -335,7 +359,7 @@ def check_text(text: str, kind: str | None, no_ticket_keys: bool) -> tuple[list[
     lines = prose_lines(text)
     numbered = dict(lines)
     items = collect_items(lines)
-    found = repeated_check(items, numbered) + same_page_links(lines)
+    found = repeated_check(items, numbered) + same_page_links(lines) + identifier_only_links(lines)
     advisories = unchanged_only(lines) + stage_number_alone(lines)
     if kind not in AGENT_FACING_KINDS:
         advisories += identifier_list(items, numbered)

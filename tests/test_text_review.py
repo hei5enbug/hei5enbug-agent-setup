@@ -149,8 +149,9 @@ class CheckTest(unittest.TestCase):
         # given
         text = (
             "```\n- `a_1`, `b_2`, `c_3`\n- Tests: one\n- Tests: two\nNothing changes.\nABC-123\n"
-            "[a](https://example.com/x) [b](https://example.com/x#y)\n```\n"
-            "~~~~\nABC-123 stays unchanged\n~~~~\n"
+            "[a](https://example.com/x) [b](https://example.com/x#y)\n"
+            "[ABC-123](https://example.com/browse/ABC-123)\n```\n"
+            "~~~~\nABC-123 stays unchanged\n<https://example.com/pull/45|PR 45>\n~~~~\n"
         )
         # when
         result = self.check(text, "--no-ticket-keys")
@@ -190,6 +191,44 @@ class CheckTest(unittest.TestCase):
         result = self.check(text, "--no-ticket-keys")
         # then
         self.assertEqual(0, result.returncode)
+
+    def test_키나_번호만_표시하는_링크는_모든_글_종류에서_발견으로_보고한다(self):
+        """마크다운과 채팅 링크에 제목 없이 키나 번호만 표시하면 점검이 실패한다."""
+        for kind in (None, "pr-description", "review-reply", "issue-body", "ticket-comment", "commit-message",
+                     "chat-message", "shared-document", "final-report", "other"):
+            with self.subTest(kind=kind):
+                # given
+                text = (
+                    "[ABC-123](https://example.com/browse/ABC-123)\n"
+                    "[#45](https://example.com/pull/45)\n"
+                    "<https://example.com/pull/46|PR 46>\n"
+                    "[47](https://example.com/issues/47)\n"
+                    "[`ABC-124`](<https://example.com/browse/ABC-124> \"Demo\")\n"
+                )
+                flags = () if kind is None else ("--kind", kind)
+                # when
+                result = self.check(text, *flags)
+                # then
+                self.assertEqual(1, result.returncode)
+                self.assertEqual([("identifier-only-link", line) for line in (1, 2, 3, 4, 5)], rules_of(result))
+
+    def test_제목이_있는_링크와_링크가_아닌_참조는_통과한다(self):
+        """제목에 키가 붙은 링크, 도구에 필요한 참조, 링크처럼 생긴 코드와 이미지에는 발견이 없다."""
+        # given
+        text = (
+            "[Export orders as CSV](https://example.com/browse/ABC-123)\n"
+            "[ABC-124 — Export wholesale orders](https://example.com/browse/ABC-124)\n"
+            "<https://example.com/pull/45|Fix order exports (#45)>\n"
+            "[RFC-9110](https://example.com/http)\n"
+            "Closes #46\n"
+            "`[ABC-125](https://example.com/browse/ABC-125)`\n"
+            "![ABC-126](https://example.com/image.png)\n"
+        )
+        # when
+        result = self.check(text)
+        # then
+        self.assertEqual(0, result.returncode)
+        self.assertEqual({"findings": [], "advisories": []}, json.loads(result.stdout))
 
     def test_같은_점검을_이름_붙인_뒤의_목록_항목은_repeated_check로_보고한다(self):
         # given
@@ -410,11 +449,12 @@ class ReviewTest(unittest.TestCase):
                        "last-line agent signature", "only the signature line", "request"):
             self.assertIn(phrase, item)
 
-    def test_repeated_check_ticket_key_same_page_links_발견이_있으면_검토자_실행기를_시작하지_않고_종료_코드_1을_낸다(self):
+    def test_발견이_있으면_검토자_실행기를_시작하지_않고_종료_코드_1을_낸다(self):
         drafts = {
             "repeated-check": ("- Ran `a`\n- Ran `a`\n", ()),
             "ticket-key": ("Fixes ABC-123.\n", ("--no-ticket-keys",)),
             "same-page-links": ("See https://example.com/a and https://example.com/a#b.\n", ()),
+            "identifier-only-link": ("[#45](https://example.com/pull/45)\n", ()),
         }
         for rule, (text, flags) in drafts.items():
             with self.subTest(rule=rule):

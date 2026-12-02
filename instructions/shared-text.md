@@ -48,6 +48,7 @@ item's body and its whole comment or reply history.
    conditions, prerequisites, order, and completion criteria the reader needs. Rewrite ambiguous draft sentences
    when the intended meaning is clear. Ask the user before posting about each point whose meaning is uncertain,
    each likely misreading, and each point you disagree with on evidence, giving the reason.
+   Restore facts missing from a fixed main message in its thread reply as described in [Short posts](#short-posts).
    When the text refers to a stage, phase, or division of a procedure or plan, name it by its title; a number may
    stand beside the title but never alone, so write "0 Check and build", not "step 0". Keep a number that states a
    quantity or a value, such as a depth limit, a count, or a version. When a numbered list orders the stages of a
@@ -131,15 +132,43 @@ python3 <Source directory>/scripts/text_review.py review --kind <kind> --draft <
   it, adding `--max-chars 0` for a GitHub body. When the workflow writes no local file, pass the text on standard
   input with `-` as FILE. Fix every finding.
 
+## Short posts
+
+A short post is a chat message or thread reply, a pull request review thread reply, or an issue or ticket comment.
+
+- When a skill or the destination's rules fix the text of a main message, post the fixed wording unchanged and put
+  every additional fact the readers need in one reply in its thread. Send a reply only when there is such a fact.
+  Apply both passes to the reply and fill any slots the template leaves to you, such as a link, by the shared text
+  rules. An explicit user request for the message text takes precedence. For example, post a fixed review request,
+  `<link> please review`, on one line and state in its reply that the change must ship after the schema migration.
+- For two or more separate matters or three or more items of one kind, use a lead line and a list, even when the
+  cut pass would merge items of one kind. Otherwise, for one matter in three sentences or fewer, use prose.
+  Put a blank line only where the topic changes. Link each referenced item with an available URL once at its first
+  mention, using the destination's link syntax and the link rules below. For example, list three failed checks under
+  one lead line and report one passing check in a sentence.
+- Write in the post's language as a native writer would for that reader. Follow the rule on English terms from the
+  agent's instructions in [Readable shared text](#readable-shared-text).
+
 ## Readable shared text
 
-The glossary rules apply to every text people read, in any language. Apply the remaining rules to summaries,
-including one the user asks for in a reply, documents shared with colleagues, Jira issue bodies and comments, and
-pull request descriptions. Text written for coding agents, such as an issue body that `skill-issue-creator` writes,
-follows its own rules instead.
+The glossary and link rules apply to every text people read, in any language.
 
 - Before looking for a familiar term for a generic development concept, checking a user correction to one, or changing how the glossary is collected or read, read the [development glossary](development-glossary.md). Apply it in the glossary slot, including when a skill restates the terminology order.
 - After the user replaces a generic development term in your writing, propose one entry if the replacement meets the glossary's growth rule.
+- Use the item's title as the link text for a ticket, wiki page, chat message, or pull request in any tool.
+  The key or number may stay in the URL. Add it beside the title in the link text when the destination requires it.
+  If the title is unavailable or the destination cannot show it, use a few words that describe the work.
+  For example, link `Export orders as CSV` to `https://example.com/browse/ABC-123`.
+- Keep a bare reference such as `#45` only in a destination listed here with a rendered-page check, such as a browser
+  screenshot, confirming that the reference always renders as a link showing the item's title. Record each confirmed
+  destination and its check here. The list of confirmed destinations is empty.
+- Include pull request links only for developer audiences. Keep references a tool requires in its own syntax, such
+  as a closing keyword in a commit message.
+
+Apply the remaining rules to summaries, including one the user asks for in a reply, documents shared with colleagues,
+Jira issue bodies and comments, and pull request descriptions. Text written for coding agents, such as an issue body
+that `skill-issue-creator` writes, follows its own rules instead. The first rule below also applies to short posts.
+
 - In Korean, write what an English term from the agent's instructions means in context instead of its literal
   translation, such as 규칙, 응답 형식, or 정해 둔 동작 for "contract" instead of 계약. Keep the English term only as a
   literal identifier, except where the research-document rules apply.
