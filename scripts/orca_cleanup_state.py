@@ -107,6 +107,13 @@ def window_of(now: float, duration_ms: object) -> tuple[float, float]:
     return start - SLACK_SECONDS, now + SLACK_SECONDS
 
 
+def created_during(record: dict, create: dict) -> bool:
+    lineage = record.get("lineage")
+    value = lineage.get("createdAt") if isinstance(lineage, dict) else None
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and float(create.get("start", 0)) <= value / 1000 <= float(create.get("end", 0)))
+
+
 def result_path(state_path: Path) -> Path:
     return state_path.with_name(f"{state_path.stem}.cleanup.json")
 

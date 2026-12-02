@@ -267,10 +267,9 @@ messages, see [Messaging another session](../instructions/cross-repository.md#me
 
 ## Orca status
 
-One hook script, `scripts/orca_status_hook.py`, keeps the session's tab title and reminds it of a missing name or tab
-title. It writes no board status, no worktree comment, and no unread flag to Orca, because those went stale; the user
-sets statuses, and Orca itself notifies the user when a session asks a question. Its one write to Orca is the removal of a
-finished child worktree the session created, described below. It
+One hook script, `scripts/orca_status_hook.py`, sets workspace names, tracks tab titles, and removes finished child
+worktrees the session created. Board status, worktree comments, and unread flags stay under user control. Orca
+notifies the user when a session asks a question. The hook
 runs only when `ORCA_TERMINAL_HANDLE` is set, never in a subagent or an assigned worker, and any failed read of Orca, Git, or the
 transcript lets the event pass. It reads Claude Code transcripts and Codex rollouts, and `hooks/hooks.json` gives both hosts
 this hook. A Codex rollout records each tool call as a `function_call` or `custom_tool_call` whose script or argument text
@@ -300,7 +299,7 @@ removes nothing. At each `UserPromptSubmit` and `Stop`, when a recorded worktree
 no earlier run of the session still holds its lock, the hook starts `scripts/orca_cleanup_run.py` in a process session of
 its own and returns within its time limit; the run goes on after the session's terminal closes, which a child in the
 terminal's own session would not survive. A session that created no worktree, one whose run still runs, or one outside a terminal Orca manages (no
-`ORCA_USER_DATA_PATH`) starts no process, so a prompt with nothing recorded costs nothing. The run ends itself, with every
+`ORCA_USER_DATA_PATH`) starts no detached cleanup. The run ends itself, with every
 process it started, after `HEI5ENBUG_CLEANUP_RUN_SECONDS` (120 seconds), also when `git fetch` or the Orca CLI hangs. Both hosts run these three events for plugin hooks, as checked in the Claude Code and Codex hook references, so
 no host keeps only the written rule.
 
@@ -322,32 +321,22 @@ removed worktree `feature/demo` of `demo-b`; its work is on `origin/feature/demo
 Kept `feature/spike` of `demo-c`: 1 commit is not pushed.", and the next `UserPromptSubmit` adds the same facts once to the
 session's context; it never keeps a turn going for this, so it costs no model turn.
 
-Three things still need the model, so the `Stop` hook keeps the turn going once per state with a reminder of at most
-two sentences that names the exact command and asks the model to end the turn without repeating the reply. Claude Code
-shows that reminder as `Stop hook feedback`, not as a hook error.
+The naming check runs at the session's first prompt, after its `orca worktree create`, and at Stop after a turn
+that ran `git checkout`, `git switch`, `git commit`, or `git branch`. It uses the registered repository folder and
+the workspace branch. In a child worktree it uses a ticket key from the branch when one is present. It replaces
+automatic names, fixed names that match the worktree folder, branch, or last branch segment, and stale branch names.
+For fixed defaults, the comparison ignores case and treats branch slashes as hyphens. It preserves an existing
+ticket suffix, other user-set names, workspaces with no branch, and workspaces with another agent terminal.
 
-- A task worktree that is not the main clone, still shows its automatic name, and has a file edited or committed in this
-  session is reminded of `orca worktree set --display-name "<repository folder> · <ticket key or branch>"`.
-- A session that ran any tool and never titled its tab is reminded of the tab title once, at the end of the first such
-  turn, whether or not it touched its workspace; a turn with no tool call, such as a greeting, gets none. A title the
-  hook recorded counts as set. When the name reminder applies at the same stop, one reminder carries both commands.
-- A turn that ran `git checkout`, `git switch`, `git commit`, or `git branch` makes the hook read the session's
-  workspace once. When its name is `<repository folder> · <suffix>` with the folder of its repository in `orca repo
-  list`, the suffix is not a ticket key, and the suffix differs from the workspace's current branch, the reminder
-  carries `orca worktree set --worktree id:<id> --display-name "<repository folder> · <branch>" --json`, with the
-  selector quoted so a path with spaces stays one argument, once per workspace, current name, and new name, so a return
-  to an earlier branch is flagged again after the name changed; a name or id that cannot form one shell command is
-  neither reminded nor marked as fired. A ticket-key suffix is never flagged, because the session renames only when it moves to
-  another ticket; a name in any other format, an automatic name, and a workspace with no branch are never touched. The
-  check compares strings in the script and makes no model call.
+The hook records the last workspace and branch it checked. Later prompts do no naming reads. At a relevant Stop,
+local Git can confirm the branch is unchanged without calling Orca. Otherwise the hook reads the workspace once.
+Naming shares a three-second budget across Orca calls in each event. A failed read leaves the name in place. When a
+write fails, the hook returns the exact `orca worktree set --worktree id:<id> --display-name "<name>" --json` command
+if it can be quoted as one shell command. The check and write use no model call.
 
-Each reminder fires at most once per session, and a stop that continues from a hook never gets another. One reminder costs
-about 265,000 cache-read and output tokens on one measured machine; apart from the tab title line, which adds about 300
-characters to each prompt, these are the only recurring model cost. The stale name check adds no hook time to a turn
-without such a Git command; on a turn with one it adds one `orca worktree current` read and, when it would flag, one
-`orca repo list` read, about 15 to 20 ms with a stub Orca and about 0.4 and 0.14 seconds with the Orca CLI on one measured
-machine. Orca cannot report a tab title, so the hook judges the title only by the session's own `orca terminal rename`
-commands.
+At Stop, the first turn that used a tool gets one tab title reminder if the hook has no recorded title and finds no
+rename in the transcript. A turn with no tool use gets none. When a naming write fails at the same Stop, the reminder
+carries both commands. The tab title context line and reminders are the model-facing output from these checks.
 
 ## Final report review
 

@@ -67,12 +67,6 @@ def short_branch(record: dict) -> str:
     return str(record.get("branch") or "").removeprefix("refs/heads/")
 
 
-def created_at(record: dict) -> float | None:
-    lineage = record.get("lineage")
-    value = lineage.get("createdAt") if isinstance(lineage, dict) else None
-    return value / 1000 if isinstance(value, (int, float)) and not isinstance(value, bool) else None
-
-
 def worktrees_of(*arguments: str) -> list[dict] | None:
     payload = hook.orca_run("worktree", "list", *arguments, timeout=STEP_SECONDS)
     try:
@@ -94,13 +88,8 @@ def resolve(create: dict, claimed: set[str]) -> tuple[str | None, bool]:
     rows = worktrees_of(*arguments)
     if rows is None:
         return None, False
-    low, high = float(create.get("start", 0)), float(create.get("end", 0))
-    found = []
-    for row in rows:
-        created = created_at(row)
-        if (not row.get("isMainWorktree") and row["id"] not in claimed and created is not None
-                and low <= created <= high):
-            found.append(row["id"])
+    found = [row["id"] for row in rows if not row.get("isMainWorktree") and row["id"] not in claimed
+             and shared.created_during(row, create)]
     return (found[0], True) if len(found) == 1 else (None, True)
 
 

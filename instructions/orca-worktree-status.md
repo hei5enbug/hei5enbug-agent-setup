@@ -13,29 +13,30 @@ never files, Git state, or a running terminal. Never update a worktree created f
 
 ## Name
 
-Set `--display-name "<repository folder> · <suffix>"` when the task reaches its first file change, and again when the
-work moves to another ticket or branch in the workspace, in a main clone too.
+The hook sets `--display-name "<repository folder> · <suffix>"` at the first prompt, after a worktree create, and
+after a turn that ran `git checkout`, `git switch`, `git commit`, or `git branch`. Set the name at the first file
+change if it still needs one, and when the work moves to another ticket or branch.
 
 - `<repository folder>` is the last path component of the repository's path in `orca repo list --json`, unchanged. A
   child worktree uses its repository's folder, not its own.
 - `<suffix>` is the task's ticket key, or the current branch when the task has no ticket. In a main clone it is always
   the current branch, because several sessions share the clone and a ticket key would name only one session's task.
-- Set it only while the worktree shows `displayNameMode: automatic`, already carries a name in this format whoever set
-  it, or still carries the name this session last set; any other name is the user's, so keep it. A workspace with no
-  Git branch keeps its name.
+- Change an automatic name, a name in this format, the name this session last set, or a fixed name equal to the
+  worktree folder, branch, or last branch segment. Compare those defaults without regard to case and read slashes in
+  the branch as hyphens. Keep other fixed names and the names of workspaces with no Git branch or another agent session
+  in a terminal.
 
 ## Tab title
 
-At the same events as the display name, and in the main clone too, set the session's own tab title with
+At the first file change and when the work moves to another ticket or branch, set the session's own tab title with
 `orca terminal rename --terminal "$ORCA_TERMINAL_HANDLE" --title "<ticket key> <short summary>" --json`, or a short
 task name without a ticket. In the main clone the tab title is the only place that names the task. The plugin hook
 shows the session its last set title with each prompt: when a prompt asks for work the title does not name, retitle the
 tab before starting it, and keep a title the user said they set by hand.
 
-When the plugin's Stop hook names a name or tab title command, run it and end the turn without repeating the reply. It
-asks for a tab title once, at the end of the first turn that ran a tool, and for a name when a branch change leaves a
-branch-named `<repository folder> · <branch>` stale; a name with a ticket key stays until the session moves to another
-ticket.
+Run a naming command the hook gives when its write fails. At Stop, run any requested commands and end the turn
+without repeating the reply. The Stop hook requests a tab title once after the first turn that ran a tool. It keeps
+a name with a ticket key until the session moves to another ticket.
 
 ## Cleanup when the task ends
 

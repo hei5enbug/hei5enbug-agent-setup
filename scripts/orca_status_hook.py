@@ -1,4 +1,4 @@
-"""Hook that keeps the session's tab title in step with its work and reminds it of a missing name or tab title.
+"""Manage Orca workspace names, tab title reminders, and cleanup for the current session.
 
 It runs only in an Orca terminal, for the main session. It reads Orca, Git, and the transcript.
 
@@ -14,13 +14,10 @@ It runs only in an Orca terminal, for the main session. It reads Orca, Git, and 
   with nothing recorded starts no process.
 - After the session renames its own terminal tab with a literal title (PostToolUse), that title is remembered, and each
   later prompt (UserPromptSubmit) gets one context line that names it, so the session can retitle when its work moves on.
-- At Stop it keeps the turn going once per state with a one-command instruction, which Claude Code shows as Stop hook
-  feedback rather than a hook error, and which costs model tokens only then, when a task worktree the session changed
-  still has its automatic name, when a turn that switched or committed on a branch leaves a workspace named
-  `<repository folder> · <branch>` for another branch, or when the session ran a tool and never titled its tab.
+- On the first prompt, after creating a worktree, and at Stop after a Git command that may change the branch, the
+  hook sets the workspace name when eligible. A failed write falls back to a command the session can run.
+- At Stop it also reminds a session that used a tool to title its tab once.
 
-A failed read of Orca, Git, or the transcript lets the event pass. A Codex transcript records tool calls as script
-text, so the Stop reminders find a Git or Orca command there by its text instead of by its parsed words.
 """
 
 from __future__ import annotations
@@ -37,6 +34,7 @@ import shlex
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -49,16 +47,15 @@ import language_guard  # noqa: E402
 import orca_cleanup_state  # noqa: E402
 import orca_terminal_cleanup  # noqa: E402
 from orca_cleanup_state import option_values  # noqa: E402
-from orca_placement_hook import orca_arguments  # noqa: E402
+from orca_placement_hook import NAME_SEPARATOR, branch_name, orca_arguments  # noqa: E402
 from required_checks_hook import git_subcommand, segments_of  # noqa: E402
 
-EDIT_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch"})
 NOT_A_PROMPT = (
     "<task-notification", "<local-command-", "<system-reminder", "<environment_context", "<user_instructions",
     "<turn_aborted", "# AGENTS.md instructions",
 )
-NAME_SEPARATOR = " \u00b7 "
 TICKET_KEY = re.compile(r"[A-Z][A-Z0-9]{1,9}-[0-9]+")
+BRANCH_TICKET = re.compile(rf"(?<![A-Za-z0-9]){TICKET_KEY.pattern}(?![A-Za-z0-9])")
 GIT_CHANGES = frozenset({"checkout", "switch", "commit", "branch"})
 UNSAFE_IN_NAME = re.compile(r'["$`\\]')
 CODEX_GIT = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?(commit|checkout|switch|branch)\b")
@@ -66,7 +63,6 @@ CODEX_COMMAND = re.compile(r'\bcmd"?\s*:\s*"((?:[^"\\]|\\.)*)"')
 READ_TIMEOUT_SECONDS = 3
 STATE_SUBDIRECTORY = "orca-status"
 UNUSED_TERMINALS = "unused-terminals"
-PATCH_PATH = re.compile(r"^\*\*\* (?:Update|Add) File: (.+)$", re.MULTILINE)
 ASSISTANT_ENTRY = re.compile(rb'"type": ?"assistant"')
 USER_ENTRY = re.compile(rb'"type": ?"user"')
 RESPONSE_ITEM = re.compile(rb'"type": ?"response_item"')
@@ -85,7 +81,6 @@ class Turn:
     """What one turn, from a real user prompt to the next, did that the Stop reminders judge."""
 
     commit: bool = False
-    edits: set[str] = field(default_factory=set)
     rename: bool = False
     tools: bool = False
     git_change: bool = False
@@ -121,24 +116,11 @@ def command_signals(command: str, turn: Turn) -> None:
         turn.git_change = turn.git_change or subcommand in GIT_CHANGES
 
 
-def edited_paths(name: str, tool_input: dict, cwd: str) -> set[str]:
-    if name == "apply_patch":
-        patch = tool_input.get("command") or tool_input.get("input")
-        paths = PATCH_PATH.findall(patch) if isinstance(patch, str) else []
-    else:
-        value = tool_input.get("file_path") or tool_input.get("notebook_path")
-        paths = [value] if isinstance(value, str) and value else []
-    return {os.path.normpath(os.path.join(cwd, path.strip())) for path in paths}
-
-
-def tool_signals(block: dict, turn: Turn, cwd: str) -> None:
+def tool_signals(block: dict, turn: Turn) -> None:
     turn.tools = True
-    name = block.get("name")
     tool_input = block.get("input") if isinstance(block.get("input"), dict) else {}
-    if name == "Bash" and isinstance(tool_input.get("command"), str):
+    if block.get("name") == "Bash" and isinstance(tool_input.get("command"), str):
         command_signals(tool_input["command"], turn)
-    elif name in EDIT_TOOLS:
-        turn.edits |= edited_paths(name, tool_input, cwd)
 
 
 def inside(path: str, base: str) -> bool:
@@ -192,7 +174,7 @@ def codex_signals(payload: dict, turns: list[Turn]) -> None:
         turn.rename = renames.rename
 
 
-def read_turns(path: str, cwd: str = "/") -> list[Turn]:
+def read_turns(path: str) -> list[Turn]:
     """Return the turns of a Claude Code transcript or a Codex rollout in order; a turn starts at each real user prompt."""
     turns: list[Turn] = []
     with open(path, "rb") as stream:
@@ -224,7 +206,7 @@ def read_turns(path: str, cwd: str = "/") -> list[Turn]:
                 if not isinstance(block, dict):
                     continue
                 if block.get("type") == "tool_use":
-                    tool_signals(block, turn, cwd)
+                    tool_signals(block, turn)
     return turns
 
 
@@ -246,14 +228,27 @@ def orca_run(*arguments: str, timeout: float = READ_TIMEOUT_SECONDS) -> dict | N
     return payload
 
 
-def orca_worktree() -> dict | None:
-    """Return the worktree record of this terminal's Orca worktree, or None when Orca cannot tell in time."""
-    payload = orca_run("worktree", "current")
-    try:
-        record = payload["result"]["worktree"]
-    except (KeyError, TypeError):
-        return None
-    return record if isinstance(record, dict) and isinstance(record.get("id"), str) else None
+def naming_runner() -> orca_terminal_cleanup.Run:
+    deadline = time.monotonic() + READ_TIMEOUT_SECONDS
+
+    def run(*arguments: str, timeout: float = READ_TIMEOUT_SECONDS) -> dict | None:
+        remaining = min(timeout, deadline - time.monotonic())
+        return orca_run(*arguments, timeout=remaining) if remaining > 0 else None
+
+    return run
+
+
+def result_record(payload: dict | None, key: str):
+    result = payload.get("result") if isinstance(payload, dict) else None
+    return result.get(key) if isinstance(result, dict) else None
+
+
+def worktree_record(record: object) -> dict | None:
+    return record if isinstance(record, dict) and isinstance(record.get("id"), str) and record["id"] else None
+
+
+def orca_worktree(run: orca_terminal_cleanup.Run) -> dict | None:
+    return worktree_record(result_record(run("worktree", "current"), "worktree"))
 
 
 @dataclass
@@ -266,6 +261,9 @@ class State:
     creates: list[dict] = field(default_factory=list)
     agents: list[dict] = field(default_factory=list)
     cwd: str | None = None
+    checked_workspace: list[str] | None = None
+    checked_path: str | None = None
+    named_creations: list[str] = field(default_factory=list)
     seq: int = 0
     shown_user: int = 0
     shown_context: int = 0
@@ -291,6 +289,14 @@ class State:
                 setattr(state, name, [item for item in data[name] if isinstance(item, dict)])
         if isinstance(data.get("cwd"), str):
             state.cwd = data["cwd"]
+        checked = data.get("checked_workspace")
+        if isinstance(checked, list) and len(checked) == 2 and all(isinstance(item, str) for item in checked):
+            state.checked_workspace = checked
+        if isinstance(data.get("checked_path"), str):
+            state.checked_path = data["checked_path"]
+        named = data.get("named_creations")
+        if isinstance(named, list):
+            state.named_creations = [item for item in named if isinstance(item, str)]
         for name in ("seq", "shown_user", "shown_context"):
             value = data.get(name)
             if isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -307,6 +313,9 @@ class State:
             "creates": self.creates,
             "agents": self.agents,
             "cwd": self.cwd,
+            "checked_workspace": self.checked_workspace,
+            "checked_path": self.checked_path,
+            "named_creations": self.named_creations,
             "seq": self.seq,
             "shown_user": self.shown_user,
             "shown_context": self.shown_context,
@@ -407,83 +416,119 @@ def set_name_command(worktree: dict, name: str) -> str | None:
         return None
 
 
-def r3_reason(name_command: str, rename: bool) -> str:
-    commands = name_command + (f" and {RENAME_COMMAND}" if rename else "")
-    return f"This task worktree still has its automatic name. Run {commands}, {END_TURN}"
-
-
-def repository_folder(worktree: dict) -> str | None:
-    """Return the last path component of the repository's registered path, or None when Orca cannot tell."""
-    payload = orca_run("repo", "list")
-    try:
-        repos = payload["result"]["repos"]
-        path = next(repo["path"] for repo in repos if repo.get("id") == worktree.get("repoId"))
-    except (KeyError, TypeError, StopIteration, AttributeError):
+def repository_folder(worktree: dict, run: orca_terminal_cleanup.Run) -> str | None:
+    repos = result_record(run("repo", "list"), "repos")
+    if not isinstance(repos, list) or not worktree.get("repoId"):
         return None
-    return os.path.basename(path.rstrip("/")) if isinstance(path, str) and path else None
+    for repo in repos:
+        if isinstance(repo, dict) and repo.get("id") == worktree["repoId"]:
+            path = repo.get("path")
+            return os.path.basename(path.rstrip("/")) if isinstance(path, str) else None
+    return None
 
 
-def stale_name(worktree: dict, state: State) -> str | None:
-    """Return the command that renames a workspace named `<repository folder> \u00b7 <branch>` after its branch changed.
+def other_agent(payload: dict | None, worktree: dict, *, scoped: bool) -> bool:
+    terminals = result_record(payload, "terminals")
+    count = result_record(payload, "totalCount")
+    if not isinstance(terminals, list) or result_record(payload, "truncated") is True:
+        return True
+    if (isinstance(count, int) and count > len(terminals)) or any(
+        not isinstance(row, dict) or not isinstance(row.get("handle"), str) for row in terminals
+    ):
+        return True
+    own = os.environ.get("ORCA_TERMINAL_HANDLE")
+    for row in terminals:
+        if row["handle"] == own or (not scoped and row.get("worktreeId") not in (None, worktree["id"])):
+            continue
+        process = row.get("process")
+        if row.get("agentIdentity") or (
+            orca_cleanup_state.starts_agent(process) if isinstance(process, str) else bool(process)
+        ):
+            return True
+    return False
 
-    A name that is not in that format, whose suffix is a ticket key, or whose folder is not the repository's, is the
-    user's or another task's and is never flagged; each workspace and new name is flagged once.
-    """
+
+def update_name(worktree: dict, run: orca_terminal_cleanup.Run, *,
+                terminals: Callable[[], dict | None] | None = None) -> str | None:
+    branch = branch_name(worktree.get("branch"))
+    if not branch or worktree.get("kind") == "folder":
+        return None
     name = worktree.get("displayName")
-    branch = worktree.get("branch")
-    if not isinstance(name, str) or not isinstance(branch, str):
+    if not isinstance(name, str):
         return None
-    folder, separator, suffix = name.partition(NAME_SEPARATOR)
-    branch = branch.removeprefix("refs/heads/")
-    if not (separator and folder and suffix and branch) or suffix == branch or TICKET_KEY.fullmatch(suffix):
+    path = worktree.get("path")
+    folder_name = os.path.basename(path.rstrip("/")) if isinstance(path, str) else ""
+    folded_branch = branch.casefold()
+    defaults = {folder_name.casefold(), folded_branch, folded_branch.replace("/", "-"), folded_branch.rsplit("/", 1)[-1]}
+    default = worktree.get("displayNameMode") == "automatic" or name.casefold() in defaults
+    if not default and NAME_SEPARATOR not in name:
         return None
-    new_name = f"{folder}{NAME_SEPARATOR}{branch}"
-    prefix = f"N:{worktree['id']}\t"
-    fingerprint = f"{prefix}{name}\t{new_name}"
-    if UNSAFE_IN_NAME.search(new_name) or fingerprint in state.fired or repository_folder(worktree) != folder:
+    folder = repository_folder(worktree, run)
+    if not folder:
         return None
-    command = set_name_command(worktree, new_name)
-    if command is None:
+    prefix = folder + NAME_SEPARATOR
+    if not default:
+        suffix = name.removeprefix(prefix)
+        if suffix == name or not suffix or TICKET_KEY.fullmatch(suffix):
+            return None
+    ticket = BRANCH_TICKET.search(branch) if not worktree.get("isMainWorktree") else None
+    new_name = prefix + (ticket[0] if ticket else branch)
+    if name == new_name:
         return None
-    state.fired = {item for item in state.fired if not item.startswith(prefix)}
-    return command if state.mark(fingerprint) else None
+    selector = f"id:{worktree['id']}"
+    scoped = terminals is None
+    listing = run("terminal", "list", "--worktree", selector) if scoped else terminals()
+    if other_agent(listing, worktree, scoped=scoped):
+        return None
+    if run("worktree", "set", "--worktree", selector, "--display-name", new_name) is not None:
+        return None
+    return set_name_command(worktree, new_name)
 
 
-def evaluate(turns: list[Turn], state: State) -> str | None:
-    """Return the reason to block the stop with, or None."""
+def check_current_name(state: State, run: orca_terminal_cleanup.Run, *,
+                       terminals: Callable[[], dict | None] | None = None) -> str | None:
+    worktree = orca_worktree(run)
+    if worktree is None:
+        return None
+    checked = [worktree["id"], branch_name(worktree.get("branch"))]
+    if checked == state.checked_workspace:
+        return None
+    state.checked_workspace = checked
+    path = worktree.get("path")
+    state.checked_path = path if isinstance(path, str) else None
+    return update_name(worktree, run, terminals=terminals) if state.save() else None
+
+
+def branch_unchanged(state: State, cwd: object) -> bool:
+    path = state.checked_path
+    if not (path and state.checked_workspace and state.checked_workspace[1]
+            and isinstance(cwd, str) and inside(os.path.realpath(cwd), os.path.realpath(path))
+            and os.path.exists(os.path.join(path, ".git"))):
+        return False
+    try:
+        result = subprocess.run(
+            ["git", "-C", path, "symbolic-ref", "--quiet", "HEAD"],
+            capture_output=True, text=True, timeout=READ_TIMEOUT_SECONDS, check=False,
+        )
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return False
+    return result.returncode == 0 and result.stdout.rstrip("\n") == f"refs/heads/{state.checked_workspace[1]}"
+
+
+def evaluate(turns: list[Turn], state: State, cwd: object) -> str | None:
     needs_rename = (
         any(turn.tools for turn in turns)
         and not state.tab_title
         and not any(turn.rename for turn in turns)
         and "R4" not in state.fired
     )
-    reads: list[dict | None] = []
-
-    def current() -> dict | None:
-        if not reads:
-            reads.append(orca_worktree())
-        return reads[0]
-
-    if any(turn.edits or turn.commit for turn in turns) and "R3" not in state.fired:
-        worktree = current()
-        if worktree is None:
-            return None
-        base = worktree.get("path")
-        in_worktree = isinstance(base, str) and (
-            any(turn.commit for turn in turns) or any(inside(path, base) for turn in turns for path in turn.edits)
-        )
-        if worktree.get("isMainWorktree") is True or worktree.get("displayNameMode") != "automatic":
-            state.mark("R3")
-        elif in_worktree:
-            name_command = set_name_command(worktree, "<repository folder> \u00b7 <ticket key or branch>")
-            if name_command and state.mark("R3") and (not needs_rename or state.mark("R4")):
-                return r3_reason(name_command, needs_rename)
-    worktree = current() if turns[-1].git_change else None
-    command = stale_name(worktree, state) if worktree and worktree.get("displayNameMode") != "automatic" else None
+    command = None
+    if turns[-1].git_change and not branch_unchanged(state, cwd):
+        command = check_current_name(state, naming_runner())
     if command:
         both = needs_rename and state.mark("R4")
         return (
-            f"This workspace's name still shows its earlier branch. Run {command}"
+            f"This workspace needs a name for its current branch. Run {command}"
             f"{f' and {RENAME_COMMAND}' if both else ''}, {END_TURN}"
         )
     if needs_rename and state.mark("R4"):
@@ -506,7 +551,7 @@ def record_own_rename(event: dict, state: State) -> None:
         record_title(command, state, response_text(event))
 
 
-def record_creations(event: dict, state: State) -> None:
+def record_creations(event: dict, state: State) -> tuple[str, list[dict]] | None:
     """Remember the worktrees and agent sessions a Bash command of this session creates, from its tool input."""
     tool_input = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     command = tool_input.get("command")
@@ -525,6 +570,66 @@ def record_creations(event: dict, state: State) -> None:
     if isinstance(event.get("cwd"), str):
         state.cwd = event["cwd"]
     state.save()
+    return command, creates
+
+
+def name_created_worktree(event: dict, state: State, recorded: tuple[str, list[dict]] | None) -> str | None:
+    if not recorded:
+        return None
+    command, creates = recorded
+    if len(creates) != 1 or creates[0]["worker"]:
+        return None
+    arguments = next(args for tokens in segments_of(command) if (args := orca_arguments(tokens)) is not None
+                     and [token for token in args if not token.startswith("-")][:2] == ["worktree", "create"])
+    if orca_cleanup_state.has_option(
+        arguments, "--environment", "--pairing-code", "--retry-request", "--retry-launch", "--help", "-h"
+    ):
+        return None
+    name = orca_cleanup_state.literal(orca_cleanup_state.last_value(arguments, "--name"))
+    if not name:
+        return None
+    run = naming_runner()
+    output = response_text(event)
+    try:
+        payload = json.loads(output)
+    except ValueError:
+        payload = None
+    if isinstance(payload, dict) and payload.get("ok") is False:
+        return None
+    creation = state.creates[-1]
+    created_record = worktree_record(result_record(payload, "worktree"))
+    if created_record:
+        if created_record.get("isMainWorktree") is not False:
+            return None
+        selector = f"id:{created_record['id']}"
+        worktree = worktree_record(result_record(run("worktree", "show", "--worktree", selector), "worktree"))
+        if worktree is None or worktree["id"] != created_record["id"]:
+            return None
+    else:
+        repo = creates[0]["repo"]
+        if not repo and orca_cleanup_state.has_option(arguments, "--repo", "--project", "--project-host-setup"):
+            return None
+        if not repo:
+            current = orca_worktree(run)
+            repo_id = current.get("repoId") if current else None
+            if not isinstance(repo_id, str) or not repo_id:
+                return None
+            repo = f"id:{repo_id}"
+        rows = result_record(run("worktree", "list", "--repo", repo), "worktrees")
+        matches = [
+            row for row in rows
+            if worktree_record(row) and not row.get("isMainWorktree") and row.get("displayName") == name
+            and orca_cleanup_state.created_during(row, creation)
+        ] if isinstance(rows, list) else []
+        worktree = matches[0] if len(matches) == 1 else None
+    if (worktree is None or worktree.get("isMainWorktree") is not False
+            or not orca_cleanup_state.created_during(worktree, creation)):
+        return None
+    key = f"{worktree['id']}\t{worktree['lineage']['createdAt']}"
+    if key in state.named_creations:
+        return None
+    state.named_creations = [*state.named_creations, key][-orca_cleanup_state.MAX_RECORDS:]
+    return update_name(worktree, run) if state.save() else None
 
 
 def cleanup_step(name: str, event: dict, state: State) -> tuple[str | None, str | None]:
@@ -576,11 +681,10 @@ def with_notices(output: dict | None, name: str, user: str | None, context: str 
 def handle_stop(event: dict, state: State) -> dict | None:
     if event.get("stop_hook_active") is True or not isinstance(event.get("transcript_path"), str):
         return None
-    cwd = event.get("cwd") if isinstance(event.get("cwd"), str) else os.getcwd()
-    turns = read_turns(event["transcript_path"], cwd)
+    turns = read_turns(event["transcript_path"])
     if not turns:
         return None
-    reason = evaluate(turns, state)
+    reason = evaluate(turns, state, event.get("cwd"))
     if not reason:
         return None
     if language_guard.detect_host() == "claude":
@@ -588,10 +692,22 @@ def handle_stop(event: dict, state: State) -> dict | None:
     return {"decision": "block", "reason": reason}
 
 
-def close_unused_terminals(state: State) -> None:
+def first_prompt(state: State) -> str | None:
     handle = os.environ.get("ORCA_TERMINAL_HANDLE")
-    if handle and state.path is not None and UNUSED_TERMINALS not in state.fired and state.mark(UNUSED_TERMINALS):
-        orca_terminal_cleanup.close_unused(orca_run, handle)
+    if not handle or state.path is None or UNUSED_TERMINALS in state.fired or not state.mark(UNUSED_TERMINALS):
+        return None
+    listing = []
+
+    def run(*arguments: str, timeout: float = READ_TIMEOUT_SECONDS) -> dict | None:
+        if arguments != ("terminal", "list"):
+            return orca_run(*arguments, timeout=timeout)
+        if not listing:
+            listing.append(orca_run(*arguments, timeout=timeout))
+        return listing[0]
+
+    orca_terminal_cleanup.close_unused(run, handle)
+    naming = naming_runner()
+    return check_current_name(state, naming, terminals=lambda: run("terminal", "list"))
 
 
 def handle(event: object) -> dict | None:
@@ -601,17 +717,19 @@ def handle(event: object) -> dict | None:
     if name not in ("Stop", "PostToolUse", "UserPromptSubmit"):
         return None
     state = State.load(event.get("session_id"))
+    command = None
     if name == "Stop":
         output = handle_stop(event, state)
     elif name == "PostToolUse":
         record_own_rename(event, state)
-        record_creations(event, state)
+        command = name_created_worktree(event, state, record_creations(event, state))
         output = None
     else:
-        close_unused_terminals(state)
+        command = first_prompt(state)
         output = title_context(state)
     user, context = cleanup_step(name, event, state)
-    return with_notices(output, name, user, context)
+    notice = f"This workspace needs a name for its current branch. Run {command}." if command else None
+    return with_notices(output, name, user, "\n".join(filter(None, [notice, context])))
 
 
 def main() -> int:
