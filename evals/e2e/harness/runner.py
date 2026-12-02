@@ -137,7 +137,7 @@ def claude_records(spec: RunSpec, run: dict[str, Any]) -> dict[str, Any]:
 
 def analyze(
     spec: RunSpec, task: dict[str, Any], run: dict[str, Any], cfg: HarnessConfig, graders: Any = None,
-    interrupt: threading.Event | None = None,
+    interrupt: threading.Event | None = None, *, regraded: bool = False,
 ) -> dict[str, Any]:
     """Build view, grade, and metrics for a run from the files in its result dir."""
     directory = spec.result_dir
@@ -171,7 +171,11 @@ def analyze(
         codex_report=records["codex_report"], grade=grade, rubric=rubric_result, checks=records["checks"],
         usage_source=records["usage_source"], review_loop=records.get("review_loop"),
     )
-    result = {**result, "host": spec.host, **records["extra"]}
+    result = {
+        **result, "host": spec.host, **records["extra"],
+        "grading_mode": "regrade" if regraded else "initial",
+        "plugin_revision": plugin_export.revision_of(run.get("plugin")),
+    }
     if records["violations"]:
         result = {**result, "success": False, "cap_violation": records["violations"]}
     if failure is not None:
@@ -382,7 +386,7 @@ def regrade_run(
         return None
     if recollect_records:
         run = recollect(spec, run)
-    result = analyze(spec, task, run, cfg, graders)
+    result = analyze(spec, task, run, cfg, graders, regraded=True)
     updated = {key: value for key, value in run.items() if key not in ("grade_error", "cap_violation")}
     if result.get("cap_violation"):
         updated["cap_violation"] = result["cap_violation"]

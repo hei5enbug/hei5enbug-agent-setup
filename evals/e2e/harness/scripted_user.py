@@ -9,8 +9,8 @@ term is found only as a whole word, so `week` matches `week` and `weeks` but not
 a longer word, because a particle follows it.
 
 The sheet lists each decision (`id`, `terms`, `answer`) and each point an approved specification must hold (`id`, `terms`,
-`rejected_terms`, `sentence`). A question is about a decision when it contains at least one of that decision's terms, compared
-without case. If no primary terms match, a decision's optional `fallback_terms` are checked the same way. The user
+`rejected_terms`, `sentence`). A question is about a decision when it contains one of its terms and none of its
+`excluded_terms`, compared without case. If no primary terms match, a decision's optional `fallback_terms` are checked the same way. The user
 answers every matched decision and uses the fallback reply when none match. A request for
 approval, a question that contains one of the sheet's approval terms, is approved when the specification text contains every
 term of every required point and no rejected term outside the heading of rejected alternatives; otherwise it gets the sentence
@@ -61,6 +61,7 @@ class Decision:
     answer: str
     after_follow_ups: int | None = None
     fallback_terms: tuple[str, ...] = ()
+    excluded_terms: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -121,7 +122,8 @@ def parse_sheet(data: Any) -> Sheet:
             raise SheetError(f"{where}.after_follow_ups must be a non-negative integer")
         decisions.append(Decision(text(item.get("id"), f"{where}.id"), strings(item.get("terms"), f"{where}.terms", True),
                                   text(item.get("answer"), f"{where}.answer"), stage,
-                                  strings(item.get("fallback_terms", []), f"{where}.fallback_terms")))
+                                  strings(item.get("fallback_terms", []), f"{where}.fallback_terms"),
+                                  strings(item.get("excluded_terms", []), f"{where}.excluded_terms")))
     for index, item in enumerate(data.get("required", [])):
         where = f"required[{index}]"
         points.append(Point(text(item.get("id"), f"{where}.id"), strings(item.get("terms"), f"{where}.terms", True),
@@ -184,7 +186,8 @@ def nearest_decisions(decisions: Sequence[Decision], context: Sequence[str], *, 
 
 
 def matched_decisions(sheet: Sheet, question: str, follow_ups: int) -> list[Decision]:
-    staged = [decision for decision in sheet.decisions if decision.after_follow_ups in (None, follow_ups)]
+    staged = [decision for decision in sheet.decisions if decision.after_follow_ups in (None, follow_ups)
+              and not any(has_word(question, term) for term in decision.excluded_terms)]
     contexts = question_contexts(question) if sheet.focus_decisions else [[question]]
     found = set()
     for context in contexts:

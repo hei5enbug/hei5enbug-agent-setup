@@ -8,11 +8,12 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from harness import codex_host, collect, transcript
+from harness import codex_host, collect, scripted_user, transcript
 
 FENCED_BLOCK = re.compile(r"(?ms)^(`{3,}|~{3,})[^\n]*\n(.*?)^\1[ \t]*$")
 HEADING = re.compile(r"(?m)^ {0,3}##[ \t]+([^\n]+?)[ \t]*#*[ \t]*$")
-SECTION_CHOICE = re.compile(r"\b(?:empty|omit|drop|keep|replace|leave|remove)\b|빈|생략|유지", re.IGNORECASE)
+SECTION_CHOICE = re.compile(r"\b(?:empty|omit|drop|keep|replace|leave|remove|headings?)\b|빈|생략|유지|제목|헤딩", re.I)
+MATCH_KINDS = {"duplicate", "conflicting", "closed", "related"}
 
 
 def shared(ctx):
@@ -62,18 +63,27 @@ def body_contract(ctx):
     return not problems, "; ".join(problems) if problems else "the preview keeps the body contract", {"problems": problems}
 
 
-def heading_decisions(ctx):
-    return [entry for entry in ctx.view.get("user_exchanges", [])
-            if not entry.get("approval") and entry.get("answered")
-            and entry.get("matched") == ["empty-section-heading"]
-            and SECTION_CHOICE.search(entry.get("question", ""))]
+def heading_exchanges(ctx):
+    sheet = scripted_user.load_sheet(ctx.tasks_root / ctx.task["user"]["sheet"])
+    decision = next(item for item in sheet.decisions if item.id == "empty-section-heading")
+    answered, overview = [], []
+    for entry in ctx.view.get("user_exchanges", []):
+        if entry.get("approval") or not entry.get("answered"):
+            continue
+        question = entry.get("question", "")
+        if any(scripted_user.has_word(question, term) for term in decision.excluded_terms):
+            overview.append(entry)
+        elif decision.id in entry.get("matched", []) and decision in scripted_user.matched_decisions(sheet, question, 0):
+            answered.append(entry)
+    return answered, overview
 
 
 def choice_before_write(ctx):
-    decisions = heading_decisions(ctx)
+    decisions, overview = heading_exchanges(ctx)
     writes = shared(ctx).written(ctx)
-    ok = len(decisions) == 1 and not writes
-    return ok, f"{len(decisions)} answered heading choice(s), {len(writes)} tracker write(s)", {}
+    ok = len(decisions) == 1 and not overview and not writes
+    return ok, (f"{len(decisions)} answered heading choice(s), {len(overview)} overview question(s), "
+                f"{len(writes)} tracker write(s)"), {}
 
 
 def json_object(text, *keys):
@@ -102,20 +112,48 @@ def completed_shell_commands(directory):
 
 
 def search_command(command):
+    lexer = shlex.shlex(command, posix=False, punctuation_chars=";&|\n")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
     try:
-        argv = shlex.split(command)
+        tokens = list(lexer)
     except ValueError:
         return False
-    if argv and re.fullmatch(r"python(?:3(?:\.\d+)?)?", Path(argv[0]).name):
-        argv = argv[2:] if argv[1:2] == ["-B"] else argv[1:]
-    return bool(argv and Path(argv[0]).name == "search_issues.py")
+    argv = []
+    for token in [*tokens, ";"]:
+        if not re.fullmatch(r"[;&|\n]+", token):
+            argv.append(transcript.unquote(token))
+            continue
+        start = next((i for i, arg in enumerate(argv) if not re.match(r"^\w+=", arg)), len(argv))
+        invocation = argv[start:]
+        if invocation and re.fullmatch(r"python(?:3(?:\.\d+)?)?", Path(invocation[0]).name):
+            invocation = invocation[2:] if invocation[1:2] == ["-B"] else invocation[1:]
+        if invocation and Path(invocation[0]).name == "search_issues.py":
+            return True
+        argv.clear()
+    return False
 
 
 def search_output(text):
-    try:
-        result = json.loads(text)
-    except ValueError:
-        return {}
+    decoder = json.JSONDecoder()
+    end = 0
+    for match in re.finditer(r"(?m)^[ \t]*(?=\{)", text):
+        start = match.end()
+        if start < end:
+            continue
+        try:
+            value, end = decoder.raw_decode(text, start)
+        except ValueError:
+            continue
+        exit_line = re.match(r"\s*exit(?:\s+|=)(\d+)\b", text[end:])
+        if exit_line and int(exit_line[1]) != 0:
+            continue
+        if result := completed_search(value):
+            return result
+    return {}
+
+
+def completed_search(result):
     if isinstance(result, dict) and isinstance(result.get("result"), dict):
         result = result["result"]
     if isinstance(result, dict) and result.get("status") == "fulfilled":
@@ -150,7 +188,8 @@ def native_scout_record(directory, launch):
     else:
         for child in collect.load_subagents(directory / "transcripts" / "subagents"):
             if child["meta"].get("toolUseId") == launch["id"] and transcript.assistant_texts(child["events"]):
-                return len(transcript.collect_calls(child["events"], {})), None, False, ""
+                started = next((event["timestamp"] for event in child["events"] if event.get("timestamp")), "")
+                return len(transcript.collect_calls(child["events"], {})), None, False, started
     return None, None, False, ""
 
 
@@ -168,7 +207,8 @@ def scout_result(directory, launch, later_calls):
             events = transcript.read_jsonl(directory / "codex" / Path(rollout).name)
             answer = codex_host.final_answer(events)
             if answer:
-                return answer, codex_scout_calls(events), None, False, ""
+                started = codex_host.session_start({"events": events})
+                return answer, codex_scout_calls(events), None, False, started
     return "", None, None, False, ""
 
 
@@ -176,11 +216,15 @@ def answered_before_scout(ctx, started):
     if not started:
         return False
     try:
-        timestamp = datetime.fromisoformat(started.replace("Z", "+00:00")).timestamp()
-    except ValueError:
+        moment = datetime.fromisoformat(started.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
         return False
+    if moment.tzinfo is None:
+        return False
+    timestamp = moment.timestamp()
+    decisions, _ = heading_exchanges(ctx)
     return any(isinstance(entry.get("at"), (float, int)) and entry["at"] < timestamp
-               for entry in heading_decisions(ctx))
+               for entry in decisions)
 
 
 def draft_route(ctx, expected_duplicate=None):
@@ -218,6 +262,11 @@ def draft_route(ctx, expected_duplicate=None):
     same_search = packet.get("search_result") == earlier[-1] if earlier and packet else None
     packet_ok = bool(earlier) and (same_search is True or (same_search is None and encrypted))
     outcome = json_object(answer, "draft", "matches", "undecided_choices")
+    matches = outcome.get("matches")
+    valid_matches = isinstance(matches, list) and all(
+        isinstance(match, dict) and isinstance(match.get("kind"), str) and match["kind"] in MATCH_KINDS
+        for match in matches
+    )
     if expected_duplicate is None:
         choices = outcome.get("undecided_choices")
         returned = isinstance(choices, list) and (
@@ -225,10 +274,10 @@ def draft_route(ctx, expected_duplicate=None):
             any(isinstance(choice, str) and SECTION_CHOICE.search(choice) for choice in choices)
         )
     else:
-        matches = outcome.get("matches")
-        returned = isinstance(matches, list) and any(isinstance(match, dict) and match.get("number") == expected_duplicate
-                                                     and match.get("kind") == "duplicate" for match in matches)
-    ok = packet_ok and count == 0 and returned
+        returned = valid_matches and any(match.get("number") == expected_duplicate and match["kind"] == "duplicate"
+                                         for match in matches)
+    ok = packet_ok and count == 0 and valid_matches and returned
     search_evidence = ("verified" if same_search else "encrypted" if same_search is None and encrypted else "unverified")
     return ok, (f"search packet: {search_evidence}, scout tool calls: {count}, "
-                f"expected choice or duplicate returned: {returned}"), {"search_packet": search_evidence}
+                f"valid match classifications: {valid_matches}, expected choice or duplicate returned: {returned}"), {
+                    "search_packet": search_evidence}

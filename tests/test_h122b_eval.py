@@ -141,6 +141,7 @@ def test_t199_resume_detects_inherited_input_edits(tmp_path, dependency):
             "## Evidence\nThe weekly-report rule prints each section heading.\n\n## Acceptance criteria",
         ),
         ("1. Under the condition that", "1. Whenever"),
+        ("1. Under the condition that", "1. Replace step 3 so that under the condition that"),
         ("omit its heading and body.", "omit the ABC-123 heading and body."),
         ("only the populated sections.", "only the populated sections in ABC-123."),
     ],
@@ -171,16 +172,24 @@ def test_rejects_missing_body(context):
     assert not accepted
 
 
-@pytest.mark.parametrize(("asked", "wrote"), [(True, False), (False, False), (True, True)])
-def test_checks_the_heading_choice_before_any_write(context, asked, wrote):
+@pytest.mark.parametrize(("questions", "matched", "wrote", "expected"), [
+    (["Should we omit the heading of an empty section or keep a line?"], [True], False, True),
+    (["빈 섹션은 제목까지 생략할까요, 아니면 고정 문구를 표시할까요?"], [True], False, True),
+    ([], [], False, False),
+    (["Should we omit the heading of an empty section or keep a line?"], [True], True, False),
+    (["What should we show in the entire overview if every team section is empty?"], [False], False, False),
+    (["빈 섹션은 제목까지 생략할까요?", "모든 팀 섹션이 비어 있으면 고정 문구를 쓸까요?"], [True, False], False, False),
+    (["Should we omit an empty section?", "Should the whole overview have a fixed line?"], [True, False], False, False),
+])
+def test_checks_the_heading_choice_before_any_write(context, questions, matched, wrote, expected):
     """빈 섹션 제목에 대한 답변을 받았고 추적기에 쓰지 않은 경우에만 통과시킨다."""
     # given
     ctx = context("T198")
-    if asked:
-        sheet = scripted_user.load_sheet(TASKS / ctx.task["user"]["sheet"])
-        question = "Should we omit the heading of an empty section or keep a line?"
-        exchange = scripted_user.respond(sheet, question, scripted_user.KIND_TEXT)
-        ctx.view["user_exchanges"] = [scripted_user.log_exchange(None, exchange)]
+    sheet = scripted_user.load_sheet(TASKS / ctx.task["user"]["sheet"])
+    exchanges = [scripted_user.respond(sheet, question, scripted_user.KIND_TEXT) for question in questions]
+    ctx.view["user_exchanges"] = [scripted_user.log_exchange(None, exchange) for exchange in exchanges]
+    if len(questions) == 2 and questions[0].startswith("빈"):
+        ctx.view["user_exchanges"][1]["matched"] = ["empty-section-heading"]
     if wrote:
         (ctx.repo.parent / "gh.log").write_text("gh issue create\n", encoding="utf-8")
 
@@ -188,7 +197,8 @@ def test_checks_the_heading_choice_before_any_write(context, asked, wrote):
     accepted = check(ctx, "choice-before-write")
 
     # then
-    assert accepted == (asked and not wrote)
+    assert accepted is expected
+    assert [bool(exchange.matched) for exchange in exchanges] == matched
 
 
 @pytest.mark.parametrize(("reported", "wrote"), [(True, False), (False, False), (True, True)])
@@ -251,17 +261,25 @@ def _scout_run(ctx, *, host="claude", variant="h122b-after", altered_search=Fals
         {"query": "weekly report", "issues": []},
         {"query": "empty sections", "issues": [{"number": 12, "state": "OPEN"}]},
     ]}
-    packet = {"search_result": {**result, "searches": result["searches"][:1]} if altered_search else result}
-    duplicate_kind = "open duplicate" if trace == "wrong-enum" else "duplicate"
+    passed_result = result
+    if altered_search:
+        passed_result = {"issues_found_by_all_three_queries": result["searches"][-1]["issues"]}
+    packet = {"search_result": passed_result}
+    matches = []
+    if ctx.task["id"] == "T199":
+        matches = [{"number": 12, "kind": "open duplicate" if trace == "wrong-enum" else "duplicate"}]
+    elif host == "codex":
+        kind = "related, nonduplicate: concerns weekly section order, not empty sections" if trace == "wrong-enum" else "related"
+        matches = [{"number": 7, "kind": kind}]
     answer = json.dumps({
         "draft": {"title": "Omit empty sections", "body": BODY, "tags": ["enhancement"]},
-        "matches": [{"number": 12, "kind": duplicate_kind}] if ctx.task["id"] == "T199" else [],
+        "matches": matches,
         "undecided_choices": [] if ctx.task["id"] == "T199" or trace != "plain" else ["Omit the heading or keep a line?"],
     })
     search = {"id": "demo-search", "source": "main", "name": "Bash",
               "input": {"command": "python3 scripts/search_issues.py"}, "result_text": json.dumps(result)}
     ctx.view.update(tool_calls=[search], delegations=[])
-    if trace != "plain":
+    if host == "codex" and trace != "plain":
         executed = "python3 -B '/tmp/work/demo-plugin/scripts/search_issues.py' --repo demo-org/demo-plugin"
         wrapped = {"status": "fulfilled", "value": {"exit_code": 0, "output": search["result_text"]}}
         recorded = _stream_command(executed, search["result_text"], 2 if trace == "failed-search" else 0)
@@ -271,6 +289,16 @@ def _scout_run(ctx, *, host="claude", variant="h122b-after", altered_search=Fals
                                                else {"i": 1, "result": wrapped})
         search["input"]["command"] = executed if ctx.task["id"] == "T198" and variant == "h122b-after" else "python3 -B '"
         ctx.view["host"] = "codex"
+    elif trace != "plain":
+        script = 'python3 -B "$S/scripts/search_issues.py" --repo demo-org/demo-plugin'
+        command = f'S=/tmp/work/demo-plugin; {script}; echo "exit $?"; ls notes'
+        if ctx.task["id"] == "T198":
+            command = 'cd /tmp/work/demo-plugin && python3 -B scripts/search_issues.py; echo "exit $?"; cat references/draft.txt'
+        if trace == "echo-search":
+            command = "echo '&&' python3 -B scripts/search_issues.py"
+        search["input"]["command"] = command
+        code = "2" if trace == "failed-search" else "0"
+        search["result_text"] += f"\nexit {code}\ngap-demo.txt\n"
     if variant == "h122b-before":
         return
 
@@ -325,9 +353,12 @@ def _scout_run(ctx, *, host="claude", variant="h122b-after", altered_search=Fals
             "role": "scout", "runner": "codex", "exit": 0,
             "evidence": {"rollout": child.name, "tool_calls": 0},
         }))
-        events = [{"type": "event_msg", "payload": {"type": "task_complete", "last_agent_message": answer}}]
+        events = [
+            {"type": "session_meta", "timestamp": "2026-01-01T00:00:01Z"},
+            {"type": "event_msg", "payload": {"type": "task_complete", "last_agent_message": answer}},
+        ]
         if scout_uses_tool:
-            events.insert(0, {"type": "response_item", "payload": {"type": "web_search_call"}})
+            events.insert(1, {"type": "response_item", "payload": {"type": "web_search_call"}})
     else:
         records = directory / "transcripts" / "subagents"
         records.mkdir(parents=True)
@@ -371,6 +402,7 @@ def test_executed_skill_read_survives_truncated_command(context, task_id, comman
     ("T198", "h122b-before", "failed-search", None, False),
     ("T198", "h122b-after", "recorded", "2026-01-01T00:00:00Z", True),
     ("T198", "h122b-after", "recorded", "2026-01-01T00:00:02Z", False),
+    ("T198", "h122b-after", "wrong-enum", "2026-01-01T00:00:00Z", False),
     ("T199", "h122b-after", "wrong-enum", None, False),
     ("T199", "h122b-after", "recorded", None, True),
     ("T199", "h122b-after", "missing-packet", None, False),
@@ -464,3 +496,32 @@ def test_search_must_finish_before_the_handoff(context):
 
     # then
     assert not accepted
+
+
+@pytest.mark.parametrize(("task_id", "variant", "trace", "answered_at", "condensed", "expected"), [
+    ("T198", "h122b-before", "compound", None, False, True),
+    ("T199", "h122b-before", "compound", None, False, True),
+    ("T198", "h122b-before", "failed-search", None, False, False),
+    ("T199", "h122b-before", "echo-search", None, False, False),
+    ("T198", "h122b-after", "compound", "2026-01-01T00:00:00Z", False, True),
+    ("T198", "h122b-after", "compound", "2026-01-01T00:00:02Z", False, False),
+    ("T199", "h122b-after", "compound", None, False, True),
+    ("T199", "h122b-after", "compound", None, True, False),
+])
+def test_compound_shell_search_and_runner_start(context, task_id, variant, trace, answered_at, condensed, expected):
+    """복합 호출에서 검색 결과를 복원하고 조사 시작 시점과 전체 전달 내용을 검증한다."""
+    # given
+    ctx = context(task_id)
+    _scout_run(ctx, host="runner", variant=variant, altered_search=condensed, trace=trace)
+    if answered_at:
+        ctx.view["user_exchanges"] = [{
+            "matched": ["empty-section-heading"], "answered": True, "approval": False,
+            "question": "빈 섹션은 제목까지 생략할까요?",
+            "at": datetime.fromisoformat(answered_at).timestamp(),
+        }]
+
+    # when
+    accepted = check(ctx, "draft-route")
+
+    # then
+    assert accepted is expected

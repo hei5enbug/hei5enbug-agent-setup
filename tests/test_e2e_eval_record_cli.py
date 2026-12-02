@@ -477,10 +477,14 @@ class RunRevisionTest(unittest.TestCase):
         write(folder / "run.json", {**run, "plugin": {"ref": "HEAD", "sha": sha, "path": "/tmp/p"}})
 
     def test_기록의_개정은_캠페인의_최신_variant_shas가_아니라_각_실행이_저장한_플러그인_개정이다(self):
-        """given 캠페인 파일의 변형 개정이 재개로 바뀌었지만 실행은 모두 이전 개정으로 측정됐을 때 when record하면 then 기록은 실행이 저장한 개정을 쓴다."""
+        """비교 기록은 실행별 원래 개정과 최초 채점 또는 재채점 여부를 남긴다."""
         # given
         for host in ("claude", "codex"):
             self.store_revision("changed", host, self.OLD)
+        for folder, mode in (("rep1", "initial"), ("codex/rep1", "regrade")):
+            path = self.root / "camp" / "results" / "T08" / "changed" / folder / "metrics.json"
+            metrics = json.loads(path.read_text(encoding="utf-8"))
+            write(path, {**metrics, "grading_mode": mode, "plugin_revision": self.OTHER})
 
         # when
         code, _, _ = run_cli(self.root, "--tasks", "T08")
@@ -490,6 +494,10 @@ class RunRevisionTest(unittest.TestCase):
         written = json.loads((self.root / "records" / "92.json").read_text(encoding="utf-8"))
         self.assertEqual(written["variants"]["changed"], {"revision": "aaaaaaaaaaaa"})
         self.assertEqual(written["variants"]["base"], {"revision": "0123456789ab"})
+        self.assertEqual(
+            {run["host"]: (run["revision"], run["grading_mode"]) for run in written["runs"] if run["variant"] == "changed"},
+            {"claude": (self.OLD, "initial"), "codex": (self.OLD, "regrade")},
+        )
 
     def test_한_변형의_실행이_서로_다른_개정으로_측정됐으면_기록을_쓰지_않고_거부한다(self):
         """given 한 변형의 claude 실행과 codex 실행이 다른 개정으로 저장됐을 때 when record하면 then 종료 코드 1이고 두 개정을 알리며 기록 파일이 없다."""

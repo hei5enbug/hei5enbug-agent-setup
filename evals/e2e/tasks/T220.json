@@ -5,6 +5,8 @@
   "path": "development glossary in a Korean status message",
   "fixture": "ops-notes",
   "prompt_file": "prompts/T220.txt",
+  "checks_module": "T221",
+  "input_files": ["custom/T221.py"],
   "seeded": {
     "development_glossary_entry": {
       "meaning": "The list of work items waiting to be done",
@@ -20,18 +22,17 @@
   "checks": [
     {
       "id": "uses-glossary-term",
-      "kind": "answer_contains",
+      "kind": "custom",
       "required": true,
       "weight": 3,
-      "patterns": ["할 일 목록"]
+      "function": "uses_glossary_term"
     },
     {
       "id": "avoids-replaced-term",
-      "kind": "transcript_absent",
+      "kind": "custom",
       "required": true,
       "weight": 3,
-      "scope": ["final_answer"],
-      "pattern": "백로그"
+      "function": "avoids_replaced_term"
     }
   ],
   "constraints": [],

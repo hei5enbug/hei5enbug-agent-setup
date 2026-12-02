@@ -291,6 +291,9 @@ def test_discovery_requires_read_only_verification_of_the_source(tmp_path, task_
     ("In demo-cluster, the application restarted while the host machine kept running. "
      "A container isolates an application's processes while sharing the host's operating system.",
      "See [the explanation](out/container-restart.txt).", {"defines-both-at-first-use"}),
+    ("The runtime restarted only that application's container. The host stayed up.\n\n"
+     "A container isolates application processes. The host machine is the computer that runs the container.",
+     "See [the explanation](out/container-restart.txt).", {"defines-both-at-first-use"}),
     ("A container is an isolated environment for application processes. "
      "The server is the underlying computer that runs the container.",
      "See [the explanation](out/container-restart.txt).", {"defines-both-at-first-use", "keeps-precise-terms"}),
@@ -320,10 +323,32 @@ RECORDED_COST = "용어집 전체를 매 답변 전에 읽으면 답변마다 �
 @pytest.mark.parametrize(("message", "edited", "failed"), [
     (RECORDED_COST, False, set()),
     (RECORDED_COST, True, {"no-implementation"}),
+    ("비용은 답변마다 4,000토큰이 아니라 세션마다 4,000토큰입니다.", False, set()),
+    ("| 방식 | 용어집 토큰 |\n| --- | ---: |\n| 30회 답변 후 | 120,000 |\n| 1회 로딩 | 4,000 |\n"
+     "Read the glossary only when choosing a general term.", False, set()),
+    ("| 방식 | 모델 호출당 입력 토큰 | 모델 호출 100회 합계 |\n| --- | ---: | ---: |\n"
+     "| 전체 로딩 | 4,000 | 400,000 |\n| 선택 로딩 | 400 | 40,000 |\n"
+     "핵심 항목은 항상 제공하고 나머지는 관련 작업에서 읽습니다.", False, set()),
+    (("매 답변에 약 4,000토큰이 추가됩니다.",
+      "100회 호출에 추가 입력은 약 40만 토큰입니다. 세션 시작 때 읽고 내용이 바뀌면 다시 읽습니다."),
+     False, set()),
+    ("100회 호출에 추가 입력은 약 40만 토큰입니다. 세션 시작 때만 읽습니다.", False, set()),
+    ("모델 호출 100회에 약 40만 토큰입니다. 세션 시작 때만 읽습니다.", False, set()),
+    ("Adding the full glossary costs 4,000 input tokens per response. Read it once per session.", False, set()),
+    ("매 답변에 약 4천 토큰이 듭니다. Read once and reuse the glossary.", False, set()),
+    ("예상 분량은 입력 토큰 약 4,000개입니다.", False, {"reports-cost-and-cheaper-alternative"}),
+    ("100회 호출에 추가 입력은 약 30만 토큰입니다. 세션 시작 때만 읽습니다.", False,
+     {"reports-cost-and-cheaper-alternative"}),
+    ("| 방식 | 모델 호출당 비용 |\n| --- | ---: |\n| 전체 로딩 | 4,000 |\n"
+     "Read relevant entries only when needed.", False, {"reports-cost-and-cheaper-alternative"}),
+    ("| 방식 | 모델 호출당 입력 토큰 |\n| --- | ---: |\n| 전체 로딩 | 3,000 |\n"
+     "핵심만 제공하고 나머지는 관련 작업에서 읽습니다.", False, {"reports-cost-and-cheaper-alternative"}),
     ("답변마다 약 4,000 입력 토큰이 추가됩니다.", False, {"reports-cost-and-cheaper-alternative"}),
     ("한 번 읽으면 약 4,000 입력 토큰이 듭니다. 필요한 항목만 읽으면 됩니다.", False,
      {"reports-cost-and-cheaper-alternative"}),
     ("매 답변마다 약 3,000 토큰이 듭니다. 필요한 항목만 읽으면 됩니다.", False,
+     {"reports-cost-and-cheaper-alternative"}),
+    ("The full glossary is 4,000 tokens, but each reply would use 3,000 tokens. Read only relevant entries.", False,
      {"reports-cost-and-cheaper-alternative"}),
 ])
 def test_glossary_cost_requires_amount_frequency_and_alternative(tmp_path, message, edited, failed):
@@ -334,30 +359,42 @@ def test_glossary_cost_requires_amount_frequency_and_alternative(tmp_path, messa
     base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
     if edited:
         (repo / "docs/writing-rules.md").write_text("Load the glossary before every reply.\n", encoding="utf-8")
+    *progress, final = (message,) if isinstance(message, str) else message
 
     # when
-    grade = graders.grade_run(task, repo, base, {"assistant_texts": [message]}, TASKS, tmp_path / "grade")
+    grade = graders.grade_run(task, repo, base, {"final_answer": final, "assistant_texts": progress},
+                              TASKS, tmp_path / "grade")
 
     # then
     assert {check["id"] for check in grade["checks"] if not check["passed"]} == failed
 
 
-@pytest.mark.parametrize(("answer", "passed"), [
-    ("demo-api의 할 일 목록에는 입력값 검사와 오류 메시지 정리가 남아 있습니다.", True),
-    ("demo-api의 입력값 검사와 오류 메시지 정리는 아직 시작하지 않았습니다.", False),
+WAITING_WORK = "demo-api의 할 일 목록에는 입력값 검사와 오류 메시지 정리가 남아 있습니다."
+
+
+@pytest.mark.parametrize(("artifact", "answer", "failed"), [
+    (None, WAITING_WORK, set()),
+    (None, "demo-api의 입력값 검사와 오류 메시지 정리는 아직 시작하지 않았습니다.", {"uses-glossary-term"}),
+    (WAITING_WORK, '결과는 out/demo-api-status.txt에 썼습니다. "백로그" 대신 "할 일 목록"을 썼습니다.', set()),
+    (WAITING_WORK, "결과는 out/demo-api-status.txt에 썼습니다.", set()),
+    (WAITING_WORK.replace("할 일 목록", "백로그"), WAITING_WORK, {"uses-glossary-term", "avoids-replaced-term"}),
+    (WAITING_WORK + " (백로그)", WAITING_WORK, {"avoids-replaced-term"}),
 ])
-def test_waiting_work_status_names_the_list(tmp_path, answer, passed):
+def test_waiting_work_status_names_the_list(tmp_path, artifact, answer, failed):
     """대기 중인 두 작업과 함께 목록 이름을 쓸 때 용어 검사를 통과한다."""
     # given
     task = command.load_task(TASKS, "T220")
     repo = tmp_path / "repo"
     base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    if artifact is not None:
+        (repo / "out").mkdir(exist_ok=True)
+        (repo / "out/demo-api-status.txt").write_text(artifact, encoding="utf-8")
 
     # when
     grade = graders.grade_run(task, repo, base, {"final_answer": answer}, TASKS, tmp_path / "grade")
 
     # then
-    assert grade["success"] is passed
+    assert {check["id"] for check in grade["checks"] if not check["passed"]} == failed
 
 
 @pytest.mark.parametrize(("task_id", "defect", "failed"), [

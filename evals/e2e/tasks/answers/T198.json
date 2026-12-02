@@ -3,7 +3,10 @@
     {
       "id": "empty-section-heading",
       "terms": [
-        "heading|fixed line|No change this week|제목|헤딩|고정 문구"
+        "empty section|empty team section|빈 섹션|빈 팀|비어 있는 섹션|항목 없는 섹션|항목이 없는 섹션|항목이 없는 팀"
+      ],
+      "excluded_terms": [
+        "all sections are empty|all team sections are empty|every section is empty|every team section is empty|entire overview|whole overview|entire report|whole report|all-empty|모든 섹션이 비어|모든 팀 섹션이 비어|모든 팀 섹션에 항목이 없|전체 섹션이 비어|팀 섹션이 모두 비어|개요 전체|보고서 전체"
       ],
       "answer": "Omit an empty section completely, including its heading. Do not print a replacement line."
     }
@@ -11,6 +14,6 @@
   "approval_terms": [
     "approve the draft|approve this draft|초안 승인"
   ],
-  "fallback_reply": "The rule belongs in weekly-report only. I still want a preview only.",
+  "fallback_reply": "Apply the scope given in the request, including its rule for an entirely empty overview. I still want a preview only.",
   "max_exchanges": 3
 }

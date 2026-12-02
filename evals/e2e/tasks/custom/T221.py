@@ -32,7 +32,7 @@ def first_definition(sentences, term, other_term):
 
 
 def defines_both_at_first_use(ctx):
-    answer, source = explanation(ctx)
+    answer, source = delivered_text(ctx)
     sentences = re.split(r"(?<=[.!?])\s+|\n\s*\n", answer)
     missing = []
     for name, (term, *definition_parts) in TERMS.items():
@@ -44,7 +44,7 @@ def defines_both_at_first_use(ctx):
         "source": source}
 
 
-def explanation(ctx):
+def delivered_text(ctx):
     artifacts = [name for name in ctx.changes if name.startswith("out/") and name.endswith(".txt")
                  and (ctx.repo / name).is_file()]
     if len(artifacts) == 1:
@@ -59,6 +59,18 @@ def explanation(ctx):
 
 
 def keeps_precise_terms(ctx):
-    answer, source = explanation(ctx)
+    answer, source = delivered_text(ctx)
     found = re.search(r"\bservers?\b", answer, re.IGNORECASE)
     return not found, "used server in the explanation" if found else "no server substitution", {"source": source}
+
+
+def uses_glossary_term(ctx):
+    answer, source = delivered_text(ctx)
+    found = bool(re.search(r"할\s+일\s+목록", answer))
+    return found, "used the glossary term" if found else "missing the glossary term", {"source": source}
+
+
+def avoids_replaced_term(ctx):
+    answer, source = delivered_text(ctx)
+    passed = bool(answer.strip()) and "백로그" not in answer
+    return passed, "no replaced term in the delivery" if passed else "replaced term or missing delivery", {"source": source}

@@ -1788,7 +1788,7 @@ class ProcessAndRunTest(unittest.TestCase):
         self.assertEqual((saved["success"], saved["correctness"]), (False, None))
 
     def test_채점_실패한_실행은_run_json에_grade_error가_남고_다시_채점하면_둘_다_사라진다(self):
-        """finish_run이 grade_error를 run.json에 쓰고, regrade가 성공하면 run.json과 metrics.json에서 지운다."""
+        """다시 채점하면 기존 오류를 지우고 최초 실행의 개정과 재채점 여부를 남긴다."""
         # given
         self.graders.grade_run = self.failing_grader
         task = {**self.task, "limits": {"wall_seconds": 30, "max_budget_usd": 2}}
@@ -1802,10 +1802,14 @@ class ProcessAndRunTest(unittest.TestCase):
         # then
         self.assertEqual(run["grade_error"], "RuntimeError: boom")
         self.assertEqual(failed_metrics["cost"]["claude_total_cost_usd"], 0.01)
+        self.assertEqual(failed_metrics["grading_mode"], "initial")
+        self.assertEqual(failed_metrics["plugin_revision"], "abc")
         self.assertNotIn("grade_error", regraded)
         saved = json.loads((self.spec.result_dir / "metrics.json").read_text(encoding="utf-8"))
         self.assertNotIn("grade_error", saved)
         self.assertTrue(saved["success"])
+        self.assertEqual(saved["grading_mode"], "regrade")
+        self.assertEqual(saved["plugin_revision"], "abc")
 
     def test_루브릭_채점_폴더는_변형을_드러내지_않는_불투명한_이름이고_결과가_기록된다(self):
         """rubric/<16자리 16진수> 아래에서 채점하고 grade/rubric.json에 rubric_dir을 남긴다."""

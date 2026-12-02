@@ -29,7 +29,7 @@ VERDICTS = frozenset({PASS, FAIL, REPEAT, NOT_MEASURED, INVESTIGATE, BASELINE, A
 VERDICT_SUBJECTS = frozenset({"quality", "wall_seconds", "cost_usd", "claim"})
 TOP_FIELDS = ("issue", "cases", "variants", "runs", "verdicts")
 RUN_REQUIRED = ("case", "variant", "host", "models", "checks", "wall_seconds", "cost_usd")
-RUN_OPTIONAL = ("rep", "reviews", "review_stand_in", "hooks", "passed", "loop", "main_peak_input_tokens")
+RUN_OPTIONAL = ("rep", "reviews", "review_stand_in", "hooks", "passed", "loop", "main_peak_input_tokens", "revision", "grading_mode")
 TOP_OPTIONAL = ("candidates",)
 LOOP_COUNTS = ("reviewer_runs", "main_turns")
 LOOP_TOKENS = ("main_tokens", "main_tokens_loop")
@@ -79,6 +79,10 @@ def run_problems(position: str, run: Any, cases: Sequence[str], variants: Mappin
         problems.append(f"{position} host is not one of {', '.join(HOSTS)}")
     if "rep" in run and not (isinstance(run["rep"], int) and not isinstance(run["rep"], bool) and run["rep"] >= 1):
         problems.append(f"{position} rep is not a positive integer")
+    if "revision" in run and not (isinstance(run["revision"], str) and re.fullmatch(r"\S+", run["revision"])):
+        problems.append(f"{position} has no revision")
+    if "grading_mode" in run and run["grading_mode"] not in ("initial", "regrade"):
+        problems.append(f"{position} has an unknown grading mode")
     if "models" in run:
         models = run["models"]
         if not isinstance(models, Mapping) or not models:
@@ -447,6 +451,10 @@ def campaign_runs(run_root: Path, campaign: str, variants: Sequence[str], tasks:
                  "models": run_models(result_dir, host, row), "checks": checks,
                  "wall_seconds": summary["wall_seconds"], "cost_usd": summary["cost_usd"]}
         entry["passed"] = summary["passed"]
+        if revision:
+            entry["revision"] = revision
+        if row.get("grading_mode"):
+            entry["grading_mode"] = row["grading_mode"]
         member_metrics = (read_json(result_dir / "metrics.json", {}) or {}).get("orca_members")
         if isinstance(member_metrics, Mapping):
             entry["main_peak_input_tokens"] = member_metrics.get("main_peak_input_tokens")
