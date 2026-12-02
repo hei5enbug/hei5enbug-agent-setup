@@ -3,6 +3,7 @@
 import io
 import json
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -36,73 +37,90 @@ def local(mib=1024, pressure=1):
     return {"available_mib": mib, "cpu_count": 8, "pressure": pressure}
 
 
-def reading(work=None, mib=24 * 1024, cpus=16):
-    return {"available_mib": mib, "cpu_count": cpus, "work": work if work is not None else {
-        BUILD: {"commit": "fetchable", "preparation": ["Fetch the commit and create a child worktree."]},
-    }}
+def confirmed(**overrides):
+    return {
+        "commit": "fetchable", "protected_values_ready": True, "workspace": "/tmp/work/demo-stage",
+        "preparation": ["Fetch the commit and create a child worktree."], **overrides,
+    }
 
 
-@pytest.mark.parametrize(("memory", "pressure", "shortfall"), [
-    pytest.param(1024, 1, 512, id="가용 메모리가 실행 추정치보다 적으면 배치를 묻는다"),
-    pytest.param(8192, 2, 0, id="가용 메모리가 충분해도 경고 상태면 배치를 묻는다"),
-    pytest.param(8192, 4, 0, id="메모리 압력이 심각하면 배치를 묻는다"),
+def reading(work=None, mib=24 * 1024):
+    return {"available_mib": mib, "cpu_count": 16, "work": {BUILD: confirmed()} if work is None else work}
+
+
+@pytest.mark.parametrize(("memory", "pressure", "shortfall", "remote_mib"), [
+    (1024, 1, 512, 24576),
+    (8192, 2, 0, 24576),
+    (8192, 4, 0, 2048),
+    (1024, 2, 512, 24576),
 ])
-def test_메모리가_부족하면_원격과_로컬을_같은_질문에_제시한다(build, memory, pressure, shortfall):
+def test_메모리가_부족하거나_압박을_받으면_질문_없이_원격에서_실행한다(build, memory, pressure, shortfall, remote_mib):
+    """부족한 메모리나 경고 이상 압박에서 준비된 원격 호스트를 선택하고 양쪽 가용 메모리를 알린다."""
     # given
     plan = rc.check({"work": [build]}, local(memory, pressure))
 
     # when
-    result = rc.offer(plan, [LOCAL, PAIRED], {"runtime-demo": reading()})
+    result = rc.offer(plan, [LOCAL, PAIRED], {"runtime-demo": reading(mib=remote_mib)})
 
     # then
+    placement, = result["placements"]
     assert plan["probe_hosts"]
-    question = result["question"]
-    assert question["keep_local"]
-    assert question["local"] == {
-        "available_mib": memory, "cpu_count": 8, "pressure": pressure,
-        "estimated_peak_mib": 1536, "shortfall_mib": shortfall,
-    }
-    assert len(question["remote"]) == 1
-    remote = question["remote"][0]
-    assert remote["host"]["name"] == "demo-remote"
-    assert (remote["available_mib"], remote["cpu_count"]) == (24576, 16)
-    assert [work["name"] for work in remote["commands"]] == [BUILD]
-    assert remote["commands"][0]["preparation"] == ["Fetch the commit and create a child worktree."]
-    assert remote["agent_sessions"] == []
-    assert question["parallel"] is None
+    assert plan["local"]["shortfall_mib"] == shortfall
+    assert result["question"] is None
+    assert placement["name"] == BUILD
+    assert placement["placement"] == "demo-remote"
+    assert placement["preparation"] == ["Fetch the commit and create a child worktree."]
+    assert f"local {memory} MiB available" in placement["line"]
+    assert f"demo-remote {remote_mib} MiB available" in placement["line"]
 
 
-def test_새_에이전트_세션과_세_실행의_병렬_한도를_한번에_묻는다(build):
+@pytest.mark.parametrize("memory", [1536, 2048])
+def test_원격_메모리가_추정치와_같아도_배치하고_다음_명령에는_남은_용량을_쓴다(build, memory):
+    """빌드 하나에 배정한 메모리는 같은 묶음의 다음 빌드에 다시 배정하지 않는다."""
     # given
-    agent = {**build, "name": "demo worker", "kind": "agent"}
-    tests = {**build, "name": "demo tests", "kind": "test"}
-    plan = rc.check({"work": [build, agent, tests]}, local())
-    parallel = {"recommendation": 1, "reason": "1024 MiB available", "planned_peak": 3}
-    evidence = {name: {"commit": "fetchable"} for name in (BUILD, "demo worker", "demo tests")}
+    plan = rc.check({"work": [build, {**build, "name": "second build"}]}, local())
+    evidence = {BUILD: confirmed(), "second build": confirmed()}
 
     # when
-    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading(evidence)}, parallel)
+    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading(evidence, memory)})
 
     # then
-    question = result["question"]
-    assert question["parallel"] == parallel
-    assert question["local"]["estimated_peak_mib"] == 4608
-    remote = question["remote"][0]
-    assert [work["name"] for work in remote["commands"]] == [BUILD, "demo tests"]
-    assert [work["name"] for work in remote["agent_sessions"]] == ["demo worker"]
+    placement, = result["placements"]
+    question, = result["question"]
+    assert placement["name"] == BUILD
+    assert placement["placement"] == "demo-remote"
+    assert question["name"] == "second build"
+    assert question["blocked"][1] == {
+        "host": "demo-remote", "reason": f"{memory - 1536} MiB remains, below the 1536 MiB estimate",
+    }
 
 
-@pytest.mark.parametrize(("asked", "expected"), [
-    pytest.param(False, True, id="호스트 목록 응답에서 배치와 병렬 선택을 한 질문으로 만든다"),
-    pytest.param(True, False, id="같은 요청에서 이미 물었으면 두 선택을 모두 다시 묻지 않는다"),
-])
-def test_명령줄에서_같은_요청의_질문_상태를_반영한다(build, asked, expected, monkeypatch, capsys):
+def test_다음_명령은_배정하고_남은_메모리가_더_큰_호스트를_쓴다(build):
+    """같은 묶음의 두 번째 빌드는 앞서 사용한 추정치를 빼고 두 호스트를 다시 비교한다."""
     # given
+    plan = rc.check({"work": [build, {**build, "name": "second build"}]}, local())
+    evidence = {BUILD: confirmed(), "second build": confirmed()}
+
+    # when
+    result = rc.offer(plan, [PAIRED, SSH], {
+        "runtime-demo": reading(evidence, 4096), "demo-id": reading(evidence, 3072),
+    })
+
+    # then
+    assert [placement["host"]["name"] for placement in result["placements"]] == ["demo-remote", "demo-ssh"]
+    assert result["question"] is None
+
+
+@pytest.mark.parametrize("asked", [False, True])
+def test_병렬_답변은_실행_위치와_독립적이다(build, asked, monkeypatch, capsys):
+    """병렬 질문에 답했어도 자동 배치는 계속하고 답한 병렬 질문은 반복하지 않는다."""
+    # given
+    parallel = {"recommendation": 1, "reason": "1024 MiB available", "planned_peak": 3}
     data = {
         "check": rc.check({"work": [build], "asked": asked}, local()),
         "host_list": {"ok": True, "result": {"hosts": [LOCAL, PAIRED]}},
         "readings": {"runtime-demo": reading()},
-        "parallel": {"recommendation": 1, "reason": "1024 MiB available", "planned_peak": 3},
+        "parallel": parallel,
     }
     monkeypatch.setattr(sys, "argv", [str(SCRIPT), "offer"])
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(data)))
@@ -112,22 +130,20 @@ def test_명령줄에서_같은_요청의_질문_상태를_반영한다(build, a
 
     # then
     assert code == 0
-    question = json.loads(capsys.readouterr().out)["question"]
-    assert bool(question) is expected
-    if expected:
-        assert question["remote"][0]["host"]["name"] == "demo-remote"
-        assert question["parallel"]["recommendation"] == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["question"] is None
+    assert result["placements"][0]["placement"] == "demo-remote"
+    assert result["parallel_question"] == (None if asked else parallel)
 
 
-@pytest.mark.parametrize(("request_state", "memory"), [
-    pytest.param({}, 8192, id="메모리가 충분하면 원격을 묻지 않는다"),
-    pytest.param({}, 1536, id="가용 메모리가 실행 추정치와 같으면 원격을 묻지 않는다"),
-    pytest.param({"placement": "local"}, 1024, id="로컬에서 실행하라는 요청이 있으면 원격을 묻지 않는다"),
-    pytest.param({"placement": "demo-remote"}, 1024, id="원격 호스트를 지정했으면 다시 묻지 않는다"),
-    pytest.param({"asked": True}, 1024, id="같은 요청에서 이미 물었으면 다시 묻지 않는다"),
-    pytest.param({"heavy_started": True}, 1024, id="무거운 작업을 시작했으면 실행 위치를 묻지 않는다"),
+@pytest.mark.parametrize(("request_state", "memory", "reason"), [
+    ({}, 8192, "normal memory pressure and no shortfall"),
+    ({}, 1536, "normal memory pressure and no shortfall"),
+    ({"placement": "local"}, 1024, "the user named placements"),
+    ({"placement": "demo-remote"}, 1024, "the user named placements"),
 ])
-def test_다시_확인할_필요가_없으면_호스트를_조회하지_않는다(build, request_state, memory):
+def test_호스트를_조회하지_않는_이유를_알려준다(build, request_state, memory, reason):
+    """가용 메모리가 충분하거나 사용자가 위치를 지정하면 조회 없이 그 이유를 반환한다."""
     # given
     request = {"work": [build], **request_state}
 
@@ -136,6 +152,7 @@ def test_다시_확인할_필요가_없으면_호스트를_조회하지_않는�
 
     # then
     assert not plan["probe_hosts"]
+    assert reason in plan["reason"]
 
 
 def test_CPU_부하가_높아도_메모리가_충분하면_로컬에_둔다(build, monkeypatch, capsys):
@@ -154,112 +171,190 @@ def test_CPU_부하가_높아도_메모리가_충분하면_로컬에_둔다(buil
     assert json.loads(capsys.readouterr().out)["probe_hosts"] is False
 
 
-@pytest.mark.parametrize("readings", [
-    pytest.param({}, id="메모리 응답이 없는 호스트는 제안하지 않는다"),
-    pytest.param({"runtime-demo": reading(mib=1024, cpus=64)}, id="CPU가 많아도 가용 메모리가 같으면 제안하지 않는다"),
+@pytest.mark.parametrize(("jobs", "second_choice"), [
+    ([], {"action": "skip"}),
+    (["demo-job"], {"action": "wait", "job": "demo-job"}),
 ])
-def test_메모리_여유가_더_큰_호스트가_없으면_원격을_묻지_않는다(build, readings):
+def test_가용_호스트가_없으면_로컬_실행이나_다른_선택을_묻는다(build, jobs, second_choice):
+    """메모리가 모자란 호스트를 선택지에서 빼고, 알고 있는 실행 중인 작업만 이름으로 제시한다."""
     # given
-    plan = rc.check({"work": [build]}, local())
+    plan = rc.check({"work": [build], "running_jobs": jobs}, local())
 
     # when
-    result = rc.offer(plan, [LOCAL, PAIRED], readings)
+    result = rc.offer(plan, [LOCAL, PAIRED, SSH], {"runtime-demo": reading(mib=512)})
 
     # then
-    assert result == {"question": None, "blocked": []}
+    question, = result["question"]
+    assert result["placements"] == []
+    assert question["options"] == [{"action": "run_locally"}, second_choice]
+    assert question["blocked"][1]["host"] == "demo-remote"
+    assert "512 MiB remains" in question["blocked"][1]["reason"]
+    assert question["blocked"][2] == {"host": "demo-ssh", "reason": "available memory could not be confirmed"}
 
 
-def test_파일을_보낼_경로가_없으면_로컬에_남는_이유를_돌려준다(build):
+@pytest.mark.parametrize("placement", [None, "demo-remote"])
+def test_에이전트_세션은_사용자가_다른_호스트를_지정할_때만_로컬을_벗어난다(build, placement):
+    """에이전트 세션은 메모리 압박 중에도 사용자가 지정하지 않으면 로컬 실행 가드를 거친다."""
+    # given
+    agent = {**build, "name": "demo worker", "kind": "agent", "placement": placement}
+    plan = rc.check({"work": [agent]}, local(1024, 2))
+
+    # when
+    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading({"demo worker": confirmed()})})
+
+    # then
+    assert not plan["probe_hosts"]
+    assert result["question"] is None
+    assert result["placements"] == [{
+        "name": "demo worker", "placement": placement or "local",
+        "reason": "user placement" if placement else "local launch guard",
+    }]
+
+
+def test_명령에_지정한_위치는_다음_명령의_호스트_조회를_막지_않는다(build):
+    """한 명령에 지정된 로컬 위치가 같은 묶음의 다른 명령을 로컬로 강제하지 않는다."""
+    # given
+    other = {**build, "name": "second build"}
+    plan = rc.check({"work": [{**build, "placement": "local"}, other]}, local())
+
+    # when
+    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading({"second build": confirmed()})})
+
+    # then
+    assert plan["probe_hosts"]
+    assert [placement["placement"] for placement in result["placements"]] == ["local", "demo-remote"]
+
+
+@pytest.mark.parametrize(("evidence", "reason"), [
+    ({"file_channel": None}, "no confirmed file channel for data/demo-input.csv"),
+    ({"protected_values_ready": False}, "required protected values on this host are unconfirmed"),
+    ({"blocker": "required credential unavailable"}, "required credential unavailable"),
+    ({"workspace": ""}, "no confirmed execution workspace"),
+    ({"commit": "unknown"}, "the required commit has no confirmed route to this host"),
+])
+def test_준비가_확인되지_않은_호스트의_차단_사유를_알려준다(build, evidence, reason):
+    """원격에서 준비하지 못한 입력, 보호 값, 워크스페이스 또는 커밋의 사유를 질문에 포함한다."""
     # given
     build["extra_files"] = ["data/demo-input.csv"]
     plan = rc.check({"work": [build]}, local())
+    reading_for_build = reading({BUILD: confirmed(**{"file_channel": "SFTP", **evidence})})
 
     # when
-    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading()})
+    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading_for_build})
 
     # then
-    assert result == {"question": None, "blocked": [
-        {"host": "demo-remote", "name": BUILD, "reason": "no confirmed file channel for data/demo-input.csv"},
-    ]}
+    assert not result["placements"]
+    assert result["question"][0]["blocked"][1] == {"host": "demo-remote", "reason": reason}
 
 
-def test_필요한_보호_값이_원격에_없으면_파일을_보낼_수_있어도_원격을_제안하지_않는다(build):
-    """이미 보호 값이 있는 호스트만 제안하고 파일 전송 경로로 보호 값을 옮기지 않는다."""
+@pytest.mark.parametrize(("channel", "saved", "action"), [
+    ("Taildrop", True, "move_unfinished"),
+    ("Taildrop", False, "stop_running"),
+    (None, True, None),
+])
+def test_실행_중인_작업은_전송_경로와_저장된_결과를_확인한_뒤_옮긴다(tmp_path, channel, saved, action):
+    """병렬 답변 후 경고가 발생해도 조회하고, 결과나 전송 경로가 준비되기 전에는 작업을 중단하지 않는다."""
+    # given
+    job = {
+        "name": "demo analysis", "kind": "data", "cwd": str(tmp_path), "repository": False,
+        "state": "running", "finished_results_saved": saved,
+    }
+    plan = rc.check({"work": [job], "asked": True, "heavy_started": True}, local(8192, 2))
+    evidence = {"demo analysis": confirmed(file_channel=channel)}
+
+    # when
+    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading(evidence)})
+
+    # then
+    assert plan["probe_hosts"]
+    assert result["parallel_question"] is None
+    if action == "move_unfinished":
+        placement, = result["placements"]
+        assert placement["action"] == "move_unfinished"
+        assert placement["file_channel"] == "Taildrop"
+        assert result["question"] is None
+    elif action == "stop_running":
+        assert not result["placements"]
+        assert result["question"][0]["kind"] == "stop_running"
+    else:
+        assert not result["placements"]
+        assert result["question"] is None
+        assert "no confirmed file channel" in result["blocked"][0]["line"]
+
+
+def test_푸시가_필요하면_승인_전에는_빌드를_배치하지_않는다(build):
+    """로컬에만 있는 커밋은 푸시 승인을 요청하고 승인 전 실행 위치를 확정하지 않는다."""
     # given
     plan = rc.check({"work": [build]}, local())
-    evidence = {BUILD: {"commit": "fetchable", "file_channel": "SFTP", "blocker": "required credential unavailable"}}
-    guidance = " ".join((ROOT / "instructions" / "remote-compute.md").read_text(encoding="utf-8").split())
+    work = {BUILD: confirmed(commit="push")}
 
     # when
-    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading(evidence)})
+    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading(work)})
 
     # then
-    assert result == {"question": None, "blocked": [
-        {"host": "demo-remote", "name": BUILD, "reason": "required credential unavailable"},
-    ]}
-    assert "If a required protected value is unavailable there, set a `blocker`" in guidance
-    assert "copy only the required unprotected files" in guidance
-    assert "Transfer the required unprotected inputs Git did not deliver" in guidance
+    question, = result["question"]
+    assert not result["placements"]
+    assert question["kind"] == "approval"
+    assert question["host"] == "demo-remote"
+    assert question["reason"] == "push the required commit"
 
 
-def test_복사_경로가_확인된_일반_폴더의_데이터_작업을_원격에_제안한다(tmp_path):
+@pytest.mark.parametrize("remote_mib", [512, 1536])
+def test_외부에서_종료한_명령은_경고가_사라져도_로컬에서_재시작하지_않는다(build, remote_mib):
+    """외부 종료 뒤에는 원격에서만 재실행하고, 원격이 막히면 질문 없이 실패 이유를 알린다."""
     # given
-    folder = tmp_path / "demo-data"
-    folder.mkdir()
-    (folder / "demo-input.csv").touch()
-    data_job = {"name": "demo analysis", "kind": "data", "cwd": str(folder), "repository": False}
-    plan = rc.check({"work": [data_job]}, local(256))
-    evidence = {"demo analysis": {
-        "file_channel": "SFTP",
-        "preparation": ["Create a temporary directory and copy the data folder with SFTP."],
-    }}
+    plan = rc.check({"work": [{**build, "state": "killed", "placement": "local"}]}, local(8192))
 
     # when
-    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading(evidence)})
+    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading(mib=remote_mib)})
 
     # then
-    command, = result["question"]["remote"][0]["commands"]
-    assert command["estimated_mib"] == 512
-    assert command["file_channel"] == "SFTP"
-    assert command["preparation"] == ["Create a temporary directory and copy the data folder with SFTP."]
-    assert not command["push_requires_approval"]
+    assert plan["probe_hosts"]
+    assert result["question"] is None
+    if remote_mib == 1536:
+        assert result["placements"][0]["placement"] == "demo-remote"
+    else:
+        assert result["placements"] == []
+        assert f"{BUILD} did not finish" in result["blocked"][0]["line"]
 
 
-def test_호스트는_CPU와_무관하게_메모리가_많은_순서로_로컬에_남는_이유와_함께_제시한다(build):
+def test_아카이브에는_명시한_필수_파일과_저장된_결과만_들어간다(tmp_path):
+    """파일 두 개만 명시하면 같은 폴더의 보호 파일과 다른 결과는 아카이브에 포함하지 않는다."""
     # given
-    agent = {**build, "name": "demo worker", "kind": "agent", "extra_files": ["demo-input"]}
-    plan = rc.check({"work": [build, agent]}, local())
-    readings = {"runtime-demo": reading(mib=8192, cpus=32), "demo-id": reading(mib=16384, cpus=4)}
-    for snapshot in readings.values():
-        snapshot["work"]["demo worker"] = {"commit": "fetchable"}
+    root = tmp_path / "demo-data"
+    root.mkdir()
+    (root / "parts").mkdir()
+    (root / "parts" / "p1").write_text("saved", encoding="utf-8")
+    (root / "input.csv").write_text("input", encoding="utf-8")
+    (root / ".env").write_text("DEMO_VALUE=fictional", encoding="utf-8")
+    output = tmp_path / "archive.tar.gz"
 
     # when
-    result = rc.offer(plan, [PAIRED, SSH], readings)
+    rc.archive_inputs(root, ["input.csv", "parts/p1"], output)
 
     # then
-    ssh, paired = result["question"]["remote"]
-    assert [item["host"]["name"] for item in (ssh, paired)] == ["demo-ssh", "demo-remote"]
-    assert ssh["host"]["selector"] == "--host ssh:demo-id"
-    assert ssh["blocked"] == [{"name": "demo worker", "reason": "no confirmed file channel for demo-input"}]
+    with tarfile.open(output) as archive:
+        assert archive.getnames() == ["input.csv", "parts/p1"]
+        assert archive.extractfile("parts/p1").read() == b"saved"
 
 
-def test_런타임_파일을_옮겨야_하는_빌드에_별도_푸시_승인이_필요하다고_표시한다(build):
+@pytest.mark.parametrize("name", [".env", "alias", ".", "../outside"])
+def test_보호_파일이나_링크와_폴더를_명시해도_아카이브를_만들지_않는다(tmp_path, name):
+    """명시한 목록에도 보호 파일, 심볼릭 링크, 디렉터리나 작업 폴더 밖 경로가 들어갈 수 없다."""
     # given
-    build["extra_files"] = [".tool-versions"]
-    plan = rc.check({"work": [build]}, local())
-    evidence = {BUILD: {
-        "commit": "push",
-        "file_channel": "SFTP",
-        "preparation": ["Copy .tool-versions and install the missing runtime."],
-    }}
+    root = tmp_path / "demo-data"
+    root.mkdir()
+    (root / ".env").write_text("DEMO_VALUE=fictional", encoding="utf-8")
+    (root / "alias").symlink_to(".env")
+    (tmp_path / "outside").touch()
+    output = tmp_path / "archive.tar.gz"
 
     # when
-    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading(evidence)})
+    with pytest.raises(ValueError):
+        rc.archive_inputs(root, [name], output)
 
     # then
-    command, = result["question"]["remote"][0]["commands"]
-    assert command["push_requires_approval"]
-    assert command["preparation"] == ["Copy .tool-versions and install the missing runtime."]
+    assert not output.exists()
 
 
 @pytest.mark.parametrize(("host", "command", "selector"), [
@@ -324,7 +419,7 @@ def test_메모리_부족으로_대기하기_전에_원격_실행_규칙을_읽�
     }
 
     # then
-    assert ("If heavy work may exceed the memory recommendation, read [remote compute](../remote-compute.md)."
+    assert ("Before heavy work, read [remote compute](../remote-compute.md)."
             in guidance["session/common.md"])
     assert (
         "If the peak exceeds the memory recommendation, read [remote compute](remote-compute.md)"

@@ -91,9 +91,9 @@ class RequestBudgetRegistrationTest(unittest.TestCase):
         remote = " ".join((instructions / "remote-compute.md").read_text(encoding="utf-8").split())
 
         # then
-        self.assertIn("If heavy work may exceed the memory recommendation, read [remote compute](../remote-compute.md).", common)
+        self.assertIn("Before heavy work, read [remote compute](../remote-compute.md).", common)
         self.assertIn("scripts/remote_compute.py check", remote)
-        self.assertIn("before the first heavy command or session in the request", remote)
+        self.assertIn("before each new heavy command or session", remote)
         self.assertIn("one entry per concurrently planned build", remote)
         self.assertIn("`cwd`", remote)
 

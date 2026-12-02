@@ -1,15 +1,22 @@
-"""Check a heavy-work peak and assemble one placement and parallelism decision."""
+"""Check memory and place a batch of heavy commands."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import stat
 import sys
+import tarfile
+from contextlib import ExitStack
+from pathlib import Path
 
 import machine_load
 import parallel_limit
+from guard_paths import _protected_path
 
 HEAVY_KINDS = {"build", "test", "data", "agent"}
+WORK_STATES = {"pending", "running", "killed"}
 
 
 def local_resources() -> dict:
@@ -29,22 +36,46 @@ def check(request: dict, local: dict) -> dict:
         name = work["name"]
         if not name or name in names or work["kind"] not in HEAVY_KINDS:
             raise ValueError("heavy work needs unique names and a kind of build, test, data, or agent")
+        state = work.get("state", "pending")
+        if state not in WORK_STATES:
+            raise ValueError("work state must be pending, running, or killed")
         names.add(name)
-        runs.append({**work, "estimated_mib": parallel_limit.run_memory_mib(work["cwd"])})
-    peak = sum(run["estimated_mib"] for run in runs)
+        placement = work.get("placement", request.get("placement"))
+        if state == "killed" and placement == "local":
+            placement = None
+        runs.append({
+            **work, "state": state, "placement": placement,
+            "estimated_mib": parallel_limit.run_memory_mib(work["cwd"]),
+        })
+    peak = sum(run["estimated_mib"] for run in runs if run["placement"] in (None, "local"))
     available = local["available_mib"]
     shortfall = None if available is None else max(0, peak - available)
-    pressured = (local["pressure"] or 0) >= parallel_limit.PRESSURE_WARNING
-    asked = request.get("asked", False)
+    auto = [run for run in runs if run["kind"] != "agent" and not run["placement"]]
+    if not runs:
+        reason = "no heavy work"
+    elif not auto:
+        reason = ("the user named placements for the submitted work" if all(run["placement"] for run in runs)
+                  else "coding agent sessions use the local launch guard")
+    elif any(run["state"] == "killed" for run in auto) or shortfall or pressured(local):
+        reason = None
+    elif available is None:
+        reason = "local available memory could not be read"
+    else:
+        reason = "normal memory pressure and no shortfall"
     return {
         "local": {**local, "estimated_peak_mib": peak, "shortfall_mib": shortfall},
         "work": runs,
-        "asked": asked,
-        "probe_hosts": bool(
-            runs and not (asked or request.get("placement") or request.get("heavy_started"))
-            and (shortfall or pressured)
-        ),
+        "asked": request.get("asked", False),
+        "running_jobs": list(dict.fromkeys([
+            *request.get("running_jobs", []), *(run["name"] for run in runs if run["state"] == "running"),
+        ])),
+        "probe_hosts": reason is None,
+        **({"reason": reason} if reason is not None else {}),
     }
+
+
+def pressured(local: dict) -> bool:
+    return (local["pressure"] or 0) >= parallel_limit.PRESSURE_WARNING
 
 
 def host_selector(host: dict) -> tuple[str, str]:
@@ -79,7 +110,11 @@ def route(host: dict, command: list[str]) -> list[str]:
     return ["orca", *command, "--environment", "local", "--json"]
 
 
-def blocked_reason(work: dict, evidence: dict, available_mib: int) -> str | None:
+def blocked_reason(work: dict, evidence: dict, available_mib: int | None) -> str | None:
+    if type(available_mib) is not int:
+        return "available memory could not be confirmed"
+    if available_mib < work["estimated_mib"]:
+        return f"{available_mib} MiB remains, below the {work['estimated_mib']} MiB estimate"
     if not evidence:
         return "requirements on this host are unconfirmed"
     if evidence.get("blocker"):
@@ -88,77 +123,205 @@ def blocked_reason(work: dict, evidence: dict, available_mib: int) -> str | None
     if not evidence.get("file_channel"):
         if files:
             return f"no confirmed file channel for {', '.join(files)}"
-        if not work["repository"]:
-            return f"no confirmed file channel for {work['cwd']}"
+        if not work["repository"] or work["state"] == "running":
+            return "no confirmed file channel for the inputs and saved results"
     if work["repository"] and evidence.get("commit") not in {"fetchable", "push"}:
         return "the required commit has no confirmed route to this host"
-    if available_mib < work["estimated_mib"]:
-        return f"available memory is below the {work['estimated_mib']} MiB estimate"
+    if evidence.get("protected_values_ready") is not True:
+        return "required protected values on this host are unconfirmed"
+    if not evidence.get("workspace"):
+        return "no confirmed execution workspace"
     return None
 
 
-def host_options(plan: dict, hosts: list[dict], readings: dict) -> list[dict]:
-    local_mib = plan["local"]["available_mib"]
-    if not plan["probe_hosts"] or local_mib is None:
+def remote_hosts(plan: dict, hosts: list[dict], readings: dict) -> list[dict]:
+    if not plan["probe_hosts"]:
         return []
     options = []
     for host in hosts:
         if host.get("kind") not in {"environment", "ssh"}:
             continue
-        reading = readings.get(host["id"], {})
-        available = reading.get("available_mib")
-        if type(available) is not int or available <= local_mib:
-            continue
         try:
             host_selector(host)
         except (KeyError, ValueError):
             continue
-        movable = []
-        blocked = []
-        for work in plan["work"]:
-            name = work["name"]
-            evidence = reading.get("work", {}).get(name, {})
-            reason = blocked_reason(work, evidence, available)
-            if reason:
-                blocked.append({"name": name, "reason": reason})
-            else:
-                movable.append({
-                    "name": name,
-                    "kind": work["kind"],
-                    "estimated_mib": work["estimated_mib"],
-                    "preparation": evidence.get("preparation", []),
-                    "file_channel": evidence.get("file_channel"),
-                    "push_requires_approval": work["repository"] and evidence.get("commit") == "push",
-                })
-        options.append({
-            "host": host,
-            "available_mib": available,
-            "cpu_count": reading.get("cpu_count"),
-            "commands": [work for work in movable if work["kind"] != "agent"],
-            "agent_sessions": [work for work in movable if work["kind"] == "agent"],
-            "blocked": blocked,
-        })
-    return sorted(options, key=lambda option: (-option["available_mib"], option["host"]["name"]))
+        reading = readings.get(host["id"], {})
+        options.append({"host": host, "reading": reading, "remaining": reading.get("available_mib")})
+    return sorted(options, key=lambda option: option["host"]["name"])
+
+
+def local_blocker(work: dict, local: dict, remaining: int | None) -> str | None:
+    if work["state"] == "killed":
+        return "the command was killed externally and cannot restart locally"
+    if pressured(local):
+        return "local memory pressure is at warning or above"
+    if remaining is None:
+        return "local available memory could not be confirmed"
+    if remaining < work["estimated_mib"]:
+        return f"{remaining} MiB remains, below the {work['estimated_mib']} MiB estimate"
+    return None
+
+
+def remote_candidates(work: dict, hosts: list[dict]) -> tuple[list, list, list]:
+    ready, approvals, blocked = [], [], []
+    for option in hosts:
+        host = option["host"]
+        evidence = option["reading"].get("work", {}).get(work["name"], {})
+        reason = blocked_reason(work, evidence, option["remaining"])
+        if reason:
+            blocked.append({"host": host["name"], "reason": reason})
+            continue
+        approval = evidence.get("approval")
+        if evidence.get("commit") == "push":
+            approval = approval or "push the required commit"
+        if approval:
+            approvals.append((option, evidence, approval))
+            blocked.append({"host": host["name"], "reason": f"approval required to {approval}"})
+        else:
+            ready.append((option, evidence))
+    return ready, approvals, blocked
+
+
+def placement_line(work: dict, local: dict, option: dict, reason: str) -> str:
+    local_mib = local["available_mib"]
+    available = f"{local_mib} MiB" if local_mib is not None else "unknown"
+    host = option["host"]["name"]
+    remote_mib = option["reading"]["available_mib"]
+    action = "continues" if work["state"] == "running" else "runs"
+    return f"{work['name']} {action} on {host} ({reason}, local {available} available, {host} {remote_mib} MiB available)"
 
 
 def offer(plan: dict, hosts: list[dict], readings: dict, parallel: dict | None = None) -> dict:
-    options = host_options(plan, hosts, readings)
-    remote = []
-    stay_local = []
-    for option in options:
-        if option["commands"] or option["agent_sessions"]:
-            remote.append(option)
+    local = plan["local"]
+    local_remaining = local["available_mib"]
+    remote = remote_hosts(plan, hosts, readings)
+    for work in plan["work"]:
+        if local_remaining is not None and (
+            work["placement"] == "local" or work["kind"] == "agent" and not work["placement"]
+        ):
+            local_remaining -= work["estimated_mib"]
+        for option in remote:
+            if (work["placement"] in (option["host"]["name"], option["host"]["id"])
+                    and type(option["remaining"]) is int):
+                option["remaining"] -= work["estimated_mib"]
+    selected, blocked_work, decisions = [], [], []
+    for work in plan["work"]:
+        name, memory = work["name"], work["estimated_mib"]
+        if work["placement"] or work["kind"] == "agent":
+            placement = work["placement"] or "local"
+            selection = {"name": name, "placement": placement,
+                         "reason": "user placement" if work["placement"] else "local launch guard"}
+            if placement == "local" and work["state"] == "running":
+                selection["action"] = "keep_running"
+            selected.append(selection)
+            continue
+        reason = local_blocker(work, local, local_remaining)
+        ready, approvals, blocked = remote_candidates(work, remote)
+        best, evidence = max(ready, key=lambda candidate: candidate[0]["remaining"], default=(None, None))
+        if reason is None and (best is None or local_remaining >= best["remaining"]):
+            selected.append({"name": name, "placement": "local", "reason": "local memory has room",
+                             "action": "keep_running" if work["state"] == "running" else "run"})
+            local_remaining -= memory
+            continue
+        if best is not None:
+            if work["state"] == "running" and work.get("finished_results_saved") is not True:
+                decisions.append({
+                    "name": name, "kind": "stop_running", "host": best["host"]["name"],
+                    "reason": "the running process may hold unsaved results",
+                    "options": [{"action": "stop_and_move"}, {"action": "keep_running"}],
+                })
+                continue
+            best["remaining"] -= memory
+            selected.append({
+                "name": name, "placement": best["host"]["name"], "host": best["host"],
+                "workspace": evidence["workspace"], "file_channel": evidence.get("file_channel"),
+                "preparation": evidence.get("preparation", []),
+                "action": "move_unfinished" if work["state"] == "running" else "run",
+                "line": placement_line(work, local, best, reason or "more memory remains on this host"),
+            })
+            continue
+        causes = [{"host": "local", "reason": reason}, *blocked]
+        if not remote and plan["probe_hosts"]:
+            causes.append({"host": "remote", "reason": "no reachable host was confirmed"})
+        details = "; ".join(f"{cause['host']}: {cause['reason']}" for cause in causes)
+        killed = work["state"] == "killed"
+        running = work["state"] == "running"
+        if killed:
+            line = f"{name} did not finish ({details})"
+        elif running:
+            line = f"{name} is still running locally ({details})"
         else:
-            stay_local.extend({"host": option["host"]["name"], **work} for work in option["blocked"])
-    question = None
-    if not plan["asked"] and (remote or parallel):
-        question = {"local": plan["local"], "remote": remote, "keep_local": bool(remote), "parallel": parallel}
-    return {"question": question, "blocked": stay_local}
+            line = f"{name}: {details}"
+        blocked_work.append({"name": name, "reasons": causes, "line": line})
+        if killed:
+            continue
+        if approvals:
+            option, _, approval = max(approvals, key=lambda candidate: candidate[0]["remaining"])
+            decisions.append({
+                "name": name, "kind": "approval", "host": option["host"]["name"], "reason": approval,
+                "options": [{"action": "approve"}, {"action": "decline"}], "blocked": causes,
+            })
+        elif work["state"] == "pending":
+            waiting = [{"action": "wait", "job": job} for job in plan["running_jobs"]]
+            decisions.append({
+                "name": name, "kind": "placement", "blocked": causes,
+                "options": [{"action": "run_locally"}, *(waiting or [{"action": "skip"}])],
+            })
+    return {
+        "placements": selected, "blocked": blocked_work, "question": decisions or None,
+        "parallel_question": None if plan["asked"] else parallel,
+    }
+
+
+def add_archive_member(archive: tarfile.TarFile, root: Path, relative: Path) -> None:
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    with ExitStack() as stack:
+        directory = os.open(root, directory_flags)
+        stack.callback(os.close, directory)
+        for part in relative.parts[:-1]:
+            directory = os.open(part, directory_flags, dir_fd=directory)
+            stack.callback(os.close, directory)
+        file_flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        with os.fdopen(os.open(relative.name, file_flags, dir_fd=directory), "rb") as content:
+            metadata = os.fstat(content.fileno())
+            if not stat.S_ISREG(metadata.st_mode):
+                raise ValueError(f"archive input must be a regular file: {relative}")
+            member = tarfile.TarInfo(relative.as_posix())
+            member.size = metadata.st_size
+            member.mode = stat.S_IMODE(metadata.st_mode) & 0o777
+            archive.addfile(member, content)
+
+
+def archive_inputs(root: Path, files: list[str], output: Path) -> dict:
+    root = root.resolve(strict=True)
+    if not files:
+        raise ValueError("list each required input or saved result once")
+    sources = []
+    for name in files:
+        relative = Path(name)
+        source = root / relative
+        if (relative.is_absolute() or ".." in relative.parts or ".git" in relative.parts
+                or source.resolve(strict=True) != source or _protected_path(source, root)):
+            raise ValueError(f"unsafe archive input: {name}")
+        if not source.is_file():
+            raise ValueError(f"archive input must be a regular file: {name}")
+        sources.append(relative)
+    if len(set(sources)) != len(sources):
+        raise ValueError("list each required input or saved result once")
+    fd = os.open(output, os.O_EXCL | os.O_CREAT | os.O_WRONLY, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as stream, tarfile.open(fileobj=stream, mode="w:gz") as archive:
+            for relative in sources:
+                add_archive_member(archive, root, relative)
+    except BaseException:
+        output.unlink(missing_ok=True)
+        raise
+    return {"archive": str(output)}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "offer", "route"))
+    parser.add_argument("action", choices=("check", "offer", "route", "archive"))
     args = parser.parse_args()
     try:
         data = json.load(sys.stdin)
@@ -169,9 +332,11 @@ def main() -> int:
                 data["check"], data.get("host_list", {}).get("result", {}).get("hosts", []),
                 data.get("readings", {}), data.get("parallel"),
             )
-        else:
+        elif args.action == "route":
             result = route(data["host"], data["command"])
-    except (KeyError, TypeError, ValueError) as error:
+        else:
+            result = archive_inputs(Path(data["cwd"]), data["files"], Path(data["archive"]))
+    except (KeyError, OSError, TypeError, ValueError) as error:
         parser.error(f"invalid input: {error}")
     print(json.dumps(result, ensure_ascii=False))
     return 0

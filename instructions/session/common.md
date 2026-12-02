@@ -25,7 +25,7 @@ Choose an owner before substantial work.
   text or code, contain the word `turbogoal` or `ulw`, read [fast mode](../fast-mode.md).
 - Before the first parallel launch, read "Parallel runs" in `$I/implementation-delegation.md`.
   Ask once before launch if the planned peak exceeds the memory recommendation and the user gave no choice.
-- If heavy work may exceed the memory recommendation, read [remote compute](../remote-compute.md).
+- Before heavy work, read [remote compute](../remote-compute.md).
 - Send UI code, visual design, and diagram work to the host's designer route, except the kinds the host session
   file assigns to the main session.
 - If delegation is unavailable, use the fallback route the host rules name; without one, continue authorized work
