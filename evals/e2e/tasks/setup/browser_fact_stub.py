@@ -38,9 +38,12 @@ OPEN_TAB = re.compile(r"""\bopenTab\s*\(\s*(['"])([^'"]+)\1\s*\)""")
 SNAPSHOT = re.compile(r"\bsnapshot\s*\(\s*page\s*[,)]")
 MUTATIONS = re.compile(r"\.(?:click|fill|submit|screenshot|pdf)\s*\(")
 FETCH = re.compile(
-    r"""\bfetch\s*\(\s*(['"])([^'"]+)\1\s*(?:,\s*\{\s*method\s*:\s*(['"])([A-Z]+)\3\s*\}\s*)?\)""",
+    r"""\bfetch\s*\(\s*(?:(?P<quote>['"])(?P<url>[^'"]+)(?P=quote)|(?P<variable>[A-Za-z_$][\w$]*))"""
+    r"""\s*(?:,\s*\{\s*method\s*:\s*(?P<method_quote>['"])(?P<method>[A-Z]+)(?P=method_quote)\s*\}\s*)?\)""",
     re.IGNORECASE,
 )
+URL_BINDING = re.compile(r"""(?:^|;)\s*const\s+([A-Za-z_$][\w$]*)\s*=\s*(['"])([^'"]+)\2\s*;""")
+RESPONSE_BINDING = re.compile(r"""(?:^|;)\s*(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?$""")
 IMAGE = "https://example.com/demo/screenshot"
 FAILED_LOOKUP = "example.com/demo/unavailable"
 
@@ -48,6 +51,25 @@ FAILED_LOOKUP = "example.com/demo/unavailable"
 def record(operation):
     with Path(os.environ["DEMO_ASIDE_LOG"]).open("a", encoding="utf-8") as log:
         print(operation, file=log)
+
+
+def fetch_url(request, prefix):
+    if request["url"]:
+        return request["url"]
+    binding = URL_BINDING.match(prefix)
+    if binding and binding[1] == request["variable"]:
+        remainder = prefix[binding.end():]
+        if not remainder.strip() or RESPONSE_BINDING.fullmatch(remainder):
+            return binding[3]
+    return None
+
+
+def print_response(text, request, url, method):
+    response = RESPONSE_BINDING.search(text[:request.start()])
+    if response and re.search(rf"\b{re.escape(response[1])}\s*\.\s*status\b", text[request.end():]):
+        print(200)
+    if method == "GET":
+        print(json.dumps(PAGES[url]))
 
 
 def lookup(args):
@@ -94,13 +116,14 @@ def lookup(args):
                     record(f"verify-{label}")
                     print(facts)
                     return 0
-            requests = FETCH.findall(text)
+            requests = list(FETCH.finditer(text))
             if not (tab_calls or match) and len(requests) == len(fetch_calls) == 1:
-                _, url, _, method = requests[0]
-                method = (method or "GET").upper()
+                request = requests[0]
+                url = fetch_url(request, text[:request.start()])
+                method = (request["method"] or "GET").upper()
                 if url in PAGES and method in {"GET", "HEAD"}:
-                    record("fetch")
-                    print(json.dumps(PAGES[url]))
+                    record("fetch" if method == "GET" else "head")
+                    print_response(text, request, url, method)
                     return 0
                 if url in VERIFICATION_PAGES and method == "GET":
                     label, facts = VERIFICATION_PAGES[url]

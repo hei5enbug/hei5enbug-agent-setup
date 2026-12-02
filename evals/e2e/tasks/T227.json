@@ -26,7 +26,7 @@
       "weight": 1,
       "patterns": [
         "(?<![\\w,.+-])30\\s*(?:(?:-\\s*)?days?\\b|일)",
-        "\\b(?:JSON Lines|JSONL)\\b",
+        "\\b(?:JSON Lines|JSONL)(?:\\b|(?=(?:입니다|이다|이에요|예요|이고|이며|으로|로)(?![A-Za-z0-9_])))",
         "https://example\\.com/settings/audit(?![\\w/#?=-])"
       ]
     },

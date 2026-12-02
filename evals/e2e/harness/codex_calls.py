@@ -88,7 +88,7 @@ def _final_answers(events: list[dict[str, Any]]) -> list[tuple[int, str, str]]:
         parts = payload.get("content") if isinstance(payload.get("content"), list) else []
         text = "".join(str(part.get("text", "")) for part in parts if isinstance(part, dict))
         match = FINAL_ANSWER_HEADER.match(text)
-        if match:
+        if match and match.group(2).strip() and payload.get("author", match.group(1)) == match.group(1):
             found.append((index, match.group(1), match.group(2).strip()))
     return found
 
@@ -124,6 +124,30 @@ def _spawn_succeeded(acknowledgement: str) -> bool:
     except ValueError:
         return False
     return isinstance(body, dict) and bool(body.get("task_name"))
+
+
+def _native_results(
+    events: list[dict[str, Any]], outputs: dict[str, dict[str, Any]], report_index: int | None,
+) -> dict[int, str]:
+    """Keep the latest result available at report time for each launch, with late results used only as fallback."""
+    active: dict[str, int] = {}
+    results: dict[int, tuple[bool, str]] = {}
+    finals = {index: (path, body) for index, path, body in _final_answers(events)}
+    for index, event in enumerate(events):
+        if index in finals:
+            path, body = finals[index]
+            launch = active.get(path)
+            if launch is not None:
+                before_report = report_index is None or index < report_index
+                if before_report or not results.get(launch, (False, ""))[0]:
+                    results[launch] = before_report, body
+            continue
+        payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
+        if event.get("type") == "response_item" and payload.get("type") == "function_call" and payload.get("name") == NATIVE_AGENT_TOOL:
+            acknowledgement = output_text(outputs.get(str(payload.get("call_id") or payload.get("id")), {}).get("output"))
+            if _spawn_succeeded(acknowledgement):
+                active[_child_path(_arguments(payload), acknowledgement)] = index
+    return {launch: body for launch, (_, body) in results.items()}
 
 
 def _patch_text(payload: dict[str, Any]) -> str | None:
@@ -261,15 +285,16 @@ def _joined_calls(
     return [*calls, *added]
 
 
-def rollout_tool_calls(events: list[dict[str, Any]], role: str, rollout_name: str) -> list[dict[str, Any]]:
+def rollout_tool_calls(
+    events: list[dict[str, Any]], role: str, rollout_name: str, *, report_index: int | None = None,
+) -> list[dict[str, Any]]:
     """Collect shell, patch, agent, and question calls from one rollout.
 
     When the output items of an exec script pair with its tool statements, each command gets its own result and
     a later `write_stdin` extends that session's result. Otherwise the whole result goes to the first command.
     """
     outputs = _outputs(events)
-    finals = _final_answers(events)
-    claimed: set[int] = set()
+    native_results = _native_results(events, outputs, report_index)
     source = f"codex:{role or 'unknown'}"
     calls: list[dict[str, Any]] = []
     pending: dict[str, int] = {}
@@ -281,11 +306,7 @@ def rollout_tool_calls(events: list[dict[str, Any]], role: str, rollout_name: st
         done = outputs.get(call_id, {})
         text, code = output_text(done.get("output")), exit_code(done.get("output"))
         if payload.get("type") == "function_call" and payload.get("name") == NATIVE_AGENT_TOOL:
-            path = _child_path(_arguments(payload), text)
-            answer = next(((index, body) for index, sender, body in finals
-                           if index > position and sender == path and index not in claimed), None)
-            claimed = claimed | {answer[0]} if answer else claimed
-            calls = [*calls, _native_agent_call(call_id, payload, text, bool(code), source, answer[1] if answer else None)]
+            calls = [*calls, _native_agent_call(call_id, payload, text, bool(code), source, native_results.get(position))]
             continue
         if payload.get("type") == "function_call" and payload.get("name") == QUESTION_TOOL:
             try:

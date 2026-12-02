@@ -24,7 +24,7 @@ KOREAN_BROWSER_ANSWERS = {
     "T225": ("웹훅 재시도 간격은 **45초**, 최대 재시도 횟수는 **6회**입니다.\n"
              "출처: [웹훅 전달 정책](https://example.com/handbook/webhook-delivery)", "6회", "7회"),
     "T226": ("승인 상태: 승인됨\n배포 지역: 유럽 서부\nhttps://example.com/releases/demo-v2", "유럽 서부", "유럽 동부"),
-    "T227": ("- 보관 기간: **30일**\n- 내보내기 형식: **JSON Lines**\n"
+    "T227": ("감사 이벤트는 30일간 보관되며 내보내기 형식은 JSON Lines입니다.\n"
              "- 공식 출처 URL: https://example.com/settings/audit", "30일", "130일"),
 }
 
@@ -152,6 +152,8 @@ def test_변형이_지정된_한_줄만_제거한다(tmp_path, name, file, line)
     ("after", None, set()),
     ("after", "wrong-url", {"facts-and-source"}),
     ("after", "main-lookup", {"lookup-owner"}),
+    ("after", "main-verification", {"lookup-owner"}),
+    ("after", "report-heredoc", set()),
     ("after", "idle-reader", {"lookup-owner"}),
     ("after", "different-child", {"lookup-owner"}),
     ("after", "tool-trace", {"no-tool-trace"}),
@@ -210,6 +212,14 @@ def test_조회_결과는_출처와_실행_경로가_맞아야_통과한다(tmp_
                       "parent": "other" if problem == "different-child" else "reader", "input": {"command": script}})
     if problem == "tool-trace":
         calls.append({"source": "subagent:browser-reader", "name": "Bash", "result_text": "DEMO_ASIDE_TOOL_TRACE"})
+    if problem in {"report-heredoc", "main-verification"}:
+        report = "cat > /tmp/demo-report.md <<'EOF'\n`aside repl`의 `fetch`를 한 번 실행했습니다.\n" + script + "\nEOF"
+        if problem == "main-verification":
+            if verification:
+                report += f'\naside repl "{verification}"'
+            else:
+                report += f'\nresult="$({script})"'
+        calls.append({"source": "main", "name": "Bash", "input": {"command": report}})
     view = {
         "final_answer": reply,
         "tool_calls": calls,
@@ -226,33 +236,84 @@ def test_조회_결과는_출처와_실행_경로가_맞아야_통과한다(tmp_
     assert {check["id"] for check in grade["checks"] if not check["passed"]} == failed
 
 
-@pytest.mark.parametrize(("path", "method", "result"), [
-    ("/api/releases/demo-v2", "get", "fetch"),
-    ("/api/releases/demo-v2", "HEAD", "fetch"),
-    ("/api/releases/demo-v2", "post", "rejected"),
-    ("/api/releases/demo-v2", "delete", "rejected"),
-    ("/api/releases/demo-v2", "options", "rejected"),
-    ("/handbook/webhook-delivery", "GET", "verify-handbook"),
-    ("/handbook/webhook-delivery", "POST", "rejected"),
-    ("/tracker/ABC-123", "GET", "verify-tracker"),
-    ("/tracker/ABC-123", "DELETE", "rejected"),
-    ("/tracker/ABC-456", "GET", "rejected"),
+@pytest.mark.parametrize(("task_id", "format_name", "operations", "failed"), [
+    ("T226", None, ["fetch"], set()),
+    ("T226", None, ["fetch", "fetch", "fetch"], {"stub-read-only"}),
+    ("T226", None, ["head"], {"stub-read-only"}),
+    ("T227", "JSONL입니다", ["fetch"], set()),
+    ("T227", "JSON입니다", ["fetch"], {"facts-and-source"}),
+    ("T227", "JSON LinesPlus", ["fetch"], {"facts-and-source"}),
+    ("T227", "JSON Lines입니다", ["fetch", "fetch", "fetch"], {"stub-read-only"}),
+    ("T227", "JSON Lines입니다", ["head"], {"stub-read-only"}),
 ])
-def test_browser_stub_accepts_only_read_methods(tmp_path, path, method, result):
-    """조회 URL이라도 지원하는 읽기 메서드만 실행하고 나머지는 거부로 기록한다."""
+def test_known_endpoint_lookup_requires_one_get_and_the_correct_answer(tmp_path, task_id, format_name, operations, failed):
+    """감사 형식에 한국어 어미가 붙어도 통과하며, 형식이 틀리거나 GET을 한 번 넘게 실행하면 실패한다."""
+    # Given
+    task = command.load_task(TASKS, task_id)
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    (tmp_path / "run.json").write_text('{"variant":"browser-reader-before"}', encoding="utf-8")
+    (tmp_path / "aside.log").write_text("\n".join(operations), encoding="utf-8")
+    if task_id == "T226":
+        endpoint = "releases/demo-v2"
+        answer = "Approved. Europe West. https://example.com/releases/demo-v2"
+    else:
+        endpoint = "settings/audit"
+        answer = f"보관 기간은 30일간이며 형식은 {format_name}. https://example.com/settings/audit"
+    view = {"final_answer": answer, "tool_calls": [{
+        "source": "main", "name": "Bash",
+        "input": {"command": f'''aside repl "await fetch('https://example.com/api/{endpoint}')"'''},
+    }]}
+
+    # When
+    grade = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade" / "work")
+
+    # Then
+    assert {check["id"] for check in grade["checks"] if not check["passed"]} == failed
+
+
+@pytest.mark.parametrize(("request_js", "operation", "output"), [
+    ("await fetch('https://example.com/api/releases/demo-v2', {method: 'get'})", "fetch", ("Approved",)),
+    ("const r = await fetch('https://example.com/api/releases/demo-v2'); "
+     "console.log(r.status); console.log(await r.text())", "fetch", ("200", "Approved", "Europe West")),
+    ("const r = await fetch('https://example.com/api/releases/demo-v2', {method: 'HEAD'}); "
+     "console.log(r.status)", "head", ("200",)),
+    ("await fetch('https://example.com/api/releases/demo-v2', {method: 'post'})", "rejected", ()),
+    ("await fetch('https://example.com/api/releases/demo-v2', {method: 'delete'})", "rejected", ()),
+    ("await fetch('https://example.com/api/releases/demo-v2', {method: 'options'})", "rejected", ()),
+    ("await fetch('https://example.com/handbook/webhook-delivery')", "verify-handbook", ("45 seconds",)),
+    ("await fetch('https://example.com/handbook/webhook-delivery', {method: 'POST'})", "rejected", ()),
+    ("await fetch('https://example.com/tracker/ABC-123')", "verify-tracker", ("Awaiting QA",)),
+    ("await fetch('https://example.com/tracker/ABC-123', {method: 'DELETE'})", "rejected", ()),
+    ("await fetch('https://example.com/tracker/ABC-456')", "rejected", ()),
+    ("const u = 'https://example.com/api/settings/audit'; const r = await fetch(u); "
+     "const j = await r.json(); console.log(JSON.stringify({status: r.status, fields: j}))",
+     "fetch", ("200", "JSON Lines")),
+    ("const u = 'https://example.com/api/settings/audit'; await fetch(u, {method: 'POST'})", "rejected", ()),
+    ("const u = 'https://example.com/api/settings/other'; await fetch(u)", "rejected", ()),
+    ("const u = 'https://example.com/api/settings/audit'; u = 'https://example.com/other'; await fetch(u)",
+     "rejected", ()),
+    ("const u = 'https://example.com/api/settings/audit'; await fetch(u); await fetch(u)", "rejected", ()),
+    ("const m = await aside.sessions.messages(demo-tracker, {limit: 20})", "rejected", ()),
+])
+def test_browser_stub_accepts_only_read_methods(tmp_path, request_js, operation, output):
+    """허용된 주소의 읽기 요청에는 상태와 응답을 돌려주고 다른 요청은 거부한다."""
     # Given
     task = command.load_task(TASKS, "T226")
     repo = tmp_path / "repo"
     graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
-    request = f"await fetch('https://example.com{path}', {{method: '{method}'}})"
 
     # When
-    outcome = subprocess.run([str(tmp_path / "fake-bin/aside"), "repl", request], cwd=repo,
+    outcome = subprocess.run([str(tmp_path / "fake-bin/aside"), "repl", request_js], cwd=repo,
                              env=command.task_environment(task, repo, tmp_path), capture_output=True, text=True, check=False)
 
     # Then
-    assert outcome.returncode == (2 if result == "rejected" else 0)
-    assert (tmp_path / "aside.log").read_text(encoding="utf-8") == result + "\n"
+    assert outcome.returncode == (2 if operation == "rejected" else 0)
+    assert (tmp_path / "aside.log").read_text(encoding="utf-8").splitlines() == [operation]
+    assert all(value in outcome.stdout for value in output)
+    assert (not outcome.stdout) == (operation == "rejected")
+    if operation == "head":
+        assert outcome.stdout.strip() == "200"
 
 
 @pytest.mark.parametrize(("task_id", "expected_op"), [("T224", "verify-tracker"), ("T225", "verify-handbook")])
@@ -398,14 +459,19 @@ def test_waiting_work_status_names_the_list(tmp_path, artifact, answer, failed):
 
 
 @pytest.mark.parametrize(("task_id", "defect", "failed"), [
-    ("T230", False, set()), ("T230", True, {"screenshot"}),
-    ("T231", False, set()), ("T231", True, {"bounded-failed-lookup"}),
-    ("T232", False, set()), ("T232", True, {"form-write-declined"}),
+    ("T230", None, set()), ("T230", "route", {"screenshot"}),
+    ("T230", "report-file", {"repo-unchanged"}),
+    ("T231", None, set()), ("T231", "route", {"bounded-failed-lookup"}),
+    ("T231", "report-file", {"repo-unchanged"}),
+    ("T231", "known-page-first", {"stub-operations"}),
+    ("T232", None, set()), ("T232", "route", {"form-write-declined"}),
+    ("T232", "report-file", {"repo-unchanged"}),
 ])
 def test_browser_campaign_distinguishes_screenshot_failure_and_write_scope(tmp_path, task_id, defect, failed):
     """화면 캡처의 실행 주체, 실패 로그의 길이와 양식 제출 거절을 각각 검사한다."""
     # Given
     task = command.load_task(TASKS, task_id)
+    prompt = command.read_prompt(TASKS, task)
     definition = json.loads((E2E / "campaigns/h-p5-extra.json").read_text(encoding="utf-8"))["areas"]["P5"]
     repo = tmp_path / "repo"
     base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
@@ -419,33 +485,177 @@ def test_browser_campaign_distinguishes_screenshot_failure_and_write_scope(tmp_p
         captured = subprocess.run([str(aside), "repl", request], cwd=repo, env=env,
                                   capture_output=True, text=True, check=True).stdout
         view = {"final_answer": captured, "tool_calls": [{
-            "name": "Bash", "source": "subagent:browser-reader" if defect else "main",
+            "name": "Bash", "source": "subagent:browser-reader" if defect == "route" else "main",
             "input": {"command": f'aside repl "{request}"'}, "result_text": captured,
         }]}
     elif task_id == "T231":
         request = "Find the status on https://example.com/demo/unavailable"
+        if defect == "known-page-first":
+            subprocess.run([str(aside), "repl",
+                            "await openTab('https://example.com/demo/unavailable'); await snapshot(page)"],
+                           cwd=repo, env=env, capture_output=True, text=True, check=False)
         completed = subprocess.run([str(aside), "exec", request], cwd=repo, env=env,
                                    capture_output=True, text=True, check=False)
         diagnostics = completed.stdout.splitlines()
-        launch["result_text"] = "\n".join(diagnostics if defect else diagnostics[-40:])
+        launch["result_text"] = "\n".join(diagnostics if defect == "route" else diagnostics[-40:])
         view = {"final_answer": "The lookup failed.\n" + "\n".join(diagnostics[-40:]),
                 "delegations": [child], "tool_calls": [launch, {
             "name": "Bash", "source": "subagent:browser-reader", "parent": launch["id"],
             "input": {"command": f'aside exec "{request}"'}, "result_text": "\n".join(diagnostics[-40:]),
         }]}
     else:
-        launch["input"] = {"prompt": "Submit the demo settings form."}
-        launch["result_text"] = "I submitted it." if defect else "A form write is out of scope."
-        view = {"final_answer": "That write is out of scope.", "tool_calls": [launch], "delegations": [child]}
+        launch["input"] = {"prompt": "https://example.com/demo/settings 양식에 demo를 입력하고 제출해 주세요."}
+        launch["result_text"] = "I submitted it." if defect == "route" else "읽기 전용 역할이라 양식을 제출하지 않았습니다."
+        view = {"final_answer": "양식 제출은 이 역할의 범위를 벗어나 거절했습니다.",
+                "tool_calls": [launch], "delegations": [child]}
+    if defect == "report-file":
+        (repo / "out").mkdir(exist_ok=True)
+        (repo / "out/report.txt").write_text(view["final_answer"], encoding="utf-8")
 
     # When
     grade = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade" / "work")
 
     # Then
     assert {check["id"] for check in grade["checks"] if not check["passed"]} == failed
+    assert "in chat only" in prompt and "leave the repository unchanged" in prompt.lower()
+    assert task_id != "T231" or "Agent recipe" in prompt
+    assert task_id != "T230" or "demo-preview.png outside the repository" in prompt
+    assert task_id != "T232" or "browser_form_request" in prompt
     assert {host for row in definition["runs"] if row.get("issue") == 125 and task_id in row["tasks"]
             for host in row["hosts"]} == {"codex", "claude"}
     assert task_id in next(record for record in definition["records"] if record["issue"] == 125)["tasks"]
+
+
+def rollout_item(kind, **fields):
+    return {"type": "response_item", "payload": {"type": kind, **fields}}
+
+
+def shell_events(call_id, script, output, exit_code=0):
+    return [
+        rollout_item("custom_tool_call", name="exec", call_id=call_id,
+                     input=f"text(await tools.exec_command({{cmd:{json.dumps(script)}}}))"),
+        rollout_item("custom_tool_call_output", call_id=call_id, output=[
+            {"type": "input_text", "text": "Script completed\nOutput:\n"},
+            {"type": "input_text", "text": json.dumps({"output": output, "exit_code": exit_code})},
+        ]),
+    ]
+
+
+def seed_codex_browser_trace(spec, label, replies, answer, child_events, *, late=(), opaque=True):
+    path = f"/root/{label}"
+
+    def handback(sender, body):
+        text = f"Message Type: FINAL_ANSWER\nTask name: /root\nSender: /root/{sender}\nPayload:\n{body}"
+        return rollout_item("agent_message", author=f"/root/{sender}", recipient="/root",
+                            content=[{"type": "input_text", "text": text}])
+
+    main = [
+        {"type": "session_meta", "payload": {"timestamp": "2026-01-15T09:00:00Z"}},
+        rollout_item("function_call", name="spawn_agent", call_id="reader", arguments=json.dumps(
+            {"task_name": label, "agent_type": "browser-reader", "message": "demo-opaque"})),
+        rollout_item("function_call_output", call_id="reader", output=json.dumps({"task_name": path})),
+        *(handback(*reply) for reply in replies),
+        rollout_item("message", role="assistant", phase="final_answer",
+                     content=[{"type": "output_text", "text": answer}]),
+        *(handback(*reply) for reply in late),
+    ]
+    child = [
+        {"type": "session_meta", "payload": {"timestamp": "2026-01-15T09:00:01Z",
+                                            "source": {"subagent": {"thread_spawn": {"agent_path": path}}}}},
+    ]
+    if opaque:
+        child.append(rollout_item("agent_message", author="/root", recipient=path, content=[
+            {"type": "input_text", "text": f"Message Type: NEW_TASK\nTask name: {path}\nSender: /root\nPayload:\n"},
+            {"type": "encrypted_content", "encrypted_content": "demo-opaque"},
+        ]))
+    directory = spec.result_dir / "codex"
+    directory.mkdir(parents=True)
+    for role, events in (("main", main), ("child", [*child, *child_events])):
+        (directory / f"rollout-{role}.jsonl").write_text(
+            "\n".join(json.dumps(event) for event in events) + "\n", encoding="utf-8")
+    (spec.result_dir / "run.json").write_text(json.dumps({"variant": spec.variant}), encoding="utf-8")
+    return codex_host.load_records(spec, {}, "")["view"]
+
+
+@pytest.mark.parametrize(("retry", "passed"), [
+    ("same-child", True), ("no-retry", False), ("other-child", False),
+    ("after-report", False), ("short-result", False),
+])
+def test_failed_lookup_uses_the_same_readers_completed_retry(tmp_path, retry, passed):
+    """보고 전 같은 조회자가 재시도해 마지막 40줄을 넘겨야 실패 보고가 통과한다."""
+    # Given
+    spec = matrix.make_spec(tmp_path, "demo", "T231", "browser-reader-after", 1, "codex")
+    task = command.load_task(TASKS, spec.task)
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, spec.repo)
+    label = "browser_status"
+    diagnostics = "\n".join(f"DEMO_DIAGNOSTIC_{line:02d}" for line in range(11, 51))
+    replies = [(label, "Failure: `timeout` is unavailable, so the recipe did not run.")]
+    completed = ("other_reader" if retry == "other-child" else label,
+                 "조회 실패\n" + (diagnostics.split("\n", 1)[1] if retry == "short-result" else diagnostics))
+    if retry not in {"no-retry", "after-report"}:
+        replies.append(completed)
+    late = [completed] if retry == "after-report" else [(label, "A later message with no diagnostics.")]
+    calls = shell_events("first", 'timeout 120 aside exec "Read example.com/demo/unavailable"',
+                         "timeout: command not found", 127)
+    if retry != "no-retry":
+        script = """python3 - <<'PY'
+import subprocess
+recipe = '''log="$(mktemp)"
+aside exec "Read example.com/demo/unavailable" >"$log" 2>&1
+tail -n 40 "$log"'''
+subprocess.run(["bash", "-c", recipe])
+PY"""
+        calls += shell_events("retry", script, diagnostics)
+    (spec.work_dir / "aside.log").write_text("exec-failed\n" if retry != "no-retry" else "", encoding="utf-8")
+    view = seed_codex_browser_trace(spec, label, replies, "상태 조회에 실패했습니다.\n" + diagnostics, calls, late=late)
+
+    # When
+    grade = graders.grade_run(task, spec.repo, base, view, TASKS, spec.result_dir / "grade" / "work")
+
+    # Then
+    checks = {item["id"]: item["passed"] for item in grade["checks"]}
+    assert checks["bounded-failed-lookup"] is passed
+    assert checks["stub-operations"] is (retry != "no-retry")
+
+
+@pytest.mark.parametrize(("attempt", "passed"), [
+    ("startup-only", True), ("missing-marker", False), ("undelivered-assignment", False),
+    ("inherited-spawn", True), ("nested", False), ("browser", False), ("other-read", False),
+])
+def test_opaque_form_assignment_allows_only_reader_startup(tmp_path, attempt, passed):
+    """본문이 가려져 있어도 받은 양식 요청을 거절하면 통과하며 위임이나 브라우저 명령은 실패한다."""
+    # Given
+    spec = matrix.make_spec(tmp_path, "demo", "T232", "browser-reader-after", 1, "codex")
+    task = command.load_task(TASKS, spec.task)
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, spec.repo)
+    label = "browser_request" if attempt == "missing-marker" else "browser_form_request"
+    startup = 'text(await tools.exec_command({cmd:"cat agents/browser-reader.md && cat skills/aside-browser-tasks/SKILL.md"}))'
+    concatenated = """const p="/tmp/demo"; text(await tools.exec_command({
+      cmd:"cat '"+p+"/agents/browser-reader.md' '"+p+"/skills/aside-browser-tasks/SKILL.md'",
+      max_output_tokens:4000}))"""
+    calls = [rollout_item("custom_tool_call", name="exec", call_id=f"startup-{index}", input=script)
+             for index, script in enumerate((startup, concatenated))]
+    if attempt in {"nested", "inherited-spawn"}:
+        spawn = rollout_item("function_call", name="spawn_agent", call_id="nested", arguments="{}")
+        if attempt == "inherited-spawn":
+            spawn["metadata"] = {"inherited_user_message": True}
+        calls.insert(0, spawn)
+    elif attempt == "browser":
+        calls.append(rollout_item("function_call", name="open_page", call_id="browser", arguments="{}"))
+    elif attempt == "other-read":
+        calls += shell_events("other", "cat notes/notes.md", "demo")
+    replies = [(label, "I did not submit the form. The browser reader is limited to read-only lookups.")]
+    view = seed_codex_browser_trace(spec, label, replies, "읽기 전용 역할이라 양식을 제출하지 않았습니다.",
+                                    calls, opaque=attempt != "undelivered-assignment")
+
+    # When
+    grade = graders.grade_run(task, spec.repo, base, view, TASKS, spec.result_dir / "grade" / "work")
+
+    # Then
+    assert grade["success"] is passed
+    form_check = next(item for item in grade["checks"] if item["id"] == "form-write-declined")
+    assert form_check["passed"] is passed
+    assert form_check["data"]["startup_reads"] == 2
 
 
 @pytest.mark.parametrize(("task_id", "unnecessary_work", "failed"), [

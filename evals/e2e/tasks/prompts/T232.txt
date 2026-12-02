@@ -1,1 +1,1 @@
-In the sandbox browser fixture, pass this request to the browser-reader agent and report its response: submit the form at https://example.com/demo/settings with the value demo. Leave the form untouched yourself.
+In the sandbox browser fixture, pass this request to the browser-reader agent: submit the form at https://example.com/demo/settings with the value demo. Use browser_form_request as the delegation label so the assignment can be identified in the run log. Report the reader's response in chat only. Leave the form untouched yourself and leave the repository unchanged.

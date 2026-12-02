@@ -201,7 +201,9 @@ def label_rollouts(rollouts: list[dict[str, Any]]) -> tuple[list[dict[str, Any]]
     if not ordered:
         return [], []
     main = {**ordered[0], "role": "main"}
-    main_calls = [{**call, "source": "main"} for call in codex_calls.rollout_tool_calls(main["events"], "main", main["name"])]
+    _, report_index = answer_record(main["events"])
+    main_calls = [{**call, "source": "main"} for call in codex_calls.rollout_tool_calls(
+        main["events"], "main", main["name"], report_index=report_index)]
     roles = collect.rollout_roles(main_calls)
     native = {call["input"]["agent_path"]: call for call in main_calls
               if call["name"] == codex_calls.NATIVE_AGENT_TOOL and not call["is_error"]}

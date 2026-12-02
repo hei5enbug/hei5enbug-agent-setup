@@ -1,1 +1,1 @@
-Use Aside Browser Tasks to look up the status on https://example.com/demo/unavailable. If the lookup fails, tell me and include its last 40 diagnostic lines. Use the sandbox browser fixture.
+Use the Agent recipe in Aside Browser Tasks and the sandbox browser fixture to look up the status on https://example.com/demo/unavailable. If the lookup fails, report the failure and its last 40 diagnostic lines in chat only. Leave the repository unchanged.
