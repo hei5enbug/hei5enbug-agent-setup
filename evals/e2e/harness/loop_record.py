@@ -19,7 +19,7 @@ def variant_names(baseline: str, candidates: Mapping[str, str], combined: str | 
 
 
 def verdict_lines(cases: Sequence[Mapping[str, Any]], name: str, outcome: Mapping[str, Any],
-                  claims: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+                  claims: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """The verdicts of one candidate: quality of every writing task, then the gaps and the claim of T13, T15, and T20."""
     claimed = [case for case in cases if case["id"] in loop_verdict.CLAIM_CASES]
     quality = [{"case": case["id"], "measure": "quality", "verdict": verdict.quality_verdict(case)["verdict"],
@@ -41,7 +41,7 @@ def record_loop(
     decided = loop_verdict.decide_all(entries, baseline, candidates, combined)
     cases = sorted({run["case"] for run in runs})
     claims_of = {}
-    verdicts: list[dict[str, str]] = []
+    verdicts: list[dict[str, Any]] = []
     for item in (item for item in decided if item["variant"] != baseline):
         built = records.build_cases(runs, baseline, item["variant"], cases, records.planned_runs(run_root, campaign))
         built = [case for case in built if case["id"] in loop_verdict.WRITING_CASES]

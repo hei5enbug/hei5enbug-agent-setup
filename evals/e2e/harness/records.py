@@ -8,24 +8,26 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from . import codex_host, collect, hook_facts, plugin_export, summarize, transcript
+from . import codex_host, collect, command, hook_facts, plugin_export, summarize, transcript
 from .caps import MODEL_CAP as ALLOWED_MODELS
 from .caps import normalize
 from .command import ConfigError
-from .config import FINISHED_STATUSES, HOST_CODEX, RUBRIC_EFFORT, RUBRIC_FALLBACK_EFFORT
+from .config import FINISHED_STATUSES, HOST_CODEX, REPO_ROOT, RUBRIC_EFFORT, RUBRIC_FALLBACK_EFFORT, VARIANTS_ROOT
 from .matrix import campaign_dir, make_spec, parse_run_id, read_json
 from .verdict import (
-    ACCEPT, BASELINE, CONTINUE_TO_FIVE, FAIL, HOSTS, INVESTIGATE, MEASURES, NOT_MEASURED, PASS, REJECT, REPEAT, SECOND_PAIR,
-    claim_verdict, compare, with_claims,
+    ACCEPT, BASELINE, CONTINUE_TO_FIVE, FAIL, HOSTS, INVESTIGATE, MEASURES, NOT_APPLICABLE, NOT_MEASURED, PASS, REJECT,
+    REPEAT, SECOND_PAIR, claim_verdict, compare, with_claims,
 )
 
 RECORDS_DIR = Path(__file__).resolve().parent.parent / "records"
 EFFORTS = frozenset({"low", "medium", "high", "xhigh", "max"})
 UNKNOWN_EFFORT = "not measured"
-VERDICTS = frozenset({PASS, FAIL, REPEAT, NOT_MEASURED, INVESTIGATE, BASELINE, ACCEPT, REJECT, CONTINUE_TO_FIVE, SECOND_PAIR})
+VERDICTS = frozenset({PASS, FAIL, REPEAT, NOT_MEASURED, NOT_APPLICABLE, INVESTIGATE, BASELINE, ACCEPT, REJECT,
+                      CONTINUE_TO_FIVE, SECOND_PAIR})
 VERDICT_SUBJECTS = frozenset({"quality", "wall_seconds", "cost_usd", "claim"})
 TOP_FIELDS = ("issue", "cases", "variants", "runs", "verdicts")
 RUN_REQUIRED = ("case", "variant", "host", "models", "checks", "wall_seconds", "cost_usd")
@@ -38,7 +40,7 @@ CANDIDATE_VERDICTS = frozenset({"adopt", "reject", "undecided"})
 CANDIDATE_REQUIRED = ("candidate", "variant", "verdict", "step")
 CANDIDATE_OPTIONAL = ("dropped",)
 VERDICT_REQUIRED = ("case", "verdict", "step")
-VERDICT_OPTIONAL = ("measure",)
+VERDICT_OPTIONAL = ("measure", "not_applicable_hosts")
 LOCAL_PATH = re.compile(r"(?<![\w.:/-])(?:/[\w.@+-]+){2,}|(?<![\w.])~/|\b[A-Za-z]:[\\/]|(?<![\w.:/-])/(?:Users|home|tmp|var|private|etc)\b")
 
 
@@ -162,6 +164,10 @@ def verdict_problems(position: str, item: Any, cases: Sequence[str]) -> list[str
         problems.append(f"{position} step is empty")
     if "measure" in item and item["measure"] not in VERDICT_SUBJECTS:
         problems.append(f"{position} measure is not a known subject")
+    hosts = item.get("not_applicable_hosts")
+    if "not_applicable_hosts" in item and ("measure" in item or not isinstance(hosts, list) or not hosts
+                                           or any(host not in HOSTS for host in hosts)):
+        problems.append(f"{position} not_applicable_hosts must list host names on a case verdict")
     return problems
 
 
@@ -188,6 +194,12 @@ def validate_record(record: Any) -> list[str]:
                 revision = entry.get("revision") if isinstance(entry, Mapping) else None
                 if not (isinstance(revision, str) and revision.strip() and not re.search(r"\s", revision)):
                     problems.append(f"variant {name} has no revision")
+                if isinstance(entry, Mapping) and "equivalent_revisions" in entry:
+                    others = entry["equivalent_revisions"]
+                    if not (isinstance(others, list) and others and all(
+                            isinstance(other, str) and other and other != revision and not re.search(r"\s", other)
+                            for other in others)):
+                        problems.append(f"variant {name} has invalid equivalent revisions")
     for key, check in (("runs", run_problems), ("verdicts", verdict_problems)):
         if key not in record:
             continue
@@ -216,13 +228,13 @@ def check_record(record: Any) -> None:
         raise RecordError("; ".join(problems))
 
 
-def build_record(issue: int, cases: Sequence[str], variants: Mapping[str, str], runs: Sequence[Mapping[str, Any]],
+def build_record(issue: int, cases: Sequence[str], variants: Mapping[str, str | Mapping[str, Any]], runs: Sequence[Mapping[str, Any]],
                  verdicts: Sequence[Mapping[str, Any]], candidates: Sequence[Mapping[str, Any]] | None = None) -> dict[str, Any]:
-    """The record dict for one comparison; `variants` maps each variant name to its revision."""
+    """The record dict for one comparison; `variants` maps each variant name to its revision or revision entry."""
     record = {
         "issue": issue,
         "cases": list(cases),
-        "variants": {name: {"revision": revision} for name, revision in variants.items()},
+        "variants": {name: {"revision": entry} if isinstance(entry, str) else dict(entry) for name, entry in variants.items()},
         "runs": [{field: run[field] for field in (*RUN_REQUIRED, *RUN_OPTIONAL) if field in run} for run in runs],
         "verdicts": [{field: item[field] for field in (*VERDICT_REQUIRED, *VERDICT_OPTIONAL) if field in item}
                      for item in verdicts],
@@ -378,19 +390,36 @@ def positive(value: Any) -> float | None:
     return float(value) if is_number(value) else None
 
 
-def stored_revision(run_root: Path, campaign: str, row: Mapping[str, Any]) -> str | None:
-    """The plugin revision the run itself stored in its run.json, or None when it stored none."""
-    result_dir = make_spec(run_root, campaign, row["task"], row["variant"], int(row["rep"]), row["host"]).result_dir
-    return plugin_export.revision_of((read_json(result_dir / "run.json", {}) or {}).get("plugin"))
+def run_exports(result_dir: Path) -> list[tuple[dict[str, Any], Path, Any]]:
+    """The stored export and run date for the final and archived attempts that recorded a revision."""
+    attempts = result_dir.parent / "attempts" / result_dir.name
+    exports = []
+    for path in [result_dir / "run.json", *sorted(attempts.glob("*/run.json"))]:
+        run = read_json(path, {}) or {}
+        plugin = run.get("plugin")
+        if not plugin_export.revision_of(plugin):
+            continue
+        exports.append((plugin, path, run.get("started_at") or run.get("ended_at")))
+    return exports
 
 
-def archived_revisions(run_root: Path, campaign: str, row: Mapping[str, Any]) -> list[str]:
-    """The plugin revision each archived earlier attempt of the run stored in its run.json; an attempt that stored none is left out."""
-    spec = make_spec(run_root, campaign, row["task"], row["variant"], int(row["rep"]), row["host"])
-    folder = spec.result_dir.parent / "attempts" / f"rep{spec.rep}"
-    found = [plugin_export.revision_of((read_json(item / "run.json", {}) or {}).get("plugin"))
-             for item in sorted(folder.glob("*")) if item.is_dir()]
-    return [revision for revision in found if revision]
+def export_digest(run_root: Path, plugin: Mapping[str, Any], revision: str) -> str | None:
+    digest = plugin.get("content_digest")
+    if isinstance(digest, str) and digest.strip():
+        return digest
+    if plugin.get("seeded_glossary_entry") or not re.fullmatch(r"[0-9a-f]{7,64}(?:-[0-9a-f]{8})?", revision):
+        return None
+    folder = plugin_export.revision_export_dir(run_root, revision, bool(plugin.get("review_stand_in"))).parent
+    stored = read_json(folder / plugin_export.EXPORT_RECORD, {}) or {}
+    label = plugin_export.revision_of(stored)
+    if not label:
+        return None
+    sha, _, removal = revision.partition("-")
+    stored_sha, _, stored_removal = label.partition("-")
+    if not stored_sha.startswith(sha) or stored_removal != removal:
+        return None
+    digest = stored.get("content_digest")
+    return digest if isinstance(digest, str) and digest.strip() else None
 
 
 def run_hook_facts(spec: Any) -> dict[str, Any]:
@@ -407,38 +436,37 @@ def loop_entry(figures: Mapping[str, Any]) -> dict[str, Any]:
     return {field: figures[field] for field in LOOP_FIELDS if field in figures}
 
 
-def unmeasured(row: Mapping[str, Any], reason: str, revision: str | None = None) -> dict[str, Any]:
+def unmeasured(row: Mapping[str, Any], reason: str) -> dict[str, Any]:
     """A run that exists but cannot be judged; it stays in its case as "not measured" instead of being dropped."""
     summary = {"rep": int(row["rep"]), "measured": False, "reason": reason, "passed": None, "wall_seconds": None, "cost_usd": None}
-    return {"case": row["task"], "variant": row["variant"], "host": row["host"], "summary": summary, "entry": None,
-            "revision": revision}
+    return {"case": row["task"], "variant": row["variant"], "host": row["host"], "summary": summary, "entry": None}
 
 
 def campaign_runs(run_root: Path, campaign: str, variants: Sequence[str], tasks: Sequence[str] | None,
-                  with_hooks: bool = False) -> list[dict[str, Any]]:
-    """Every run of the named variants on either host: a finished, graded run with its summary and record entry, and any
+                  with_hooks: bool = False, *, hosts: Sequence[str] = HOSTS) -> list[dict[str, Any]]:
+    """Every run of the named variants on applicable hosts: a finished, graded run with its summary and record entry, and any
     other run, whether unfinished, without metrics, ungraded, or with a grading error, as a "not measured" summary."""
     found = []
     for row in summarize.load_results(run_root, campaign):
-        if row["variant"] not in variants or (tasks and row["task"] not in tasks) or row["host"] not in HOSTS:
+        if row["variant"] not in variants or (tasks and row["task"] not in tasks) or row["host"] not in hosts:
             continue
         host = row["host"]
-        revision = stored_revision(run_root, campaign, row)
-        archived = archived_revisions(run_root, campaign, row)
+        spec = make_spec(run_root, campaign, row["task"], row["variant"], int(row["rep"]), host)
+        result_dir = spec.result_dir
+        exports = run_exports(result_dir)
 
-        def add(item: dict[str, Any], archived: list[str] = archived) -> None:
-            found.append({**item, "archived_revisions": archived})
+        def add(item: dict[str, Any]) -> None:
+            found.append({**item, "exports": exports})
 
         if row.get("status") not in FINISHED_STATUSES:
-            add(unmeasured(row, f"run status {row.get('status')}", revision))
+            add(unmeasured(row, f"run status {row.get('status')}"))
             continue
         if not row.get("has_metrics") or row.get("grade_error"):
-            add(unmeasured(row, "grading failed" if row.get("grade_error") else "no metrics", revision))
+            add(unmeasured(row, "grading failed" if row.get("grade_error") else "no metrics"))
             continue
-        result_dir = make_spec(run_root, campaign, row["task"], row["variant"], int(row["rep"]), host).result_dir
         grade = read_json(result_dir / "grade" / "grade.json", None)
         if not isinstance(grade, Mapping) or not grade.get("checks"):
-            add(unmeasured(row, "no grade", revision))
+            add(unmeasured(row, "no grade"))
             continue
         unexercised = [check["id"] for check in grade["checks"] if check["required"] and check["passed"] is None]
         if unexercised:
@@ -468,9 +496,8 @@ def campaign_runs(run_root: Path, campaign: str, variants: Sequence[str], tasks:
         if stand_in:
             entry["review_stand_in"] = stand_in
         if with_hooks:
-            entry["hooks"] = run_hook_facts(make_spec(run_root, campaign, row["task"], row["variant"], int(row["rep"]), host))
-        add({"case": row["task"], "variant": row["variant"], "host": host, "summary": summary, "entry": entry,
-             "revision": revision})
+            entry["hooks"] = run_hook_facts(spec)
+        add({"case": row["task"], "variant": row["variant"], "host": host, "summary": summary, "entry": entry})
     return found
 
 
@@ -502,7 +529,7 @@ def planned_runs(run_root: Path, campaign: str) -> set[tuple[str, str, str]]:
 
 def build_cases(
     runs: Sequence[Mapping[str, Any]], before: str, after: str, tasks: Sequence[str] | None = None,
-    planned: set[tuple[str, str, str]] | None = None,
+    planned: set[tuple[str, str, str]] | None = None, *, hosts: Sequence[str] = HOSTS,
 ) -> list[dict[str, Any]]:
     """One case per expected task with the run summaries of each side by host in repetition order, each with its `rep`;
     a task with no run on a side stays in its case with an empty list. A host with no before run whose before run the
@@ -510,45 +537,68 @@ def build_cases(
     quality only. A scheduled before run that is missing, such as one a stopped campaign never reached, is not measured."""
     cases = []
     for task in sorted(set(tasks) if tasks else {run["case"] for run in runs}):
-        case: dict[str, Any] = {"id": task, "before": {}, "after": {}}
+        case: dict[str, Any] = {"id": task, "before": {}, "after": {}, "hosts": hosts}
         for side, variant in (("before", before), ("after", after)):
-            for host in HOSTS:
+            for host in hosts:
                 chosen = sorted((run for run in runs if (run["case"], run["variant"], run["host"]) == (task, variant, host)),
                                 key=lambda run: run["summary"]["rep"])
                 case[side][host] = [run["summary"] for run in chosen]
-        case["baseline_hosts"] = [host for host in HOSTS if not case["before"][host] and (task, before, host) not in (planned or set())]
+        case["baseline_hosts"] = [host for host in hosts if not case["before"][host] and (task, before, host) not in (planned or set())]
         cases.append(case)
     return cases
 
 
-def variant_revision(run_root: Path, campaign: str, variant: str, runs: Sequence[Mapping[str, Any]] = ()) -> str:
-    """The revision a variant's runs were measured at, each from its own stored plugin revision. Runs of one variant at
-    different revisions are refused, archived earlier attempts included because their time and spend enter the record, so a
-    resume that changed the variant never labels old results with the new revision.
-    A run that stored none leaves the campaign's recorded revision of the variant."""
-    stored = sorted({str(sha) for run in runs if run["variant"] == variant
-                     for sha in [run.get("revision"), *run.get("archived_revisions", [])] if sha})
+def run_date(path: Path, date: Any) -> tuple[bool, float]:
+    try:
+        when = datetime.fromisoformat(str(date))
+        return True, (when if when.tzinfo else when.replace(tzinfo=timezone.utc)).timestamp()
+    except ValueError:
+        try:
+            return False, path.stat().st_mtime
+        except OSError:
+            return False, 0
+
+
+def variant_revision(run_root: Path, campaign: str, variant: str,
+                     runs: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
+    """The newest measured revision and any other revisions that exported the same content."""
+    exports = [(revision, plugin, path, date) for run in runs if run["variant"] == variant
+               for plugin, path, date in run.get("exports", ()) if (revision := plugin_export.revision_of(plugin))]
+    stored = sorted({revision for revision, _, _, _ in exports})
     if len(stored) > 1:
-        raise ConfigError(f"variant {variant} has runs at different revisions ({', '.join(plugin_export.short_revision(item) for item in stored)}); "
-                          "measure each revision in its own campaign")
+        digests = {export_digest(run_root, plugin, revision) for revision, plugin, _, _ in exports}
+        if len(digests) != 1 or None in digests:
+            labels = ", ".join(plugin_export.short_revision(item) for item in stored)
+            raise ConfigError(f"variant {variant} has runs at different revisions ({labels}); "
+                              "the exported content differs or its digest is missing")
+        ordered = sorted(exports, key=lambda item: (run_date(item[2], item[3]), item[0]), reverse=True)
+        shas = list(dict.fromkeys(revision.partition("-")[0] for revision, _, _, _ in ordered))
+        newest_sha = plugin_export.newest_local_commit(REPO_ROOT, shas)
+        newest = next((revision for revision, _, _, _ in ordered if newest_sha
+                       and newest_sha.startswith(revision.partition("-")[0])), ordered[0][0])
+        labels = {item: plugin_export.short_revision(item) for item in stored}
+        if len(set(labels.values())) != len(labels):
+            labels = {item: item for item in stored}
+        return {"revision": labels[newest], "equivalent_revisions": [labels[item] for item in stored if item != newest]}
     if stored:
-        return plugin_export.short_revision(stored[0])
+        return {"revision": plugin_export.short_revision(stored[0])}
     shas = ((read_json(campaign_dir(run_root, campaign) / "campaign.json", {}) or {}).get("inputs") or {}).get("variant_shas") or {}
     revision = plugin_export.short_revision(str(shas.get(variant) or ""))
     if not revision:
         raise ConfigError(f"campaign {campaign} stores no revision for variant {variant}")
-    return revision
+    return {"revision": revision}
 
 
-def verdict_entries(compared: Mapping[str, Any], claims: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+def verdict_entries(compared: Mapping[str, Any], claims: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Every verdict of a comparison with the step that decided it: per case, quality, each measure, and the case as a whole."""
-    entries: list[dict[str, str]] = []
+    entries: list[dict[str, Any]] = []
     for item in compared["cases"]:
         case = item["case"]
         entries.append({"case": case, "measure": "quality", "verdict": item["quality"]["verdict"], "step": item["quality"]["reason"]})
         entries += [{"case": case, "measure": m["measure"], "verdict": m["verdict"], "step": m["step"]} for m in item["measures"]]
         entries.append({"case": case, "verdict": item["verdict"],
-                        "step": "quality, every measure, and the claim of the case" if claims else "quality and every measure of the case"})
+                        "step": "quality, every measure, and the claim of the case" if claims else "quality and every measure of the case",
+                        **({"not_applicable_hosts": item["not_applicable_hosts"]} if "not_applicable_hosts" in item else {})})
     for claim in claims:
         steps = ", ".join(f"{host}: {data['step']}" for host, data in claim["hosts"].items())
         entries.append({"case": claim["case"], "measure": "claim", "verdict": claim["verdict"],
@@ -556,11 +606,27 @@ def verdict_entries(compared: Mapping[str, Any], claims: Sequence[Mapping[str, A
     return entries
 
 
+def comparison_hosts(variants_root: Path, before: str, after: str) -> tuple[str, ...]:
+    scopes = []
+    for name in (before, after):
+        if not (variants_root / f"{name}.json").is_file():
+            return HOSTS
+        hosts = command.load_variant(variants_root, name).get("hosts")
+        if hosts is None:
+            return HOSTS
+        scopes.append(hosts)
+    applicable = tuple(host for host in HOSTS if any(host in scope for scope in scopes))
+    if not applicable:
+        raise ConfigError("the compared variants name no applicable hosts")
+    return applicable
+
+
 def record_campaign(
     run_root: Path, campaign: str, issue: int, before: str, after: str, claimed: Sequence[str] = (),
-    tasks: Sequence[str] | None = None, with_hooks: bool = False, claim_cases: Sequence[str] | None = None,
+    tasks: Sequence[str] | None = None, with_hooks: bool = False, claim_cases: Sequence[str] | None = None, *,
+    variants_root: Path = VARIANTS_ROOT,
 ) -> dict[str, Any]:
-    """Judge a before and an after variant on both hosts and build its record. Returns the record, the `compare` result with
+    """Judge a before and an after variant on applicable hosts and build its record. Returns the record, the `compare` result with
     every claimed case and the overall verdict decided together with its claim, and the claim verdicts. A missing run or
     value reads "not measured", never a pass."""
     unknown = [measure for measure in claimed if measure not in MEASURES]
@@ -568,8 +634,10 @@ def record_campaign(
         raise ConfigError("--claim takes " + ", ".join(MEASURES) + "; --before and --after name two different variants")
     if claim_cases and not claimed:
         raise ConfigError("--claim-cases applies only with --claim")
-    runs = campaign_runs(run_root, campaign, (before, after), tasks, with_hooks)
-    cases = build_cases(runs, before, after, expected_tasks(run_root, campaign, tasks, runs), planned_runs(run_root, campaign))
+    hosts = comparison_hosts(variants_root, before, after)
+    runs = campaign_runs(run_root, campaign, (before, after), tasks, with_hooks, hosts=hosts)
+    cases = build_cases(runs, before, after, expected_tasks(run_root, campaign, tasks, runs), planned_runs(run_root, campaign),
+                        hosts=hosts)
     if not cases or not any(run["entry"] for run in runs):
         raise ConfigError(f"campaign {campaign} holds no finished graded run of {before} or {after}")
     unclaimed = [name for name in claim_cases or () if name not in {case["id"] for case in cases}]
@@ -600,6 +668,7 @@ def report_lines(result: Mapping[str, Any]) -> list[str]:
         parts = [f"quality {item['quality']['verdict']}"] + [f"{m['measure']} {m['verdict']}" for m in item["measures"]]
         if item["case"] in claim_state:
             parts.append(f"claim {claim_state[item['case']]}")
+        parts.extend(f"{host} not applicable" for host in item.get("not_applicable_hosts", ()))
         lines.append(f"{item['case']}: {item['verdict']} ({'; '.join(parts)})")
     lines += compared["lines"] + repeat_lines(compared, claims)
     lines += [f"claim {claim['case']}: {claim['verdict']}" for claim in claims]

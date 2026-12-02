@@ -398,6 +398,56 @@ class ClaimOverallTest(unittest.TestCase):
         self.assertIn("overall: continue to five", out)
 
 
+class HostScopeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.variants = self.root / "variants"
+        write(self.root / "camp" / "campaign.json", {
+            "inputs": {"variant_shas": {"base": "0123456789abcdef", "changed": "fedcba9876543210"}},
+            "order": ["T08-base-r1", "T08-changed-r1"],
+        })
+        seed_run(self.root, "T08", "base", "claude", 1, True, 100.0, 1.0)
+        seed_run(self.root, "T08", "changed", "claude", 1, True, 80.0, 1.0)
+        write(self.variants / "base.json", {"name": "base", "ref": "HEAD", "hosts": ["claude"]})
+
+    def test_두_변형이_같은_호스트만_지정하면_그_호스트만_판정한다(self):
+        """두 변형이 Claude만 지정하면 Codex 실행 없이 품질과 개선 주장을 판정한다."""
+        # given
+        write(self.variants / "changed.json", {"name": "changed", "ref": "HEAD", "hosts": ["claude"]})
+
+        # when
+        code, out, err = run_cli(self.root, "--variants-root", str(self.variants), "--claim", "wall_seconds")
+
+        # then
+        self.assertEqual((code, err), (0, ""))
+        written = json.loads((self.root / "records" / "92.json").read_text(encoding="utf-8"))
+        self.assertEqual({run["host"] for run in written["runs"]}, {"claude"})
+        by_measure = {item.get("measure"): item for item in written["verdicts"]}
+        self.assertEqual(by_measure["quality"]["verdict"], "pass")
+        self.assertEqual(by_measure["wall_seconds"]["verdict"], "not applicable")
+        self.assertEqual(by_measure["cost_usd"]["verdict"], "not applicable")
+        self.assertEqual(by_measure["claim"]["verdict"], "continue to five")
+        self.assertEqual(by_measure[None]["not_applicable_hosts"], ["codex"])
+        self.assertIn("codex not applicable", out)
+
+    def test_한_변형이라도_호스트를_지정하지_않으면_두_호스트가_필요하다(self):
+        """변형 하나에 호스트 목록이 없으면 Codex 실행이 빠진 사례는 측정되지 않은 상태로 남는다."""
+        # given
+        write(self.variants / "changed.json", {"name": "changed", "ref": "HEAD"})
+
+        # when
+        code, out, err = run_cli(self.root, "--variants-root", str(self.variants))
+
+        # then
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("overall: not measured", out)
+        written = json.loads((self.root / "records" / "92.json").read_text(encoding="utf-8"))
+        case = next(item for item in written["verdicts"] if "measure" not in item)
+        self.assertNotIn("not_applicable_hosts", case)
+
+
 class CodexChildModelsTest(unittest.TestCase):
     def test_Codex_자식_세션의_역할_모델_노력도를_롤아웃에서_읽고_같은_역할의_두_번째는_따로_둔다(self):
         """given 메인과 scout 둘, worker 하나의 롤아웃이 있을 때 when 실행의 모델을 읽으면 then 자식마다 역할과 모델과 노력도가 들어가고 두 번째 scout는 #2로 따로 남는다."""
@@ -471,10 +521,12 @@ class RunRevisionTest(unittest.TestCase):
         self.root = Path(self.tmp.name)
         seed_campaign(self.root)
 
-    def store_revision(self, variant: str, host: str, sha: str) -> None:
+    def store_revision(self, variant: str, host: str, sha: str, digest: str | None = None,
+                       started_at: str = "2026-01-01T00:00:00+00:00") -> None:
         folder = self.root / "camp" / "results" / "T08" / variant / ("codex" if host == "codex" else "") / "rep1"
         run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-        write(folder / "run.json", {**run, "plugin": {"ref": "HEAD", "sha": sha, "path": "/tmp/p"}})
+        write(folder / "run.json", {**run, "started_at": started_at,
+                                    "plugin": {"ref": "HEAD", "sha": sha, "path": "/tmp/p", "content_digest": digest}})
 
     def test_기록의_개정은_캠페인의_최신_variant_shas가_아니라_각_실행이_저장한_플러그인_개정이다(self):
         """비교 기록은 실행별 원래 개정과 최초 채점 또는 재채점 여부를 남긴다."""
@@ -499,10 +551,10 @@ class RunRevisionTest(unittest.TestCase):
             {"claude": (self.OLD, "initial"), "codex": (self.OLD, "regrade")},
         )
 
-    def test_한_변형의_실행이_서로_다른_개정으로_측정됐으면_기록을_쓰지_않고_거부한다(self):
-        """given 한 변형의 claude 실행과 codex 실행이 다른 개정으로 저장됐을 때 when record하면 then 종료 코드 1이고 두 개정을 알리며 기록 파일이 없다."""
+    def test_서로_다른_개정_중_다이제스트가_없는_개정이_있으면_기록을_거부한다(self):
+        """개정이 둘 이상이고 하나라도 다이제스트를 찾을 수 없으면 기록을 쓰지 않는다."""
         # given
-        self.store_revision("changed", "claude", self.OLD)
+        self.store_revision("changed", "claude", self.OLD, "a" * 64)
         self.store_revision("changed", "codex", self.OTHER)
 
         # when
@@ -514,6 +566,55 @@ class RunRevisionTest(unittest.TestCase):
         self.assertIn("bbbbbbbbbbbb", err)
         self.assertFalse((self.root / "records" / "92.json").exists())
 
+    def test_내보낸_내용이_같으면_최신_개정과_나머지_개정을_함께_기록한다(self):
+        """개정이 달라도 내보낸 내용이 같으면 최신 개정을 대표로 쓰고 나머지도 기록한다."""
+        # given
+        digest = "a" * 64
+        self.store_revision("changed", "claude", self.OTHER, digest)
+        self.store_revision("changed", "codex", self.OLD, started_at="2026-01-02T00:00:00+00:00")
+        write(self.root / "plugins" / "aaaaaaa" / "plugin-export.json",
+              {"sha": self.OLD, "revision": self.OLD, "content_digest": digest})
+
+        # when
+        code, _, err = run_cli(self.root, "--tasks", "T08")
+
+        # then
+        self.assertEqual((code, err), (0, ""))
+        written = json.loads((self.root / "records" / "92.json").read_text(encoding="utf-8"))
+        self.assertEqual(written["variants"]["changed"],
+                         {"revision": "aaaaaaaaaaaa", "equivalent_revisions": ["bbbbbbbbbbbb"]})
+
+    def test_개정마다_내보낸_내용이_다르면_기록을_거부한다(self):
+        """서로 다른 개정의 다이제스트가 다르면 기록을 쓰지 않는다."""
+        # given
+        self.store_revision("changed", "claude", self.OLD, "a" * 64)
+        self.store_revision("changed", "codex", self.OTHER, "b" * 64)
+
+        # when
+        code, _, err = run_cli(self.root, "--tasks", "T08")
+
+        # then
+        self.assertEqual(code, 1)
+        self.assertIn("the exported content differs", err)
+        self.assertFalse((self.root / "records" / "92.json").exists())
+
+    def test_이전_개정을_나중에_실행해도_최신_커밋을_대표로_기록한다(self):
+        """이전 개정을 나중에 다시 실행했어도 최신 커밋을 대표 개정으로 쓴다."""
+        # given
+        digest = "a" * 64
+        self.store_revision("changed", "claude", self.OTHER, digest)
+        self.store_revision("changed", "codex", self.OLD, digest, started_at="2026-01-02T00:00:00+00:00")
+        newest_commit = self.OTHER + "0" * 24
+
+        # when
+        with mock.patch.object(records.plugin_export, "newest_local_commit", return_value=newest_commit):
+            code, _, err = run_cli(self.root, "--tasks", "T08")
+
+        # then
+        self.assertEqual((code, err), (0, ""))
+        written = json.loads((self.root / "records" / "92.json").read_text(encoding="utf-8"))
+        self.assertEqual(written["variants"]["changed"],
+                         {"revision": "bbbbbbbbbbbb", "equivalent_revisions": ["aaaaaaaaaaaa"]})
 
     def test_보관된_이전_시도가_다른_개정이면_최종_실행이_모두_같은_개정이어도_거부한다(self):
         """given 개정 A로 측정된 시도가 보관되고 최종 실행은 모두 개정 B일 때 when record하면 then 종료 코드 1이고 두 개정을 알리며 기록 파일이 없다.

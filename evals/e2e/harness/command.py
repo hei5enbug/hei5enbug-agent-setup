@@ -69,6 +69,9 @@ def validate_variant(variant: Any, name: str = "variant") -> dict[str, Any]:
     models = variant.get("models", {})
     if not isinstance(models, dict) or set(models) - set(HOSTS) or not all(isinstance(v, str) for v in models.values()):
         raise ConfigError(f"{name}: 'models' must map a host ({', '.join(HOSTS)}) to a model name")
+    hosts = variant.get("hosts")
+    if "hosts" in variant and not (isinstance(hosts, list) and all(host in HOSTS for host in hosts)):
+        raise ConfigError(f"{name}: 'hosts' must be a list of host names ({', '.join(HOSTS)})")
     try:
         removals = plugin_export.normalize_removals(variant.get("remove", []))
     except plugin_export.ExportError as error:
@@ -76,7 +79,7 @@ def validate_variant(variant: Any, name: str = "variant") -> dict[str, Any]:
     return {"name": variant["name"], "ref": variant.get("ref") or "", "plugin": plugin, "remove": removals,
             "settings": dict(variant.get("settings", {})),
             "env": env, "extra_args": extra,
-            "models": dict(models)}
+            "models": dict(models), **({"hosts": hosts} if hosts is not None else {})}
 
 
 def validate_hosts(hosts: list[str]) -> list[str]:

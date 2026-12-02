@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import tarfile
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from . import markdown_parts
 from .config import MODEL_CAP, PLUGIN_NAME
@@ -146,6 +146,20 @@ def resolve_ref(repo_root: Path, ref: str) -> str:
     return _git(repo_root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").decode().strip()
 
 
+def newest_local_commit(repo_root: Path, shas: Sequence[str]) -> str | None:
+    if any(not re.fullmatch(r"[0-9a-f]{7,64}", sha) for sha in shas):
+        return None
+    try:
+        commits = subprocess.run(
+            ["git", "log", "--no-walk=sorted", "--no-show-signature", "--format=%H", *shas, "--"],
+            cwd=repo_root, capture_output=True, check=True, text=True,
+            env={**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""},
+        ).stdout.splitlines()
+    except (subprocess.CalledProcessError, OSError):
+        return None
+    return commits[0] if commits else None
+
+
 def cap_rules_digest() -> str:
     rules = {"replacements": CAP_REPLACEMENTS, "paths": CAP_PATHS, "suffixes": CAP_SUFFIXES,
              "identity_references": CAP_IDENTITY_REFERENCES, "reserved_model": RESERVED_MODEL.pattern}
@@ -241,7 +255,11 @@ def content_digest(root: Path) -> str:
 
 def export_dir(run_root: Path, sha: str, review_stand_in: bool = False, removals: Any = ()) -> Path:
     """Where a revision is exported; an export with the stand-in or with parts removed has its own folder."""
-    key = removals_key(removals)
+    return revision_export_dir(run_root, revision_label(sha, removals), review_stand_in)
+
+
+def revision_export_dir(run_root: Path, revision: str, review_stand_in: bool) -> Path:
+    sha, _, key = revision.partition("-")
     suffix = (REVIEW_STAND_IN_SUFFIX if review_stand_in else "") + (f"-{key}" if key else "")
     return run_root / "plugins" / f"{sha[:SHA_LENGTH]}{suffix}" / PLUGIN_NAME
 

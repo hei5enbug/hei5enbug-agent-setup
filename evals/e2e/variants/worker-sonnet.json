@@ -1,6 +1,7 @@
 {
   "name": "worker-sonnet",
   "ref": "HEAD",
+  "hosts": ["claude"],
   "env": {
     "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",
     "HEI5ENBUG_REVIEW_MODEL": "gpt-6.1-sol",

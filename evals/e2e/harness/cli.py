@@ -75,7 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
     rules = sub.add_parser("rules", help="list the rule groups of the always-loaded session instructions with their bytes")
     add_common(rules)
     rules_cli.add_arguments(rules)
-    record = sub.add_parser("record", help="judge a before and an after variant on both hosts and write its record")
+    record = sub.add_parser("record", help="judge a before and an after variant on applicable hosts and write its record")
     add_common(record)
     record.add_argument("--campaign", required=True)
     record.add_argument("--issue", type=int, required=True, help="issue number; the record is records/<issue>.json")
@@ -157,7 +157,7 @@ def do_record(args: argparse.Namespace, cfg: HarnessConfig) -> int:
         raise command.ConfigError("--issue takes a positive issue number")
     result = records.record_campaign(
         cfg.run_root, args.campaign, args.issue, args.before, args.after, split(args.claim), split(args.tasks) or None,
-        args.hook_facts, split(args.claim_cases) or None,
+        args.hook_facts, split(args.claim_cases) or None, variants_root=cfg.variants_root,
     )
     path = records.write_record(result["record"], absolute(args.records_dir))
     sys.stdout.write("".join(f"{line}\n" for line in records.report_lines(result)))

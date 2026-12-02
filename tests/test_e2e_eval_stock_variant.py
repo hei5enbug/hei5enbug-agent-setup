@@ -319,7 +319,7 @@ class StockVariantTest(unittest.TestCase):
         revision = records.variant_revision(self.root, "camp", "stock")
 
         # then
-        self.assertEqual(revision, "none")
+        self.assertEqual(revision, {"revision": "none"})
 
     def test_pilot_check는_플러그인_없는_Claude_실행에서_plugin_dir이_있으면_실패시킨다(self):
         """stock이면 `--plugin-dir`이 없어야 통과하고, 있으면 문제로 보고하며, plugin 변형은 반대다."""

@@ -3,7 +3,7 @@
 This harness measures the plugin as a whole coding-agent harness. Each run starts `claude -p` with one plugin
 revision loaded, gives it a realistic development task in a throwaway fictional repository, and grades the result.
 Two variants run the same tasks under the same conditions, so their results can be compared. A run can use Claude Code
-or Codex as the agent host (`--hosts`), and a change to the plugin is judged on both.
+or Codex as the agent host (`--hosts`), and a change to the plugin is judged on both by default.
 
 The harness runs real agent sessions and spends real model usage. It is not one of the development checks in the
 repository README; only its unit tests are.
@@ -571,7 +571,7 @@ complete comparison. The variants use the same Sol review-model options on both 
 ## Comparing a change on both hosts
 
 A change to the plugin is measured with a before variant and an after variant that differ only by that change, on the
-cases its issue names, on both hosts. The rule is in `harness/verdict.py`, which holds the exact steps; its summary:
+cases its issue names, on both hosts by default. The rule is in `harness/verdict.py`, which holds the exact steps; its summary:
 
 - A run passes when every required check passes. Time is the `wall_seconds` of the run plus those of its archived earlier
   attempts, and cost is the list-price spend of the whole run, including archived earlier attempts: Claude spend as the
@@ -579,7 +579,7 @@ cases its issue names, on both hosts. The rule is in `harness/verdict.py`, which
   measured`, and a final or archived attempt whose metrics hold no cost figure of its host, such as a killed attempt
   with no `metrics.json`, makes the cost `not measured`; the summary tables count that attempt as 0 and mark the
   spend and cost per success cells `>= <value> (incomplete)`.
-- Quality: every after run passes on both hosts, and a case that passed before fails on neither host. A quality
+- Quality: every after run passes on the applicable hosts, and a case that passed before fails on none of them. A quality
   failure fails the case whatever the time and cost gaps are.
 - Gap: for one case and measure, the larger host value divided by the smaller. Run the case once per variant and host
   first. The case passes when its gap after is at most its gap before. When the gap grew, the verdict is `repeat`:
@@ -604,15 +604,20 @@ cases its issue names, on both hosts. The rule is in `harness/verdict.py`, which
   is rejected makes its case and the overall verdict `reject`, and one that has not reached its decision leaves them at
   `continue to five` or `second pair`, never `pass`. `--claim-cases` applies the claim to the named cases only.
 
-`record` reads the runs of both variants on both hosts from a campaign and builds one case per requested task, or per
-task the campaign ran when `--tasks` is absent. A run that is unfinished, has no metrics, has no grade, or has a grading
+`record` reads the runs of both variants on the applicable hosts from a campaign and builds one case per requested task,
+or per task the campaign ran when `--tasks` is absent. A run that is unfinished, has no metrics, has no grade, or has a grading
 error stays in its case as `not measured`; a task with no run at all stays too. It reads each role's model and effort
 from the run's own host records: the Claude stream and command line, the Codex rollout of the main session and of every
 child session (its role from `session_meta`, a second session of one role kept as its own invocation), the role runner
 status lines, and the rubric result. An effort that no record states reads `not measured`.
-The revision of each variant is the plugin revision its own runs stored in `run.json`, not the latest one in
-`campaign.json`; runs of one variant at different revisions make `record` refuse, so measure each revision in its own
-campaign. The archived earlier attempts of a run count as runs here, because their time and spend enter the record. A run that stored none falls back to the campaign's revision.
+
+If both variants set `hosts`, `record` uses the union of their host lists and marks excluded hosts as not applicable
+for each case. A single applicable host still contributes time and cost, with cross-host gaps marked not applicable.
+
+The revision of each variant comes from its runs' `run.json` files, including archived attempts whose time and cost
+count, and falls back to the campaign's revision when none was stored. If a variant has multiple revisions, `record`
+requires matching plugin export digests for all of them and lists the other revisions alongside the newest one.
+
 It then judges the cases, validates the record, and writes `records/<issue number>.json`. It prints one line per case,
 the `investigate` lines, which cases need repeats, and the claim verdicts. A record holds measurements, run facts
 such as models, efforts, and issue numbers, and fictional fixture names only; validation rejects an absolute local

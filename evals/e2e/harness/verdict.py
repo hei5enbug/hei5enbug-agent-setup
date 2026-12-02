@@ -1,8 +1,9 @@
-"""Verdicts of a harness change measured on both hosts, as pure functions over run summaries.
+"""Verdicts of a harness change, as pure functions over run summaries.
 
 A run summary is a dict: `passed` (every required check passed), `wall_seconds`, and `cost_usd` (list price of the
 whole run). A case holds `before` and `after`, each a dict from host to the list of that host's run summaries in
-repetition order. A case decides quality only on a host named in its `baseline_hosts`, the hosts the campaign shows cannot
+repetition order and `hosts` lists the applicable hosts when scoped. A case decides quality only on a host named in its
+`baseline_hosts`, the hosts the campaign shows cannot
 run the before variant; a host with no before run that is not named there is not measured.
 """
 
@@ -22,6 +23,7 @@ PASS = "pass"
 FAIL = "fail"
 REPEAT = "repeat"
 NOT_MEASURED = "not measured"
+NOT_APPLICABLE = "not applicable"
 INVESTIGATE = "investigate"
 BASELINE = "baseline"
 
@@ -77,32 +79,34 @@ def gaps(side: Mapping[str, Sequence[Mapping[str, Any]]] | None, measure: str, r
 def missing_before(case: Mapping[str, Any]) -> str | None:
     """The first host that has no before run and is not named in the case's `baseline_hosts`, or None."""
     exempt = set(case.get("baseline_hosts") or ())
-    return next((host for host in HOSTS if not runs_of(case.get("before"), host) and host not in exempt), None)
+    return next((host for host in case.get("hosts", HOSTS) if not runs_of(case.get("before"), host) and host not in exempt), None)
 
 
 def quality_verdict(case: Mapping[str, Any]) -> dict[str, Any]:
-    """Every after run passes on both hosts, and a case that passed before fails on neither host. A run that was not
+    """Every after run passes on applicable hosts, and a case that passed before fails on none of them. A run that was not
     measured, such as an unfinished or ungraded one, leaves the quality not measured unless another run already fails."""
     before, after = case.get("before"), case.get("after")
-    for host in HOSTS:
+    hosts = case.get("hosts", HOSTS)
+    for host in hosts:
         after_runs = runs_of(after, host)
         if not after_runs:
             return {"verdict": NOT_MEASURED, "reason": f"no after run on {host}"}
-    for host in HOSTS:
+    for host in hosts:
         before_runs = [run for run in runs_of(before, host) if is_measured(run)]
         failed = [run for run in runs_of(after, host) if is_measured(run) and not run.get("passed")]
         if failed and before_runs and all(run.get("passed") for run in before_runs):
             return {"verdict": FAIL, "reason": f"passed before and fails after on {host}"}
-    for host in HOSTS:
+    for host in hosts:
         if any(is_measured(run) and not run.get("passed") for run in runs_of(after, host)):
             return {"verdict": FAIL, "reason": f"a required check fails after on {host}"}
     absent = missing_before(case)
     if absent:
         return {"verdict": NOT_MEASURED, "reason": f"no before run on {absent}"}
-    for host in HOSTS:
+    for host in hosts:
         if any(not is_measured(run) for run in runs_of(after, host)):
             return {"verdict": NOT_MEASURED, "reason": f"an after run on {host} is not measured"}
-    return {"verdict": PASS, "reason": "every required check passes after on both hosts"}
+    where = "both hosts" if len(hosts) == len(HOSTS) else hosts[0]
+    return {"verdict": PASS, "reason": f"every required check passes after on {where}"}
 
 
 def result(measure: str, verdict: str, step: str, **extra: Any) -> dict[str, Any]:
@@ -123,6 +127,8 @@ def measure_verdict(case: Mapping[str, Any], measure: str) -> dict[str, Any]:
     """One measure of one case. Its own first pair decides it: a gap that did not grow passes whatever later repetitions
     another measure needed; a gap that grew asks for four more runs per variant and host, and five complete pairs
     decide it by the median rule. A missing run or value is not measured, never a pass."""
+    if len(case.get("hosts", HOSTS)) == 1:
+        return result(measure, NOT_APPLICABLE, "the host gap requires two applicable hosts")
     before, after = case.get("before"), case.get("after")
     case_id = case.get("id", "case")
     after_runs = side_reps(after)
@@ -184,8 +190,10 @@ def case_verdict(case: Mapping[str, Any]) -> dict[str, Any]:
         overall = NOT_MEASURED
     else:
         overall = PASS
+    excluded = [host for host in HOSTS if host not in case.get("hosts", HOSTS)]
     return {"case": case.get("id"), "verdict": overall, "quality": quality, "measures": measures,
-            "lines": [item["line"] for item in measures if item["line"]]}
+            "lines": [item["line"] for item in measures if item["line"]],
+            **({"not_applicable_hosts": excluded} if excluded else {})}
 
 
 def overall_verdict(states: Sequence[str]) -> str:
@@ -276,9 +284,9 @@ def claim_on_host(before: Sequence[Mapping[str, Any]], after: Sequence[Mapping[s
 
 
 def claim_verdict(case: Mapping[str, Any], claimed: Sequence[str]) -> dict[str, Any]:
-    """Judge an improvement claim per host: accepted only when it holds on both hosts."""
+    """Judge an improvement claim per host: accepted only when it holds on every applicable host."""
     hosts = {}
-    for host in HOSTS:
+    for host in case.get("hosts", HOSTS):
         verdict, step = claim_on_host(runs_of(case.get("before"), host), runs_of(case.get("after"), host), claimed)
         hosts[host] = {"verdict": verdict, "step": step}
     states = [item["verdict"] for item in hosts.values()]
