@@ -252,9 +252,9 @@ export function countParts(jobs, labels = {}) {
     .map((state) => ({ id: state, group: "jobs", text: `${MARKS[state]} ${counts[state]} ${labels[state] ?? state}`, color: STATE_COLORS[state] }));
 }
 
-function statusText(job) {
+function statusText(job, labels) {
   const label = job.state === "failed" && /^exit -?\d+$/.test(job.failure) ? job.failure
-    : job.state === "ended" ? "ended without a record" : job.state === "started" ? "started" : "";
+    : job.state === "ended" ? labels.ended : job.state === "started" ? labels.started : "";
   return [MARKS[job.state], label].filter(Boolean).join(" ");
 }
 
@@ -288,7 +288,7 @@ function rowWidth(parts) {
   return parts.reduce((width, part, index) => width + displayWidth(part.text) + (index ? (part.gap ?? JOB_GAP).length : 0), 0);
 }
 
-export function jobRow(job, now, columns) {
+export function jobRow(job, now, columns, labels) {
   const end = job.state === "running" ? now : job.endedAt;
   const elapsed = job.startedAt === null || end === null ? "" : elapsedText(end - job.startedAt);
   const model = [job.model.split(", ").map(modelName).join(", "), job.effort].filter(Boolean).join(" · ");
@@ -296,8 +296,8 @@ export function jobRow(job, now, columns) {
   const role = { text: job.role, id: "role", gap: " " };
   const elapsedPart = { text: elapsed, id: "elapsed", dim: true };
   const progress = job.progress ? progressText(job.progress) : "";
-  const count = job.retryCount > 0 ? `retry ${job.retryCount}` : "";
-  const status = { text: statusText(job), color: STATE_COLORS[job.state] };
+  const count = job.retryCount > 0 ? labels.retry(job.retryCount) : "";
+  const status = { text: statusText(job, labels), color: STATE_COLORS[job.state] };
   let parts = [status, kind, role, { text: model }, elapsedPart, { text: progress }, { text: count }]
     .filter((part) => part.text);
   for (const optional of ["elapsed", "role"]) {

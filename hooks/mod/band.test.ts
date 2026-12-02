@@ -400,6 +400,25 @@ test("작업 수 앞 버튼을 누르면 띠가 접히고 다시 누르면 펼�
   expect(saved.get("boardMode")).toBe("expanded");
 });
 
+test("다른 세션이 저장한 상태와 관계없이 표시된 펼침 버튼을 누르면 접힌다", async ($, on) => {
+  // given
+  const { clock, saved } = bandWorld(on, { files: { "job-a.json": { mtimeMs: NOW, body: status() } } });
+  await $.session.start(START);
+  await clock.advance(TICK);
+  const ui = await mountBand($);
+  const before = await ui.find({ key: "board-toggle" });
+  saved.set("boardMode", "collapsed");
+
+  // when
+  await ui.press({ key: "board-toggle" });
+
+  // then
+  expect(before?.props.label).toBe("▾ Expanded");
+  expect((await ui.find({ key: "board-toggle" }))?.props.label).toBe("▸ Collapsed");
+  expect(await ui.find({ key: "board-frame" })).toBeUndefined();
+  expect(saved.get("boardMode")).toBe("collapsed");
+});
+
 test("숨긴 상태에서는 실패 수만 한 줄에 표시된다", async ($, on) => {
   // given
   const { clock, files } = bandWorld(on, { answer: "Hidden", files: { "job-a.json": { mtimeMs: NOW, body: status() } } });
@@ -525,27 +544,31 @@ test("한국어 설정에서 작업 상태별 수를 한국어로 표시하고 �
     mtimeMs: NOW,
     body: status({ job_id: id, role: "", model: "", effort: "", purpose: id, state, last_line: lastLine, exit, ended_at: iso(NOW) }),
   });
-  const { clock } = bandWorld(on, { language: "Korean", files: {
+  const { clock } = bandWorld(on, { language: "Korean", gone: [4243], files: {
     "failure.json": make("failure", "failed", "exit 1", 1),
     "running-a.json": make("running-a", "running", "running"),
     "running-b.json": make("running-b", "running", "useful detail"),
-    "queued.json": make("queued", "queued", "queued"),
+    "queued.json": { mtimeMs: NOW, body: status({ job_id: "queued", role: "", model: "", effort: "", purpose: "queued", state: "queued", last_line: "queued", retry_count: 2, ended_at: iso(NOW) }) },
     "done.json": make("done", "done", "done", 0),
+    "ended.json": { mtimeMs: NOW - 30 * SECOND, body: status({ job_id: "ended", pid: 4243, role: "", model: "", effort: "", purpose: "ended", last_line: "" }) },
   } });
   await $.session.start(START);
+  await $.tool.call(bash("npm run dev", "Start the dev server", "toolu_demo6", { run_in_background: true }));
   await clock.advance(TICK);
 
   // when
-  const view = await band($, 96);
+  const view = await band($, 140);
 
   // then
-  expect(headerParts(view).map(elementText)).toEqual(["✗ 1 실패", "  ● 2 실행", "  ◌ 1 대기", "  ✓ 1 완료"]);
+  expect(headerParts(view).map(elementText)).toEqual(["✗ 1 실패", "  ● 2 실행", "  ◌ 1 대기", "  ✓ 1 완료", "  – 1 끝남", "  ▸ 1 시작됨"]);
   expect(view.rows.map(elementText)).toEqual([
     "✗ exit 1  codex  12m00s  failure  [지우기]",
     "●  codex  12m02s  running-a",
     "●  codex  12m02s  running-b  useful detail",
-    "◌  codex  12m00s  queued",
+    "◌  codex  12m00s  재시도 2  queued",
     "✓  codex  12m00s  done",
+    "– 끝남(기록 없음)  codex  12m02s  ended",
+    "▸ 시작됨  bash  Start the dev server",
   ]);
 });
 

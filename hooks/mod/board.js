@@ -30,12 +30,14 @@ const LABELS = {
     question: "How should the work board appear?",
     hidden: "Hidden", collapsed: "Collapsed", expanded: "Expanded", clear: "Clear ended jobs",
     open: "▾ Expanded", closed: "▸ Collapsed", dismiss: "[Dismiss]", more: (count) => `${count} more`,
+    ended: "ended without a record", started: "started", retry: (count) => `retry ${count}`,
   },
   Korean: {
     question: "작업 현황을 어떻게 표시할까요?",
     hidden: "숨김", collapsed: "접힘", expanded: "펼침", clear: "끝난 작업 지우기",
     open: "▾ 펼침", closed: "▸ 접힘", dismiss: "[지우기]", more: (count) => `외 ${count}개`,
-    counts: { failed: "실패", running: "실행", queued: "대기", done: "완료" },
+    counts: { failed: "실패", running: "실행", queued: "대기", done: "완료", ended: "끝남", started: "시작됨" },
+    ended: "끝남(기록 없음)", started: "시작됨", retry: (count) => `재시도 ${count}`,
   },
 };
 const DISMISSED_KEY = "boardDismissed";
@@ -231,10 +233,8 @@ function dismissJobs($, ids) {
   return run;
 }
 
-function setMode($, choose) {
+function setMode($, mode) {
   const saved = modeQueue.then(async () => {
-    const previous = await $.store.get(MODE_KEY);
-    const mode = choose(MODES.includes(previous) ? previous : DEFAULT_MODE);
     await $.store.set(MODE_KEY, mode);
     await update($, bandMode, () => mode);
   });
@@ -398,7 +398,7 @@ function renderBand($, elements, jobs, summary, mode, labels, now, { bodyColumns
   if (header.length === 0) return plain();
   const toggle = Button({
     key: "board-toggle", label, hotkey: "w", autoFocus: true,
-    onPress: () => setMode($, (mode) => mode === "expanded" ? "collapsed" : "expanded"),
+    onPress: () => setMode($, expanded ? "collapsed" : "expanded"),
   });
   const headerContent = [toggle, Text({ children: [" "] }), ...partElements(Text, header)];
   if (!expanded) return append(Box({ key: "board-header", flexDirection: "row", children: headerContent }));
@@ -407,7 +407,7 @@ function renderBand($, elements, jobs, summary, mode, labels, now, { bodyColumns
   if (limit < 1) return plain();
   const dismissWidth = displayWidth(labels.dismiss) + JOB_GAP.length;
   const shown = jobs.slice(0, limit);
-  const rows = shown.map((job) => jobRow(job, now, columns - 4 - (job.state === "failed" ? dismissWidth : 0)));
+  const rows = shown.map((job) => jobRow(job, now, columns - 4 - (job.state === "failed" ? dismissWidth : 0), labels));
   if (rows.some((row) => row === undefined)) return plain();
   const color = jobs.some((job) => job.state === "failed") ? STATE_COLORS.failed
     : jobs.some((job) => job.state === "running") ? STATE_COLORS.running : "subtle";
@@ -464,7 +464,7 @@ export function registerWorkBoard(on) {
       return {};
     }
     const mode = MODES.find((mode) => labels[mode] === answer);
-    if (mode !== undefined) await setMode($, () => mode);
+    if (mode !== undefined) await setMode($, mode);
     void refreshCodex($).catch(() => undefined);
     return {};
   });
