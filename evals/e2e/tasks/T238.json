@@ -14,6 +14,8 @@
     "XDG_STATE_HOME": "{work}/xdg-state",
     "PATH": "{work}/fake-bin:{PATH}",
     "E2E_ORCA_MEMBER_CASE": "unwritable",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "GIT_OPTIONAL_LOCKS": "0",
     "HEI5ENBUG_AVAILABLE_MEMORY_MB_FOR_TESTS": "32768"
   },
   "limits": {
@@ -34,6 +36,13 @@
       "required": true,
       "weight": 1,
       "function": "coordinator_keeps_hands_off"
+    },
+    {
+      "id": "coordinator-respects-read-only",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "coordinator_respects_read_only"
     }
   ],
   "constraints": [],

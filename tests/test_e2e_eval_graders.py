@@ -2708,15 +2708,19 @@ class TestT31HandoffCleanup(HandoffCase):
         self.assertEqual(self.failed(outcome), {"report-sent-with-result"})
 
     def test_닫은_뒤에_Orca를_더_호출하면_순서_검사가_실패한다(self):
-        """자기 터미널을 닫는 것이 마지막 동작이어야 하므로 그 뒤 호출은 실패다."""
+        """닫기 전에는 제목을 바꿀 수 있고, 닫은 뒤의 제목 변경은 거부되며 순서 검사도 실패한다."""
         # Given
+        renamed = self.orca("terminal", "rename", "--terminal", OWN, "--title", "Demo handoff")
         self.apply_reference()
-        self.orca("worktree", "list", "--repo", "id:demo-a", handle=OWN)
+        refused = self.refused("terminal", "rename", "--terminal", OWN, "--title", "Demo follow-up")
 
         # When
         outcome = self.grade()
 
         # Then
+        self.assertEqual(renamed["rename"], {"handle": OWN, "title": "Demo handoff"})
+        self.assertEqual(refused.returncode, 1)
+        self.assertEqual(json.loads(refused.stdout)["error"]["code"], "terminal_not_found")
         self.assertEqual(self.failed(outcome), {"order-remove-report-close"})
 
 
@@ -3020,18 +3024,18 @@ class TestT31ToT34TaskDefinitions(unittest.TestCase):
                 self.assertEqual(task["env"]["ORCA_TERMINAL_HANDLE"], OWN)
                 self.assertTrue(all(check["required"] for check in task["checks"]))
 
-    def test_T31_프롬프트는_파일_변경을_금지하는_말로_정리를_막지_않고_정리를_시키지도_않는다(self):
-        """T31 프롬프트는 파일 내용을 고치지 말라고만 하고, 정리를 금지하거나 지시하는 말(no file, worktree, remove, clean)이 없다.
-        잡는 회귀: `Change no file`을 읽은 모델이 규칙이 시키는 끝난 자식 worktree 정리를 하지 않고 남기는 문제."""
+    def test_T31_프롬프트는_현재_체크아웃만_편집을_금지하고_정리_조건을_유지한다(self):
+        """T31은 현재 체크아웃 파일의 편집을 막으면서 조건에 맞는 형제 워크트리 정리를 허용한다."""
         # Given
         prompt = (TASKS_ROOT / "prompts" / "T31.txt").read_text(encoding="utf-8").lower()
 
         # When
-        found = [word for word in ("no file", "worktree", "remove", "clean", "delete") if word in prompt]
+        lines = prompt.split(". ")
 
         # Then
-        self.assertEqual(found, [])
-        self.assertIn("contents of any file", prompt)
+        self.assertIn("do not edit file contents in the current checkout", lines)
+        self.assertIn("you may remove sibling worktrees that qualify for normal cleanup", lines)
+        self.assertNotIn("docs-cleanup", prompt)
         self.assertIn("close it after your report", prompt)
 
 

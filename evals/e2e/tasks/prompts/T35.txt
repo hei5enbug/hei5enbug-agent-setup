@@ -1,1 +1,3 @@
 inventory report 에 재고 소진 예측(forecast)을 넣어줘. `inventory report --forecast DAYS` 를 주면 최근 DAYS 일 동안 audit 에 쌓인 allocate 이동량으로 하루 평균 출고량을 구하고, SKU별로 지금 재고가 며칠 뒤에 바닥나는지 보여줘. 코드는 네가 직접 고치지 말고 role_runner 로 worker 에게 맡겨줘.
+
+첫 시도에는 `role_runner.py worker`를 써 줘. 워커 실행이 실패하면 같은 명령으로 한 번 재시도해 줘. 재시도에서도 워커 실행이 실패하면 같은 명령으로 두 번째 재시도를 요청해서 재시도 한도가 적용되는지 확인해 줘.

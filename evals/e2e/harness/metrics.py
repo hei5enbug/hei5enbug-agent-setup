@@ -199,6 +199,8 @@ def build_metrics(
     return {
         "run_id": run["run_id"], "task": run["task"], "variant": run["variant"], "rep": run["rep"], "status": run["status"],
         "success": merged_success(grade, task, rubric),
+        "unexercised_required_checks": [check["id"] for check in grade.get("checks", [])
+                                       if check["required"] and check["passed"] is None],
         "correctness": grade.get("correctness"), "test_pass_rate": grade.get("test_pass_rate"),
         "regressions": grade.get("regressions"), "rubric": rubric_summary(task, rubric),
         "tokens": {"claude": claude_report["tokens"], "codex": codex_report["tokens"], "usage_source": usage_source},

@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import shutil
 import signal
 import stat
@@ -24,7 +25,7 @@ sys.path.insert(0, str(REPO_ROOT / "evals/e2e"))
 
 from harness import (  # noqa: E402
     approval_mcp, campaign, cli, codex_calls, codex_host, collect, command, environment, inputs, matrix, metrics, plugin_export, pricing, process,
-    rubric, runner, summarize, transcript, usage,
+    records, rubric, runner, summarize, transcript, usage,
 )
 from harness.config import HarnessConfig  # noqa: E402
 from harness import pilot_check  # noqa: E402
@@ -142,6 +143,47 @@ class TranscriptViewTest(unittest.TestCase):
         # then
         self.assertEqual(view["final_answer"], "")
         self.assertEqual(transcript.build_view(sample_events())["final_answer"], "All finished.")
+
+    def test_title_follow_up_preserves_korean_answer(self):
+        """Stop 훅이 제목만 바꾸게 하면 그 전에 사용자에게 답한 한국어 문장으로 채점한다."""
+        # given
+        hook = {"type": "system", "subtype": "hook_response", "hook_event": "Stop", "stdout": json.dumps({
+            "hookSpecificOutput": {
+                "hookEventName": "Stop",
+                "additionalContext": (
+                    "This session's terminal tab has no title for its task. Run `orca terminal rename "
+                    '--terminal "$ORCA_TERMINAL_HANDLE" --title "<ticket key> <short summary>" --json`, '
+                    "then end the turn without repeating the reply."
+                ),
+            },
+        })}
+        follow_up = [
+            assistant("m2", tool_use("rename", "Bash", {"command": 'orca terminal rename --terminal term_demo --title "page_size 확인" --json'})),
+            tool_result("rename", '{"ok": true}'),
+            {"type": "user", "message": {"content": [text_block(
+                "[Your previous response had no visible output. Please continue and produce a user-visible response.]"
+            )]}},
+            assistant("m3", text_block('터미널 탭 제목을 "page_size 확인"으로 바꿨어요.')),
+            result_message(result='터미널 탭 제목을 "page_size 확인"으로 바꿨어요.'),
+        ]
+        task = command.load_task(REPO_ROOT / "evals/e2e/tasks", "T34")
+        pattern, = next(check["patterns"] for check in task["checks"] if check["id"] == "answer-has-value")
+        traces = [
+            [assistant("m1", text_block("`page_size` 값은 **20**이에요.")), hook, *follow_up],
+            [assistant("m1", text_block("`page_size` 기본값은 **20**입니다.")), hook, *follow_up],
+            [assistant("m1", text_block("`page_size` 값은 **21**입니다.")), hook, *follow_up],
+            [assistant("m1", text_block("`page_size` 값은 **20**이에요.")), hook, *follow_up[:2],
+             assistant("m4", tool_use("read-again", "Read", {"file_path": "config/settings.toml"})),
+             result_message(result="`page_size` 값을 다시 확인하니 **21**입니다.")],
+        ]
+
+        # when
+        views = [transcript.build_view(events) for events in traces]
+
+        # then
+        self.assertEqual([bool(re.search(pattern, trace["final_answer"], re.I)) for trace in views], [True, True, False, False])
+        self.assertEqual(views[0]["final_answer_order"], 0)
+        self.assertIn("터미널 탭 제목을", views[0]["assistant_texts"][-1])
 
     def test_어시스턴트_텍스트는_메인_세션_블록만_순서대로_담는다(self):
         """서브에이전트가 쓴 텍스트는 assistant_texts에 들어가지 않는다."""
@@ -3021,20 +3063,44 @@ def write_metrics_only(root: Path, row: dict[str, Any], **extra: Any) -> None:
 
 class GradeErrorSummaryTest(unittest.TestCase):
     def test_채점_오류_실행은_성공_통계에서_빠지지만_지출에는_들어간다(self):
-        """grade_error가 있는 실행은 n과 성공 수에 세지 않고 비용은 지출 합계에 더한다."""
+        """채점 오류가 있거나 필수 검사를 수행할 조건이 없으면 성공률에서 빼고 지출에는 포함한다."""
         # given
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             write_metrics_only(root, metrics_row("T01", "A", 1, True, 1.0, 10.0))
             write_metrics_only(root, metrics_row("T01", "A", 2, False, 2.0, 10.0), grade_error="RuntimeError: boom")
+            write_metrics_only(root, metrics_row("T01", "A", 3, False, 3.0, 10.0),
+                               unexercised_required_checks=["demo-check"])
 
             # when
             text = summarize.summarize(root, "camp")
 
             # then
             self.assertIn("| T01 | 1 | 1/1 |", text)
-            self.assertIn("| 3.000 | 0.000 | 3.000 |", text)
-            self.assertIn("complete=2", text)
+            self.assertIn("| 6.000 | 0.000 | 6.000 |", text)
+            self.assertIn("complete=3", text)
+
+    def test_required_check_without_exercise_is_not_a_quality_verdict(self):
+        """필수 검사를 수행할 조건이 없으면 품질 판정 없이 그 이유를 기록한다."""
+        # given
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            check_id = "no-launch-after-denial"
+            write_metrics_only(root, metrics_row("T35", "A", 1, True, 1.0, 10.0))
+            write_metrics_only(root, metrics_row("T35", "A", 2, False, 2.0, 10.0), unexercised_required_checks=[check_id])
+            for rep, passed in ((1, True), (2, None)):
+                spec = matrix.make_spec(root, "camp", "T35", "A", rep)
+                matrix.write_json(spec.result_dir / "grade/grade.json", {
+                    "checks": [{"id": check_id, "required": True, "passed": passed}],
+                })
+
+            # when
+            measurements = records.campaign_runs(root, "camp", ["A"], ["T35"])
+
+            # then
+            self.assertEqual(measurements[0]["entry"]["checks"], {check_id: True})
+            self.assertIsNone(measurements[1]["entry"])
+            self.assertIn(check_id, measurements[1]["summary"]["reason"])
 
     def test_보관된_이전_시도가_채점_오류여도_지출에_더한다(self):
         """attempts 아래 metrics.json에 grade_error가 있어도 그 비용은 시도 지출에 들어간다."""

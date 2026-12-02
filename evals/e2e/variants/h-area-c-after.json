@@ -1,6 +1,6 @@
 {
   "name": "h-area-c-after",
-  "ref": "HEAD",
+  "ref": "6b5e46044b4551710d4931d04d4a0fe04f1c17a3",
   "settings": {},
   "env": {
     "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",

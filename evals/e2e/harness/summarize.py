@@ -114,7 +114,8 @@ def load_results(run_root: Path, campaign: str) -> list[dict[str, Any]]:
 
 
 def graded(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [row for row in rows if row.get("status") in FINISHED_STATUSES and row.get("has_metrics") and not row.get("grade_error")]
+    return [row for row in rows if row.get("status") in FINISHED_STATUSES and row.get("has_metrics")
+            and not row.get("grade_error") and not row.get("unexercised_required_checks")]
 
 
 def fmt(value: float | None, digits: int = 2) -> str:
@@ -203,9 +204,8 @@ def variant_section(variant: str, rows: list[dict[str, Any]]) -> list[str]:
     lines = [f"### Variant {variant}", ""]
     lines += table("task", per_task) if per_task else ["No graded runs."]
     lines += ["", "Overall", ""] + table("variant", [[variant, *stats_row(done, rows)]])
-    notes = ("Statistics describe the final attempt of each graded run; a run whose grading failed is not graded. "
-             "Spend adds every run of the task or variant, including archived earlier attempts, runs that did not "
-             "finish, and runs whose grading failed; cost per success is that spend, "
+    notes = ("Statistics include final attempts with completed grading and all required checks exercised. "
+             "Spend adds every run of the task or variant, including archived attempts. Cost per success is that spend, "
              "Claude plus Codex estimate, divided by the successes. A spend cell that reads \">= ... (incomplete)\" "
              "leaves out an attempt that holds no cost figure, so the true spend is at least that value.")
     return lines + ["", notes, ""]

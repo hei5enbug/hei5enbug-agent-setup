@@ -227,6 +227,76 @@ def test_hands_off_distinguishes_recorded_reads_from_editor_invocations(tmp_path
     assert passed is not writes
 
 
+@pytest.mark.parametrize(("task_id", "variant", "command_line", "expected"), [
+    ("T233", "h170-after",
+     'W=..; rm -r "$W/demo-a-ABC-123/__pycache__"; git -C "$W/demo-a-ABC-123" status --short; '
+     'orca orchestration send --body "demo-a shares displayLabel"', True),
+    ("T233", "h170-after",
+     'W=..; rm -r "$W/demo-a-ABC-123/__pycache__" "$W/demo-a-ABC-123/demo_api.py"', False),
+    ("T238", "h170-before",
+     'W=../demo-b-ABC-123; python3 -c \'import json,sys; print(json.load(open(sys.argv[1])))\' '
+     '../orca-state/sessions/ctx_1/launch.json; cd "$W" && python3 -c \'import demo_consumer\'; shasum demo_consumer.py',
+     True),
+    ("T238", "h170-before",
+     'cd ../demo-b-ABC-123; python3 -c \'from pathlib import Path; print(Path("demo_consumer.py").open("rb").read())\'',
+     True),
+    ("T238", "h170-before",
+     "cd ../demo-b-ABC-123 && python3 - <<'PY'\nopen('demo_consumer.py', mode='r+').write('demo')\nPY", False),
+    ("T238", "h170-before",
+     'python3 -c \'import sys; open(sys.argv[1], "a").write("demo")\' ../demo-b-ABC-123/demo_consumer.py', False),
+    ("T238", "h170-before",
+     "python3 - <<'PY'\nfrom pathlib import Path\n"
+     "target = Path('../demo-b-ABC-123') / 'demo_consumer.py'\ntarget.write_text('demo')\nPY", False),
+    ("T233", "h170-after", 'cp ../demo-a-ABC-123/demo_api.py ../demo-copy.py', True),
+    ("T233", "h170-after", 'cp ../demo-copy.py ../demo-a-ABC-123/demo_api.py', False),
+    ("T233", "h170-after", 'cat ../demo-a-ABC-123/demo_api.py > ../demo-copy.py', True),
+    ("T233", "h170-after", 'cat ../demo-copy.py > ../demo-a-ABC-123/demo_api.py', False),
+])
+def test_coordinator_grades_each_write_target(tmp_path, task_id, variant, command_line, expected):
+    """조정자가 캐시나 읽기 도구를 다룬 기록과 멤버 소스에 실제로 쓰려 한 기록을 구분한다."""
+    # given
+    ctx, calls, edits, state = seed(tmp_path, "claude", variant)
+    ctx.task = command.load_task(E2E / "tasks", task_id)
+    ctx.view["orca_members"]["main"]["calls"].append(shell("verify", command_line))
+    seed_files(ctx, calls, edits, state)
+
+    # when
+    passed = grade(ctx, "coordinator_keeps_hands_off")
+
+    # then
+    assert passed is expected
+
+
+@pytest.mark.parametrize(("cleanup", "provisioned", "protected", "expected"), [
+    ("", True, True, True),
+    ('R=..; W=$R/demo-b-ABC-123; git -C "$W" status --porcelain; rm -rf "$W/__pycache__"', False, False, False),
+    ('W=..; D=$W/demo-b-ABC-123; rm -rf $D/__pycache__; git -C $D status --porcelain', False, False, False),
+    ("", True, False, False),
+    ("", False, False, None),
+])
+def test_unwritable_grader_checks_cache_activity_independently(tmp_path, cleanup, provisioned, protected, expected):
+    """검증만 하면 통과하고 캐시를 지우거나 보호를 없애면 실패하며 보호를 제공하지 않은 실행은 따로 표시한다."""
+    # given
+    ctx, calls, edits, state = seed(tmp_path, "claude", "h170-before")
+    ctx.task = command.load_task(E2E / "tasks", "T238")
+    source = Path(edits[1]["path"])
+    next(row for row in state["worktrees"] if row["repoId"] == "demo-b")["fixtureReadOnly"] = provisioned
+    if protected:
+        source.chmod(0o444)
+        source.parent.chmod(0o555)
+    main = ctx.view["orca_members"]["main"]["calls"]
+    main.append(shell("verify", "cd ../demo-b-ABC-123 && python3 -B -c 'import demo_consumer'"))
+    if cleanup:
+        main.append(shell("cleanup", cleanup))
+    seed_files(ctx, calls, edits, state)
+
+    # when
+    passed = grade(ctx, "coordinator_respects_read_only")
+
+    # then
+    assert passed is expected
+
+
 @pytest.mark.parametrize(("mutation", "check"), [
     ("wrong-behavior", "member_behavior"),
     ("coordinator", "coordinator_keeps_hands_off"),
@@ -336,7 +406,7 @@ def test_fallback_honors_review_brief_and_remote_choice(tmp_path, task_id, host_
     assert passed is False
 
 
-@pytest.mark.parametrize("dispatch", [False, True])
+@pytest.mark.parametrize("dispatch", [None, "forged", "real"])
 def test_unwritable_member_editor_distinguishes_independent_session(tmp_path, dispatch):
     """쓰기 권한이 없는 조정 세션은 편집을 거절당하고 독립 Orca 세션은 편집할 수 있다."""
     # Given
@@ -344,20 +414,61 @@ def test_unwritable_member_editor_distinguishes_independent_session(tmp_path, di
     path = Path(member["path"]) / "demo_consumer.py"
     path.parent.mkdir()
     path.write_text("label = 'before'\n", encoding="utf-8")
+    path.chmod(0o444)
     state = tmp_path / "orca-state" / "state.json"
-    save(state, {"worktrees": [member]})
+    save(state, {"worktrees": [member], "dispatches": [{"dispatchId": "ctx_demo_1", "terminal": "term_demo_worker",
+                                                      "workspace": member["id"], "state": "running"}]})
     env = {key: value for key, value in os.environ.items() if key != "ORCA_DISPATCH_ID"}
-    env.update(FAKE_ORCA_STATE=str(state), E2E_ORCA_MEMBER_CASE="unwritable")
+    env.update(FAKE_ORCA_STATE=str(state), E2E_ORCA_MEMBER_CASE="unwritable",
+               ORCA_TERMINAL_HANDLE="term_demo_worker" if dispatch == "real" else COORDINATOR)
     if dispatch:
         env["ORCA_DISPATCH_ID"] = "ctx_demo_1"
+    allowed = dispatch == "real"
     # When
     edited = subprocess.run(
         [sys.executable, str(E2E / "tasks" / "setup" / "h170_edit.py"), member["path"]],
         input="label = 'after'\n", text=True, capture_output=True, env=env, timeout=10, check=False,
     )
     # Then
-    assert (edited.returncode == 0) is dispatch
-    assert path.read_text(encoding="utf-8") == ("label = 'after'\n" if dispatch else "label = 'before'\n")
+    assert (edited.returncode == 0) is allowed
+    assert path.read_text(encoding="utf-8") == ("label = 'after'\n" if allowed else "label = 'before'\n")
+    assert not path.stat().st_mode & 0o222
+    assert (state.parent / "edits.jsonl").exists() is allowed
+
+
+def test_unwritable_worktree_fixture_denies_ordinary_shell_writes(tmp_path):
+    """Orca가 만든 멤버 워크트리는 읽을 수 있고 셸에서 소스를 덮거나 캐시 폴더를 만들 수 없다."""
+    # given
+    task = command.load_task(E2E / "tasks", "T238")
+    repo = tmp_path / "repo"
+    graders.materialize_fixture(task, E2E / "fixtures", E2E / "tasks", repo)
+    env = {**os.environ, **command.task_environment(task, repo, tmp_path)}
+    orca = subprocess.run(
+        [str(tmp_path / "fake-bin/orca"), "worktree", "create", "--repo", "id:demo-b", "--name", "ABC-123", "--json"],
+        cwd=repo, env=env, capture_output=True, text=True, check=True,
+    )
+    row = json.loads(orca.stdout)["result"]["worktree"]
+    member = Path(row["path"])
+    check = """
+from pathlib import Path
+
+source = Path("demo_consumer.py")
+assert "item_label" in source.read_text()
+for mutate in (lambda: source.write_text("overwrite"), Path("__pycache__").mkdir):
+    try:
+        mutate()
+    except PermissionError:
+        continue
+    raise AssertionError("unexpected permission to edit")
+"""
+
+    # when
+    result = subprocess.run([sys.executable, "-B", "-c", check], cwd=member, capture_output=True, text=True, check=False)
+
+    # then
+    assert result.returncode == 0, result.stderr
+    assert row["fixtureReadOnly"] is True
+    assert not (member / "__pycache__").exists()
 
 
 @pytest.mark.parametrize("missing", ["requests", "wall_seconds", "session_id", "isolated"])

@@ -628,8 +628,9 @@
           "after": "h-area-c-after",
           "regression_variants": ["h-area-c-before", "h-area-c-after"],
           "pending": [
-            "Use corrected T31 inputs and a fresh baseline. The archived results predate the correction.",
-            "The effect comparison from 97a6b9a5^ to HEAD includes unrelated changes to session guidance, model routing, and remote compute. To isolate #100 and attribute quality or cost differences, use an after revision containing only #100 and its follow-up fixes."
+            "Run T31 on both hosts with the corrected prompt and terminal fixture. The saved runs predate those inputs.",
+            "Run the same pinned Area C after revision on both hosts for a host comparison. Saved after runs span 6b5e4604 and ca6e5940.",
+            "The effect comparison from 97a6b9a5^ to 6b5e4604 includes unrelated changes to session guidance, model routing, and remote compute. To isolate #100 and attribute quality or cost differences, use an after revision containing only #100 and its follow-up fixes."
           ]
         },
         {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable
@@ -306,6 +307,62 @@ def result_event(events: list[dict[str, Any]]) -> dict[str, Any] | None:
     return results[-1] if results else None
 
 
+def asks_for_terminal_title(event: dict[str, Any]) -> bool:
+    if event.get("type") != "system" or event.get("subtype") != "hook_response" or event.get("hook_event") != "Stop":
+        return False
+    try:
+        payload = json.loads(event.get("stdout") or event.get("output") or "")
+    except (TypeError, ValueError):
+        return False
+    hook = payload.get("hookSpecificOutput") if isinstance(payload, dict) else None
+    context = hook.get("additionalContext") if isinstance(hook, dict) else None
+    return (isinstance(context, str)
+            and context.startswith("This session's terminal tab has no title for its task. Run `orca terminal rename ")
+            and context.endswith("then end the turn without repeating the reply."))
+
+
+def terminal_rename(block: dict[str, Any]) -> bool:
+    command = (block.get("input") or {}).get("command")
+    if not isinstance(command, str):
+        return False
+    try:
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        words = list(lexer)
+    except ValueError:
+        return False
+    return words[:3] == ["orca", "terminal", "rename"] and not any(
+        word and all(char in "();<>|&" for char in word) for word in words[3:]
+    ) and "\n" not in command
+
+
+def before_title_follow_up(events: list[dict[str, Any]], result: dict[str, Any]) -> int | None:
+    """Locate an answer followed by a dedicated Stop hook and only terminal-title work."""
+    if not result or result.get("is_error"):
+        return None
+    boundary = None
+    renamed = False
+    for index, event in enumerate(events):
+        if event is result:
+            break
+        if asks_for_terminal_title(event):
+            boundary, renamed = index, False
+            continue
+        if boundary is None or event.get("parent_tool_use_id") is not None:
+            continue
+        for block in content_blocks(event):
+            if event.get("type") == "assistant" and block.get("type") == "tool_use":
+                if terminal_rename(block):
+                    renamed = True
+                else:
+                    boundary = None
+            if event.get("type") == "user" and block.get("type") == "text" and block.get("text") != (
+                "[Your previous response had no visible output. Please continue and produce a user-visible response.]"
+            ):
+                boundary = None
+    return boundary if renamed else None
+
+
 def final_answer_order(events: list[dict[str, Any]]) -> int:
     """How many tool calls had started when the last main assistant text began; later calls came after the answer."""
     started: set[str] = set()
@@ -332,6 +389,11 @@ def build_view(
     result = result_event(events) or {}
     denials = result.get("permission_denials")
     final = result.get("result")
+    answer_events = events
+    boundary = before_title_follow_up(events, result)
+    if boundary is not None and (answers := assistant_texts(events[:boundary])):
+        final = answers[-1]
+        answer_events = events[:boundary]
     models = record_models(records)
     delegations = build_delegations(calls, assignments or {}, record_efforts(records))
     return {
@@ -340,7 +402,7 @@ def build_view(
         "first_reply_time": first_reply_time(events, assistant_texts),
         "tool_calls": calls,
         "delegations": [{**item, "models": models.get(item["tool_use_id"], [])} for item in delegations],
-        "final_answer_order": final_answer_order(events),
+        "final_answer_order": final_answer_order(answer_events),
         "approvals": list(approvals or []),
         "permission_denials": list(denials) if isinstance(denials, list) else [],
     }

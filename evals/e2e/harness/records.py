@@ -436,9 +436,13 @@ def campaign_runs(run_root: Path, campaign: str, variants: Sequence[str], tasks:
         if not isinstance(grade, Mapping) or not grade.get("checks"):
             add(unmeasured(row, "no grade", revision))
             continue
+        unexercised = [check["id"] for check in grade["checks"] if check["required"] and check["passed"] is None]
+        if unexercised:
+            add(unmeasured(row, f"required checks unexercised: {', '.join(unexercised)}", revision))
+            continue
         summary = {"rep": int(row["rep"]), "passed": bool(row.get("success")), "wall_seconds": positive(row.get("wall_total")),
                    "cost_usd": run_cost(row)}
-        checks = {str(check["id"]): bool(check["passed"]) for check in grade["checks"]}
+        checks = {str(check["id"]): check["passed"] for check in grade["checks"] if check["passed"] is not None}
         entry = {"case": row["task"], "variant": row["variant"], "host": host, "rep": int(row["rep"]),
                  "models": run_models(result_dir, host, row), "checks": checks,
                  "wall_seconds": summary["wall_seconds"], "cost_usd": summary["cost_usd"]}

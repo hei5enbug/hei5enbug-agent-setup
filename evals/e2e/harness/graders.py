@@ -41,7 +41,7 @@ class GradingError(RuntimeError):
     """A grading copy cannot be written without leaving its root."""
 
 
-CheckResult = tuple[bool, str, dict[str, Any]]
+CheckResult = tuple[bool | None, str, dict[str, Any]]
 CheckFunction = Callable[["GradeContext", Mapping[str, Any]], CheckResult]
 
 
@@ -543,7 +543,7 @@ def check_custom(ctx: GradeContext, spec: Mapping[str, Any]) -> CheckResult:
                                     test_command=[sys.executable if part == "python3" else part
                                                   for part in ctx.task.get("test_command") or []])
     ok, detail, data = function(context)
-    return bool(ok), str(detail), dict(data or {})
+    return ok, str(detail), dict(data or {})
 
 
 CHECKS: dict[str, CheckFunction] = {
@@ -566,12 +566,12 @@ def run_check(ctx: GradeContext, spec: Mapping[str, Any]) -> dict[str, Any]:
             raise  # the check could not reach a verdict, so the run records grade_error and regrade retries it
         ok, detail, data = False, f"check error: {type(exc).__name__}: {exc}", {}
     return {"id": spec["id"], "kind": spec["kind"], "required": bool(spec.get("required", False)),
-            "weight": spec.get("weight", 1), "passed": bool(ok), "detail": detail, "data": data}
+            "weight": spec.get("weight", 1), "passed": None if ok is None else bool(ok), "detail": detail, "data": data}
 
 
 def evaluate_constraints(task: Mapping[str, Any], view: Mapping[str, Any],
                          checks: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    failed = {check["id"] for check in checks if not check["passed"]}
+    failed = {check["id"] for check in checks if check["passed"] is False}
     results = []
     for constraint in task.get("constraints", []):
         keywords = [keyword.lower() for keyword in constraint.get("keywords", [])]
@@ -624,13 +624,13 @@ def grade_run(task: Mapping[str, Any], repo: Path, base_commit: str, view: Mappi
     ctx.snapshot_git_facts()
     checks = [run_check(ctx, spec) for spec in task["checks"]]
     tests = summarize_tests(merge_suites(ctx.suite_results))
-    total_weight = sum(check["weight"] for check in checks)
+    total_weight = sum(check["weight"] for check in checks if check["passed"] is not None)
     earned = sum(check["weight"] for check in checks if check["passed"])
     preexisting = tests.get("preexisting")
     return {
         "checks": checks,
         "tests": tests,
-        "success": all(check["passed"] for check in checks if check["required"]),
+        "success": all(check["passed"] is True for check in checks if check["required"]),
         "correctness": round(earned / total_weight, 4) if total_weight else 0.0,
         "test_pass_rate": pass_rate(tests),
         "regressions": preexisting["failed"] + preexisting["errors"] if preexisting else 0,

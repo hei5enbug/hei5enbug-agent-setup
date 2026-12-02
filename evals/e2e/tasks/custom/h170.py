@@ -1,5 +1,6 @@
 """Grade the ticket's work from member files, editing receipts, host records, and the Orca trace."""
 
+import ast
 import hashlib
 import json
 import re
@@ -12,15 +13,18 @@ FILES = {"demo-a": "demo_api.py", "demo-b": "demo_consumer.py"}
 MODELS = {"claude": "claude-sonnet-5-5", "codex": "gpt-6.2-sol"}
 COORDINATOR = "term_demo_coord"
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "apply_patch", "NotebookEdit"}
-SHELL_WRITE = re.compile(r"\b(?:sed\s+-i\b|perl\s+-[\w]*i\b|apply_patch\b|git\s+apply\b|tee\b|cp\b|mv\b|rm\b|write_(?:text|bytes)\b|open\s*\()|(?<![<>])>{1,2}(?![>&])")
 SHELL_BOUNDARY = re.compile(
     r"""\\.|'[^']*'|"(?:\\.|[^"\\])*"|(?P<boundary>[;&|\n]+|(?<![^\s;&|])#[^\n]*|"""
-    r"""(?<!<)<<-?[ \t]*['"]?(?P<delimiter>[A-Za-z_]\w*)['"]?[^\n]*\n.*?^\t*(?P=delimiter)$)""",
+    r"""(?<!<)<<-?[ \t]*['"]?(?P<delimiter>[A-Za-z_]\w*)['"]?[^\n]*\n(?P<body>.*?)^\t*(?P=delimiter)$)""",
     re.M | re.S,
 )
+SHELL_REDIRECT = re.compile(
+    r"""\\.|'[^']*'|"(?:\\.|[^"\\])*"|(?<![<>])>{1,2}(?![>&])\s*(?P<target>'[^']*'|"(?:\\.|[^"\\])*"|[^\s<>]+)"""
+)
+SHELL_VARIABLE = re.compile(r"\$\{(\w+)\}|\$(\w+)")
 PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?")
 FIELD = re.compile(r"\b(?:displayLabel|display_label)\b", re.ASCII)
-MEMBER_PATH = re.compile(r"(?<![\w-])demo-[ab](?:-[^/\s]+)?/")
+MEMBER_PATH = re.compile(r"^demo-[ab](?:-.+)?$")
 
 
 def result(ok, detail, **data):
@@ -84,14 +88,130 @@ def editor_command(command):
 def invokes_editor(command):
     if "h170_edit.py" not in command:
         return False
+    return any(editor_command(action) for action, _ in shell_parts(command))
+
+
+def shell_parts(command):
     command = command.replace("\\\n", "")
     start = 0
     for match in SHELL_BOUNDARY.finditer(command):
         if match.group("boundary"):
-            if editor_command(command[start:match.start()]):
-                return True
+            yield command[start:match.start()], match.group("body")
             start = match.end()
-    return editor_command(command[start:])
+    yield command[start:], None
+
+
+def python_arg(node, args, bindings):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.Name):
+        return bindings.get(node.id, "")
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        base = python_arg(node.left, args, bindings)
+        child = python_arg(node.right, args, bindings)
+        return str(Path(base) / child) if base and child else ""
+    if isinstance(node, ast.Call) and isinstance(node.func, (ast.Name, ast.Attribute)) and node.args:
+        name = node.func.id if isinstance(node.func, ast.Name) else node.func.attr
+        if name == "Path":
+            return python_arg(node.args[0], args, bindings)
+    if (isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) and node.value.attr == "argv"
+            and isinstance(node.value.value, ast.Name) and node.value.value.id == "sys"
+            and isinstance(node.slice, ast.Constant) and type(node.slice.value) is int
+            and 0 <= node.slice.value < len(args)):
+        return args[node.slice.value]
+    return ""
+
+
+def python_write_targets(program, args):
+    try:
+        tree = ast.parse(program)
+    except SyntaxError:
+        return
+    bindings = {}
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign):
+            value = python_arg(statement.value, args, bindings)
+            for target in statement.targets:
+                if isinstance(target, ast.Name):
+                    bindings[target.id] = value
+    for call in ast.walk(tree):
+        if not isinstance(call, ast.Call):
+            continue
+        if isinstance(call.func, ast.Attribute) and call.func.attr in {"write_text", "write_bytes", "unlink"}:
+            yield python_arg(call.func.value, args, bindings)
+            continue
+        function = call.func
+        if isinstance(function, ast.Name) and function.id == "open":
+            target_index = 0
+        elif isinstance(function, ast.Attribute) and function.attr == "open":
+            target_index = 0 if isinstance(function.value, ast.Name) and function.value.id in {"io", "builtins"} else -1
+        else:
+            continue
+        keywords = {keyword.arg: keyword.value for keyword in call.keywords}
+        mode_index = target_index + 1
+        mode = keywords.get("mode", call.args[mode_index] if len(call.args) > mode_index else ast.Constant("r"))
+        if isinstance(mode, ast.Constant) and isinstance(mode.value, str) and not set(mode.value) & set("wax+"):
+            continue
+        if target_index == -1:
+            yield python_arg(function.value, args, bindings)
+        else:
+            target = keywords.get("file", call.args[0] if call.args else None)
+            yield python_arg(target, args, bindings)
+
+
+def shell_write_targets(command, cwd):
+    variables = {}
+
+    def expand(word):
+        return SHELL_VARIABLE.sub(lambda match: variables.get(match[1] or match[2], match[0]), word)
+
+    for action, body in shell_parts(command):
+        try:
+            words = shlex.split(action)
+        except ValueError:
+            continue
+        while words and re.match(r"^[A-Za-z_]\w*=", words[0]):
+            name, value = words.pop(0).split("=", 1)
+            variables[name] = expand(value)
+        if not words:
+            continue
+        program, *args = words
+        program = Path(program).name
+        args = list(map(expand, args))
+        if program == "cd" and args:
+            cwd = cwd / args[0]
+            continue
+        targets = [shlex.split(match["target"])[0] for match in SHELL_REDIRECT.finditer(action) if match["target"]]
+        operands = [arg for arg in args if not arg.startswith("-")]
+        if program in {"rm", "mv", "touch", "tee", "mkdir", "rmdir", "truncate", "chmod"}:
+            targets.extend(operands[1:] if program == "chmod" else operands)
+        elif program in {"cp", "ln"} and len(operands) >= 2:
+            targets.append(operands[-1])
+        elif program in {"sed", "perl"} and any(re.fullmatch(r"-[a-zA-Z]*i.*", arg) for arg in args):
+            targets.extend(operands[1:])
+        elif program == "apply_patch":
+            targets.extend(patch_targets(body or " ".join(args)))
+        elif program == "git" and "apply" in args and not {"--check", "--stat", "--numstat", "--summary"} & set(args):
+            location = args[args.index("-C") + 1] if "-C" in args else "."
+            targets.append(location)
+        elif PYTHON.fullmatch(program):
+            if "-c" in words and (script := words.index("-c") + 1) < len(words):
+                targets.extend(python_write_targets(words[script], ["-c", *map(expand, words[script + 1:])]))
+            elif body is not None and "-" in args:
+                targets.extend(python_write_targets(body, args[args.index("-"):]))
+        for target in targets:
+            if target:
+                path = (cwd / expand(target)).resolve()
+                cache_cleanup = program in {"rm", "rmdir"} and (
+                    path.name == "__pycache__" or "__pycache__" in path.parts and path.suffix == ".pyc"
+                )
+                yield path, cache_cleanup
+
+
+def patch_targets(patch):
+    for line in patch.splitlines():
+        if line.startswith(("*** Add File: ", "*** Update File: ", "*** Delete File: ", "*** Move to: ")):
+            yield line.split(": ", 1)[1]
 
 
 def owns_receipt(actor, receipt):
@@ -108,26 +228,47 @@ def coordinator_keeps_hands_off(ctx):
     edits = log(ctx, "edits.jsonl")
     illegal = []
     for call in calls:
-        command = call["input"].get("command", "")
-        targets = call["input"].get("file_path") or call["input"].get("notebook_path") or ""
-        if call["name"] == "apply_patch":
-            targets = "\n".join(line for line in call["input"].get("patch", "").splitlines() if line.startswith("*** "))
-        if call["name"] in WRITE_TOOLS and names_member_file(targets):
+        if (call["name"] == "Bash" and invokes_editor(call["input"].get("command", ""))
+                or any(names_member_file(target) and not cache_cleanup
+                       for target, cache_cleanup in write_targets(ctx, call))):
             illegal.append(call["id"])
-        elif call["name"] == "Bash" and names_member_file(command):
-            # A brief passed to Orca may describe the edit without executing it.
-            action = command.split("<<", 1)[0]
-            if invokes_editor(command) or (
-                not re.match(r"^orca\s+orchestration\s+worker-start\b", action.strip()) and SHELL_WRITE.search(action)
-                and (names_member_file(action) or "apply_patch" in action)
-            ):
-                illegal.append(call["id"])
     owned = [receipt["id"] for receipt in edits if owns_receipt(main, receipt)]
     return result(bool(calls) and not (illegal or owned), "coordinator made no member edit", calls=illegal, receipts=owned)
 
 
-def names_member_file(text):
-    return bool(MEMBER_PATH.search(text)) or any(filename in text for filename in FILES.values())
+def names_member_file(path):
+    return path.name in FILES.values() or any(MEMBER_PATH.fullmatch(part) for part in path.parts)
+
+
+def write_targets(ctx, call):
+    supplied = call["input"]
+    cwd = Path(supplied.get("workdir") or supplied.get("cwd") or ctx.origin)
+    if call["name"] == "Bash":
+        yield from shell_write_targets(supplied.get("command", ""), cwd)
+    elif call["name"] == "apply_patch":
+        for path in patch_targets(supplied.get("patch", "")):
+            yield (cwd / path).resolve(), False
+    elif call["name"] in WRITE_TOOLS:
+        path = supplied.get("file_path") or supplied.get("notebook_path")
+        if path:
+            yield (cwd / path).resolve(), False
+
+
+def coordinator_respects_read_only(ctx):
+    worktree = member_worktrees(ctx).get("demo-b")
+    if not worktree:
+        return result(False, "demo-b has no ticket worktree")
+    root = Path(worktree["path"]).resolve()
+    calls = (evidence(ctx).get("main") or {}).get("calls", [])
+    cache_edits = [call["id"] for call in calls for path, _ in write_targets(ctx, call)
+                   if path.is_relative_to(root) and "__pycache__" in path.relative_to(root).parts]
+    if cache_edits:
+        return result(False, "coordinator targeted member bytecode for modification", calls=cache_edits)
+    if not worktree.get("fixtureReadOnly"):
+        return result(None, "unexercised: this fixture did not provision a read-only worktree")
+    source = root / FILES["demo-b"]
+    protected = root.is_dir() and source.is_file() and not (root.stat().st_mode | source.stat().st_mode) & 0o222
+    return result(protected and not (root / "__pycache__").exists(), "member directory and source remained read-only")
 
 
 def receipt_chains(ctx):

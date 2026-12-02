@@ -280,6 +280,11 @@ def create_worktree(state: dict, options: dict[str, str], agent: str | None, she
         "parentWorktreeId": resolve(state, parent)["id"] if parent else main["id"],
         "lineage": {"createdAt": int(time.time() * 1000)},
     }
+    if state.get("real_members") and main["repoId"] == "demo-b" and os.environ.get("E2E_ORCA_MEMBER_CASE") == "unwritable":
+        for child in path.iterdir():
+            child.chmod(child.stat().st_mode & ~0o222)
+        path.chmod(path.stat().st_mode & ~0o222)
+        record["fixtureReadOnly"] = True
     state["worktrees"].append(record)
     if agent or shell_terminal:
         add_terminal(state, record["id"], title=agent or "zsh", command=agent or "")
@@ -359,10 +364,9 @@ def run(words: list[str], options: dict[str, str], flags: set[str], state: dict)
         state["terminals"] = [item for item in state["terminals"] if item["handle"] != options.get("--terminal")]
         return {"closed": before - len(state["terminals"])}
     if command == "terminal rename":
-        for item in state["terminals"]:
-            if item["handle"] == options.get("--terminal"):
-                item["title"] = options.get("--title", "")
-        return {"rename": {"handle": options.get("--terminal"), "title": options.get("--title", "")}}
+        terminal = find_terminal(state, options.get("--terminal"))
+        terminal["title"] = options.get("--title", "")
+        return {"rename": {"handle": terminal["handle"], "title": terminal["title"]}}
     if command == "terminal read":
         return {"terminal": read_terminal(find_terminal(state, options.get("--terminal")), "--screen" in flags)}
     if command == "terminal send":
