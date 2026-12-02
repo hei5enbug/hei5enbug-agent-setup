@@ -187,7 +187,7 @@ def routing_value(arguments: list[str], name: str) -> str:
 
 
 def terminal_send_target(arguments: list[str]) -> dict:
-    """Look up a possible shell launch by its terminal handle."""
+    """Read the terminal record for a send with a literal handle."""
     handle = routing_value(arguments, "--terminal")
     if not handle or any(token.partition("=")[0] == "--pairing-code" for token in arguments):
         return {}
@@ -197,8 +197,11 @@ def terminal_send_target(arguments: list[str]) -> dict:
     try:
         result = subprocess.run(command, capture_output=True, text=True,
                                 timeout=hook_runtime.call_timeout(ORCA_TIMEOUT_SECONDS), check=False)
-        terminal = json.loads(result.stdout)["result"]["terminal"]
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        payload = json.loads(result.stdout)
+        if payload.get("ok") is False:
+            return {}
+        terminal = payload["result"]["terminal"]
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
         return {}
     if result.returncode == 0 and isinstance(terminal, dict) and terminal.get("handle") == handle:
         return terminal
@@ -408,7 +411,7 @@ def orca_result(cwd: str, *arguments: str) -> dict | None:
         payload = json.loads(run.stdout)
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
-    result = payload.get("result") if isinstance(payload, dict) and run.returncode == 0 else None
+    result = payload.get("result") if isinstance(payload, dict) and run.returncode == 0 and payload.get("ok") is not False else None
     return result if isinstance(result, dict) else None
 
 

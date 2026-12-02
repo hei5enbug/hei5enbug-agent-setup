@@ -93,13 +93,11 @@ worktree를 터미널이 있든 없든 담고(`terminal_handles`가 비어 있�
 
 ### 5. 승인된 조치 실행
 
-무언가를 보내기 전에 `orca terminal read --terminal <handle> --screen`을 실행한다. 승인 프롬프트나 질문이
-열려 있지 않고 입력줄이 비어 있을 때만 보낸다. 입력줄의 텍스트는 호스트의 회색 제안일 수 있다.
-`--enter` 없이 `--text x`를 보내고, 입력줄에 `x`만 보이면 `--text $'\x7f'`로 지운 뒤 계속한다.
-그렇지 않으면 `x`를 지우고 해당 세션을 건너뛴 뒤 사용자 입력이 있다고 말한다. 종료 명령 직전에 화면을 다시 확인한다.
-
-- `continue`: `orca terminal send --terminal <handle> --text "<instruction>" --enter --json`.
-- `sleep`: 해당 `agent_type`의 종료 명령을 보내고, 화면에 셸 프롬프트가 보일 때까지 기다린 뒤 출력된 재개 명령을
+- `continue`는 지시를 큐에 넣는다. 보내기 전에
+  [다른 세션에 메시지 보내기](../../instructions/cross-repository.ko.md#다른-세션에-메시지-보내기)를 읽는다.
+- `sleep`은 해당 `agent_type`의 종료 명령을 입력하기 직전에 `orca terminal read --terminal <handle> --screen`을 실행한다.
+  유휴 프롬프트가 보이고 대화상자와 입력 중인 글이 없을 때만 `orca terminal send`로 보낸다.
+  화면에 셸 프롬프트가 보일 때까지 기다린 뒤 출력된 재개 명령을
   읽는다. 예를 들면 `claude --resume <id>`나 `codex resume <id>`다. 그다음 다음 명령을 실행하고 현황판 상태는
   그대로 둔다.
   `orca worktree set --worktree "id:<worktree_id>" --comment

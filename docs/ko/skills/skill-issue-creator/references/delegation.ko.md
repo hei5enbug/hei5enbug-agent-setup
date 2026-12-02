@@ -55,26 +55,17 @@ scout에게 규칙을 대조하고 검색 결과를 읽은 뒤 초안 작성 규
 - Orca에 담당 저장소의 작업 공간이 없다. 작업 공간은 복제본이나
   `orca worktree list --repo id:<repoId> --json`에 나오는 워크트리 중 하나이다.
 - `ORCA_TERMINAL_HANDLE`이 설정되지 않았거나, "원래 세션"의 기록에 `transcript_path`가 없다.
-- "인계"의 전송이 수락되지 않거나, 위임받을 세션이 하나도 유휴 상태가 되지 않는다.
+- "인계" 메시지가 큐에 들어가지 않거나, 위임받을 세션을 찾거나 시작할 수 없다.
 
 ## 위임받을 세션 찾기
 
 `<host>`는 Claude Code에서는 `claude`, Codex에서는 `codex`이다. 이 세션과 같은 호스트의 세션만 사용한다.
 
 1. `orca terminal list --worktree id:<workspace id> --json`으로 작업 공간과 그에 속한 각 워크트리의 터미널을 나열한다.
-2. 다음을 모두 만족하는 첫 번째 `<host>` 터미널을 고른다.
-   - `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms 5000 --json`이 `wait.satisfied`를 보고한다.
-   - `orca terminal read --terminal <handle> --screen`에 열린 질문이나 승인 프롬프트가 없다.
-   - 입력 줄이 비어 있다. `--text x`를 보내고 줄에 `x`만 보이면 `--text $'\x7f'`로 지운다.
-     그렇지 않으면 `x`를 지우고 그 터미널에는 아무것도 보내지 않은 채 다음 터미널로 넘어간다.
-3. 통과한 터미널이 없으면 담당 작업 공간에서
+2. 첫 번째 `<host>` 에이전트 터미널을 고른다.
+3. 목록에 해당 터미널이 없으면 담당 작업 공간에서
    [터미널에서 에이전트 시작](../../../instructions/cross-repository.ko.md#터미널에서-에이전트-시작) 절차를 따른다.
-   모델과 추론 강도는 [세션 위치](../../../instructions/cross-repository.ko.md#세션-위치)의 그 밖의 세션 행을 따른다. 이어서
-   `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms 60000 --json`을 실행한다.
-   한 번 더 길게 기다린 뒤에도 `wait.satisfied`가 false이면 이 세션에서 등록한다.
-
-다른 세션의 프롬프트에 답하지 않는다.
-전송 및 읽기 플래그에는 [메시지 규칙](../../../instructions/cross-repository.ko.md)을 적용한다.
+   모델과 추론 강도는 [세션 위치](../../../instructions/cross-repository.ko.md#세션-위치)의 그 밖의 세션 행을 따른다.
 
 ## 원래 세션
 
@@ -85,8 +76,8 @@ scout에게 규칙을 대조하고 검색 결과를 읽은 뒤 초안 작성 규
 
 ## 인계
 
-`orca terminal send --terminal <handle> --text "<handoff>" --enter --json`으로 메시지 하나를 보낸다.
-다음 내용을 담는다.
+[다른 세션에 메시지 보내기](../../../instructions/cross-repository.ko.md#다른-세션에-메시지-보내기) 절차에 따라 아래 내용을
+메시지 하나에 담아 큐에 넣는다.
 
 - 이슈 하나에 대해 `skill-issue-creator`를 실행하라는 지시
 - 몇 줄로 정리한 빈틈, 플러그인 내부의 담당 파일 경로, 1단계에서 모은 사례의 식별자
@@ -97,8 +88,8 @@ scout에게 규칙을 대조하고 검색 결과를 읽은 뒤 초안 작성 규
 [결과 하나를 받는 인수인계](../../../instructions/cross-repository.ko.md#결과-하나를-받는-인수인계) 규칙을 적용한다.
 
 비밀 정보는 넣지 않고, 대화 기록 파일 외의 로컬 경로도 넣지 않는다.
-전송이 `accepted: true`를 보고하면 인계가 끝난 것이다. 작업이 끝날 때까지 기다리지 않는다.
-어느 작업 공간의 세션이 이슈를 맡았고 그 세션에서 질문이 표시된다는 점을 사용자에게 한 줄로 알린 뒤 원래 작업을 계속한다.
+Orca가 메시지를 큐에 넣으면 어느 작업 공간의 세션이 이슈를 맡았고 그 세션에서 질문이 표시된다는 점을 사용자에게 한 줄로
+알린 뒤 원래 작업을 계속한다.
 
 보고는 이 터미널의 Orca 메일함으로 도착하며, 메일함은 이 터미널이 열려 있는 동안만 보고를 보관한다.
 호스트가 백그라운드 명령 종료를 알리는 기능을 제공하면 다음 명령을 백그라운드에서 실행한다.

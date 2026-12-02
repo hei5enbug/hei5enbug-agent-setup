@@ -80,14 +80,10 @@ repository's worktree, also in a task that changes several repositories; the tic
    `git -C <worktree path> branch -D <Orca branch>`. Confirm the name in `orca worktree list`, because
    `orca worktree show` can still report the old one.
 5. Use the handle of the terminal that you used or created. After `orca worktree create`, find the agent terminal with
-   `orca terminal list --worktree id:<worktree id> --json`. Run
-   `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms 60000 --json`, and send only when
-   `wait.satisfied` is true and "Messaging another session" allows it. Wait once more with a longer timeout, and if it
-   is still false, report the handoff as not started.
-6. Send the brief with `orca terminal send --terminal <handle> --text "<brief>" --enter --json`. The brief states the
+   `orca terminal list --worktree id:<worktree id> --json`.
+6. Queue the brief as "Messaging another session" says. The brief states the
    goal, the evidence found so far with file paths, the branch and base, and the acceptance checks. A brief for one
-   result also follows "Handoff for one result". The handoff is done when the send reports `accepted: true`; do not wait
-   for the work to finish.
+   result also follows "Handoff for one result". Once Orca queues it, continue without waiting for the work.
 
 ### Starting an agent in a terminal
 
@@ -109,8 +105,8 @@ repository's worktree, also in a task that changes several repositories; the tic
 - The delegate runs "Cleanup when the task ends" in [Orca worktree status](orca-worktree-status.md) for its repository
   and follows "Answering whether the session can end" in [session cleanup](session-cleanup.md) before reporting.
   It sends the result and each kept worktree's name and reason with
-  `orca orchestration send --to <sender handle> --from "$ORCA_TERMINAL_HANDLE" --subject "Result" --body "<report>"
-  --type status --json`.
+  `orca orchestration send --to <sender handle> --from "$ORCA_TERMINAL_HANDLE" --subject "Result" --body-file -
+  --type status --json`, with the report on stdin.
 - After the report reaches the sender, the delegate closes only its own handoff-owned terminal as its last action,
   with `orca terminal close --terminal "$ORCA_TERMINAL_HANDLE" --json`. Leave the terminal open when the report
   cannot be delivered, a remaining item blocks ending, a question or approval prompt is open, or the delegate's
@@ -120,11 +116,12 @@ repository's worktree, also in a task that changes several repositories; the tic
 
 ## Messaging another session
 
-- `tui-idle` means only that no turn is running. Before each send, read the target with
-  `orca terminal read --terminal <handle> --screen`, and send only when no approval prompt or question is open and the
-  input line is empty. When the target waits on the user, report that instead of waiting; never answer its prompt.
-- Text on the input line can be the host's grey suggestion. Send `--text x`: when the line then shows only `x`, delete
-  it with `--text $'\x7f'` and send. Otherwise delete the `x`, send nothing, and tell the user their text is there.
+- Send every message to another agent with `orca orchestration send --to <handle> --subject "<subject>" --body-file -`,
+  with the message on stdin. For a paired server, include its `--environment`. Orca can hold delivery while the recipient
+  is answering a prompt or has unsent input. The recipient reads mail with
+  `orca orchestration check --terminal "$ORCA_TERMINAL_HANDLE" --json` when notified. Leave its prompts to the user.
+- Use `orca terminal send` only for a shell or a host command such as `/exit` or `/reload-plugins`. Read the target
+  screen first. Type only at the expected prompt with no dialog and no draft beyond a host suggestion.
 - Judge a reply by its last message and status line, never by its task list, which can stay stale.
 
 ## Without Orca
@@ -148,8 +145,7 @@ protected value into it; the session that needs the file reports it to the user.
   in the target worktree's session and end this one; otherwise act on or ask about the items instead of recommending.
 - Never end a session yourself, except for your own handoff-owned terminal as "Handoff for one result" says or a
   child session you started when the cleanup below or "Cleanup of finished members" allows it.
-- Otherwise continue the remaining work, and read the target with `orca terminal read --terminal <handle> --json` only
-  when its result is needed.
+- Otherwise continue the remaining work and read the delegate's report from the queue when needed.
 - When the task ends, finished child worktrees of this repository and of the task's ticket are removed as "Cleanup
   when the task ends" in [Orca worktree status](orca-worktree-status.md) says, whichever session started them, and
   the two bullets below apply only to a child worktree this session started before then.

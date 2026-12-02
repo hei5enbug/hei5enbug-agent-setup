@@ -1084,6 +1084,54 @@
       ]
     },
     {
+      "id": "orca-terminal-send-agent-mail",
+      "host": "both",
+      "kind": "host-fact",
+      "statement": "Orca CLI 1.4.286 directs agent-to-agent messages to the orchestration queue.",
+      "doc_url": "local evidence: Orca CLI 1.4.286, orca terminal send --help (issue #173)",
+      "quote": "To message another agent, use orca orchestration send; never type into its input.",
+      "min_version": "1.4.286",
+      "verified_on": "2026-12-02",
+      "lines": [
+        {
+          "file": "instructions/cross-repository.md",
+          "contains": "Send every message to another agent with `orca orchestration send"
+        }
+      ]
+    },
+    {
+      "id": "orca-claude-mail-holds-for-prompt-and-draft",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "In Orca CLI 1.4.286 with Claude Code 2.1.334, queued mail was held while a question was open or typed input remained, then delivered after the question was answered or the input cleared.",
+      "doc_url": "local evidence: live Orca queue check, issue #173 Observations",
+      "quote": "‘Queued. … is at a prompt that needs a person; delivery is held while it stays open’ and ‘delivery is held until it is sent or cleared’",
+      "min_version": "1.4.286",
+      "verified_on": "2026-12-02",
+      "lines": [
+        {
+          "file": "instructions/cross-repository.md",
+          "contains": "Orca can hold delivery while the recipient"
+        }
+      ]
+    },
+    {
+      "id": "orca-codex-mail-holds-for-question",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "In Orca CLI 1.4.286 with Codex 0.173.0, Orca queued mail while request_user_input was open and notified the recipient once the user answered.",
+      "doc_url": "local evidence: live Orca queue check, issue #173 Observations",
+      "quote": "Queued. Orca can't notify the agent … right now",
+      "min_version": "1.4.286",
+      "verified_on": "2026-12-02",
+      "lines": [
+        {
+          "file": "instructions/cross-repository.md",
+          "contains": "Orca can hold delivery while the recipient"
+        }
+      ]
+    },
+    {
       "id": "codex-rollout-source-exec",
       "host": "codex",
       "kind": "host-fact",

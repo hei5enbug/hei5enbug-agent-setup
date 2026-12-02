@@ -95,13 +95,10 @@ When there is nothing to act on, say so and ask nothing.
 
 ### 5. Run the approved actions
 
-Before any send, run `orca terminal read --terminal <handle> --screen`. Send only when no approval prompt or
-question is open and the input line is empty. Text on the line can be the host's grey suggestion: send
-`--text x` without `--enter`; when the line then shows only `x`, delete it with `--text $'\x7f'` and go on. Otherwise
-delete the `x`, skip that session, and say the user's text is there. Recheck the screen right before an exit command.
-
-- `continue`: `orca terminal send --terminal <handle> --text "<instruction>" --enter --json`.
-- `sleep`: send the exit command for its `agent_type`, wait until the screen shows the shell prompt, and read the
+- `continue` queues the instruction. Before sending it, read [Messaging another session](../../instructions/cross-repository.md#messaging-another-session).
+- `sleep` reads `orca terminal read --terminal <handle> --screen` just before typing the exit command for its
+  `agent_type`. Send with `orca terminal send` only at an idle prompt with no open dialog or typed input.
+  Wait until the screen shows the shell prompt, and read the
   resume command it printed, such as `claude --resume <id>` or `codex resume <id>`. Then run
   `orca worktree set --worktree "id:<worktree_id>" --comment "<one-line sleep note with the resume command> · <previous comment>" --json`,
   leaving the board status alone. If no resume command shows, say so and keep the session's `conversation_name`

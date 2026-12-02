@@ -1,4 +1,4 @@
-"""PreToolUse hook for Bash: run the public boundary, required checks, and Orca placement checks in one process.
+"""PreToolUse hook for Bash: run public boundary, required checks, Orca placement and Orca send checks together.
 
 Each check runs on the same input in that order, within half of the timeout it declares, the budget its own process
 has when it runs alone. The first deny ends the run and is returned with the name of the check that denied. A check
@@ -44,6 +44,7 @@ CHECKS = (
     Check("public_boundary_hook.py", "public_boundary_hook"),
     Check("required_checks_hook.py", "required_checks_hook"),
     Check("orca_placement_hook.py", "orca_placement_hook", needs=("orca", "EnterWorktree", "worktree")),
+    Check("orca_send_guard.py", "orca_send_guard", needs=("orca",)),
 )
 
 

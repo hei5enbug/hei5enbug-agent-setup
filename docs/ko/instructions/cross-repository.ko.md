@@ -86,14 +86,9 @@
    `orca worktree show`는 이전 이름을 표시할 수 있으므로 `orca worktree list`에서 이름을 확인한다.
 5. 사용했거나 만든 터미널의 핸들을 사용한다. `orca worktree create` 뒤에는
    `orca terminal list --worktree id:<worktree id> --json`으로 에이전트 터미널을 찾는다.
-   `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms 60000 --json`을 실행하고,
-   `wait.satisfied`가 true이고 "다른 세션에 메시지 보내기"가 허용할 때만 보낸다. 더 긴 시간 제한으로 한 번 더
-   기다리고, 여전히 false이면 인수인계가 시작되지 않았다고 보고한다.
-6. `orca terminal send --terminal <handle> --text "<brief>" --enter --json`으로 작업 요약을 보낸다.
-   요약에는 목표, 파일 경로를 포함해 지금까지 찾은 근거, 브랜치와 기준 브랜치, 수용 검사를 명시한다. 결과 하나를
-   받는 작업 요약은 "결과 하나를 받는 인수인계"도 따른다.
-
-   전송 결과가 `accepted: true`이면 인수인계가 끝난 것이다. 작업 완료를 기다리지 않는다.
+6. "다른 세션에 메시지 보내기" 절차에 따라 작업 요약을 큐에 넣는다. 요약에는 목표, 파일 경로를 포함해 지금까지 찾은 근거,
+   브랜치와 기준 브랜치, 수용 검사를 명시한다. 결과 하나를 받는 작업 요약은 "결과 하나를 받는 인수인계"도 따른다.
+   Orca가 요약을 큐에 넣으면 작업 완료를 기다리지 않고 계속한다.
 
 ### 터미널에서 에이전트 시작
 
@@ -114,8 +109,8 @@
   보내는 작업 요약에는 이 문장을 넣지 않는다.
 - 대리 세션은 보고하기 전에 자기 저장소에 [Orca worktree 상태](orca-worktree-status.ko.md)의 "작업이 끝날 때의 정리"를
   실행하고, [세션 정리](session-cleanup.ko.md)의 "세션을 끝내도 되는지 답하기"를 따른다. 결과와 유지한 worktree마다의
-  이름과 이유를 `orca orchestration send --to <sender handle> --from "$ORCA_TERMINAL_HANDLE" --subject "Result" --body "<report>"
-  --type status --json`으로 보낸다.
+  이름과 이유를 `orca orchestration send --to <sender handle> --from "$ORCA_TERMINAL_HANDLE" --subject "Result" --body-file -
+  --type status --json`으로 보낸다. 보고 내용은 표준 입력으로 전달한다.
 - 보고가 보낸 쪽에 닿으면 대리 세션은 마지막 동작으로 자기 소유의 인수인계 터미널만
   `orca terminal close --terminal "$ORCA_TERMINAL_HANDLE" --json`으로 닫는다. 보고를 전달할 수 없거나, 남은 항목이 종료를
   막거나, 질문이나 승인 프롬프트가 열려 있거나, 대리 세션의 백그라운드 작업이 아직 돌면 터미널을 열어 둔다. 보고를 보낼 수
@@ -125,11 +120,13 @@
 
 ## 다른 세션에 메시지 보내기
 
-- `tui-idle`은 실행 중인 턴이 없다는 뜻일 뿐이다. 보낼 때마다 `orca terminal read --terminal <handle> --screen`으로
-  대상을 읽고, 열린 승인 창이나 질문이 없고 입력창이 비어 있을 때만 보낸다. 대상이 사용자를 기다리면 기다리지 말고
-  그 사실을 보고한다. 대상의 프롬프트에는 절대 답하지 않는다.
-- 입력창의 글은 호스트의 회색 제안일 수 있다. `--text x`를 보내 입력창에 `x`만 보이면 `--text $'\x7f'`로 지우고
-  보낸다. 아니면 `x`를 지우고 아무것도 보내지 않으며, 사용자에게 그 글이 남아 있다고 알린다.
+- 다른 에이전트에게 보낼 메시지는 모두 `orca orchestration send --to <handle> --subject "<subject>" --body-file -`로 보내고,
+  메시지 본문은 표준 입력으로 전달한다. 페어링된 서버로 보낼 때는 해당 서버의 `--environment`를 지정한다.
+  받는 세션이 프롬프트에 답하고 있거나 입력창에 보내지 않은 글이 있으면 Orca가 전달을 보류할 수 있다.
+  받는 세션은 알림을 받으면 `orca orchestration check --terminal "$ORCA_TERMINAL_HANDLE" --json`으로 메시지를 읽는다.
+  받는 세션의 프롬프트에는 사용자가 답하게 둔다.
+- `orca terminal send`는 셸에 입력하거나 `/exit`, `/reload-plugins` 같은 호스트 명령을 보낼 때만 쓴다. 먼저 대상 화면을 읽는다.
+  예상한 프롬프트가 보이고 대화상자가 닫혀 있으며 입력창이 비어 있거나 호스트의 제안만 있을 때 입력한다.
 - 답은 마지막 메시지와 상태 줄로 판단하고, 늦게 갱신될 수 있는 작업 목록으로 판단하지 않는다.
 
 ## Orca가 없을 때
@@ -152,8 +149,7 @@ Orca CLI나 런타임을 사용할 수 없으면 일반 Git worktree를 사용�
   권한다. 남은 것이 있으면 권하지 않고 그 항목을 처리하거나 그것에 관해 묻는다.
 - 세션을 직접 종료하지 않는다. 다만 "결과 하나를 받는 인수인계"가 말하는 자기 소유의 인수인계 터미널과, 아래 정리나
   "완료된 구성원 정리"가 허용하는 이 세션이 시작한 하위 세션은 예외다.
-- 할 일이 남았으면 계속 진행하고, 대상의 결과가 필요할 때만 `orca terminal read --terminal <handle> --json`으로
-  읽는다.
+- 할 일이 남았으면 계속 진행하고, 위임받은 세션의 보고가 필요할 때 큐에서 읽는다.
 - 작업이 끝나면 이 저장소와 작업 티켓의 완료된 자식 worktree를, 어느 세션이 시작했든,
   [Orca worktree 상태](orca-worktree-status.ko.md)의 "작업이 끝날 때의 정리"대로 삭제한다. 아래 두 항목은 그 전에
   이 세션이 시작한 자식 worktree에만 적용된다.

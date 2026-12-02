@@ -52,7 +52,7 @@ File the issue in this session, and say why in one line, when any of these holds
 - Orca lists no workspace for the owning repository: its clone or one of its worktrees in
   `orca worktree list --repo id:<repoId> --json`.
 - `ORCA_TERMINAL_HANDLE` is unset, or the marker in "Original session" has no `transcript_path`.
-- The send in "Hand off" is not accepted, or no delegate session becomes idle.
+- The message in "Hand off" is not queued, or no delegate session can be started or found.
 
 ## Find the delegate
 
@@ -60,19 +60,10 @@ File the issue in this session, and say why in one line, when any of these holds
 
 1. List the terminals of the workspace and of each of its worktrees with
    `orca terminal list --worktree id:<workspace id> --json`.
-2. Take the first terminal of `<host>` that passes all of these:
-   - `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms 5000 --json` reports `wait.satisfied`.
-   - `orca terminal read --terminal <handle> --screen` shows no open question or approval prompt.
-   - Its input line is empty: send `--text x`; when the line then shows only `x`, delete it with `--text $'\x7f'`.
-     Otherwise delete the `x`, send nothing to that terminal, and go on to the next one.
-3. When none passes, follow [Starting an agent in a terminal](../../../instructions/cross-repository.md#starting-an-agent-in-a-terminal)
+2. Take the first agent terminal of `<host>`.
+3. When none is listed, follow [Starting an agent in a terminal](../../../instructions/cross-repository.md#starting-an-agent-in-a-terminal)
    in the owning workspace. Use the model and effort for any other session in
-   [Session placement](../../../instructions/cross-repository.md#session-placement). Then run
-   `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms 60000 --json`. When `wait.satisfied` is
-   still false after one longer wait, file in this session.
-
-Never answer a prompt in another session. The [messaging rules](../../../instructions/cross-repository.md) cover the
-send and read flags.
+   [Session placement](../../../instructions/cross-repository.md#session-placement).
 
 ## Original session
 
@@ -82,7 +73,8 @@ original session's transcript file. The original terminal handle is `$ORCA_TERMI
 
 ## Hand off
 
-Send one message with `orca terminal send --terminal <handle> --text "<handoff>" --enter --json`. It states:
+Queue one message as [Messaging another session](../../../instructions/cross-repository.md#messaging-another-session) says.
+Include these details in the message.
 
 - to run `skill-issue-creator` for one issue;
 - the gap in a few lines, the owning file's path inside the plugin, and the case's identifiers from step 1;
@@ -93,8 +85,8 @@ Send one message with `orca terminal send --terminal <handle> --text "<handoff>"
 Follow [Handoff for one result](../../../instructions/cross-repository.md#handoff-for-one-result) for the brief's
 terminal ownership sentence and the sender's cleanup after the delegate's terminal closes.
 
-Include no secret and no local path other than the transcript file. The handoff is done when the send reports
-`accepted: true`; do not wait for the work. Tell the user in one line which workspace's session took the issue and that
+Include no secret and no local path other than the transcript file. Once Orca queues the message, tell the user in
+one line which workspace's session took the issue and that
 its questions appear there, then continue the original task.
 
 The report arrives in this terminal's Orca mailbox, which keeps it only while this terminal is open. When the host

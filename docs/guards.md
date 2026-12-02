@@ -250,6 +250,20 @@ here-document body checks only such substitutions. On Codex, trust the hook in `
   or on another platform, the command is allowed. Set the option to `0`, `off`, `false`, or `no` to turn the rule off;
   a value that is not a non-negative integer uses 2048. On Codex, set `HEI5ENBUG_SESSION_MEMORY_MIN_MB`.
 
+## Orca terminal send
+
+The Bash dispatcher runs `scripts/orca_send_guard.py` before `orca terminal send`:
+
+| Target and text | Decision |
+|---|---|
+| Agent terminal, plain text | Denies the send and names `orca orchestration send --to <handle>`. |
+| Agent terminal, host command | Reads the screen once. Denies the send if a dialog is open or the input line holds typed text. An empty line or a host suggestion is allowed. |
+| Shell, missing agent identity, or failed or timed-out Orca read | Allows the send. |
+
+A host command occupies one line. It starts with `/` and a name made of letters, digits, hyphens, or colons, followed
+by a space or the end of the line. A path such as `/tmp/work/demo.txt` is plain text. For sending and receiving agent
+messages, see [Messaging another session](../instructions/cross-repository.md#messaging-another-session).
+
 ## Orca status
 
 One hook script, `scripts/orca_status_hook.py`, keeps the session's tab title and reminds it of a missing name or tab
@@ -453,9 +467,9 @@ and answers on its own:
 - Every other hook, including a `Stop` hook that would otherwise continue the turn, exits with status 0 and no output,
   so the agent's work continues.
 
-The three `PreToolUse` checks on `Bash`, the public boundary hook, the required checks hook, and the Orca placement
-hook, run in one process, `scripts/bash_pretool_checks.py`, registered with a 40-second timeout, the sum of their own.
-It runs them in that order on the same input, each within half of the timeout it declares, counted from its own start
+The Bash `PreToolUse` dispatcher, `scripts/bash_pretool_checks.py`, has a 40-second timeout. It runs the public
+boundary, required checks, Orca placement, and Orca terminal send checks in that order on the same input.
+Each runs within half of its declared timeout, counted from its own start
 except for the first, which counts from the launcher start. The first deny ends the run and is returned with the name
 of the check that denied. A check that raises or runs out of its budget uses its own failure or timeout behavior. If
 it allows the call, the dispatcher continues with the remaining checks and reports any error as a system message.

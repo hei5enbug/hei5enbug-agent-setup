@@ -1,4 +1,4 @@
-"""The Bash PreToolUse dispatcher runs the public boundary, required checks, and Orca placement checks in one process.
+"""The Bash PreToolUse dispatcher runs public boundary, required checks, Orca placement and Orca send checks together.
 
 The logic tests drive `run_checks` with seeded fake checks. The equivalence tests run each real check alone and the
 dispatcher on the same input and compare the decision the host would take from the separate hooks with the decision
@@ -25,7 +25,7 @@ import hook_runtime  # noqa: E402
 
 PUBLIC_REPO = "demo-owner/demo-public"
 HOME_PATH = "/home/" + "jdoe" + "/project"
-ORDER = ("public_boundary_hook.py", "required_checks_hook.py", "orca_placement_hook.py")
+ORDER = ("public_boundary_hook.py", "required_checks_hook.py", "orca_placement_hook.py", "orca_send_guard.py")
 BASH_EVENT = "PreToolUse"
 
 
@@ -75,7 +75,7 @@ def test_출력_없이_통과하는_검사들은_모두_실행되고_출력도_�
     stdout, stderr, code = dispatcher.run_checks(event_bytes("ls /tmp/work"), checks, start=hook_runtime.time.time())
     # then
     assert (stdout, stderr, code) == ("", "", 0)
-    assert calls() == ["pass_0", "pass_1", "pass_2"]
+    assert calls() == ["pass_0", "pass_1", "pass_2", "pass_3"]
 
 
 def test_종료_상태_2로_막은_검사는_이름과_함께_반환되고_뒤_검사는_실행되지_않는다(fakes):
@@ -189,16 +189,16 @@ def test_입력에_필요한_낱말이_없으면_그_검사는_불러오지도_�
     assert calls() == ["ran"] and "skipped" not in sys.modules
 
 
-def test_합친_등록의_timeout은_합쳐진_세_검사의_예산_합이다():
+def test_합친_등록은_40초를_유지하고_검사_예산의_합은_그_안에_든다():
     # given
-    merged = sum(hook_runtime.DECLARED_TIMEOUTS[(script, BASH_EVENT)] for script in ORDER)
     registered = json.loads((REPO_ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
     # when
     entry = [handler for group in registered for handler in group["hooks"]
              if "bash_pretool_checks.py" in handler["command"]]
     # then
-    assert [handler["timeout"] for handler in entry] == [merged]
-    assert hook_runtime.DECLARED_TIMEOUTS[("bash_pretool_checks.py", BASH_EVENT)] == merged
+    assert [handler["timeout"] for handler in entry] == [40]
+    assert hook_runtime.DECLARED_TIMEOUTS[("bash_pretool_checks.py", BASH_EVENT)] == 40
+    assert sum(check.budget() for check in dispatcher.CHECKS) < 40
     assert [check.script for check in dispatcher.CHECKS] == list(ORDER)
 
 
