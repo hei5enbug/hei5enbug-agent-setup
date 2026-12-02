@@ -24,46 +24,35 @@ limitation and finish without a call.
 
 ## Reviewer selection
 
-When the review is due under the rule above, send the completed draft to exactly one reviewer that the mapping
-below selects, in a read-only session whose only writable path is the runner's scratch folder. Give the reviewer the frozen intent, relevant authoritative evidence,
-and the complete draft. The reviewer returns findings only; the authoring session keeps every final
-decision.
+Use exactly one role for the final deliverable. A request ending in code uses the implementation row even
+when it also included a plan.
 
-| Authoring model family | Reviewer | Reasoning effort |
+| Deliverable | Role | What it checks |
 |---|---|---|
-| Claude | `gpt-6.2-sol` | `high` (up to `xhigh`) |
-| GPT | `claude-opus-5-5` | `high` |
+| Plan, design, RFC, or issue body | `challenger` | Unsupported or wrong judgments, missed alternatives, and contradictions, with evidence |
+| Implementation change | `qa` | Each acceptance condition against the specification and tests, with severity and a traced reproduction path for defects |
 
-The coordinating session picks one reviewer and effort from the table. For Claude-authored work, use `xhigh`
-when the [shared effort rule](model-routing.md#keep-role-settings-fixed) calls for it. Use `gpt-6.2-astra` at `xhigh` only with the user's approval for this review under
-[Astra use](model-routing.md#astra-use). Report the choice and reason. An approved Astra reviewer may split
-the review across read-only subagents and return one findings list. A GPT-authored result always goes to `claude-opus-5-5` at `high`.
+Use the actual authoring model family. Code that a delegated worker wrote belongs to that worker's model family.
+If both families materially contributed, record their contributions and use the final authoring family. Treat the
+result as hard when the worker decision selected a hard cell or the plan went through the advisor.
 
-Select the actual authoring model family, not the execution host. Code that a delegated worker wrote belongs to
-that worker's model family. GPT authoring in Claude Code follows the GPT row. If both families materially
-contribute, record their contribution and use the final authoring family for the one reviewer. Do not claim
-independence from every contributor or add review calls.
+| Authoring family and difficulty | Challenger | QA | Effort |
+|---|---|---|---|
+| Claude, default | `gpt-6.2-sol` | `gpt-6.2-sol` | `high` |
+| Claude, hard | `gpt-6-astra` | `gpt-6.2-astra` | `high` |
+| GPT, any difficulty | `claude-opus-5-5` | `claude-opus-5-5` | `high` |
 
-Use the pinned model ID exactly and record it. Do not look up a newer release, follow a provider alias, or
-substitute another model tier or a lower reasoning effort than this selection. The reviewer must not edit
-the draft, repository, or external state.
+Run `role_runner.py <role> --author-family claude|gpt --assignment <file> --result <file>`. Add `--hard` when
+the hard condition applies. The runner selects the pin and verifies the actual model and effort from host records
+and its write limit. Neither role has a fallback. The listed Astra pins run without model approval under
+[Astra use](model-routing.md#astra-use). The approval rule for earlier reviews still applies.
+Do not enable extra billing or change authentication to make validation available.
 
-Keep the main session's model and effort unchanged. Pass the reviewer's model and effort explicitly to a
-separate host runner, and verify the actual model and effort from host records, and the write limit, before counting
-the review as complete. The runner gives the reviewer a sandbox whose only writable path is its per-run scratch folder.
-Run the independent validation call as `role_runner.py reviewer --validation`, so the reviewer can run the project's
-tests, calculations, and installs inside that folder and edit nothing else; a Claude reviewer starts in that folder and
-works on a copy of the repository.
-Give the reviewer the check commands you ran with their results so it can rerun them. A silent fallback or effort cap
-is not a completed review. Do not enable extra billing or change authentication to make the review available.
-
-For an implementation review, provide the accepted scope, complete change diff, relevant source paths,
-acceptance criteria, and check results instead of the conversation history. Also provide the callers and consumers
-of each changed function, contract, schema, or setting that the author found, and baseline measurements, such as a
-previous run time, when the change can affect them. Include necessary untracked files; a tracked-only diff can omit
-the implementation. Return concise findings with severity and evidence, and name
-the one fact the change is safe because of and how far it was proven: asserted, cited at `file:line`, argued step by
-step, executed by a script or test, or reproduced in the running app.
+Give the selected role the frozen intent, authoritative evidence, and complete result. The decision role reads
+the sources in place and runs no tests. The change role runs checks on its scratch copy of the current worktree,
+with the original repository read-only. Include necessary untracked files, the accepted scope, full diff, check
+commands and results, relevant paths, callers and consumers of changed contracts, and relevant baseline measurements.
+The authoring session keeps all final decisions.
 
 ## Review checks
 
@@ -118,6 +107,6 @@ once, and reject unsupported scope expansion. Do not run another model review af
 
 Report the result in the reply, never in the deliverable. When the review ran, give one line with the link or path
 of the review result, such as the reviewer's result file or the comment that holds the findings, and state each
-finding left unresolved; give no reviewer model, effort, pass count, finding categories, or safety proof, apart from
-the one line that states the `gpt-6.2-astra` choice and its reason. When validation could not run or the user
-declined it, state that, and why, in one line.
+finding left unresolved. Give no reviewer model, effort, pass count, finding categories, or safety proof. For a hard
+Astra run, the only exception is one line with the actual model, effort, and reason for the hard classification.
+When validation could not run or the user declined it, state that, and why, in one line.

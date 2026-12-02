@@ -5,9 +5,11 @@ from __future__ import annotations
 import copy
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
+from functools import cache
 from pathlib import Path
 from unittest.mock import patch
 
@@ -23,7 +25,19 @@ import mr_record as rec  # noqa: E402
 
 ROLES = mr_cli.recorded_roles()
 OPUS_HIGH, OPUS_XHIGH, FABLE_HIGH, FABLE_XHIGH = rec.CANDIDATES
-REGISTRY = json.loads((REPO_ROOT / "config" / "model-registry.json").read_text(encoding="utf-8"))
+REVIEWER_RELEASE = "v2.30.0"
+
+
+@cache
+def recorded_reader(path: str) -> str:
+    """Read the release that this historical review comparison checked."""
+    return subprocess.run(
+        ["git", "show", f"{REVIEWER_RELEASE}:{path}"], cwd=REPO_ROOT,
+        check=True, capture_output=True, text=True, encoding="utf-8",
+    ).stdout
+
+
+REGISTRY = json.loads(recorded_reader("config/model-registry.json"))
 
 
 def outcome(passed: dict, cost: dict | None = None, wall: dict | None = None) -> list[dict]:
@@ -302,10 +316,6 @@ def transformed(read, winner_model: str, effort: str):
     return reader
 
 
-def real_reader(path: str) -> str:
-    return (REPO_ROOT / path).read_text(encoding="utf-8")
-
-
 BASELINE_REVIEWER_TEXT = {
     "instructions/independent-model-validation.md": (
         ("| GPT | `claude-opus-5-5` | `high` |", "| GPT | `claude-opus-5-5` or `claude-fable-5-2` | `high` or `xhigh` |"),
@@ -337,7 +347,7 @@ BASELINE_REGISTRY["runner"]["independent_review"]["gpt"] = [rec.OPUS, rec.FABLE]
 
 def baseline_reader(path: str) -> str:
     """Return a file's text as it was before the reviewer decision, so the baseline rules stay tested after it."""
-    text = real_reader(path)
+    text = recorded_reader(path)
     for new, old in BASELINE_REVIEWER_TEXT.get(path, ()):
         assert new in text, (path, new)
         text = text.replace(new, old)
@@ -383,7 +393,7 @@ class PinConsistencyTest(unittest.TestCase):
 
         # When
         before = mr_pins.pin_problems(record, BASELINE_REGISTRY, baseline_reader)
-        after = mr_pins.pin_problems(record, registry, real_reader)
+        after = mr_pins.pin_problems(record, registry, recorded_reader)
 
         # Then
         self.assertGreaterEqual(len(before), 4)
@@ -396,7 +406,7 @@ class PinConsistencyTest(unittest.TestCase):
         record = record_of(passed, {0: 1.0, 1: 0.5, 2: 1.0, 3: 1.0})
         registry = copy.deepcopy(REGISTRY)
         registry["runner"]["independent_review"]["gpt"] = [rec.OPUS]
-        swapped = transformed(real_reader, rec.OPUS, "xhigh")
+        swapped = transformed(recorded_reader, rec.OPUS, "xhigh")
         mixed = lambda path: swapped(path).replace("| GPT | `claude-opus-5-5` | `xhigh` |", "| GPT | `claude-opus-5-5` | `high` or `xhigh` |")
 
         # When
@@ -424,7 +434,7 @@ class PinConsistencyTest(unittest.TestCase):
     def test_규칙_문서의_문구가_바뀌어_위치를_못_찾으면_알린다(self):
         """핀 위치의 앵커 문구를 찾지 못하면 어디를 고쳐야 하는지 알리는 문제를 돌려준다."""
         # Given
-        broken = lambda path: real_reader(path).replace("The coordinating session picks one reviewer", "A coordinating session picks one reviewer")
+        broken = lambda path: recorded_reader(path).replace("The coordinating session picks one reviewer", "A coordinating session picks one reviewer")
 
         # When
         problems = mr_pins.pin_problems(rec.pending_record(84, ROLES), REGISTRY, broken)
@@ -588,14 +598,15 @@ class CommandTest(unittest.TestCase):
     def test_검토_핀은_과거_기록의_승자나_현재_기록의_소유자_결정을_따른다(self):
         """과거 기록은 Fable 설정으로 통과하고 현재 기록은 소유자가 정한 검토자 설정으로 통과한다."""
         # Given
-        historical_record = json.loads(mr_cli.RECORD_PATH.read_text(encoding="utf-8"))
+        released_record = mr_cli.RECORD_PATH.read_text(encoding="utf-8")
+        historical_record = json.loads(released_record)
         historical_record.pop("owner_override", None)
         registry = copy.deepcopy(REGISTRY)
         registry["runner"]["independent_review"]["gpt"] = [rec.FABLE]
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             files = {"config/model-registry.json": json.dumps(registry), "record.json": json.dumps(historical_record)}
-            files.update({path: transformed(real_reader, rec.FABLE, "high")(path) for path in BASELINE_REVIEWER_TEXT})
+            files.update({path: transformed(recorded_reader, rec.FABLE, "high")(path) for path in BASELINE_REVIEWER_TEXT})
             for name, content in files.items():
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -605,7 +616,10 @@ class CommandTest(unittest.TestCase):
             with patch.object(sys, "argv", ["mr_cli.py", "check"]):
                 with patch.object(mr_cli, "REPO_ROOT", root), patch.object(mr_cli, "RECORD_PATH", root / "record.json"):
                     historical = mr_cli.main()
-                current = mr_cli.main()
+                    for name in ("config/model-registry.json", *BASELINE_REVIEWER_TEXT):
+                        (root / name).write_text(recorded_reader(name), encoding="utf-8")
+                    (root / "record.json").write_text(released_record, encoding="utf-8")
+                    current = mr_cli.main()
 
             # Then
             self.assertEqual((0, 0), (historical, current))
@@ -618,7 +632,7 @@ class CommandTest(unittest.TestCase):
         registry["runner"]["independent_review"].update(claude=["gpt-6.1-terra"], effort="xhigh")
 
         # When
-        problems = mr_pins.pin_problems(record, registry, real_reader)
+        problems = mr_pins.pin_problems(record, registry, recorded_reader)
 
         # Then
         self.assertIn("registry runner.independent_review.claude is not ['gpt-6.2-sol']", problems)

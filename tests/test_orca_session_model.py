@@ -49,8 +49,8 @@ class CodexWorkerRowTest(unittest.TestCase):
         # Then
         self.assertEqual(default, auto)
         for text in (auto, sonnet):
-            self.assertIn(f"`{luna}` for easy work", text)
-            self.assertIn(f"`{sol}` for hard or unsure work", text)
+            self.assertIn(f"`{luna}` for a closed, non-hard assignment", text)
+            self.assertIn(f"`{sol}` otherwise", text)
             self.assertNotIn(terra_model, text)
         self.assertIn(f"`{terra_model}` at `xhigh`", terra)
         self.assertNotIn(luna, terra)
@@ -67,7 +67,7 @@ class CodexWorkerRowTest(unittest.TestCase):
         # Then
         self.assertIn("names no model", reason)
         self.assertIn(f"`{pin}` at `high` in Codex", reason)
-        self.assertIn("for easy work", reason)
+        self.assertIn("for a closed, non-hard assignment", reason)
 
 
 if __name__ == "__main__":

@@ -204,10 +204,16 @@ async function pinSpawn($, e, next, unrecorded, options) {
   const pinned = table.pins.get(e.subagentType);
   if (pinned === undefined) return next(e);
   const policy = e.subagentType === WORKER_AGENT ? await workerPolicy($, options) : undefined;
+  if (policy?.setting === "codex") {
+    return { deny: "implementation_worker=codex selects GPT. Use the implementation role runner with --worker-cell." };
+  }
   const declared = policy === undefined ? pinned : { ...pinned, primary: policy.pin };
   if (await consumeRetryNotice($, e.subagentType)) {
-    if (policy?.allowFallback === false) {
+    if (policy?.setting === "claude") {
       return { deny: `${e.subagentType} failed model verification. Stop the delegation and report the cause.` };
+    }
+    if (policy !== undefined && !["haiku", "sonnet", "opus", "sol"].includes(policy.setting)) {
+      return { deny: `${e.subagentType} failed model verification. Inspect partial work and take the same worker cell's fallback.` };
     }
     return { deny: fallbackDenial($.plugin.root, e.subagentType, declared.access) };
   }

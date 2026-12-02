@@ -27,15 +27,12 @@ class CodexWorkerContractTest(unittest.TestCase):
         # Given
         expected = (
             "[implementation delegation rules](implementation-delegation.md)",
-            "Delegate implementation to the plugin `worker` role, by the model in the session line \"Codex worker model\": "
-            "`auto` means choose per assignment by [Worker model by difficulty](model-routing.md#worker-model-by-difficulty)",
-            "Pass the chosen model and the effort from that line explicitly on every spawn, because the role file sets neither.",
-            "The line `claude-sonnet-5-5` selects the Claude route first:",
-            "implementation --host codex --fallback --instructions <Source directory>/agents/worker.md --add-dir <dir> "
-            "--assignment <file> --result <file>",
-            "When it exits 3 or 4, inspect the partial diff and spawn the `worker` role by difficulty as above.",
-            "When the GPT `worker` is primary and fails, is unavailable, or stops on a usage limit, stop its run and inspect its partial diff.",
-            "Give the remaining work to the same runner command, which runs `claude-sonnet-5-5` as the fallback.",
+            "`codex_worker_model=auto`",
+            "use its primary and fallback for the assignment",
+            "spawn the plugin `worker` with the explicit model and effort",
+            "--host codex --worker-cell <cell>",
+            "continue unfinished work through the Sonnet runner",
+            "If fixed Sonnet fails, use the cell's GPT member once.",
         )
 
         # When
@@ -317,8 +314,8 @@ class CodexWorkerContractTest(unittest.TestCase):
         self.assertNotIn("grading role", scout)
 
 
-    def test_내장_에이전트는_모두_금지하고_네_플러그인_역할을_설치한다(self):
-        """내장 역할은 금지하고 훅이 설치한 여섯 플러그인 역할을 보존한다."""
+    def test_내장_에이전트는_금지하고_다섯_플러그인_역할을_설치한다(self):
+        """내장 역할은 금지하고 훅이 설치한 다섯 플러그인 역할을 보존한다."""
         # Given
         text = CODEX_AGENTS.read_text(encoding="utf-8")
 

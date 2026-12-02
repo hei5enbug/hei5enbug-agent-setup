@@ -225,7 +225,7 @@ class ModelPinTest(unittest.TestCase):
     def test_Claude_에이전트_정의는_전체_모델_ID를_고정한다(self):
         """플러그인 에이전트 정의는 별칭이 아니라 고정된 전체 모델 ID를 쓴다."""
         # Given
-        definitions = sorted((REPO_ROOT / "agents").glob("*.md"))
+        definitions = [REPO_ROOT / path for path in json.loads((REPO_ROOT / ".claude-plugin/plugin.json").read_text())["agents"]]
 
         # When
         models = {path.name: frontmatter(path)["model"] for path in definitions}
@@ -234,8 +234,9 @@ class ModelPinTest(unittest.TestCase):
         self.assertEqual(
             {
                 "scout.md": PINS["claude-sonnet"],
+                "advisor.md": PINS["claude-fable"],
                 "browser-reader.md": PINS["claude-haiku"],
-                "worker.md": PINS["claude-haiku"],
+                "worker.md": PINS["claude-sonnet"],
                 "designer.md": PINS["claude-opus"],
                 "reviewer.md": PINS["claude-opus"],
             },
@@ -254,7 +255,7 @@ class ModelPinTest(unittest.TestCase):
             ),
             "codex-worker.toml": (
                 "worker", None,
-                'Pass the chosen model and the effort from that line explicitly on every spawn, because the role file sets neither.',
+                'spawn the plugin `worker` with the explicit model and effort.',
             ),
             "codex-designer.toml": (
                 "designer", None,
@@ -323,7 +324,7 @@ class ModelPinTest(unittest.TestCase):
     def test_Claude_에이전트_정의는_레지스트리의_claude_agents와_같다(self):
         """agents 폴더의 정의마다 claude_agents 항목이 있고 model과 effort가 그 항목과 같다."""
         # Given
-        definitions = sorted((REPO_ROOT / "agents").glob("*.md"))
+        definitions = [REPO_ROOT / path for path in json.loads((REPO_ROOT / ".claude-plugin/plugin.json").read_text())["agents"]]
 
         # When
         observed = {}
@@ -334,6 +335,51 @@ class ModelPinTest(unittest.TestCase):
 
         # Then
         self.assertEqual(expected, observed)
+
+    def test_advisor의_모델과_대체_순서가_호스트마다_정해져_있다(self):
+        """Advisor는 Fable high로 시작하고 호스트마다 정해진 순서로 대체하며 Codex 역할 파일을 두지 않는다."""
+        # Given
+        pin = REGISTRY["claude_agents"]["hei5enbug-agent-setup:advisor"]
+
+        # When
+        routes = {host: [(entry["model"], entry["effort"]) for entry in entries]
+                  for host, entries in REGISTRY["runner"]["advisor_fallbacks"].items()}
+
+        # Then
+        self.assertEqual(("claude-fable-5-2", "high", "read"), (pin["model"], pin["effort"], pin["access"]))
+        self.assertEqual({
+            "claude": [("gpt-6.2-astra", "xhigh"), ("claude-opus-5-5", "xhigh")],
+            "codex": [("claude-opus-5-5", "xhigh"), ("gpt-6.2-astra", "xhigh"), ("gpt-6.2-sol", "xhigh")],
+        }, routes)
+        self.assertNotIn("advisor", REGISTRY["codex_agents"])
+        self.assertFalse((REPO_ROOT / ".codex/agents/advisor.toml").exists())
+        self.assertFalse((REPO_ROOT / "standalone-agents/codex-advisor.toml").exists())
+
+    def test_작업자와_검증의_모델_고정값은_작업_칸과_산출물에_따라_정해진다(self):
+        """작업자 네 칸의 기본과 대체, 검증 역할의 난이도별 모델과 사고 강도는 정해진 고정값을 쓴다."""
+        # Given
+        runner = REGISTRY["runner"]
+
+        # When
+        workers = {cell: [(entry["model"], entry["effort"], entry.get("max_effort"))
+                          for entry in (route["primary"], route["fallback"])]
+                   for cell, route in runner["worker_routes"].items()}
+        validators = {role: [(pins[key]["model"], pins[key]["effort"])
+                             for key in ("default", "hard", "gpt_author")]
+                      for role, pins in runner["independent_validation"].items()}
+
+        # Then
+        self.assertEqual({
+            "closed": [("gpt-6-luna", "high", None), ("claude-sonnet-5-5", "high", None)],
+            "closed-hard": [("gpt-6.2-sol", "high", "xhigh"), ("claude-sonnet-5-5", "high", None)],
+            "open": [("claude-sonnet-5-5", "high", None), ("gpt-6.2-sol", "high", None)],
+            "open-hard": [("claude-opus-5-5", "high", None), ("gpt-6.2-sol", "xhigh", None)],
+        }, workers)
+        self.assertEqual({
+            "challenger": [("gpt-6.2-sol", "high"), ("gpt-6-astra", "high"), ("claude-opus-5-5", "high")],
+            "qa": [("gpt-6.2-sol", "high"), ("gpt-6.2-astra", "high"), ("claude-opus-5-5", "high")],
+        }, validators)
+        self.assertEqual("gpt-6-astra", PINS["gpt-astra-decision"])
 
     def test_모델_라우팅의_기능별_고정값_표는_레지스트리와_같다(self):
         """model-routing.md의 Capability pins 표는 레지스트리 capabilities와 행마다 같다."""
@@ -418,13 +464,15 @@ class ModelPinTest(unittest.TestCase):
                     (ranged if covered else fixed).append((f"capabilities.{capability}.{host}.{slot}", entry))
         for name, entry in REGISTRY["claude_agents"].items():
             fixed.append((f"claude_agents.{name}", {k: v for k, v in entry.items() if k != "fallback"}))
-            cases = fixed if entry["role"] == "designer" else ranged
-            cases.append((f"claude_agents.{name}.fallback", entry["fallback"]))
+            cases = fixed if entry["role"] in ("advisor", "designer") else ranged
+            if "fallback" in entry:
+                cases.append((f"claude_agents.{name}.fallback", entry["fallback"]))
         for name, entry in REGISTRY["codex_agents"].items():
-            cases = fixed if name in ("browser-reader", "designer") else ranged
+            cases = fixed if name in ("advisor", "browser-reader", "designer") else ranged
             cases.append((f"codex_agents.{name}", {k: v for k, v in entry.items() if k != "fallback"}))
-            cases = fixed if name == "designer" else ranged
-            cases.append((f"codex_agents.{name}.fallback", entry["fallback"]))
+            if "fallback" in entry:
+                cases = fixed if name == "designer" else ranged
+                cases.append((f"codex_agents.{name}.fallback", entry["fallback"]))
         runner = REGISTRY["runner"]
         ranged.append(("runner", {"effort": runner["effort"], "max_effort": runner.get("max_effort")}))
         ranged.append(("runner.review_cross_family_fallback", runner["review_cross_family_fallback"]))
@@ -499,6 +547,7 @@ class ModelPinTest(unittest.TestCase):
         pairs = [
             (f"claude_agents.{name}", entry["model"], entry["fallback"]["model"])
             for name, entry in REGISTRY["claude_agents"].items()
+            if "fallback" in entry
         ] + [
             (f"codex_agents.{name}", entry["model"], entry["fallback"]["model"])
             for name, entry in REGISTRY["codex_agents"].items()

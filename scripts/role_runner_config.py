@@ -7,12 +7,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-ROLES = ("scout", "researcher", "reviewer", "worker")
 ASSIGNED_ROLE_ENV = "HEI5ENBUG_ASSIGNED_ROLE"
 REVIEW_MODEL_ENV = "HEI5ENBUG_REVIEW_MODEL"
 PARENT_SESSION_ENV = "HEI5ENBUG_PARENT_SESSION"
 REGISTRY_PATH = Path(__file__).resolve().parents[1] / "config" / "model-registry.json"
 REGISTRY = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+ADVISOR_AGENT = "hei5enbug-agent-setup:advisor"
+ADVISOR_FALLBACKS = REGISTRY["runner"]["advisor_fallbacks"]
+VALIDATION_ROLES = REGISTRY["runner"]["independent_validation"]
+WORKER_ROUTES = REGISTRY["runner"]["worker_routes"]
+ROLES = ("scout", "researcher", "reviewer", "worker", "advisor", *VALIDATION_ROLES)
 ROLE_EFFORT = REGISTRY["runner"]["effort"]
 ROLE_ENTRY = {"effort": ROLE_EFFORT, "max_effort": REGISTRY["runner"].get("max_effort")}
 CODEX_SKILLS_OFF = ("-c", "skills.max_context_tokens=1")
@@ -34,7 +38,10 @@ HOSTS = ("claude", "codex")
 WRITING_CAPABILITIES = ("implementation", "design", "language")
 ROOT = Path(__file__).resolve().parents[1]
 AGENT_TARGET = "agent"
-ROLE_DEFINITIONS = {"researcher": "scout"}
+ROLE_DEFINITIONS = {
+    "researcher": "agents/scout.md",
+    **{role: f"instructions/roles/{role}.md" for role in VALIDATION_ROLES},
+}
 WEB_TOOLS = ("WebSearch", "WebFetch")
 MCP_TOOL_RULE = "mcp__*"
 READ_SHELL_RULES = (
@@ -67,45 +74,10 @@ SCRATCH_VARIABLES = {
     "PIP_CACHE_DIR": "cache/pip",
 }
 VALIDATION_PACKAGE_HOSTS = ("pypi.org", "files.pythonhosted.org", "registry.npmjs.org")
-VALIDATION_ROLE = "reviewer"
-REVIEWER_BAN = re.compile(
-    r"Never modify files, branches, or worktrees\.\s+Never run\s+build, test, install, or network commands\."
-)
-VALIDATION_RULE = (
-    "Validation mode: run the project's tests, scripts, and calculations to check the claims under review. "
-    "The only path you may write is the folder the TMPDIR environment variable names, which is your scratch folder; "
-    "every cache and temporary folder already points into it. Reuse the project's existing environment read-only when "
-    "one exists, and install a dependency a check needs into the scratch folder only when the environment is missing or "
-    "does not fit the check. Use the network only for those installs. Edit no file outside the scratch folder, "
-    "make no commit or push, and change no external state. Report each command you ran with its result."
-)
 CLAUDE_SCRATCH_RULE = (
     "Your working directory is your scratch folder, the only path your shell can write. The repository is at {repository}: "
     "read it by absolute path, and run git as `git -C {repository} <subcommand>`."
 )
-CLAUDE_VALIDATION_COPY = (
-    " To run a check that needs the repository, copy what it needs into the scratch folder first, for example "
-    "`mkdir repo && git -C {repository} archive HEAD | tar -x -C repo`, and run it there."
-)
-VALIDATION_SENTENCE = (
-    'You are an assigned reviewer under the "Assigned workers" rules: start no agents, make no commit or push, '
-    "change no external state, and return findings only under the role's output contract."
-)
-SPLIT_REVIEW_MODEL = REGISTRY["pins"]["gpt-astra"]
-SPLIT_REVIEW_EFFORT = "xhigh"
-VALIDATION_SPLIT_SENTENCE = (
-    'You are an assigned reviewer under the "Assigned workers" rules: you may split the review by area across several '
-    "read-only subagents, give each the same limits, and merge their results into one findings list, start no other "
-    "agent, make no commit or push, change no external state, and return findings only under the role's output contract."
-)
-
-
-def validation_sentence(model: str, effort: str) -> str:
-    """The reviewer sentence of a validation run: only the stronger model at its highest effort may split the review."""
-    split = (model, effort) == (SPLIT_REVIEW_MODEL, SPLIT_REVIEW_EFFORT)
-    return VALIDATION_SPLIT_SENTENCE if split else VALIDATION_SENTENCE
-
-
 def worker_sentence(network: str) -> str:
     return (
         'You are an assigned worker under the "Assigned workers" rules: start no agents, make no commit or push, '
@@ -128,6 +100,9 @@ ROLE_SENTENCES = {
         "use no network, make no edits, and return findings only under the role's output contract."
     ),
     "worker": worker_sentence(NO_NETWORK_RULE),
+    "advisor": "You are the assigned advisor. Use read-only tools and no network.",
+    "challenger": "You are the assigned challenger. Make no edits and start no agents.",
+    "qa": "You are the assigned QA worker. Keep checks and writes inside the scratch folder and start no agents.",
 }
 EXIT_OK = 0
 EXIT_USAGE = 2
@@ -172,7 +147,11 @@ class Run:
     web_tools: tuple[str, ...] = ()
     mcp: bool = False
     user_requested: bool = False
-    validation: bool = False
+    alternatives: tuple[dict, ...] = ()
+
+    @property
+    def validation(self) -> bool:
+        return self.role == "qa"
     service_tier: str | None = None
 
 
@@ -192,6 +171,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--name")
     parser.add_argument("--mcp", action="store_true")
     parser.add_argument("--user-requested", action="store_true", dest="user_requested")
-    parser.add_argument("--validation", action="store_true")
+    parser.add_argument("--author-family", choices=("claude", "gpt"))
+    parser.add_argument("--hard", action="store_true")
+    parser.add_argument("--main-is-opus", action="store_true")
+    parser.add_argument("--worker-cell", choices=WORKER_ROUTES)
     parser.add_argument("--service-tier", choices=SERVICE_TIERS, dest="service_tier")
     return parser

@@ -34,7 +34,7 @@ main, asks the user, and accepts the result.
 | Independent review and final acceptance | main |
 
 The wording pass changes no design content, so the model family of the `design` worker is the authoring family for
-reviewer selection. When this skill runs inside a larger request, it runs no review of its own; the coordinating
+role selection. When this skill runs inside a larger request, it runs no review of its own; the coordinating
 session runs the one final review.
 
 ## Authority and resources

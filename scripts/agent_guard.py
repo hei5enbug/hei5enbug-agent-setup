@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import built_in_agents  # noqa: E402
 import hook_runtime  # noqa: E402
 from approval_state import recorded_worker_pair  # noqa: E402
-from plugin_toggles import detect_host, enabled, valid_worker_pair, worker_setting  # noqa: E402
+from plugin_toggles import automatic_gpt_workers, detect_host, enabled, valid_worker_pair, worker_setting  # noqa: E402
 
 
 CODEX_BUILT_INS = {"default", "explorer"}
@@ -28,7 +28,7 @@ LUNA_EFFORT_TEXT = " or ".join(f"`{effort}`" for effort in LUNA_EFFORTS)
 LUNA_DENIAL = f"GPT Luna assignments must use `{LUNA_MODEL}` with {LUNA_EFFORT_TEXT}."
 AUTO_WORKER = "auto"
 CLAUDE_WORKER_ROUTE = REGISTRY["pins"]["claude-sonnet"]
-AUTO_WORKER_MODELS = tuple(REGISTRY["runner"]["worker_auto_models"])
+AUTO_WORKER_MODELS = automatic_gpt_workers(REGISTRY)
 
 
 def toml_name(text: str) -> str | None:

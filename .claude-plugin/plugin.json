@@ -1,7 +1,7 @@
 {
   "name": "hei5enbug-agent-setup",
   "displayName": "Hei5enbug Agent Skills",
-  "version": "2.30.0",
+  "version": "2.31.0",
   "description": "Portable agent skills for repeatable engineering and documentation workflows.",
   "author": {
     "name": "hei5enbug",
@@ -23,6 +23,7 @@
   "types": "./hooks/mod/types.d.ts",
   "agents": [
     "./agents/scout.md",
+    "./agents/advisor.md",
     "./agents/browser-reader.md",
     "./agents/worker.md",
     "./agents/designer.md",
@@ -62,7 +63,7 @@
     "implementation_worker": {
       "type": "string",
       "title": "Implementation worker",
-      "description": "Route implementation work: auto (Claude by difficulty, with the Sol worker as fallback), claude (Claude by difficulty, with no fallback), haiku, sonnet, or opus (the plugin worker on that model), codex (the configured GPT worker through the role runner), or sol (gpt-6.2-sol at high through the role runner). The codex and sol routes fall back to Claude Sonnet.",
+      "description": "Route implementation by spec closure and difficulty. auto uses both families; claude and codex restrict delegation to that family. haiku, sonnet, opus, and sol fix the primary model.",
       "options": ["auto", "claude", "codex", "haiku", "sol", "sonnet", "opus"],
       "default": "auto"
     },
@@ -76,7 +77,7 @@
     "codex_worker_model": {
       "type": "string",
       "title": "Codex worker model",
-      "description": "GPT worker model in Codex and on the codex route in Claude Code: auto (default, gpt-6-luna for easy work or gpt-6.2-sol for hard or unsure work), gpt-6-luna, gpt-6.2-sol, or gpt-6.1-terra. In Codex, claude-sonnet-5-5 runs Claude Sonnet first. Codex reads the setting at session start. HEI5ENBUG_CODEX_WORKER_MODEL overrides it.",
+      "description": "Worker model in Codex and on the codex route in Claude Code. auto uses spec closure and difficulty. A model name fixes the primary; Set claude-sonnet-5-5 for the fixed Claude route in Codex. Codex reads the setting at session start. HEI5ENBUG_CODEX_WORKER_MODEL overrides it.",
       "options": ["auto", "gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra", "claude-sonnet-5-5"],
       "default": "auto"
     },

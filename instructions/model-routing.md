@@ -14,6 +14,7 @@ Classify a delegated task by both its purpose and where its output will go.
 | UI code, visual design, diagrams or images, or technical design drafting | Use the `design` capability, except the kinds the host session file assigns to the main session. |
 | Implementation that edits the actual repository or skill, or external tool work such as issue trackers and pull request services | Use the `implementation` capability. |
 | Bounded local evidence gathering | Use the host's scout role when delegation is authorized and worthwhile. |
+| Exploration of an open or under-defined problem | Follow [the advisor route](model-routing.md#advisor). |
 | Public, read-only research | Use the `investigation` capability only when its public tools are available and its pinned settings are verified. Otherwise, continue in the main session. |
 | Skill review role (review persona, grader, comparator, analyzer) | Use the reviewer route in the table below. |
 | Skill Builder trial execution and other non-review participants | Use the host's upper model from the Skill Builder adapter below. |
@@ -41,7 +42,7 @@ Use these production settings unless a separately approved comparison qualifies 
 | Role | Codex | Claude Code |
 |---|---|---|
 | Local scout | `gpt-6-luna`, `high` (up to `xhigh`) | `role_runner.py scout` with `gpt-6-luna`, `high` (up to `xhigh`), read-only; fallback `scout` with `claude-sonnet-5-5`, `medium` |
-| Implementation worker | `worker` uses the [GPT worker settings](model-routing.md#worker-model-by-difficulty). For the Sonnet runner and fallback, see [Codex implementation](codex-agents.md#implementation). | `implementation_worker` selects the [Claude Code implementation route](claude-agents.md#implementation). The `auto` and `claude` routes choose the Claude model by difficulty. The `claude` route stops on failure. The `codex` route uses the GPT worker settings. |
+| Implementation worker | [Worker model by difficulty](model-routing.md#worker-model-by-difficulty) | [Worker model by difficulty](model-routing.md#worker-model-by-difficulty) |
 | Public researcher | `role_runner.py researcher` with `gpt-6-luna`, `high` (up to `xhigh`), web search | `role_runner.py researcher` with `gpt-6-luna`, `high` (up to `xhigh`), web search; fallback `scout` with `claude-sonnet-5-5`, `medium`, which has web search and fetch tools |
 | Designer (`design` capability) | `role_runner.py design` with `claude-opus-5-5`, `xhigh`; fallback `designer` with `gpt-6.2-sol`, `xhigh` | `designer` agent with `claude-opus-5-5`, `xhigh`; fallback `role_runner.py design --fallback` with `gpt-6.2-sol`, `xhigh` |
 | Skill Builder trial execution and other non-review participants | `gpt-6.1-sol`, `xhigh` | `claude-opus-5-5`, `high` |
@@ -61,30 +62,58 @@ under the existing service-access rules.
 
 ## Astra use
 
-- For an assigned hard plan or design draft, use `claude-fable-5-2` at `high`. If unavailable, use
-  `gpt-6.2-astra` at `xhigh` automatically and report the fallback in the result. Use the registry’s `runner.hard_draft` pins with
-  `claude -p` for Fable and `codex exec` for Astra in the current worktree.
-- Whenever the main session proposes `gpt-6.2-astra` for difficult work, get the user's approval for that run
-  through Claude Code `AskUserQuestion` or Codex `request_user_input` with free-text input before dispatch.
-  Follow [asking the user](asking-the-user.md). Pass `--user-requested` when invoking the role runner after approval.
+- The pinned Astra runs in independent validation and the Astra steps in the advisor fallback lists need no
+  model approval. Get the user's approval for every other Astra or Fable run through Claude Code
+  `AskUserQuestion` or Codex `request_user_input` with free-text input. Name the Fable pin when offering the
+  advisor. Follow [asking the user](asking-the-user.md), then pass `--user-requested` to the runner.
+
+## Advisor
+
+- Follow [the advisor offer rules](asking-the-user.md#advisor). Give the advisor the open problem, known
+  requirements, evidence it may read, and plugin source directory. The [role definition](../agents/advisor.md)
+  specifies its output and read-only scope.
+- Both hosts start on `claude-fable-5-2` at `high`. In Claude Code, spawn `hei5enbug-agent-setup:advisor`.
+  If Fable is unavailable, run `role_runner.py advisor --host claude --fallback --assignment <file> --result <file>`.
+  The runner tries `gpt-6.2-astra`, then `claude-opus-5-5`, both at `xhigh`. If the main session already runs
+  Opus, pass `--main-is-opus` and handle the Opus step in the main session if Astra is unavailable.
+- In Codex, run `role_runner.py advisor --host codex --model claude-fable-5-2 --user-requested --assignment <file> --result <file>`.
+  It starts Fable through `claude -p`. If Fable is unavailable, the runner tries `claude-opus-5-5`,
+  `gpt-6.2-astra`, and `gpt-6.2-sol`, in that order, all at `xhigh`. If Fable is already known to be
+  unavailable, use `--fallback` without a model override. The status line reports the model that ran.
+- For an assigned hard plan or design draft, use the advisor for candidates under the same approval rule.
+  The main session or `designer` writes the file. The main session verifies critical claims and keeps decisions
+  about problem definition, plans, trade-offs, and acceptance. The user resolves questions only they can answer.
 
 ## Worker model by difficulty
 
-The main session chooses a worker's model per assignment on both hosts, within the `implementation_worker` and
-`codex_worker_model` settings. Easy work is one cohesive change with a stated edit and checks that cover it fully: use
-`haiku` in Claude Code and `gpt-6-luna` in Codex or from a GPT worker. Hard work is a behavioral change, several
-modules or files, a public contract to keep, requirements stated only in existing tests, docstrings, or another module,
-parsing, security, or concurrency: use `sonnet` in Claude Code and `gpt-6.2-sol` elsewhere. When unsure, use the
-hard-work model.
+After applying the main-session rule for at most two tightly dependent files and offering the advisor for unclear
+requirements, classify each assignment in order.
 
-- Claude Code: pass the choice as the `model` of the `hei5enbug-agent-setup:worker` agent call. With
-  `implementation_worker` `auto` or `claude`, the mod allows only `haiku` or `sonnet`; a fixed `haiku`, `sonnet`, or `opus` allows
-  only that model, which the call may omit; the mod denies every other model.
-- GPT worker: `codex_worker_model` and `codex_worker_effort` default to `auto` and `high`. The fixed GPT choices
-  on both hosts are `gpt-6-luna`, `gpt-6.2-sol`, and `gpt-6.1-terra` at `high` or `xhigh`. With `auto`, pass the
-  difficulty choice as `--model` to the runner or as the model of a Codex `worker` spawn. The Codex agent guard
-  enforces the selected model and the configured effort through `xhigh`. The Claude Code `sol` route uses
-  `gpt-6.2-sol` at `high`.
+1. Closed spec means the assignment states the exact edit, runnable checks cover it fully, and the worker chooses
+   no structure. A first implementation, a refactoring whose structure the worker chooses, or behavior stated only
+   in existing tests or another module is open. If unsure, use open.
+2. Hard work spans several modules or touches a public contract, security, concurrency, parsing, a migration,
+   or a hook or guard. If unsure, use hard.
+
+The worker cells and pins come from `runner.worker_routes` in the model registry.
+
+| Spec | Difficulty | Cell | Primary | Fallback |
+|---|---|---|---|---|
+| Closed | Not hard | `closed` | `gpt-6-luna` / `high` | `claude-sonnet-5-5` / `high` |
+| Closed | Hard | `closed-hard` | `gpt-6.2-sol` / `high` (up to `xhigh`) | `claude-sonnet-5-5` / `high` |
+| Open | Not hard | `open` | `claude-sonnet-5-5` / `high` | `gpt-6.2-sol` / `high` |
+| Open | Hard | `open-hard` | `claude-opus-5-5` / `high` | `gpt-6.2-sol` / `xhigh` |
+
+Use the current host's worker when it runs the selected family. In Claude Code, pass the choice as the `model` of the `hei5enbug-agent-setup:worker` agent call.
+Otherwise use
+`role_runner.py implementation --host <host> --worker-cell <cell> --instructions <worker definition>`
+with the assignment and result files. For a Claude runner, pass each permitted edit directory with `--add-dir`.
+Pass `--fallback` after stopping the failed primary and inspecting its partial work. Pass `--effort xhigh` for
+the closed hard primary only when the shared effort rule calls for it.
+
+Under the fixed `claude` or `codex` setting, pick the cell's member of that family and stop delegation on failure.
+A fixed GPT model under the `codex` setting replaces the cell's GPT model. Haiku and Terra remain fixed choices.
+Fixed model and effort settings take precedence over automatic selection on their route.
 
 ## Browser fact lookups
 
@@ -126,11 +155,7 @@ Before dispatching after a main-model or profile switch, and after session resum
 role settings and relevant tool availability. Preserve each role's pinned model and effort. Never rewrite a
 worker's model to match the main model.
 
-Choose the independent reviewer from the actual model family that authored the deliverable, not from
-the execution host. It uses the reviewer range, timing, and approval rules in
-[independent model validation](independent-model-validation.md), never the `review_model` setting, which serves only
-skill review roles. When both families materially contributed, record that contribution; the final authoring family
-still selects the single reviewer. Do not claim independence from every contributor or add another review call.
+For independent validation, follow [the validation reference](independent-model-validation.md).
 
 ## Capability pins
 
@@ -149,8 +174,7 @@ The runner's mechanics are in [Claude Code agents](claude-agents.md#role-runner)
 | language | `gpt-6.1-terra` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) | `gpt-6.1-terra` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) |
 | review | `gpt-6.2-sol` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (`reviewer`) | `gpt-6.2-sol` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) |
 
-The Claude Code `review` primary uses the `review_model` setting in place of its default model; independent
-validation does not use it. When that primary
+The Claude Code `review` primary uses the `review_model` setting in place of its default model. When that primary
 resolves to a Claude model, the Claude Code `review` fallback is `gpt-6.2-sol` / `high` (up to `xhigh`) through the
 role runner instead of the `reviewer` entry. An entry marked `(runner)` runs through the role runner, and an entry
 marked with an agent name runs that plugin agent on its pinned model and effort.

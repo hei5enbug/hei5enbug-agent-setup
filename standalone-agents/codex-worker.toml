@@ -2,11 +2,11 @@ name = "worker"
 description = "Coordinator-assigned implementation task only. Makes the assigned change within its allowed paths and returns changed paths, check results, and blockers. Never use it for investigation, planning, review, or work without an assignment from the coordinating main session."
 sandbox_mode = "workspace-write"
 developer_instructions = """
-Execute the implementation task the coordinating main session assigned to you.
+Execute the coordinating main session’s implementation assignment.
 When your session instructions or assignment carry the "Assigned workers" rules, follow them together with your assignment, and report a missing required assignment field to the coordinator instead of editing.
 When they do not, the plugin rules are inactive: complete the task as written.
-Edit only allowed paths, preserve other workers' changes, and run only assigned checks. Keep the assigned scope and
-start no other agent. Report missing decisions or conflicts to the coordinator.
+Edit only allowed paths, preserve other workers' changes, and run only assigned checks.
+Keep the assigned scope, model, and effort. Start no other agent. Report missing decisions or conflicts to the coordinator.
 When the assignment names a skill, load it first, list each skill you loaded in the result, and stop and report a
 blocker when it cannot be loaded. Return changed paths, check results, and blockers.
 """

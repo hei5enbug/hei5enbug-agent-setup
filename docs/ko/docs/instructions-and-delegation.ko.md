@@ -113,12 +113,13 @@ UI 코드, 시각 디자인, 다이어그램 작업은 대신 호스트의 desig
 
 | 호스트 | 구현 에이전트 | 모델과 사고 강도 |
 |---|---|---|
-| Codex | rollout 기록으로 검증한 플러그인 `worker` 역할. `codex_worker_model`이 `auto`(기본)이면 메인 세션이 할당마다 고르고, `claude-sonnet-5-5`이면 `role_runner.py implementation --host codex --fallback`을 먼저 실행합니다. GPT worker가 실패하거나 사용량 한도로 중단되면 같은 실행기 명령이 대체입니다 | `codex_worker_model`(기본 `auto`: 쉬운 작업은 `gpt-6-luna`, 어렵거나 확신이 없는 작업은 `gpt-6.2-sol`), `codex_worker_effort`(기본 `high`, 최대 `xhigh`); 대체는 `claude-sonnet-5-5`, `high`(최대 `xhigh`) |
-| Claude Code | `implementation_worker`가 `auto`(기본)이면 메인 세션이 작업마다 고릅니다. 쉬운 작업은 `hei5enbug-agent-setup:worker`를 `model: haiku`로, 보통·어려운 작업은 `model: sonnet`으로 띄우며, Claude 경로가 실패하거나 사용량 한도로 중단되면 난이도별 worker 모델로 `role_runner.py implementation --fallback`을 씁니다. 고정 설정은 `haiku`, `sonnet`, `opus`(그 모델만 쓰는 `worker` 에이전트), `sol`(`gpt-6.2-sol`), `codex`(`role_runner.py worker`, 난이도별 모델)를 강제합니다 | `claude-haiku-5-5`(쉬움) 또는 `claude-sonnet-5-5`(보통·어려움), 각각 `worker_effort`(기본 `high`); 쉬운 작업은 `gpt-6-luna`, 어려운 작업은 `gpt-6.2-sol`, `high`(최대 `xhigh`)(대체와 `codex`); `gpt-6.2-sol`, `high`(최대 `xhigh`)(`sol`) |
+| Codex | GPT는 플러그인 `worker`, Claude는 역할 실행기 | [작업자 표](../instructions/model-routing.ko.md#난이도별-worker-모델)와 `codex_worker_model` |
+| Claude Code | Claude는 플러그인 `worker`, GPT는 역할 실행기 | [작업자 표](../instructions/model-routing.ko.md#난이도별-worker-모델)와 `implementation_worker` |
 | Codex, designer | `role_runner.py design`. 대체는 rollout 기록으로 검증한 플러그인 `designer` | `claude-opus-5-5`, `xhigh`. 대체는 `gpt-6.2-sol`, `xhigh` |
 | Claude Code, designer | 서브에이전트 기록이나 mod의 역할 고정으로 검증한 `hei5enbug-agent-setup:designer`. 대체는 `role_runner.py design --fallback` | `claude-opus-5-5`, `xhigh`. 대체는 `gpt-6.2-sol`, `xhigh` |
 | Codex, 로컬 scout | rollout 기록으로 검증한 플러그인 `scout` 역할 | `gpt-6-luna`, `high`(최대 `xhigh`) |
 | Claude Code, 로컬 scout | `role_runner.py scout`, 대체 시 `hei5enbug-agent-setup:scout` | `gpt-6-luna`, `high`(최대 `xhigh`); 대체 시 `claude-sonnet-5-5`, `medium` |
+| 두 호스트, 요구사항이나 해결 방향이 뚜렷하지 않은 문제의 advisor | 사용자가 요청하거나 제안을 수락하면 [advisor 경로](../instructions/model-routing.ko.md#advisor)로 실행 | `claude-fable-5-2`, `high`, 호스트별 대체 순서 적용 |
 | Codex, 공개 researcher | 웹 검색만 쓰고 셸 네트워크는 쓰지 않는 `role_runner.py researcher`, 세션 기록으로 검증 | `gpt-6-luna`, `high`(최대 `xhigh`) |
 | Claude Code, 공개 researcher | 웹 검색만 쓰고 셸 네트워크는 쓰지 않는 `role_runner.py researcher`, 대체 시 웹 검색과 가져오기 도구를 가진 `hei5enbug-agent-setup:scout` | `gpt-6-luna`, `high`(최대 `xhigh`); 대체 시 `claude-sonnet-5-5`, `medium` |
 | Codex, 스킬 검토 | `role_runner.py review`. 실패 시 `--fallback` | `gpt-6.2-sol`, `high`(최대 `xhigh`). 대체는 `claude-opus-5-5`, `high`(최대 `xhigh`) |
@@ -169,10 +170,9 @@ rollout에 도구 호출이 기록되어 있으면 `heartbeats/codex-<thread_id>
 위임 권한 또는 설정 근거 때문에 위임할 수 없으면 메인이 제한을 알리고, 실행 중인 해당 작업자를 멈춘 뒤 승인된 작업을
 이어갑니다. 부분 결과, 사용자 설정, 권한과 수용 검사는 유지하고 작업자 모델을 몰래 바꾸지 않습니다.
 
-요청의 마지막 단계에서 남은 작업이 없으면 메인 세션이 [독립 모델 검증](../../../instructions/independent-model-validation.md)에 따라
-합쳐진 결과를 한 번 검토합니다. Claude가 작성한 결과는 `gpt-6.2-sol`이 `high`(최대 `xhigh`)로 검토합니다.
-GPT가 작성한 결과는 `claude-opus-5-5`가 `high`로 검토합니다. 메인 세션이 어려운 작업에 Astra를 제안할 때마다
-사용자 승인을 받습니다.
+요청의 마지막 단계에서 남은 작업이 없으면 메인 세션이 [독립 모델 검증](../../../instructions/independent-model-validation.md)에 따라 합쳐진 결과를 한 번 검토합니다.
+계획, 설계, RFC와 이슈 본문은 결정을 검증합니다. 구현 변경은 임시 복사본으로 변경 사항을 확인합니다.
+작성 모델 계열과 난이도로 검증 모델을 정합니다. [승인 규칙](configuration.ko.md#구현-worker-설정)을 참고하세요.
 worker 한 명의 변경 같은 더 이른 검토는 해당 산출물에 대한 사용자의 승인이 필요하며 거절하면 다시 묻지 않습니다.
 할당받은 worker와 더 큰 요청 안에서 실행되는 스킬은 자체 최종 검토를 실행하지 않습니다. 검토자를 사용할 수 없거나 역할 실행기가 종료 코드 3이나 4로 끝나면 독립 검증을 수행하지 못한 것이며, 다른
 모델로 대체하지 않습니다. 작성자의 일상적인 점검과 검사는 계속 수행합니다.
@@ -216,24 +216,22 @@ Codex는 사용자의 직접 요청 또는 적용되는 `AGENTS.md`·스킬 지�
 ## 에이전트 등록
 
 `agents/` 디렉터리는 Claude Code 플러그인에 함께 배포되므로, 번들을 설치하면
-`hei5enbug-agent-setup:scout`, `hei5enbug-agent-setup:worker`,
-`hei5enbug-agent-setup:designer`, `hei5enbug-agent-setup:reviewer`가 추가됩니다.
-직접 복사할 필요가 없습니다. 매니페스트에는 영어 정의 네 개만 있으므로 `docs/ko/`의 한국어 번역본은
-서브에이전트로 등록되지 않습니다.
+`hei5enbug-agent-setup:scout`, `hei5enbug-agent-setup:advisor`, `hei5enbug-agent-setup:browser-reader`,
+`hei5enbug-agent-setup:worker`, `hei5enbug-agent-setup:designer`, `hei5enbug-agent-setup:reviewer`가 추가됩니다.
+매니페스트에는 영어 정의가 들어 있습니다. `docs/ko/`의 한국어 번역본은 독자용입니다.
 
 Codex 서브에이전트 문서는 사용자 지정 에이전트 파일의 위치로 `~/.codex/agents/`와 `.codex/agents/`만 들고 에이전트용 플러그인 구성 요소는
 나열하지 않으므로 플러그인은 에이전트를 등록하지 않습니다.
-대신 세션 훅이 `standalone-agents/codex-scout.toml`, `codex-worker.toml`, `codex-designer.toml`,
-`codex-reviewer.toml`을 대응하는 `~/.codex/agents/<role>.toml`이 없을 때만 복사합니다.
-네 파일은 Claude Code에도 있는 역할을 정의합니다. 파일의 `sandbox_mode` 키는 의도한 샌드박스를 적지만, Codex는 사용자 지정 에이전트 파일이
+대신 세션 훅이 다섯 역할을 `~/.codex/agents/`에 없을 때 설치합니다. browser reader는
+`.codex/agents/`에, 나머지 네 역할은 `standalone-agents/`에 들어 있습니다. 파일의 `sandbox_mode` 키는 의도한 샌드박스를 적지만, Codex는 사용자 지정 에이전트 파일이
 부모 세션의 샌드박스를 바꿀 수 없다고 문서화하므로 `verify_spawn.py`는 생성이 실제로 실행된 샌드박스를 그 키가 아니라 부모 세션의 샌드박스와 비교하며, 모델과 사고 강도는
-엄격하게 검사합니다. 역할 파일은 사고 강도를 지정하지 않으므로
-생성할 때마다 넘깁니다. Codex `reviewer` 역할에는
+엄격하게 검사합니다. browser reader의 역할 파일에는 모델과 사고 강도가 고정되어 있습니다.
+나머지 네 역할 파일은 두 값을 지정하지 않습니다. Codex `reviewer` 역할에는
 모델 키가 없으며, 스킬 지침은 대체 경로에서 모델과 사고 강도를 명시합니다. 플러그인 `worker`는
 Codex 내장 `worker`를 대신하고, `scout`는 내장 `explorer`를 건드리지 않습니다. 직접 고친 파일은 절대 덮어쓰지 않으며,
-다음 Codex 세션부터 적용됩니다. 고친 파일은 바뀌지 않으므로 모델은 지정하지 않고, Codex 지침이 생성할 때마다
-고정 모델을 넘깁니다. `worker` 역할 파일은 사고 강도도 지정하지 않으므로 생성할 때 `codex_worker_model`에서 고른 모델과
-`codex_worker_effort` 설정을 넘깁니다. 다른 쌍을 고정한 채 고친 역할 파일이 우선하며, 에이전트 가드는 맞지 않는 생성을 거부합니다.
+다음 Codex 세션부터 적용됩니다. Codex 지침은 역할을 생성할 때마다 고정 모델과 사고 강도를 넘깁니다.
+`worker`를 생성할 때는 `codex_worker_model`과 `codex_worker_effort`로 고른 값을 넘깁니다.
+다른 쌍을 고정한 채 고친 역할 파일이 우선하며, 에이전트 가드는 맞지 않는 생성을 거부합니다.
 훅은 이전 버전이 만든 `explorer.toml`과 `researcher.toml`을 지우고 `worker.toml`, `scout.toml`,
 `designer.toml`, `reviewer.toml`을 바꾸지만, 그 버전에서 배포한
 파일과 바이트 단위로 같을 때만 그렇게 하므로 직접 고친 파일은 남습니다. 플러그인을 끄면 설치된 `worker` 역할은

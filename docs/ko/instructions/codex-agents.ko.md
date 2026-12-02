@@ -3,9 +3,9 @@
 > 영어 원본: [codex-agents.md](../../../instructions/codex-agents.md)
 > 이 문서는 사람을 위한 비권위 한국어 번역본이다. 에이전트 실행 시 읽거나 사용하지 않는다.
 
-[독립 모델 검증](independent-model-validation.ko.md)이 정한 검토자 호출은 아래 시점 규칙과 worker 규칙의 예외다.
+[독립 모델 검증](independent-model-validation.ko.md)이 정한 검증 호출은 아래 시점 규칙과 worker 규칙의 예외다.
 
-[공유 모델 라우팅](model-routing.ko.md)은 스킬 검토 역할이나 Skill Builder 참여자를 호출하거나, 독립 검토자를
+[공유 모델 라우팅](model-routing.ko.md)은 스킬 검토 역할, Skill Builder 참여자, advisor를 호출하거나 독립 검토자를
 선정하거나, 메인 모델·프로필 변경이나 세션 재개 후 처음 호출할 때 읽는다. 마지막 경우에는 먼저 실제 설정 검사를
 적용한다. 그 밖의 호출에는 이 파일만 필요하다.
 
@@ -56,15 +56,14 @@
 
 위임한 구현은 [구현 위임 규칙](implementation-delegation.ko.md)에 따라 조정한다. 이 섹션은 Codex worker 연동만 덧붙인다.
 
-- 구현은 세션 줄 "Codex worker model"의 모델로 플러그인 `worker` 역할에 위임한다. `auto`는
-  [난이도별 worker 모델](model-routing.ko.md#난이도별-gpt-worker-모델)에 따라 할당마다 고른다는 뜻이고, GPT 모델 이름은 그 모델을 쓴다는 뜻이다.
-  고른 모델과 그 줄의 사고 강도를 생성할 때마다 명시적으로 전달한다. 역할 파일은 둘 다 지정하지 않기 때문이다. 에이전트 가드는 그 모델만, 그
-  사고 강도부터 `xhigh`까지 허용한다.
-- 줄이 `claude-sonnet-5-5`이면 Claude 경로를 먼저 쓴다:
-  `python3 <Source directory>/scripts/role_runner.py implementation --host codex --fallback --instructions <Source directory>/agents/worker.md --add-dir <dir> --assignment <file> --result <file>`.
-  허용 경로가 있는 폴더에서 실행한다. 종료 코드 3 또는 4로 끝나면 부분 diff를 살펴본 뒤 위와 같이 난이도별로 `worker` 역할을 생성한다.
-- GPT `worker`가 기본 경로이고 실행에 실패하거나, 사용할 수 없거나, 사용량 한도로 중단되면 해당 실행을 멈추고
-  지금까지의 diff를 확인한다. 남은 작업은 같은 실행기 명령으로 대체 모델 `claude-sonnet-5-5`에 맡긴다.
+- [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델)을 읽는다. `codex_worker_model=auto`이면
+  작업 칸의 기본과 대체를 쓴다. GPT는 플러그인 `worker`를 시작할 때 모델과 사고 강도를 넘긴다.
+  고정 설정이면 세션 줄의 설정값을 명시한다. Claude는 구현 명령에 `--host codex --worker-cell <cell>`을 넘긴다.
+- 세션 줄이 GPT 모델을 고정하면 설정의 사고 강도로 실행한다. 실패하면 해당 실행을 멈추고 부분 diff를 확인한 뒤
+  Sonnet 실행기로 남은 작업을 이어 간다.
+- 세션에서 `claude-sonnet-5-5`를 고정하면 Sonnet을 먼저 쓴다. 두 고정 경로의 Sonnet 명령은
+  `role_runner.py implementation --host codex --fallback --instructions <Source directory>/agents/worker.md
+  --add-dir <dir> --assignment <file> --result <file>`이다. 고정 Sonnet이 실패하면 해당 칸의 GPT 모델을 한 번 쓴다.
 - 전체 기록 fork는 부모의 모델과 사고 강도를 물려받고 재정의를 거부한다. worker를 이 방식으로 생성하지 않는다.
   `fork_turns`를 `"none"`이나 양의 정수로 두거나 `fork_context`를 끄고, 범위를 한정한 작업 맥락은 할당에 담는다.
 - 실행에서 처음 생성하기 전에 설정 계층의 `model`, `model_reasoning_effort`, 관련 `[agents]` 기본값 항목만 살펴본다.
@@ -87,7 +86,7 @@
 
 ## 디자인 작업
 
-난이도가 높은 설계 초안을 맡기기 전에 [Astra 사용](model-routing.ko.md#astra-사용)을 읽는다.
+난이도가 높은 설계 초안을 맡기기 전에 [advisor 경로](model-routing.ko.md#advisor)를 읽는다.
 그 밖의 `design` 작업은 저장소 루트에서 Codex 기본 경로를 실행한다.
 
 ```text
@@ -150,7 +149,7 @@ agent guard는 고정된 쌍이 아닌 쌍으로 플러그인 역할을 생성�
 
 ## 대체
 
-모든 대체 항목은 다른 모델 계열이다. 다른 호스트의 모델이 필요한 대체 항목은 역할 실행기를 거치고, 현재 호스트에서 바로 실행할
+[advisor 목록](model-routing.ko.md#advisor)을 제외하면 대체 항목은 다른 계열을 쓴다. 다른 호스트의 모델이 필요한 대체 항목은 역할 실행기를 거치고, 현재 호스트에서 바로 실행할
 수 있는 대체 항목은 이름이 붙은 에이전트를 쓴다. 플러그인 에이전트의 다른 계열 대체는
 `python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback`으로, 기능의 `via: runner` 대체는
 `python3 <Source directory>/scripts/role_runner.py <capability> --host codex --fallback`으로 실행한다. `--mcp`는 할당이 MCP 도구나

@@ -17,6 +17,7 @@
 | UI 코드, 시각 디자인, 다이어그램이나 이미지, 기술 설계 문서 초안 작성 | `design` 기능을 쓴다. 다만 호스트 세션 파일이 메인 세션에 맡긴 종류는 예외다. |
 | 실제 저장소나 스킬을 수정하는 구현, 또는 이슈 트래커와 풀 리퀘스트 서비스 같은 외부 도구 작업 | `implementation` 기능을 쓴다. |
 | 범위가 한정된 로컬 근거 수집 | 위임이 허용되고 유용할 때 호스트의 scout 역할을 쓴다. |
+| 해결 방향이나 요구사항이 뚜렷하지 않은 문제 탐색 | [advisor 경로](model-routing.ko.md#advisor)를 따른다. |
 | 공개 자료의 읽기 전용 조사 | 공개 도구를 사용할 수 있고 고정 설정을 확인한 경우에만 `investigation` 기능을 쓴다. 그렇지 않으면 메인 세션에서 계속한다. |
 | 스킬 검토 역할(검토 페르소나, grader, comparator, analyzer) | `role_runner.py review`로 `gpt-6.2-sol`, `high`(최대 `xhigh`). 대체는 `role_runner.py review --fallback`의 `claude-opus-5-5`, `high`(최대 `xhigh`) | `role_runner.py review`가 `review_model` 설정(기본 `gpt-6.2-sol`)을 `high`(최대 `xhigh`)로 쓴다. 대체는 기능 표를 따른다. |
 | Skill Builder 시험 실행 및 기타 비검토 참여자 | 아래 Skill Builder 어댑터에서 호스트의 상위 모델을 쓴다. |
@@ -41,7 +42,7 @@ GPT Luna는 `gpt-6-luna`와 `high` 또는 `xhigh`로만 명시적으로 고정�
 | 역할 | Codex | Claude Code |
 |---|---|---|
 | 로컬 scout | `gpt-6-luna`, `high`(최대 `xhigh`) | 읽기 전용 `role_runner.py scout`로 `gpt-6-luna`, `high`(최대 `xhigh`). 대체 경로는 `scout`(`claude-sonnet-5-5`, `medium`) |
-| 구현 worker | `worker`는 [GPT worker 설정](#난이도별-worker-모델)을 쓴다. Sonnet 실행기와 대체 경로는 [Codex 구현](codex-agents.ko.md#구현)을 참조한다. | `implementation_worker`가 [Claude Code 구현 경로](claude-agents.ko.md#구현)를 정한다. `auto`와 `claude`는 난이도에 따라 Claude 모델을 고른다. `claude`는 실패 시 중단한다. `codex`는 GPT worker 설정을 쓴다. |
+| 구현 작업자 | [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델) | [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델) |
 | 공개 researcher | 웹 검색을 쓰는 `role_runner.py researcher`로 `gpt-6-luna`, `high`(최대 `xhigh`) | 웹 검색을 쓰는 `role_runner.py researcher`로 `gpt-6-luna`, `high`(최대 `xhigh`). 대체 경로는 웹 검색과 가져오기 도구를 가진 `scout`(`claude-sonnet-5-5`, `medium`) |
 | Designer(`design` 기능) | `role_runner.py design`으로 `claude-opus-5-5`, `xhigh`. 대체는 `designer`의 `gpt-6.2-sol`, `xhigh` | `designer`로 `claude-opus-5-5`, `xhigh`. 대체는 `role_runner.py design --fallback`의 `gpt-6.2-sol`, `xhigh` |
 | Skill Builder 시험 실행 및 기타 비검토 참여자 | `gpt-6.1-sol`, `xhigh` | `claude-opus-5-5`, `high` |
@@ -60,29 +61,58 @@ GPT Luna는 `gpt-6-luna`와 `high` 또는 `xhigh`로만 명시적으로 고정�
 
 ## Astra 사용
 
-- 난이도가 높은 계획이나 설계 초안을 맡기면 `claude-fable-5-2`를 `high`로 쓴다. 사용할 수 없으면 별도 질문 없이
-  `gpt-6.2-astra`를 `xhigh`로 쓰고 결과에 대체 경로를 밝힌다. 레지스트리의 `runner.hard_draft` 고정값을 사용한다.
-  현재 워크트리에서 Fable은 `claude -p`로, Astra는 `codex exec`로 실행한다.
-- 메인 세션이 어려운 작업에 `gpt-6.2-astra`를 제안할 때마다 실행 전에 자유롭게 답을 입력할 수 있는
-  Claude Code의 `AskUserQuestion` 또는 Codex의 `request_user_input`으로 사용자 승인을 받는다.
-  [사용자에게 묻기](asking-the-user.ko.md)를 따른다. 승인 후 역할 실행기를 호출할 때 `--user-requested`를 넘긴다.
+- 독립 검증에 고정된 Astra 실행과 advisor 대체 목록의 Astra 실행에는 모델 승인이 필요 없다. 그 밖의 Astra 또는 Fable
+  실행은 매번 Claude Code의 `AskUserQuestion`이나 Codex의 자유 입력 `request_user_input`으로 승인받는다.
+  advisor를 제안할 때는 Fable 고정값을 알린다. [사용자에게 묻기](asking-the-user.ko.md)를 따르고
+  역할 실행기에 `--user-requested`를 넘긴다.
+
+## Advisor
+
+- [advisor 실행 제안 규칙](asking-the-user.ko.md#advisor)을 따른다. 열린 문제와 확정된 요구사항, 읽어도 되는
+  근거, 플러그인 소스 디렉터리를 전달한다. [역할 정의](../agents/advisor.ko.md)에 결과 형식과 읽기 전용 범위가 있다.
+- 두 호스트 모두 `claude-fable-5-2`, `high`로 시작한다. Claude Code에서는
+  `hei5enbug-agent-setup:advisor`를 시작한다. Fable을 쓸 수 없으면
+  `role_runner.py advisor --host claude --fallback --assignment <file> --result <file>`을 실행한다.
+  역할 실행기는 `gpt-6.2-astra`, `claude-opus-5-5`를 모두 `xhigh`로 순서대로 시도한다.
+  메인 세션이 Opus를 쓰면 `--main-is-opus`를 넘기고 Astra를 쓸 수 없을 때 메인 세션에서 Opus 단계를 맡는다.
+- Codex에서는 `role_runner.py advisor --host codex --model claude-fable-5-2 --user-requested --assignment <file> --result <file>`을
+  실행한다. Fable은 `claude -p`로 시작한다. Fable을 쓸 수 없으면 `claude-opus-5-5`, `gpt-6.2-astra`,
+  `gpt-6.2-sol` 순서로 모두 `xhigh`에서 시도한다. Fable을 쓸 수 없다고 이미 확인했다면 모델을 지정하지
+  않고 `--fallback`을 넘긴다. 상태 줄에 실제로 실행한 모델이 나온다.
+- 어려운 계획이나 설계 초안을 맡길 때도 같은 승인 규칙에 따라 advisor에게 후보를 요청한다. 메인 세션이나
+  `designer`가 파일을 쓴다. 주요 주장을 확인하고 문제 정의, 계획, 절충안, 인수 여부를 결정하는 일은 메인 세션에서
+  맡는다. 사용자만 답할 수 있는 질문은 사용자가 결정한다.
 
 ## 난이도별 worker 모델
 
-메인 세션은 두 호스트 모두에서 worker의 모델을 할당마다 고르며, `implementation_worker`와 `codex_worker_model` 설정 안에서
-고른다. 쉬운 작업, 곧 고칠 내용이 정해져 있고 확인이 전부 덮는 하나의 응집된 변경에는 Claude Code에서 `haiku`, Codex나 GPT
-worker에서 `gpt-6-luna`를 쓴다. 어려운 작업, 곧 동작 변경, 여러 모듈이나 파일, 지켜야 할 공개 계약, 기존 테스트나 docstring 또는
-다른 모듈에만 적힌 요구, 파싱, 보안, 동시성에는 Claude Code에서 `sonnet`, 그 밖에서 `gpt-6.2-sol`을 쓴다. 확신이 없으면 어려운
-작업의 모델을 쓴다.
+서로 의존하는 파일이 두 개 이하일 때 적용하는 메인 세션 규칙을 먼저 따르고, 요구사항이 모호하면 advisor를
+제안한다. 그 뒤 각 작업을 다음 순서로 분류한다.
 
-- Claude Code에서는 고른 모델을 `hei5enbug-agent-setup:worker` 호출의 `model`로 넘긴다.
-  `implementation_worker`가 `auto` 또는 `claude`이면 mod는 `haiku`와 `sonnet`만 허용한다. `haiku`, `sonnet`,
-  `opus` 중 하나로 고정하면 그 모델만 허용하며 호출에서 모델을 생략할 수 있다. 그 밖의 모델은 mod가 거부한다.
-- GPT worker의 `codex_worker_model`과 `codex_worker_effort` 기본값은 각각 `auto`와 `high`다. 두 호스트 모두
-  `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`를 고정 모델로 지정할 수 있고 사고 강도는 `high`나 `xhigh`를
-  쓴다. `auto`에서는 난이도에 따라 고른 모델을 실행기의 `--model`로 넘기거나 Codex에서 `worker`를 생성할 때
-  지정한다. Codex 에이전트 가드는 선택한 모델과 설정된 사고 강도부터 `xhigh`까지를 허용한다. Claude Code의
-  `sol` 경로는 `gpt-6.2-sol`을 `high`로 실행한다.
+1. 명세가 닫힌 작업은 수정 내용이 정확히 정해져 있고, 실행할 수 있는 검사로 전부 확인할 수 있으며, 작업자가 구조를
+   결정하지 않는다. 처음 구현하는 작업, 작업자가 구조를 정하는 리팩터링, 기존 테스트나 다른 모듈에만 동작이 명시된
+   작업은 열린 명세다. 확신이 없으면 열린 쪽을 고른다.
+2. 여러 모듈에 걸치거나 공개 계약, 보안, 동시성, 파싱, 마이그레이션, 훅 또는 가드를 다루면 어려운 작업이다.
+   확신이 없으면 어려운 쪽을 고른다.
+
+작업 칸과 고정값은 모델 레지스트리의 `runner.worker_routes`에서 가져온다.
+
+| 명세 | 난이도 | 작업 칸 | 기본 | 대체 |
+|---|---|---|---|---|
+| 닫힘 | 어렵지 않음 | `closed` | `gpt-6-luna` / `high` | `claude-sonnet-5-5` / `high` |
+| 닫힘 | 어려움 | `closed-hard` | `gpt-6.2-sol` / `high`(최대 `xhigh`) | `claude-sonnet-5-5` / `high` |
+| 열림 | 어렵지 않음 | `open` | `claude-sonnet-5-5` / `high` | `gpt-6.2-sol` / `high` |
+| 열림 | 어려움 | `open-hard` | `claude-opus-5-5` / `high` | `gpt-6.2-sol` / `xhigh` |
+
+현재 호스트가 선택한 계열을 실행하면 그 호스트의 worker를 쓴다. Claude Code에서는 선택한 모델을
+`hei5enbug-agent-setup:worker` 호출의 `model`로 넘긴다. 다른 계열은 할당 파일과 결과 파일을 준비해
+`role_runner.py implementation --host <host> --worker-cell <cell> --instructions <worker definition>`으로
+실행한다. Claude 실행기에는 수정할 수 있는 디렉터리마다 `--add-dir`을 넘긴다. 실패한 기본 실행을 멈추고
+부분 결과를 확인한 뒤 `--fallback`을 넘긴다. 닫힌 명세의 어려운 작업은 공통 규칙이 허용할 때만 기본 모델에
+`--effort xhigh`를 넘긴다.
+
+`claude` 또는 `codex` 설정은 해당 작업 칸에서 그 계열만 쓰며 실패하면 위임을 멈춘다. `codex` 설정에서
+GPT 모델을 고정하면 작업 칸의 GPT 모델 대신 그 값을 쓴다. Haiku와 Terra는 고정 옵션으로 남는다. 고정된
+모델과 사고 강도는 해당 경로의 자동 선택보다 우선한다.
 
 ## 브라우저에서 사실 조회
 
@@ -120,11 +150,7 @@ Skill Builder의 시험 실행과 기타 비검토 참여자는 표에 나온 �
 사용 가능성을 다시 확인한다. 각 역할의 고정 모델과 사고 강도를 유지한다. worker의 모델을 메인 모델과
 같게 바꾸지 않는다.
 
-독립 검토자는 실행 호스트가 아니라 결과물을 작성한 실제 모델 계열을 기준으로 고른다. 검토자 범위, 시점, 승인은
-[독립 모델 검증](independent-model-validation.ko.md)의 규칙을 따르며, 스킬 검토 역할에만 쓰는 `review_model` 설정은
-쓰지 않는다. 두 계열이 모두 실질적으로 기여했으면 그 기여를 기록한다. 최종 작성자의
-모델 계열이 검토자 한 명을 결정한다. 모든 기여자에 대한 독립성을 주장하거나 검토 호출을 추가하지
-않는다.
+독립 검증은 [검증 규칙](independent-model-validation.ko.md)을 따른다.
 
 ## 기능별 고정값
 
@@ -144,7 +170,7 @@ Skill Builder의 시험 실행과 기타 비검토 참여자는 표에 나온 �
 | language | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) |
 | review | `gpt-6.2-sol` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high` (`reviewer`) | `gpt-6.2-sol` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) |
 
-Claude Code의 `review` 기본 항목은 기본 모델 대신 `review_model` 설정을 쓴다. 독립 검증은 이 설정을 쓰지 않는다. 이 기본 항목이 Claude 모델로 정해지면
+Claude Code의 `review` 기본 항목은 기본 모델 대신 `review_model` 설정을 쓴다. 이 기본 항목이 Claude 모델로 정해지면
 Claude Code의 `review` 대체 항목은 `reviewer` 항목 대신 역할 실행기로 `gpt-6.2-sol` / `high`(최대 `xhigh`)를 실행한다. `(runner)`로
 표시한 항목은 역할 실행기로 실행하고, 에이전트 이름으로 표시한 항목은 그 플러그인 에이전트를 고정된 모델과 사고 강도로
 실행한다.

@@ -3,9 +3,9 @@
 > 영어 원본: [claude-agents.md](../../../instructions/claude-agents.md)
 > 이 문서는 사람을 위한 비권위 한국어 번역본이다. 에이전트 실행 시 읽거나 사용하지 않는다.
 
-[독립 모델 검증](independent-model-validation.ko.md)이 정한 검토자 호출은 아래 시점, 에이전트 선택, worker 규칙의 예외다.
+[독립 모델 검증](independent-model-validation.ko.md)이 정한 검증 호출은 아래 시점, 에이전트 선택, worker 규칙의 예외다.
 
-[공유 모델 라우팅](model-routing.ko.md)은 스킬 검토 역할이나 Skill Builder 참여자를 호출하거나, 독립 검토자를
+[공유 모델 라우팅](model-routing.ko.md)은 작업자를 선택하거나 스킬 검토 역할, Skill Builder 참여자, advisor를
 선정하거나, 메인 모델·프로필 변경이나 세션 재개 후 처음 호출할 때 읽는다. 마지막 경우에는 먼저 실제 설정 검사를
 적용한다. 그 밖의 호출에는 이 파일만 필요하다.
 
@@ -62,8 +62,8 @@ python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback
 |---|---|
 | `scout` | `hei5enbug-agent-setup:scout` |
 | `researcher` | 공개 검색·가져오기 도구를 사용할 수 있을 때만 `hei5enbug-agent-setup:scout` |
-| 스킬 검토 역할의 `reviewer` | GPT로 실행한 뒤에는 `hei5enbug-agent-setup:reviewer`를 사용한다. Claude로 실행한 뒤에는 [스킬 작업자](claude-agents.ko.md#스킬-작업자)를 따른다. |
-| 독립 검증의 `reviewer` | 없음. 독립 검증을 수행하지 못했다고 보고한다. |
+| `reviewer` | GPT 실행 뒤에는 `hei5enbug-agent-setup:reviewer`를 쓴다. Claude 실행 뒤에는 [스킬 작업자](#스킬-작업자)를 따른다. |
+| 독립 검증 | [검증 규칙](independent-model-validation.ko.md)을 따른다. |
 | `worker` | 부분 diff를 살펴본 뒤 `hei5enbug-agent-setup:worker` |
 
 대체 경로도 쓸 수 없으면 메인 대화에서 계속한다.
@@ -82,7 +82,7 @@ python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback
 
 ## 대체
 
-모든 대체 항목은 다른 모델 계열이다. 다른 호스트의 모델이 필요한 대체 항목은 역할 실행기를 거치고, 현재 호스트에서 바로 실행할
+[advisor 목록](model-routing.ko.md#advisor)을 제외하면 대체 항목은 다른 계열을 쓴다. 다른 호스트의 모델이 필요한 대체 항목은 역할 실행기를 거치고, 현재 호스트에서 바로 실행할
 수 있는 대체 항목은 이름이 붙은 에이전트를 쓴다. 플러그인 에이전트의 다른 계열 대체는 `role_runner.py agent --name <name> --fallback`으로,
 기능의 `via: runner` 대체는 `role_runner.py <capability> --fallback`으로 실행한다. `--mcp`는 할당이 MCP 도구나 네트워크를 쓸 때만
 붙인다. 실행기가 종료 코드 3 또는 4로 끝나면 메인 대화에서 계속한다.
@@ -118,8 +118,6 @@ python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback
 - 스킬이 맡긴 검토 역할(검토 페르소나, grader, comparator, analyzer)은 읽기 전용 판단 작업이다. 세션 줄 "Review model"의
   모델을 `--model`로 지정해 `reviewer` 역할을 실행한다. Claude 모델이 실패하면 같은 모델을
   `HEI5ENBUG_REVIEW_MODEL`에 넣고 기능 표의 GPT 대체 경로인 `review --fallback`을 실행한다.
-- 독립 검증은 독립 모델 검증에 따라 검토 시점이 되면, 그 파일이 고른 검토자의 모델과 강도를 `--model` 등으로 지정해
-  `reviewer` 역할로 실행한다. `--validation`도 함께 넘긴다. "Review model" 줄은 독립 검증에 적용하지 않는다.
 - 로컬 근거 조사 티켓과 공개 자료 조사는 `investigation` 기능으로 맡긴다. 검토 역할에는 `scout`를 사용하지
   않는다. 비공개·인증 원격 접근과 이슈 트래커, 풀 리퀘스트 서비스 같은 외부 도구 작업은 `implementation` 기능으로,
   수정은 스킬이 지정한 기능 작업자로 보낸다. 그 밖에는 메인 대화에서 처리한다.
@@ -133,21 +131,22 @@ python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback
 세션 줄 "Implementation worker route"에 지정된 경로를 사용한다. 사용자가 경로를 요청하면 해당 요청에만 적용한다.
 worker가 실패하거나, 사용할 수 없거나, 사용량 한도로 중단되면 표의 실패 시 처리 방법을 따른다.
 
-| 경로 | worker | 실패 시 처리 |
+| 경로 | 작업자 | 실패 시 |
 |---|---|---|
-| `auto` | [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델)이 고른 모델로 `hei5enbug-agent-setup:worker` 호출 | 같은 난이도에 맞는 GPT 모델로 [Sol worker](#sol-worker)를 사용한다. |
-| `claude` | `auto`와 같은 방식으로 Claude 모델 선택 | 위임을 중단하고 원인을 보고한다. GPT worker나 Sol 실행기를 사용하거나 다른 Claude worker 또는 모델로 전환하지 않는다. |
-| `haiku`, `sonnet`, `opus` | 지정된 모델을 호출의 `model`로 넘겨 `hei5enbug-agent-setup:worker` 실행 | [Sol worker](#sol-worker)를 사용한다. |
-| `codex`, `sol` | 각각 [Codex worker](#codex-worker), [Sol worker](#sol-worker) | GPT worker를 중단하고 지금까지의 diff를 확인한다. 남은 작업만 `sonnet`(`claude-sonnet-5-5`)을 쓰는 `hei5enbug-agent-setup:worker`에 맡긴다. 그래도 작업이 남으면 메인 세션에서 이어간다. |
+| `auto` | [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델)에서 기본값을 고른다. Claude는 플러그인 worker를 `sonnet` 또는 `opus`로 시작한다. GPT는 구현 실행기에 `--worker-cell`을 넘긴다. | 같은 작업 칸의 대체 경로를 쓴다. |
+| `claude` | 같은 작업 칸의 Claude 모델로 플러그인 worker를 시작한다. | 위임을 멈추고 원인을 보고한다. |
+| `codex` | 구현 실행기에 `--worker-cell`을 넘겨 같은 작업 칸의 GPT 모델이나 고정 모델을 쓴다. | 위임을 멈추고 원인을 보고한다. |
+| `haiku`, `sonnet`, `opus` | 지정된 모델로 플러그인 worker를 시작한다. | [Sol worker](#sol-worker)를 쓴다. |
+| `sol` | [Sol worker](#sol-worker)를 쓴다. | 플러그인 worker를 `sonnet`으로 시작해 남은 작업을 이어 간다. |
 
-UI 코드, 시각 디자인, 다이어그램 작업은 계속 `hei5enbug-agent-setup:designer`가 맡는다. Claude Code 세션 파일이
+`hei5enbug-agent-setup:designer`가 맡는다. Claude Code 세션 파일이
 메인 세션에 맡긴 작업은 예외다. 구현에 그 밖의 에이전트를 쓰지 않는다.
 
 - `worker` 에이전트는 세션 줄 "Worker agent effort"에 적힌 사고 강도(기본값 `high`)로, 호출이 넘긴 모델로 실행하며 호출이
   모델을 넘기지 않으면 경로의 모델로 실행한다. mod는 경로가 허용하지 않는 `model`을 거부한다.
 - 호출 단위 모델은 정의보다 우선하므로 다른 플러그인 에이전트를 호출하거나 재개할 때 넘기지 않는다. 정의에는 공유 모델
   라우팅이 정리한 모델과 사고 강도가 고정되어 있다. 유일한 예외는 "요청한 모델이나 사고 강도" 절의 사용자 요청이며, `worker`에도 적용한다.
-- 난이도가 높은 설계 초안을 맡기기 전에 [Astra 사용](model-routing.ko.md#astra-사용)을 읽는다. 그 밖의 설계 위임은
+- 난이도가 높은 설계 초안을 맡기기 전에 [advisor 경로](model-routing.ko.md#advisor)를 읽는다. 설계 파일 작성을 위임할 때는
   designer를 고정된 `xhigh`로 실행한다. 플러그인 에이전트 호출에서 지정하는 `effort`는 역할의 고정값 이하여야 한다.
   mod는 해당 에이전트의 모든 요청에 같은 값을 유지하고 `call_effort`로 기록한다. 실제 실행이 그 값과 일치하는지 확인한다.
 - 아래 항목은 플러그인 에이전트가 실행될 때마다 적용한다. 실행기의 대체 경로, `worker`, designer가 해당한다.
@@ -177,20 +176,10 @@ UI 코드, 시각 디자인, 다이어그램 작업은 계속 `hei5enbug-agent-s
 - 플러그인 worker나 서브에이전트 기록이 없으면 해당 위임을 멈추고 표에서 해당 경로의 실패 시 처리 방법을 따른다.
   사용자 설정은 바꾸지 않는다.
 
-## Sol worker
+### Sol worker
 
-- 일반 할당 항목을 담은 할당을 파일로 쓰고, 허용된 경로가 있는 폴더에서
+- 일반 할당 항목을 파일로 준비하고 허용 경로가 있는 폴더에서
   `python3 <Source directory>/scripts/role_runner.py implementation --fallback --instructions
-  <Source directory>/agents/worker.md --assignment <file> --result <file>`을 실행한다. 공유 모델 라우팅의 기능별 표가
-  Claude Code 대체 항목으로 지정한 모델을 실행하며, 해당 폴더에 쓰기 권한을 부여한다. `auto`의 대체에는
-  [난이도별 worker 모델](model-routing.ko.md#난이도별-gpt-worker-모델)의 선택으로 `--model`을 붙이고, `sol` 경로에는
-  붙이지 않는다.
+  <Source directory>/agents/worker.md --assignment <file> --result <file>`을 실행한다. 고정된 Sol 모델이
+  해당 폴더에 쓸 수 있다.
 - 작업이 써야 하는 해당 폴더 밖 디렉터리에만 `--add-dir <dir>`을 붙인다. 승인 가드는 세션 쓰기 승인을 한 번 묻는다.
-
-## Codex worker
-
-- 할당을 파일로 작성하고 `role_runner.py worker --host claude --assignment <file> --result <file>`을 실행한다.
-  실행기는 `codex_worker_model`과 `codex_worker_effort` 설정을 읽는다. 기본값인 `auto`에서는
-  [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델)이 고른 모델을 `--model`로 넘긴다.
-  선택한 모델을 넘기지 않으면 실행기가 사용법 오류로 중단된다. GPT 모델을 고정한 경우에는 `--model`을 생략한다.
-- 작업이 써야 하는 세션 폴더 밖 디렉터리에만 `--add-dir <dir>`을 붙인다. 플러그인 Mod는 세션당 한 번 묻는다.

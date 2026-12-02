@@ -57,11 +57,11 @@ def test_공유_모델_라우팅은_위임_때_읽고_시작_문맥에는_본문
     route_text = " ".join(routing.read_text(encoding="utf-8").split())
 
     # Then
-    assert "Read [shared model routing](model-routing.md) before dispatching a skill review role" in host_text
+    assert "Read [shared model routing](model-routing.md) before " in host_text
     assert "Other dispatches need only this file." in host_text
     assert "in the last case, apply its effective-settings checks first" in host_text
     assert "The execution host remains the same" in route_text
-    assert "actual model family that authored the deliverable" in route_text
+    assert "For independent validation, follow" in route_text
     assert "## Keep role settings fixed" not in rendered
 
 
@@ -212,42 +212,34 @@ def test_중요_변경의_독립_검토는_개별_승인과_실제_설정_확인
     # Then
     assert "completed implementation changes" in text
     assert "runs only when the user approves it for that deliverable" in text
-    assert "exactly one reviewer that the mapping below selects" in text
+    assert "exactly one role for the final deliverable" in text
     assert "exactly once per request, in its final stage after all other work is finished" in text
     assert "also when parallel subagents did the work" in text
-    assert "| Claude | `gpt-6.2-sol` | `high` (up to `xhigh`) |" in text
-    assert "| GPT | `claude-opus-5-5` | `high` |" in text
+    assert "| Claude, hard | `gpt-6-astra` | `gpt-6.2-astra` | `high` |" in text
+    assert "| GPT, any difficulty | `claude-opus-5-5` | `claude-opus-5-5` | `high` |" in text
     assert "the `review_model` setting" not in text
     assert "Code that a delegated worker wrote belongs to that worker's model family." in text
     assert "A role runner exit code 3 or 4 means the same." in text
     assert "do not substitute" in text
     assert ".ko.md" not in text
-    assert text.index("| Authoring model family | Reviewer | Reasoning effort |") > 0
-    assert "verify the actual model and effort from host records" in text
+    assert text.index("| Authoring family and difficulty | Challenger | QA | Effort |") > 0
+    assert "verifies the actual model and effort from host records" in text
     assert "Include necessary untracked files" in text
     assert "Do not enable extra billing or change authentication" in text
     assert "Routine author inspection and required tests still run" in text
 
 
-def test_Astra는_Fable을_쓸_수_없는_초안에_자동_대체하고_메인_세션의_선택에는_매번_승인이_필요하다():
-    """Astra는 Fable을 쓸 수 없는 어려운 초안에 자동으로 쓰고, 메인 세션이 제안한 실행은 호스트 질문 창에서 매번 승인받는다."""
+def test_Astra와_Fable의_실행_승인은_기본_예외를_구분한다():
+    """지정한 독립 검증과 advisor 대체는 자동이며 그 밖의 Astra와 Fable은 실행마다 승인받는다."""
     # Given
     routing = (REPO / "instructions/model-routing.md").read_text()
-    hard_draft = context.REGISTRY["runner"]["hard_draft"]
-    validation = (REPO / "instructions/independent-model-validation.md").read_text()
 
     # When
-    astra = " ".join(routing.split("## Astra use")[1].split("## Worker model by difficulty")[0].split())
+    text = " ".join(routing.split("## Astra use")[1].split("## Advisor")[0].split())
 
     # Then
-    assert hard_draft == {
-        "primary": {"model": "claude-fable-5-2", "effort": "high"},
-        "fallback": {"model": "gpt-6.2-astra", "effort": "xhigh"},
-    }
-    assert "hard plan or design draft, use `claude-fable-5-2` at `high`" in astra
-    assert "If unavailable, use `gpt-6.2-astra` at `xhigh` automatically and report the fallback" in astra
-    assert "get the user's approval for that run" in astra
-    assert "Claude Code `AskUserQuestion` or Codex `request_user_input` with free-text input" in astra
-    assert "Pass `--user-requested`" in astra
-    assert "only with the user's approval for this review" in validation
-    assert "may split" in validation
+    assert "pinned Astra runs in independent validation" in text
+    assert "Astra steps in the advisor fallback lists need no model approval" in text
+    assert "approval for every other Astra or Fable run" in text
+    assert "`AskUserQuestion` or Codex `request_user_input`" in text
+    assert "`--user-requested`" in text

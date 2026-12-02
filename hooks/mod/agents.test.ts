@@ -21,7 +21,7 @@ const REGISTRY = JSON.stringify({
   pins: { "claude-sonnet": PINNED, "claude-haiku": WORKER_PINNED, "claude-opus": "claude-opus-5-5", "gpt-luna": "gpt-5.6-luna" },
   efforts: ["low", "medium", "high", "xhigh", "max"],
   claude_agents: {
-    "hei5enbug-agent-setup:worker": { role: "worker", model: WORKER_PINNED, effort: "high", access: "write", call_models: [WORKER_PINNED, PINNED] },
+    "hei5enbug-agent-setup:worker": { role: "worker", model: WORKER_PINNED, effort: "high", access: "write", call_models: [PINNED, "claude-opus-5-5"] },
     "hei5enbug-agent-setup:scout": { role: "scout", model: PINNED, effort: "medium", access: "read", fallback: { model: WORKER_PINNED, effort: "medium" } },
     "hei5enbug-agent-setup:designer": { role: "designer", model: "claude-opus-5-5", effort: "xhigh", access: "write" },
     "hei5enbug-agent-setup:reviewer": { role: "reviewer", model: "claude-opus-5-5", effort: "high", access: "read" },
@@ -250,19 +250,19 @@ test("고정 역할을 시작하면 모델을 고정해 넘기고 에이전트 �
   // when
   const results = [];
   for (const [index, type] of [WORKER, SCOUT, DESIGNER, REVIEWER].entries()) {
-    results.push(await $.agent.spawn(spawnInput(type, { model: "haiku", tool_use_id: `toolu_${index}` })));
+    results.push(await $.agent.spawn(spawnInput(type, { model: type === WORKER ? "sonnet" : "haiku", tool_use_id: `toolu_${index}` })));
   }
 
   // then
   expect(received.map((item) => item.model)).toEqual([
-    WORKER_PINNED,
+    PINNED,
     PINNED,
     "claude-opus-5-5",
     "claude-opus-5-5",
   ]);
   expect(results.map((result) => result.agentId)).toEqual(["agent-1", "agent-2", "agent-3", "agent-4"]);
   expect(data.roles[SESSION]).toEqual([
-    { agentId: "agent-1", agent: WORKER, role: "worker", model: WORKER_PINNED, effort: "high", toolUseId: "toolu_0", time: NOW },
+    { agentId: "agent-1", agent: WORKER, role: "worker", model: PINNED, effort: "high", toolUseId: "toolu_0", time: NOW },
     { agentId: "agent-2", agent: SCOUT, role: "scout", model: PINNED, effort: "medium", toolUseId: "toolu_1", time: NOW },
     { agentId: "agent-3", agent: DESIGNER, role: "designer", model: "claude-opus-5-5", effort: "xhigh", toolUseId: "toolu_2", time: NOW },
     { agentId: "agent-4", agent: REVIEWER, role: "reviewer", model: "claude-opus-5-5", effort: "high", toolUseId: "toolu_3", time: NOW },
@@ -553,7 +553,7 @@ test("대체 고정이 없는 역할도 첫 고정 실패 뒤의 시작을 한 �
   expect(received).toEqual([PINNED, PINNED]);
 });
 
-test("쓰기 접근 에이전트의 대체 안내는 --add-dir과 --mcp 지침을 덧붙이고 읽기 접근 에이전트의 안내에는 덧붙이지 않는다", async ($, on) => {
+test("쓰기 접근 에이전트의 대체 안내는 --add-dir과 --mcp 지침을 덧붙이고 읽기 접근 에이전트의 안내에는 덧붙이지 않는다", { options: { implementation_worker: "haiku" } }, async ($, on) => {
   // given
   environment(on);
   let spawned = 0;
@@ -1130,26 +1130,27 @@ function workerSink(on) {
   return received;
 }
 
-test("worker는 호출이 넘긴 haiku와 sonnet으로 시작하고 기록과 요청에 같은 모델과 worker_effort를 쓴다", { options: { worker_effort: "xhigh" } }, async ($, on) => {
+test("worker는 호출이 넘긴 sonnet과 opus으로 시작하고 기록과 요청에 같은 모델과 worker_effort를 쓴다", { options: { worker_effort: "xhigh" } }, async ($, on) => {
   // given
   const data = environment(on);
   const received = workerSink(on);
   const seen = [];
-  stepSink(on, seen, PINNED);
+  const opus = "claude-opus-5-5";
+  stepSink(on, seen, opus);
 
   // when
-  const easy = await $.agent.spawn(spawnInput(WORKER, { model: "haiku", tool_use_id: "toolu_easy" }));
-  const hard = await $.agent.spawn(spawnInput(WORKER, { model: "sonnet", tool_use_id: "toolu_hard" }));
+  const ordinary = await $.agent.spawn(spawnInput(WORKER, { model: "sonnet", tool_use_id: "toolu_ordinary" }));
+  const hard = await $.agent.spawn(spawnInput(WORKER, { model: "opus", tool_use_id: "toolu_hard" }));
   const turn = await step($, { agentId: "agent-2", model: "claude-haiku-5-5", effort: "low" });
 
   // then
-  expect(received).toEqual([WORKER_PINNED, PINNED]);
-  expect([easy.deny, hard.deny]).toEqual([undefined, undefined]);
+  expect(received).toEqual([PINNED, opus]);
+  expect([ordinary.deny, hard.deny]).toEqual([undefined, undefined]);
   expect(data.roles[SESSION].map((item) => [item.model, item.effort, item.toolUseId])).toEqual([
-    [WORKER_PINNED, "xhigh", "toolu_easy"],
-    [PINNED, "xhigh", "toolu_hard"],
+    [PINNED, "xhigh", "toolu_ordinary"],
+    [opus, "xhigh", "toolu_hard"],
   ]);
-  expect(seen).toEqual([{ model: PINNED, effort: "xhigh", agentId: "agent-2" }]);
+  expect(seen).toEqual([{ model: opus, effort: "xhigh", agentId: "agent-2" }]);
   expect(turn.result.stopReason).toBe("end_turn");
 });
 
@@ -1166,15 +1167,29 @@ test("모델을 넘기지 않은 worker 호출은 레지스트리 고정값으�
   expect([data.roles[SESSION][0].model, data.roles[SESSION][0].effort]).toEqual([WORKER_PINNED, "high"]);
 });
 
-for (const setting of [undefined, "auto", "claude", "codex", "sol", "unknown"]) {
-  test(`implementation_worker가 ${setting}이면 worker는 opus, fable, GPT 모델과 알 수 없는 모델 호출을 거부한다`, { options: { implementation_worker: setting } }, async ($, on) => {
+test("Codex 고정 경로는 Claude 작업자 대신 역할 실행기를 안내한다", { options: { implementation_worker: "codex" } }, async ($, on) => {
+  // given
+  environment(on);
+  const received = workerSink(on);
+
+  // when
+  const spawn = await $.agent.spawn(spawnInput(WORKER, { model: "sonnet" }));
+
+  // then
+  expect(received).toEqual([]);
+  expect(spawn.deny).toContain("implementation_worker=codex selects GPT");
+  expect(spawn.deny).toContain("--worker-cell");
+});
+
+for (const setting of [undefined, "auto", "claude", "sol", "unknown"]) {
+  test(`implementation_worker가 ${setting}이면 worker는 haiku, fable, GPT 모델과 알 수 없는 모델 호출을 거부한다`, { options: { implementation_worker: setting } }, async ($, on) => {
     // given
     const data = environment(on);
     const received = workerSink(on);
 
     // when
     const denied = [];
-    for (const model of ["opus", "fable", "gpt-luna", "claude-opus-5-5", "nonsense"]) {
+    for (const model of ["haiku", "fable", "gpt-luna", "claude-haiku-5-5", "nonsense"]) {
       denied.push(await $.agent.spawn(spawnInput(WORKER, { model, tool_use_id: `toolu_${model}` })));
     }
 
@@ -1182,7 +1197,7 @@ for (const setting of [undefined, "auto", "claude", "codex", "sol", "unknown"]) 
     expect(received).toEqual([]);
     for (const result of denied) {
       expect(result.agentId).toBeUndefined();
-      expect(result.deny).toContain("allows only haiku or sonnet");
+      expect(result.deny).toContain("allows only sonnet or opus");
     }
     expect(data.roles).toBeUndefined();
   });

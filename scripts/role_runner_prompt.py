@@ -5,8 +5,8 @@ from pathlib import Path
 
 import session_context
 from role_runner_config import (
-    CLAUDE_SCRATCH_RULE, CLAUDE_VALIDATION_COPY, MCP_NETWORK_RULE, NO_NETWORK_RULE, READ_SHELL_RULES, REVIEWER_BAN, ROLE_DEFINITIONS, ROLE_SENTENCES, ROLES, Run,
-    VALIDATION_RULE, VALIDATION_SENTENCE, worker_sentence,
+    CLAUDE_SCRATCH_RULE, MCP_NETWORK_RULE, NO_NETWORK_RULE, READ_SHELL_RULES, ROLE_DEFINITIONS, ROLE_SENTENCES,
+    ROLES, Run, worker_sentence,
 )
 
 
@@ -21,9 +21,9 @@ def without_frontmatter(text: str, label: str) -> str:
 
 
 def role_body(role: str, root: Path) -> str:
-    name = ROLE_DEFINITIONS.get(role, role)
-    text = (root / "agents" / f"{name}.md").read_text(encoding="utf-8")
-    return without_frontmatter(text, f"agents/{name}.md")
+    relative = ROLE_DEFINITIONS.get(role, f"agents/{role}.md")
+    text = (root / relative).read_text(encoding="utf-8")
+    return without_frontmatter(text, relative)
 
 
 def network_rule(mcp: bool) -> str:
@@ -51,8 +51,7 @@ def claude_scratch_sentence(run: Run, repository: str) -> list[str]:
     """Tell a read-only Claude run, which starts in its scratch folder, where the repository is and how to work on a copy."""
     if run.runner != "claude" or run.writing:
         return []
-    text = CLAUDE_SCRATCH_RULE.format(repository=repository)
-    return [text + (CLAUDE_VALIDATION_COPY.format(repository=repository) if run.validation else "")]
+    return [CLAUDE_SCRATCH_RULE.format(repository=repository)]
 
 
 def capability_sentence(capability: str, mcp: bool = False) -> str:
@@ -62,21 +61,11 @@ def capability_sentence(capability: str, mcp: bool = False) -> str:
     )
 
 
-def validation_body(body: str) -> str:
-    """Replace the reviewer definition's ban on edits and on build, test, install, and network commands with the validation rule."""
-    replaced, count = REVIEWER_BAN.subn(VALIDATION_RULE, body)
-    if count != 1:
-        raise ValueError("The reviewer definition no longer holds the edit and command ban that validation mode replaces")
-    return replaced
-
-
-def compose_prompt(role: str, assignment_text: str, root: Path, validation: bool = False, scratch_rule: list[str] = ()) -> str:
-    """Build the full prompt: role sentence, role definition body, worker rules for a worker, then the assignment."""
+def compose_prompt(role: str, assignment_text: str, root: Path, scratch_rule: list[str] = ()) -> str:
+    """Build the role prompt from its definition and assignment."""
     if role not in ROLES:
         raise ValueError(f"Unsupported role: {role}")
-    body = role_body(role, root)
-    sentence = VALIDATION_SENTENCE if validation else ROLE_SENTENCES[role]
-    parts = [sentence, *scratch_rule, validation_body(body) if validation else body]
+    parts = [ROLE_SENTENCES[role], *scratch_rule, role_body(role, root)]
     if role == "worker":
         parts.append(session_context.assigned_workers_section(root))
     parts.append("## Assignment\n\n" + assignment_text.strip())
@@ -121,7 +110,9 @@ def compose(run: Run, args: argparse.Namespace, root: Path, repository: str) -> 
     if run.agent is not None:
         return compose_agent_prompt(run.body, assignment_text, root, run.mcp, limited_shell, scratch_rule)
     if run.capability is None:
-        return compose_prompt(run.role, assignment_text, root, run.validation, scratch_rule)
+        if run.validation:
+            scratch_rule = [*scratch_rule, 'Run assigned checks from "$TMPDIR/../repo", the scratch copy of the source tree.']
+        return compose_prompt(run.role, assignment_text, root, scratch_rule)
     instructions = run.instructions.read_text(encoding="utf-8")
     body = without_frontmatter(instructions, run.instructions.as_posix())
     return compose_capability_prompt(run.capability, body, assignment_text, root, run.mcp, limited_shell, scratch_rule)

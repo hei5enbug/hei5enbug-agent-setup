@@ -1,30 +1,26 @@
 # Delegation and final review
 
-These repository development rules extend `AGENTS.md`. They override the plugin's model and effort routes for the roles
-below and assign the Korean wording and whole-document review of a main-session draft to `writer`; the final review
-table chooses each final reviewer. All
-other plugin ownership, permission, and verification rules still apply.
+These repository development rules extend `AGENTS.md`. They select the repository roles for evidence and Korean wording. The plugin
+owns implementation and final validation routing.
 
 ## Roles
 
-For repository implementation, use a Claude Code plugin worker subagent by default. Codex project roles in
-`.codex/agents/` cover the other routes:
+Codex project roles in `.codex/agents/` cover bounded evidence and Korean wording:
 
 | Role | Primary name | Model / effort | Fallback name | Model / effort |
 |---|---|---|---|---|
-| Bounded implementation and debugging, easy work | `haiku_worker` | `claude-haiku-5-5` / `xhigh` | `worker` | `gpt-6.2-sol` / `high` |
 | Bounded local, read-only evidence | `scout` | `gpt-6-luna` / `high` | `haiku_scout` | `claude-haiku-5-5` / `xhigh` |
 | Korean wording and whole-document review of a main-session draft | `writer` | `gpt-6.1-terra` / `high` | `haiku_writer` | `claude-haiku-5-5` / `xhigh` |
 
-- `haiku_worker` and `sonnet_worker` name the plugin's `hei5enbug-agent-setup:worker` subagent called with
-  `model: haiku` and `model: sonnet`. The other `haiku_*` names are assignment
-  labels for separate Claude Code CLI processes, not registered `--agent` names. `worker`, `scout`, and `writer` are Codex project roles, which take effect in a fresh Codex session.
+- The `haiku_*` names label separate Claude Code CLI assignments. `scout` and `writer` are Codex project roles
+  that take effect in a fresh Codex session.
 - Route easy work to `scout` for bounded, local, read-only evidence. The main session writes the first draft of every
   text people read, Korean mirrors included, because no comparison has chosen a drafting model yet; `writer` then
   improves the draft's Korean wording and reviews the whole document. Make an edit whose exact text is already
   approved in the main session or through the implementation worker. In Claude Code, run `writer` as
   `role_runner.py language` with its role definition as `--instructions`.
-- Keep problem definition, complex root-cause reasoning, plans, designs and RFCs, and acceptance decisions in the main
+- The [advisor](../../instructions/model-routing.md#advisor) may explore an open problem. Keep decisions on problem
+  definition, plans, trade-offs, designs, RFCs, and acceptance, as well as complex root-cause reasoning, in the main
   session. The `designer` and `reviewer` roles keep their existing host routes.
 - Request the listed model and effort explicitly when the host supports it, and verify the actual host rollout before
   relying on either a primary or a fallback role. Do not override a plugin agent definition or put an Anthropic model
@@ -32,28 +28,18 @@ For repository implementation, use a Claude Code plugin worker subagent by defau
 
 ## Implementation worker
 
-Before assigning implementation, the main session defines the cause, allowed edit paths, change requirements, and
-runnable acceptance checks. It chooses the worker by difficulty and usage:
+Before assigning implementation, define the cause, allowed edit paths, change requirements, and runnable acceptance
+checks. Follow [Worker model by difficulty](../../instructions/model-routing.md#worker-model-by-difficulty) for the
+spec and difficulty tests, primary, fallback, and fixed settings. Use the current host's verified worker for its
+own family and the role runner for the other family. Follow the readiness and host-record checks before relying
+on the result. The worker reports new causes or missing decisions to the main session.
 
-| Work | Worker |
-|---|---|
-| Easy: one cohesive change with a stated edit and checks that cover it fully | `haiku_worker`: the `hei5enbug-agent-setup:worker` subagent with `model: haiku` (`claude-haiku-5-5` at the session line "Worker agent effort") |
-| Normal or hard: a behavioral change, several files, parsing, security, or concurrency | `sonnet_worker`: the `hei5enbug-agent-setup:worker` subagent with `model: sonnet` (`claude-sonnet-5-5` at the session line "Worker agent effort") |
-| Claude usage limit reached or a Claude worker unavailable | `worker` (`gpt-6.2-sol` / `high`): in Claude Code, `role_runner.py implementation --fallback --instructions <worker role definition>` run from the folder that holds the allowed paths; in Codex, the `worker` role |
-
-- The GPT `worker` is a fallback, and this repository's work is normal or hard, so `.codex/agents/worker.toml` pins
-  `gpt-6.2-sol`. The plugin's GPT workers follow [Worker model by difficulty](../../instructions/model-routing.md#worker-model-by-difficulty).
-- Spawn these plugin subagents instead of `claude -p` processes.
-- Follow the existing readiness and actual host-record checks before relying on a worker's result. A worker reports
-  new causes or missing decisions to the main session instead of widening scope.
-- When comparing explicitly requested alternatives to the selected implementation route, prioritize fully solved
-  tasks, then compare cost per solved task against the additional code quality when completion is comparable. Include
-  failed attempts in the cost; do not collapse quality and cost into an arbitrary ratio or ignore the reports'
-  measurement limits.
+When comparing requested alternatives, prioritize complete solutions, then compare cost per solved task and
+additional code quality when completion is comparable. Include failed attempts and state measurement limits.
 
 ## Fallbacks
 
-- Each role has exactly one fallback in the other model family: Claude to GPT or GPT to Claude. A named fallback is
+- Each role in the table above has one fallback in the other family. A named fallback is
   preauthorized only when the primary executable, authentication, quota, role, requested settings, or reliable
   settings evidence is unavailable.
 - Announce the reason and selected route. Stop any started primary, inspect its partial work, and transfer only
@@ -82,18 +68,9 @@ On any CLI resume, reapply the model and effort, and for a Claude fallback also 
 
 ## Final review
 
-Run one read-only final review of the combined final diff, sized to the change and to its authoring family:
-
-| Change | Final review |
-|---|---|
-| Trivial: a typo, wording, version, or metadata edit, a translation, or a mechanical edit its checks fully cover | None |
-| Claude-authored, not trivial | `role_runner.py reviewer --validation --model gpt-6.2-sol --effort high` (up to `xhigh`) |
-| GPT-authored, including work drafted on `gpt-6.1-sol` | `role_runner.py reviewer --validation --model claude-opus-5-5 --effort high` |
-
-- Run it once after all work is finished and its checks pass, over the combined final diff, including parallel work.
-  Follow [independent model validation](../../instructions/independent-model-validation.md) for approval, reviewer
-  availability, and effort. Give the reviewer the final diff, requirements, and check evidence.
-- The main session verifies findings and decides acceptance; do not start a second review round.
+Follow [independent model validation](../../instructions/independent-model-validation.md) for when to review,
+role selection, model, and evidence. Review the combined result once after all work and checks. The main session
+verifies findings and decides acceptance.
 
 ## Evidence
 
@@ -128,8 +105,7 @@ These records explain the routes above; they are not rules.
   ran once each on Haiku, Sonnet, and Sol at `high`. A settings edit needed no fix on any model, and Haiku cost about
   a ninth of Sonnet's API price ($0.018 against $0.159). A script that reads usage records, with file and parsing edge
   cases, needed 1 fix from Sol, 4 from Haiku, and 6 from Sonnet. One run per model and task is thin evidence, and
-  Sol's price was not measured in dollars. The plugin's `implementation_worker` `auto` route applies the same rule at
-  runtime.
+  Sol's price was not measured in dollars.
 - 2026-10-20: the user moved normal and hard work to Sonnet so that implementation stays on Claude while
   investigation and final review stay on GPT; Sol became the fallback.
 - 2026-10-22: the auto-mode classifier blocked `claude -p` workers that edit the approval guard as self-modification,

@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -72,6 +73,7 @@ with open(os.environ["FAKE_LOG"], "a") as log:
         "env": {{name: os.environ.get(name) for name in ("TMPDIR", "TMPPREFIX", "UV_CACHE_DIR", "XDG_CACHE_HOME", "PYTHONPYCACHEPREFIX", "npm_config_cache", "PIP_CACHE_DIR")}},
         "guard_env": {{name: os.environ.get(name) for name in ("HEI5ENBUG_APPROVAL_GUARD", "CLAUDE_PLUGIN_OPTION_APPROVAL_GUARD")}},
         "passed": os.environ.get("DEMO_PASSTHROUGH"),
+        "source_copy": {{file.name: file.read_text() for file in (Path(scratch) / "repo").glob("demo*.txt")}} if scratch else {{}},
     }}) + "\\n")
 
 
@@ -152,6 +154,10 @@ if overlap := config.get("overlap"):
         if time.monotonic() >= deadline:
             sys.exit("the other child did not start")
         time.sleep(0.01)
+model_flag = "--model" if name == "claude" else "-m"
+model = sys.argv[sys.argv.index(model_flag) + 1] if model_flag in sys.argv else None
+if model in config.get("unavailable", []):
+    sys.exit("fake unavailable model")
 for needle, code in config.get("exit_when", {{}}).items():
     if needle in stdin:
         sys.stderr.write("fake failure")
@@ -217,7 +223,7 @@ else:
         home = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "-some-project"
         home.mkdir(parents=True, exist_ok=True)
         lines = []
-        for entry in config.get("entries", [{{"model": model, "effort": "high"}}]):
+        for entry in config.get("entries", [{{"model": model, "effort": sys.argv[sys.argv.index("--effort") + 1] if config.get("echo_effort") else "high"}}]):
             record = {{"type": "assistant", "message": {{"model": entry.get("model")}}}}
             if "effort" in entry:
                 record["effort"] = entry["effort"]
@@ -500,6 +506,52 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertEqual(self.codex_argv(model="gpt-6-luna", sandbox="workspace-write", add_dirs=[directory]), self.logged()["argv"])
 
+    def test_명세와_난이도로_정한_작업_칸은_두_호스트에서_같은_모델과_대체를_고른다(self):
+        """명세와 난이도로 고른 네 작업 칸의 기본 및 대체 모델과 사고 강도가 두 호스트에서 일치한다."""
+        # Given
+        routes = {
+            "closed": (("gpt-6-luna", "high"), ("claude-sonnet-5-5", "high")),
+            "closed-hard": (("gpt-6.2-sol", "high"), ("claude-sonnet-5-5", "high")),
+            "open": (("claude-sonnet-5-5", "high"), ("gpt-6.2-sol", "high")),
+            "open-hard": (("claude-opus-5-5", "high"), ("gpt-6.2-sol", "xhigh")),
+        }
+        parser = role_runner_config.build_parser()
+        common = ["implementation", "--instructions", str(self.instructions), "--add-dir", str(self.workspace),
+                  "--assignment", str(self.assignment), "--result", str(self.result)]
+
+        # When
+        selected = {}
+        for host in ("claude", "codex"):
+            for cell in routes:
+                for fallback in (False, True):
+                    args = parser.parse_args([*common, "--host", host, "--worker-cell", cell,
+                                              *(["--fallback"] if fallback else [])])
+                    run = role_runner.plan(args)
+                    selected[host, cell, fallback] = (run.model, run.effort)
+
+        # Then
+        for host in ("claude", "codex"):
+            for cell, (primary, fallback) in routes.items():
+                self.assertEqual(primary, selected[host, cell, False])
+                self.assertEqual(fallback, selected[host, cell, True])
+
+    def test_고정_계열은_자동_작업_칸에서_다른_계열로_대체하지_않는다(self):
+        """고정 계열에서는 같은 작업 칸의 해당 모델을 쓰고 교차 계열 대체를 요청하면 시작하지 않는다."""
+        # Given
+        args = ("implementation", "--host", "claude", "--worker-cell", "open-hard",
+                "--instructions", str(self.instructions), "--add-dir", str(self.workspace))
+
+        # When
+        results = {setting: self.run_runner(*args, "--fallback", extra_env={
+            "CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": setting,
+        }) for setting in ("claude", "codex")}
+
+        # Then
+        for result in results.values():
+            self.assertEqual(2, result.returncode, result.stderr)
+            self.assertIn("does not permit a cross-family fallback", result.stderr)
+        self.assertFalse(self.log.exists())
+
     def test_worker_모델_선택은_worker_대상에만_열려_있다(self):
         """worker, implementation, worker 에이전트는 worker 모델만 --model로 받고, 검토 목록과 gpt-sol 고정값 밖 모델 gpt-5.6-luna은 scout, reviewer, researcher, agent에서 종료 코드 2이다."""
         # Given
@@ -508,7 +560,9 @@ class RoleRunnerTest(unittest.TestCase):
             ["reviewer", "--model", "gpt-5.6-luna"],
             ["researcher", "--model", "gpt-5.6-luna"],
             ["worker", "--model", "gpt-6.2-astra"],
-            ["reviewer", "--validation", "--model", "gpt-6.2-astra"],
+            ["reviewer", "--model", "gpt-6.2-astra"],
+            ["reviewer", "--model", "gpt-6-astra"],
+            ["reviewer", "--model", "claude-fable-5-2"],
             ["reviewer", "--model", "gpt-6.1-terra"],
             ["reviewer", "--model", "gpt-6.1-terra", "--user-requested"],
             ["agent", "--name", "hei5enbug-agent-setup:scout", "--fallback", "--model", "gpt-5.6-luna"],
@@ -672,7 +726,7 @@ class RoleRunnerTest(unittest.TestCase):
 
         # Then
         for role, prompt in prompts.items():
-            definition = role_runner.ROLE_DEFINITIONS.get(role, role)
+            definition = {"scout": "scout", "researcher": "scout", "reviewer": "reviewer"}[role]
             body = (REPO_ROOT / "agents" / f"{definition}.md").read_text().split("---", 2)[2].strip()
             self.assertTrue(prompt.startswith(role_runner.ROLE_SENTENCES[role]), role)
             self.assertIn(body, prompt)
@@ -687,7 +741,7 @@ class RoleRunnerTest(unittest.TestCase):
         sentences = role_runner.ROLE_SENTENCES
 
         # When
-        scout, researcher, reviewer, worker = (sentences[role] for role in role_runner.ROLES)
+        scout, researcher, reviewer, worker = (sentences[role] for role in ("scout", "researcher", "reviewer", "worker"))
 
         # Then
         self.assertIn("read-only scout", scout)
@@ -698,7 +752,7 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertIn("return findings only under the role's output contract", reviewer)
         self.assertIn('assigned worker under the "Assigned workers" rules', worker)
         self.assertIn("edit only the allowed paths", worker)
-        for sentence in sentences.values():
+        for sentence in (scout, researcher, reviewer, worker):
             self.assertIn("start no agents, make no commit or push", sentence)
 
     def test_compose_prompt는_worker에만_Assigned_workers_절을_담는다(self):
@@ -1530,6 +1584,42 @@ class RoleRunnerTest(unittest.TestCase):
             ("hei5enbug-agent-setup:scout", True, "codex", "gpt-6-luna", "high"),
             (status["agent"], status["fallback"], status["runner"], status["model"], status["effort"]),
         )
+
+    def test_advisor는_두_호스트의_대체_모델을_순서대로_실행한다(self):
+        """Advisor는 Codex에서 Claude CLI로 시작하며 각 호스트에서 정해진 순서의 모델을 시도한다."""
+        # Given
+        cases = [
+            (("advisor", "--host", "codex", "--model", "claude-fable-5-2", "--user-requested"),
+             ["claude-fable-5-2", "claude-opus-5-5", "gpt-6.2-astra", "gpt-6.2-sol"]),
+            (("agent", "--host", "claude", "--name", "hei5enbug-agent-setup:advisor", "--fallback"),
+             ["gpt-6.2-astra", "claude-opus-5-5"]),
+            (("advisor", "--host", "claude", "--fallback", "--main-is-opus"),
+             ["gpt-6.2-astra"]),
+        ]
+        for args, models in cases:
+            with self.subTest(host=args[2], args=args):
+                self.log.unlink(missing_ok=True)
+                config = {"unavailable": models[:-1], "echo_effort": True,
+                          "turns": [{"model": models[-1], "effort": "xhigh"}]}
+
+                # When
+                completed = self.run_runner(*args, config=config)
+
+                # Then
+                self.assertEqual(0, completed.returncode, completed.stderr)
+                requested = []
+                for call in self.executions():
+                    cli, argv = call["name"], call["argv"]
+                    flag = "--model" if cli == "claude" else "-m"
+                    requested.append(argv[argv.index(flag) + 1])
+                    self.assertIn("One recommendation with its reason.", call["stdin"])
+                    self.assertNotIn("## Assigned workers", call["stdin"])
+                self.assertEqual(models, requested)
+                if args[2] == "codex":
+                    self.assertEqual("-p", self.executions()[0]["argv"][0])
+                status = self.status(completed)
+                self.assertEqual(("advisor", True, models[-1], "xhigh"),
+                                 (status["role"], status["fallback"], status["model"], status["effort"]))
 
     def test_agent는_쓰기_에이전트의_gpt_대체에_승인된_add_dir과_workspace_write를_넘긴다(self):
         """worker의 gpt 대체는 workspace-write codex exec에 승인된 add-dir만 넘기고 MCP 설정을 끈다."""
@@ -3665,9 +3755,10 @@ class RoleRunnerTest(unittest.TestCase):
         # Then
         self.assertEqual(4, completed.returncode)
 
-    def test_validation은_reviewer_외_역할과_대상에서는_종료_코드_2이다(self):
-        """scout, 쓰기 capability, agent 모드에 --validation을 주면 자식을 시작하지 않고 종료 코드 2이다."""
+    def test_옛_validation_옵션은_어떤_역할도_시작하지_않는다(self):
+        """옛 validation 옵션을 주면 대상에 관계없이 자식을 시작하지 않고 종료 코드 2를 반환한다."""
         cases = [
+            ("reviewer",),
             ("scout",),
             ("researcher",),
             ("implementation", "--instructions", str(self.instructions)),
@@ -3697,77 +3788,66 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertEqual(self.codex_argv(model="gpt-6.2-sol"), call["argv"])
         self.assertNotIn("validation", self.status(completed))
 
-    def test_validation_reviewer_프롬프트는_테스트와_scratch_설치를_허용하고_바깥_수정을_금지한다(self):
-        """--validation이면 프롬프트가 테스트, scratch 설치, 설치용 네트워크를 허용하고 scratch 밖 수정을 금지하며 권한 프로필에 네트워크가 켜진다."""
-        # When
-        completed = self.run_runner("reviewer", "--validation", config={"turns": [{"model": "gpt-6.2-sol", "effort": "high"}]})
-
-        # Then
-        self.assertEqual(0, completed.returncode, completed.stderr)
-        call = self.executions()[-1]
-        prompt = " ".join(call["stdin"].split())
-        self.assertIn("Validation mode", prompt)
-        self.assertIn("run the project's tests, scripts, and calculations", prompt)
-        self.assertIn("install a dependency a check needs into the scratch folder", prompt)
-        self.assertIn("Use the network only for those installs", prompt)
-        self.assertIn("Edit no file outside the scratch folder", prompt)
-        self.assertNotIn("Never run build, test, install, or network commands", prompt)
-        self.assertNotIn("use no network", prompt)
-        self.assertEqual(self.codex_argv(model="gpt-6.2-sol", validation=True), call["argv"])
-        self.assertTrue(self.status(completed)["validation"])
-
-    def test_model_없는_validation_reviewer는_sol_high를_쓰고_명시한_model과_effort가_우선한다(self):
-        """--validation에 --model이 없으면 Claude 작성 결과의 기본인 gpt-6.2-sol high로 실행하고, 명시한 --model과 --effort는 그대로 따르며, validation이 아닌 reviewer는 기존 검토 모델을 쓴다."""
+    def test_독립_검증은_역할과_작성_계열과_난이도에_맞는_모델로_실행한다(self):
+        """독립 검증은 Claude의 난이도별 모델과 GPT의 Opus를 구분하고 기본 Astra에는 추가 승인을 요구하지 않는다."""
+        # Given
         cases = [
-            (("reviewer", "--validation"), "gpt-6.2-sol", "high"),
-            (("reviewer", "--validation", "--model", "gpt-6.2-astra", "--effort", "xhigh", "--user-requested"), "gpt-6.2-astra", "xhigh"),
-            (("reviewer",), "gpt-6.2-sol", "high"),
+            ("challenger", (), "gpt-6.2-sol"),
+            ("challenger", ("--hard",), "gpt-6-astra"),
+            ("challenger", ("--author-family", "gpt", "--hard"), "claude-opus-5-5"),
+            ("qa", (), "gpt-6.2-sol"),
+            ("qa", ("--hard",), "gpt-6.2-astra"),
+            ("qa", ("--author-family", "gpt"), "claude-opus-5-5"),
         ]
-        for arguments, model, effort in cases:
-            with self.subTest(arguments=arguments):
+        git = shutil.which("git")
+        (self.bin / "git").symlink_to(git)
+        subprocess.run([git, "init", "-q", str(self.workspace)], check=True)
+        tracked = self.workspace / "demo-tracked.txt"
+        tracked.write_text("old")
+        subprocess.run([git, "-C", str(self.workspace), "add", tracked.name], check=True)
+        tracked.write_text("edited")
+        (self.workspace / "demo-untracked.txt").write_text("new")
+        (self.workspace / ".gitignore").write_text("demo-ignored.txt\n")
+        (self.workspace / "demo-ignored.txt").write_text("ignored")
+
+        for role, args, model in cases:
+            with self.subTest(role=role, args=args):
+                self.log.unlink(missing_ok=True)
+                config = {"turns": [{"model": model, "effort": "high"}]}
+
                 # When
-                completed = self.run_runner(*arguments, config={"turns": [{"model": model, "effort": effort}]})
+                completed = self.run_runner(role, *args, config=config)
 
                 # Then
                 self.assertEqual(0, completed.returncode, completed.stderr)
                 status = self.status(completed)
-                self.assertEqual((model, effort), (status["model"], status["effort"]))
+                self.assertEqual((role, model, "high"), (status["role"], status["model"], status["effort"]))
+                self.assertFalse(status["fallback"])
+                self.assertNotIn("user_requested", status)
+                call = self.logged()
+                if role == "qa":
+                    self.assertIn('Run assigned checks from "$TMPDIR/../repo"', call["stdin"])
+                    self.assertEqual({"demo-tracked.txt": "edited", "demo-untracked.txt": "new"}, call["source_copy"])
+                    self.assertTrue(status["validation"])
+                else:
+                    self.assertIn("Do not copy the repository, run tests", call["stdin"])
+                    self.assertEqual({}, call["source_copy"])
+                    self.assertNotIn("validation", status)
+                self.assertFalse(Path(call["scratch"]).exists())
+                self.assertEqual("edited", tracked.read_text())
 
-    def test_astra_xhigh_validation_reviewer는_영역별_읽기_전용_하위_에이전트_분할을_허용한다(self):
-        """--validation으로 gpt-6.2-astra를 xhigh로 실행하면 프롬프트가 영역별 읽기 전용 하위 에이전트 분할과 결과 병합을 허용하고 'start no agents'는 없다."""
+    def test_독립_검증은_대체를_거부하고_고정값_밖_Astra에는_승인을_요구한다(self):
+        """두 역할에 fallback을 주거나 승인 없이 다른 Astra를 지정하면 자식을 시작하지 않는다."""
+        # Given
+        cases = (("qa", "--fallback"), ("challenger", "--fallback"),
+                 ("qa", "--model", "gpt-6-astra"), ("challenger", "--model", "gpt-6.2-astra"))
+
         # When
-        completed = self.run_runner(
-            "reviewer", "--validation", "--model", "gpt-6.2-astra", "--effort", "xhigh", "--user-requested",
-            config={"turns": [{"model": "gpt-6.2-astra", "effort": "xhigh"}]},
-        )
+        results = [self.run_runner(*args) for args in cases]
 
         # Then
-        self.assertEqual(0, completed.returncode, completed.stderr)
-        prompt = " ".join(self.executions()[-1]["stdin"].split())
-        self.assertIn("split the review by area across several read-only subagents", prompt)
-        self.assertIn("merge their results into one findings list", prompt)
-        self.assertIn("make no commit or push", prompt)
-        self.assertNotIn("start no agents", prompt)
-
-    def test_astra_xhigh_validation이_아닌_reviewer와_다른_역할은_에이전트를_시작하지_않는다(self):
-        """Sol이나 Astra high의 validation reviewer, validation 없는 astra xhigh reviewer, scout는 프롬프트가 계속 '하위 에이전트 없음'을 말한다."""
-        cases = [
-            ("reviewer", "--validation", "--model", "gpt-6.2-sol", "--effort", "xhigh"),
-            ("reviewer", "--validation", "--model", "gpt-6.2-astra", "--effort", "high", "--user-requested"),
-            ("reviewer", "--model", "gpt-6.2-astra", "--effort", "xhigh", "--user-requested"),
-            ("scout", "--effort", "xhigh"),
-        ]
-        for arguments in cases:
-            with self.subTest(arguments=arguments):
-                # When
-                model = arguments[arguments.index("--model") + 1] if "--model" in arguments else "gpt-6-luna"
-                completed = self.run_runner(*arguments, config={"turns": [{"model": model, "effort": arguments[arguments.index("--effort") + 1]}]})
-
-                # Then
-                self.assertEqual(0, completed.returncode, completed.stderr)
-                prompt = " ".join(self.executions()[-1]["stdin"].split())
-                self.assertIn("start no agents", prompt)
-                self.assertNotIn("subagents", prompt)
+        self.assertEqual([2] * len(cases), [result.returncode for result in results])
+        self.assertFalse(self.log.exists())
 
     def test_읽기_전용_Claude_실행은_scratch_폴더에서_시작하고_샌드박스_설정으로_쓰기를_가둔다(self):
         """reviewer를 Claude로 실행하면 작업 폴더가 scratch이고, 명령이 scratch만 쓰는 샌드박스 설정을 싣고, 환경 변수가 그 안을 가리킨다."""
@@ -3908,29 +3988,6 @@ class RoleRunnerTest(unittest.TestCase):
             evidence.verify_sandbox(self.seeded_command(scratch), init, scratch, False)
         self.assertEqual(4, raised.exception.code)
 
-    def test_Claude_validation_reviewer는_전체_셸과_패키지_네트워크와_저장소_복사_안내를_받는다(self):
-        """--validation은 Claude reviewer에 샌드박스 안의 전체 셸과 패키지 호스트 네트워크를 주고, 프롬프트가 저장소 위치와 복사 방법을 말한다."""
-        # When
-        completed = self.run_runner("reviewer", "--model", "claude-opus-5-5", "--validation")
-
-        # Then
-        self.assertEqual(0, completed.returncode, completed.stderr)
-        call = self.logged()
-        self.assertEqual(
-            [
-                "-p", "--session-id", "<session>", "--model", "claude-opus-5-5", "--effort", "high", "--output-format", "json",
-                "--verbose", "--disable-slash-commands", "--tools", "Read", "Grep", "Glob", "Bash", "--strict-mcp-config",
-                "--permission-mode", "dontAsk", "--allowedTools", "Read", "Grep", "Glob", "Bash",
-                "--settings", self.sandbox_json(True),
-            ],
-            call["argv"],
-        )
-        prompt = " ".join(call["stdin"].split())
-        self.assertIn("Validation mode", prompt)
-        self.assertIn("git -C", prompt)
-        self.assertIn("archive HEAD | tar -x -C repo", prompt)
-        self.assertNotIn("Never run build, test, install, or network commands", prompt)
-        self.assertTrue(self.status(completed)["validation"])
 
 
 if __name__ == "__main__":

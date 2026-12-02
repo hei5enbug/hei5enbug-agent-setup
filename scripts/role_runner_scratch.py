@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import shutil
+import subprocess
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -53,3 +55,30 @@ def scratch_folder(cwd: str, add_dirs: tuple[str, ...], name: str | None = None)
         yield scratch
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
+
+
+def snapshot_sources(cwd: str, scratch: Path) -> None:
+    """Copy Git-visible source files at their current worktree contents, excluding Git metadata and ignored files."""
+    try:
+        listed = subprocess.run(
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+            cwd=cwd, capture_output=True, check=False,
+        )
+    except OSError as error:
+        raise RunnerError(EXIT_RUN, f"QA cannot start Git for its scratch copy: {error}") from error
+    if listed.returncode:
+        raise RunnerError(EXIT_RUN, "QA cannot list worktree files for its scratch copy")
+    source_root = Path(cwd).resolve()
+    destination = scratch / "repo"
+    destination.mkdir()
+    for name in set(os.fsdecode(listed.stdout).split("\0")) - {""}:
+        source = source_root / name
+        if source.parent.resolve() != source.parent:
+            continue
+        target = destination / name
+        if source.is_symlink():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.symlink_to(source.readlink())
+        elif source.is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)

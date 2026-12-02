@@ -36,3 +36,12 @@ instructions decides when to ask.
 - Follow host formatting and a skill's own ask or stop rules.
 - Offer temporary and root-cause fixes, when both exist, with cost and impact; the user chooses.
 - Report a pending user action, such as a login, once.
+
+## Advisor
+
+- When a requirement is unclear and the user has not requested advisor help on it, ask in the first response
+  whether to run the advisor at its Fable pin. Make the offer before any file change or other state-changing action.
+  Apply the same rule again when a later message adds an unclear requirement.
+- When requirements are clear, omit the offer.
+- Run the advisor only when the user asks for it or accepts the offer. Follow [the advisor route](model-routing.md#advisor).
+  Continue to resolve any open decisions with the user under the common session clarification rule.

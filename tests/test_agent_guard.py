@@ -229,20 +229,28 @@ class AgentGuardTest(unittest.TestCase):
         self.assertEqual(["deny", None, None, "deny"], decisions["high"])
         self.assertEqual(["deny", "deny", None, "deny"], decisions["xhigh"])
 
-    def test_Codex_browser_reader는_Luna_high_쌍만_허용한다(self):
-        """브라우저 조회 역할은 Luna와 high로만 시작할 수 있다."""
+    def test_Codex_browser_reader는_고정_쌍만_허용한다(self):
+        """브라우저 조회 역할은 Luna high로만 시작할 수 있다."""
         # Given
-        self.write(self.codex_home / "agents" / "browser-reader.toml", 'name = "browser-reader"\n')
-        pairs = [("gpt-6-luna", "high"), ("gpt-6-luna", "xhigh"), ("gpt-6.1-terra", "high")]
+        cases = [
+            ("browser-reader", "gpt-6-luna", "high", None),
+            ("browser-reader", "gpt-6-luna", "xhigh", "deny"),
+            ("browser-reader", "gpt-6.1-terra", "high", "deny"),
+            ("advisor", "gpt-6.2-astra", "xhigh", "deny"),
+            ("advisor", "gpt-6.2-astra", "high", "deny"),
+            ("advisor", "gpt-6-luna", "xhigh", "deny"),
+        ]
+        for name in ("browser-reader",):
+            self.write(self.codex_home / "agents" / f"{name}.toml", f'name = "{name}"\n')
 
         # When
         decisions = [
-            self.decide("codex", {"agent_type": "browser-reader", "model": model, "reasoning_effort": effort})
-            for model, effort in pairs
+            self.decide("codex", {"agent_type": name, "model": model, "reasoning_effort": effort})
+            for name, model, effort, _ in cases
         ]
 
         # Then
-        self.assertEqual([None, "deny", "deny"], decisions)
+        self.assertEqual([expected for _, _, _, expected in cases], decisions)
 
     def test_Codex_선언된_역할_파일의_고정_쌍만_허용한다(self):
         """플러그인 캐시의 model-roles.json에 선언된 역할은 선언된 모델과 effort만 허용한다."""

@@ -1066,7 +1066,7 @@ class SessionContextTest(unittest.TestCase):
         configured = json.loads((REPO_ROOT / ".claude-plugin/plugin.json").read_text())["userConfig"]["review_model"]
 
         # Then
-        self.assertEqual(set(session_context.REVIEW_MODELS), set(pins.PINS.values()) - {pins.PINS[key] for key in ("gpt-sol", "gpt-astra", "gpt-terra")})
+        self.assertEqual(set(session_context.REVIEW_MODELS), set(pins.PINS.values()) - {pins.PINS[key] for key in ("gpt-sol", "gpt-astra", "gpt-astra-decision", "gpt-terra")})
         self.assertEqual(session_context.REVIEW_MODELS, role_runner.REVIEW_MODELS)
         self.assertEqual(configured["options"], list(session_context.REVIEW_MODELS))
         self.assertEqual(configured["default"], session_context.DEFAULT_REVIEW_MODEL)
@@ -1588,21 +1588,28 @@ class SessionContextTest(unittest.TestCase):
         self.assertFalse(self.scout.exists())
         self.assertFalse(self.worker.exists())
 
-    def test_Codex는_프로젝트_밖에서도_번들의_브라우저_조회_역할을_설치한다(self):
-        """플러그인을 별도 프로젝트에서 사용해도 번들의 브라우저 조회 역할을 Codex에 설치한다."""
+    def test_Codex는_별도_프로젝트에서도_브라우저_조회_역할만_설치한다(self):
+        """플러그인을 별도 프로젝트에서 사용해도 Codex에 브라우저 조회 역할은 설치하고 advisor는 설치하지 않는다."""
         # Given
-        source = self.root / ".codex/agents/browser-reader.toml"
-        source.parent.mkdir(parents=True)
-        role = 'name = "browser-reader"\ndeveloper_instructions = "Answer one read-only question."\n'
-        source.write_text(role, encoding="utf-8")
-        installed = self.codex_home / "agents/browser-reader.toml"
+        roles = {
+            "browser-reader.toml": 'name = "browser-reader"\ndeveloper_instructions = "Answer one read-only question."\n',
+            "advisor.toml": 'name = "advisor"\ndeveloper_instructions = "Compare options for the demo problem."\n',
+        }
+        sources = self.root / ".codex/agents"
+        sources.mkdir(parents=True)
+        for filename, role in roles.items():
+            (sources / filename).write_text(role, encoding="utf-8")
 
         # When
         result = self.run_hook("codex")
 
         # Then
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual(role, installed.read_text(encoding="utf-8"))
+        for filename, role in roles.items():
+            if filename == "advisor.toml":
+                self.assertFalse((self.codex_home / "agents" / filename).exists())
+            else:
+                self.assertEqual(role, (self.codex_home / "agents" / filename).read_text(encoding="utf-8"))
 
     def test_unwritable_codex_home_still_delivers_context(self):
         self.codex_home.write_text("not a directory", encoding="utf-8")

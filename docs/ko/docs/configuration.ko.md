@@ -58,7 +58,7 @@ Claude Code는 이 옵션을 `/config`에서 읽고, Codex는 `HEI5ENBUG_HOST_SE
 끌 수 있는 boolean 기능은 일곱 가지이며 각각 기본값은 켜짐입니다. Claude Code의 구현 worker 경로, worker 모델과 사고 강도,
 검토 모델, 호스트 설정 모드, 에이전트 세션을 시작하는 데 필요한 최소 여유 메모리(`session_memory_min_mb`), 요청 한도(`request_run_cap`, `request_retry_cap`),
 훅 Python 인터프리터, 이 플러그인과 함께
-새로고침할 플러그인(`refresh_plugins`)은 문자열 옵션입니다. 경로는 `auto`, `codex`, `haiku`, `sol`, `sonnet` 중 하나를 고르고, 값이 비어 있거나 알 수 없으면
+새로고침할 플러그인(`refresh_plugins`)은 문자열 옵션입니다. 경로는 구현 작업자 설정 표에서 고르고, 값이 비어 있거나 알 수 없으면
 `auto`를 씁니다.
 `auto`에서는 메인 세션이 작업마다 worker를 고릅니다. 호스트 설정 모드는 `apply`와 `report` 중 하나를 고르고, 값이 비어 있거나
 알 수 없으면 `apply`를 씁니다. 이 모드는 `SessionStart`가 허용 목록의 호스트 설정을 바꿔도 되는지 정합니다.
@@ -143,18 +143,22 @@ Codex 서비스 티어 `fast`는 `role_runner.py`가 시작하는 모든 Codex �
 
 | 호스트 | 옵션 | 값 | 기본값 | 효과 |
 |---|---|---|---|---|
-| Claude Code | `implementation_worker` | `auto`, `claude`, `haiku`, `sonnet`, `opus`, `codex`, `sol` | `auto` | `auto`와 `claude`는 쉬운 작업에 Haiku를, 보통이거나 어려운 작업에 Sonnet을 씁니다. 실패하면 `auto`는 난이도에 맞는 GPT worker를 쓰고, `claude`는 위임을 중단하고 원인을 보고합니다. `haiku`, `sonnet`, `opus`는 Claude worker의 모델을 지정합니다. `codex`는 아래 GPT worker 설정을 쓰고 `sol`은 `gpt-6.2-sol`을 `high`로 실행합니다. `codex`와 `sol`의 대체 모델은 Claude Sonnet입니다. |
-| Codex와 Claude Code의 `codex` 경로 | `codex_worker_model` | `auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, 또는 Codex 호스트에서 `claude-sonnet-5-5` | `auto` | `auto`는 쉬운 작업에 `gpt-6-luna`를, 어렵거나 난이도가 불확실한 작업에 `gpt-6.2-sol`을 고릅니다. Claude Code에서는 선택한 모델을 `--model`로 넘겨야 하며, 빠지면 실행기가 사용법 오류를 반환합니다. GPT 모델을 지정하면 그 모델을 씁니다. 이 설정은 Orca worker 세션의 모델도 정하며, `auto`와 `claude-sonnet-5-5`는 난이도에 따라 모델을 고릅니다. Codex에서 `claude-sonnet-5-5`를 지정하면 역할 실행기가 먼저 그 모델을 실행하고 실패하면 GPT worker를 씁니다. 반대로 GPT worker가 기본 경로에서 실패하면 Claude Sonnet을 씁니다. |
-| Codex와 Claude Code의 `codex` 경로 | `codex_worker_effort` | `high`, `xhigh` | `high` | 실행기의 사고 강도 또는 Codex에서 worker를 시작할 때의 최소 사고 강도를 정합니다. |
+| Claude Code | `implementation_worker` | `auto`, `claude`, `haiku`, `sonnet`, `opus`, `codex`, `sol` | `auto` | `auto`는 [작업자 표](../instructions/model-routing.ko.md#난이도별-worker-모델)를 따릅니다. `claude`와 `codex`는 해당 계열만 쓰며 실패하면 위임을 멈춥니다. `haiku`, `sonnet`, `opus`, `sol`은 기본 모델을 고정합니다. |
+| Codex와 Claude Code의 `codex` 경로 | `codex_worker_model` | `auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, `claude-sonnet-5-5`(Codex에서) | `auto` | `auto`는 해당 경로에서 작업자 표를 따릅니다. 모델을 지정하면 기본 모델이 고정됩니다. Terra는 고정 옵션으로 남습니다. |
+| Codex와 Claude Code의 `codex` 경로 | `codex_worker_model` | `auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, `claude-sonnet-5-5`(Codex에서) | `auto` | `auto`는 해당 경로에서 작업자 표를 따릅니다. 모델을 지정하면 기본 모델이 고정됩니다. Terra는 고정 옵션으로 남습니다. |
 
 이 설정이 생기기 전에는 Codex 구현 worker가 역할 실행기로 Claude Sonnet을 실행했고 GPT worker는 그 대체일 뿐이었습니다. `gpt-6-luna` 또는
 `gpt-6.2-sol`을 저장한 Codex 사용자는 그 모델이 고정 worker로 유지되며, 이제 첫 번째 경로입니다. 아무것도 저장하지 않았거나 인식되지 않는 값을 저장한
 사용자는 `auto`를 받습니다. 이전의 Claude 경로를 원하는 사용자는 `claude-sonnet-5-5`로 설정합니다.
 
 Claude Code에는 더 이상 `worker_model`과 `sonnet-worker` 쌍이 없습니다. `worker` 에이전트 하나가 메인 세션이 호출마다 넘기는 모델로 실행되며, 플러그인은 저장된
-`worker_model`을 무시합니다. 아무것도 저장하지 않았거나 `claude-haiku-5-5`를 저장한 사용자는 `auto`에서 이전 동작을 유지합니다. 거기에
+`worker_model`을 무시합니다. 설정을 저장하지 않은 사용자는 `auto`를 씁니다. Haiku를 고정하려면 `haiku`를 선택합니다. 거기에
 `claude-sonnet-5-5`나 `claude-opus-5-5`를 저장했던 사용자는 `implementation_worker`를 `sonnet`이나 `opus`로 설정합니다. 저장된 `claude-fable-5-2`와
 같은 설정은 없습니다.
+
+
+어려운 작업의 독립 검증에 고정된 Astra와 advisor 대체 단계의 Astra는 기본적으로 모델 승인을 받지 않습니다.
+그 밖의 Astra 또는 Fable 실행은 매번 승인받습니다. [모델 라우팅](../instructions/model-routing.ko.md#astra-사용)을 참고하세요.
 
 ## Codex 자동 설정
 

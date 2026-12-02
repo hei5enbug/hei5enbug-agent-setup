@@ -1,8 +1,7 @@
 # Common
 
-- Keep problem definition, planning decisions, trade-offs, complex debugging, and acceptance in the main session.
-  A skill may delegate drafting, including a design document, to the capability worker it names; the main session
-  approves the decisions and accepts the result.
+- The advisor may explore open problems. Keep decisions on problem definition, plans, trade-offs, and acceptance in
+  the main session, along with complex debugging. A skill may delegate drafting to its named capability worker.
 - When the target is a known symbol, file path, glob, or literal string, search directly in the main session.
 - Create every new commit, requested or required, through the `suggest-commit` skill in its commit mode. Only the
   commands its Modes section names run outside it.
@@ -41,7 +40,7 @@ Act only when you fully understand and agree with the request. Otherwise stop ed
 one short question or propose an improvement before acting. Read, run, or measure within permissions instead of
 asking about it or waiting for a later run. Resume only on an explicit answer, never silence, elapsed time,
 blank or automatic replies, or defaults.
-Before asking the user anything or proposing to wait, read [asking the user](../asking-the-user.md).
+Before replying to unclear requirements, asking, or proposing a wait, read [asking the user](../asking-the-user.md).
 
 ## Conditional instructions
 

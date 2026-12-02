@@ -15,7 +15,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 CORE = REPO_ROOT / "instructions/session/core.md"
 COMMON = REPO_ROOT / "instructions/session/common.md"
 ROUTING = REPO_ROOT / "instructions/model-routing.md"
-VALIDATION = REPO_ROOT / "instructions/independent-model-validation.md"
 AGENTS = REPO_ROOT / "AGENTS.md"
 RELEASE_RULES = REPO_ROOT / "docs/dev-rules/release.md"
 CLAUDE_AGENTS = REPO_ROOT / "instructions/claude-agents.md"
@@ -49,9 +48,9 @@ CORE_OWNED = (
 # Verbatim rules only the main session receives through the common session instructions.
 COMMON_OWNED = (
     (
-        "Keep problem definition, planning decisions, trade-offs, complex debugging, and acceptance in the main "
-        "session. A skill may delegate drafting, including a design document, to the capability worker it names; "
-        "the main session approves the decisions and accepts the result."
+        "The advisor may explore open problems. Keep decisions on problem definition, plans, trade-offs, and "
+        "acceptance in the main session, along with complex debugging. A skill may delegate drafting to its named "
+        "capability worker."
     ),
     (
         "When the target is a known symbol, file path, glob, or literal string, search directly in the main "
@@ -75,7 +74,7 @@ SENTENCE_OWNERS = (
     ("준비 확인 이어 보내기 불가", "skip this path and use the session fallback", {DELEGATION}),
     ("준비 확인 반복 금지", "do not repeat readiness calls", {DELEGATION}),
     ("worker 자기 보고", "unsubstantiated self-report", {DELEGATION}),
-    ("결과만 반환", "returns findings only", {ROUTING, VALIDATION}),
+    ("결과만 반환", "returns findings only", {ROUTING}),
     ("재검토 금지", "Do not run another review round.", {ROUTING}),
     ("메인 한 번 검토", "reviews the same material once", {ROUTING}),
     ("호출별 모델 지정 금지", "Never pass a per-invocation model", {CLAUDE_AGENTS}),

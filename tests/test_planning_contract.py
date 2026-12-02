@@ -35,8 +35,8 @@ class PlanningContractTest(unittest.TestCase):
     def test_model_selection_has_one_canonical_source(self):
         validation = VALIDATION.read_text()
         mapping = (
-            re.compile(r"\| GPT \| `claude-opus-[\d-]+` \| `high` \|"),
-            re.compile(r"\| Claude \| `gpt-[\d.]+-sol` \| `high` \(up to `xhigh`\) \|"),
+            re.compile(r"\| GPT, any difficulty \| `claude-opus-[\d-]+` \| `claude-opus-[\d-]+` \| `high` \|"),
+            re.compile(r"\| Claude, default \| `gpt-[\d.]+-sol` \| `gpt-[\d.]+-sol` \| `high` \|"),
         )
         for row in mapping:
             self.assertRegex(validation, row)
@@ -45,7 +45,7 @@ class PlanningContractTest(unittest.TestCase):
             self.assertIsNone(re.search(r"claude-fable-|gpt-[\d.]+-(?:sol|terra)|Claude Fable|GPT (?:Sol|Terra)", text))
 
         signatures = (
-            "exactly one reviewer that the mapping below selects",
+            "exactly one role for the final deliverable",
             "This is one validation pass, not a debate",
         )
         for root in (REPO_ROOT / "instructions", REPO_ROOT / "skills"):
@@ -61,8 +61,8 @@ class PlanningContractTest(unittest.TestCase):
 
     def test_validation_is_one_pass_and_read_only(self):
         validation = VALIDATION.read_text()
-        self.assertIn("exactly one reviewer", validation)
-        self.assertIn("read-only session", validation)
+        self.assertIn("exactly one role", validation)
+        self.assertIn("original repository read-only", validation)
         self.assertIn("not a debate", validation)
         self.assertIn("do not substitute", validation)
 

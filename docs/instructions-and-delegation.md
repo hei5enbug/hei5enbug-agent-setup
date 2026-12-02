@@ -110,17 +110,18 @@ main session.
 `config/model-registry.json` is the single source of model pins and capability pins; the scripts and the mod read it.
 Each capability's per-host entries are listed in the [capability pins](../instructions/model-routing.md#capability-pins)
 section of the model routing contract. The five capabilities are `investigation`, `implementation`, `design`,
-`language`, and `review`. Every fallback is the other model family; a fallback that needs the other host's model runs
+`language`, and `review`. Ordinary fallbacks use the other model family; a fallback that needs the other host's model runs
 through the role runner, and one the current host can run in-host uses the named agent.
 
 | Host | Implementation agent | Model and effort |
 |---|---|---|
-| Codex | Plugin `worker` role, verified from its rollout record; with `codex_worker_model` `auto` (default) the main session picks per assignment, and with `claude-sonnet-5-5` `role_runner.py implementation --host codex --fallback` runs first; fallback after the GPT worker fails or stops on a usage limit: the same runner command | `codex_worker_model` (default `auto`: `gpt-6-luna` for easy work, `gpt-6.2-sol` for hard or unsure work) and `codex_worker_effort` (default `high`, up to `xhigh`); fallback `claude-sonnet-5-5`, `high` (up to `xhigh`) |
-| Claude Code | With `implementation_worker` `auto` (default), the main session spawns `hei5enbug-agent-setup:worker` with `model: haiku` for easy work or `model: sonnet` for normal or hard work; `role_runner.py implementation --fallback`, with the worker model by difficulty, when a Claude route fails or stops on a usage limit. A fixed setting forces `haiku`, `sonnet`, or `opus` (the `worker` agent on that model only), `sol` (`gpt-6.2-sol`), or `codex` (`role_runner.py worker`, model by difficulty) | `claude-haiku-5-5` (easy) or `claude-sonnet-5-5` (normal or hard), each at `worker_effort` (default `high`); `gpt-6-luna` for easy work or `gpt-6.2-sol` for hard work, `high` (up to `xhigh`) (fallback and `codex`); `gpt-6.2-sol`, `high` (up to `xhigh`) (`sol`) |
+| Codex | Plugin `worker` for GPT models, role runner for Claude models | [Worker table](../instructions/model-routing.md#worker-model-by-difficulty) and `codex_worker_model` |
+| Claude Code | Plugin `worker` for Claude models, role runner for GPT models | [Worker table](../instructions/model-routing.md#worker-model-by-difficulty) and `implementation_worker` |
 | Codex, designer | `role_runner.py design`; fallback plugin `designer`, verified from its rollout record | `claude-opus-5-5`, `xhigh`; fallback `gpt-6.2-sol`, `xhigh` |
 | Claude Code, designer | `hei5enbug-agent-setup:designer`, verified from its subagent record or the mod’s role pinning; fallback `role_runner.py design --fallback` | `claude-opus-5-5`, `xhigh`; fallback `gpt-6.2-sol`, `xhigh` |
 | Codex, local scout | Plugin `scout` role, verified from its rollout record | `gpt-6-luna`, `high` (up to `xhigh`) |
 | Claude Code, local scout | `role_runner.py scout`; fallback `hei5enbug-agent-setup:scout` | `gpt-6-luna`, `high` (up to `xhigh`); fallback `claude-sonnet-5-5`, `medium` |
+| Both hosts, advisor for an open or under-defined problem | [Advisor route](../instructions/model-routing.md#advisor) after the user requests it or accepts the offer | `claude-fable-5-2`, `high`, with ordered fallbacks by host |
 | Codex, public researcher | `role_runner.py researcher`, which uses web search and no shell network, verified from its session record | `gpt-6-luna`, `high` (up to `xhigh`) |
 | Claude Code, public researcher | `role_runner.py researcher`, which uses web search and no shell network; fallback `hei5enbug-agent-setup:scout`, which has web search and fetch tools | `gpt-6-luna`, `high` (up to `xhigh`); fallback `claude-sonnet-5-5`, `medium` |
 | Codex, skill review | `role_runner.py review`; `--fallback` on failure | `gpt-6.2-sol`, `high` (up to `xhigh`); fallback `claude-opus-5-5`, `high` (up to `xhigh`) |
@@ -176,10 +177,9 @@ continues authorized work after stopping any affected worker. It preserves parti
 acceptance checks. It never silently substitutes a worker model.
 
 When all work is complete, the main session runs one review of the combined result under
-[independent model validation](../instructions/independent-model-validation.md). Claude-authored work goes to
-`gpt-6.2-sol` at `high` (up to `xhigh`), and a GPT-authored result goes to
-`claude-opus-5-5` at `high`.
-Astra requires the user's approval each time the main session proposes it for difficult work.
+[independent model validation](../instructions/independent-model-validation.md). Plans, designs, RFCs, and issue
+bodies get a decision check. Implementation gets a change check on a scratch copy. The authoring family and
+difficulty determine the model. See [the approval rules](configuration.md#implementation-worker-settings).
 Any earlier review, such as one of a single worker's change, needs the user's approval for that deliverable, and a
 decline is not asked again. An assigned worker and a skill run inside a larger request never run their own final review.
 An unavailable reviewer, or a role runner exit code 3 or 4, means independent validation was not performed; no other
@@ -224,22 +224,21 @@ equivalence still requires human or model review.
 ## Agent registration
 
 The `agents/` directory ships with the Claude Code plugin, so installing the bundle adds the
-`hei5enbug-agent-setup:scout`, `hei5enbug-agent-setup:worker`, `hei5enbug-agent-setup:designer`, and
-`hei5enbug-agent-setup:reviewer` subagents. No manual copy is needed. The manifest
-lists only these four English definitions, so the Korean mirrors in `docs/ko/` are not registered.
+`hei5enbug-agent-setup:scout`, `hei5enbug-agent-setup:advisor`, `hei5enbug-agent-setup:browser-reader`,
+`hei5enbug-agent-setup:worker`, `hei5enbug-agent-setup:designer`, and `hei5enbug-agent-setup:reviewer` subagents.
+The manifest lists the English definitions. The Korean mirrors in `docs/ko/` are for readers.
 
 The Codex subagent documentation names `~/.codex/agents/` and `.codex/agents/` as the places for custom agent files and
 lists no plugin component for agents, so the plugin does not register them. Instead, the
-session hook copies `standalone-agents/codex-scout.toml`, `codex-worker.toml`, `codex-designer.toml`, and
-`codex-reviewer.toml` to matching `~/.codex/agents/<role>.toml` files when absent. They define four roles that also
-exist on Claude Code. Their `sandbox_mode` keys state the intended sandbox, but Codex documents that a custom agent
+session hook installs five roles in `~/.codex/agents/` when absent. The browser reader ships in
+`.codex/agents/`. The other four ship in `standalone-agents/`. Their `sandbox_mode` keys state the intended sandbox, but Codex documents that a custom agent
 file cannot override the parent session's sandbox, so `verify_spawn.py` compares the sandbox the spawn ran with against
-the parent session's own sandbox and not against that key; model and effort stay strict. No role file sets a reasoning effort, so each spawn passes one. The Codex
+the parent session's own sandbox and not against that key; model and effort stay strict. The browser reader role file pins both model and effort. The other four role files leave both fields unset. The Codex
 `reviewer` role has no model key; the skill instructions pass its model and effort explicitly when it is the fallback.
 The plugin `worker` replaces the built-in Codex `worker`, and `scout` leaves the built-in `explorer` untouched. A file
-you edited is never overwritten, and the agents become available in the next Codex session. Because an edited copy never
-changes, the files set no model; the Codex instructions pass the pinned model on every spawn instead, and the `worker`
-role file sets no effort either, so the spawn passes the model chosen under `codex_worker_model` and the `codex_worker_effort` setting. A role
+you edited is never overwritten, and the agents become available in the next Codex session. The Codex instructions pass
+the pinned model and effort for each spawn. The `worker` spawn passes the values chosen under `codex_worker_model`
+and `codex_worker_effort`. A role
 file you edited that pins another pair still wins, and the agent guard denies a mismatching spawn. The hook also removes
 an `explorer.toml` and a `researcher.toml`, and replaces a `worker.toml`, `scout.toml`, `designer.toml`, or
 `reviewer.toml`, that an earlier version wrote, but only while the file is byte-identical to that version's bundled

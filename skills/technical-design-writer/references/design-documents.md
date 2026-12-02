@@ -2,7 +2,7 @@
 
 Use this reference only for Create and Improve modes after `SKILL.md` directs you here. It defines the
 design-document boundary and output template. The session-level independent model validation reference
-defines reviewer selection, model configuration, review checks, and finalization.
+defines role selection, model configuration, review checks, and finalization.
 
 ## Target design boundary
 
@@ -51,7 +51,7 @@ resolves the type, apply that evidence.
    available method. Separate unsupported content under `SKILL.md`, remove drafting notes and unnecessary
    content, record actual removals, and run the completion gate.
 6. Apply the independent model validation reference supplied by the session instructions. It owns when the
-   review runs, reviewer selection, model configuration, review checks, failure handling,
+   review runs, role selection, model configuration, review checks, failure handling,
    finalization, and result reporting. Do not send the document to a reviewer before that reference makes it due.
 
 ## Structural red flags

@@ -79,7 +79,8 @@ class CommonRulesTest(unittest.TestCase):
         # Then
         self.assert_in_every_context(
             "instead of asking about it or waiting for a later run.",
-            "Before asking the user anything or proposing to wait, read",
+            "Before replying to unclear requirements, asking, or proposing a wait, read "
+            "[asking the user]($I/asking-the-user.md).",
         )
         for step in steps:
             with self.subTest(step=step):
@@ -100,7 +101,7 @@ class CommonRulesTest(unittest.TestCase):
         )
 
         # Then
-        self.assert_in_every_context("Before asking the user anything or proposing to wait, read")
+        self.assert_in_every_context("asking, or proposing a wait, read [asking the user]($I/asking-the-user.md).")
         for rule in rules:
             with self.subTest(rule=rule):
                 self.assertIn(rule, asking)

@@ -1,11 +1,11 @@
 # Claude Code agents
 
-The reviewer invocation governed by [independent model validation](independent-model-validation.md) is an
+The validation invocation governed by [independent model validation](independent-model-validation.md) is an
 exception to the timing, agent-selection, and worker rules below.
 
-Read [shared model routing](model-routing.md) before dispatching a skill review role or Skill Builder participant,
-selecting an independent reviewer, or dispatching for the first time after a main-model or profile switch or session
-resume; in the last case, apply its effective-settings checks first. Other dispatches need only this file.
+Read [shared model routing](model-routing.md) before selecting a worker or dispatching a skill review role, a Skill Builder participant, or
+the advisor, or dispatching for the first time after a main-model or profile switch
+or session resume; in the last case, apply its effective-settings checks first. Other dispatches need only this file.
 
 ## Built-in subagents
 
@@ -63,8 +63,8 @@ in its status line, with the same model, effort, and sandbox settings.
 |---|---|
 | `scout` | `hei5enbug-agent-setup:scout` |
 | `researcher` | `hei5enbug-agent-setup:scout`, only when public search and fetch tools are available |
-| `reviewer` for a skill review role | Use `hei5enbug-agent-setup:reviewer` after a GPT run. After a Claude run, see [Skill workers](claude-agents.md#skill-workers). |
-| `reviewer` for independent validation | None. Report that independent validation was not performed. |
+| `reviewer` | Use `hei5enbug-agent-setup:reviewer` after a GPT run. After a Claude run, see [Skill workers](claude-agents.md#skill-workers). |
+| Independent validation | Follow the [validation reference](independent-model-validation.md). |
 | `worker` | Inspect the partial diff, then `hei5enbug-agent-setup:worker` |
 
 When the fallback is unavailable too, continue in the main conversation.
@@ -82,7 +82,7 @@ Fallback section below apply.
 
 ## Fallback
 
-Every fallback is the other model family; a fallback that needs the other host's model runs through the role runner, and
+Except for the [advisor list](model-routing.md#advisor), a fallback uses the other model family; a fallback that needs the other host's model runs through the role runner, and
 one the current host can run in-host uses the named agent. A plugin agent's cross-family fallback runs
 `role_runner.py agent --name <name> --fallback`, and a capability fallback with `via: runner` runs
 `role_runner.py <capability> --fallback`. Pass `--mcp` only when the assignment needs MCP tools or network. On runner
@@ -119,8 +119,6 @@ delegated work. It covers that work only; the next delegation without a request 
 - A skill review role is read-only judgment work, including a review persona, grader, comparator, or analyzer. Run
   the `reviewer` role with `--model` set to the session line "Review model". If a Claude model fails, use
   the GPT fallback from the capability table via `review --fallback` with the same model in `HEI5ENBUG_REVIEW_MODEL`.
-- Independent validation, when it is due under independent model validation, runs the `reviewer` role with `--model`
-  and effort set to the reviewer that file selects. Pass `--validation` too. The "Review model" line does not apply to it.
 - Send a local-evidence research ticket or bounded public research through the `investigation` capability.
   Do not use `scout` for a review role. Private or authenticated remote access, including external tool work such as
   issue trackers and pull request services, goes to the `implementation` capability, and edits go to the capability
@@ -139,10 +137,11 @@ Apply the failure column when a worker fails, is unavailable, or stops on a usag
 
 | Route | Worker | On failure |
 |---|---|---|
-| `auto` | `hei5enbug-agent-setup:worker` with the call model from [Worker model by difficulty](model-routing.md#worker-model-by-difficulty) | Use the [Sol worker](claude-agents.md#sol-worker) with the GPT model for the same difficulty. |
-| `claude` | Same Claude model selection as `auto` | Stop the delegation and report the cause. Never run a GPT worker or the Sol runner, or switch to another Claude worker or model. |
-| `haiku`, `sonnet`, `opus` | `hei5enbug-agent-setup:worker` with the named model as the call's `model` | Use the [Sol worker](claude-agents.md#sol-worker). |
-| `codex`, `sol` | [Codex worker](claude-agents.md#codex-worker) or [Sol worker](claude-agents.md#sol-worker), respectively | Stop the GPT worker, inspect its partial diff, and continue only unfinished work with `hei5enbug-agent-setup:worker` on `sonnet` (`claude-sonnet-5-5`). If work remains after the fallback, continue in the main session. |
+| `auto` | Choose the primary from [Worker model by difficulty](model-routing.md#worker-model-by-difficulty). Spawn the plugin worker on `sonnet` or `opus` for a Claude model. For GPT, use the implementation runner with `--worker-cell`. | Use the fallback for the same cell. |
+| `claude` | Spawn the plugin worker on the cell's Claude model. | Stop delegation and report the cause. |
+| `codex` | Use the implementation runner with `--worker-cell` for the cell's GPT model or the fixed GPT setting. | Stop delegation and report the cause. |
+| `haiku`, `sonnet`, `opus` | Spawn the plugin worker with the named model. | Use the [Sol worker](claude-agents.md#sol-worker). |
+| `sol` | Use the [Sol worker](claude-agents.md#sol-worker). | Continue unfinished work with the plugin worker on `sonnet`. |
 
 `hei5enbug-agent-setup:designer` still takes UI code, visual design, and diagram work, except the kinds the Claude Code
 session file assigns to the main session. Never use any other implementation agent.
@@ -152,7 +151,7 @@ session file assigns to the main session. Never use any other implementation age
 - Never pass a per-invocation model to any other plugin agent on an invocation or resume, because that overrides its
   definition, which pins the model and effort that shared model routing lists. The only exception is the user's own
   request under "Requested model or effort", which also applies to `worker`.
-- Before assigning a hard design draft, read [Astra use](model-routing.md#astra-use). For other delegated design,
+- Before assigning a hard design draft, read [the advisor route](model-routing.md#advisor). For delegated design writing,
   use the pinned `xhigh` effort for the designer. A per-invocation `effort` on a plugin agent call is allowed only at or below the
   role's pinned effort; never raise it. The mod keeps it for every request of that agent and records it as
   `call_effort`. Check the run against that effort.
@@ -162,9 +161,8 @@ session file assigns to the main session. Never use any other implementation age
   request, from the registry and from installed plugins' declared `model-roles.json` files. It fails a run whose
   response came from another model or carried no model evidence: the run's later turns are refused, and the mod blocks
   tool calls from a subagent that answered on another model. A failed run's result is replaced by a warning, and the
-  next spawn of that role is denied once before later spawns use the primary pin again. The denial gives the runner
-  fallback command, except for the `claude` implementation route, where it tells the session to stop and report the
-  cause. A run whose Agent call returns an error,
+  next spawn of that role is denied once before later spawns use the primary pin again. For an automatic worker,
+  use the same cell's fallback. The `claude` route stops and reports the cause. Other roles get the runner command. A run whose Agent call returns an error,
   or whose final turn ends in an error, is marked failed the same way, but its error result is kept.
   Once per session, check only forced-model and effort limits: `CLAUDE_CODE_SUBAGENT_MODEL`,
   `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, effort overrides such as `CLAUDE_CODE_EFFORT_LEVEL`, and effort caps such as
@@ -186,22 +184,11 @@ session file assigns to the main session. Never use any other implementation age
 - A missing plugin worker or a missing subagent record stops the affected delegation. Follow the route's failure column.
   Never change user settings.
 
-## Sol worker
+### Sol worker
 
 - Write the assignment, with the usual assignment fields, to a file and run
   `python3 <Source directory>/scripts/role_runner.py implementation --fallback --instructions
   <Source directory>/agents/worker.md --assignment <file> --result <file>` from the folder that holds the allowed
-  paths. It runs the model that the capability table in shared model routing lists as the Claude Code fallback,
-  with write access to that folder. For the `auto` fallback, add `--model` with the choice of
-  [Worker model by difficulty](model-routing.md#worker-model-by-difficulty); the `sol` route adds none.
+  paths. It runs the pinned Sol fallback with write access to that folder.
 - Add `--add-dir <dir>` only for a directory outside that folder that the task must write. The approval guard asks
   for the session write approval once.
-
-## Codex worker
-
-- Write the assignment to a file and run `role_runner.py worker --host claude --assignment <file> --result <file>`.
-  The runner resolves `codex_worker_model` and `codex_worker_effort`. With `auto` (the default), pass `--model`
-  with the choice from [Worker model by difficulty](model-routing.md#worker-model-by-difficulty). The runner stops
-  with a usage error if the choice is missing. With a fixed GPT model, omit `--model`.
-- Add `--add-dir <dir>` only for a directory outside the session folder that the task must write. The plugin mod
-  asks once per session.

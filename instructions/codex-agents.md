@@ -1,11 +1,11 @@
 # Codex agents
 
-The reviewer invocation governed by [independent model validation](independent-model-validation.md) is an
+The validation invocation governed by [independent model validation](independent-model-validation.md) is an
 exception to the timing and worker rules below.
 
-Read [shared model routing](model-routing.md) before dispatching a skill review role or Skill Builder participant,
-selecting an independent reviewer, or dispatching for the first time after a main-model or profile switch or session
-resume; in the last case, apply its effective-settings checks first. Other dispatches need only this file.
+Read [shared model routing](model-routing.md) before dispatching a skill review role, a Skill Builder participant, or
+the advisor, or dispatching for the first time after a main-model or profile switch
+or session resume; in the last case, apply its effective-settings checks first. Other dispatches need only this file.
 
 ## Built-in agents
 
@@ -60,17 +60,14 @@ resume; in the last case, apply its effective-settings checks first. Other dispa
 Coordinate delegated implementation under [implementation delegation rules](implementation-delegation.md).
 This section adds only the Codex worker integration.
 
-- Delegate implementation to the plugin `worker` role, by the model in the session line "Codex worker model": `auto`
-  means choose per assignment by [Worker model by difficulty](model-routing.md#worker-model-by-difficulty),
-  and a GPT model name means that model. Pass the chosen model and the effort from that line explicitly
-  on every spawn, because the role file sets neither. The agent guard allows only those models, each at that effort
-  or higher up to `xhigh`.
-- The line `claude-sonnet-5-5` selects the Claude route first:
-  `python3 <Source directory>/scripts/role_runner.py implementation --host codex --fallback --instructions <Source directory>/agents/worker.md --add-dir <dir> --assignment <file> --result <file>`,
-  run from the folder that holds the allowed paths. When it exits 3 or 4, inspect the partial diff and spawn the
-  `worker` role by difficulty as above.
-- When the GPT `worker` is primary and fails, is unavailable, or stops on a usage limit, stop its run and inspect its
-  partial diff. Give the remaining work to the same runner command, which runs `claude-sonnet-5-5` as the fallback.
+- Read [Worker model by difficulty](model-routing.md#worker-model-by-difficulty). Under `codex_worker_model=auto`,
+  use its primary and fallback for the assignment. For GPT, spawn the plugin `worker` with the explicit model
+  and effort. Pass the chosen model and the effort from that line explicitly for fixed settings. For Claude, run the implementation command with `--host codex --worker-cell <cell>`.
+- When the session line names a fixed GPT model, spawn it at the configured effort. If it fails, stop it,
+  inspect its partial diff, and continue unfinished work through the Sonnet runner.
+- When the session line names fixed `claude-sonnet-5-5`, run Sonnet first. For either fixed route, the Sonnet
+  command is `role_runner.py implementation --host codex --fallback --instructions <Source directory>/agents/worker.md
+  --add-dir <dir> --assignment <file> --result <file>`. If fixed Sonnet fails, use the cell's GPT member once.
 - Full-history forks inherit the parent model and effort and reject overrides. Never spawn a worker that way;
   set `fork_turns` to `"none"` or a positive integer, or leave `fork_context` off, and put the bounded task
   context in the assignment.
@@ -95,7 +92,7 @@ This section adds only the Codex worker integration.
 
 ## Design work
 
-Before assigning a hard design draft, read [Astra use](model-routing.md#astra-use). For other `design` work,
+Before assigning a hard design draft, read [the advisor route](model-routing.md#advisor). For delegated design writing,
 run the Codex primary from the repository root:
 
 ```text
@@ -160,7 +157,7 @@ request covers that work only. When the requested model or effort cannot run, re
 
 ## Fallback
 
-Every fallback is the other model family; a fallback that needs the other host's model runs through the role runner, and
+Except for the [advisor list](model-routing.md#advisor), a fallback uses the other model family; a fallback that needs the other host's model runs through the role runner, and
 one the current host can run in-host uses the named agent. A plugin agent's cross-family fallback runs
 `python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback`, and a capability fallback with
 `via: runner` runs `python3 <Source directory>/scripts/role_runner.py <capability> --host codex --fallback`. Pass `--mcp`

@@ -166,7 +166,7 @@ def verify_codex(
             raise RunnerError(
                 EXIT_EVIDENCE,
                 f"turn_context names {turn.get('model')!r} with {turn.get('effort')!r}, expected {model!r} with {effort!r}",
-                {"rollout": rollout.as_posix(), "turns": len(turns)},
+                {"rollout": rollout.as_posix(), "turns": len(turns), "model_unavailable": True},
             )
     if scratch is not None and len(turns) <= since_turn:
         raise RunnerError(EXIT_EVIDENCE, f"The resumed run added no turn_context entry to {rollout}", {"rollout": rollout.as_posix()})
@@ -268,7 +268,7 @@ def verify_claude(
     usage = result.get("modelUsage")
     if not isinstance(usage, dict) or set(usage) != {model}:
         found = sorted(usage) if isinstance(usage, dict) else usage
-        raise RunnerError(EXIT_EVIDENCE, f"modelUsage names {found!r}, expected only {model!r}")
+        raise RunnerError(EXIT_EVIDENCE, f"modelUsage names {found!r}, expected only {model!r}", {"model_unavailable": True})
     session_id = result.get("session_id")
     if not isinstance(session_id, str) or not session_id or "/" in session_id:
         raise RunnerError(EXIT_EVIDENCE, "The Claude result has no usable session_id")
@@ -292,6 +292,6 @@ def verify_claude(
             raise RunnerError(
                 EXIT_EVIDENCE,
                 f"assistant entry names {entry_model!r} with {entry.get('effort')!r}, expected {model!r} with {effort!r}",
-                {"transcript": transcript.as_posix(), "entries": len(assistants)},
+                {"transcript": transcript.as_posix(), "entries": len(assistants), "model_unavailable": True},
             )
     return {"transcript": transcript.as_posix(), "entries": len(assistants), "session": session_id}

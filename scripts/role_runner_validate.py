@@ -5,7 +5,7 @@ from pathlib import Path
 
 from role_runner_agents import accepts_add_dir, runner_for
 from role_runner_config import (
-    AGENT_TARGET, CAPABILITIES, REGISTRY, REVIEWER_MODELS, ROLES, SIMPLE_DESIGN, VALIDATION_ROLE,
+    ADVISOR_AGENT, AGENT_TARGET, CAPABILITIES, REGISTRY, REVIEWER_MODELS, ROLES, SIMPLE_DESIGN, VALIDATION_ROLES,
     WORKER_AGENTS, WORKER_MODELS, UsageError,
 )
 
@@ -19,13 +19,22 @@ def validate(args: argparse.Namespace) -> None:
             f"Unknown target: {target}. Roles: {', '.join(ROLES)}. Capabilities: {', '.join(CAPABILITIES)}. Or agent."
         )
     validate_request(args, target)
-    if args.validation and target != VALIDATION_ROLE:
-        raise UsageError(f"--validation is allowed only for the {VALIDATION_ROLE} role")
+    advisor = target == "advisor" or is_agent and args.name == ADVISOR_AGENT and args.host != "codex"
+    if (args.author_family or args.hard) and target not in VALIDATION_ROLES:
+        raise UsageError("--author-family and --hard are allowed only for challenger or qa")
+    if args.main_is_opus and not advisor:
+        raise UsageError("--main-is-opus is allowed only for advisor")
+    if args.worker_cell and target != "implementation":
+        raise UsageError("--worker-cell is allowed only for implementation")
+    if args.worker_cell and args.model:
+        raise UsageError("--worker-cell selects the model; omit --model")
+    if advisor and (args.mcp or args.add_dirs):
+        raise UsageError("advisor runs without MCP or additional write paths")
     if args.add_dirs and not accepts_add_dir(target):
         raise UsageError("--add-dir is allowed only for the worker role, writing capabilities, and agent mode")
     if args.timeout <= 0:
         raise UsageError("--timeout must be a positive number of seconds")
-    if is_role and args.fallback:
+    if is_role and args.fallback and not advisor:
         raise UsageError("--fallback is allowed only for a capability or agent")
     if is_agent and not args.fallback:
         raise UsageError("agent mode needs --fallback: primaries run in-host as subagents")
@@ -55,6 +64,10 @@ def is_worker_choice(args: argparse.Namespace, target: str) -> bool:
     return target in ("worker", "implementation") or (target == AGENT_TARGET and args.name in WORKER_AGENTS)
 
 
+def premium(model: str) -> bool:
+    return "astra" in model or "fable" in model
+
+
 def validate_request(args: argparse.Namespace, target: str) -> None:
     """Check --model and --user-requested: only a user request opens --model to every target and any listed model."""
     if args.user_requested and args.model is None and args.effort is None:
@@ -65,15 +78,17 @@ def validate_request(args: argparse.Namespace, target: str) -> None:
         return
     if target == "design" and not args.fallback and args.model in SIMPLE_DESIGN:
         return
-    astra = REGISTRY["pins"]["gpt-astra"]
+    if target in VALIDATION_ROLES and getattr(args, "hard", False) and args.author_family != "gpt":
+        if args.model == VALIDATION_ROLES[target]["hard"]["model"]:
+            return
     terra = REGISTRY["pins"]["gpt-terra"]
-    if args.model == astra and not args.user_requested:
-        raise UsageError(f"--model {astra} requires --user-requested with the user's approval for this run")
+    if premium(args.model) and not args.user_requested:
+        raise UsageError(f"--model {args.model} requires --user-requested with the user's approval for this run")
     if target != "reviewer" and not args.user_requested:
         raise UsageError("--model is allowed only for the reviewer role, or with --user-requested for a model the user named")
     models = REVIEWER_MODELS
     if args.user_requested:
-        models = (*models, astra)
+        models = (*models, REGISTRY["pins"]["gpt-astra"], REGISTRY["pins"]["gpt-astra-decision"])
         if target not in ("review", "reviewer") and not (
             target == AGENT_TARGET and args.name in ("reviewer", "hei5enbug-agent-setup:reviewer")
         ):

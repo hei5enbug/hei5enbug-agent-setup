@@ -84,14 +84,14 @@ def latest_prompt(event: dict) -> str | None:
 
 
 def codex_worker_text(registry: dict) -> str:
-    """The Codex implementation worker model, from the setting; `auto` and the Sonnet route pick by difficulty."""
+    """The Codex family member of the worker table, or an explicitly configured GPT worker model."""
     model, effort, _ = plugin_toggles.worker_setting()
     if model not in ("auto", registry["pins"]["claude-sonnet"]):
         return f"`{model}` at `{effort}` (the `codex_worker_model` and `codex_worker_effort` settings)"
-    easy, hard = registry["runner"]["worker_auto_models"]
+    luna, sol = plugin_toggles.automatic_gpt_workers(registry)
     return (
-        f"`{easy}` for easy work or `{hard}` for hard or unsure work, by the worker model by difficulty rule, at "
-        f"`{effort}` (the `codex_worker_effort` setting)"
+        f"`{luna}` for a closed, non-hard assignment and `{sol}` otherwise, with effort from the "
+        "worker table (use the GPT member of the cell)"
     )
 
 

@@ -51,8 +51,8 @@ def implementation_section() -> str:
 
 
 class ClaudeWorkerDefinitionTest(unittest.TestCase):
-    def test_worker_메타데이터는_고정_Haiku_ID_high와_Agent_금지를_정한다(self):
-        """worker 정의는 이름, 고정된 Haiku 전체 ID, high, Agent 금지를 선언하고 우회나 자동 격리 필드를 두지 않는다."""
+    def test_worker_메타데이터는_고정_Sonnet_ID_high와_Agent_금지를_정한다(self):
+        """worker 정의는 이름, 고정된 Sonnet 전체 ID, high, Agent 금지를 선언하고 우회나 자동 격리 필드를 두지 않는다."""
         # Given
         path = WORKER
 
@@ -61,7 +61,7 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
 
         # Then
         self.assertEqual(metadata["name"], "worker")
-        self.assertEqual(metadata["model"], "claude-haiku-5-5")
+        self.assertEqual(metadata["model"], "claude-sonnet-5-5")
         self.assertEqual(metadata["effort"], "high")
         self.assertIn("Agent", [tool.strip() for tool in str(metadata["disallowedTools"]).split(",")])
         self.assertEqual(UNSUPPORTED_FIELDS & set(metadata), set())
@@ -111,7 +111,7 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(body, other_body)
         self.assertEqual(metadata["name"], "worker")
-        self.assertEqual(metadata["model"], "claude-haiku-5-5")
+        self.assertEqual(metadata["model"], "claude-sonnet-5-5")
         self.assertEqual(metadata["effort"], "high")
         self.assertEqual(UNSUPPORTED_FIELDS & set(metadata), set())
 
@@ -122,13 +122,14 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
 
         # When
         listed = manifest.get("agents")
-        definitions = sorted(f"./agents/{path.name}" for path in (REPO_ROOT / "agents").glob("*.md"))
+        definitions = sorted(f"./agents/{path.name}" for path in (REPO_ROOT / "agents").glob("*.md") if path.read_text().startswith("---"))
 
         # Then
         self.assertEqual(
             listed,
             [
                 "./agents/scout.md",
+                "./agents/advisor.md",
                 "./agents/browser-reader.md",
                 "./agents/worker.md",
                 "./agents/designer.md",
@@ -137,6 +138,8 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
         )
         self.assertEqual(sorted(listed), definitions)
         self.assertFalse(any("/ko/" in path for path in listed))
+        self.assertNotIn("./agents/challenger.md", listed)
+        self.assertNotIn("./agents/qa.md", listed)
         mirror = WORKER_MIRROR.read_text(encoding="utf-8")
         self.assertIn("영어 원본: [worker.md](../../../agents/worker.md)", mirror)
         self.assertIn("비권위", mirror)
@@ -163,6 +166,21 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
         self.assertEqual(("gpt-6-luna", "high", "read"), (codex["model"], codex["effort"], codex["access"]))
         self.assertIn("stop before running a command", body)
         self.assertIn("last 40 diagnostic lines", body)
+
+    def test_advisor는_범위가_정해지지_않은_문제를_읽기_전용으로_탐색한다(self):
+        """advisor는 읽기 도구만 사용하고 범위가 정해진 근거 조사는 scout에 맡긴다."""
+        # Given
+        definition = REPO_ROOT / "agents/advisor.md"
+
+        # When
+        metadata, _ = split_definition(definition)
+
+        # Then
+        self.assertEqual({"Read", "Grep", "Glob"}, set(metadata["tools"].split(", ")))
+        self.assertEqual({"Agent", "Edit", "Write", "NotebookEdit"}, set(metadata["disallowedTools"].split(", ")))
+        self.assertEqual(("claude-fable-5-2", "high"), (metadata["model"], metadata["effort"]))
+        self.assertIn("open or under-defined problem", metadata["description"])
+        self.assertIn("Use scout for a bounded evidence question", metadata["description"])
 
     def test_designer_메타데이터는_고정_Opus_ID_xhigh와_Agent_금지를_정한다(self):
         """designer 정의는 이름, 고정된 Opus 전체 ID, xhigh, Agent 금지를 선언하고 worker와 같은 할당 규칙을 따른다."""
@@ -287,43 +305,24 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         self.assertNotIn("model-config", section)
         self.assertIsNone(re.search(r"gpt-\d", CLAUDE_AGENTS.read_text(encoding="utf-8")))
 
-    def test_실패_뒤_Claude_전용_경로는_멈추고_GPT_경로는_Sonnet으로_이어간다(self):
-        """Claude 전용 경로는 실패 원인을 알리고 멈추며, GPT 경로는 Sonnet으로 이어지고 auto는 Sol을 사용한다."""
+    def test_고정_계열은_실패하면_멈추고_자동_경로는_같은_칸의_대체를_쓴다(self):
+        """Claude와 Codex 고정 계열은 실패하면 멈추고 자동 경로는 같은 작업 칸의 대체를 쓴다."""
         # Given
         text = CLAUDE_AGENTS.read_text(encoding="utf-8")
 
         # When
         failure_column = {
-            route: failure for route, failure in re.findall(r"^\| (`[^|]+) \| [^|]+ \| ([^|]+) \|$", text, re.M)
+            route: failure for route, failure in re.findall(r"^\| (`[^`]+`) \| [^|]+ \| ([^|]+) \|$", text, re.M)
         }
 
         # Then
         self.assertIn("fails, is unavailable, or stops on a usage limit", text)
-        self.assertIn("Sol worker", failure_column["`auto`"])
-        self.assertIn("Stop the delegation and report the cause", failure_column["`claude`"])
-        self.assertIn("Never run a GPT worker or the Sol runner", failure_column["`claude`"])
-        self.assertIn("or switch to another Claude worker or model", failure_column["`claude`"])
-        self.assertIn("inspect its partial diff", failure_column["`codex`, `sol`"])
-        self.assertIn("claude-sonnet-5-5", failure_column["`codex`, `sol`"])
-
-    def test_Codex_worker는_역할_실행기로_실행하고_작업_폴더_밖_쓰기만_추가_허용한다(self):
-        """Codex worker는 role_runner worker로 실행하고, 세션 폴더 밖 디렉터리는 --add-dir로만 추가한다."""
-        # Given
-        expected = (
-            "role_runner.py worker --host claude --assignment <file> --result <file>",
-            "The runner resolves `codex_worker_model` and `codex_worker_effort`.",
-            "Add `--add-dir <dir>` only for a directory outside the session folder that the task must write.",
-            "The plugin mod asks once per session.",
-        )
-
-        # When
-        section = implementation_section().split("## Codex worker", 1)[1]
-
-        # Then
-        for phrase in expected:
-            self.assertIn(phrase, section)
-        for forbidden in ("codex exec", "danger-full-access", "--ephemeral"):
-            self.assertNotIn(forbidden, section)
+        self.assertIn("fallback for the same cell", failure_column["`auto`"])
+        self.assertIn("Stop delegation and report the cause", failure_column["`claude`"])
+        self.assertIn("Stop delegation and report the cause", failure_column["`codex`"])
+        self.assertIn("on `sonnet`", failure_column["`sol`"])
+        self.assertIn("with `--worker-cell`", text)
+        self.assertNotIn("codex exec", implementation_section())
 
     def test_모드_줄이_없으면_실제_모델과_사고_강도를_낮출_수_있는_설정을_확인한다(self):
         """강제 모델, 사고 강도 재정의, 상한, 대체 경고를 확인하고 부족한 근거를 거부한다."""
@@ -441,8 +440,8 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
             "| 3 or 4 | Read no result file and use the fallback below. |",
             "| `scout` | `hei5enbug-agent-setup:scout` |",
             "| `researcher` | `hei5enbug-agent-setup:scout`, only when public search and fetch tools are available |",
-            "| `reviewer` for a skill review role | Use `hei5enbug-agent-setup:reviewer` after a GPT run.",
-            "| `reviewer` for independent validation | None. Report that independent validation was not performed. |",
+            "| `reviewer` | Use `hei5enbug-agent-setup:reviewer` after a GPT run.",
+            "| Independent validation | Follow the [validation reference](independent-model-validation.md). |",
             "| `worker` | Inspect the partial diff, then `hei5enbug-agent-setup:worker` |",
         ):
             self.assertIn(row, section)
@@ -488,8 +487,8 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
             built_in,
         )
 
-    def test_스킬_검토와_독립_검증은_검토_모델_줄의_reviewer를_쓴다(self):
-        """스킬 검토 역할은 Review model 줄의 모델로 reviewer 역할을 실행하고, 독립 검증은 검토 시점이 되면 그 파일이 고른 검토자로 같은 역할을 실행한다."""
+    def test_스킬_검토는_검토_모델_줄의_reviewer를_쓴다(self):
+        """스킬 검토 역할만 Review model 줄의 모델로 reviewer 역할을 실행한다."""
         # Given
         text = CLAUDE_AGENTS.read_text(encoding="utf-8")
 
@@ -502,11 +501,7 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
             'Run the `reviewer` role with `--model` set to the session line "Review model".',
             skill_workers,
         )
-        self.assertIn(
-            "Independent validation, when it is due under independent model validation, runs the "
-            "`reviewer` role with `--model` and effort set to the reviewer that file selects.",
-            skill_workers,
-        )
+        self.assertNotIn("Independent validation", skill_workers)
         self.assertIn("Send a local-evidence research ticket or bounded public research through the `investigation` capability.", skill_workers)
         self.assertIn("Do not use `scout` for a review role.", skill_workers)
         self.assertIn("trial execution and other non-review participants use the host's upper model", skill_workers)
@@ -521,7 +516,7 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         routing = " ".join((REPO_ROOT / "instructions/model-routing.md").read_text(encoding="utf-8").split())
 
         # When
-        reads_routing = "Read [shared model routing](model-routing.md) before dispatching" in text
+        reads_routing = "Read [shared model routing](model-routing.md) before selecting a worker" in text
 
         # Then
         self.assertTrue(reads_routing)
@@ -543,14 +538,13 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         fallback = text.split("## Fallback", 1)[1].split("## Investigation", 1)[0]
 
         # Then
-        self.assertIn(narrowed, fallback)
+        self.assertIn("Except for the [advisor list]", fallback)
         self.assertIn(narrowed, routing)
-        self.assertIn(narrowed, delegation_doc)
+        self.assertIn("Ordinary fallbacks use the other model family", delegation_doc)
         self.assertIn("`role_runner.py agent --name <name> --fallback`", fallback)
         self.assertIn("On runner exit 3 or 4, continue in the main conversation.", fallback)
         self.assertIn("is denied once, and the denial names the runner fallback command", text)
-        self.assertIn("except for the `claude` implementation route, where it tells the session to stop and report the cause.",
-                      implementation_section())
+        self.assertIn("The `claude` route stops and reports the cause.", implementation_section())
         self.assertNotIn("fallback pin", text)
         self.assertNotIn("is denied when there is none", text)
 

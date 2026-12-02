@@ -16,14 +16,14 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import codex_hook_trust  # noqa: E402
-from plugin_toggles import option_value, service_tier_setting, worker_setting  # noqa: E402
+from plugin_toggles import automatic_gpt_workers, option_value, service_tier_setting, worker_setting  # noqa: E402
 from role_runner_agents import agent_run, chosen_effort, default_host, runner_for  # noqa: E402
 from role_runner_child import child_environment, codex_mcp_off, guard_switch_off, kill_group, run_child  # noqa: E402
 from role_runner_command import claude_command, claude_tools, codex_command, sandbox_for  # noqa: E402
 from role_runner_config import (  # noqa: E402
-    AGENT_TARGET, CAPABILITIES, CODEX_HOOKS_MESSAGE, DEFAULT_REVIEW_MODEL, EXIT_EVIDENCE, EXIT_OK,
+    ADVISOR_AGENT, ADVISOR_FALLBACKS, AGENT_TARGET, CAPABILITIES, CODEX_HOOKS_MESSAGE, DEFAULT_REVIEW_MODEL, EXIT_EVIDENCE, EXIT_OK,
     EXIT_CAP, EXIT_RUN, EXIT_USAGE, GUARD_SWITCH_MESSAGE, GUARD_UNKNOWN_MESSAGE, HOST_NAMES, MCP_NETWORK_RULE, PREFLIGHT_PROMPT,
-    REGISTRY, REVIEW_MODEL_ENV, REVIEW_MODELS, ROLE_DEFINITIONS, SIMPLE_DESIGN, VALIDATION_SENTENCE, validation_sentence,
+    REGISTRY, REVIEW_MODEL_ENV, REVIEW_MODELS, ROLE_DEFINITIONS, SIMPLE_DESIGN, VALIDATION_ROLES, WORKER_ROUTES,
     ROLE_ENTRY, ROLE_MODEL, ROLE_SENTENCES, ROLES, WRITING_CAPABILITIES, Run, RunnerError, UsageError,
     build_parser,
 )
@@ -33,9 +33,9 @@ from role_runner_evidence import (  # noqa: E402
 )
 from role_runner_hooks import exchange_hooks, guard_ready, heal_hooks, hooks_for_cwd, is_guard_hook  # noqa: E402
 from role_runner_prompt import capability_sentence, compose, compose_capability_prompt, compose_prompt  # noqa: E402
-from role_runner_scratch import scratch_folder  # noqa: E402
+from role_runner_scratch import scratch_folder, snapshot_sources  # noqa: E402
 from role_runner_status import KIND_RUN, JobStatus, assignment_purpose  # noqa: E402
-from role_runner_validate import validate  # noqa: E402
+from role_runner_validate import premium, validate  # noqa: E402
 
 
 def app_server_hooks(marker: str, mcp_off: list[str], cwd: str, timeout: int) -> object:
@@ -187,6 +187,8 @@ def run_codex(args: argparse.Namespace, run: Run, prompt: str, cwd: str, mcp_off
         )
         return verify_codex(stdout, run.model, run.effort, sandbox_for(run))
     with scratch_folder(cwd, run.add_dirs) as scratch:
+        if run.validation:
+            snapshot_sources(cwd, scratch)
         since_turn = turns_before(run.resume) if run.resume is not None else 0
         command = codex_command(run, cwd, args.result, mcp_off, scratch)
         stdout = run_child(run.target, command, prompt, cwd, args.timeout, scratch, getattr(args, "on_line", None))
@@ -230,6 +232,8 @@ def run_claude(args: argparse.Namespace, run: Run, prompt: str, cwd: str) -> tup
         return claude_outcome(run, stdout)
     session = run.resume or str(uuid.uuid4())
     with scratch_folder(cwd, run.add_dirs, session) as scratch:
+        if run.validation:
+            snapshot_sources(cwd, scratch)
         command = claude_command(run, scratch, session)
         stdout = run_child(run.target, command, prompt, scratch.as_posix(), args.timeout, scratch, getattr(args, "on_line", None))
         return claude_outcome(run, stdout, command, claude_init(stdout), scratch, session)
@@ -250,8 +254,6 @@ def execute(args: argparse.Namespace, run: Run, root: Path, cwd: str) -> dict:
     result_path = Path(args.result)
     try:
         prompt = compose(run, args, root, cwd)
-        if run.validation and run.agent is None and run.capability is None:
-            prompt = prompt.replace(VALIDATION_SENTENCE, validation_sentence(run.model, run.effort), 1)
     except (OSError, ValueError) as error:
         raise RunnerError(EXIT_RUN, f"Cannot compose the prompt: {error}") from error
     discard(result_path)
@@ -298,20 +300,77 @@ def capability_fallback(target: str, host: str, primary: str) -> dict:
     return CAPABILITIES[target][host]["fallback"]
 
 
-def default_reviewer_model(args: argparse.Namespace) -> str:
-    """The reviewer model without --model: a validation run takes the default of the independent review of a
-    Claude-authored result; any other reviewer run uses the runner default."""
-    if args.validation:
-        return REGISTRY["runner"]["independent_review"]["claude"][0]
-    return DEFAULT_REVIEW_MODEL
+def default_reviewer_model() -> str:
+    model = option_value("review_model") or os.environ.get(REVIEW_MODEL_ENV)
+    return model if model in REVIEW_MODELS else DEFAULT_REVIEW_MODEL
+
+
+def advisor_run(args: argparse.Namespace, host: str, fallback: bool) -> Run:
+    primary = REGISTRY["claude_agents"][ADVISOR_AGENT]
+    alternatives = tuple(entry for entry in ADVISOR_FALLBACKS[host] if not (
+        args.main_is_opus and host == "claude" and entry["model"] == REGISTRY["pins"]["claude-opus"]
+    ))
+    if args.main_is_opus and host != "claude":
+        raise UsageError("--main-is-opus is for a Claude Code main session")
+    if args.resume or args.model not in (None, primary["model"]) or args.effort not in (None, primary["effort"]):
+        alternatives = ()
+    if fallback:
+        if not alternatives or args.model or args.effort:
+            raise UsageError("advisor fallback uses its pinned settings and starts a fresh session")
+        entry, *alternatives = alternatives
+    else:
+        entry = primary
+    model = args.model or entry["model"]
+    return Run(
+        target="advisor", role="advisor", capability=None, fallback=fallback, runner=runner_for(model),
+        model=model, effort=chosen_effort(args.effort, entry, model, args.user_requested), writing=False,
+        add_dirs=(), resume=args.resume, instructions=None, alternatives=tuple(alternatives),
+    )
+
+
+def validation_run(args: argparse.Namespace) -> Run:
+    key = "gpt_author" if args.author_family == "gpt" else "hard" if args.hard else "default"
+    entry = VALIDATION_ROLES[args.role][key]
+    model = args.model or entry["model"]
+    return Run(
+        target=args.role, role=args.role, capability=None, fallback=False, runner=runner_for(model),
+        model=model, effort=chosen_effort(args.effort, entry, model, args.user_requested), writing=False,
+        add_dirs=(), resume=args.resume, instructions=None,
+    )
+
+
+def worker_cell_entry(args: argparse.Namespace, host: str) -> dict:
+    route = WORKER_ROUTES[args.worker_cell]
+    setting = option_value("implementation_worker") if host == "claude" else "auto"
+    family = setting if setting in ("claude", "codex") else None
+    if family:
+        if args.fallback:
+            raise UsageError(f"implementation_worker={setting} does not permit a cross-family fallback")
+        if family == "codex":
+            model, effort, notice = worker_setting("claude")
+            if notice:
+                print(f"role_runner: {notice}", file=sys.stderr)
+            if model != "auto":
+                return {"model": model, "effort": effort, "max_effort": REGISTRY["runner"]["max_effort"]}
+        return next(entry for entry in route.values() if runner_for(entry["model"]) == family)
+    return route["fallback" if args.fallback else "primary"]
 
 
 def resolve(args: argparse.Namespace) -> Run:
     target = args.role
+    host = args.host or default_host()
+    if target == "advisor" or target == AGENT_TARGET and host == "claude" and args.name == ADVISOR_AGENT:
+        return advisor_run(args, host, args.fallback)
+    if target in VALIDATION_ROLES:
+        return validation_run(args)
     if target == AGENT_TARGET:
-        return agent_run(args, args.host or default_host())
+        if host == "claude" and args.name == "hei5enbug-agent-setup:worker":
+            setting = option_value("implementation_worker")
+            if setting in ("claude", "codex"):
+                raise UsageError(f"implementation_worker={setting} does not permit a cross-family fallback")
+        return agent_run(args, host)
     if target in ROLES:
-        model = args.model or (default_reviewer_model(args) if target == "reviewer" else ROLE_MODEL)
+        model = args.model or (default_reviewer_model() if target == "reviewer" else ROLE_MODEL)
         entry = ROLE_ENTRY
         if target == "worker" and (
             args.host == "claude"
@@ -321,7 +380,7 @@ def resolve(args: argparse.Namespace) -> Run:
             if notice:
                 print(f"role_runner: {notice}", file=sys.stderr)
             if setting == "auto":
-                choices = REGISTRY["runner"]["worker_auto_models"]
+                choices = automatic_gpt_workers(REGISTRY)
                 if args.model not in choices and not (args.user_requested and args.model):
                     raise UsageError(f"codex_worker_model=auto requires --model {' or '.join(choices)} for this assignment")
             elif not args.user_requested or args.model is None:
@@ -334,7 +393,17 @@ def resolve(args: argparse.Namespace) -> Run:
             effort=chosen_effort(args.effort, entry, model, args.user_requested), writing=target == "worker", add_dirs=tuple(args.add_dirs),
             resume=args.resume, instructions=None,
         )
-    host = args.host or default_host()
+    if args.worker_cell:
+        entry = worker_cell_entry(args, host)
+        return Run(
+            target=target, role=None, capability=target, fallback=args.fallback, runner=runner_for(entry["model"]),
+            model=entry["model"], effort=chosen_effort(args.effort, entry, entry["model"], args.user_requested),
+            writing=True, add_dirs=tuple(args.add_dirs), resume=args.resume, instructions=Path(args.instructions), mcp=args.mcp,
+        )
+    if target == "implementation" and host == "claude" and args.fallback:
+        setting = option_value("implementation_worker")
+        if setting in ("claude", "codex"):
+            raise UsageError(f"implementation_worker={setting} does not permit a cross-family fallback")
     primary = capability_model(target, host)
     entry = capability_fallback(target, host, primary) if args.fallback else CAPABILITIES[target][host]["primary"]
     if target == "design" and not args.fallback and args.model in SIMPLE_DESIGN:
@@ -375,7 +444,14 @@ def chosen_service_tier(args: argparse.Namespace, run: Run) -> str | None:
 
 def plan(args: argparse.Namespace) -> Run:
     validate(args)
-    run = replace(resolve(args), user_requested=args.user_requested, validation=args.validation)
+    run = replace(resolve(args), user_requested=args.user_requested)
+    hard_pin = VALIDATION_ROLES.get(run.role, {}).get("hard", {})
+    standing_astra = "astra" in run.model and (
+        run.model == hard_pin.get("model") or run.role == "advisor" and run.fallback
+    )
+    requested_model = args.model or run.model
+    if premium(requested_model) and not (standing_astra or (args.user_requested and args.model)):
+        raise UsageError(f"{requested_model} requires --user-requested with the user's approval for this run")
     run = replace(run, service_tier=chosen_service_tier(args, run))
     if run.runner == "claude" and not run.writing and run.resume is not None and not is_uuid(run.resume):
         raise UsageError("--resume for a read-only Claude run must name the session id (a UUID) that a previous run reported")
@@ -403,14 +479,27 @@ def run_pair(
 
 
 def settle_pair(pair: argparse.Namespace, run: Run, root: Path, cwd: str) -> tuple[int, str, str | None]:
-    try:
-        evidence = execute(pair, run, root, cwd)
-    except RunnerError as error:
-        return error.code, status(run, False, error.evidence, error.code), str(error)
-    except OSError as error:
-        message = f"Cannot handle the result file: {error}"
-        return EXIT_RUN, status(run, False, {"error": message}, EXIT_RUN), message
-    return EXIT_OK, status(run, True, evidence, EXIT_OK), None
+    alternatives = iter(run.alternatives)
+    while True:
+        try:
+            evidence = execute(pair, run, root, cwd)
+        except RunnerError as error:
+            if error.code == EXIT_RUN or error.evidence.get("model_unavailable"):
+                entry = next(alternatives, None)
+                if entry is not None:
+                    print(f"role_runner: {run.model} unavailable; trying {entry['model']}", file=sys.stderr)
+                    run = replace(run, fallback=True, runner=runner_for(entry["model"]), model=entry["model"],
+                                  effort=entry["effort"], service_tier=None)
+                    try:
+                        run = replace(run, service_tier=chosen_service_tier(pair, run))
+                    except UsageError as tier_error:
+                        return EXIT_USAGE, status(run, False, {"error": str(tier_error)}, EXIT_USAGE), str(tier_error)
+                    continue
+            return error.code, status(run, False, error.evidence, error.code), str(error)
+        except OSError as error:
+            message = f"Cannot handle the result file: {error}"
+            return EXIT_RUN, status(run, False, {"error": message}, EXIT_RUN), message
+        return EXIT_OK, status(run, True, evidence, EXIT_OK), None
 
 
 def run_gated(gate: Gate, args: argparse.Namespace, run: Run, root: Path, cwd: str, index: int, assignment: str, result: str):

@@ -96,6 +96,13 @@ def valid_worker_pair(model: object, effort: object) -> bool:
     )
 
 
+def automatic_gpt_workers(registry: dict) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(
+        entry["model"] for route in registry["runner"]["worker_routes"].values() for entry in route.values()
+        if entry["model"].startswith("gpt-")
+    ))
+
+
 def worker_setting(host: str = "codex") -> tuple[str, str, str | None]:
     """Resolve the Codex worker model and effort from the manifest, with an optional notice for an ignored value.
 

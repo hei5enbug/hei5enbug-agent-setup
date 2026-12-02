@@ -115,7 +115,7 @@ def claude_scratch_rules(run: Run, allowed: list[str]) -> list[str]:
 
 
 def claude_command(run: Run, scratch: Path | None = None, session: str | None = None) -> list[str]:
-    if run.agent is not None or run.capability is not None:
+    if run.agent is not None or run.capability is not None or run.role in ("advisor", "qa"):
         allowed = claude_rules(run)
         tools = claude_tools(allowed)
         mode = "dontAsk"
