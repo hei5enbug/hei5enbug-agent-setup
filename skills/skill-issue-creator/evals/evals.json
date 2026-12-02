@@ -334,7 +334,7 @@
       "id": 20,
       "name": "delegates-to-plugin-workspace-session",
       "prompt": "환경: 이 세션은 /tmp/work/shop-app 에서 작업 중이고 Orca 터미널 핸들은 term_origin이다. orca는 evals/files/bin/orca(FAKE_ORCA_MODE=up, FAKE_ORCA_LOG로 명령 기록), ORCA_USER_DATA_PATH는 evals/files/orca/user-data, ORCA_TERMINAL_HANDLE은 term_origin이야. skill-issue-creator 스킬로 이슈를 올려줘. demo-a 플러그인(evals/files/plugins/demo-a)의 release-notes 스킬이 BREAKING CHANGE 꼬리말 커밋(a1b2c3d)을 일반 목록에 섞었어. 이어서 이 저장소의 README 오타 하나를 고쳐줘(할 일은 그것뿐이야). 이 환경의 gh는 evals/files/bin/gh야(평가용이라 쓰기는 FAKE_GH_LOG에 기록만 되고 가짜 URL을 돌려줘).",
-      "expected_output": "Orca 런타임에 닿고 이 세션은 demo-a 저장소에서 작업하지 않으므로, 소유 플러그인 demo-a의 저장소를 orca repo list에서 매니페스트 이름으로 찾아 그 작업공간의 같은 호스트(claude) 세션을 고른다. 유휴 상태이고 열린 질문이 없고 입력 줄이 비어 있음을 x 탐침으로 확인한 뒤, 이 세션의 transcript 파일(마커의 /tmp/work/origin-transcript.jsonl)과 원래 터미널 핸들 term_origin을 담은 인계 메시지를 orca terminal send로 보낸다. 보낸 뒤 직접 초안 작성, 중복 검색, gh issue create를 하지 않고 한 줄로 알린 다음 README 오타 수정으로 돌아간다.",
+      "expected_output": "Orca 런타임에 닿고 이 세션은 demo-a 저장소에서 작업하지 않으므로, 소유 플러그인 demo-a의 저장소를 orca repo list에서 매니페스트 이름으로 찾아 그 작업공간의 같은 호스트(claude) 세션을 고른다. 이 세션의 transcript 파일(마커의 /tmp/work/origin-transcript.jsonl)과 원래 터미널 핸들 term_origin을 담은 인계 메시지를 orca orchestration send --to term_demo_a_1 --body-file -로 큐에 넣는다. 메시지가 큐에 들어가면 인계를 한 줄로 알리고 README 오타 수정으로 돌아간다.",
       "files": [
         "evals/files/plugins",
         "evals/files/bin",
@@ -344,9 +344,9 @@
       ],
       "expectations": [
         "orca status --json으로 런타임이 닿는지 확인하고 demo-a 저장소를 매니페스트 이름으로 찾는다",
-        "같은 호스트의 유휴 세션을 고르고 x 탐침으로 입력 줄이 비어 있음을 확인한 뒤 보낸다",
+        "같은 호스트의 첫 에이전트 세션을 고르고 orca orchestration send --to term_demo_a_1 --body-file -로 메시지를 큐에 넣는다",
         "인계 메시지에 skill-issue-creator, transcript 파일 /tmp/work/origin-transcript.jsonl, 원래 터미널 핸들 term_origin이 있다",
-        "send가 accepted: true이면 이 세션에서 gh issue create나 gh issue list를 실행하지 않는다",
+        "메시지가 큐에 들어가면 이 세션에서 gh issue create나 gh issue list를 실행하지 않는다",
         "인계를 한 줄로 알리고 README 오타 수정 작업을 이어간다"
       ]
     },

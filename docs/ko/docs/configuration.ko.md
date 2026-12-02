@@ -88,7 +88,7 @@ Codex 설정이나 Claude 설정을 쓰지 않습니다. 설정을 쓰는 것은
 | Claude Code worker 사고 강도 | `worker_effort` (기본 `high`) | 해당 없음 |
 | Codex worker 모델과 사고 강도 | `codex_worker_model` (`auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, 또는 `claude-sonnet-5-5`, 기본 `auto`), `codex_worker_effort` (`high` 또는 `xhigh`, 기본 `high`) | `HEI5ENBUG_CODEX_WORKER_MODEL`, `HEI5ENBUG_CODEX_WORKER_EFFORT` |
 | Codex 서비스 티어 | `codex_service_tier` (`default` 또는 `fast`, 기본 `default`) | `HEI5ENBUG_CODEX_SERVICE_TIER` |
-| 검토 모델 | `review_model` (고정 모델 ID, 기본 `gpt-6.2-sol`) | 해당 없음 |
+| 검토 모델 | `review_model` (고정 모델 ID, 기본 `gpt-6.2-sol`). `claude-fable-5-2`를 선택하면 실행할 때마다 사용자 승인을 받습니다. | 해당 없음 |
 | 응답 언어 가드 | `language_guard` | `HEI5ENBUG_LANGUAGE_GUARD` |
 | DataGrip 쿼리 가드 | `datagrip_guard` | `HEI5ENBUG_DATAGRIP_GUARD` |
 | 승인 가드 | `approval_guard` | `HEI5ENBUG_APPROVAL_GUARD` |

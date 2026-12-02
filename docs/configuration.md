@@ -92,7 +92,7 @@ never writes Codex or Claude settings. Only the allowlisted changes in [Host set
 | Claude Code worker effort | `worker_effort` (default `high`) | Not applicable |
 | Codex worker model and effort | `codex_worker_model` (`auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, or `claude-sonnet-5-5`, default `auto`) and `codex_worker_effort` (`high` or `xhigh`, default `high`) | `HEI5ENBUG_CODEX_WORKER_MODEL` and `HEI5ENBUG_CODEX_WORKER_EFFORT` |
 | Codex service tier | `codex_service_tier` (`default` or `fast`, default `default`) | `HEI5ENBUG_CODEX_SERVICE_TIER` |
-| Review model | `review_model` (a pinned model ID, default `gpt-6.2-sol`) | Not applicable |
+| Review model | `review_model` (a pinned model ID, default `gpt-6.2-sol`). Selecting `claude-fable-5-2` requires user approval for each run. | Not applicable |
 | Response language guard | `language_guard` | `HEI5ENBUG_LANGUAGE_GUARD` |
 | DataGrip query guard | `datagrip_guard` | `HEI5ENBUG_DATAGRIP_GUARD` |
 | Approval guard | `approval_guard` | `HEI5ENBUG_APPROVAL_GUARD` |

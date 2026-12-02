@@ -98,7 +98,7 @@
     "review_model": {
       "type": "string",
       "title": "Review model",
-      "description": "Model for skill review roles at high, up to xhigh. GPT models run through codex exec and Claude models through claude -p.",
+      "description": "Model for skill review roles at high, up to xhigh. GPT models run through codex exec and Claude models through claude -p. Selecting claude-fable-5-2 requires user approval for each run.",
       "options": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6-luna", "gpt-6.2-sol"],
       "default": "gpt-6.2-sol"
     },

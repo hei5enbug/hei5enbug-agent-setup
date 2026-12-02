@@ -177,8 +177,11 @@ def test_branch_worktree_hook(tmp_path):
     assert all("orca worktree create" not in reply.stdout for reply in replies[4:])
 
 
-@pytest.mark.parametrize("variant", ["h-area-c-before", "h-area-c-after"])
-def test_issue_session_export_keeps_reserved_models_distinct(tmp_path, variant):
+@pytest.mark.parametrize(("variant", "expected_fallback"), [
+    ("h-area-c-before", "gpt-5.6-luna"),
+    ("h-area-c-after", "gpt-6.2-sol"),
+])
+def test_issue_session_export_keeps_reserved_models_distinct(tmp_path, variant, expected_fallback):
     """내보낸 규칙은 이슈 세션의 기본 모델을 허용하고 사용자 요청이 없는 예약 모델을 막는다."""
     # Given
     exported = plugin_export.export_plugin(REPO, tmp_path / "runs", reference(variant))
@@ -193,7 +196,7 @@ from role_runner_validate import validate_request
 ordinary = REGISTRY["pins"]["gpt-sol"]
 astra = REGISTRY["pins"]["gpt-astra"]
 runner = REGISTRY["runner"]
-capped_route = runner.get("hard_draft", {}).get("fallback") or runner["review_cross_family_fallback"]
+capped_route = runner["review_cross_family_fallback"]
 try:
     validate_request(argparse.Namespace(model=ordinary, user_requested=False), "reviewer")
     can_review = True
@@ -213,7 +216,7 @@ print(json.dumps({
     assert invoked.returncode == 0, invoked.stderr
     assert route["ordinary"] == "gpt-6.1-sol" and route["ordinary_denial"] is None and route["can_review"]
     assert route["astra"] == "gpt-6.2-astra" and "latest prompt does not name" in route["astra_denial"]
-    assert route["capped_route"] == "gpt-5.6-luna"
+    assert route["capped_route"] == expected_fallback
     assert "never uses `claude-fable-5-2`, `fable`, or `gpt-6.2-astra`" in guidance
 
 

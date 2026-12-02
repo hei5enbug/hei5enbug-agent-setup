@@ -3,20 +3,21 @@
 > 영어 원본: [delegation.md](../../../dev-rules/delegation.md)
 > 이 문서는 사람을 위한 비권위 한국어 번역본이다. 에이전트 실행 시 읽거나 사용하지 않는다.
 
-이 저장소 개발 규칙은 `AGENTS.md`를 보완한다. 근거 조사와 한국어 표현을 맡을 역할을 정한다.
+이 저장소 개발 규칙은 `AGENTS.md`를 보완한다. 저장소에서 쓰는 역할과 대체 경로를 설명한다.
 구현과 최종 검증의 경로는 플러그인 규칙을 따른다.
 
 ## 역할
 
-`.codex/agents/`의 Codex 프로젝트 역할로 범위가 정해진 근거 조사와 한국어 표현을 맡는다.
+표는 `.codex/agents/`에 있는 Codex 프로젝트 역할 파일 전체와 각 파일에 지정된 모델 및 추론 강도를 보여 준다.
 
-| 역할 | 기본 이름 | 모델 / 추론 강도 | fallback 이름 | 모델 / 추론 강도 |
+| 역할 | 파일 | 모델 / 추론 강도 | 지정된 fallback | 모델 / 추론 강도 |
 |---|---|---|---|---|
-| 범위가 정해진 로컬 읽기 전용 근거 조사 | `scout` | `gpt-6-luna` / `high` | `haiku_scout` | `claude-haiku-5-5` / `xhigh` |
-| 메인 세션 초안의 한국어 표현 개선과 문서 전체 검토 | `writer` | `gpt-6.1-terra` / `high` | `haiku_writer` | `claude-haiku-5-5` / `xhigh` |
+| 범위가 정해진 로컬 읽기 전용 근거 조사 | `scout.toml` | `gpt-6-luna` / `high` | `haiku_scout` | `claude-haiku-5-5` / `xhigh` |
+| 메인 세션 초안의 한국어 표현 개선과 문서 전체 검토 | `writer.toml` | `gpt-6.1-terra` / `high` | `haiku_writer` | `claude-haiku-5-5` / `xhigh` |
+| Aside Browser로 사실 한 가지를 읽기 전용으로 조회 | `browser-reader.toml` | `gpt-6-luna` / `high` | | |
+| 범위가 정해진 구현 또는 디버깅 | `worker.toml` | `gpt-6.2-sol` / `high` | [구현 작업자](#구현-작업자) 참고 | |
 
-- `haiku_*`는 별도 Claude Code CLI 할당에 쓰는 이름이다. `scout`과 `writer`는 새 Codex 세션에서
-  적용하는 프로젝트 역할이다.
+- `haiku_*`는 별도 Claude Code CLI 할당에 쓰는 이름이다.
 - 쉬운 작업 중 범위가 정해진 로컬 읽기 전용 근거 조사에는 `scout`을 쓴다. 초안을 쓸 모델을 고른 비교가 아직 없으므로,
   사람이 읽는 글의 첫 초안은 한국어 사본을 포함해 메인 세션이 쓰고, `writer`는 그 초안의 한국어 표현을 고치고 문서 전체를
   검토한다. 넣을 문장이 이미 승인된 편집은 메인 세션이 직접 하거나 구현 작업자에게 맡긴다. Claude Code에서는 `writer`를
@@ -39,7 +40,7 @@
 
 ## fallback
 
-- 위 표의 각 역할에는 다른 모델 계열의 대체 경로가 하나 있다. 기본 실행 파일, 인증,
+- `scout`과 `writer`에는 다른 모델 계열의 대체 경로가 각각 하나 있다. 기본 실행 파일, 인증,
   할당량, 역할, 요청한 설정 또는 신뢰할 수 있는 설정 근거를 사용할 수 없을 때만 지정된 fallback을 사전 승인된 경로로
   사용한다.
 - 전환 이유와 선택한 경로를 알린다. 기본 작업자가 이미 시작됐다면 먼저 중지하고 부분 결과를 확인한 뒤, 확인된 미완료

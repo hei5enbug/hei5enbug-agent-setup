@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import threading
@@ -16,6 +17,18 @@ from role_runner_scratch import scratch_environment
 STDOUT_TAIL_LIMIT = 500
 PIPE_DRAIN_SECONDS = 5
 GUARD_SWITCHES = tuple(variable_name("approval_guard", host) for host in ("codex", "claude"))
+MODEL_UNAVAILABLE = re.compile(
+    r"\b(?:model_not_found|model_unavailable|(?:unknown|unavailable) model)\b"
+    r"|\bmodel(?: ['\"`]?(?:claude|gpt)-[\w.:-]+['\"`]?)? "
+    r"(?:(?:(?:is|was) )?(?:unavailable|unknown|missing|not (?:available|supported|found|accessible))|does not exist)\b"
+    r"|\bselected model \([^\r\n)]+\)\. It may not exist\b",
+    re.IGNORECASE,
+)
+
+
+def host_run_error(message: str, detail: str) -> RunnerError:
+    evidence = {"error": message, "model_unavailable": True} if MODEL_UNAVAILABLE.search(detail) else None
+    return RunnerError(EXIT_RUN, message, evidence)
 
 
 def parent_session(environ) -> str | None:
@@ -108,7 +121,8 @@ def run_child(
             text=True, encoding="utf-8", errors="replace", cwd=cwd, env=environment, start_new_session=True,
         )
     except OSError as error:
-        raise RunnerError(EXIT_RUN, f"Cannot start {command[0]}: {error}") from error
+        message = f"Cannot start {command[0]}: {error}"
+        raise RunnerError(EXIT_RUN, message, {"error": message, "start_failed": True}) from error
     lines: list[str] = []
     errors: list[str] = []
     threads = [
@@ -139,7 +153,7 @@ def run_child(
         tail = stderr.strip()[-2000:]
         output = stdout.strip()[-STDOUT_TAIL_LIMIT:]
         detail = f"{tail} | stdout: {output}" if tail and output else tail or output
-        raise RunnerError(EXIT_RUN, f"{command[0]} exited with {child.returncode}: {detail}")
+        raise host_run_error(f"{command[0]} exited with {child.returncode}: {detail}", detail)
     return stdout
 
 
@@ -149,7 +163,8 @@ def codex_mcp_off(marker: str, cwd: str, timeout: int) -> list[str]:
         listing = run_child(marker, ["codex", "mcp", "list", "--json"], "", cwd, timeout)
         servers = json.loads(listing)
     except RunnerError as error:
-        raise RunnerError(EXIT_RUN, f"Cannot list the Codex MCP servers to turn them off: {error}") from error
+        message = f"Cannot list the Codex MCP servers to turn them off: {error}"
+        raise RunnerError(EXIT_RUN, message, {**error.evidence, "error": message}) from error
     except json.JSONDecodeError as error:
         raise RunnerError(EXIT_RUN, "The Codex MCP server list is not JSON, so the servers cannot be turned off") from error
     if not isinstance(servers, list):

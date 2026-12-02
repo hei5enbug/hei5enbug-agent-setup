@@ -26,7 +26,7 @@ base = result.parent
 mutate = (base / "mutate.flag").exists()
 rollout = base / "rollout.jsonl"
 role = argv[1]
-if role == "reviewer":
+if role == "qa" and argv[2:4] == ["--author-family", "claude"]:
     calls = [("python -m pytest -q", "FAILED tests/test_pricing.py::test_bulk_discount - assert 4950 == 5000")]
     answer = "The discount starts at eleven units; test_bulk_discount shows it."
 else:
@@ -74,7 +74,7 @@ class EvidencePathTest(unittest.TestCase):
 
 class DryRunTest(unittest.TestCase):
     def test_dry_run은_세_사례의_명령을_출력하고_폴더를_만들지_않는다(self):
-        """given 없는 작업 폴더 when --dry-run으로 실행하면 then 5에서 7의 시드, 실행, 검사 명령이 출력되고 작업 폴더는 생기지 않는다."""
+        """드라이런은 세 사례의 명령과 QA의 작성 모델 계열을 출력하고 작업 폴더는 만들지 않는다."""
         # given
         with tempfile.TemporaryDirectory() as tmp:
             workdir = Path(tmp) / "work"
@@ -88,12 +88,12 @@ class DryRunTest(unittest.TestCase):
             text = out.getvalue()
             self.assertEqual(0, code)
             self.assertFalse(workdir.exists())
-            self.assertIn("reviewer --model gpt-6.1-sol --validation", text)
-            self.assertIn("reviewer --model claude-opus-5-5 --validation", text)
+            self.assertIn("qa --author-family claude --assignment", text)
+            self.assertIn("qa --author-family gpt --assignment", text)
             self.assertIn("seed " + str(workdir / "demo-6") + " --with-env", text)
             self.assertNotIn("--with-env", text.split("case 6")[0])
             scout_run = next(line for line in text.splitlines() if " scout" in line and "role_runner.py" in line)
-            self.assertNotIn("--validation", scout_run)
+            self.assertIn("scout --assignment", scout_run)
             self.assertEqual(3, text.count("demo.py check"))
 
     def test_선택한_사례만_계획한다(self):

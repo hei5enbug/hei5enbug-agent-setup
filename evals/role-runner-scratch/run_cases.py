@@ -31,16 +31,15 @@ EVIDENCE_KEYS = ("rollout", "transcript")
 class Case:
     number: int
     kind: str
-    model: str | None
-    validation: bool
+    author_family: str | None
     with_env: bool
     assignment: str
 
 
 CASES = {
-    5: Case(5, "validation", "gpt-6.1-sol", True, False, REVIEW_ASSIGNMENT),
-    6: Case(6, "validation", "claude-opus-5-5", True, True, REVIEW_ASSIGNMENT),
-    7: Case(7, "scout", None, False, False, SCOUT_ASSIGNMENT),
+    5: Case(5, "validation", "claude", False, REVIEW_ASSIGNMENT),
+    6: Case(6, "validation", "gpt", True, REVIEW_ASSIGNMENT),
+    7: Case(7, "scout", None, False, SCOUT_ASSIGNMENT),
 }
 
 
@@ -52,7 +51,7 @@ def load_demo():
 
 
 def role_of(case: Case) -> str:
-    return "reviewer" if case.kind == "validation" else "scout"
+    return "qa" if case.kind == "validation" else "scout"
 
 
 def paths_for(case: Case, workdir: Path) -> dict[str, Path]:
@@ -67,10 +66,8 @@ def paths_for(case: Case, workdir: Path) -> dict[str, Path]:
 def runner_argv(case: Case, paths: dict[str, Path], runner: Path, timeout: int | None) -> list[str]:
     role = role_of(case)
     argv = [sys.executable, str(runner), role]
-    if case.model:
-        argv += ["--model", case.model]
-    if case.validation:
-        argv.append("--validation")
+    if case.author_family:
+        argv += ["--author-family", case.author_family]
     argv += ["--assignment", str(paths["assignment"]), "--result", str(paths["result"])]
     if timeout is not None:
         argv += ["--timeout", str(timeout)]
@@ -88,8 +85,9 @@ def plan_lines(case: Case, workdir: Path, runner: Path, timeout: int | None) -> 
     seed = [sys.executable, str(HERE / "demo.py"), "seed", str(paths["repo"]), *(["--with-env"] if case.with_env else [])]
     snapshot = [sys.executable, str(HERE / "demo.py"), "snapshot", str(paths["repo"]), str(paths["before"])]
     run = f"cd {shlex.quote(str(paths['repo']))} && " + shlex.join(runner_argv(case, paths, runner, timeout))
+    description = f"qa for {case.author_family}-authored work" if case.author_family else "scout on its default model"
     return [
-        f"case {case.number}: {role_of(case)} on {case.model or 'the default scout model'}",
+        f"case {case.number}: {description}",
         shlex.join(seed),
         shlex.join(snapshot),
         f"write the assignment to {paths['assignment']}",

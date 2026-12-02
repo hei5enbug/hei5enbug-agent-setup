@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import codex_hook_trust  # noqa: E402
 from plugin_toggles import automatic_gpt_workers, option_value, service_tier_setting, worker_setting  # noqa: E402
 from role_runner_agents import agent_run, chosen_effort, default_host, runner_for  # noqa: E402
-from role_runner_child import child_environment, codex_mcp_off, guard_switch_off, kill_group, run_child  # noqa: E402
+from role_runner_child import child_environment, codex_mcp_off, guard_switch_off, host_run_error, kill_group, run_child  # noqa: E402
 from role_runner_command import claude_command, claude_tools, codex_command, sandbox_for  # noqa: E402
 from role_runner_config import (  # noqa: E402
     ADVISOR_AGENT, ADVISOR_FALLBACKS, AGENT_TARGET, CAPABILITIES, CODEX_HOOKS_MESSAGE, DEFAULT_REVIEW_MODEL, EXIT_EVIDENCE, EXIT_OK,
@@ -47,7 +47,8 @@ def app_server_hooks(marker: str, mcp_off: list[str], cwd: str, timeout: int) ->
             text=True, encoding="utf-8", errors="replace", cwd=cwd, env=child_environment(marker), start_new_session=True,
         )
     except OSError as error:
-        raise RunnerError(EXIT_RUN, f"Cannot start {command[0]} app-server: {error}") from error
+        message = f"Cannot start {command[0]} app-server: {error}"
+        raise RunnerError(EXIT_RUN, message, {"error": message, "start_failed": True}) from error
     expired = threading.Event()
 
     def expire() -> None:
@@ -220,7 +221,8 @@ def claude_outcome(
 ) -> tuple[dict, dict]:
     result = claude_result(stdout)
     if result.get("is_error"):
-        raise RunnerError(EXIT_RUN, f"Claude reported an error: {str(result.get('result'))[:2000]}")
+        detail = str(result.get("result"))[:2000]
+        raise host_run_error(f"Claude reported an error: {detail}", detail)
     return result, verify_claude(result, run.model, run.effort, command, init, scratch, run.validation, session)
 
 
@@ -484,7 +486,7 @@ def settle_pair(pair: argparse.Namespace, run: Run, root: Path, cwd: str) -> tup
         try:
             evidence = execute(pair, run, root, cwd)
         except RunnerError as error:
-            if error.code == EXIT_RUN or error.evidence.get("model_unavailable"):
+            if error.evidence.get("model_unavailable") or error.evidence.get("start_failed"):
                 entry = next(alternatives, None)
                 if entry is not None:
                     print(f"role_runner: {run.model} unavailable; trying {entry['model']}", file=sys.stderr)

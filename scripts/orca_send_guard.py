@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -14,7 +15,6 @@ from required_checks_hook import command_of, split_segments
 
 REFRESH_SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "orca-plugin-refresh" / "scripts"
 HOST_COMMAND = re.compile(r"/[A-Za-z0-9:-]+(?: [^\r\n]*)?")
-QUEUE = "Send messages with `orca orchestration send --to <handle>`."
 SEND_VALUES = frozenset({"--terminal", "--environment", "--text", "--pairing-code"})
 
 
@@ -49,17 +49,21 @@ def denial(arguments: list[str], cwd: str) -> str | None:
     identity = target.get("agentIdentity")
     if not isinstance(identity, str) or not identity.strip():
         return None
+    handle = target["handle"]
     if not HOST_COMMAND.fullmatch(body):
-        return f"Orca's target terminal runs an agent. {QUEUE}"
+        return f"The Orca terminal runs an agent. Send messages with `orca orchestration send --to {shlex.quote(handle)}`."
 
     read_route = ["--environment", environment] if environment else []
-    result = orca_result(cwd, "terminal", "read", "--terminal", target["handle"], "--screen", *read_route) or {}
+    result = orca_result(cwd, "terminal", "read", "--terminal", handle, "--screen", *read_route) or {}
     screen = result.get("terminal")
     if not isinstance(screen, dict) or screen.get("source") == "screen-unavailable":
         return None
+    draft = screen.get("draft")
     lines = screen.get("tail")
-    if isinstance(lines, list) and all(isinstance(line, str) for line in lines) and screen_occupied(lines):
-        return f"Orca's target terminal has an open dialog or typed input. {QUEUE}"
+    if (isinstance(draft, str) and draft) or (
+        isinstance(lines, list) and all(isinstance(line, str) for line in lines) and screen_occupied(lines)
+    ):
+        return f"Resend the host command to `{handle}` after the dialog closes or the input line is empty."
     return None
 
 

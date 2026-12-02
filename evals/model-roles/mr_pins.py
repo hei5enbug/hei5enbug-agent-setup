@@ -34,6 +34,10 @@ EFFORT_LINES = {
         ("docs/dev-rules/delegation.md", r"^\s*\| GPT-authored"),
     ),
 }
+VALIDATION_ROWS = (
+    ("instructions/independent-model-validation.md", "| GPT, any difficulty |"),
+    ("docs/ko/instructions/independent-model-validation.ko.md", "| GPT, 모든 난이도 |"),
+)
 
 
 def block_around(text: str, anchor: str) -> tuple[str, str] | None:
@@ -102,12 +106,47 @@ def registry_problems(
     return problems
 
 
+def validation_problems(
+    roles: Mapping[str, Any], read: Callable[[str], str], pin: Mapping[str, str] | None,
+    override: Mapping[str, Any] | None,
+) -> list[str]:
+    problems = []
+    expected = {pin["model"]} if pin else BASELINE["reviewer"]["models"]
+    gpt_models = set()
+    for role in ("challenger", "qa"):
+        routes = roles[role]
+        gpt_models.add(routes["gpt_author"].get("model"))
+        for route, wanted in (("gpt_author", pin), ("default", override["claude"] if override else None)):
+            if wanted is None:
+                continue
+            for field in ("model", "effort"):
+                if routes[route].get(field) != wanted[field]:
+                    problems.append(f"registry runner.independent_validation.{role}.{route}.{field} is not {wanted[field]!r}")
+    if pin is None and gpt_models != expected:
+        problems.append(f"registry runner.independent_validation GPT-author models are not {sorted(expected)!r}")
+
+    for path, prefix in VALIDATION_ROWS:
+        row = next((line for line in read(path).splitlines() if line.startswith(prefix)), None)
+        if row is None:
+            problems.append(f"{path}: no row starts with {prefix!r}")
+            continue
+        models_and_effort = [cell.strip() for cell in row.removeprefix(prefix).strip().removesuffix("|").split("|")]
+        model_cells = {f"`{model}`" for model in expected}
+        if len(models_and_effort) != 3 or set(models_and_effort[:2]) != model_cells:
+            problems.append(f"{path}: the GPT-author row must name {sorted(expected)!r}")
+        elif pin and models_and_effort[2] != f"`{pin['effort']}`":
+            problems.append(f"{path}: the GPT-author row must name effort {pin['effort']}")
+    return problems
+
+
 def pin_problems(
     record: Mapping[str, Any], registry: Mapping[str, Any], read: Callable[[str], str]
 ) -> list[str]:
     """Check both registry pins under an override and the comparison's GPT-authored review sites."""
     override = record.get("owner_override")
     pin = override["gpt"] if override else decisions(record).get("reviewer", {}).get("winner")
+    if "independent_validation" in registry["runner"]:
+        return validation_problems(registry["runner"]["independent_validation"], read, pin, override)
     problems = registry_problems(registry, pin, override)
     problems += site_problems("reviewer", read, pin)
     problems += effort_problems("reviewer", read, pin)

@@ -1,19 +1,20 @@
 # Delegation and final review
 
-These repository development rules extend `AGENTS.md`. They select the repository roles for evidence and Korean wording. The plugin
-owns implementation and final validation routing.
+These repository development rules extend `AGENTS.md`. They describe the repository's roles and fallback routes. The
+plugin owns implementation and final validation routing.
 
 ## Roles
 
-Codex project roles in `.codex/agents/` cover bounded evidence and Korean wording:
+The table lists every Codex project role file in `.codex/agents/` and its pin.
 
-| Role | Primary name | Model / effort | Fallback name | Model / effort |
+| Role | File | Model / effort | Named fallback | Model / effort |
 |---|---|---|---|---|
-| Bounded local, read-only evidence | `scout` | `gpt-6-luna` / `high` | `haiku_scout` | `claude-haiku-5-5` / `xhigh` |
-| Korean wording and whole-document review of a main-session draft | `writer` | `gpt-6.1-terra` / `high` | `haiku_writer` | `claude-haiku-5-5` / `xhigh` |
+| Bounded local, read-only evidence | `scout.toml` | `gpt-6-luna` / `high` | `haiku_scout` | `claude-haiku-5-5` / `xhigh` |
+| Korean wording and whole-document review of a main-session draft | `writer.toml` | `gpt-6.1-terra` / `high` | `haiku_writer` | `claude-haiku-5-5` / `xhigh` |
+| One read-only fact lookup through Aside Browser | `browser-reader.toml` | `gpt-6-luna` / `high` | | |
+| Bounded implementation or debugging | `worker.toml` | `gpt-6.2-sol` / `high` | See [Implementation worker](#implementation-worker) | |
 
-- The `haiku_*` names label separate Claude Code CLI assignments. `scout` and `writer` are Codex project roles
-  that take effect in a fresh Codex session.
+- The `haiku_*` names label separate Claude Code CLI assignments.
 - Route easy work to `scout` for bounded, local, read-only evidence. The main session writes the first draft of every
   text people read, Korean mirrors included, because no comparison has chosen a drafting model yet; `writer` then
   improves the draft's Korean wording and reviews the whole document. Make an edit whose exact text is already
@@ -39,7 +40,7 @@ additional code quality when completion is comparable. Include failed attempts a
 
 ## Fallbacks
 
-- Each role in the table above has one fallback in the other family. A named fallback is
+- `scout` and `writer` each have one fallback in the other family. A named fallback is
   preauthorized only when the primary executable, authentication, quota, role, requested settings, or reliable
   settings evidence is unavailable.
 - Announce the reason and selected route. Stop any started primary, inspect its partial work, and transfer only

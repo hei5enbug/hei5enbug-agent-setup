@@ -256,9 +256,10 @@ The Bash dispatcher runs `scripts/orca_send_guard.py` before `orca terminal send
 
 | Target and text | Decision |
 |---|---|
-| Agent terminal, plain text | Denies the send and names `orca orchestration send --to <handle>`. |
-| Agent terminal, host command | Reads the screen once. Denies the send if a dialog is open or the input line holds typed text. An empty line or a host suggestion is allowed. |
+| Agent terminal, plain text | Denies the send and shows the queue command with the target handle. |
+| Agent terminal, host command | Reads the screen once. If a dialog is open, the input line holds typed text, or the screen read includes a non-empty `draft`, it denies the send and asks you to retry on that terminal once the dialog closes or the input line is empty. An empty line or a host suggestion alone is allowed. |
 | Shell, missing agent identity, or failed or timed-out Orca read | Allows the send. |
+| Body recognized as shell substitution | Allows the send without reading the expanded body so a safe send can proceed. |
 
 A host command occupies one line. It starts with `/` and a name made of letters, digits, hyphens, or colons, followed
 by a space or the end of the line. A path such as `/tmp/work/demo.txt` is plain text. For sending and receiving agent

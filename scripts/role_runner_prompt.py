@@ -111,7 +111,8 @@ def compose(run: Run, args: argparse.Namespace, root: Path, repository: str) -> 
         return compose_agent_prompt(run.body, assignment_text, root, run.mcp, limited_shell, scratch_rule)
     if run.capability is None:
         if run.validation:
-            scratch_rule = [*scratch_rule, 'Run assigned checks from "$TMPDIR/../repo", the scratch copy of the source tree.']
+            source_copy = './repo' if run.runner == "claude" else '$TMPDIR/../repo'
+            scratch_rule.append(f'Run assigned checks from "{source_copy}", the scratch copy of the source tree.')
         return compose_prompt(run.role, assignment_text, root, scratch_rule)
     instructions = run.instructions.read_text(encoding="utf-8")
     body = without_frontmatter(instructions, run.instructions.as_posix())

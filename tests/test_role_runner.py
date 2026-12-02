@@ -59,6 +59,14 @@ if scratch is None and "--settings" in sys.argv:
         scratch = json.loads(sys.argv[sys.argv.index("--settings") + 1])["sandbox"]["filesystem"]["allowWrite"][0]
     except (ValueError, KeyError, IndexError, TypeError):
         scratch = None
+source_copy = None
+if os.environ.get("HEI5ENBUG_ASSIGNED_ROLE") == "qa":
+    if name == "claude" and config.get("sandbox_tmpdir"):
+        os.environ["TMPDIR"] = config["sandbox_tmpdir"]
+    if source := re.search(r'Run assigned checks from "([^"]+)"', stdin):
+        source_copy = Path(os.path.expandvars(source.group(1)))
+elif scratch:
+    source_copy = Path(scratch) / "repo"
 sid = "{session}"
 for flag in ("--session-id", "--resume"):
     if name == "claude" and flag in sys.argv:
@@ -73,7 +81,7 @@ with open(os.environ["FAKE_LOG"], "a") as log:
         "env": {{name: os.environ.get(name) for name in ("TMPDIR", "TMPPREFIX", "UV_CACHE_DIR", "XDG_CACHE_HOME", "PYTHONPYCACHEPREFIX", "npm_config_cache", "PIP_CACHE_DIR")}},
         "guard_env": {{name: os.environ.get(name) for name in ("HEI5ENBUG_APPROVAL_GUARD", "CLAUDE_PLUGIN_OPTION_APPROVAL_GUARD")}},
         "passed": os.environ.get("DEMO_PASSTHROUGH"),
-        "source_copy": {{file.name: file.read_text() for file in (Path(scratch) / "repo").glob("demo*.txt")}} if scratch else {{}},
+        "source_copy": {{file.name: file.read_text() for file in source_copy.glob("demo*.txt")}} if source_copy else {{}},
     }}) + "\\n")
 
 
@@ -157,7 +165,11 @@ if overlap := config.get("overlap"):
 model_flag = "--model" if name == "claude" else "-m"
 model = sys.argv[sys.argv.index(model_flag) + 1] if model_flag in sys.argv else None
 if model in config.get("unavailable", []):
-    sys.exit("fake unavailable model")
+    if name == "claude":
+        print(json.dumps({{"type": "result", "is_error": True,
+                          "result": f"There's an issue with the selected model ({{model}}). It may not exist or you may not have access to it."}}))
+        sys.exit(0)
+    sys.exit(f"The '{{model}}' model is not supported")
 for needle, code in config.get("exit_when", {{}}).items():
     if needle in stdin:
         sys.stderr.write("fake failure")
@@ -1620,6 +1632,43 @@ class RoleRunnerTest(unittest.TestCase):
                 status = self.status(completed)
                 self.assertEqual(("advisor", True, models[-1], "xhigh"),
                                  (status["role"], status["fallback"], status["model"], status["effort"]))
+
+    def test_advisor는_첫_호스트를_시작하지_못하면_다음_모델을_실행한다(self):
+        """첫 호스트의 실행 파일이 없으면 다음 모델로 넘어간다."""
+        # Given
+        (self.bin / "codex").unlink()
+
+        # When
+        completed = self.run_runner("advisor", "--host", "claude", "--fallback", config={"echo_effort": True})
+
+        # Then
+        self.assertEqual(0, completed.returncode, completed.stderr)
+        self.assertIn("gpt-6.2-astra unavailable; trying claude-opus-5-5", completed.stderr)
+        self.assertEqual("claude-opus-5-5", self.status(completed)["model"])
+        self.assertEqual(["claude"], [call["name"] for call in self.executions()])
+
+    def test_advisor는_시간_초과나_프롬프트_구성_실패에_대체_모델을_실행하지_않는다(self):
+        """시간 초과, 프롬프트 구성 실패, 사용량 제한에는 대체 모델을 시작하지 않는다."""
+        # Given
+        arguments = ("advisor", "--host", "codex", "--model", "claude-fable-5-2", "--user-requested")
+        cases = (((), {"is_error": True, "message": "usage limit"}, "usage limit", 1),
+                 (("--timeout", "1"), {"sleep": 10}, "exceeded the 1 second timeout", 1),
+                 ((), {}, "Cannot compose the prompt", 0))
+        for options, config, message, attempts in cases:
+            with self.subTest(message=message):
+                self.log.unlink(missing_ok=True)
+                if attempts == 0:
+                    self.assignment.write_bytes(b"\xff")
+
+                # When
+                completed = self.run_runner(*arguments, *options, config=config)
+
+                # Then
+                self.assertEqual(3, completed.returncode, completed.stderr)
+                self.assertIn(message, completed.stderr)
+                self.assertNotIn("unavailable; trying", completed.stderr)
+                self.assertEqual("claude-fable-5-2", self.status(completed)["model"])
+                self.assertEqual(attempts, len(self.executions()) if self.log.exists() else 0)
 
     def test_agent는_쓰기_에이전트의_gpt_대체에_승인된_add_dir과_workspace_write를_넘긴다(self):
         """worker의 gpt 대체는 workspace-write codex exec에 승인된 add-dir만 넘기고 MCP 설정을 끈다."""
@@ -3809,14 +3858,17 @@ class RoleRunnerTest(unittest.TestCase):
         (self.workspace / "demo-untracked.txt").write_text("new")
         (self.workspace / ".gitignore").write_text("demo-ignored.txt\n")
         (self.workspace / "demo-ignored.txt").write_text("ignored")
+        runner_tmpdir = self.system_temp()
+        sandbox_tmpdir = self.base / "claude-sandbox" / "tmp"
+        sandbox_tmpdir.mkdir(parents=True)
 
         for role, args, model in cases:
             with self.subTest(role=role, args=args):
                 self.log.unlink(missing_ok=True)
-                config = {"turns": [{"model": model, "effort": "high"}]}
+                config = {"turns": [{"model": model, "effort": "high"}], "sandbox_tmpdir": str(sandbox_tmpdir)}
 
                 # When
-                completed = self.run_runner(role, *args, config=config)
+                completed = self.run_runner(role, *args, config=config, extra_env={"TMPDIR": str(runner_tmpdir)})
 
                 # Then
                 self.assertEqual(0, completed.returncode, completed.stderr)
@@ -3826,7 +3878,6 @@ class RoleRunnerTest(unittest.TestCase):
                 self.assertNotIn("user_requested", status)
                 call = self.logged()
                 if role == "qa":
-                    self.assertIn('Run assigned checks from "$TMPDIR/../repo"', call["stdin"])
                     self.assertEqual({"demo-tracked.txt": "edited", "demo-untracked.txt": "new"}, call["source_copy"])
                     self.assertTrue(status["validation"])
                 else:

@@ -73,24 +73,27 @@ def test_일반_메시지는_대상이_에이전트일_때만_막고_큐_명령�
     if blocked:
         assert decision["permissionDecision"] == "deny"
         reason = decision["permissionDecisionReason"]
-        assert "orca_send_guard.py" in reason and "orca orchestration send --to <handle>" in reason
+        assert "orca_send_guard.py" in reason and "orca orchestration send --to term_demo-a" in reason
         assert "\n" not in reason
     else:
         assert decision == {}
 
 
-@pytest.mark.parametrize(("identity", "lines", "blocked"), [
-    pytest.param("claude", [CLAUDE_FRAME, "❯", CLAUDE_FRAME], False, id="빈 입력창에서는 허용한다"),
-    pytest.param("claude", [CLAUDE_FRAME, '❯ Try "review"', CLAUDE_FRAME], False, id="제안만 있으면 허용한다"),
-    pytest.param("codex", ["› Ask Codex to do anything", CODEX_FOOTER], False, id="자리표시자만 있으면 허용한다"),
-    pytest.param("claude", [CLAUDE_FRAME, "❯ my draft", CLAUDE_FRAME], True, id="클로드 입력창에 초안이 있으면 막는다"),
-    pytest.param("codex", ["› my draft", CODEX_FOOTER], True, id="코덱스 입력창에 초안이 있으면 막는다"),
-    pytest.param("claude", DIALOG, True, id="대화상자가 열려 있으면 막는다"),
-    pytest.param("claude", ["Loading a session"], False, id="판단할 수 없는 화면에서는 허용한다"),
+@pytest.mark.parametrize(("identity", "lines", "draft", "blocked"), [
+    pytest.param("claude", [CLAUDE_FRAME, "❯", CLAUDE_FRAME], "", False, id="빈 입력창에서는 허용한다"),
+    pytest.param("claude", [CLAUDE_FRAME, '❯ Try "review"', CLAUDE_FRAME], None, False, id="제안만 있으면 허용한다"),
+    pytest.param("codex", ["› Ask Codex to do anything", CODEX_FOOTER], None, False, id="자리표시자만 있으면 허용한다"),
+    pytest.param("claude", [CLAUDE_FRAME, "❯ my draft", CLAUDE_FRAME], None, True, id="클로드 입력창에 초안이 있으면 막는다"),
+    pytest.param("codex", ["› my draft", CODEX_FOOTER], None, True, id="코덱스 입력창에 초안이 있으면 막는다"),
+    pytest.param("codex", ["› Ask Codex to do anything", CODEX_FOOTER], "my draft", True,
+                 id="화면에 보이지 않는 오르카 작성창 초안이 있으면 막는다"),
+    pytest.param("claude", DIALOG, None, True, id="대화상자가 열려 있으면 막는다"),
+    pytest.param("claude", ["Loading a session"], None, False, id="판단할 수 없는 화면에서는 허용한다"),
 ])
-def test_호스트_명령은_화면을_한_번_읽어_열린_대화상자나_입력_중인_글이_있을_때만_막는다(orca, identity, lines, blocked):
+def test_호스트_명령은_화면을_한_번_읽어_열린_대화상자나_입력_중인_글이_있을_때만_막는다(orca, identity, lines, draft, blocked):
     # given
-    calls = orca(record=result({"handle": "term_demo-a", "agentIdentity": identity}), screen=result({"tail": lines}))
+    screen = {"tail": lines, **({"draft": draft} if draft is not None else {})}
+    calls = orca(record=result({"handle": "term_demo-a", "agentIdentity": identity}), screen=result(screen))
 
     # when
     decision = run(f"{RELOAD} --environment demo-server")
@@ -101,7 +104,9 @@ def test_호스트_명령은_화면을_한_번_읽어_열린_대화상자나_입
     assert "--screen" in calls[1] and "--json" in calls[1]
     assert (decision.get("permissionDecision") == "deny") == blocked
     if blocked:
-        assert "orca orchestration send --to <handle>" in decision["permissionDecisionReason"]
+        reason = decision["permissionDecisionReason"]
+        assert "Resend the host command to `term_demo-a` after the dialog closes or the input line is empty." in reason
+        assert "orca orchestration send" not in reason
 
 
 @pytest.mark.parametrize(("failure", "check_count"), [
@@ -133,6 +138,8 @@ def test_오르카_조회가_실패하거나_시간을_넘으면_명령을_허�
     pytest.param(f"{SEND} Review --help", id="터미널 입력 명령의 도움말을 연다"),
     pytest.param(f"orca status # $( {SEND} Review )", id="주석에 명령 예시를 적는다"),
     pytest.param(f"cat <<'EOF'\n{SEND} Review\nEOF", id="인용된 여러 줄 본문에 명령 예시를 적는다"),
+    pytest.param(f'{SEND} "$(cat brief.md)"', id="셸 치환 본문은 읽지 않고 허용한다"),
+    pytest.param(f'{SEND} "$MSG"', id="셸 변수로 만든 본문은 읽지 않고 허용한다"),
 ])
 def test_다른_명령은_대상_터미널을_읽지_않고_허용한다(orca, command):
     # given
