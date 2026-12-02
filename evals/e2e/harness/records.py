@@ -470,7 +470,7 @@ def campaign_runs(run_root: Path, campaign: str, variants: Sequence[str], tasks:
             continue
         unexercised = [check["id"] for check in grade["checks"] if check["required"] and check["passed"] is None]
         if unexercised:
-            add(unmeasured(row, f"required checks unexercised: {', '.join(unexercised)}", revision))
+            add(unmeasured(row, f"required checks unexercised: {', '.join(unexercised)}"))
             continue
         summary = {"rep": int(row["rep"]), "passed": bool(row.get("success")), "wall_seconds": positive(row.get("wall_total")),
                    "cost_usd": run_cost(row)}
@@ -479,6 +479,7 @@ def campaign_runs(run_root: Path, campaign: str, variants: Sequence[str], tasks:
                  "models": run_models(result_dir, host, row), "checks": checks,
                  "wall_seconds": summary["wall_seconds"], "cost_usd": summary["cost_usd"]}
         entry["passed"] = summary["passed"]
+        revision = plugin_export.revision_of((read_json(result_dir / "run.json", {}) or {}).get("plugin"))
         if revision:
             entry["revision"] = revision
         if row.get("grading_mode"):
