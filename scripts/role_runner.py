@@ -374,6 +374,8 @@ def resolve(args: argparse.Namespace) -> Run:
                 raise UsageError("implementation_worker=claude does not permit a cross-family fallback")
             if setting == "codex":
                 raise UsageError("implementation_worker=codex fallback requires implementation --worker-cell <cell> --fallback")
+        if host == "codex" and args.name == "worker" and worker_setting("codex")[0] in WORKER_MODELS:
+            raise UsageError("A fixed GPT worker fallback requires implementation --host codex --worker-cell <cell> --fallback")
         return agent_run(args, host)
     if target in ROLES:
         model = args.model or (default_reviewer_model() if target == "reviewer" else ROLE_MODEL)

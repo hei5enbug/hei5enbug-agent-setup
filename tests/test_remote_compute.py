@@ -247,6 +247,25 @@ def test_준비가_확인되지_않은_호스트의_차단_사유를_알려준�
     assert result["question"][0]["blocked"][1] == {"host": "demo-remote", "reason": reason}
 
 
+def test_정상_압박에서는_실행_중인_빌드의_메모리를_다시_예약하지_않는다(build):
+    """Gradle 빌드가 이미 실행 중이면 가용 메모리가 추정치보다 적어도 조회 없이 계속 실행한다."""
+    # given
+    work = {**build, "state": "running", "finished_results_saved": True}
+    plan = rc.check({"work": [work]}, local(1200, 1))
+    evidence = {BUILD: confirmed(file_channel="SFTP")}
+
+    # when
+    result = rc.offer(plan, [PAIRED], {"runtime-demo": reading(evidence)})
+
+    # then
+    assert plan["work"][0]["estimated_mib"] == 1536
+    assert plan["local"]["shortfall_mib"] == 0
+    assert not plan["probe_hosts"]
+    assert result["question"] is None
+    placement, = result["placements"]
+    assert (placement["placement"], placement["action"]) == ("local", "keep_running")
+
+
 @pytest.mark.parametrize(("channel", "saved", "action"), [
     ("Taildrop", True, "move_unfinished"),
     ("Taildrop", False, "stop_running"),
@@ -282,10 +301,14 @@ def test_실행_중인_작업은_전송_경로와_저장된_결과를_확인한_
         assert "no confirmed file channel" in result["blocked"][0]["line"]
 
 
-def test_푸시가_필요하면_승인_전에는_빌드를_배치하지_않는다(build):
-    """로컬에만 있는 커밋은 푸시 승인을 요청하고 승인 전 실행 위치를 확정하지 않는다."""
+@pytest.mark.parametrize(("state", "memory", "pressure"), [
+    ("pending", 1024, 1),
+    ("killed", 8192, 2),
+])
+def test_푸시가_필요하면_승인_전에는_빌드를_배치하지_않는다(build, state, memory, pressure):
+    """외부에서 종료된 빌드도 원격 실행에 푸시가 필요하면 승인부터 요청한다."""
     # given
-    plan = rc.check({"work": [build]}, local())
+    plan = rc.check({"work": [{**build, "state": state}]}, local(memory, pressure))
     work = {BUILD: confirmed(commit="push")}
 
     # when
@@ -297,6 +320,7 @@ def test_푸시가_필요하면_승인_전에는_빌드를_배치하지_않는�
     assert question["kind"] == "approval"
     assert question["host"] == "demo-remote"
     assert question["reason"] == "push the required commit"
+    assert question["options"] == [{"action": "approve"}, {"action": "decline"}]
 
 
 @pytest.mark.parametrize("remote_mib", [512, 1536])

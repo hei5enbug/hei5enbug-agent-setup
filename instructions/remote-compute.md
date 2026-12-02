@@ -44,10 +44,10 @@ parallel limit, and [Orca worktree status](orca-worktree-status.md#cleanup-when-
   Supply `blocker` for another known reason it cannot move or `approval` for a known step requiring approval.
   When the parallel rule calls for a question, pass `parallel` with its recommendation, reason, and planned peak.
   If no host probe is needed, omit `host_list` and `readings`.
-- Run each ready command at its selected `placement`. The script reserves the estimate for each concurrent
-  command and selects the eligible host with the most memory remaining. Local placement requires normal pressure
-  and enough memory. State each automatic remote placement in one line using its `line`, which gives the reason
-  and each host's available memory.
+- Run each ready command at its selected `placement`. The script reserves memory for each new execution and
+  selects the eligible host with the most memory remaining. Local placement for a new command requires normal
+  pressure and enough memory. The local available memory already accounts for commands running there. State each
+  automatic remote placement in one line using its `line`, which gives the reason and each host's available memory.
 - Ask once for commands in `question`. Include the blocked hosts and their reasons. For a required approval,
   ask before that step and apply the answer only to the affected commands. If no host has room or every host is
   blocked, offer running locally anyway and, if a known heavy job is running, waiting for that job by name.
@@ -65,7 +65,8 @@ parallel limit, and [Orca worktree status](orca-worktree-status.md#cleanup-when-
   When the file channel probe fails, keep the job running locally and report the reason in one line.
 - When a command you or a child run started ends on a signal the session did not send, use `killed` and keep
   the command off the local machine even after pressure drops or a later retry. Run it on a ready remote host.
-  If no remote host is ready, report that it did not finish and why using its blocked line, without asking.
+  Ask for approval if an otherwise ready remote host needs it. If no remote host can run the command, report
+  that it did not finish and why using its blocked line.
 
 ## File channels
 

@@ -151,7 +151,8 @@ agent guard는 고정된 쌍이 아닌 쌍으로 플러그인 역할을 생성�
 ## 대체
 
 [advisor 목록](model-routing.ko.md#advisor)을 제외하면 대체 항목은 다른 계열을 쓴다. 다른 호스트의 모델이 필요한 대체 항목은 역할 실행기를 거치고, 현재 호스트에서 바로 실행할
-수 있는 대체 항목은 이름이 붙은 에이전트를 쓴다. 플러그인 에이전트의 다른 계열 대체는
+수 있는 대체 항목은 이름이 붙은 에이전트를 쓴다. 고정 GPT worker의 대체는 [구현](codex-agents.ko.md#구현)을 따른다.
+그 외 플러그인 에이전트의 다른 계열 대체는
 `python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback`으로, 기능의 `via: runner` 대체는
 `python3 <Source directory>/scripts/role_runner.py <capability> --host codex --fallback`으로 실행한다. `--mcp`는 할당이 MCP 도구나
 네트워크를 쓸 때만 붙인다. 실행기가 종료 코드 3 또는 4로 끝나면 메인 세션에서 계속한다.

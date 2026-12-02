@@ -1758,6 +1758,20 @@ class RoleRunnerTest(unittest.TestCase):
         status = self.status(completed)
         self.assertEqual(("claude", "claude-sonnet-5-5", "high"), (status["runner"], status["model"], status["effort"]))
 
+    def test_Codex의_고정_GPT_worker는_작업_칸을_지정하는_대체_명령을_안내한다(self):
+        """Codex에서 고정 GPT worker의 일반 에이전트 대체를 거부하고 작업 칸을 지정하는 명령을 안내한다."""
+        # Given
+        arguments = ["agent", "--name", "worker", "--host", "codex", "--fallback", "--add-dir", str(self.workspace)]
+        settings = {"HEI5ENBUG_CODEX_WORKER_MODEL": "gpt-6.1-terra", "HEI5ENBUG_CODEX_WORKER_EFFORT": "xhigh"}
+
+        # When
+        completed = self.run_runner(*arguments, extra_env=settings)
+
+        # Then
+        self.assertEqual(2, completed.returncode, completed.stderr)
+        self.assertIn("implementation --host codex --worker-cell <cell> --fallback", completed.stderr)
+        self.assertFalse(self.log.exists())
+
     def test_agent의_mcp_옵션은_Claude에서_strict_MCP를_빼고_mcp_규칙을_허용한다(self):
         """--mcp를 주면 쓰기 에이전트의 claude -p는 --strict-mcp-config를 빼고 mcp__* 규칙을 허용 목록 끝에 붙인다."""
         # Given

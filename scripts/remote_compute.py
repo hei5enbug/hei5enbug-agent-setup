@@ -47,7 +47,8 @@ def check(request: dict, local: dict) -> dict:
             **work, "state": state, "placement": placement,
             "estimated_mib": parallel_limit.run_memory_mib(work["cwd"]),
         })
-    peak = sum(run["estimated_mib"] for run in runs if run["placement"] in (None, "local"))
+    peak = sum(run["estimated_mib"] for run in runs
+               if run["state"] == "pending" and run["placement"] in (None, "local"))
     available = local["available_mib"]
     shortfall = None if available is None else max(0, peak - available)
     auto = [run for run in runs if run["kind"] != "agent" and not run["placement"]]
@@ -155,6 +156,9 @@ def local_blocker(work: dict, local: dict, remaining: int | None) -> str | None:
         return "the command was killed externally and cannot restart locally"
     if pressured(local):
         return "local memory pressure is at warning or above"
+    if work["state"] == "running":
+        shortfall = local["shortfall_mib"]
+        return f"the local batch needs {shortfall} MiB more memory" if shortfall else None
     if remaining is None:
         return "local available memory could not be confirmed"
     if remaining < work["estimated_mib"]:
@@ -196,7 +200,7 @@ def offer(plan: dict, hosts: list[dict], readings: dict, parallel: dict | None =
     local_remaining = local["available_mib"]
     remote = remote_hosts(plan, hosts, readings)
     for work in plan["work"]:
-        if local_remaining is not None and (
+        if local_remaining is not None and work["state"] == "pending" and (
             work["placement"] == "local" or work["kind"] == "agent" and not work["placement"]
         ):
             local_remaining -= work["estimated_mib"]
@@ -207,24 +211,26 @@ def offer(plan: dict, hosts: list[dict], readings: dict, parallel: dict | None =
     selected, blocked_work, decisions = [], [], []
     for work in plan["work"]:
         name, memory = work["name"], work["estimated_mib"]
+        running = work["state"] == "running"
         if work["placement"] or work["kind"] == "agent":
             placement = work["placement"] or "local"
             selection = {"name": name, "placement": placement,
                          "reason": "user placement" if work["placement"] else "local launch guard"}
-            if placement == "local" and work["state"] == "running":
+            if placement == "local" and running:
                 selection["action"] = "keep_running"
             selected.append(selection)
             continue
         reason = local_blocker(work, local, local_remaining)
         ready, approvals, blocked = remote_candidates(work, remote)
         best, evidence = max(ready, key=lambda candidate: candidate[0]["remaining"], default=(None, None))
-        if reason is None and (best is None or local_remaining >= best["remaining"]):
+        if reason is None and (running or best is None or local_remaining >= best["remaining"]):
             selected.append({"name": name, "placement": "local", "reason": "local memory has room",
-                             "action": "keep_running" if work["state"] == "running" else "run"})
-            local_remaining -= memory
+                             "action": "keep_running" if running else "run"})
+            if not running:
+                local_remaining -= memory
             continue
         if best is not None:
-            if work["state"] == "running" and work.get("finished_results_saved") is not True:
+            if running and work.get("finished_results_saved") is not True:
                 decisions.append({
                     "name": name, "kind": "stop_running", "host": best["host"]["name"],
                     "reason": "the running process may hold unsaved results",
@@ -236,7 +242,7 @@ def offer(plan: dict, hosts: list[dict], readings: dict, parallel: dict | None =
                 "name": name, "placement": best["host"]["name"], "host": best["host"],
                 "workspace": evidence["workspace"], "file_channel": evidence.get("file_channel"),
                 "preparation": evidence.get("preparation", []),
-                "action": "move_unfinished" if work["state"] == "running" else "run",
+                "action": "move_unfinished" if running else "run",
                 "line": placement_line(work, local, best, reason or "more memory remains on this host"),
             })
             continue
@@ -245,7 +251,6 @@ def offer(plan: dict, hosts: list[dict], readings: dict, parallel: dict | None =
             causes.append({"host": "remote", "reason": "no reachable host was confirmed"})
         details = "; ".join(f"{cause['host']}: {cause['reason']}" for cause in causes)
         killed = work["state"] == "killed"
-        running = work["state"] == "running"
         if killed:
             line = f"{name} did not finish ({details})"
         elif running:
@@ -253,8 +258,6 @@ def offer(plan: dict, hosts: list[dict], readings: dict, parallel: dict | None =
         else:
             line = f"{name}: {details}"
         blocked_work.append({"name": name, "reasons": causes, "line": line})
-        if killed:
-            continue
         if approvals:
             option, _, approval = max(approvals, key=lambda candidate: candidate[0]["remaining"])
             decisions.append({

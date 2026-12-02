@@ -159,7 +159,8 @@ request covers that work only. When the requested model or effort cannot run, re
 ## Fallback
 
 Except for the [advisor list](model-routing.md#advisor), a fallback uses the other model family; a fallback that needs the other host's model runs through the role runner, and
-one the current host can run in-host uses the named agent. A plugin agent's cross-family fallback runs
+one the current host can run in-host uses the named agent. For a fixed GPT worker, follow [Implementation](codex-agents.md#implementation).
+Other plugin agents' cross-family fallbacks run
 `python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback`, and a capability fallback with
 `via: runner` runs `python3 <Source directory>/scripts/role_runner.py <capability> --host codex --fallback`. Pass `--mcp`
 only when the assignment needs MCP tools or network. On runner exit 3 or 4, continue in the main session.
