@@ -64,7 +64,7 @@ python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback
 | `researcher` | 공개 검색·가져오기 도구를 사용할 수 있을 때만 `hei5enbug-agent-setup:scout` |
 | `reviewer` | GPT 실행 뒤에는 `hei5enbug-agent-setup:reviewer`를 쓴다. Claude 실행 뒤에는 [스킬 작업자](#스킬-작업자)를 따른다. |
 | 독립 검증 | [검증 규칙](independent-model-validation.ko.md)을 따른다. |
-| `worker` | 부분 diff를 살펴본 뒤 `hei5enbug-agent-setup:worker` |
+| `worker` | [구현](#구현)에서 해당 경로의 실패 처리 규칙을 따른다. |
 
 대체 경로도 쓸 수 없으면 메인 대화에서 계속한다.
 
@@ -135,7 +135,7 @@ worker가 실패하거나, 사용할 수 없거나, 사용량 한도로 중단�
 |---|---|---|
 | `auto` | [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델)에서 기본값을 고른다. Claude는 플러그인 worker를 `sonnet` 또는 `opus`로 시작한다. GPT는 구현 실행기에 `--worker-cell`을 넘긴다. | 같은 작업 칸의 대체 경로를 쓴다. |
 | `claude` | 같은 작업 칸의 Claude 모델로 플러그인 worker를 시작한다. | 위임을 멈추고 원인을 보고한다. |
-| `codex` | 구현 실행기에 `--worker-cell`을 넘겨 같은 작업 칸의 GPT 모델이나 고정 모델을 쓴다. | 위임을 멈추고 원인을 보고한다. |
+| `codex` | 구현 실행기에 `--worker-cell`을 넘겨 같은 작업 칸의 GPT 모델이나 고정 모델을 쓴다. | 같은 실행기와 작업 칸을 사용해 [고정 GPT 대체 규칙](model-routing.ko.md#난이도별-worker-모델)을 따른다. |
 | `haiku`, `sonnet`, `opus` | 지정된 모델로 플러그인 worker를 시작한다. | [Sol worker](#sol-worker)를 쓴다. |
 | `sol` | [Sol worker](#sol-worker)를 쓴다. | 플러그인 worker를 `sonnet`으로 시작해 남은 작업을 이어 간다. |
 

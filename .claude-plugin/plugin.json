@@ -63,7 +63,7 @@
     "implementation_worker": {
       "type": "string",
       "title": "Implementation worker",
-      "description": "Route implementation by spec closure and difficulty. auto uses both families; claude and codex restrict delegation to that family. haiku, sonnet, opus, and sol fix the primary model.",
+      "description": "Route implementation by spec closure and difficulty. auto uses both families. claude stops on worker failure. codex starts with GPT and falls back to the same cell's Claude model. haiku, sonnet, opus, and sol fix the primary model.",
       "options": ["auto", "claude", "codex", "haiku", "sol", "sonnet", "opus"],
       "default": "auto"
     },

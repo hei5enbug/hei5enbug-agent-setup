@@ -65,7 +65,7 @@ in its status line, with the same model, effort, and sandbox settings.
 | `researcher` | `hei5enbug-agent-setup:scout`, only when public search and fetch tools are available |
 | `reviewer` | Use `hei5enbug-agent-setup:reviewer` after a GPT run. After a Claude run, see [Skill workers](claude-agents.md#skill-workers). |
 | Independent validation | Follow the [validation reference](independent-model-validation.md). |
-| `worker` | Inspect the partial diff, then `hei5enbug-agent-setup:worker` |
+| `worker` | Follow the route's failure rule under [Implementation](claude-agents.md#implementation). |
 
 When the fallback is unavailable too, continue in the main conversation.
 
@@ -139,7 +139,7 @@ Apply the failure column when a worker fails, is unavailable, or stops on a usag
 |---|---|---|
 | `auto` | Choose the primary from [Worker model by difficulty](model-routing.md#worker-model-by-difficulty). Spawn the plugin worker on `sonnet` or `opus` for a Claude model. For GPT, use the implementation runner with `--worker-cell`. | Use the fallback for the same cell. |
 | `claude` | Spawn the plugin worker on the cell's Claude model. | Stop delegation and report the cause. |
-| `codex` | Use the implementation runner with `--worker-cell` for the cell's GPT model or the fixed GPT setting. | Stop delegation and report the cause. |
+| `codex` | Use the implementation runner with `--worker-cell` for the cell's GPT model or the fixed GPT setting. | Follow the [fixed GPT fallback](model-routing.md#worker-model-by-difficulty) with the same runner and cell. |
 | `haiku`, `sonnet`, `opus` | Spawn the plugin worker with the named model. | Use the [Sol worker](claude-agents.md#sol-worker). |
 | `sol` | Use the [Sol worker](claude-agents.md#sol-worker). | Continue unfinished work with the plugin worker on `sonnet`. |
 

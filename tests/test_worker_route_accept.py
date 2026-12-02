@@ -69,5 +69,6 @@ def test_매니페스트는_auto를_기본으로_하는_일곱_경로를_선언�
     assert option["type"] == "string"
     assert option["default"] == "auto"
     assert set(option["options"]) == {"auto", "claude", "codex", "haiku", "sol", "sonnet", "opus"}
-    assert "claude and codex restrict delegation to that family" in option["description"]
+    assert "claude stops on worker failure" in option["description"]
+    assert "codex starts with GPT and falls back to the same cell's Claude model" in option["description"]
     assert option["description"].isascii()

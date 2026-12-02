@@ -153,8 +153,8 @@ settings and lets an environment variable override it. A change applies from the
 
 | Host | Option | Values | Default | Effect |
 |---|---|---|---|---|
-| Claude Code | `implementation_worker` | `auto`, `claude`, `haiku`, `sonnet`, `opus`, `codex`, `sol` | `auto` | `auto` follows [the worker table](../instructions/model-routing.md#worker-model-by-difficulty). `claude` and `codex` use only their own family and stop delegation on failure. `haiku`, `sonnet`, `opus`, and `sol` fix the primary model. |
-| Codex and Claude Code’s `codex` route | `codex_worker_model` | `auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, or `claude-sonnet-5-5` (in Codex) | `auto` | `auto` uses the worker table within the configured route. A fixed value sets the primary model. Terra remains a fixed option. |
+| Claude Code | `implementation_worker` | `auto`, `claude`, `haiku`, `sonnet`, `opus`, `codex`, `sol` | `auto` | `auto` follows [the worker table](../instructions/model-routing.md#worker-model-by-difficulty). `claude` stops delegation on worker failure. `codex` starts with GPT and falls back to the same cell's Claude model. `haiku`, `sonnet`, `opus`, and `sol` fix the primary model. |
+| Codex and Claude Code’s `codex` route | `codex_worker_model` | `auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, or `claude-sonnet-5-5` (in Codex) | `auto` | `auto` uses the worker table within the configured route. A fixed value sets the primary model. A fixed GPT model falls back to the same cell's Claude model. |
 | Codex and Claude Code’s `codex` route | `codex_worker_effort` | `high`, `xhigh` | `high` | Sets the runner’s effort or the lowest effort for a Codex worker spawn. |
 
 Before this setting, the Codex implementation worker ran Claude Sonnet through the role runner, and the GPT worker

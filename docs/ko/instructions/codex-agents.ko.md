@@ -59,9 +59,10 @@
 - [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델)을 읽는다. `codex_worker_model=auto`이면
   작업 칸의 기본과 대체를 쓴다. GPT는 플러그인 `worker`를 시작할 때 모델과 사고 강도를 넘긴다.
   고정 설정이면 세션 줄의 설정값을 명시한다. Claude는 구현 명령에 `--host codex --worker-cell <cell>`을 넘긴다.
-- 세션 줄이 GPT 모델을 고정하면 설정의 사고 강도로 실행한다. 실패하면 해당 실행을 멈추고 부분 diff를 확인한 뒤
-  Sonnet 실행기로 남은 작업을 이어 간다.
-- 세션에서 `claude-sonnet-5-5`를 고정하면 Sonnet을 먼저 쓴다. 두 고정 경로의 Sonnet 명령은
+- 세션에 고정 GPT 모델이 표시되면 실패 시 [고정 GPT 대체 규칙](model-routing.ko.md#난이도별-worker-모델)을 따른다.
+  `role_runner.py implementation --host codex --worker-cell <cell> --fallback
+  --instructions <Source directory>/agents/worker.md --add-dir <dir> --assignment <file> --result <file>`을 실행한다.
+- 세션에서 `claude-sonnet-5-5`를 고정하면 아래 명령으로 Sonnet을 먼저 쓴다.
   `role_runner.py implementation --host codex --fallback --instructions <Source directory>/agents/worker.md
   --add-dir <dir> --assignment <file> --result <file>`이다. 고정 Sonnet이 실패하면 해당 칸의 GPT 모델을 한 번 쓴다.
 - 전체 기록 fork는 부모의 모델과 사고 강도를 물려받고 재정의를 거부한다. worker를 이 방식으로 생성하지 않는다.

@@ -143,9 +143,8 @@ Codex 서비스 티어 `fast`는 `role_runner.py`가 시작하는 모든 Codex �
 
 | 호스트 | 옵션 | 값 | 기본값 | 효과 |
 |---|---|---|---|---|
-| Claude Code | `implementation_worker` | `auto`, `claude`, `haiku`, `sonnet`, `opus`, `codex`, `sol` | `auto` | `auto`는 [작업자 표](../instructions/model-routing.ko.md#난이도별-worker-모델)를 따릅니다. `claude`와 `codex`는 해당 계열만 쓰며 실패하면 위임을 멈춥니다. `haiku`, `sonnet`, `opus`, `sol`은 기본 모델을 고정합니다. |
-| Codex와 Claude Code의 `codex` 경로 | `codex_worker_model` | `auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, `claude-sonnet-5-5`(Codex에서) | `auto` | `auto`는 해당 경로에서 작업자 표를 따릅니다. 모델을 지정하면 기본 모델이 고정됩니다. Terra는 고정 옵션으로 남습니다. |
-| Codex와 Claude Code의 `codex` 경로 | `codex_worker_model` | `auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, `claude-sonnet-5-5`(Codex에서) | `auto` | `auto`는 해당 경로에서 작업자 표를 따릅니다. 모델을 지정하면 기본 모델이 고정됩니다. Terra는 고정 옵션으로 남습니다. |
+| Claude Code | `implementation_worker` | `auto`, `claude`, `haiku`, `sonnet`, `opus`, `codex`, `sol` | `auto` | `auto`는 [작업자 표](../instructions/model-routing.ko.md#난이도별-worker-모델)를 따릅니다. `claude`는 작업자가 실패하면 위임을 멈춥니다. `codex`는 GPT로 시작하고 실패하면 같은 작업 칸의 Claude 모델로 이어 갑니다. `haiku`, `sonnet`, `opus`, `sol`은 기본 모델을 고정합니다. |
+| Codex와 Claude Code의 `codex` 경로 | `codex_worker_model` | `auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, `claude-sonnet-5-5`(Codex에서) | `auto` | `auto`는 해당 경로에서 작업자 표를 따릅니다. 모델을 지정하면 기본 모델이 고정됩니다. 고정한 GPT 모델이 실패하면 같은 작업 칸의 Claude 모델로 이어 갑니다. |
 
 이 설정이 생기기 전에는 Codex 구현 worker가 역할 실행기로 Claude Sonnet을 실행했고 GPT worker는 그 대체일 뿐이었습니다. `gpt-6-luna` 또는
 `gpt-6.2-sol`을 저장한 Codex 사용자는 그 모델이 고정 worker로 유지되며, 이제 첫 번째 경로입니다. 아무것도 저장하지 않았거나 인식되지 않는 값을 저장한

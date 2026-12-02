@@ -305,8 +305,8 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         self.assertNotIn("model-config", section)
         self.assertIsNone(re.search(r"gpt-\d", CLAUDE_AGENTS.read_text(encoding="utf-8")))
 
-    def test_고정_계열은_실패하면_멈추고_자동_경로는_같은_칸의_대체를_쓴다(self):
-        """Claude와 Codex 고정 계열은 실패하면 멈추고 자동 경로는 같은 작업 칸의 대체를 쓴다."""
+    def test_Claude_전용_경로는_실패하면_멈추고_Codex는_같은_칸에서_대체한다(self):
+        """Claude 전용 경로는 실패하면 멈추고, 자동 경로와 Codex 경로는 같은 작업 칸에서 대체한다."""
         # Given
         text = CLAUDE_AGENTS.read_text(encoding="utf-8")
 
@@ -319,7 +319,8 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         self.assertIn("fails, is unavailable, or stops on a usage limit", text)
         self.assertIn("fallback for the same cell", failure_column["`auto`"])
         self.assertIn("Stop delegation and report the cause", failure_column["`claude`"])
-        self.assertIn("Stop delegation and report the cause", failure_column["`codex`"])
+        self.assertIn("[fixed GPT fallback](model-routing.md#worker-model-by-difficulty)", failure_column["`codex`"])
+        self.assertIn("with the same runner and cell", failure_column["`codex`"])
         self.assertIn("on `sonnet`", failure_column["`sol`"])
         self.assertIn("with `--worker-cell`", text)
         self.assertNotIn("codex exec", implementation_section())
@@ -442,7 +443,7 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
             "| `researcher` | `hei5enbug-agent-setup:scout`, only when public search and fetch tools are available |",
             "| `reviewer` | Use `hei5enbug-agent-setup:reviewer` after a GPT run.",
             "| Independent validation | Follow the [validation reference](independent-model-validation.md). |",
-            "| `worker` | Inspect the partial diff, then `hei5enbug-agent-setup:worker` |",
+            "| `worker` | Follow the route's failure rule under [Implementation](claude-agents.md#implementation). |",
         ):
             self.assertIn(row, section)
 

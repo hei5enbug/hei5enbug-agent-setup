@@ -23,7 +23,7 @@ from role_runner_command import claude_command, claude_tools, codex_command, san
 from role_runner_config import (  # noqa: E402
     ADVISOR_AGENT, ADVISOR_FALLBACKS, AGENT_TARGET, CAPABILITIES, CODEX_HOOKS_MESSAGE, DEFAULT_REVIEW_MODEL, EXIT_EVIDENCE, EXIT_OK,
     EXIT_CAP, EXIT_RUN, EXIT_USAGE, GUARD_SWITCH_MESSAGE, GUARD_UNKNOWN_MESSAGE, HOST_NAMES, MCP_NETWORK_RULE, PREFLIGHT_PROMPT,
-    REGISTRY, REVIEW_MODEL_ENV, REVIEW_MODELS, ROLE_DEFINITIONS, SIMPLE_DESIGN, VALIDATION_ROLES, WORKER_ROUTES,
+    REGISTRY, REVIEW_MODEL_ENV, REVIEW_MODELS, ROLE_DEFINITIONS, SIMPLE_DESIGN, VALIDATION_ROLES, WORKER_MODELS, WORKER_ROUTES,
     ROLE_ENTRY, ROLE_MODEL, ROLE_SENTENCES, ROLES, WRITING_CAPABILITIES, Run, RunnerError, UsageError,
     build_parser,
 )
@@ -344,17 +344,19 @@ def validation_run(args: argparse.Namespace) -> Run:
 def worker_cell_entry(args: argparse.Namespace, host: str) -> dict:
     route = WORKER_ROUTES[args.worker_cell]
     setting = option_value("implementation_worker") if host == "claude" else "auto"
-    family = setting if setting in ("claude", "codex") else None
-    if family:
-        if args.fallback:
-            raise UsageError(f"implementation_worker={setting} does not permit a cross-family fallback")
-        if family == "codex":
-            model, effort, notice = worker_setting("claude")
-            if notice:
-                print(f"role_runner: {notice}", file=sys.stderr)
-            if model != "auto":
-                return {"model": model, "effort": effort, "max_effort": REGISTRY["runner"]["max_effort"]}
-        return next(entry for entry in route.values() if runner_for(entry["model"]) == family)
+    if args.fallback:
+        if setting == "claude":
+            raise UsageError("implementation_worker=claude does not permit a cross-family fallback")
+        if setting == "codex" or (host == "codex" and worker_setting("codex")[0] in WORKER_MODELS):
+            return next(entry for entry in route.values() if runner_for(entry["model"]) == "claude")
+    if setting == "codex":
+        model, effort, notice = worker_setting("claude")
+        if notice:
+            print(f"role_runner: {notice}", file=sys.stderr)
+        if model != "auto":
+            return {"model": model, "effort": effort, "max_effort": REGISTRY["runner"]["max_effort"]}
+    if setting in ("claude", "codex"):
+        return next(entry for entry in route.values() if runner_for(entry["model"]) == setting)
     return route["fallback" if args.fallback else "primary"]
 
 
@@ -368,8 +370,10 @@ def resolve(args: argparse.Namespace) -> Run:
     if target == AGENT_TARGET:
         if host == "claude" and args.name == "hei5enbug-agent-setup:worker":
             setting = option_value("implementation_worker")
-            if setting in ("claude", "codex"):
-                raise UsageError(f"implementation_worker={setting} does not permit a cross-family fallback")
+            if setting == "claude":
+                raise UsageError("implementation_worker=claude does not permit a cross-family fallback")
+            if setting == "codex":
+                raise UsageError("implementation_worker=codex fallback requires implementation --worker-cell <cell> --fallback")
         return agent_run(args, host)
     if target in ROLES:
         model = args.model or (default_reviewer_model() if target == "reviewer" else ROLE_MODEL)
@@ -404,8 +408,10 @@ def resolve(args: argparse.Namespace) -> Run:
         )
     if target == "implementation" and host == "claude" and args.fallback:
         setting = option_value("implementation_worker")
-        if setting in ("claude", "codex"):
-            raise UsageError(f"implementation_worker={setting} does not permit a cross-family fallback")
+        if setting == "claude":
+            raise UsageError("implementation_worker=claude does not permit a cross-family fallback")
+        if setting == "codex":
+            raise UsageError("implementation_worker=codex fallback requires --worker-cell")
     primary = capability_model(target, host)
     entry = capability_fallback(target, host, primary) if args.fallback else CAPABILITIES[target][host]["primary"]
     if target == "design" and not args.fallback and args.model in SIMPLE_DESIGN:

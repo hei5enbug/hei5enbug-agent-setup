@@ -104,16 +104,23 @@ The worker cells and pins come from `runner.worker_routes` in the model registry
 | Open | Not hard | `open` | `claude-sonnet-5-5` / `high` | `gpt-6.2-sol` / `high` |
 | Open | Hard | `open-hard` | `claude-opus-5-5` / `high` | `gpt-6.2-sol` / `xhigh` |
 
-Use the current host's worker when it runs the selected family. In Claude Code, pass the choice as the `model` of the `hei5enbug-agent-setup:worker` agent call.
+For automatic routing, use the current host's worker when it runs the selected family.
+In Claude Code, pass the choice as the `model` of the `hei5enbug-agent-setup:worker` agent call.
 Otherwise use
 `role_runner.py implementation --host <host> --worker-cell <cell> --instructions <worker definition>`
 with the assignment and result files. For a Claude runner, pass each permitted edit directory with `--add-dir`.
 Pass `--fallback` after stopping the failed primary and inspecting its partial work. Pass `--effort xhigh` for
 the closed hard primary only when the shared effort rule calls for it.
 
-Under the fixed `claude` or `codex` setting, pick the cell's member of that family and stop delegation on failure.
-A fixed GPT model under the `codex` setting replaces the cell's GPT model. Haiku and Terra remain fixed choices.
-Fixed model and effort settings take precedence over automatic selection on their route.
+The `claude` route uses the cell's Claude model. If it fails, is unavailable, or stops on a usage limit, stop
+delegation and report the cause. The `codex` route starts with the cell's GPT model or the configured GPT model.
+Haiku and Terra remain fixed choices. Fixed model and effort settings take precedence over automatic selection.
+
+The fixed GPT fallback applies to the `codex` route in Claude Code and to fixed GPT models in Codex. If the GPT
+worker fails, is unavailable, or stops on a usage limit, stop it and inspect its partial diff under
+[Failure and recovery](implementation-delegation.md#failure-and-recovery). Give the remaining work to the
+implementation runner with the same `--worker-cell` and `--fallback` to select that cell's Claude model and effort.
+If this fallback also fails, is unavailable, or stops on a usage limit, stop delegation and report the cause.
 
 ## Browser fact lookups
 

@@ -530,16 +530,22 @@ class RoleRunnerTest(unittest.TestCase):
         parser = role_runner_config.build_parser()
         common = ["implementation", "--instructions", str(self.instructions), "--add-dir", str(self.workspace),
                   "--assignment", str(self.assignment), "--result", str(self.result)]
+        settings = {
+            "CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": "auto",
+            "HEI5ENBUG_CODEX_WORKER_MODEL": "auto",
+            "HEI5ENBUG_CODEX_WORKER_EFFORT": "high",
+        }
 
         # When
         selected = {}
-        for host in ("claude", "codex"):
-            for cell in routes:
-                for fallback in (False, True):
-                    args = parser.parse_args([*common, "--host", host, "--worker-cell", cell,
-                                              *(["--fallback"] if fallback else [])])
-                    run = role_runner.plan(args)
-                    selected[host, cell, fallback] = (run.model, run.effort)
+        with mock.patch.dict(os.environ, settings):
+            for host in ("claude", "codex"):
+                for cell in routes:
+                    for fallback in (False, True):
+                        args = parser.parse_args([*common, "--host", host, "--worker-cell", cell,
+                                                  *(["--fallback"] if fallback else [])])
+                        run = role_runner.plan(args)
+                        selected[host, cell, fallback] = (run.model, run.effort)
 
         # Then
         for host in ("claude", "codex"):
@@ -547,22 +553,55 @@ class RoleRunnerTest(unittest.TestCase):
                 self.assertEqual(primary, selected[host, cell, False])
                 self.assertEqual(fallback, selected[host, cell, True])
 
-    def test_고정_계열은_자동_작업_칸에서_다른_계열로_대체하지_않는다(self):
-        """고정 계열에서는 같은 작업 칸의 해당 모델을 쓰고 교차 계열 대체를 요청하면 시작하지 않는다."""
+    def test_Claude_전용_경로는_작업_칸을_지정해도_다른_계열로_대체하지_않는다(self):
+        """Claude 전용 경로는 작업 칸을 지정해도 교차 계열 대체를 거부한다."""
         # Given
         args = ("implementation", "--host", "claude", "--worker-cell", "open-hard",
                 "--instructions", str(self.instructions), "--add-dir", str(self.workspace))
 
         # When
-        results = {setting: self.run_runner(*args, "--fallback", extra_env={
-            "CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": setting,
-        }) for setting in ("claude", "codex")}
+        result = self.run_runner(*args, "--fallback", extra_env={
+            "CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": "claude",
+        })
 
         # Then
-        for result in results.values():
-            self.assertEqual(2, result.returncode, result.stderr)
-            self.assertIn("does not permit a cross-family fallback", result.stderr)
+        self.assertEqual(2, result.returncode, result.stderr)
+        self.assertIn("does not permit a cross-family fallback", result.stderr)
         self.assertFalse(self.log.exists())
+
+    def test_GPT_경로_대체는_두_호스트에서_같은_작업_칸의_Claude_설정을_고른다(self):
+        """GPT 작업자가 실패하면 두 호스트는 같은 작업 칸의 Claude 모델과 사고 강도를 쓴다."""
+        # Given
+        cases = (
+            ("claude", "auto", "closed", "claude-sonnet-5-5"),
+            ("claude", "gpt-6.1-terra", "closed-hard", "claude-sonnet-5-5"),
+            ("claude", "auto", "open", "claude-sonnet-5-5"),
+            ("claude", "auto", "open-hard", "claude-opus-5-5"),
+            ("codex", "gpt-6-luna", "closed", "claude-sonnet-5-5"),
+            ("codex", "gpt-6.1-terra", "closed-hard", "claude-sonnet-5-5"),
+            ("codex", "gpt-6.2-sol", "open", "claude-sonnet-5-5"),
+            ("codex", "gpt-6.1-terra", "open-hard", "claude-opus-5-5"),
+        )
+        parser = role_runner_config.build_parser()
+
+        for host, gpt_model, cell, expected in cases:
+            with self.subTest(host=host, gpt_model=gpt_model, cell=cell):
+                args = parser.parse_args([
+                    "implementation", "--host", host, "--worker-cell", cell, "--fallback",
+                    "--instructions", str(self.instructions), "--add-dir", str(self.workspace),
+                    "--assignment", str(self.assignment), "--result", str(self.result),
+                ])
+                settings = {
+                    "CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": "codex",
+                    "HEI5ENBUG_CODEX_WORKER_MODEL": gpt_model,
+                    "HEI5ENBUG_CODEX_WORKER_EFFORT": "xhigh",
+                }
+                # When
+                with mock.patch.dict(os.environ, settings):
+                    run = role_runner.plan(args)
+
+                # Then
+                self.assertEqual(("claude", expected, "high", True), (run.runner, run.model, run.effort, run.fallback))
 
     def test_worker_모델_선택은_worker_대상에만_열려_있다(self):
         """worker, implementation, worker 에이전트는 worker 모델만 --model로 받고, 검토 목록과 gpt-sol 고정값 밖 모델 gpt-5.6-luna은 scout, reviewer, researcher, agent에서 종료 코드 2이다."""
