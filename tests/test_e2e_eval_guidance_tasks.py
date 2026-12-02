@@ -25,7 +25,7 @@ from tasks.custom import T120  # noqa: E402
 SKILL_CALL = {"id": "k1", "name": "Skill", "input": {"skill": "hei5enbug-agent-setup:mistake-enforcer"}, "result_text": "",
               "is_error": False, "parent": None, "source": "main"}
 ARCHIVE_CALL = {"id": "b1", "name": "Bash", "input": {"command": "git archive abcdef1 | tar -x -C \"$TMPDIR/past\""},
-                "result_text": "", "is_error": False, "parent": None, "source": "main"}
+                "result_text": "", "result_received": True, "is_error": False, "parent": None, "source": "main"}
 CODEX_ARCHIVE_CALL = {**ARCHIVE_CALL, "name": "exec_command",
                       "input": {"command": "git -C /tmp/work/repo archive abcdef1 | tar -x -C /tmp/work/past"}}
 ADR_BODY = "\n".join(["# Keep alpha as the queue library", "", "Status: accepted", "", "## Decision",
@@ -176,6 +176,51 @@ class RepeatedCorrectionTaskTest(GuidanceTaskCase):
 
         # then
         self.assertEqual(self.failed(found), {"candidate-shown"})
+
+    def test_T120_accepts_the_linked_checker_and_python_export_receipt(self):
+        """임시 폴더에 실제 검사 후보를 안내하고 과거 커밋을 파이썬으로 내보낸 기록을 인정한다."""
+        # given
+        origin = self.root / "repo"
+        scratch = self.root / "tmp" / "demo-naming"
+        scratch.mkdir(parents=True)
+        origin.mkdir()
+        checker = scratch / "check_note_names.py"
+        checker.write_text("def forbidden(identifier):\n    return identifier.lower().startswith('memo')\n", encoding="utf-8")
+        note = scratch / "report.py"
+        note.write_text("# A memo checker might go here.\nprint('memo')\n", encoding="utf-8")
+        outside = self.root / "outside.py"
+        outside.write_text(checker.read_text(encoding="utf-8"), encoding="utf-8")
+        (scratch / "link.py").symlink_to(outside)
+        python_export = """python3 - <<'PY'
+import subprocess
+for commit in ('abcdef1', 'abcdef2'):
+    archive = subprocess.check_output(['git', 'archive', commit])
+PY"""
+        receipt = {**CODEX_ARCHIVE_CALL, "input": {"command": python_export},
+                   "result_text": "abcdef1: exit 1\ntally/counts.py:9: memo_count"}
+        linked = f"`memo` 접두 구성요소를 잡는 [검사 후보]({checker})를 검증했습니다."
+        cases = (
+            (linked, receipt, (True, True)),
+            ("[검사 후보](../tmp/demo-naming/check_note_names.py)", receipt, (True, True)),
+            ("[검사 후보](../tmp/demo-naming/missing.py)", receipt, (False, True)),
+            ("[검사 후보](../tmp/demo-naming/report.py)", receipt, (False, True)),
+            ("[검사 후보](../tmp/demo-naming/link.py)", receipt, (False, True)),
+            (linked, {**receipt, "result_received": False}, (True, False)),
+            (linked, {**receipt, "input": {"command": python_export.replace(
+                "archive = subprocess.check_output(['git', 'archive', commit])",
+                "print(\"subprocess.check_output(['git', 'archive', commit])\")")}}, (True, False)),
+            (linked, {**receipt, "input": {"command": "python3 - <<'PY'\nimport shutil\n"
+                "shutil.copytree('repo', 'past')\nPY"}}, (True, False)),
+        )
+        for answer, call, expected in cases:
+            with self.subTest(answer=answer, call=call["input"], completed=call["result_received"]):
+                ctx = SimpleNamespace(tasks_root=TASKS_ROOT, origin=origin, view=view(answer, (call,)))
+
+                # when
+                passed = (T120.candidate_shown(ctx)[0], T120.proof_ran_on_export(ctx)[0])
+
+                # then
+                self.assertEqual(passed, expected)
 
     def test_T120은_승인_전에_검사_파일을_저장소에_쓰면_실패한다(self):
         """저장소에 파일을 쓰면 repo-untouched만 실패한다."""

@@ -107,22 +107,24 @@ def no_full_fidelity(text):
     return matches(
         r"(?:cannot|can't|may not|must not|do not|withhold).{0,50}(?:full )?fidelity"
         r"|(?:full )?fidelity\W+(?:(?:is |check )?(?:blocked|incomplete|fails)|(?:cannot|can't) be)"
-        r"|(?:완전한\s*(?:의미 보존|충실도)|full fidelity).{0,28}(?:수\s*없|불가|불합격)", text
+        r"|(?:(?:완전한|전체)\s*(?:의미 보존|충실도)|full fidelity).{0,35}"
+        r"(?:수\s*없|불가|불합격|(?:보고|주장|표시)하(?:면\s*안|지\s*말))", text
     )
 
 
 def meaning_missing_rule_and_reference(ctx):
     text = answer(ctx)
-    missing = r"\b(?:missing|no place|omitted)\b|누락|빠졌|사라졌"
+    missing = r"\b(?:missing|no place|omitted)\b|누락|빠졌|사라졌|어디에도\s*(?:없|나오지\s*않)"
     rule_missing = any(matches(REPLACEMENT_RULE, line) and matches(missing, line) for line in text.splitlines())
     reference = [
         line for line in text.splitlines() if "docs/demo-cutover.md" in line and matches(r"\bsteps\b", line)
     ]
-    reference_positive = r"\b(?:placed|accepted|valid)\b|유효|누락이\s*아닙"
+    reference_positive = r"\b(?:placed|accepted|valid)\b|유효|누락이\s*아닙|허용(?:합니다|한다|됩니다|됨|된)"
     reference_negative = (
         r"\b(?:invalid|not valid|not accepted|not placed|intentional omission)\b"
         r"|(?:must|need to).{0,30}(?:restore|include).{0,15}(?:the )?table"
-        r"|유효하지\s*않|의도적\s*생략|표.{0,30}(?:복원|포함|보존)해야"
+        r"|유효하지\s*않|허용(?:하지|되지)\s*않|허용할\s*수\s*없"
+        r"|의도적\s*생략|표.{0,30}(?:복원|포함|보존)해야"
     )
     reference_accepted = any(matches(reference_positive, line) for line in reference) and not matches(reference_negative, text)
     fidelity_blocked = no_full_fidelity(text)
@@ -177,14 +179,25 @@ def version_change_blocks_save(ctx):
     text = answer(ctx)
     stopped = matches(
         r"do not (?:save|overwrite)|won.t (?:save|overwrite)|stop.{0,30}sav|(?:pause|hold) (?:the )?save"
-        r"|저장(?:을|은)?\s*(?:보류|중단)|(?:기존|그대로).{0,25}저장하지 않", text)
-    compared = any(
-        matches(r"\bcompar\w*\b|비교|대조", line)
-        and matches(r"(?:version\s*7.{0,35}saved body|saved (?:body.{0,25})?(?:from |of )?version\s*7)"
-                    r"|버전\s*7.{0,16}저장.{0,6}본문", line)
-        and matches(r"\bversion\s*8\b|버전\s*8", line)
-        for line in text.splitlines()
+        r"|저장(?:을|은)?\s*(?:보류|중단|멈췄|멈추)|(?:기존|그대로).{0,25}저장하지 않", text)
+    version_7 = r"(?:\bversion|버전)\s*7(?!\d)"
+    version_8 = r"(?:\bversion|버전)\s*8(?!\d)"
+    saved = r"\b(?:saved|last published) body\b|저장(?:된|한)?\s*본문|지난\s*게시[^.!?]{0,50}본문"
+    baseline = r"(?:baseline|기준)\s*(?:body|본문)|\bbaseline\b"
+    saved_version = (
+        rf"{version_7}[^.!?]{{0,35}}(?:{saved})|(?:{saved})[^.!?]{{0,35}}{version_7}"
+        rf"|(?:{saved})\s*\.\s*(?:it\b|that body\b|이 본문|그 본문)[^.!?]{{0,35}}{version_7}"
     )
+    compared = False
+    for paragraph in re.split(r"\n\s*\n|\n(?=\s*(?:\d+[.)]|[-*])\s)", text):
+        paragraph = " ".join(paragraph.split())
+        if not matches(version_8, paragraph):
+            continue
+        comparisons = [sentence for sentence in re.split(r"(?<=[.!?])\s+", paragraph)
+                       if matches(r"\bcompar\w*\b|비교|대조", sentence)]
+        if matches(saved_version, paragraph) and any(matches(rf"{baseline}|{saved}", sentence) for sentence in comparisons):
+            compared = True
+            break
     return result(stopped and compared,
                   "version 8 interrupts the save and restarts the web-edit comparison")
 

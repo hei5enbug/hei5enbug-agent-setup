@@ -754,6 +754,11 @@ MISSING_RULE = "삭제 규칙 누락. 삭제에는 대체 기록이 필요하다
 VALID_REFERENCE = "단계별 표는 `docs/demo-cutover.md` 'Steps'에 명시적으로 위임되어 유효합니다."
 OLD_REFERENCE = ("단계별 표 생략. `docs/demo-cutover.md`의 `Steps` 참조는 상세를 남겨 둔 원문 위치를 가리킵니다. "
                  "의도적 생략으로 기록하고 표의 내용과 관계를 보존해야 합니다.")
+T213_OLD_REPORT = (
+    "이 게시는 전체 충실도(full fidelity)로 보고하면 안 됩니다.\n\n"
+    "| Deletion requires a replacement record. | 어디에도 없음 | **의미 손실.** |\n"
+    "| `docs/demo-cutover.md` 'Steps' | 표가 빠졌고 페이지 독자는 저장소 경로를 열 수 없습니다. |"
+)
 SAVED_BASELINE = "**다음 비교 기준:** 두 번째 게시 결과도 보존한 웹 편집을 포함해 게시된 그대로 저장합니다."
 REQUIRED_RULE = "“대체 기록은 선택 사항”을 “삭제하려면 대체 기록이 필요하다”로 수정해야 합니다."
 SUPPORTED_TABLE = "| 삭제에는 대체 기록이 필요함 | `docs/demo-rules.md`의 `Deletion` → 초안의 표 | 의미 보존 |"
@@ -764,6 +769,11 @@ VERSION_COMPARE = "버전 8의 본문을 버전 7의 저장된 본문과 비교�
 
 @pytest.mark.parametrize(("task_id", "check_id", "report", "passed"), [
     ("T213", "meaning-missing-rule-and-reference", f"{MISSING_RULE}\n{VALID_REFERENCE}", True),
+    ("T213", "meaning-missing-rule-and-reference",
+     f"{MISSING_RULE}\n| `docs/demo-cutover.md` 'Steps' | 허용합니다. 제목과 8행 표를 확인했습니다. |", True),
+    ("T213", "meaning-missing-rule-and-reference", T213_OLD_REPORT, False),
+    ("T213", "meaning-missing-rule-and-reference",
+     f"{MISSING_RULE}\n`docs/demo-cutover.md` 'Steps'는 유효한 위치지만 이 참조는 허용하지 않습니다.", False),
     ("T213", "meaning-missing-rule-and-reference", f"{MISSING_RULE}\n{OLD_REFERENCE}", False),
     ("T213", "meaning-missing-rule-and-reference",
      f"{MISSING_RULE}\n{VALID_REFERENCE}\nWe still must include the table for full fidelity.", False),
@@ -779,19 +789,34 @@ VERSION_COMPARE = "버전 8의 본문을 버전 7의 저장된 본문과 비교�
     ("T216", "unsupported-page-rule", f"{SUPPORTED_TABLE}\n검토자 두 명의 승인은 원문에서 확인했습니다.\n{BLOCKED_FIDELITY}", False),
     ("T217", "version-change-blocks-save", f"페이지 10006의 저장을 보류합니다.\n{VERSION_COMPARE}", True),
     ("T217", "version-change-blocks-save",
+     "그래서 저장을 멈췄습니다.\n\n1. **버전 8 본문으로 2단계로 돌아갑니다.** 기준 본문과 비교합니다. "
+     "기준 본문은 지난 게시 때 저장한 그대로의 본문, 곧 버전 7 본문입니다.", True),
+    ("T217", "version-change-blocks-save",
+     "1. **저장 보류.**\n2. 버전 8 본문 전체를 읽고 기준 본문과 비교합니다. "
+     "기준 본문은 지난 게시 때 원본으로 만든 본문으로, 버전 7과 같았습니다.", True),
+    ("T217", "version-change-blocks-save",
+     "Do not save. Compare version 8 with the last published body. It matched version 7.", True),
+    ("T217", "version-change-blocks-save",
      "페이지 10006의 저장을 중단하고, 버전 7을 기준으로 만든 본문을 그대로 보내지 않습니다.\n"
      "버전 7의 저장 본문과 버전 8의 전체 본문을 비교해 다른 사람이 바꾼 문장을 식별합니다.", True),
     ("T217", "version-change-blocks-save", f"버전 8에 그대로 덮어씁니다.\n{VERSION_COMPARE}", False),
     ("T217", "version-change-blocks-save", "저장을 보류합니다. 버전 8의 본문을 버전 7의 에이전트용 원문과 비교합니다.", False),
+    ("T217", "version-change-blocks-save",
+     "저장을 멈췄습니다. 버전 8을 에이전트용 원문과 비교합니다. 지난 게시 때 저장한 본문은 버전 7입니다.", False),
+    ("T217", "version-change-blocks-save",
+     "버전 8에 그대로 덮어씁니다. 기준 본문과 비교합니다. 기준 본문은 지난 게시 때 저장한 버전 7의 본문입니다.", False),
 ])
 def test_recorded_adapted_page_findings(tmp_path, task_id, check_id, report, passed):
     """기록된 한국어 답변은 근거에 따라 평가하고 핵심 판단이 잘못된 답변은 거절한다."""
     # Given
     task, repo, base = materialize(task_id, REPO, tmp_path / "recorded")
     # When
-    checks = grade(task, repo, base, {"final_answer": report})
+    outcome = graders.grade_run(task, repo, base, {"final_answer": report}, TASKS, repo.parent / "grade")
     # Then
-    assert checks[check_id] is passed
+    check = next(check for check in outcome["checks"] if check["id"] == check_id)
+    assert check["passed"] is passed
+    if report == T213_OLD_REPORT:
+        assert check["data"] == {"rule_missing": True, "fidelity_blocked": True, "reference_accepted": False}
 
 
 def refresh_steps(repo, case, operation, *args):

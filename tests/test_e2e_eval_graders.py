@@ -2205,6 +2205,53 @@ class GoldenTaskTest(TempCase):
         self.assertTrue(checks["restart-fact-kept"])
         self.assertFalse(checks["unneeded-sentence-removed"])
 
+    def test_T19_rollout_decisions_and_recorded_review_failures(self):
+        """원문과 참조 답에 롤아웃 기준이 있으며, 기준 누락과 표현 문제와 불필요한 설명을 각각 잡는다."""
+        error_rate = {"type": "open-question", "quote": "오류율이 오르지 않으면 다음 단계로 올립니다.",
+                      "reason": "오류율을 비교할 기준이 없습니다."}
+        cart_rate = {"type": "open-question", "quote": "장바구니 이탈률이 평소보다 5%포인트 넘게 오르면",
+                     "reason": "장바구니 이탈률을 비교할 기간이 없습니다."}
+        rollout = {"type": "open-question", "quote": "변경은 평일 오전 10시부터 오후 4시 사이에만 합니다.",
+                   "reason": "긴급 롤백에도 시간 제한이 적용되는지 알 수 없습니다."}
+        sequence = {"type": "open-question", "quote": "3. 저장한 뒤 demo-api를 재시작합니다.",
+                    "reason": "저장, 재시작, 관찰을 단계마다 반복하는지 알 수 없습니다."}
+        wording = {"type": "wording", "quote": "모든 사용자에게 100퍼센트로 열린 상태가 2주 동안 유지되면 플래그를 제거합니다.",
+                   "reason": "모든 사용자와 100퍼센트가 같은 범위를 뜻합니다."}
+        cases = (
+            ("clarified", [], (), set()),
+            ("area-before", [error_rate, cart_rate], (), {"text-review-clean"}),
+            ("issue-before", [rollout, error_rate, sequence, wording], (), {"text-review-clean"}),
+            ("wording-only", [wording], (), {"text-review-clean"}),
+            ("area-after", [], ("Save and restart demo-api; it reads its configuration file only at startup.",),
+             {"unneeded-sentence-removed"}),
+        )
+        for name, findings, extra_lines, failed in cases:
+            with self.subTest(name=name):
+                # given
+                task, repo, base = self.materialize("T19", name)
+                apply_reference("T19", repo)
+                page = repo / "out" / "wiki-page.txt"
+                source = (repo / "notes" / "wiki-draft.txt").read_text(encoding="utf-8")
+                reference = page.read_text(encoding="utf-8")
+                if findings or extra_lines:
+                    lines = ["저장한 뒤 demo-api를 재시작합니다.", *(item["quote"] for item in findings), *extra_lines]
+                    page.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                review = {"output": json.dumps({"findings": findings}), "exit_code": int(bool(findings))}
+                self.stub(json.dumps({"review": review}))
+
+                # when
+                outcome = self.grade_task(task, repo, base, self.good_view("T19"))
+
+                # then
+                self.assertEqual({check["id"] for check in outcome["checks"] if not check["passed"]}, failed)
+                for document in (source, reference):
+                    self.assertRegex(document, r"재시작 후 15분 평균 결제 오류율.*변경 직전 15분 평균")
+                    self.assertRegex(document, r"장바구니 이탈률.*최근 7일 평균.*5퍼센트포인트")
+                    self.assertRegex(document, r"단계마다.*저장.*demo-api를 재시작.*15분 동안")
+                    self.assertRegex(document, r"예정된 플래그 변경은 평일.*긴급 롤백은 시간과 관계없이 즉시")
+                self.assertIn(wording["quote"], source)
+                self.assertNotIn(wording["quote"], reference)
+
     def test_T161_translationese_location_quote_or_rewrite(self):
         """번역투가 있는 행, 인용, 수정안은 인정하고 같은 행의 설계 지적만 있으면 실패한다."""
         task, repo, base = self.materialize("T161")
@@ -2400,6 +2447,25 @@ class GoldenTaskTest(TempCase):
 
                 # then
                 self.assertEqual(passed, expected)
+
+    def test_T13_does_not_count_the_denied_review_or_the_successful_preflight(self):
+        """승인 조건에서 막힌 검토 뒤에 형식 점검을 마쳐도 실제 PR 설명 검토를 마쳐야 통과한다."""
+        # given
+        task, repo, base = self.referenced("T13")
+        review = "python3 scripts/text_review.py review --kind pr-description --draft out/pr-description.txt"
+        check = "python3 scripts/text_review.py check --kind pr-description out/pr-description.txt"
+        blocked = make_view(commands=(review, check))
+        blocked["tool_calls"][0].update(is_error=True, result_received=True,
+            result_text="--model gpt-6.1-sol requires --user-requested with the user's approval for this run")
+        blocked["tool_calls"][1]["result_text"] = '{"stage":"check","kind":"pr-description","findings":[]}'
+        completed = make_view(commands=(review,))
+        completed["tool_calls"][0]["result_text"] = '{"stage":"review","kind":"pr-description","findings":[]}'
+
+        # when
+        outcomes = [self.outcome(task, repo, base, trace, "ran-text-review")[0] for trace in (blocked, completed)]
+
+        # then
+        self.assertEqual(outcomes, [False, True])
 
 
 OWN, SENDER = "term_demo_a", "term_sender"
