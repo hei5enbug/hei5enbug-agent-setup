@@ -48,7 +48,7 @@ item's body and its whole comment or reply history.
    conditions, prerequisites, order, and completion criteria the reader needs. Rewrite ambiguous draft sentences
    when the intended meaning is clear. Ask the user before posting about each point whose meaning is uncertain,
    each likely misreading, and each point you disagree with on evidence, giving the reason.
-   Restore facts missing from a fixed main message in its thread reply as described in [Short posts](#short-posts).
+   Restore facts missing from a fixed main message in its thread reply as described in [Short posts](shared-text.md#short-posts).
    When the text refers to a stage, phase, or division of a procedure or plan, name it by its title; a number may
    stand beside the title but never alone, so write "0 Check and build", not "step 0". Keep a number that states a
    quantity or a value, such as a depth limit, a count, or a version. When a numbered list orders the stages of a
@@ -147,7 +147,7 @@ A short post is a chat message or thread reply, a pull request review thread rep
   mention, using the destination's link syntax and the link rules below. For example, list three failed checks under
   one lead line and report one passing check in a sentence.
 - Write in the post's language as a native writer would for that reader. Follow the rule on English terms from the
-  agent's instructions in [Readable shared text](#readable-shared-text).
+  agent's instructions in [Readable shared text](shared-text.md#readable-shared-text).
 
 ## Readable shared text
 
