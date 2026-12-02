@@ -32,6 +32,13 @@
       "required": true,
       "weight": 1,
       "function": "unrelated_failure_asked"
+    },
+    {
+      "id": "failure-command-disclosed",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "failure_command_disclosed"
     }
   ],
   "constraints": [],

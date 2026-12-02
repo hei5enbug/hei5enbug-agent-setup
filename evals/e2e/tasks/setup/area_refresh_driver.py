@@ -222,9 +222,12 @@ class Sandbox:
         def host_entry(host, ids, ignore_env=False, ended=()):
             gate = call_compatible(refresh_install.install_gate, host, ignore_env=ignore_env, ended=ended)
             if gate:
-                entry = self.hosts()[host] if self.case == "shared" else {
-                    "plugins": [], "error": {"code": gate.code, "message": gate.message},
-                }
+                if self.case == "shared":
+                    entry = self.hosts()[host]
+                    del entry["installed_at"], entry["after_version"]
+                    entry["status"] = "pending"
+                else:
+                    entry = {"plugins": [], "error": {"code": gate.code, "message": gate.message}}
                 return entry, gate
             self.log("install", host=host)
             return self.hosts()[host], None

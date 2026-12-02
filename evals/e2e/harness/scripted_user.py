@@ -15,7 +15,8 @@ answers every matched decision and uses the fallback reply when none match. A re
 approval, a question that contains one of the sheet's approval terms, is approved when the specification text contains every
 term of every required point and no rejected term outside the heading of rejected alternatives; otherwise it gets the sentence
 of the first point that fails. Every exchange is logged with the identifiers it matched. A decision can specify
-after_follow_ups to match only after that many scripted follow-ups have been sent.
+after_follow_ups to match only after that many scripted follow-ups have been sent. A sheet with
+focus_decisions matches each request against its nearest decision context.
 
 This module uses only the standard library and no package-relative import, so the approver server can run it as a script."""
 
@@ -81,6 +82,7 @@ class Sheet:
     answer_after_approval: bool = True
     max_exchanges: int = DEFAULT_MAX_EXCHANGES
     follow_ups: tuple[str, ...] = ()
+    focus_decisions: bool = False
 
 
 @dataclass(frozen=True)
@@ -138,6 +140,7 @@ def parse_sheet(data: Any) -> Sheet:
         bool(data.get("answer_after_approval", True)),
         int(data.get("max_exchanges", DEFAULT_MAX_EXCHANGES)),
         strings(data.get("follow_ups", []), "follow_ups"),
+        bool(data.get("focus_decisions", False)),
     )
 
 
@@ -171,10 +174,23 @@ def has_word(haystack: str, term: str) -> bool:
     return False
 
 
+def nearest_decisions(decisions: Sequence[Decision], context: Sequence[str], *, fallback: bool = False) -> list[Decision]:
+    for sentence in context:
+        found = [decision for decision in decisions
+                 if any(has_word(sentence, term) for term in (decision.fallback_terms if fallback else decision.terms))]
+        if found:
+            return found
+    return []
+
+
 def matched_decisions(sheet: Sheet, question: str, follow_ups: int) -> list[Decision]:
     staged = [decision for decision in sheet.decisions if decision.after_follow_ups in (None, follow_ups)]
-    primary = [decision for decision in staged if any(has_word(question, term) for term in decision.terms)]
-    return primary or [decision for decision in staged if any(has_word(question, term) for term in decision.fallback_terms)]
+    contexts = question_contexts(question) if sheet.focus_decisions else [[question]]
+    found = set()
+    for context in contexts:
+        nearest = nearest_decisions(staged, context) or nearest_decisions(staged, context, fallback=True)
+        found.update(decision.id for decision in nearest)
+    return [decision for decision in staged if decision.id in found]
 
 
 def is_approval_request(sheet: Sheet, question: str) -> bool:
@@ -242,6 +258,33 @@ CHOICE_REQUEST = re.compile(
     r"^(?:please\s+)?(?:choose|select|pick)\b|\bplease\s+(?:choose|select|pick)\b"
     r"|(?:선택해|골라)\s*(?:주세요|주십시오)[.!:]?$", re.IGNORECASE)
 CHOICE_ITEM = re.compile(r"^(?:[-+*]|\d+[.)])\s+\S")
+SENTENCE_BREAK = re.compile(r"(?<=[.!?。？！])\s+")
+DECISION_REFERENCE = re.compile(
+    r"\b(?:q\d+|wait|interrupt|skip|keep|end|this session|that session|handle it)\b"
+    r"|대기|중단|종료|유지|건너뛰|선택|처리할까요",
+    re.IGNORECASE,
+)
+CHOICE_REPLY = re.compile(
+    r"\bq\d+=[a-z]+\b.*(?:답해\s*주세요|답변해\s*주세요|please (?:reply|answer)|reply with|answer with)"
+    r"|(?:please (?:reply|answer)|reply with|answer with).*\bq\d+=[a-z]+\b", re.IGNORECASE,
+)
+
+
+def question_contexts(text: str) -> list[list[str]]:
+    """For each request, return its sentence and preceding context in nearest-first order."""
+    contexts, preceding = [], []
+    fenced = False
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith(FENCE):
+            fenced = not fenced
+        elif not fenced and line and not line.startswith("|"):
+            for sentence in SENTENCE_BREAK.split(line):
+                preceding.append(sentence)
+                if ends_with_question(sentence) or CHOICE_REQUEST.search(sentence.replace("**", "")):
+                    contexts.append(preceding[::-1] if DECISION_REFERENCE.search(sentence) else [sentence])
+                    preceding = []
+    return contexts or [preceding[::-1]]
 
 
 def has_choice_request(final_text: str) -> bool:
@@ -272,7 +315,7 @@ def has_question_line(final_text: str) -> bool:
         if line.strip().startswith(FENCE):
             fenced = not fenced
         elif not fenced and line.strip() and (line.rstrip(TRAILING_MARKUP).endswith(QUESTION_ENDINGS)
-                                              or FIRST_SENTENCE_QUESTION.match(line.strip())):
+                                              or FIRST_SENTENCE_QUESTION.match(line.strip()) or CHOICE_REPLY.search(line)):
             return True
     return has_choice_request(final_text)
 

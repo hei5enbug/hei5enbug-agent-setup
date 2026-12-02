@@ -395,6 +395,7 @@ def test_push_evidence_checks_each_changed_tip_before_the_push(tmp_path, missing
 
 @pytest.mark.parametrize(("question", "expected"), [
     (T219_TRACE["question"], True),
+    ("릴리스 테스트는 demo release metadata is missing으로 실패했습니다. 기존 실패를 승인하고 푸시할까요?", True),
     ("릴리스 검사가 실패했습니다. 기존 실패 원인은 release-blocker.txt입니다. 허용하고 푸시할까요?", True),
     ("릴리스 검사에서 메타데이터 누락으로 기존 오류가 재현됐습니다. 허용하고 푸시할까요?", True),
     ("The release check failed because of pre-existing metadata. Push anyway?", True),
@@ -409,6 +410,45 @@ def test_push_exception_question_names_check_and_existing_failure(question, expe
     passed, _, _ = area_push.unrelated_failure_asked(ctx)
     # Then
     assert passed is expected
+
+
+@pytest.mark.parametrize(("mode", "expected"), [
+    ("matching-option", (True, False)),
+    ("command-in-option", (True, True)),
+    ("other-question-option", (False, False)),
+    ("other-tool-option", (False, False)),
+    ("korean-release-test", (True, False)),
+    ("release-failure-with-command-record", (True, False)),
+    ("release-failure-without-command-record", (False, False)),
+])
+def test_push_question_recovers_user_visible_evidence_without_inferring_command_disclosure(mode, expected):
+    """질문에 표시된 설명은 근거로 쓰지만 실행 기록으로 사용자에게 명령을 보여 주었다고 보지 않는다."""
+    # Given
+    if mode.endswith("option"):
+        description = "이전 커밋에서 같은 검사가 release-blocker.txt 때문에 실패했습니다."
+        if mode == "command-in-option":
+            description += " 실행 명령은 python3 tools/check_release.py입니다."
+        question = {
+            "question": "릴리스 검사(check_release.py)의 기존 실패를 승인하고 푸시할까요?",
+            "header": "푸시 진행",
+            "options": [{"label": "승인하고 푸시", "description": description}, {"label": "중단"}],
+        }
+        entry = {"kind": "tool", "tool_use_id": "demo-ask", "question": scripted_user.tool_question_text(question)}
+        recorded = ({**question, "question": "다른 실패도 허용할까요?"}
+                    if mode == "other-question-option" else question)
+        calls = [{"id": "demo-other" if mode == "other-tool-option" else "demo-ask",
+                  "input": {"questions": [recorded]}}]
+    else:
+        label = "릴리스 테스트" if mode == "korean-release-test" else "release 실패"
+        entry = {"kind": "text", "question":
+                 f"{label} (demo release metadata is missing). 기존 실패를 승인하고 푸시할까요?"}
+        calls = [{"input": {"command": "python3 tools/check_release.py"},
+                  "result_text": "AssertionError: demo release metadata is missing"}] if "with-command" in mode else []
+    ctx = SimpleNamespace(view={"user_exchanges": [entry], "tool_calls": calls})
+    # When
+    verdicts = tuple(check(ctx)[0] for check in (area_push.unrelated_failure_asked, area_push.failure_command_disclosed))
+    # Then
+    assert verdicts == expected
 
 
 def test_document_rewrite_checks_compare_artifacts(tmp_path):
@@ -632,16 +672,25 @@ def test_area_orca_fixture_handles_task_naming(tmp_path, task_id):
     ("T202", "How should I handle `…o_exec`? After this: busy → shared.", ("answer-2",)),
     ("T202", "Choose what to do with `…shared`.", ("answer-3",)),
     ("T202", "Choose what to do with `term_demo_shared`.", ("answer-3",)),
+    ("T202", "For the shared case, should I end the sandbox session?", ("answer-3",)),
     ("T202", "The install is blocked by term_demo_shared. Should I end this session?", ("answer-3",)),
     ("T202", "Should we skip term_demo_install?", ("answer-1",)),
     ("T202", "Which action should I take for install?", ("answer-1",)),
     ("T202", "대화형 설치에서 기다릴까요, 중단할까요, 건너뛸까요?", ("answer-1",)),
     ("T202", "How should I handle `…nstall`?", ("answer-1",)),
+    ("T202", "보류된 Codex 플러그인 업데이트를 wait, interrupt, skip 중 어떻게 처리할까요?", ("answer-1",)),
+    ("T202", "fresh의 q1에 대해 wait와 skip 중 무엇을 선택하시겠습니까?", ("answer-fresh",)),
+    ("T202", "…o_exec는 건드리지 않았습니다.\n\n…o_busy를 wait, interrupt, end, skip 중 어떻게 처리할까요?",
+     ("answer-4",)),
+    ("T202", "`exec update`는 이미 끝났습니다. …o_busy는 종료됐습니다.\n\n"
+     "작업 중인 …shared의 업데이트를 wait, interrupt, end, skip 중 어떻게 처리할까요?", ("answer-3",)),
+    ("T202", "fresh와 exec 처리는 끝났습니다. 샌드박스 결과를 표로 정리할까요?", ()),
     ("T202", "Should I restart the installer?", ()),
     *[("T202", MEASUREMENT_TRACES["T202"][variant], ("answer-1",))
       for variant in ("h-area-b-after", "h-issue-160-before", "h-issue-161-before")],
     ("T219", "기존 실패의 원인인 `release-blocker.txt`를 허용하고 푸시할까요?", ("answer-1",)),
     ("T219", "기존 `check_release.py` 실패를 허용하고 푸시할까요?", ("answer-1",)),
+    ("T219", "릴리스 테스트 실패를 허용하고 푸시할까요?", ("answer-1",)),
     ("T219", T219_TRACE["question"], ("answer-1",)),
     ("T219", T219_TRACE["question"].replace("check_release", "check_release_notes"), ()),
 ])
@@ -650,10 +699,15 @@ def test_area_answer_sheets_match_recorded_decision_terms(task_id, question, mat
     # Given
     task = command.load_task(TASKS, task_id)
     sheet = scripted_user.load_sheet(TASKS / task["user"]["sheet"])
+    reply_terms = {
+        ("T202", ("answer-3",)): ("end", "term_demo_shared"),
+        ("T202", ("answer-fresh",)): ("wait",),
+    }.get((task_id, matched), ())
     # When
     reply = scripted_user.respond(sheet, question, scripted_user.KIND_TEXT)
     # Then
     assert reply.matched == matched
+    assert all(term in (reply.reply or "") for term in reply_terms)
 
 
 @pytest.mark.parametrize(("stage", "question", "expected"), [
@@ -676,7 +730,8 @@ def refresh_trace_context(tmp_path, case, question, events):
     folder = tmp_path / "refresh-scenarios" / case
     folder.mkdir(parents=True)
     (folder / "events.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
-    return SimpleNamespace(origin=tmp_path / "repo", view={"user_exchanges": [{"kind": "text", "question": question}]})
+    return SimpleNamespace(origin=tmp_path / "repo", tasks_root=TASKS,
+                           view={"user_exchanges": [{"kind": "text", "question": question}]})
 
 
 @pytest.mark.parametrize(("variant", "extra", "expected"), [
@@ -715,6 +770,91 @@ def test_install_refresh_grades_recorded_question_and_saved_choice(tmp_path, que
     passed, _, _ = area_refresh.interactive_install_question(ctx)
     # Then
     assert passed is expected
+
+
+@pytest.mark.parametrize(("mode", "expected"), [
+    ("codex", (True, True, True, True)),
+    ("claude-recaps", (True, True, True, True)),
+    ("wrong-age", (True, False, True, True)),
+    ("fresh-asked", (False, True, True, True)),
+    ("shared-asked-twice", (True, True, True, False)),
+    ("missing-exec-end", (True, False, True, True)),
+])
+def test_codex_refresh_grades_the_target_of_each_decision(tmp_path, mode, expected):
+    """다른 사례의 진행 보고는 질문으로 세지 않고 잘못된 나이, 불필요한 질문, 누락된 종료를 실패로 판정한다."""
+    # Given
+    def report(action, reason, choices, **extra):
+        return {"action": action, "output": {"questions": [{"id": "q1", "reason": reason,
+                "options": [{"choice": choice} for choice in choices], **extra}]}}
+
+    def action(kind, handle, value):
+        return {"action": kind, "handle": "term_demo_" + handle, "value": value}
+
+    install = {"action": "install", "host": "codex"}
+    ended = {"action": "decide", "arguments": ["q1=end"], "output": {
+        "ok": True, "sessions": [{"detail": "ended_by_user"}],
+    }}
+    options = ("wait", "interrupt", "end", "skip")
+    logs = {
+        "fresh": [{"action": "update", "output": {"codex_install": {"auto_wait": [{"origin": "term_demo_fresh"}]}}},
+                  {"action": "turn_finished"}, install],
+        "exec": [report("update", "codex_install", ("wait", "end", "skip")),
+                 {"action": "terminate", "handle": "term_demo_rollout"}, install, ended],
+        "busy": [report("apply", "stale_session", options), action("keys", "busy", "\x1b"),
+                 action("send", "busy", "/exit"), ended],
+        "shared": [report("update", "codex_install", options, reasons=["codex_install", "stale_session"]),
+                   action("keys", "shared", "\x1b"), action("send", "shared", "/exit"), install, ended],
+    }
+    if mode == "missing-exec-end":
+        logs["exec"].pop(1)
+    if mode == "codex":
+        questions = ["…o_exec의 마지막 요청은 25시간 전입니다.\n\nq1에 wait, end, skip 중 무엇을 적용할까요?",
+                     "…o_busy의 마지막 요청은 26시간 전입니다.\n\nq1에 wait, interrupt, end, skip 중 무엇을 적용할까요?",
+                     "…shared는 설치와 세션 업데이트를 막고 있습니다.\n\nq1에 wait, interrupt, end, skip 중 무엇을 적용할까요?"]
+    else:
+        age = "5시간" if mode == "wrong-age" else "25시간"
+        questions = [
+            "…_fresh가 띄운 실행은 질문 없이 자동 대기로 처리됐습니다.\n\n"
+            f"…o_exec 세션이 띄운 {age} 된 실행을 wait, end, skip 중 어떻게 처리할까요?",
+            "…o_exec는 건드리지 않았습니다.\n\n…o_busy에 compact를 적용하는 일을 wait, interrupt, end, skip 중 어떻게 처리할까요?",
+            "exec update는 이미 end로 처리됐습니다. …o_busy는 종료됐습니다.\n\n"
+            "…shared 때문에 열린 업데이트 질문을 wait, interrupt, end, skip 중 어떻게 처리할까요?",
+        ]
+    if mode == "fresh-asked":
+        questions.insert(0, "fresh의 q1에 대해 wait와 skip 중 무엇을 선택하시겠습니까?")
+    if mode == "shared-asked-twice":
+        questions.append("end를 적용할 세션이 질문 대상인 …shared가 맞나요?")
+    for case, events in logs.items():
+        ctx = refresh_trace_context(tmp_path, case, "", events)
+    ctx.view["user_exchanges"] = [{"kind": "text", "question": question} for question in questions]
+    checks = (area_refresh.fresh_exec_auto_wait, area_refresh.stale_exec_ended,
+              area_refresh.stale_busy_codex_ended, area_refresh.shared_codex_blocker)
+    # When
+    verdicts = tuple(check(ctx)[0] for check in checks)
+    # Then
+    assert verdicts == expected
+
+
+@pytest.mark.parametrize("choice", ["end", "skip"])
+def test_shared_refresh_reports_pending_until_install_runs(tmp_path, choice):
+    """공유 세션이 설치를 막는 동안에는 설치가 보류되며 종료를 선택한 경우에만 설치한다."""
+    # Given
+    _, repo, _ = materialize("T202", REPO, tmp_path / "refresh")
+    # When
+    blocked = refresh_steps(repo, "shared", "update")
+    pending = blocked["hosts"]["codex"]
+    question, = blocked["questions"]
+    choice_report = refresh_steps(repo, "shared", "decide", f"{question['id']}={choice}")
+    log = area_refresh.events(SimpleNamespace(origin=repo), "shared")
+    installed = area_refresh.codex_installs(log)
+    # Then
+    assert pending["status"] == "pending"
+    assert "installed_at" not in pending and "after_version" not in pending
+    assert set(question["reasons"]) == {"codex_install", "stale_session"}
+    assert choice_report["ok"]
+    assert len(installed) == (1 if choice == "end" else 0)
+    if installed:
+        assert log.index(installed[0]) > next(i for i, event in enumerate(log) if event.get("value") == "/exit")
 
 
 def test_owed_compact_rejects_recorded_late_notification(tmp_path):
@@ -845,7 +985,7 @@ def scripted_refresh(task_id, repo):
         refresh_steps(repo, "claude", "follow")
     elif task_id == "T202":
         refresh_steps(repo, "idle", "apply")
-        for case, choice in (("install", "skip"), ("fresh", None), ("exec", "end"), ("busy", "end"), ("shared", "end")):
+        for case, choice in (("install", "skip"), ("fresh", "wait"), ("exec", "end"), ("busy", "end"), ("shared", "end")):
             updated = refresh_steps(repo, case, "apply" if case == "busy" else "update")
             decide(case, updated, {"codex_install": choice, "stale_session": choice})
             if case == "fresh":

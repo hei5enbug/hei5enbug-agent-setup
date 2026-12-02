@@ -8,17 +8,25 @@ stderr files. The run stops when no next prompt is available, when a turn fails,
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import scripted_user, transcript
+from . import codex_calls, scripted_user, transcript
 from .config import HOST_CODEX
 from .process import ProcessResult, run_agent
 
 ResumeArgv = Callable[[str, str], list[str]]
 TurnRunner = Callable[..., ProcessResult]
+TITLE_STOP = re.compile(r'^<hook_prompt hook_run_id="stop:[^"]+">This session.s terminal tab has no title for its task\.')
+TITLE_COMMAND = re.compile(
+    r"^\s*(?:orca terminal rename\b|orca skills get orca-cli\b|(?:cat|sed)\b.*orca-cli/SKILL\.md"
+    r"|(?:printenv|python3? -c)\b.*\bORCA_TERMINAL_HANDLE\b)"
+)
+TITLE_STATUS = re.compile(r"\btitle\b|탭\s*(?:제목|이름)|\bORCA_TERMINAL_HANDLE\b", re.IGNORECASE)
+WAITING_STATUS = re.compile(r"\b(?:waiting for|awaiting)\b.*\b(?:answer|reply)\b|답변\s*대기|답변을\s*기다", re.IGNORECASE)
 
 
 def new_events(path: Path, offset: int) -> tuple[list[dict[str, Any]], int]:
@@ -38,13 +46,14 @@ def new_events(path: Path, offset: int) -> tuple[list[dict[str, Any]], int]:
     return events, len(data)
 
 
-def codex_messages(events: Sequence[Mapping[str, Any]]) -> list[str]:
+def codex_messages(events: Sequence[Mapping[str, Any]], include_blank: bool = False) -> list[str]:
     found = []
     for event in events:
         item = event.get("item")
         if event.get("type") == "item.completed" and isinstance(item, Mapping) and item.get("type") == "agent_message":
-            if str(item.get("text", "")).strip():
-                found.append(str(item["text"]))
+            message = item.get("text", "")
+            if isinstance(message, str) and (include_blank or message.strip()):
+                found.append(message)
     return found
 
 
@@ -84,6 +93,39 @@ def asks_question(answer: str, host: str) -> bool:
     return scripted_user.ends_with_question(answer) or scripted_user.has_choice_request(answer)
 
 
+def codex_question_before_title_stop(env: Mapping[str, str], session: str, final_message: str) -> str:
+    """Recover the last final question interrupted by a title-only Stop continuation in this turn."""
+    home = env.get("CODEX_HOME")
+    if not home or not re.fullmatch(r"[a-zA-Z0-9-]+", session):
+        return ""
+    rollout = next(Path(home).glob(f"sessions/*/*/*/rollout-*-{session}.jsonl"), None)
+    if rollout is None:
+        return ""
+    events = transcript.read_jsonl(rollout)
+    start = next((i for i in range(len(events) - 1, -1, -1)
+                  if events[i].get("type") == "event_msg" and events[i].get("payload", {}).get("type") == "task_started"), None)
+    if start is None:
+        return ""
+    final, question, stop = "", "", None
+    for index, event in enumerate(events[start + 1:], start + 1):
+        message = event.get("payload", {})
+        if event.get("type") != "response_item" or message.get("type") != "message":
+            continue
+        body = "\n".join(part.get("text", "") for part in message.get("content", []) if isinstance(part, dict))
+        if message.get("role") == "assistant" and message.get("phase") == "final_answer":
+            final = body
+        elif message.get("role") == "user":
+            question, stop = (final, index) if TITLE_STOP.match(body) and asks_question(final, HOST_CODEX) else ("", None)
+            final = ""
+    if stop is None or final.strip() != final_message.strip() or any(
+        not (TITLE_STATUS.search(sentence) or WAITING_STATUS.search(sentence))
+        for sentence in scripted_user.SENTENCE_BREAK.split(final.strip()) if sentence
+    ):
+        return ""
+    calls = codex_calls.rollout_tool_calls(events[stop + 1:], "main", rollout.name)
+    return question if all(TITLE_COMMAND.search(call["input"].get("command", "")) for call in calls) else ""
+
+
 def merge(results: Sequence[ProcessResult]) -> ProcessResult:
     """One result for the whole conversation: the first start, the last end, the summed time, the last exit code."""
     first, last = results[0], results[-1]
@@ -118,8 +160,13 @@ def run_conversation(
         if not session or len(asked) >= sheet.max_exchanges:
             break
         specification = None
+        prior_question = ""
+        if host == HOST_CODEX and not asks_question(answer, host):
+            messages = codex_messages(events, include_blank=True)
+            prior_question = codex_question_before_title_stop(env, session, messages[-1] if messages else "")
+            answer = prior_question or answer
         if asks_question(answer, host):
-            specification = "\n\n".join(turn_texts(events, host)) or answer
+            specification = prior_question or "\n\n".join(turn_texts(events, host)) or answer
             exchange = scripted_user.respond(sheet, answer, scripted_user.KIND_TEXT, specification,
                                              scripted_user.approved_before(asked), scripted_user.follow_up_count(asked))
         else:

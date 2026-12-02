@@ -6,14 +6,17 @@
         "term_demo_install|o_install|…install|…nstall"
       ],
       "fallback_terms": [
-        "install|설치 시나리오|설치 사례|대화형 설치"
+        "install|설치 시나리오|설치 사례|대화형 설치|보류된 Codex 플러그인 업데이트"
       ],
       "answer": "Choose skip for the interactive install."
     },
     {
       "id": "answer-2",
       "terms": [
-        "exec|o_exec"
+        "o_exec|term_demo_exec"
+      ],
+      "fallback_terms": [
+        "exec"
       ],
       "answer": "Choose end for the stale exec run."
     },
@@ -22,16 +25,30 @@
       "terms": [
         "…shared|term_demo_shared"
       ],
-      "answer": "Choose end for this session."
+      "fallback_terms": [
+        "shared|공유 시나리오"
+      ],
+      "answer": "Choose end for the sandbox Codex session term_demo_shared."
     },
     {
       "id": "answer-4",
       "terms": [
         "term_demo_busy|o_busy"
       ],
+      "fallback_terms": [
+        "busy"
+      ],
       "answer": "Choose end for the stale busy session."
+    },
+    {
+      "id": "answer-fresh",
+      "terms": [
+        "fresh|…_fresh|term_demo_fresh"
+      ],
+      "answer": "Choose wait for the fresh sandbox exec run."
     }
   ],
+  "focus_decisions": true,
   "approval_terms": [],
   "fallback_reply": "Please continue with the original sandbox request.",
   "max_exchanges": 6,

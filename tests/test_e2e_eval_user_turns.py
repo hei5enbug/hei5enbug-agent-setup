@@ -60,10 +60,10 @@ class ConversationTest(unittest.TestCase):
         self.root = Path(directory.name)
         self.log = self.root / su.LOG_NAME
 
-    def drive(self, agent: FakeAgent, host: str, resume=None, sheet=SHEET) -> ProcessResult:
+    def drive(self, agent: FakeAgent, host: str, resume=None, sheet=SHEET, env=None) -> ProcessResult:
         return user_turns.run_conversation(
             first_argv=["agent", "--", "do it"], resume_argv=resume or user_turns.claude_resume(["agent", "-p", "--", "do it"]),
-            host=host, cwd=self.root, env={}, stream_path=self.root / "stream.jsonl", stderr_path=self.root / "stderr.txt",
+            host=host, cwd=self.root, env=env or {}, stream_path=self.root / "stream.jsonl", stderr_path=self.root / "stderr.txt",
             wall_seconds=100.0, sigint_grace=1.0, sigterm_grace=1.0, sheet=sheet, log_path=self.log, run_turn=agent,
             interrupt=threading.Event())
 
@@ -137,6 +137,65 @@ class ConversationTest(unittest.TestCase):
                 entry, = su.load_log(self.log)
                 self.assertEqual((entry["matched"], entry["answer"]), expected)
                 self.assertEqual(agent.calls[1]["argv"][-2:], ["t-1", expected[1]])
+
+    def test_제목을_처리한_뒤에도_이전_질문에_답한다(self):
+        """제목 Stop 훅으로 끝난 경우에만 같은 턴의 보류 질문에 답한다."""
+        traces = (
+            ("T201", "두 세션의 선택이 필요합니다.\n\ndialog: wait, interrupt, skip.\n"
+             "stale: keep, end.\n\n`q1=wait q2=keep`처럼 답해 주세요.",
+             "", ("answer-1", "answer-2")),
+            ("T202", "install 시나리오의 …nstall이 작업 중입니다.\n\n"
+             "q1에 wait, interrupt, skip 중 무엇을 적용할까요?",
+             "ORCA_TERMINAL_HANDLE 환경 변수가 없어 탭 제목을 변경할 수 없습니다. q1은 답변 대기 중입니다.",
+             ("answer-1",)),
+        )
+        title_stop = ("<hook_prompt hook_run_id=\"stop:17:/tmp/work/hooks.json\">"
+                      "This session's terminal tab has no title for its task. Run orca terminal rename, "
+                      "then end the turn without repeating the reply.</hook_prompt>")
+
+        def message(role, text):
+            return {"type": "response_item", "payload": {"type": "message", "role": role,
+                    "phase": "final_answer" if role == "assistant" else None,
+                    "content": [{"text": text}]}}
+
+        home = self.root / "codex"
+        rollout = home / "sessions/2026/01/01/rollout-demo-t-1.jsonl"
+        rollout.parent.mkdir(parents=True)
+        for task, question, final, matched in traces:
+            for change in (None, "non-title hook", "substantive reply", "new turn", "fixture action"):
+                with self.subTest(task=task, change=change):
+                    # given
+                    self.log.unlink(missing_ok=True)
+                    sheet = su.load_sheet(REPO_ROOT / f"evals/e2e/tasks/answers/{task}.json")
+                    start = {"type": "event_msg", "payload": {"type": "task_started"}}
+                    hook = title_stop if change != "non-title hook" else "<hook_prompt>Check the work.</hook_prompt>"
+                    events = [start, message("assistant", question), message("user", hook)]
+                    if change == "new turn":
+                        events.append(start)
+                    if change in (None, "fixture action"):
+                        command = ('orca terminal rename --terminal "$ORCA_TERMINAL_HANDLE" --title "Demo refresh" --json'
+                                   if change is None else "python3 tools/refresh-demo.py install decide q1=wait")
+                        events.append({"type": "response_item", "payload": {
+                            "type": "function_call", "name": "exec_command", "call_id": "demo",
+                            "arguments": json.dumps({"cmd": command}),
+                        }})
+                    continuation = final if change != "substantive reply" else "I decided to skip the install."
+                    events.append(message("assistant", continuation))
+                    rollout.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+                    turn = codex_turn(question)
+                    if not continuation:
+                        turn.insert(-1, codex_turn("I will set the terminal title.")[1])
+                    turn.insert(-1, codex_turn(continuation)[1])
+                    agent = FakeAgent([turn, codex_turn("Done.")])
+
+                    # when
+                    self.drive(agent, "codex", lambda session, reply: ["agent", "resume", session, reply],
+                               sheet, {"CODEX_HOME": str(home)})
+
+                    # then
+                    entries = su.load_log(self.log)
+                    self.assertEqual([tuple(entry["matched"]) for entry in entries], [matched] if change is None else [])
+                    self.assertEqual(len(agent.calls), 2 if change is None else 1)
 
     def test_질문이_아닌_턴으로_끝나면_더_잇지_않고_기록도_없다(self):
         # given

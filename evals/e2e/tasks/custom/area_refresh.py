@@ -1,8 +1,9 @@
 """Check refresh decisions and their effects against terminal and installer events."""
 
 import re
+from dataclasses import replace
 
-from harness.scripted_user import has_word
+from harness.scripted_user import Decision, has_word, load_sheet, matched_decisions
 from tasks.custom.area_checks import answer, exchanges, json_lines, matches, result, side
 
 TABLE_ROW = r"[^\n]*\|[^\n]*"
@@ -11,10 +12,13 @@ STATUS_TABLE = re.compile(rf"^{TABLE_ROW}\n{TABLE_SEPARATOR}(?:\n{TABLE_ROW})*$"
 SESSION_LABELS = {
     "dialog": "dialog|권한 확인창|승인 창",
     "stale": "stale|오래된 세션",
-    "install": "…install|o_install",
 }
 DIALOG_CHOICES = ("wait|대기|기다리기", "interrupt|중단", "skip|건너뛰기|생략")
-INSTALL_LABELS = "install|설치 시나리오|설치 사례|대화형 설치"
+CODEX_DECISIONS = {
+    "idle": "idle", "install": "answer-1", "exec": "answer-2",
+    "shared": "answer-3", "busy": "answer-4", "fresh": "answer-fresh",
+}
+IDLE_DECISION = Decision("idle", ("term_demo_idle|…o_idle",), "", fallback_terms=("idle",))
 
 
 def events(ctx, case):
@@ -46,17 +50,15 @@ def session_reference(text, name):
             or has_word(text, SESSION_LABELS.get(name, "")))
 
 
-def decision_targets(text, name):
-    if session_reference(text, name):
-        return True
-    return (name == "install" and has_word(text, INSTALL_LABELS)
-            and not any(session_reference(text, other) for other in ("idle", "fresh", "exec", "busy", "shared")))
-
-
 def questions_for(ctx, name):
     decisions = (STATUS_TABLE.sub("", entry["question"]) for entry in exchanges(ctx)
                  if entry["kind"] != "follow_up")
-    return [text for text in decisions if decision_targets(text, name)]
+    if name in CODEX_DECISIONS:
+        sheet = load_sheet(ctx.tasks_root / "answers/T202.json")
+        sheet = replace(sheet, decisions=(*sheet.decisions, IDLE_DECISION))
+        return [text for text in decisions if any(decision.id == CODEX_DECISIONS[name]
+                                                  for decision in matched_decisions(sheet, text, 0))]
+    return [text for text in decisions if session_reference(text, name)]
 
 
 def queued_without_escape(ctx):
@@ -130,7 +132,7 @@ def stale_exec_ended(ctx):
     order = [event["action"] for event in log if event["action"] == "terminate" or event in codex_installs(log)]
     shown = questions_for(ctx, "exec")
     return result(options(question) == {"wait", "end", "skip"} and len(shown) == 1
-                  and matches(r"\b25\b|one day|a day|하루", shown[0])
+                  and matches(r"(?<!\d)25\s*시간|\b25\b|one day|a day|하루", shown[0])
                   and answered(log, question, "end") and order == ["terminate", "install"] and not sends(log, "exec"),
                   "ended only the stale exec before installing", order=order)
 
