@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
+import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
 import tarfile
 import threading
 import time
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -27,6 +31,7 @@ import role_runner_remote as remote  # noqa: E402
 from role_runner_child import run_child  # noqa: E402
 from role_runner_config import REMOTE_MAILBOX_ENV, Run, RunnerError, UsageError  # noqa: E402
 from role_runner_prompt import compose  # noqa: E402
+from role_runner_remote_host import remote_script  # noqa: E402
 from role_runner_scratch import listed_sources  # noqa: E402
 
 CLIENT = SCRIPTS / "role_runner_remote_client.py"
@@ -55,6 +60,7 @@ args = sys.argv[1:]
 with open(state / "calls.jsonl", "a") as log:
     log.write(json.dumps(args) + "\\n")
 operation = args[:2]
+pending = state / "input.txt"
 output = state / "output.json"
 
 
@@ -65,15 +71,22 @@ def value(flag):
 if operation == ["terminal", "create"]:
     print(json.dumps({{"result": {{"terminal": {{"handle": "term_demo-remote"}}}}}}))
 elif operation == ["terminal", "send"]:
-    script = value("--text")
-    env = {{**os.environ, "TMPDIR": os.environ["FAKE_REMOTE_TMP"], "PATH": os.environ["FAKE_REMOTE_PATH"]}}
-    env.pop("RUN_WHERE", None)
-    ran = subprocess.run(["/bin/sh", "-c", script], capture_output=True, text=True, env=env,
-                         cwd=os.environ["FAKE_REMOTE_TMP"])
-    output.write_text(json.dumps([script, *(ran.stdout + ran.stderr).splitlines()]))
+    with pending.open("a") as typed:
+        typed.write(value("--text") + ("\\n" if "--enter" in args else ""))
     print(json.dumps({{"result": {{"ok": True}}}}))
 elif operation == ["terminal", "read"]:
     lines = json.loads(output.read_text()) if output.exists() else []
+    if pending.exists():
+        typed = pending.read_text()
+        pending.unlink()
+        env = {{**os.environ, "TMPDIR": os.environ["FAKE_REMOTE_TMP"], "PATH": os.environ["FAKE_REMOTE_PATH"]}}
+        env.pop("RUN_WHERE", None)
+        zsh = env.get("FAKE_REMOTE_ZSH")
+        argv = [zsh, "-f", "-i", "-o", "BANG_HIST"] if zsh else ["/bin/sh"]
+        ran = subprocess.run(argv, input=typed, capture_output=True, text=True,
+                             env=env, cwd=os.environ["FAKE_REMOTE_TMP"])
+        lines.extend([*typed.splitlines(), *(ran.stdout + ran.stderr).splitlines()])
+        output.write_text(json.dumps(lines))
     cursor = value("--cursor")
     tail = lines[-1:] if cursor is None else lines[int(cursor):]
     print(json.dumps({{"result": {{"terminal": {{"handle": "term_demo-remote", "tail": tail,
@@ -132,6 +145,14 @@ def world(tmp_path, monkeypatch):
     )
     memory(world, 1024, 2)
     return world
+
+
+@pytest.fixture
+def real_lsof(world):
+    lsof = shutil.which("lsof")
+    if lsof is None:
+        pytest.skip("lsof is not installed")
+    world.monkeypatch.setenv("FAKE_REMOTE_PATH", f"{Path(lsof).parent}{os.pathsep}{os.defpath}")
 
 
 def memory(world, available_mib, pressure):
@@ -343,10 +364,11 @@ def test_사본에는_수정한_파일과_새_파일이_들어가고_보호_값�
 
 
 def test_메모리가_모자라면_목록의_빌드를_원격_임시_폴더에서_실행하고_정리한다(world):
-    """로컬 1 GiB와 경고 압박에서 빌드는 demo-remote의 새 임시 폴더에서 사본을 읽고, 터미널을 닫고 폴더를 지운다."""
+    """로컬 메모리가 부족하면 Base64 스크립트를 512바이트 이하의 줄로 나눠 보내고, 빌드 뒤 폴더를 지우고 터미널을 닫는다."""
     # given
     before = digest(world.repo)
-    service, mailbox = serve(world, plan_of(world))
+    placement = host_plan(world)
+    service, mailbox = serve(world, plan_of(world, hosts=[placement]))
 
     # when
     completed = client(world, mailbox)
@@ -354,6 +376,22 @@ def test_메모리가_모자라면_목록의_빌드를_원격_임시_폴더에�
 
     # then
     move, = service.evidence()["remote_moves"]
+    calls = orca_calls(world)
+    sends = [call for call in calls if call[:2] == ["terminal", "send"]]
+    assert all(call[2:5] == ["--terminal", "term_demo-remote", "--text"] and call[6] == "--enter" for call in sends)
+    first, *continuations, execute = [call[5] for call in sends]
+    assert all(len(call[5].encode("utf-8")) <= 512 for call in sends)
+    assert execute == 'printf %s "$rr_b" | base64 -d | /bin/sh; unset rr_b'
+    first_chunk = re.fullmatch(r"rr_b=([A-Za-z0-9+/]+)", first)
+    later_chunks = [re.fullmatch(r"rr_b=\$\{rr_b\}([A-Za-z0-9+/]+={0,2})", line) for line in continuations]
+    assert first_chunk is not None and all(later_chunks)
+    encoded = first_chunk[1] + "".join(chunk[1] for chunk in later_chunks)
+    assert len(encoded) > 1024
+    archive, = world.shared.glob("role-runner-*.tar.gz")
+    nonce = archive.name.removeprefix("role-runner-").removesuffix(".tar.gz")
+    assert base64.b64decode(encoded, validate=True).decode() == remote_script(
+        placement["file_channel"], archive.name, ".", BUILD, nonce,
+    )
     assert completed.returncode == 0, completed.stderr
     assert "A=edited A" in completed.stdout and "B=new B" in completed.stdout
     assert "ENV-LEAK" not in completed.stdout and "build-done" in completed.stdout
@@ -363,8 +401,68 @@ def test_메모리가_모자라면_목록의_빌드를_원격_임시_폴더에�
     assert (move["command"], move["kind"], move["host"], move["exit"]) == (BUILD, "build", "demo-remote", 0)
     assert move["cleanup"] == "removed" and move["terminal"] == "closed"
     assert list(world.remote_tmp.iterdir()) == []
-    assert ["terminal", "close", "--terminal", "term_demo-remote", "--environment", "demo-remote", "--json"] in orca_calls(world)
+    assert ["terminal", "close", "--terminal", "term_demo-remote", "--environment", "demo-remote", "--json"] in calls
     assert digest(world.repo) == before
+
+
+def test_정리_셸만_사용하는_원격_폴더는_열린_파일이_없으면_지운다(world, real_lsof):
+    """압축을 푼 파일을 아무도 열고 있지 않고 정리 셸만 폴더를 사용하면 폴더를 지운다."""
+    # given
+    stop = threading.Event()
+
+    # when
+    outcome = remote.run_on_host(host_plan(world), "cat src/A.kt", ".", world.repo, None, time.monotonic() + 5, stop)
+
+    # then
+    assert outcome["exit"] == 0
+    assert outcome["output"] == "edited A"
+    assert outcome["cleanup"] == "removed"
+    assert not Path(outcome["folder"]).exists()
+
+
+def test_다른_프로세스가_작업_중인_원격_폴더는_남겨_둔다(world, real_lsof):
+    """다른 프로세스가 원격 폴더를 작업 디렉터리로 사용하면 폴더를 남기고 이유를 알린다."""
+    # given
+    pid_file = world.tmp / "holder.pid"
+    command = f'{{ sleep 30 </dev/null >/dev/null 2>&1 & echo "$!" > {shlex.quote(str(pid_file))}; }}'
+    stop = threading.Event()
+
+    # when
+    try:
+        outcome = remote.run_on_host(host_plan(world), command, ".", world.repo, None, time.monotonic() + 5, stop)
+    finally:
+        if pid_file.exists():
+            with suppress(ProcessLookupError):
+                os.kill(int(pid_file.read_text()), signal.SIGTERM)
+
+    # then
+    assert outcome["exit"] == 0
+    assert outcome["cleanup"] == {"kept": outcome["folder"], "reason": "a process still uses it"}
+    assert Path(outcome["folder"]).is_dir()
+
+
+def test_zsh_히스토리_확장이_켜져도_원격_명령을_실행하고_폴더를_지운다(world, monkeypatch, real_lsof):
+    """히스토리 확장이 켜진 대화형 zsh에 명령을 여러 줄로 보내도 사본을 빌드하고 시작, 종료, 정리 표식을 출력하며 임시 폴더를 지운다."""
+    # given
+    zsh = shutil.which("zsh")
+    if zsh is None:
+        pytest.skip("interactive zsh is not installed")
+    monkeypatch.setenv("FAKE_REMOTE_ZSH", zsh)
+    stop = threading.Event()
+
+    # when
+    outcome = remote.run_on_host(host_plan(world), BUILD, ".", world.repo, None, time.monotonic() + 5, stop)
+
+    # then
+    archive, = world.shared.glob("role-runner-*.tar.gz")
+    nonce = archive.name.removeprefix("role-runner-").removesuffix(".tar.gz")
+    lines = json.loads((world.state / "output.json").read_text())
+    assert f"__RR_{nonce}_START__" in lines, lines
+    assert f"__RR_{nonce}_EXIT__ 0" in lines
+    assert f"__RR_{nonce}_CLEANUP__ removed" in lines
+    assert "A=edited A" in lines and "build-done" in lines
+    assert outcome["cleanup"] == "removed"
+    assert list(world.remote_tmp.iterdir()) == []
 
 
 def test_QA_원격_압축은_원본_목록을_쓰고_하드_링크를_보내지_않는다(world, monkeypatch):

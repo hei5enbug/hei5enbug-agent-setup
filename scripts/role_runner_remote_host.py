@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import shlex
@@ -80,9 +81,10 @@ def remote_script(channel: dict, archive: str, relative: str, command: str, nonc
         "if [ -z \"$rr_d\" ]; then rr_k=none;",
         "elif ! command -v lsof >/dev/null 2>&1; then rr_k='kept lsof is unavailable';",
         "elif ! cd \"$rr_d\"; then rr_k='kept the folder could not be checked'; else",
-        # The shell's cwd supplies a known match. Only that PID on a successful check permits removal.
+        # /bin/sh stays in the folder while lsof runs from /, so $$ is the one expected match.
         "rr_users=$(cd / && exec lsof -t +w +D \"$rr_d\" 2>&1); rr_l=$?; cd /;",
-        "if [ \"$rr_l\" -ne 0 ]; then rr_k=\"kept lsof exited $rr_l\";",
+        # lsof can exit 1 when a file in the tree has no match.
+        "if [ \"$rr_l\" -ne 0 ] && [ \"$rr_l\" -ne 1 ]; then rr_k=\"kept lsof exited $rr_l\";",
         "elif [ \"$rr_users\" = \"$$\" ]; then rm -rf \"$rr_d\";",
         "if [ -e \"$rr_d\" ]; then rr_k='kept the removal left files'; else rr_k=removed; fi;",
         "else rr_nl=$(printf '\\nx'); rr_nl=${rr_nl%x}; case \"$rr_users\" in",
@@ -182,7 +184,16 @@ def run_on_host(placement: dict, command: str, relative: str, root: Path,
         handle = start_terminal(host, placement["workspace"])
         cursor = read_cursor(host, handle)
         script = remote_script(channel, archive, relative, command, nonce)
-        orca(host, ["terminal", "send", "--terminal", handle, "--text", script, "--enter"])
+        encoded = base64.b64encode(script.encode()).decode("ascii")
+        append_prefix = "rr_b=${rr_b}"
+        chunk_size = 512 - len(append_prefix)
+        prefix = "rr_b="
+        send = ["terminal", "send", "--terminal", handle, "--text"]
+        for offset in range(0, len(encoded), chunk_size):
+            chunk = encoded[offset:offset + chunk_size]
+            orca(host, [*send, f"{prefix}{chunk}", "--enter"])
+            prefix = append_prefix
+        orca(host, [*send, 'printf %s "$rr_b" | base64 -d | /bin/sh; unset rr_b', "--enter"])
         collect(host, handle, cursor, nonce, lines, until, stop)
         outcome.update(parsed_outcome(lines, nonce))
     except (RemoteFailure, RunnerError, OSError, ValueError) as error:
