@@ -209,7 +209,9 @@ class WorkerSettingTest(unittest.TestCase):
         instructions = str(REPO_ROOT / "agents/worker.md")
 
         # When
-        command = self.worker_command("implementation", "--host", "claude", "--fallback", "--instructions", instructions)
+        command = self.worker_command(
+            "implementation", "--host", "claude", "--fallback", "--instructions", instructions, "--no-heavy-commands",
+        )
 
         # Then
         self.assertEqual("gpt-6.2-sol", command[command.index("-m") + 1])
@@ -219,7 +221,7 @@ class WorkerSettingTest(unittest.TestCase):
         assignment = self.base / "assignment.txt"
         assignment.write_text("Update the demo limit.", encoding="utf-8")
         result = str(self.base / "result.txt")
-        args = role_runner.build_parser().parse_args([*route, "--assignment", str(assignment), "--result", result])
+        args = role_runner.build_parser().parse_args([*route, "--no-heavy-commands", "--assignment", str(assignment), "--result", result])
         run = role_runner.plan(args)
         return role_runner.codex_command(run, str(self.base), result, [])
 

@@ -65,6 +65,8 @@
 - 세션에서 `claude-sonnet-5-5`를 고정하면 아래 명령으로 Sonnet을 먼저 쓴다.
   `role_runner.py implementation --host codex --fallback --instructions <Source directory>/agents/worker.md
   --add-dir <dir> --assignment <file> --result <file>`이다. 고정 Sonnet이 실패하면 해당 칸의 GPT 모델을 한 번 쓴다.
+- `role_runner.py implementation`, `worker`, `agent --name worker` 실행마다 [자식 실행](remote-compute.ko.md#자식-실행)에 따라 무거운 확인 명령을
+  `--remote-plan <file>`로 넘긴다.
 - 전체 기록 fork는 부모의 모델과 사고 강도를 물려받고 재정의를 거부한다. worker를 이 방식으로 생성하지 않는다.
   `fork_turns`를 `"none"`이나 양의 정수로 두거나 `fork_context`를 끄고, 범위를 한정한 작업 맥락은 할당에 담는다.
 - 실행에서 처음 생성하기 전에 설정 계층의 `model`, `model_reasoning_effort`, 관련 `[agents]` 기본값 항목만 살펴본다.

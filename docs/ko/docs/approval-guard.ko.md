@@ -173,6 +173,8 @@ mutation과 쿼리 파일은 쓰기입니다. 알려지지 않은 `gh` 동작도
 샌드박스 우회 플래그나 설정 재정의를 포함해 `danger-full-access`를 쓰는 모든 `codex` 호출은 매번 묻습니다.
 `codex exec` 또는 `e`에서 하위 명령 앞뒤의 `--add-dir`·`-C`·`--cd`, 또는 `role_runner.py --add-dir`로
 worker가 세션 폴더 밖에 접근하면 쓰기입니다.
+`scripts/role_runner_remote_client.py run -- <명령...>`을 부르는 Python 호출은 `<명령...>`만 실행할 때와 같은 결과를 받습니다.
+`run --`이 없거나 안쪽 명령이 비어 있는 호출은 기존 분류를 유지합니다.
 
 ## 셸과 스크립트 분류
 

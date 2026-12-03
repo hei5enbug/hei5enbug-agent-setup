@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
 import subprocess
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
+from guard_paths import _protected_path
+from remote_compute import open_source
 from role_runner_config import EXIT_RUN, SCRATCH_PREFIX, SCRATCH_VARIABLES, RunnerError
 
 
@@ -57,28 +60,55 @@ def scratch_folder(cwd: str, add_dirs: tuple[str, ...], name: str | None = None)
         shutil.rmtree(scratch, ignore_errors=True)
 
 
-def snapshot_sources(cwd: str, scratch: Path) -> None:
-    """Copy Git-visible source files at their current worktree contents, excluding Git metadata and ignored files."""
+def git_listed(source_root: Path) -> list[str]:
+    """The tracked and the untracked, not ignored, files under a folder in a Git worktree."""
     try:
         listed = subprocess.run(
             ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
-            cwd=cwd, capture_output=True, check=False,
+            cwd=source_root, capture_output=True, check=False,
         )
     except OSError as error:
-        raise RunnerError(EXIT_RUN, f"QA cannot start Git for its scratch copy: {error}") from error
+        raise RunnerError(EXIT_RUN, f"Cannot start Git to list the source files: {error}") from error
     if listed.returncode:
-        raise RunnerError(EXIT_RUN, "QA cannot list worktree files for its scratch copy")
+        raise RunnerError(EXIT_RUN, f"Cannot list the worktree files of {source_root}")
+    return list(set(os.fsdecode(listed.stdout).split("\0")) - {""})
+
+
+def listed_sources(source_root: Path, candidates: list[str] | None = None) -> tuple[list[str], list[str]]:
+    """List eligible sources and skipped hard links among the original worktree names."""
+    source_root = source_root.resolve()
+    names = git_listed(source_root) if candidates is None else candidates
+    kept, skipped = [], []
+    for name in sorted(names):
+        source = source_root / name
+        if ".git" in Path(name).parts or source.parent.resolve() != source.parent:
+            continue
+        try:
+            metadata = source.lstat()
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        if not stat.S_ISREG(metadata.st_mode) or _protected_path(source.as_posix(), source_root.as_posix()):
+            continue
+        (skipped if metadata.st_nlink > 1 else kept).append(name)
+    return kept, skipped
+
+
+def snapshot_sources(cwd: str, scratch: Path) -> tuple[list[str], list[str]]:
+    """Copy the listed source files at their current worktree contents into the scratch folder's `repo` folder."""
     source_root = Path(cwd).resolve()
     destination = scratch / "repo"
     destination.mkdir()
-    for name in set(os.fsdecode(listed.stdout).split("\0")) - {""}:
-        source = source_root / name
-        if source.parent.resolve() != source.parent:
-            continue
-        target = destination / name
-        if source.is_symlink():
+    names, skipped = listed_sources(source_root)
+    copied = []
+    for name in names:
+        with open_source(source_root, Path(name)) as (source, metadata):
+            if metadata.st_nlink > 1:
+                skipped.append(name)
+                continue
+            target = destination / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.symlink_to(source.readlink())
-        elif source.is_file():
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target)
+            with target.open("wb") as output:
+                shutil.copyfileobj(source, output)
+            shutil.copystat(source_root / name, target, follow_symlinks=False)
+            copied.append(name)
+    return copied, skipped

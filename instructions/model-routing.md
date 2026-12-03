@@ -109,6 +109,7 @@ In Claude Code, pass the choice as the `model` of the `hei5enbug-agent-setup:wor
 Otherwise use
 `role_runner.py implementation --host <host> --worker-cell <cell> --instructions <worker definition>`
 with the assignment and result files. For a Claude runner, pass each permitted edit directory with `--add-dir`.
+Pass the heavy check commands with `--remote-plan <file>` as [Child runs](remote-compute.md#child-runs) says.
 Pass `--fallback` after stopping the failed primary and inspecting its partial work. Pass `--effort xhigh` for
 the closed hard primary only when the shared effort rule calls for it.
 

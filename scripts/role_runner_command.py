@@ -114,7 +114,7 @@ def claude_scratch_rules(run: Run, allowed: list[str]) -> list[str]:
     return [*allowed, "Bash"] if run.validation and "Bash" not in allowed else allowed
 
 
-def claude_command(run: Run, scratch: Path | None = None, session: str | None = None) -> list[str]:
+def claude_command(run: Run, scratch: Path | None = None, session: str | None = None, mailbox: Path | None = None) -> list[str]:
     if run.agent is not None or run.capability is not None or run.role in ("advisor", "qa"):
         allowed = claude_rules(run)
         tools = claude_tools(allowed)
@@ -146,4 +146,12 @@ def claude_command(run: Run, scratch: Path | None = None, session: str | None = 
         command += ["--add-dir", directory]
     if not run.writing:
         command += ["--settings", json.dumps(claude_sandbox_settings(scratch, run.validation), sort_keys=True)]
+    elif mailbox is not None:
+        command += ["--settings", json.dumps(mailbox_settings(mailbox), sort_keys=True)]
     return command
+
+
+def mailbox_settings(mailbox: Path) -> dict:
+    """Let the shell of a writing Claude run write the runner's mailbox folder when a sandbox is on; the settings scopes
+    merge this path into the sandbox's write list and turn no sandbox on."""
+    return {"sandbox": {"filesystem": {"allowWrite": [mailbox.as_posix()]}}}

@@ -246,6 +246,17 @@ if config.get("record_finish"):
 '''
 
 
+def with_heavy_choice(arguments) -> list[str]:
+    """QA와 구현 작업자 실행(implementation, worker, worker 에이전트)은 무거운 명령 목록이나 --no-heavy-commands가 필요하므로, 둘 다 없으면 후자를 붙인다."""
+    arguments = list(arguments)
+    worker_agent = arguments[:1] == ["agent"] and arguments[arguments.index("--name") + 1] in role_runner_config.WORKER_AGENTS \
+        if "--name" in arguments else False
+    if (arguments[:1] in (["qa"], ["implementation"], ["worker"]) or worker_agent) \
+            and not {"--remote-plan", "--no-heavy-commands"} & set(arguments):
+        arguments.append("--no-heavy-commands")
+    return arguments
+
+
 class RoleRunnerTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -271,7 +282,7 @@ class RoleRunnerTest(unittest.TestCase):
         self.state_home = self.base / "state"
 
     def run_runner(self, *arguments, config=None, path=None, assignment=True, result=True, extra_env=None):
-        command = [sys.executable, str(RUNNER), *arguments]
+        command = [sys.executable, str(RUNNER), *with_heavy_choice(arguments)]
         if assignment:
             command += ["--assignment", str(self.assignment)]
         if result:
@@ -529,7 +540,7 @@ class RoleRunnerTest(unittest.TestCase):
         }
         parser = role_runner_config.build_parser()
         common = ["implementation", "--instructions", str(self.instructions), "--add-dir", str(self.workspace),
-                  "--assignment", str(self.assignment), "--result", str(self.result)]
+                  "--assignment", str(self.assignment), "--result", str(self.result), "--no-heavy-commands"]
         settings = {
             "CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": "auto",
             "HEI5ENBUG_CODEX_WORKER_MODEL": "auto",
@@ -589,7 +600,7 @@ class RoleRunnerTest(unittest.TestCase):
                 args = parser.parse_args([
                     "implementation", "--host", host, "--worker-cell", cell, "--fallback",
                     "--instructions", str(self.instructions), "--add-dir", str(self.workspace),
-                    "--assignment", str(self.assignment), "--result", str(self.result),
+                    "--assignment", str(self.assignment), "--result", str(self.result), "--no-heavy-commands",
                 ])
                 settings = {
                     "CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": "codex",
@@ -3605,7 +3616,7 @@ class RoleRunnerTest(unittest.TestCase):
 
     def run_claude_worker(self, arguments, config=None):
         """Run the name-only worker role on the Claude path by pinning the role model to Claude, in this process."""
-        argv = [*arguments, "--assignment", str(self.assignment), "--result", str(self.result)]
+        argv = [*with_heavy_choice(arguments), "--assignment", str(self.assignment), "--result", str(self.result)]
         environment = {
             "PATH": str(self.bin), "HOME": str(self.base), "CODEX_HOME": str(self.codex_home),
             "CLAUDE_CONFIG_DIR": str(self.claude_home), "XDG_STATE_HOME": str(self.state_home),

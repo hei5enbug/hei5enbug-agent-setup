@@ -192,3 +192,4 @@ session file assigns to the main session. Never use any other implementation age
   paths. It runs the pinned Sol fallback with write access to that folder.
 - Add `--add-dir <dir>` only for a directory outside that folder that the task must write. The approval guard asks
   for the session write approval once.
+- Pass the heavy check commands with `--remote-plan <file>` as [Child runs](remote-compute.md#child-runs) says.

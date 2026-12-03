@@ -33,6 +33,7 @@ from role_runner_evidence import (  # noqa: E402
 )
 from role_runner_hooks import exchange_hooks, guard_ready, heal_hooks, hooks_for_cwd, is_guard_hook  # noqa: E402
 from role_runner_prompt import capability_sentence, compose, compose_capability_prompt, compose_prompt  # noqa: E402
+from role_runner_remote import load_plan, mailbox_environment, serving, worker_mailbox  # noqa: E402
 from role_runner_scratch import scratch_folder, snapshot_sources  # noqa: E402
 from role_runner_status import KIND_RUN, JobStatus, assignment_purpose  # noqa: E402
 from role_runner_validate import premium, validate  # noqa: E402
@@ -179,25 +180,40 @@ def preflight_healing(run: Run, cwd: str, mcp_off: list[str], timeout: int) -> R
     return preflight_thread(run, cwd, mcp_off, timeout)
 
 
-def run_codex(args: argparse.Namespace, run: Run, prompt: str, cwd: str, mcp_off: list[str]) -> dict:
+def scratch_mailbox(run: Run, scratch: Path) -> Path | None:
+    """A QA run's mailbox lies in its scratch folder, the one folder its sandbox lets it write."""
+    return scratch / "remote" if run.remote_plan is not None else None
+
+
+def run_codex(
+    args: argparse.Namespace, run: Run, prompt: str, cwd: str, mcp_off: list[str], mailbox: Path | None = None,
+) -> dict:
     """Run a Codex child and verify it: a writing run in its workspace-write sandbox, a read-only run in a scratch folder
     that holds its only writable path and is removed on every exit."""
     if run.writing:
-        stdout = run_child(
-            run.target, codex_command(run, cwd, args.result, mcp_off), prompt, cwd, args.timeout, on_line=getattr(args, "on_line", None),
-        )
-        return verify_codex(stdout, run.model, run.effort, sandbox_for(run))
+        with serving(run, mailbox, Path(cwd), None, args.timeout) as service:
+            stdout = run_child(
+                run.target, codex_command(run, cwd, args.result, mcp_off), prompt, cwd, args.timeout,
+                on_line=getattr(args, "on_line", None), **mailbox_environment(mailbox),
+            )
+        return {**verify_codex(stdout, run.model, run.effort, sandbox_for(run)), **(service.evidence() if service else {})}
     with scratch_folder(cwd, run.add_dirs) as scratch:
-        if run.validation:
-            snapshot_sources(cwd, scratch)
+        sources = snapshot_sources(cwd, scratch) if run.validation else None
         since_turn = turns_before(run.resume) if run.resume is not None else 0
         command = codex_command(run, cwd, args.result, mcp_off, scratch)
-        stdout = run_child(run.target, command, prompt, cwd, args.timeout, scratch, getattr(args, "on_line", None))
-        return verify_codex(stdout, run.model, run.effort, sandbox_for(run), scratch, since_turn)
+        mailbox = scratch_mailbox(run, scratch)
+        with serving(run, mailbox, scratch / "repo", sources, args.timeout) as service:
+            stdout = run_child(run.target, command, prompt, cwd, args.timeout, scratch, getattr(args, "on_line", None),
+                               **mailbox_environment(mailbox))
+        evidence = verify_codex(stdout, run.model, run.effort, sandbox_for(run), scratch, since_turn)
+        return {**evidence, **(service.evidence() if service else {})}
 
 
-def execute_codex(args: argparse.Namespace, run: Run, prompt: str, cwd: str) -> dict:
-    """A writing run preflights a fresh thread and resumes it; a read-only run checks hooks/list, then runs once."""
+def execute_codex(args: argparse.Namespace, run: Run, prompt: str, cwd: str, mailbox: Path | None = None) -> dict:
+    """A writing run preflights a fresh thread and resumes it; a read-only run checks hooks/list, then runs once. An
+    implementation run's mailbox joins its writable folders."""
+    if mailbox is not None:
+        run = replace(run, add_dirs=(*run.add_dirs, mailbox.as_posix()))
     mcp_off = [] if run.mcp else codex_mcp_off(run.target, cwd, args.timeout)
     if run.writing:
         run = preflight_healing(run, cwd, mcp_off, args.timeout)
@@ -205,7 +221,7 @@ def execute_codex(args: argparse.Namespace, run: Run, prompt: str, cwd: str) -> 
         ready = require_hooks_ready(run.target, mcp_off, cwd, args.timeout)
         if run.resume is not None:
             require_heartbeat("codex", run.resume, explain_heartbeat("codex", run.target, lambda: ready))
-    evidence = run_codex(args, run, prompt, cwd, mcp_off)
+    evidence = run_codex(args, run, prompt, cwd, mcp_off, mailbox)
     if not run.writing and evidence["tool_calls"]:
         fresh = lambda: hooks_for_cwd(app_server_hooks(run.target, mcp_off, cwd, args.timeout), cwd)  # noqa: E731
         require_heartbeat("codex", evidence["session"], explain_heartbeat("codex", run.target, fresh))
@@ -226,23 +242,30 @@ def claude_outcome(
     return result, verify_claude(result, run.model, run.effort, command, init, scratch, run.validation, session)
 
 
-def run_claude(args: argparse.Namespace, run: Run, prompt: str, cwd: str) -> tuple[dict, dict]:
+def run_claude(args: argparse.Namespace, run: Run, prompt: str, cwd: str, mailbox: Path | None = None) -> tuple[dict, dict]:
     """Run a Claude child and return its result and verified evidence. A read-only run starts in a scratch folder under a
     sandbox that confines its writes to that folder, and the folder is removed on every exit."""
     if run.writing:
-        stdout = run_child(run.target, claude_command(run), prompt, cwd, args.timeout, on_line=getattr(args, "on_line", None))
-        return claude_outcome(run, stdout)
+        command = claude_command(run, mailbox=mailbox)
+        with serving(run, mailbox, Path(cwd), None, args.timeout) as service:
+            stdout = run_child(run.target, command, prompt, cwd, args.timeout, on_line=getattr(args, "on_line", None),
+                               **mailbox_environment(mailbox))
+        result, evidence = claude_outcome(run, stdout)
+        return result, {**evidence, **(service.evidence() if service else {})}
     session = run.resume or str(uuid.uuid4())
     with scratch_folder(cwd, run.add_dirs, session) as scratch:
-        if run.validation:
-            snapshot_sources(cwd, scratch)
+        sources = snapshot_sources(cwd, scratch) if run.validation else None
         command = claude_command(run, scratch, session)
-        stdout = run_child(run.target, command, prompt, scratch.as_posix(), args.timeout, scratch, getattr(args, "on_line", None))
-        return claude_outcome(run, stdout, command, claude_init(stdout), scratch, session)
+        mailbox = scratch_mailbox(run, scratch)
+        with serving(run, mailbox, scratch / "repo", sources, args.timeout) as service:
+            stdout = run_child(run.target, command, prompt, scratch.as_posix(), args.timeout, scratch,
+                               getattr(args, "on_line", None), **mailbox_environment(mailbox))
+        result, evidence = claude_outcome(run, stdout, command, claude_init(stdout), scratch, session)
+        return result, {**evidence, **(service.evidence() if service else {})}
 
 
-def execute_claude(args: argparse.Namespace, run: Run, prompt: str, cwd: str) -> dict:
-    result, evidence = run_claude(args, run, prompt, cwd)
+def execute_claude(args: argparse.Namespace, run: Run, prompt: str, cwd: str, mailbox: Path | None = None) -> dict:
+    result, evidence = run_claude(args, run, prompt, cwd, mailbox)
     require_heartbeat("claude", evidence["session"], explain_heartbeat("claude", run.target))
     text = result.get("result")
     if not isinstance(text, str) or not text.strip():
@@ -259,13 +282,14 @@ def execute(args: argparse.Namespace, run: Run, root: Path, cwd: str) -> dict:
     except (OSError, ValueError) as error:
         raise RunnerError(EXIT_RUN, f"Cannot compose the prompt: {error}") from error
     discard(result_path)
-    if run.runner == "claude":
-        return execute_claude(args, run, prompt, cwd)
-    try:
-        return execute_codex(args, run, prompt, cwd)
-    except RunnerError:
-        discard(result_path)
-        raise
+    with worker_mailbox(run, cwd) as mailbox:
+        if run.runner == "claude":
+            return execute_claude(args, run, prompt, cwd, mailbox)
+        try:
+            return execute_codex(args, run, prompt, cwd, mailbox)
+        except RunnerError:
+            discard(result_path)
+            raise
 
 
 def status(run: Run | None, verified: bool, evidence: dict, code: int) -> str:
@@ -470,7 +494,7 @@ def plan(args: argparse.Namespace) -> Run:
         raise UsageError(f"The Claude path of the writing {label} needs --add-dir for each directory it may edit")
     if run.writing and len(args.assignment) > 1:
         raise UsageError("Several assignment and result pairs are allowed only for a read-only target")
-    return run
+    return replace(run, remote_plan=load_plan(args, run))
 
 
 def run_pair(

@@ -172,6 +172,8 @@ removal inside a local `docker` or `podman` container is a session write), secre
 calls are writes. Any `codex` invocation with sandbox bypass flags or `danger-full-access`, including a configuration
 override, asks every time. Worker access outside the session folder through `codex exec` (or `e`) with `--add-dir` or
 `-C`/`--cd` before or after the subcommand, or through `role_runner.py --add-dir`, is a write.
+A Python call of `scripts/role_runner_remote_client.py run -- <command...>` gets the outcome of `<command...>` alone; a call
+without `run --` or without an inner command keeps its own classification.
 
 ## Shell and script classification
 

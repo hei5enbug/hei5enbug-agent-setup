@@ -11,7 +11,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from plugin_toggles import OFF_VALUES, variable_name
-from role_runner_config import ASSIGNED_ROLE_ENV, EXIT_RUN, MCP_SERVER_NAME, PARENT_SESSION_ENV, RunnerError
+from role_runner_config import ASSIGNED_ROLE_ENV, EXIT_RUN, MCP_SERVER_NAME, PARENT_SESSION_ENV, REMOTE_MAILBOX_ENV, RunnerError
+from role_runner_remote_client import KILL_GRACE_SECONDS, group_exists, launch_lock
 from role_runner_scratch import scratch_environment
 
 STDOUT_TAIL_LIMIT = 500
@@ -52,10 +53,10 @@ def guard_switch_off(host: str, environment) -> tuple[str, str] | None:
     return (variable, value) if value.strip().casefold() in OFF_VALUES else None
 
 
-def child_environment(marker: str, scratch: Path | None = None) -> dict:
+def child_environment(marker: str, scratch: Path | None = None, extra: dict | None = None) -> dict:
     """Return the environment of a child: this one without the approval guard switches, so the guard runs in every child."""
     inherited = {key: value for key, value in os.environ.items() if key not in GUARD_SWITCHES}
-    environment = {**inherited, **(scratch_environment(scratch) if scratch is not None else {})}
+    environment = {**inherited, **(scratch_environment(scratch) if scratch is not None else {}), **(extra or {})}
     environment[ASSIGNED_ROLE_ENV] = marker
     parent = parent_session(environment)
     if parent is not None:
@@ -69,6 +70,52 @@ def kill_group(pid: int) -> None:
         os.killpg(pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError):
         pass
+
+
+def signal_in_session(pid: int, session: int, sent: int) -> bool:
+    try:
+        if type(pid) is int and pid > 1 and os.getsid(pid) == session:
+            os.kill(pid, sent)
+            return True
+    except (ProcessLookupError, PermissionError):
+        pass
+    return False
+
+
+def kill_local_groups(child_pid: int, extra_env: dict | None) -> None:
+    folder = (extra_env or {}).get(REMOTE_MAILBOX_ENV)
+    if not folder:
+        return
+    mailbox = Path(folder)
+    groups = {}
+    with launch_lock(mailbox):
+        (mailbox / "closed").touch()
+        for active in (mailbox / "state").glob("*.active.json"):
+            try:
+                state = json.loads(active.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(state, dict):
+                continue
+            pgid = state.get("pgid")
+            if type(pgid) is not int or pgid <= 1:
+                continue
+            groups[active] = None
+            client_signalled = signal_in_session(state.get("client_pid"), child_pid, signal.SIGTERM)
+            try:
+                if os.getsid(pgid) == child_pid:
+                    kill_group(pgid)
+                    groups[active] = pgid
+            except ProcessLookupError:
+                if client_signalled:
+                    groups[active] = pgid
+            except PermissionError:
+                continue
+    deadline = time.monotonic() + KILL_GRACE_SECONDS
+    while groups and time.monotonic() < deadline:
+        groups = {path: pgid for path, pgid in groups.items() if path.exists() and (pgid is None or group_exists(pgid))}
+        if groups:
+            time.sleep(0.05)
 
 
 def feed_stdin(stream, prompt: str) -> None:
@@ -112,9 +159,9 @@ def close_pipes(child: subprocess.Popen, threads: list[threading.Thread]) -> Non
 
 def run_child(
     marker: str, command: list[str], prompt: str, cwd: str, timeout: int, scratch: Path | None = None,
-    on_line: Callable[[str], None] | None = None,
+    on_line: Callable[[str], None] | None = None, extra_env: dict | None = None,
 ) -> str:
-    environment = child_environment(marker, scratch)
+    environment = child_environment(marker, scratch, extra_env)
     try:
         child = subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -141,6 +188,7 @@ def run_child(
     except subprocess.TimeoutExpired:
         expired = True
     if expired:
+        kill_local_groups(child.pid, extra_env)
         kill_group(child.pid)
         child.wait()
         for thread in threads:
@@ -150,6 +198,7 @@ def run_child(
     close_pipes(child, threads)
     stdout, stderr = "".join(lines), "".join(errors)
     if child.returncode != 0:
+        kill_local_groups(child.pid, extra_env)
         tail = stderr.strip()[-2000:]
         output = stdout.strip()[-STDOUT_TAIL_LIMIT:]
         detail = f"{tail} | stdout: {output}" if tail and output else tail or output

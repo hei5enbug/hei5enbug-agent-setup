@@ -183,6 +183,39 @@ def _command_trace_entry(cli, args, raw_args, cwd, env, variables, choices, assi
     return None
 
 
+def _remote_client_inner(cli, args):
+    """The command a Python call of the remote-compute client runs, as `run -- <command...>`, else None."""
+    if not PYTHON.fullmatch(cli):
+        return None
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg == "--":
+            index += 1
+            break
+        if not arg.startswith("-") or arg == "-":
+            break
+        index += 1
+        if arg == "--check-hash-based-pycs":
+            if args[index:index + 1] not in (["always"], ["default"], ["never"]):
+                return None
+            index += 1
+            continue
+        if arg.startswith("--"):
+            return None
+        for position, flag in enumerate(arg[1:], 1):
+            if flag in "WX":
+                index += position == len(arg) - 1
+                break
+            if flag not in "bBdEiIOPqsSuvx":
+                return None
+    if len(args) > index + 3 and args[index + 1:index + 3] == ["run", "--"] and args[index + 3]:
+        script = args[index]
+        if script == "scripts/role_runner_remote_client.py" or script.endswith("/scripts/role_runner_remote_client.py"):
+            return args[index + 3:]
+    return None
+
+
 def _execution_policy(cli, args, cwd, env, variables, command, choices=None, raw_args=None):
     session = Path(env.get("_APPROVAL_SESSION_DIR", env.get("CLAUDE_PROJECT_DIR") or cwd)).resolve()
     target = lambda kind, label, every_time=False: Outcome(kind, [f"{cli}:{_digest(command)}"], [label],
@@ -199,6 +232,10 @@ def _execution_policy(cli, args, cwd, env, variables, command, choices=None, raw
         index += 2 if args[index] in codex_options else 1
     worker = cli == "codex" and args[index:index + 1] in (["exec"], ["e"])
     runner = PYTHON.fullmatch(cli) and any(arg == "scripts/role_runner.py" or arg.endswith("/scripts/role_runner.py") for arg in args)
+    inner = _remote_client_inner(cli, args)
+    if inner:
+        from guard_dispatch import classify_text
+        return classify_text(shlex.join(inner), cwd, 1, env, variables)
     if cli == "codex":
         settings = option_values(args, "-c", ("--config",))
         if (_has_flag(args, "--dangerously-bypass-approvals-and-sandbox", "--dangerously-bypass-hook-trust")

@@ -106,7 +106,8 @@ GPT Luna는 `gpt-6-luna`와 `high` 또는 `xhigh`로만 명시적으로 고정�
 자동 경로에서 현재 호스트가 선택한 계열을 실행하면 그 호스트의 worker를 쓴다. Claude Code에서는 선택한 모델을
 `hei5enbug-agent-setup:worker` 호출의 `model`로 넘긴다. 다른 계열은 할당 파일과 결과 파일을 준비해
 `role_runner.py implementation --host <host> --worker-cell <cell> --instructions <worker definition>`으로
-실행한다. Claude 실행기에는 수정할 수 있는 디렉터리마다 `--add-dir`을 넘긴다. 실패한 기본 실행을 멈추고
+실행한다. Claude 실행기에는 수정할 수 있는 디렉터리마다 `--add-dir`을 넘긴다. 무거운 확인 명령은
+[자식 실행](remote-compute.ko.md#자식-실행)에 따라 `--remote-plan <file>`로 넘긴다. 실패한 기본 실행을 멈추고
 부분 결과를 확인한 뒤 `--fallback`을 넘긴다. 닫힌 명세의 어려운 작업은 공통 규칙이 허용할 때만 기본 모델에
 `--effort xhigh`를 넘긴다.
 

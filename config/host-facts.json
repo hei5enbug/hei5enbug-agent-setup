@@ -1145,6 +1145,66 @@
           "contains": "has `source` `exec` when it is non-interactive"
         }
       ]
+    },
+    {
+      "id": "claude-sandbox-allowwrite-merge",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code's `sandbox.filesystem.allowWrite` lets sandboxed commands write the listed paths, and the same array from several settings scopes is merged.",
+      "doc_url": "https://code.claude.com/docs/en/sandboxing.md",
+      "quote": "When you define the same filesystem array in multiple settings scopes, Claude Code merges them, combining the paths rather than replacing one scope's array with another's.",
+      "verified_on": "2026-12-03",
+      "lines": [
+        {
+          "file": "scripts/role_runner_command.py",
+          "contains": "merge this path into the sandbox's write list"
+        }
+      ]
+    },
+    {
+      "id": "claude-sandbox-tmpdir",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code sets `$TMPDIR` to its per-user temp directory for sandboxed commands, so a sandboxed child does not see the TMPDIR its parent process set.",
+      "doc_url": "https://code.claude.com/docs/en/sandboxing.md",
+      "quote": "Unless you disable filesystem isolation, Claude Code sets `$TMPDIR` to this directory for sandboxed commands, so tools that write temporary files work without extra configuration.",
+      "verified_on": "2026-12-03",
+      "lines": [
+        {
+          "file": "scripts/role_runner_remote.py",
+          "contains": "the Claude Code sandbox points TMPDIR at its per-user temp folder"
+        }
+      ]
+    },
+    {
+      "id": "codex-extra-writable-roots",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "In Codex workspace-write mode, `codex exec --add-dir` and `sandbox_workspace_write.writable_roots` make a folder outside the workspace writable.",
+      "doc_url": "https://learn.chatgpt.com/docs/config-file/config-reference.md",
+      "quote": "`sandbox_workspace_write.writable_roots`: Additional writable roots when `sandbox_mode = \"workspace-write\"`. (`codex exec --help` on codex-cli 0.173.0: `--add-dir <DIR>` Additional directories that should be writable alongside the primary workspace.)",
+      "verified_on": "2026-12-03",
+      "lines": [
+        {
+          "file": "scripts/role_runner.py",
+          "contains": "mailbox joins its writable folders"
+        }
+      ]
+    },
+    {
+      "id": "codex-profile-filesystem-write",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "A Codex permission profile that extends `:read-only` with a `filesystem` entry set to `write` lets sandboxed commands write that folder and no other path.",
+      "doc_url": "https://learn.chatgpt.com/docs/config-file/config-reference.md",
+      "quote": "`permissions.<name>.filesystem.<path-or-glob>`: \"read\" | \"write\" | \"deny\" | table. Grant direct access for a path, glob pattern, or special token. (Local probe on codex-cli 0.173.0: `codex sandbox -P <profile>` wrote the listed folder and was denied the working folder.)",
+      "verified_on": "2026-12-03",
+      "lines": [
+        {
+          "file": "scripts/role_runner.py",
+          "contains": "the one folder its sandbox lets it write"
+        }
+      ]
     }
   ]
 }

@@ -5,9 +5,11 @@ from pathlib import Path
 
 import session_context
 from role_runner_config import (
-    CLAUDE_SCRATCH_RULE, MCP_NETWORK_RULE, NO_NETWORK_RULE, READ_SHELL_RULES, ROLE_DEFINITIONS, ROLE_SENTENCES,
-    ROLES, Run, worker_sentence,
+    CLAUDE_SCRATCH_RULE, MCP_NETWORK_RULE, NO_NETWORK_RULE, READ_SHELL_RULES, REMOTE_DECISION_EXIT, REMOTE_LISTED,
+    REMOTE_NONE_LISTED, REMOTE_SECTION, ROLE_DEFINITIONS, ROLE_SENTENCES, ROLES, Run, worker_sentence,
 )
+
+REMOTE_CLIENT = "scripts/role_runner_remote_client.py"
 
 
 def without_frontmatter(text: str, label: str) -> str:
@@ -61,20 +63,22 @@ def capability_sentence(capability: str, mcp: bool = False) -> str:
     )
 
 
-def compose_prompt(role: str, assignment_text: str, root: Path, scratch_rule: list[str] = ()) -> str:
+def compose_prompt(
+    role: str, assignment_text: str, root: Path, scratch_rule: list[str] = (), remote: list[str] = (),
+) -> str:
     """Build the role prompt from its definition and assignment."""
     if role not in ROLES:
         raise ValueError(f"Unsupported role: {role}")
     parts = [ROLE_SENTENCES[role], *scratch_rule, role_body(role, root)]
     if role == "worker":
         parts.append(session_context.assigned_workers_section(root))
-    parts.append("## Assignment\n\n" + assignment_text.strip())
+    parts += [*remote, "## Assignment\n\n" + assignment_text.strip()]
     return "\n\n".join(parts) + "\n"
 
 
 def compose_capability_prompt(
     capability: str, instructions: str, assignment_text: str, root: Path, mcp: bool = False, limited_shell: bool = False,
-    scratch_rule: list[str] = (),
+    scratch_rule: list[str] = (), remote: list[str] = (),
 ) -> str:
     """Build a capability prompt: capability sentence, instructions body, worker rules, then the assignment."""
     parts = [
@@ -83,6 +87,7 @@ def compose_capability_prompt(
         *shell_sentence(limited_shell, bool(scratch_rule)),
         instructions,
         session_context.assigned_workers_section(root),
+        *remote,
         "## Assignment\n\n" + assignment_text.strip(),
     ]
     return "\n\n".join(parts) + "\n"
@@ -90,6 +95,7 @@ def compose_capability_prompt(
 
 def compose_agent_prompt(
     body: str, assignment_text: str, root: Path, mcp: bool = False, limited_shell: bool = False, scratch_rule: list[str] = (),
+    remote: list[str] = (),
 ) -> str:
     """Build an agent prompt: the assigned-worker sentence, the agent instructions, worker rules, then the assignment."""
     parts = [
@@ -98,22 +104,38 @@ def compose_agent_prompt(
         *shell_sentence(limited_shell, bool(scratch_rule)),
         body,
         session_context.assigned_workers_section(root),
+        *remote,
         "## Assignment\n\n" + assignment_text.strip(),
     ]
     return "\n\n".join(parts) + "\n"
 
 
+def remote_section(run: Run, root: Path) -> list[str]:
+    """The heavy-command section of a QA or implementation worker run that a remote plan or --no-heavy-commands started."""
+    if not run.remote_eligible or run.remote_plan is None:
+        return []
+    commands = [entry["command"] for entry in run.remote_plan["commands"]]
+    listed = REMOTE_NONE_LISTED
+    if commands:
+        listed = REMOTE_LISTED.format(commands=", ".join(f"`{command}`" for command in commands))
+    client = (root / REMOTE_CLIENT).as_posix()
+    return [REMOTE_SECTION.format(client=client, listed=listed, decision_exit=REMOTE_DECISION_EXIT)]
+
+
 def compose(run: Run, args: argparse.Namespace, root: Path, repository: str) -> str:
     assignment_text = Path(args.assignment).read_text(encoding="utf-8")
     scratch_rule = claude_scratch_sentence(run, repository)
+    remote = remote_section(run, root)
     limited_shell = run.runner == "claude" and not run.mcp and not run.validation
     if run.agent is not None:
-        return compose_agent_prompt(run.body, assignment_text, root, run.mcp, limited_shell, scratch_rule)
+        return compose_agent_prompt(run.body, assignment_text, root, run.mcp, limited_shell, scratch_rule, remote)
     if run.capability is None:
         if run.validation:
             source_copy = './repo' if run.runner == "claude" else '$TMPDIR/../repo'
             scratch_rule.append(f'Run assigned checks from "{source_copy}", the scratch copy of the source tree.')
-        return compose_prompt(run.role, assignment_text, root, scratch_rule)
+        return compose_prompt(run.role, assignment_text, root, scratch_rule, remote)
     instructions = run.instructions.read_text(encoding="utf-8")
     body = without_frontmatter(instructions, run.instructions.as_posix())
-    return compose_capability_prompt(run.capability, body, assignment_text, root, run.mcp, limited_shell, scratch_rule)
+    return compose_capability_prompt(
+        run.capability, body, assignment_text, root, run.mcp, limited_shell, scratch_rule, remote,
+    )

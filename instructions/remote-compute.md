@@ -68,6 +68,29 @@ parallel limit, and [Orca worktree status](orca-worktree-status.md#cleanup-when-
   Ask for approval if an otherwise ready remote host needs it. If no remote host can run the command, report
   that it did not finish and why using its blocked line.
 
+## Child runs
+
+- When you start `role_runner.py qa` or any implementation worker run (`role_runner.py implementation`,
+  `role_runner.py worker`, or `role_runner.py agent --name worker`), pass `--remote-plan <file>` with JSON
+  `commands`: one `{"command": "<exact text>", "kind": "build|test|data"}` per heavy check command the child will
+  run. Pass `--no-heavy-commands` instead only when the run starts none. The child runs every such command through
+  the runner, which moves only a listed command, rereads local memory before it starts and while a build or test
+  runs, and stops and reruns a build or test on another host without asking.
+- Add `hosts` when `check` for the listed commands sets `probe_hosts`, or when a host is already confirmed in this
+  request. Give each the `host` row from `orca host list`, `available_mib`, `cpu_count`, the Orca `workspace`
+  selector where a terminal opens, and the evidence fields of `offer`. Its `file_channel` holds the confirmed
+  `send` argument list, run locally with `{archive}` for the snapshot, and the `receive` shell text, run on the host
+  with `{folder}` for the new temporary folder and `{name}` for the archive file name. Set `commit` to `push` when
+  the move needs a push.
+- When `evidence.remote_decisions` in the run's status holds a decision other than `skipped`, ask the user once
+  as in Automatic placement. Restart with `"placement": "local"` on the command to run it locally or
+  `"placement": "skip"` to skip it. For an approved step, do it and update the host evidence before restarting.
+- Open a page that the user reviews in the browser through Aside on the local machine that ran the command, never
+  on a remote host.
+- When you or a child run moved a build or test to another host during the request, as its `remote_moves`
+  evidence shows, recommend at the very end of all work one improvement task that makes that build or test more
+  efficient, and ask the user with the question tool whether to do it.
+
 ## File channels
 
 - Confirm the channel to the exact host. An Orca pairing or workspace alone gives no transfer evidence. When

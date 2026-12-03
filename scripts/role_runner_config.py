@@ -78,6 +78,20 @@ CLAUDE_SCRATCH_RULE = (
     "Your working directory is your scratch folder, the only path your shell can write. The repository is at {repository}: "
     "read it by absolute path, and run git as `git -C {repository} <subcommand>`."
 )
+REMOTE_MAILBOX_ENV = "HEI5ENBUG_REMOTE_MAILBOX"
+REMOTE_DECISION_EXIT = 75
+REMOTE_SECTION = (
+    "## Heavy commands\n\n"
+    "Run every build, test, and data command through `python3 {client} run -- <command>` from the folder where you "
+    "would run it, and never start such a command another way. {listed} The client runs a command here or on another "
+    "host and prints its output and exit status. When it prints a decision and exits {decision_exit}, start nothing "
+    "more and end your run with a result that names that decision and its options. Open any page for the user's review "
+    "through Aside on this local machine, never on another host."
+)
+REMOTE_LISTED = "Pass a listed command with exactly this text: {commands}."
+REMOTE_NONE_LISTED = "The parent listed no heavy command."
+
+
 def worker_sentence(network: str) -> str:
     return (
         'You are an assigned worker under the "Assigned workers" rules: start no agents, make no commit or push, '
@@ -153,6 +167,13 @@ class Run:
     def validation(self) -> bool:
         return self.role == "qa"
     service_tier: str | None = None
+    remote_plan: dict | None = None
+
+    @property
+    def remote_eligible(self) -> bool:
+        """A run that may start checks: QA and any implementation worker run (the implementation capability, the worker
+        role, and the worker agent's fallback), by the role given, never by the assignment text."""
+        return self.role in ("qa", "worker") or self.capability == "implementation" or self.agent in WORKER_AGENTS
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -176,4 +197,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--main-is-opus", action="store_true")
     parser.add_argument("--worker-cell", choices=WORKER_ROUTES)
     parser.add_argument("--service-tier", choices=SERVICE_TIERS, dest="service_tier")
+    parser.add_argument("--remote-plan", dest="remote_plan")
+    parser.add_argument("--no-heavy-commands", action="store_true", dest="no_heavy_commands")
     return parser

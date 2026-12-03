@@ -183,3 +183,4 @@ worker가 실패하거나, 사용할 수 없거나, 사용량 한도로 중단�
   <Source directory>/agents/worker.md --assignment <file> --result <file>`을 실행한다. 고정된 Sol 모델이
   해당 폴더에 쓸 수 있다.
 - 작업이 써야 하는 해당 폴더 밖 디렉터리에만 `--add-dir <dir>`을 붙인다. 승인 가드는 세션 쓰기 승인을 한 번 묻는다.
+- 무거운 확인 명령은 [자식 실행](remote-compute.ko.md#자식-실행)에 따라 `--remote-plan <file>`로 넘긴다.

@@ -69,6 +69,8 @@ This section adds only the Codex worker integration.
 - When the session line names fixed `claude-sonnet-5-5`, run Sonnet first with
   `role_runner.py implementation --host codex --fallback --instructions <Source directory>/agents/worker.md
   --add-dir <dir> --assignment <file> --result <file>`. If fixed Sonnet fails, use the cell's GPT member once.
+- Pass each `role_runner.py implementation`, `worker`, or `agent --name worker` run its heavy check commands with `--remote-plan <file>` as
+  [Child runs](remote-compute.md#child-runs) says.
 - Full-history forks inherit the parent model and effort and reject overrides. Never spawn a worker that way;
   set `fork_turns` to `"none"` or a positive integer, or leave `fork_context` off, and put the bounded task
   context in the assignment.

@@ -8,7 +8,7 @@ import os
 import stat
 import sys
 import tarfile
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 import machine_load
@@ -276,7 +276,8 @@ def offer(plan: dict, hosts: list[dict], readings: dict, parallel: dict | None =
     }
 
 
-def add_archive_member(archive: tarfile.TarFile, root: Path, relative: Path) -> None:
+@contextmanager
+def open_source(root: Path, relative: Path):
     directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     with ExitStack() as stack:
         directory = os.open(root, directory_flags)
@@ -289,13 +290,22 @@ def add_archive_member(archive: tarfile.TarFile, root: Path, relative: Path) -> 
             metadata = os.fstat(content.fileno())
             if not stat.S_ISREG(metadata.st_mode):
                 raise ValueError(f"archive input must be a regular file: {relative}")
-            member = tarfile.TarInfo(relative.as_posix())
-            member.size = metadata.st_size
-            member.mode = stat.S_IMODE(metadata.st_mode) & 0o777
-            archive.addfile(member, content)
+            yield content, metadata
 
 
-def archive_inputs(root: Path, files: list[str], output: Path) -> dict:
+def add_archive_member(archive: tarfile.TarFile, root: Path, relative: Path,
+                       skipped_hard_links: list[str] | None) -> None:
+    with open_source(root, relative) as (content, metadata):
+        if skipped_hard_links is not None and metadata.st_nlink > 1:
+            skipped_hard_links.append(relative.as_posix())
+            return
+        member = tarfile.TarInfo(relative.as_posix())
+        member.size = metadata.st_size
+        member.mode = stat.S_IMODE(metadata.st_mode) & 0o777
+        archive.addfile(member, content)
+
+
+def archive_inputs(root: Path, files: list[str], output: Path, skipped_hard_links: list[str] | None = None) -> dict:
     root = root.resolve(strict=True)
     if not files:
         raise ValueError("list each required input or saved result once")
@@ -315,7 +325,7 @@ def archive_inputs(root: Path, files: list[str], output: Path) -> dict:
     try:
         with os.fdopen(fd, "wb") as stream, tarfile.open(fileobj=stream, mode="w:gz") as archive:
             for relative in sources:
-                add_archive_member(archive, root, relative)
+                add_archive_member(archive, root, relative, skipped_hard_links)
     except BaseException:
         output.unlink(missing_ok=True)
         raise

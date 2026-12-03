@@ -20,6 +20,7 @@ import approval_state as state_mod  # noqa: E402
 NON_TEMPORARY_HOME = "/nonexistent-home"
 NON_TEMPORARY_TMPDIR = "/nonexistent-tmpdir"
 PLUGIN_RUNNER = "/opt/plugin/scripts/role_runner.py"
+REMOTE_CLIENT = "/opt/plugin/scripts/role_runner_remote_client.py"
 ALLOW = state_mod.permission_allow()
 
 
@@ -105,6 +106,71 @@ def test_for_반복문_본문은_앞서_대입한_변수로_역할_실행기_호
     outcome = classify(command)
     # then
     assert outcome.kind == classify(literal).kind == "pass"
+
+
+def test_원격_계산_클라이언트로_감싼_빌드는_감싸지_않은_빌드와_같게_분류한다(home):
+    """회귀: 자식 실행의 모든 빌드가 래퍼 때문에 허가 질문이나 거부로 막혔다."""
+    # given
+    inner = "./gradlew build"
+    # when
+    wrapped = classify(f"python3 {REMOTE_CLIENT} run -- {inner}")
+    # then
+    assert wrapped == classify(inner)
+    assert wrapped.kind == "pass"
+
+
+@pytest.mark.parametrize("inner", ["rm -rf /nonexistent-home/project", "npm publish"])
+def test_원격_계산_클라이언트로_감싼_위험한_명령은_감싸지_않은_명령과_같은_결과를_받는다(home, inner):
+    """회귀: 래퍼가 안쪽의 위험한 명령을 가렸다."""
+    # given
+    alone = classify(inner)
+    # when
+    wrapped = classify(f"python3 {REMOTE_CLIENT} run -- {inner}")
+    # then
+    assert alone.kind == "always"
+    assert wrapped == alone
+
+
+@pytest.mark.parametrize("suffix", ["run", "run --", "run -- ", "status"])
+def test_실행할_안쪽_명령이_없는_원격_계산_클라이언트_호출은_기존_분류를_유지한다(home, suffix):
+    # given
+    command = f"python3 {REMOTE_CLIENT} {suffix}"
+    # when
+    outcome = classify(command)
+    # then
+    assert outcome.kind == "write"
+    assert outcome.descriptions != classify("./gradlew build").descriptions
+
+
+@pytest.mark.parametrize(("python_args", "inner", "kind"), [
+    ("other.py", "./gradlew build", "write"),
+    ("-c 'import subprocess; subprocess.run([\"kubectl\", \"delete\", \"pod\", \"demo\"])'", "ls", "always"),
+    ("-Im demo", "ls", "write"),
+    ("-", "ls", "write"),
+])
+def test_다른_파이썬_실행의_인자에_있는_원격_클라이언트는_래퍼로_분류하지_않는다(home, python_args, inner, kind):
+    """다른 스크립트나 인라인 코드를 실행하면 인자에 클라이언트 호출이 있어도 원래 파이썬 실행으로 분류한다."""
+    # given
+    command = f"python3 {python_args} {REMOTE_CLIENT} run -- {inner}"
+
+    # when
+    outcome = classify(command)
+
+    # then
+    assert outcome.kind == kind
+
+
+@pytest.mark.parametrize("options", ["-I -u", "-IW ignore -Xdev", "--check-hash-based-pycs default --"])
+def test_파이썬_옵션_뒤에_실행하는_원격_클라이언트는_안쪽_명령을_분류한다(home, options):
+    """파이썬 옵션을 소비한 뒤 클라이언트가 스크립트로 오면 그 안쪽 명령으로 분류한다."""
+    # given
+    inner = "./gradlew build"
+
+    # when
+    outcome = classify(f"python3 {options} {REMOTE_CLIENT} run -- {inner}")
+
+    # then
+    assert outcome == classify(inner)
 
 
 def test_mktemp_폴더를_대입한_변수의_삭제는_임시_삭제라_매번_묻지_않는다(home):

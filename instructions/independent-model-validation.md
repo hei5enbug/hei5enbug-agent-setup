@@ -50,8 +50,10 @@ Do not enable extra billing or change authentication to make validation availabl
 
 Give the selected role the frozen intent, authoritative evidence, and complete result. The decision role reads
 the sources in place and runs no tests. The change role runs checks on its scratch copy of the current worktree,
-with the original repository read-only. Include necessary untracked files, the accepted scope, full diff, check
-commands and results, relevant paths, callers and consumers of changed contracts, and relevant baseline measurements.
+with the original repository read-only, or through the runner's remote command on a copy of the same content. Pass
+`qa` its check commands with `--remote-plan` as [Child runs](remote-compute.md#child-runs) says. Include necessary
+untracked files, the accepted scope, full diff, check commands and results, relevant paths, callers and consumers of
+changed contracts, and relevant baseline measurements.
 The authoring session keeps all final decisions.
 
 ## Review checks
