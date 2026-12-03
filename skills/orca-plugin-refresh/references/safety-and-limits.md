@@ -54,9 +54,10 @@
   partial, or not decisive, Orca's `tui-idle` decides. A short race remains.
 - Orca delivers an orchestration mail notice by typing it into an idle agent's input line and pressing Enter,
   which submits whatever is already on the line. Before it probes, sends, or types held input back, the script
-  reads Orca's orchestration inbox and leaves a session alone while mail Orca will announce to it is unread or the
-  inbox cannot be read. Held input is typed back after two minutes even then, so it is not lost. Mail that arrives
-  during the probe or the send itself remains a race.
+  reads Orca's orchestration inbox and leaves a session alone if Orca still needs to type or submit a notice for
+  unread mail, or if the inbox cannot be checked. A notice Orca has already typed and submitted no longer holds
+  the session. Held input is typed back after two minutes even then, so it is not lost. Mail that arrives during
+  the probe or the send itself remains a race.
 - Read the Claude Code draft with `orca terminal read --screen --json` before and after the probe, during cleanup,
   and when restoring text. When the read fails or has no draft, keep the session pending and poll again without typing.
 - When the draft stays unchanged for five seconds, type one `x`. It replaces a suggestion or extends typed text

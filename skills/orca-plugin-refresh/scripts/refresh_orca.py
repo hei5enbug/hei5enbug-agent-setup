@@ -97,13 +97,7 @@ class Orca:
         return terminals
 
     def mail_pending(self, handle: str) -> bool:
-        """True when Orca holds unread orchestration mail for the terminal, or cannot say.
-
-        Orca writes a notice about unread mail into an idle agent's input line and presses Enter, so anything typed
-        or sent meanwhile would be merged into that notice. An Orca without orchestration never does, so it counts
-        as no mail. Mail whose recipient does not resolve to a terminal counts against no session, and so does mail
-        Orca keeps only as history, which it never turns into a notice.
-        """
+        """Return whether Orca still owes typing or Enter for an unread notice to this terminal, or cannot tell."""
         try:
             inbox = self.orchestration("inbox", "--limit", str(INBOX_LIMIT), "--full")
             if inbox is None:
@@ -116,6 +110,8 @@ class Orca:
             for message in messages:
                 contract = message.get("delivery_contract")
                 if message.get("read") or (isinstance(contract, str) and contract != "current_delivery"):
+                    continue
+                if message.get("delivered_at") and not message.get("pointer_enter_pending"):
                     continue
                 recipient = message.get("to_handle")
                 if not isinstance(recipient, str):

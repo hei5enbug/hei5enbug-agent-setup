@@ -33,7 +33,7 @@ compact 제한 시간이 지났는데도 증거가 없을 때만 일반적인 �
 | `dialog_open` | 권한 프롬프트나 다른 대화상자가 열려 있어 입력하면 거기에 답하게 된다. |
 | `input_not_restorable` | 입력 줄에 붙여넣기 자리표시자처럼 정확히 다시 입력할 수 없는 글이 있다. |
 | `reload_needs_force` | 이번 실행에서 세션용으로 바뀐 플러그인이 불러온 폴더나 설치 폴더에 MCP 서버를 선언하거나(루트의 `.mcp.json` 또는 `.claude-plugin/plugin.json`의 `mcpServers` 키), 폴더나 세션 표식을 읽을 수 없다. 이번 실행 밖에서 바뀐 플러그인은 예측하지 못하며, 그 거부는 `reload_needs_force`와 함께 `failed`로 남는다. |
-| `orchestration_mail_pending` | Orca에 세션의 읽지 않은 오케스트레이션 메일이 있거나 받은 메일함을 읽을 수 없다. |
+| `orchestration_mail_pending` | Orca가 읽지 않은 오케스트레이션 메일의 알림을 세션에 입력하거나 제출해야 하거나 받은 메일함을 확인할 수 없다. [안전과 한도](safety-and-limits.ko.md)를 참고한다. |
 | `state_unreadable` | 턴 기록이나 렌더링된 화면의 입력 줄을 판단할 수 없다. |
 
 ## 선택지

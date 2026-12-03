@@ -32,7 +32,7 @@ and `awaiting_answer` counts as ok for the exit code.
 | `dialog_open` | A permission prompt or another dialog is open, so typing would answer it. |
 | `input_not_restorable` | The input line holds text the script cannot type back exactly, such as a paste placeholder. |
 | `reload_needs_force` | A plugin this run changed for the session declares MCP servers (a `.mcp.json` at its root or an `mcpServers` key in its `.claude-plugin/plugin.json`) in its loaded or installed folder, or a folder or the session marker cannot be read. A plugin changed outside this run is not predicted; its refusal stays `failed` with `reload_needs_force`. |
-| `orchestration_mail_pending` | Orca holds unread orchestration mail for the session, or its inbox cannot be read. |
+| `orchestration_mail_pending` | Orca still needs to type or submit a notice to the session for unread orchestration mail, or its inbox cannot be checked. See [Safety and limits](safety-and-limits.md). |
 | `state_unreadable` | The turn record or the input line on the rendered screen cannot be judged. |
 
 ## Options

@@ -159,6 +159,34 @@ class MailPendingTest(unittest.TestCase):
         # Then
         self.assertEqual({"audit_only": False, "legacy_direct": False, "current": True, "absent": True, "not_text": True}, verdicts)
 
+    def test_전달이_끝난_안_읽은_메일은_세션을_막지_않는다(self):
+        """Orca가 알림을 입력하고 Enter까지 눌렀으면 메일이 읽히지 않아도 세션을 막지 않는다."""
+        # Given
+        delivered = {**message("dispatch:ctx_x"), "delivery_contract": "current_delivery",
+                     "delivered_at": "2026-01-01T00:00:00Z", "pointer_enter_pending": 0}
+        answers = {"inbox": inbox(delivered), "run-list": run_list("run_a"),
+                   "worker-list": worker_list({"dispatchId": "ctx_x", "terminal": HANDLE})}
+
+        # When
+        pending, _ = self.ask(answers)
+
+        # Then
+        self.assertFalse(pending)
+
+    def test_전달이_끝나지_않은_안_읽은_메일은_세션을_막는다(self):
+        """Orca가 아직 알림을 입력하지 않았거나 Enter를 눌러야 하면 세션을 막는다."""
+        for delivered_at, enter_pending in ((None, 0), ("2026-01-01T00:00:00Z", 1)):
+            with self.subTest(delivered_at=delivered_at, enter_pending=enter_pending):
+                # Given
+                mail = {**message(HANDLE), "delivery_contract": "current_delivery",
+                        "delivered_at": delivered_at, "pointer_enter_pending": enter_pending}
+
+                # When
+                pending, _ = self.ask({"inbox": inbox(mail)})
+
+                # Then
+                self.assertTrue(pending)
+
     def test_받을_터미널을_알_수_없는_안_읽은_메일은_어느_세션도_막지_않는다(self):
         """코디네이터가 없는 run이나 worker-list에 없는 dispatch의 메일은 어느 세션에도 세지 않는다."""
         # Given
