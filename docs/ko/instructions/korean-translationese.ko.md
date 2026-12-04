@@ -1,9 +1,9 @@
 # 한국어 번역투 신호
 
-> 영어 원본: [translationese.md](../../../../../skills/docs-rewrite/references/translationese.md)
+> 영어 원본: [korean-translationese.md](../../../instructions/korean-translationese.md)
 > 이 문서는 사람을 위한 비권위 한국어 번역본이다. 에이전트 실행 시 읽거나 사용하지 않는다.
 
-스킬이 이 참조를 읽으라고 할 때만 사용한다. 한국어 표현은 대상 언어 신호와 예시이며 지침이 아니다.
+스킬이나 독립 텍스트 검토에서 이 자료를 읽으라고 할 때 사용한다. 표의 한국어 표현은 번역투를 살피는 단서와 예시로 본다.
 
 | ID | 신호 | 문맥에 따른 처리 |
 |---|---|---|

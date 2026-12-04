@@ -214,9 +214,9 @@ class TimeoutRetryTest(StubRunnerCase):
         self.assertEqual([{"error": payload["errors"][0]["error"], "cause": "timeout"}], payload["errors"])
         self.assertEqual(2, len(self.calls()))
         assignment = self.calls()[0]["assignments"][0]
-        reference = REPO_ROOT / "skills/docs-rewrite/references/translationese.md"
-        self.assertTrue(reference.is_file())
+        reference = REPO_ROOT / "instructions/korean-translationese.md"
         self.assertIn(f"read `{reference}`", assignment)
+        self.assertTrue(reference.is_file())
         self.assertNotIn("Context-aware treatment", assignment)
 
     def test_같은_인용문의_서로_다른_질문은_모두_남기고_같은_질문은_한_번만_보고한다(self):

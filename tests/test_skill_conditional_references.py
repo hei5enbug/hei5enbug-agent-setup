@@ -5,6 +5,8 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE_HEADER_LINES = 2
 
@@ -39,6 +41,24 @@ KEPT = (
 def section_of(skill: str, name: str) -> str:
     lines = (ROOT / "skills" / skill / "references" / name).read_text(encoding="utf-8").split("\n")
     return "\n".join(lines[REFERENCE_HEADER_LINES:]).rstrip("\n")
+
+
+@pytest.mark.parametrize(("reader", "link"), [
+    ("skills/docs-rewrite/SKILL.md", "../../instructions/korean-translationese.md"),
+    ("skills/technical-design-writer/references/korean-writing.md", "../../../instructions/korean-translationese.md"),
+])
+def test_두_스킬은_같은_한국어_번역투_신호표를_읽는다(reader, link):
+    """문장 다듬기와 기술 설계의 한국어 지침은 공용 번역투 신호표를 각각 한 번 읽도록 안내한다."""
+    # Given
+    source = ROOT / reader
+
+    # When
+    instructions = source.read_text(encoding="utf-8")
+
+    # Then
+    assert instructions.count(f"]({link})") == 1
+    assert (source.parent / link).is_file()
+    assert not (ROOT / "skills/docs-rewrite/references/translationese.md").exists()
 
 
 class ConditionalReferenceTest(unittest.TestCase):

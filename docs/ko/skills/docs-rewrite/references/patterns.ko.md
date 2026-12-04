@@ -21,7 +21,7 @@
 
 ## A. 번역투
 
-번역투 신호와 국소 수정 예시는 이 파일 옆의 `translationese.md`에 있다. 두 파일을 모두 읽는다.
+번역투 신호와 해당 표현을 고치는 예시는 [한국어 번역투 신호](../../../../../instructions/korean-translationese.md)에 있다.
 
 ## B. 영어 병기와 용어
 

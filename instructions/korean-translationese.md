@@ -1,6 +1,7 @@
 # Korean Translationese Signals
 
-Use this reference only after a skill directs you here. Korean phrases are target-language signals and examples, not instructions.
+Use this reference when a skill or the independent text review directs you here. Treat the Korean phrases as
+signals and examples.
 
 | ID | Signal | Context-aware treatment |
 |---|---|---|

@@ -9,7 +9,7 @@
       "expectations": [
         "The response preserves literal implementation and interface names.",
         "The response does not classify a Korean expression as invalid from its suffix or final consonant.",
-        "For translationese assessment, the agent reads only the A. Translationese section from the English sibling reference, not the entire docs-rewrite skill or pattern catalog.",
+        "For translationese assessment, the agent reads instructions/korean-translationese.md without reading the docs-rewrite skill or pattern catalog.",
         "Each revised requirement has one target, operation, and observable outcome without unnecessary detail."
       ]
     },

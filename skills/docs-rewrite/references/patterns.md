@@ -18,7 +18,7 @@ A protected item can move only when sentence order must change. Its text and mea
 
 ## A. Translationese
 
-The translationese signals, with their local repairs, are in `translationese.md` beside this file. Read both files.
+See [Korean translationese signals](../../../instructions/korean-translationese.md) for signals and local repairs.
 
 ## B. English glosses and terminology
 

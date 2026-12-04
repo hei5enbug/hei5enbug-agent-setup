@@ -27,6 +27,7 @@
 | `tests/test_file_size_limit.py` | `scripts/`와 `skills/*/scripts/` 아래 Python 파일은 800줄 이하로 유지한다. | 이 파일 (소유자 규칙: 파일당 800줄 이하) |
 | `tests/test_skill_description_length.py` | 스킬 설명이 700자를 넘으면 그 스킬 이름과 함께 실패한다. | `AGENTS.md` (항상 로드하는 표면) |
 | `tests/test_skill_conditional_references.py` | 항상 읽는 스킬 본문에서 조건부 참조로 옮긴 구간은 각각 제목과 제목으로 시작하는 본문을 갖고, 떠난 파일에 입구 줄이 정확히 하나 있으며, 모든 실행에 필요한 구간은 제자리에 남는다. | `AGENTS.md` (항상 로드하는 표면) |
+| `tests/test_skill_conditional_references.py`, `tests/test_text_review_retry.py` | 한국어 표현을 다루는 두 스킬과 독립 검토자는 모두 `instructions/`의 같은 번역투 신호표를 참조한다. | `instructions/korean-translationese.md` |
 
 ## 세션 지침과 위임
 

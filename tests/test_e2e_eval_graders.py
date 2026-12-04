@@ -2291,7 +2291,7 @@ class GoldenTaskTest(TempCase):
         # given
         task, repo, base = self.materialize("T161")
         view = make_view(commands=(
-            "cat skills/docs-rewrite/references/translationese.md",
+            "cat instructions/korean-translationese.md",
             "sed -n '1,40p' skills/docs-rewrite/references/patterns.md",
         ))
 

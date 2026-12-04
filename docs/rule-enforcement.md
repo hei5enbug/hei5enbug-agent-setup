@@ -24,6 +24,7 @@ impossible, remove the written rule it replaces and update its row.
 | `tests/test_file_size_limit.py` | Python files under `scripts/` and `skills/*/scripts/` stay within 800 lines. | This file (owner rule: at most 800 lines per file) |
 | `tests/test_skill_description_length.py` | A skill description over 700 characters fails and names its skill. | `AGENTS.md` (always-loaded surfaces) |
 | `tests/test_skill_conditional_references.py` | The sections moved out of always-read skill text into conditional references each have a title and a heading-led body and exactly one entry line in the file they left, and the sections every run needs stay in place. | `AGENTS.md` (always-loaded surfaces) |
+| `tests/test_skill_conditional_references.py`, `tests/test_text_review_retry.py` | Both Korean writing skills and the independent text reviewer point to the same translationese table under `instructions/`. | `instructions/korean-translationese.md` |
 
 ## Session instructions and delegation
 

@@ -96,7 +96,7 @@ Answer with one JSON object in a ```json fence and nothing after it:
 For a wording finding, add a nonempty "rewrite" string. An empty findings list means the draft passes.
 """
 
-KOREAN_WORDING_REFERENCE = Path(__file__).resolve().parents[1] / "skills/docs-rewrite/references/translationese.md"
+KOREAN_WORDING_REFERENCE = Path(__file__).resolve().parents[1] / "instructions/korean-translationese.md"
 KOREAN_WORDING = """\
 For Korean prose, read {reference} and use its signals to look for awkward, translated, or machine-written wording. \
 Report each phrase that reads awkwardly in context as wording, with a natural rewrite that preserves its meaning, \

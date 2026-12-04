@@ -40,9 +40,8 @@ in that order. Do not disturb meaning, spelling, spacing, or register merely to 
 
 ## Translationese assessment
 
-Read `../docs-rewrite/references/translationese.md` and apply its signals.
-Resolve the path from this skill directory. Never use an absolute path or host installation location.
-If the file is absent, apply the remaining rules here and report that the signal list was unavailable.
+Before assessing translationese, read [Korean translationese signals](../../../instructions/korean-translationese.md).
+If the file is absent, report it and apply the remaining rules here.
 
 Do not prohibit an expression from its string alone. Check its role in the sentence and change it only when
 a more direct expression preserves the same meaning.

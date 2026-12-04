@@ -7,7 +7,7 @@ import types
 from pathlib import Path
 
 SKILL = "technical-design-writer"
-TRANSLATIONESE = "translationese.md"
+TRANSLATIONESE = "korean-translationese.md"
 PATTERNS = "patterns.md"
 FORMAT_SCRIPT = "check_format.py"
 READ_COMMAND = re.compile(r"(?:^|\s)(?:cat|sed|rg|grep|head|tail|nl|less|more|awk|bat)\s")
