@@ -1,0 +1,44 @@
+{
+  "name": "h170-minimal",
+  "reps": 1,
+  "host_order": ["codex", "claude"],
+  "repeat_when": [],
+  "areas": {
+    "H170": {
+      "name": "Cross-repository member placement by difficulty",
+      "variants": ["h170-before", "h170-after"],
+      "baseline": "Use the same pinned before and after revisions for both effect cases.",
+      "runs": [
+        {
+          "issue": 170,
+          "variants": ["h170-before", "h170-after"],
+          "hosts": ["codex"],
+          "tasks": ["T240", "T233"],
+          "kind": "effect"
+        },
+        {
+          "issue": 170,
+          "variants": ["h170-before", "h170-after"],
+          "hosts": ["claude"],
+          "tasks": ["T233"],
+          "kind": "effect",
+          "condition": "Both Codex pairs have grades and both after runs pass all required checks."
+        }
+      ],
+      "records": [
+        {
+          "issue": 170,
+          "before": "h170-before",
+          "after": "h170-after",
+          "tasks": ["T240", "T233"],
+          "record_args": [],
+          "checks": [
+            "Compare required checks for each scheduled pair first.",
+            "Compare whole-run list-price cost and elapsed time. Keep the current route for differences within 10 percent.",
+            "Check that peak main-session request input tokens rise by at most 10 percent. Use per-run measurements for the route decision."
+          ]
+        }
+      ]
+    }
+  }
+}

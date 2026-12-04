@@ -13,26 +13,52 @@ QUESTION_TOOL = "request_user_input"
 FINAL_ANSWER_HEADER = re.compile(r"\AMessage Type: FINAL_ANSWER\s*\nTask name: [^\n]*\nSender: (/root/[^\n]+)\nPayload:\n?(.*)\Z", re.S)
 CHILD_ERROR_PREFIX = "Agent errored:"
 SHELL_WRAPPERS = frozenset({"bash", "sh", "zsh"})
-JS_COMMAND = re.compile(r"""\bcmd\s*:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\]|\\.)*)`)""", re.S)
+JS_IDENTIFIER = r"[A-Za-z_$][\w$]*"
+JS_STRING = r"""(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')"""
+JS_COMMAND = re.compile(rf"\bcmd\s*:\s*(?:{JS_STRING}|`((?:[^`\\]|\\.)*)`)", re.S)
+JS_CONST = re.compile(rf"\s*const\s+({JS_IDENTIFIER})\s*=\s*{JS_STRING}\s*;", re.S)
+JS_EXEC_START = re.compile(rf"\s*(?:(?:const\s+{JS_IDENTIFIER}\s*=\s*|text\(\s*)?await\s+)?"
+                           r"tools\.exec_command\s*\(\s*\{\s*")
+JS_ARG_END = re.compile(r"\s*[,}]")
 JS_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "0": "\0"}
 TOOL_STATEMENT = re.compile(r"\btools\.(\w+)\s*\(")
 SESSION_ARGUMENT = re.compile(r"\bsession_id\s*:\s*(\d+)")
 SCRIPT_HEADER = "Script "
 ESCAPE = re.compile(r"\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|(.))", re.S)
+JS_TEMPLATE_PART = re.compile(ESCAPE.pattern + rf"|\$\{{(?:\s*(?P<name>{JS_IDENTIFIER})\s*\}})?", re.S)
 
 
-def unescape_js(text: str) -> str:
-    """Decode the escapes of a JavaScript string literal body."""
-    def decode(match: re.Match[str]) -> str:
-        code = match.group(1) or match.group(2) or match.group(3)
-        return chr(int(code, 16)) if code else JS_ESCAPES.get(match.group(4), match.group(4))
-
-    return ESCAPE.sub(decode, text)
+def decode_js_escape(match: re.Match[str]) -> str:
+    code = match.group(1) or match.group(2) or match.group(3)
+    return chr(int(code, 16)) if code else JS_ESCAPES.get(match.group(4), match.group(4))
 
 
 def js_commands(source: str) -> list[str]:
-    """Every `cmd: "<literal>"` string in a JavaScript snippet, unescaped, in source order."""
-    return [unescape_js(next(part for part in match.groups() if part is not None)) for match in JS_COMMAND.finditer(source)]
+    """Extract command literals and resolve preceding string constants in a direct exec_command template."""
+    bindings: dict[str, str] = {}
+    end = 0
+    while declaration := JS_CONST.match(source, end):
+        name, double, single = declaration.groups()
+        bindings[name] = ESCAPE.sub(decode_js_escape, double if double is not None else single)
+        end = declaration.end()
+    direct = JS_EXEC_START.match(source, end) if bindings else None
+
+    def expand_template(template: str) -> str:
+        if any(part[0].startswith("$") and part["name"] not in bindings for part in JS_TEMPLATE_PART.finditer(template)):
+            return ESCAPE.sub(decode_js_escape, template)
+        return JS_TEMPLATE_PART.sub(
+            lambda part: bindings[part["name"]] if part["name"] is not None else decode_js_escape(part), template,
+        )
+
+    commands = []
+    for match in JS_COMMAND.finditer(source):
+        double, single, template = match.groups()
+        if template is not None and direct and match.start() == direct.end() and JS_ARG_END.match(source, match.end()):
+            commands.append(expand_template(template))
+        else:
+            body = next(part for part in (double, single, template) if part is not None)
+            commands.append(ESCAPE.sub(decode_js_escape, body))
+    return commands
 
 
 def command_text(command: Any) -> str | None:

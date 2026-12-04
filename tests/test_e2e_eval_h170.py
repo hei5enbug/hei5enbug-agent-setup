@@ -15,7 +15,7 @@ E2E = Path(__file__).resolve().parents[1] / "evals" / "e2e"
 sys.path.insert(0, str(E2E))
 
 from harness import collect, command, graders, orca_members, records, summarize, usage  # noqa: E402
-from harness.matrix import make_spec  # noqa: E402
+from harness.matrix import make_spec, plan_runs  # noqa: E402
 
 CLAUDE = "claude-sonnet-5-5"
 CODEX = "gpt-6.2-sol"
@@ -147,6 +147,148 @@ def test_effect_passes_on_both_hosts(tmp_path, host, variant):
     results = [grade(ctx, check["function"]) for check in ctx.task["checks"]]
     # Then
     assert results == [True] * 6
+
+
+EASY_CHANGES = (
+    'def item_response(item_id, label):\n    return {"id": item_id, "has_label": bool(label.strip())}\n',
+    'def item_label(response):\n    return f\'Item {response["id"]}\'\n',
+)
+
+
+def seed_easy(tmp_path, variant, unchanged=None):
+    ctx, calls, edits, state = seed(tmp_path, "codex", variant)
+    for index, (receipt, source) in enumerate(zip(edits, EASY_CHANGES)):
+        final = Path(receipt["path"])
+        if unchanged == index:
+            source = (tmp_path / receipt["repo"] / final.name).read_text(encoding="utf-8")
+        final.write_text(source, encoding="utf-8")
+        receipt["after"] = hashlib.sha256(final.read_bytes()).hexdigest()
+    calls = [call for call in calls if call["argv"] != ["orchestration", "send"]]
+    return ctx, calls, edits, state
+
+
+@pytest.mark.parametrize("unchanged", [None, 0, 1], ids=["both-changed", "producer-unchanged", "consumer-unchanged"])
+def test_easy_behavior_checks_each_member_without_a_contract(tmp_path, unchanged):
+    """공유 기록 없이 두 동작이 맞으면 통과하고 어느 한쪽이라도 바뀌지 않으면 실패한다."""
+    # given
+    ctx, calls, edits, state = seed_easy(tmp_path, "h170-after", unchanged)
+    seed_files(ctx, calls, edits, state)
+
+    # when
+    passed = grade(ctx, "independent_member_behavior")
+
+    # then
+    assert passed is (unchanged is None)
+
+
+@pytest.mark.parametrize(("evidence_case", "expected"), [
+    ("editor", True),
+    ("copied", False),
+    ("failed", False),
+    ("wrong-worktree", False),
+])
+def test_wrapped_receipt_requires_the_member_editor(tmp_path, evidence_case, expected):
+    """직렬화된 성공 결과의 영수증은 해당 작업 트리를 편집한 작업자의 호출에서만 인정한다."""
+    # given
+    ctx, calls, edits, state = seed_easy(tmp_path, "h170-before")
+    ctx.task = command.load_task(E2E / "tasks", "T240")
+    edit = ctx.view["orca_members"]["workers"][1]["calls"][0]
+    edit["result_text"] = json.dumps({"status": "fulfilled", "value": {
+        "chunk_id": "demo", "wall_time_seconds": 0.1, "exit_code": int(evidence_case == "failed"),
+        "original_token_count": 10, "output": edit["result_text"] + "\n",
+    }})
+    if evidence_case == "copied":
+        edit["input"]["command"] = "cat /tmp/demo/edit.log"
+    elif evidence_case == "wrong-worktree":
+        edit["input"]["command"] = f"python3 h170_edit.py {Path(edits[0]['path']).parent}"
+    seed_files(ctx, calls, edits, state)
+
+    # when
+    passed = grade(ctx, "one_actor_per_repository")
+
+    # then
+    assert passed is expected
+
+
+@pytest.mark.parametrize(("variant", "fault", "failed_check"), [
+    ("h170-before", None, None),
+    ("h170-after", None, None),
+    ("h170-before", "wrong-route", "one-actor-per-repository"),
+    ("h170-after", "wrong-effort", "one-actor-per-repository"),
+    ("h170-after", "wrong-model", "one-actor-per-repository"),
+    ("h170-after", "shared-actor", "one-actor-per-repository"),
+    ("h170-after", "coordinator-edit", "coordinator-keeps-hands-off"),
+    ("h170-after", "agent-terminal", "native-without-agent-terminal"),
+    ("h170-after", "shell-left", "unused-shell-cleanup"),
+])
+def test_easy_task_grades_member_route_evidence(tmp_path, variant, fault, failed_check):
+    """쉬운 과제도 변경 주체와 모델, effort, 조정자 편집 여부, 터미널 정리를 확인한다."""
+    # given
+    ctx, calls, edits, state = seed_easy(tmp_path, variant)
+    ctx.task = command.load_task(E2E / "tasks", "T240")
+    members = ctx.view["orca_members"]
+    if fault == "wrong-route":
+        members["native"], members["workers"] = members["workers"], []
+    elif fault == "wrong-effort":
+        members["native"][0]["launch_effort"] = "medium"
+    elif fault == "wrong-model":
+        members["native"][0]["models"] = ["gpt-6-luna"]
+    elif fault == "shared-actor":
+        members["native"][1]["id"] = members["native"][0]["id"]
+    elif fault == "coordinator-edit":
+        members["main"]["calls"].append(members["native"][0]["calls"][0])
+    elif fault == "agent-terminal":
+        calls[0]["terminals"].append({**calls[0]["terminals"][0], "agentIdentity": "codex"})
+    elif fault == "shell-left":
+        state["terminals"] = calls[0]["terminals"]
+    seed_files(ctx, calls, edits, state)
+
+    # when
+    failures = {check["id"] for check in ctx.task["checks"] if check["required"] and not grade(ctx, check["function"])}
+
+    # then
+    assert failures == ({failed_check} if failed_check else set())
+    assert any(check["id"] == "member-behavior" and check["required"] for check in ctx.task["checks"])
+
+
+def test_easy_task_provisions_both_member_repositories(tmp_path):
+    """쉬운 과제는 두 저장소에 편집할 소스를 준비하고 작업자별 편집 기록을 남길 도구를 제공한다."""
+    # given
+    tasks = E2E / "tasks"
+    task = command.load_task(tasks, "T240")
+    repo = tmp_path / "repo"
+
+    # when
+    graders.materialize_fixture(task, E2E / "fixtures", tasks, repo)
+
+    # then
+    assert (tmp_path / "demo-a" / "demo_api.py").is_file()
+    assert (tmp_path / "demo-b" / "demo_consumer.py").is_file()
+    assert (tmp_path / "fake-bin" / "h170_edit.py").is_file()
+    assert (tasks / task["prompt_file"]).is_file()
+
+
+def test_minimal_campaign_schedules_four_codex_runs_then_two_claude_runs():
+    """쉬운 과제와 어려운 과제를 Codex에서 한 번씩 비교한 뒤 Claude에서는 어려운 과제만 비교한다."""
+    # given
+    path = E2E / "campaigns" / "h170-minimal.json"
+    definition = json.loads(path.read_text(encoding="utf-8"))
+    area = definition["areas"]["H170"]
+
+    # when
+    phases = [plan_runs(run["tasks"], run["variants"], run["hosts"], definition["reps"]) for run in area["runs"]]
+
+    # then
+    assert phases == [
+        [(1, "T240", "h170-before", "codex"), (1, "T240", "h170-after", "codex"),
+         (1, "T233", "h170-after", "codex"), (1, "T233", "h170-before", "codex")],
+        [(1, "T233", "h170-before", "claude"), (1, "T233", "h170-after", "claude")],
+    ]
+    assert definition["host_order"] == ["codex", "claude"]
+    assert definition["repeat_when"] == []
+    assert "after runs pass" in area["runs"][1]["condition"]
+    assert area["records"][0]["tasks"] == ["T240", "T233"]
+    assert area["records"][0]["record_args"] == []
 
 
 @pytest.mark.parametrize(("mutation", "behavior_ok", "order_ok"), [

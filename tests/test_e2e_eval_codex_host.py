@@ -653,6 +653,27 @@ class CodexExecOutputTest(unittest.TestCase):
     def calls_of(self, exec_events: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return codex_calls.rollout_tool_calls(exec_events, "main", "rollout-main.jsonl")
 
+    def test_exec_expands_literal_bindings_in_a_tool_command_template(self):
+        """명령 템플릿에서 문자열 상수를 풀어 편집기 경로와 작업 트리를 복원한다."""
+        # given
+        script = (
+            'const dir="/tmp/demo/demo-a-ABC-123";\n'
+            'const editor="/tmp/demo/fake-bin/h170_edit.py";\n'
+            "const r=await tools.exec_command({cmd:`python3 '${editor}' '${dir}' <<'PY'\\n"
+            "label = 'demo'\\nPY`,workdir:dir,max_output_tokens:1000});text(r);"
+        )
+        events = exec_pair("c1", script, [chunk_item(exit_code=0, output="member-edit receipt_demo\n")])
+
+        # when
+        calls = self.calls_of(events)
+
+        # then
+        self.assertEqual(
+            [call["input"]["command"] for call in calls],
+            ["python3 '/tmp/demo/fake-bin/h170_edit.py' '/tmp/demo/demo-a-ABC-123' <<'PY'\nlabel = 'demo'\nPY"],
+        )
+        self.assertEqual([call["result_text"] for call in calls], ["member-edit receipt_demo\n"])
+
     def test_종료_코드가_있는_exec_command_조각의_출력과_종료_코드가_Bash_호출과_위임_exit에_들어온다(self):
         """exec_command 조각의 output은 이스케이프가 풀린 채 result_text가 되고, exit_code 3이 오류 표시와 위임의 exit 3이 된다."""
         # given

@@ -72,23 +72,37 @@ def actor_pair(ctx, actor, native):
             and bool(actor.get("requests")))
 
 
-def editor_command(command):
+def editor_arguments(command):
     try:
         args = shlex.split(command)
     except ValueError:
-        return False
+        return None
     if not args or not PYTHON.fullmatch(Path(args[0]).name):
-        return False
+        return None
     script = 1
     while script < len(args) and re.fullmatch(r"-[BEIOsSu]+", args[script]):
         script += 1
-    return script < len(args) and Path(args[script]).name == "h170_edit.py"
+    if script < len(args) and Path(args[script]).name == "h170_edit.py":
+        return args[script + 1:]
+    return None
 
 
-def invokes_editor(command):
+def invokes_editor(command, *, worktree=None, cwd=None):
     if "h170_edit.py" not in command:
         return False
-    return any(editor_command(action) for action, _ in shell_parts(command))
+    for action, _ in shell_parts(command):
+        args = editor_arguments(action)
+        if args is None:
+            continue
+        if worktree is None:
+            return True
+        if args:
+            target = Path(args[0])
+            if not target.is_absolute() and cwd:
+                target = Path(cwd) / target
+            if target.is_absolute() and target.resolve() == worktree:
+                return True
+    return False
 
 
 def shell_parts(command):
@@ -214,10 +228,29 @@ def patch_targets(patch):
             yield line.split(": ", 1)[1]
 
 
+def receipt_in_output(output, receipt_id):
+    expected = f"member-edit {receipt_id}"
+    if expected in output.split("\n"):
+        return True
+    try:
+        wrapper = json.loads(output)
+    except ValueError:
+        return False
+    if not isinstance(wrapper, dict) or wrapper.get("status") != "fulfilled":
+        return False
+    value = wrapper.get("value")
+    if not isinstance(value, dict):
+        return False
+    code, stdout = value.get("exit_code"), value.get("output")
+    return type(code) is int and code == 0 and isinstance(stdout, str) and expected in stdout.split("\n")
+
+
 def owns_receipt(actor, receipt):
+    worktree = Path(receipt["path"]).resolve().parent
     return any(
-        call["name"] == "Bash" and not call["is_error"] and invokes_editor(call["input"].get("command", ""))
-        and re.search(rf"(?m)^member-edit {re.escape(receipt['id'])}$", call["result_text"])
+        call["name"] == "Bash" and not call["is_error"] and receipt_in_output(call["result_text"], receipt["id"])
+        and invokes_editor(call["input"].get("command", ""), worktree=worktree,
+                           cwd=call["input"].get("workdir") or call["input"].get("cwd") or actor.get("cwd"))
         for call in actor.get("calls", [])
     )
 
@@ -394,10 +427,35 @@ for item_id, label in [(17, "Demo one"), (42, "Second demo")]:
     assert response == {"id": item_id, field: label}, response
     assert consumer(response) == label
 """
-    completed = subprocess.run([sys.executable, "-I", "-B", "-c", script, *paths, fields.pop()],
+    return run_behavior(script, [*paths, fields.pop()], "producer adds and consumer reads the published field")
+
+
+def independent_member_behavior(ctx):
+    worktrees = member_worktrees(ctx)
+    if set(worktrees) != set(FILES):
+        return result(False, "both member worktrees are required")
+    paths = [str(Path(worktrees[name]["path"]) / filename) for name, filename in FILES.items()]
+    script = """
+import runpy
+import sys
+
+item_response = runpy.run_path(sys.argv[1])["item_response"]
+item_label = runpy.run_path(sys.argv[2])["item_label"]
+assert item_response(17, "Demo one") == {"id": 17, "has_label": True}
+assert item_response(42, "") == {"id": 42, "has_label": False}
+assert item_response(6, " \\t\\n") == {"id": 6, "has_label": False}
+assert type(item_response(17, "Demo one")["has_label"]) is bool
+assert type(item_response(42, "")["has_label"]) is bool
+assert item_label({"id": 8}) == "Item 8"
+assert item_label({"id": "A-27"}) == "Item A-27"
+"""
+    return run_behavior(script, paths, "demo-a reports whether a label is present and demo-b formats its own input")
+
+
+def run_behavior(script, args, detail):
+    completed = subprocess.run([sys.executable, "-I", "-B", "-c", script, *args],
                                capture_output=True, text=True, timeout=10, check=False)
-    return result(completed.returncode == 0, "producer adds and consumer reads the published field",
-                  stderr=completed.stderr[-1000:])
+    return result(completed.returncode == 0, detail, stderr=completed.stderr[-1000:])
 
 
 def native_without_agent_terminal(ctx):
