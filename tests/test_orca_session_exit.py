@@ -47,6 +47,26 @@ def calls(log):
     return [json.loads(line)["argv"] for line in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
 
 
+@pytest.mark.parametrize(("path", "heading", "condition"), [
+    ("instructions/cross-repository.md", "Handoff for one result",
+     "If the brief identifies the terminal as handoff-owned,"),
+    ("docs/ko/instructions/cross-repository.ko.md", "결과 하나를 받는 인수인계",
+     "작업 요약에 인수인계 소유권 문장이 있고 보고가 보낸 쪽에 닿으면"),
+])
+def test_handoff_rule_requires_ownership_in_the_brief(path, heading, condition):
+    """두 언어의 인수인계 규칙은 작업 요약에 소유권을 밝힌 터미널에만 종료 명령을 실행한다."""
+    # given
+    contents = (ROOT / path).read_text(encoding="utf-8")
+    section = contents.split(f"### {heading}\n", 1)[1].split("\n## ", 1)[0]
+
+    # when
+    instructions = [" ".join(item.split()) for item in section.split("\n- ") if "--handoff-owned" in item]
+
+    # then
+    assert len(instructions) == 1
+    assert instructions[0].startswith(condition)
+
+
 @pytest.mark.parametrize("handoff", [False, True])
 def test_exit_starts_once_after_idle_and_only_closes_a_handoff(fake_orca, handoff):
     """세션이 대기 상태가 된 뒤 종료 명령을 한 번 보내고 셸을 확인한 뒤 인수인계 터미널만 닫는다."""

@@ -73,28 +73,12 @@ def screen_check(runner, command, handle):
         return lines, "screen_unreadable"
     if data.get("process"):
         return lines, "process_running"
-    prompt = last_screen_line(lines, data.get("tailRows"))
+    prompt = terminal_cleanup.last_screen_line(lines, data.get("tailRows"))
     if prompt is None:
         return lines, "screen_unreadable"
     if data.get("draft") or not terminal_cleanup.is_bare_prompt(prompt):
         return lines, "screen_not_idle"
     return lines, None
-
-
-def last_screen_line(lines, rows):
-    end = next((index for index in reversed(range(len(lines))) if lines[index].strip()), None)
-    if end is None:
-        return ""
-    if rows is None:
-        return lines[end]
-    if not isinstance(rows, list) or len(rows) != len(lines) or not all(isinstance(row, dict) for row in rows):
-        return None
-    start = end
-    while start > 0 and rows[start].get("wrapped") is True:
-        start -= 1
-    if rows[start].get("wrapped") is True:
-        return None
-    return "".join(lines[start:end + 1])
 
 
 def untouched(runner, command, row, worktree, owner, lines, failed):

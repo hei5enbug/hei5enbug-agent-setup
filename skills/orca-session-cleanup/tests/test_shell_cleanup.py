@@ -7,6 +7,7 @@ from test_session_overview import FakeOrca, NOW_MS, agent, ok, run, worktree
 
 LOCAL = "local"
 PROMPT = "demo % "
+RIGHT_PROMPT = "demo \ue0b0 ls         12:34 \ue0b0"
 
 
 class ShellOrca(FakeOrca):
@@ -124,6 +125,8 @@ def test_overview_lists_shells_and_only_preselects_proven_idle_candidates(tmp_pa
     main = fake.shell("main")
     fake.wts["main"]["isMainWorktree"] = True
     fake.shell("orphan", orphaned=True)
+    right_prompt = fake.shell("right-prompt", orphaned=True)
+    fake.screens[right_prompt["handle"]] = [RIGHT_PROMPT]
     fake.shell("restored", lastOutputAt=None)
     fake.record(fake.shell("recorded"))
     fake.record(fake.shell("owner-running"), "demo-live")
@@ -145,7 +148,7 @@ def test_overview_lists_shells_and_only_preselects_proven_idle_candidates(tmp_pa
     # then
     assert "shells_without_agent" in data
     rows = {row["handle"]: row for row in data["shells_without_agent"]}
-    expected = {"term_new", "term_main", "term_orphan", "term_restored", "term_recorded",
+    expected = {"term_new", "term_main", "term_orphan", "term_right-prompt", "term_restored", "term_recorded",
                 "term_owner-running", "term_neighbor"}
     if not mapped:
         expected |= {"term_pushed", "term_hidden-agent"}
@@ -186,7 +189,7 @@ def test_overview_extends_a_truncated_terminal_list(tmp_path):
 
 @pytest.mark.parametrize("problem,reason", [
     ("typed", "screen_not_idle"), ("wrapped", "screen_not_idle"), ("output", "screen_not_idle"),
-    ("running", "process_running"),
+    ("right-prompt", "screen_not_idle"), ("running", "process_running"),
     ("pty", "identity_changed"), ("incarnation", "identity_changed"), ("failed_read", "screen_unreadable"),
     ("remote", "execution_host"), ("unresolved", "execution_host"), ("current", "current_terminal"),
     ("unknown_process", "process_unreadable"), ("agent", "agent_running"), ("idle", None),
@@ -206,6 +209,8 @@ def test_close_rechecks_every_approved_shell(tmp_path, capsys, problem, reason):
     if problem == "wrapped":
         fake.screens[handle] = [PROMPT + "echo draft", "still typing %"]
         fake.screen_rows[handle] = [{"wrapped": False}, {"wrapped": True}]
+    if problem == "right-prompt":
+        fake.screens[handle] = [RIGHT_PROMPT]
     if problem in ("running", "agent"):
         fake.child(target, "codex" if problem == "agent" else "sleep")
     if problem in ("pty", "incarnation"):

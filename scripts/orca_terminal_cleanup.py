@@ -13,6 +13,7 @@ from collections.abc import Callable
 
 PROMPT_ENDINGS = ("%", "$", "#", ">", "❯")
 POWERLINE_SEPARATOR = re.compile(r"[\ue0a0-\ue0d7]")
+RIGHT_PROMPT_GAP = re.compile(r"\S(?:\s{2,}|\t)\S")
 BANNER = "Last login"
 BUDGET_SECONDS = 4.0
 
@@ -22,12 +23,12 @@ Run = Callable[..., "dict | None"]
 def is_bare_prompt(line: str) -> bool:
     """True for a line that is a shell prompt with nothing typed after it."""
     text = line.rstrip()
-    if POWERLINE_SEPARATOR.search(text):
-        return POWERLINE_SEPARATOR.fullmatch(text[-1]) is not None
-    if not text.endswith(PROMPT_ENDINGS):
-        return False
     before = text[:-1]
-    return not any(ending in before for ending in PROMPT_ENDINGS) and (
+    if any(ending in before for ending in PROMPT_ENDINGS):
+        return False
+    if POWERLINE_SEPARATOR.search(text):
+        return POWERLINE_SEPARATOR.fullmatch(text[-1]) is not None and not RIGHT_PROMPT_GAP.search(text)
+    return text.endswith(PROMPT_ENDINGS) and (
         not before or before[-1].isspace() or text.endswith("❯")
     )
 
@@ -85,6 +86,27 @@ def screen_lines(screen: dict | None) -> list[str]:
     return [line for line in lines or () if line.strip()]
 
 
+def last_screen_line(lines: list[str], rows: object) -> str | None:
+    """Return the last nonblank logical line, or None when wrapped rows cannot be joined."""
+    end = next((index for index in reversed(range(len(lines))) if lines[index].strip()), None)
+    if end is None:
+        return ""
+    if rows is None:
+        return lines[end]
+    if not isinstance(rows, list) or len(rows) != len(lines) or not all(isinstance(row, dict) for row in rows):
+        return None
+    parts = [lines[end]]
+    while rows[end].get("wrapped") is True:
+        if end == 0:
+            return None
+        end -= 1
+        spaces = rows[end].get("trailingSpaces", 0)
+        if type(spaces) is not int or spaces < 0:
+            return None
+        parts.extend((" " * spaces, lines[end]))
+    return "".join(reversed(parts))
+
+
 def worktree_terminals(run: Run, worktree: str) -> list[dict] | None:
     payload = run("terminal", "list", "--worktree", f"id:{worktree}")
     result = payload.get("result") if payload else None
@@ -118,8 +140,9 @@ def idle_shell(run: Run, handle: str, pty_id: str) -> bool:
     if (screen is None or screen.get("handle") != handle or screen.get("ptyId", pty_id) != pty_id
             or screen.get("limited") or screen.get("truncated")):
         return False
-    lines = screen_lines(screen)
-    return bool(lines) and is_bare_prompt(lines[-1])
+    lines = lines_of(screen.get("tail"))
+    prompt = last_screen_line(lines, screen.get("tailRows")) if lines is not None else None
+    return prompt is not None and is_bare_prompt(prompt)
 
 
 def sibling_terminals(run: Run, own_handle: str) -> list[dict]:

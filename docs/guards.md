@@ -315,14 +315,16 @@ For terminal ownership, the hook uses the successful JSON output of a standalone
 create it records the terminal only when the immediate scoped list contains exactly one. Retry, joined, and
 replayed responses supply no ownership record. At turn end the run checks the recorded shells across worktrees,
 including main clones. It matches the PTY, checks for an idle prompt and no other process, and honors terminals kept
-for the user. The same checks apply to immediate closure after reading a command's output.
+for the user. It joins wrapped screen rows before checking the prompt. The same checks apply to immediate closure
+after reading a command's output.
 
 The never-used check in `scripts/orca_terminal_cleanup.py` requires complete output containing only prompts and a
-final screen read with one empty prompt. Prompt endings include Powerline and Nerd Font separators U+E0A0 through
-U+E0D7. Separator glyphs may repeat between segments. An earlier command, draft, process, or failed read keeps the
-terminal open. Typed input ending in a separator glyph can look like a prompt when no draft or earlier command
-reveals it. The first-terminal check for work outside Orca terminals also requires a fresh ownership record,
-the original host and PTY, and a single terminal in the new worktree.
+final screen read with one empty prompt. Powerline and Nerd Font separators U+E0A0 through U+E0D7 can end a prompt
+and repeat between its segments. An earlier plain prompt marker or an internal gap of two or more spaces or a tab
+makes a line ending in a separator ambiguous. An ambiguous line, earlier command, draft, process, or failed read
+keeps the terminal open. Typed input ending in a separator glyph can look like a prompt when no draft or earlier
+command reveals it. The first-terminal check for work outside Orca terminals also requires a fresh ownership
+record, the original host and PTY, and a single terminal in the new worktree.
 
 The run checks one worktree at a time. It keeps the worktree when it is a main clone, the worktree the session works in,
 a worktree with a child worktree, or one on a branch whose worktree the run removed earlier in the session; when a worker

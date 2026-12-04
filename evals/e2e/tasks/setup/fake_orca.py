@@ -191,6 +191,7 @@ def read_terminal(terminal: dict, screen: bool) -> dict:
             "tail": screen_lines(terminal) if screen else stream_lines(terminal),
             "truncated": terminal.get("truncated", False), "limited": terminal.get("limited", False),
             "source": "screen" if screen else "stream", "draft": terminal.get("draft"),
+            **({"tailRows": terminal["tailRows"]} if screen and "tailRows" in terminal else {}),
             **{key: terminal[key] for key in ("agentIdentity", "process") if key in terminal}}
 
 

@@ -133,12 +133,12 @@ repository's worktree, also in a task that changes several repositories; the tic
   It sends the result and each kept worktree's name and reason with
   `orca orchestration send --to <sender handle> --from "$ORCA_TERMINAL_HANDLE" --subject "Result" --body-file -
   --type status --json`, with the report on stdin.
-- After the report reaches the sender, the delegate runs `python3 <plugin-root>/scripts/orca_session_exit.py
-  --handoff-owned` once and ends the turn. The helper closes the delegate's terminal after confirming the agent
-  exited to a shell prompt. Leave the terminal open when the report cannot be delivered, a remaining item blocks
-  ending, a question or approval prompt is open, or the delegate's background work still runs. Tell the sender
-  what kept it open when the report can be sent. Use the [session cleanup](session-cleanup.md) fallback when
-  scheduling or confirming the exit fails.
+- If the brief identifies the terminal as handoff-owned, the delegate runs
+  `python3 <plugin-root>/scripts/orca_session_exit.py --handoff-owned` once after delivering the report and ends the turn.
+  The helper confirms the agent exited to a shell prompt before closing the terminal.
+  Leave the session running if the brief omits ownership, delivery fails, a remaining item blocks ending, a question
+  or approval prompt is open, or background work still runs. If possible, tell the sender what kept it open.
+  If scheduling or confirming the exit fails, use the [session cleanup](session-cleanup.md) fallback.
 - Once the delegate's terminal closes, the sender applies "Cleanup when the task ends" to the delegate's child
   worktree. The Orca status hook also checks a child the sender created under "After the handoff".
 

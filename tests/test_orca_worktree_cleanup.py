@@ -677,14 +677,21 @@ def test_터미널_밖에서_작업하기_전에_새_워크트리의_빈_터미�
     assert [call[:2] for call in relevant] == expected
 
 
-@pytest.mark.parametrize("condition", ["ready", "typed", "busy", "replaced", "unreadable", "protected", "other-session"])
+@pytest.mark.parametrize("condition", [
+    "ready", "typed", "wrapped", "right-prompt", "busy", "replaced", "unreadable", "protected", "other-session",
+])
 def test_출력을_읽은_뒤_기록한_셸의_소유권과_빈_프롬프트를_확인하고_닫는다(world, condition):
+    """기록한 셸의 프롬프트가 비어 있을 때만 닫고, 줄바꿈이나 오른쪽 프롬프트에 가려진 입력도 보존한다."""
     # given
     terminal = world.created_shell()
     handle = terminal["handle"]
     world.edit_terminal(handle, prompt=POWERLINE, history=[POWERLINE + "echo demo", "demo"])
     world.orca("terminal", "read", "--terminal", handle)
-    changes = {"typed": {"typed": "ls"}, "busy": {"process": "sleep 20", "screen": [POWERLINE]},
+    changes = {"typed": {"typed": "ls"},
+               "wrapped": {"screen": ["demo % printf demo", "> "],
+                           "tailRows": [{"wrapped": False, "trailingSpaces": 1}, {"wrapped": True}]},
+               "right-prompt": {"screen": [POWERLINE + "ls         12:34 \ue0b0"]},
+               "busy": {"process": "sleep 20", "screen": [POWERLINE]},
                "replaced": {"ptyId": "pty_replaced"}, "unreadable": {"readFails": True}}
     world.edit_terminal(handle, **changes.get(condition, {}))
     protection = world.terminal_action("keep-terminal", handle) if condition == "protected" else None
@@ -720,8 +727,11 @@ def test_턴_끝에는_프로세스가_끝난_기록된_셸을_주_클론에서�
     handle = world.created_shell()["handle"]
     protected = world.created_shell()["handle"]
     replaced = world.created_shell()["handle"]
+    wrapped = world.created_shell()["handle"]
     world.edit_terminal(handle, prompt=POWERLINE, history=[POWERLINE + "echo demo", "demo"], process="sleep 20")
     world.edit_terminal(replaced, ptyId="pty_replaced")
+    world.edit_terminal(wrapped, screen=["demo % printf demo ", "> "],
+                        tailRows=[{"wrapped": False}, {"wrapped": True}])
     deferred = world.terminal_action("close-terminal", handle)
     keep = world.terminal_action("keep-terminal", protected)
     world.edit_terminal(handle, process=None)
@@ -733,7 +743,7 @@ def test_턴_끝에는_프로세스가_끝난_기록된_셸을_주_클론에서�
     assert deferred.returncode == 1
     assert keep.returncode == 0
     assert handle not in world.terminals()
-    assert {protected, replaced, "term_unowned", "term_demo_a", "term_sender"} <= world.terminals()
+    assert {protected, replaced, wrapped, "term_unowned", "term_demo_a", "term_sender"} <= world.terminals()
     assert world.repo.exists()
 
 
