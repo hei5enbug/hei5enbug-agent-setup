@@ -28,6 +28,26 @@ class CommonRulesTest(unittest.TestCase):
                 with self.subTest(host=host, phrase=phrase):
                     self.assertIn(phrase, context)
 
+    def test_운영_시스템에_큰_부하가_걸리는_조회는_더_좁힐_수_없을_때만_묻는다(self):
+        """운영 조회의 세 가지 예외와 승인 조건을 명시하고, 그 밖의 조회는 묻지 않는다."""
+        # Given
+        reference = REPO_ROOT / "instructions/infrastructure-access.md"
+
+        # When
+        access = " ".join(reference.read_text(encoding="utf-8").split())
+
+        # Then
+        for rule in (
+            "Ask before a production read that could put critical load on a shared system",
+            "when the task needs it and no narrower read answers the question",
+            "A PostgreSQL read whose plan exceeds the cost or row limit",
+            "A Kubernetes or cloud query across a whole cluster or all namespaces",
+            "A log read with neither a start time nor a line limit",
+            "Run every other read without asking",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, access)
+
     def test_답변은_추천을_먼저_두고_처음_읽는_사람에게_간결하며_기존_스레드에는_새_내용만_더한다(self):
         """결정을 묻는 답변은 추천과 이유를 먼저 쓰고, 필요한 내용만 한 가지로 읽히게 쓰며, 기존 스레드에는 새 내용만 더한다."""
         # Given

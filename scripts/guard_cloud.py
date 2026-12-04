@@ -100,8 +100,8 @@ def _metadata_output(output):
     return len(contexts) == 1 and "{" not in template[offset:] and "}" not in template[offset:]
 
 
-def _kube_context(args, env, cwd, explicit_context):
-    argv = ["kubectl"]
+def _kube_context(args, env, cwd, explicit_context, cli="kubectl"):
+    argv = [cli]
     if option_value(args, longs=("--kubeconfig",)):
         argv += ["--kubeconfig", option_value(args, longs=("--kubeconfig",))]
     return explicit_context or guard_shell._lookup([*argv, "config", "current-context"], env, cwd) or "(current)"
@@ -112,14 +112,31 @@ def _production_name(name):
     return db_read_policy.is_production(name.replace("/", " "))
 
 
-def _kube_target(args, env, cwd, explicit_context, context=None):
+def _kube_target(args, env, cwd, explicit_context, context=None, namespace=None):
     kubeconfig = option_value(args, longs=("--kubeconfig",)) or env.get("KUBECONFIG") or "(default)"
     context = context or _kube_context(args, env, cwd, explicit_context)
-    namespace = option_value(args, "-n", ("--namespace",)) or "(default)"
+    namespace = namespace or option_value(args, "-n", ("--namespace",)) or "(default)"
     return f"{kubeconfig} {context}/{namespace}"
 
 
-def _kubectl_rules(kind, args, env, cwd):
+def _all_namespaces(args):
+    for arg in reversed(args):
+        flag, _, value = arg.partition("=")
+        if flag in ("-A", "--all-namespaces"):
+            return arg == flag or value.lower() in ("true", "t", "1")
+    return False
+
+
+def _unbounded_logs(args):
+    if option_value(args, longs=("--since",)) or option_value(args, longs=("--since-time",)):
+        return False
+    try:
+        return int(option_value(args, longs=("--tail",)) or "-1") < 0
+    except ValueError:
+        return True
+
+
+def _kubectl_rules(kind, args, env, cwd, cli="kubectl"):
     secret = _matches(kind, (("create", "token"),)) or (kind[:2] == ["config", "view"] and _has_flag(args, "--raw"))
     if kind[:1] == ["get"]:
         raw = option_value(args, longs=("--raw",))
@@ -135,16 +152,21 @@ def _kubectl_rules(kind, args, env, cwd):
         args, longs=("--dry-run",)) in ("client", "server")
     own_args = args[:args.index("--")] if "--" in args else args
     forced = any(arg in ("--force", "--prune") or arg.startswith(("--force=", "--prune=")) for arg in own_args)
+    read = _matches(kind, KUBECTL_READS)
+    all_namespaces = read and _all_namespaces(own_args)
+    broad_read = all_namespaces or (kind[:1] == ["logs"] and _unbounded_logs(own_args))
 
     @functools.cache
     def context():
-        return _kube_context(args, env, cwd, option_value(args, longs=("--context",)))
+        return _kube_context(args, env, cwd, option_value(args, longs=("--context",)), cli if broad_read else "kubectl")
 
     def target():
-        return _kube_target(args, env, cwd, None, context())
+        return _kube_target(args, env, cwd, None, context(), "(all namespaces)" if all_namespaces else None)
 
-    return Rules(secret=secret, dry_run=dry_run, always=forced, read=_matches(kind, KUBECTL_READS), target=target,
-                 write=kind[:1] == ["config"], critical=lambda: _destructive(kind) and _production_name(context()))
+    critical_read = broad_read and not secret and not dry_run and _production_name(context())
+    return Rules(secret=secret, dry_run=dry_run, always=forced or critical_read, read=read, target=target,
+                 write=kind[:1] == ["config"],
+                 critical=lambda: critical_read or (_destructive(kind) and _production_name(context())))
 
 
 HELM_READS = (

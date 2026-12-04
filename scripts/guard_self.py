@@ -63,7 +63,7 @@ GUARD_CODE = re.compile(
 GUARD_ENTRY = (Path(__file__).resolve().parent / "approval_guard.py").resolve()
 PYTHON_EXEC = re.compile(r"subprocess|os\.system|os\.exec|os\.spawn|os\.popen|runpy|\bexec\s*\(|Popen")
 CLI_RULES = {
-    "kubectl": _kubectl_rules, "oc": _kubectl_rules, "helm": _helm_rules, "az": _az_rules,
+    "kubectl": _kubectl_rules, "oc": functools.partial(_kubectl_rules, cli="oc"), "helm": _helm_rules, "az": _az_rules,
     "terraform": _terraform_rules, "tofu": _terraform_rules, "aws": _aws_rules, "gcloud": _gcloud_rules,
     "gsutil": _gsutil_rules, "docker": _docker_rules,
     "podman": functools.partial(_docker_rules, engine="podman"),

@@ -9,7 +9,7 @@
 
 `PreToolUse` 훅은 Bash, MCP, Claude 파일 도구(`Read`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`),
 Codex `apply_patch` 호출 전에 `scripts/approval_guard.py`를 실행합니다. 같은 스크립트가 `PermissionRequest`,
-`PostToolUse`, `PostToolUseFailure`, `UserPromptSubmit`도 처리합니다. 양쪽 호스트에서 읽기는 승인 없이 실행됩니다. 호출은 세 층 중
+`PostToolUse`, `PostToolUseFailure`, `UserPromptSubmit`도 처리합니다. 일반 조회는 승인 없이 실행됩니다. 호출은 세 층 중
 하나에 들어가거나, 거부되거나, 통과합니다.
 
 | 판정 | 동작 |
@@ -43,6 +43,9 @@ Codex `apply_patch` 호출 전에 `scripts/approval_guard.py`를 실행합니다
    DELETE 같은 파괴적 메서드를 쓴 `curl`. 이름에 삭제 단어가 든 MCP 도구와 action
 8. 샌드박스 보호 없는 Codex 실행
 9. 가드가 분류하지 못한 호출과 텍스트에 파괴적 작업이 있는 분류 불가 호출(스크립트와 실행형 도구의 코드 입력 포함)
+10. `-A` 또는 `--all-namespaces`를 켜고 모든 네임스페이스를 조회하는 운영 `kubectl`·`oc` 호출과,
+    `--since`, `--since-time`, 0 이상인 `--tail` 중 어느 것도 지정하지 않은 운영 `logs` 호출.
+    그 밖의 인프라 조회 부하는 [인프라 접근](../instructions/infrastructure-access.ko.md)을 참고합니다.
 
 ## 로컬 범위 예외
 
@@ -125,7 +128,7 @@ Codex `apply_patch` 호출 전에 `scripts/approval_guard.py`를 실행합니다
 
 | CLI | 읽기 | 비밀 (거부) | 민감 (세션) | 매번 | 프롬프트의 대상 |
 |---|---|---|---|---|---|
-| `kubectl`, `oc` | `get`, `describe`, `logs`, `diff`, `config view`, `config get-contexts`, `config current-context`, `--dry-run=client` 또는 `--dry-run=server`가 붙은 모든 호출 | 값을 출력하는 출력 형식이 붙은 `get secret`(이름, 네임스페이스, UID, 레이블, 소유자 참조, finalizer, 타임스탬프, 리소스 버전, `type`, `kind`, `apiVersion`, `immutable`만 읽는 `jsonpath` 또는 `custom-columns` 템플릿은 읽기입니다. `annotations`에는 마지막으로 적용한 매니페스트가 들어갈 수 있으므로 계속 비밀로 분류합니다), `secrets` 경로의 `get --raw`, `config view --raw`, `create token` | `exec ... env` 또는 `printenv` | `delete`, `drain`, `--` 앞의 `--force`·`--prune`, `exec` 안의 파괴적 명령 | kubeconfig, 그다음 컨텍스트 / 네임스페이스 |
+| `kubectl`, `oc` | 위 10번에 해당하는 운영 조회를 제외한 `get`, `describe`, `logs`, `diff`, `config view`, `config get-contexts`, `config current-context`, `--dry-run=client` 또는 `--dry-run=server`가 붙은 모든 호출 | 값을 출력하는 출력 형식이 붙은 `get secret`(이름, 네임스페이스, UID, 레이블, 소유자 참조, finalizer, 타임스탬프, 리소스 버전, `type`, `kind`, `apiVersion`, `immutable`만 읽는 `jsonpath` 또는 `custom-columns` 템플릿은 읽기입니다. `annotations`에는 마지막으로 적용한 매니페스트가 들어갈 수 있으므로 계속 비밀로 분류합니다), `secrets` 경로의 `get --raw`, `config view --raw`, `create token` | `exec ... env` 또는 `printenv` | `delete`, `drain`, `--` 앞의 `--force`·`--prune`, `exec` 안의 파괴적 명령, 위 10번의 운영 조회 | kubeconfig, 그다음 컨텍스트 / 네임스페이스 |
 | `helm` | `list`, `status`, `get notes`, `repo list` | 없음 | `get all`, `get manifest`, `get values` | `uninstall` | kubeconfig, 그다음 컨텍스트 / 네임스페이스 |
 | `az` | `list`, `show`, `exists`, `query`, `query-*`, `version`; `--resource` 없이 `https://management.azure.com`이나 풀 수 없는 변수 URL에 보내는 `rest` GET | `keyvault secret show`와 `download`, `list-keys`, `account get-access-token`, Key Vault `/secrets`·`/keys` URL에 대한 `rest` GET | 없음 | `delete`, `purge`, `rest` DELETE | 구독 / 리소스 그룹 |
 | `terraform`, `tofu` | `plan`, `show`, `validate`, `state list`, `fmt -check`, `-json`·`-raw` 없는 `output` | 없음 | `state show`, `state pull`, `output -json`, `output -raw` | `destroy`, `apply -destroy`, `state rm` | 디렉터리 : 워크스페이스 |
@@ -199,8 +202,9 @@ worker가 세션 폴더 밖에 접근하면 쓰기입니다.
 세그먼트나 파일 출력이 있어도 명령 전체를 쓰기로 봅니다. 가드가 다루는 읽기는 나머지 세그먼트가 `grep`, `head`, `jq` 같은 필터이고,
 출력 리다이렉션이 `/dev/null` 또는 `2>&1`로만 가는 경우에만 읽기로 남습니다.
 `sudo`, `env`, `nice`, `time` 같은 래퍼는 옵션과 함께 건너뛰고 나서 실행 파일을 읽습니다.
-쓰기와 매번 묻는 호출의 대상은 플래그나 환경 변수에서 가져옵니다. 둘 다 없으면 그 호출에 대해서만
-`kubectl config current-context`와 `az account show`를 3초 제한으로 실행합니다.
+쓰기와 매번 묻는 호출의 대상은 플래그나 환경 변수에서 가져옵니다. 둘 다 없으면
+`kubectl config current-context`와 `az account show`를 3초 제한으로 실행합니다. 모든 네임스페이스를 조회하거나 범위 제한 없이
+로그를 조회할 때 `--context`가 없으면 해당 조회와 같은 CLI 및 kubeconfig로 현재 컨텍스트를 확인합니다.
 
 `psql` 읽기는 `PGOPTIONS`에 `-c default_transaction_read_only=on -c statement_timeout=60000`을 더한
 서브셸에서 실행하도록 다시 써서, 가드의 읽기 검사가 함수 호출을 놓치더라도 서버가 쓰기를 거부하게 하고 이 옵션이 뒤따르는 명령에 남지 않게 합니다.
@@ -239,7 +243,7 @@ Python 인라인 코드, heredoc, 표준 입력 파일, 스크립트 파일은
 이름에 넘겨 주고, `globals()`나 변수처럼 다른 네임스페이스는 풀지 않고 세션 쓰기를 유지합니다.
 변수, `input()`, 표준 입력을 받는 `exec`·`eval`은 이전 결과인 세션 쓰기를 유지하며, 스크립트의 나머지 부분에 대한 자격 증명·
 설치된 코드·보호된 위치 판정도 그대로 받습니다. Node와 그 밖의 셸·Python이 아닌 실행 파일은 통과합니다.
-읽기는 승인 없이 실행하고 쓰기는 세션 쓰기 승인이 필요합니다. 파괴·강제·비밀 호출은 기존 규칙을 따릅니다.
+일반 조회는 승인 없이 실행하고 쓰기는 세션 쓰기 승인이 필요합니다. 파괴·강제·비밀 호출은 기존 규칙을 따릅니다.
 읽을 수 없거나 더 큰 스크립트 파일은 분류 불가입니다. 검사한 셸 스크립트가 대상 CLI를 언급하거나
 `boto3`, `azure`, `kubernetes`, `psycopg`, `psycopg2`, `pymysql`, `sqlalchemy`, `pymongo`, `redis`,
 `google.cloud`를 가져오지만 호출을 분류하지 못한 경우도 분류 불가입니다. 이런 호출은 텍스트에 파괴적 작업이 없으면 쓰기이고,
@@ -601,9 +605,10 @@ Claude의 `defaultMode: dontAsk`는 가드가 요청하는 승인을 거부합�
 Codex에서는 `/hooks`에서 훅을 신뢰해야 합니다.
 
 `approval_scope` 옵션은 가드가 얼마나 자주 묻는지 정합니다. 기본값 `tiered`는 위 설명대로 동작합니다.
-`session`은 세션당 한 번 묻습니다. 어떤 종류든 첫 승인이 그 세션의 이후 호출을 모두 덮습니다. 다만 네 가지는 계속
-매번 묻고, 그 승인은 해당 호출에만 적용됩니다. 커밋하지 않은 작업 버리기(`git reset --hard`, `git clean`, 작업 트리
-변경을 버리는 `git checkout` 이나 `git restore`, `git worktree remove --force`, 커밋하지 않은 변경이나 무시되지 않은 새 파일이 있는 파일 삭제), 운영 DB
-연결의 삭제 문장, 운영
-context의 `kubectl delete` 같은 운영 인프라 삭제, 보안에 민감한 위치에 쓰는 Python(위 자기 승인 규칙 참고)입니다. 연결이나 context 이름에 운영 단어가 있거나 개발 단어가 없으면
-운영으로 보므로, 알 수 없는 이름은 운영으로 남습니다. 거부되는 호출은 두 범위 모두에서 계속 거부됩니다.
+`session`은 세션당 한 번 묻습니다. 첫 승인은 이후 세션 호출에 적용됩니다. 다음 작업은 매번 묻고 승인도 해당 호출에만
+적용합니다. 커밋하지 않은 작업 버리기(`git reset --hard`, `git clean`, 작업 트리 변경을 버리는 `git checkout`이나
+`git restore`, `git worktree remove --force`, 커밋하지 않은 변경이 있는 파일이나 무시되지 않은 미추적 파일 삭제),
+운영 DB 연결의 삭제 문장, `kubectl delete` 같은 운영 인프라 삭제, 매번 묻는 목록에 있는 운영 Kubernetes 조회,
+실행 계획이 한도를 넘은 운영 PostgreSQL 조회, 보안에 민감한 위치에 쓰는 Python(위 자기 승인 규칙 참고)입니다.
+연결이나 컨텍스트 이름에 운영 단어가 있거나 개발 단어가 없으면 운영으로 봅니다. 알 수 없는 이름도 운영으로 봅니다.
+거부되는 호출은 두 범위 모두에서 계속 거부됩니다.

@@ -525,10 +525,14 @@ class TestTabularisReadPolicy:
             assert f"estimated cost {cost:g}, rows {rows:g}" in reason(output)
             assert reason(output).startswith("Asks every time:")
 
-    def test_over_limit_ask_does_not_carry_a_session_approval(self, connections):
-        """한도를 넘은 읽기는 세션 쓰기 승인이 있어도 다시 묻는다."""
+    @pytest.mark.parametrize("scope", ["tiered", "session"])
+    def test_over_limit_ask_does_not_carry_a_session_approval(self, connections, monkeypatch, scope):
+        """한도를 넘은 운영 읽기는 해당 세션 범위의 승인을 이미 받았어도 묻는다."""
         # given
-        state_mod.record_approved("claude", "s1", [state_mod.WRITE_KEY])
+        monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_APPROVAL_SCOPE", scope)
+        monkeypatch.setenv("HEI5ENBUG_APPROVAL_SCOPE", scope)
+        key = state_mod.ALL_KEY if scope == "session" else state_mod.WRITE_KEY
+        state_mod.record_approved("claude", "s1", [key])
         record("prodpg", cost=50000)
         # when
         output = guard.handle(tabularis_event("prodpg", READ), "claude")

@@ -36,6 +36,8 @@ CRITICAL_COMMANDS = [
     "kubectl delete pod x --context demo-prod -n web",
     "kubectl delete pod x --context mystery -n web",
     "kubectl delete pod x -n web",
+    "kubectl get pods -A --context prod-demo",
+    "oc logs deploy/demo-a --context prod-demo",
     "helm uninstall rel --kube-context demo-prod -n web",
     "aws ec2 terminate-instances --instance-ids i-1 --profile demo-prod --region us-east-1",
     "psql -h demo-prod-db -d app -c 'DROP TABLE t'",

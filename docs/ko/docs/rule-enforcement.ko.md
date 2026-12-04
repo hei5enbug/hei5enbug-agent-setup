@@ -35,7 +35,7 @@
 | `tests/test_session_context.py` | 세션 훅은 core, common, 호스트 지침을 크기 상한 안에서 설정·경로 알림과 함께 렌더링한다. | `instructions/session/`, `docs/instructions-and-delegation.md` (Automatic instructions) |
 | `tests/test_session_settings_notice.py` | 설정 알림은 알린 설정이 바뀔 때만 나온다. | `docs/instructions-and-delegation.md` (Automatic instructions) |
 | `tests/test_commit_routing.py` | 새 커밋은 모두 `suggest-commit` 커밋 모드를 거친다. | `instructions/session/common.md` |
-| `tests/test_common_rules.py` | 두 호스트가 공통 답변 규칙을 불러온다. 결정이 남았으면 최상위 세션이 질문 도구로 묻고 사용자 답을 받지 못하면 한 번 더 묻는다. 도구를 쓸 수 없거나 두 번째에도 사용자 답이 없으면 최종 답변에서 물을 수 있다. 위임받은 세션은 결정을 조정 세션으로 전달한다. 대화에서 이미 결정됐으면 이어서 진행한다. 질문 창만 보는 초보 개발자가 결정할 내용과 영향받는 항목, 선택지별 결과를 알 수 있게 쓴다. 사용자가 앞서 쓴 용어라도 낯설다면 쉬운 말로 풀고, 항목을 번호만으로 가리키지 않는다. 호스트의 자유 입력 줄을 쓰고, 다이어그램은 선택지 미리 보기나 질문 문장 아래에 놓는다. 구조화된 입력은 원문 글자로 쓰고 보내기 전에 다시 읽는다. 글자가 깨졌다는 신고가 있으면 저장된 입력을 확인한다. | `instructions/session/common.md`, `instructions/asking-the-user.md` |
+| `tests/test_common_rules.py` | 두 호스트가 공통 답변 규칙을 불러온다. 결정이 남았으면 최상위 세션이 질문 도구로 묻고 사용자 답을 받지 못하면 한 번 더 묻는다. 도구를 쓸 수 없거나 두 번째에도 사용자 답이 없으면 최종 답변에서 물을 수 있다. 위임받은 세션은 결정을 조정 세션으로 전달한다. 대화에서 이미 결정됐으면 이어서 진행한다. 질문 창만 보는 초보 개발자가 결정할 내용과 영향받는 항목, 선택지별 결과를 알 수 있게 쓴다. 사용자가 앞서 쓴 용어라도 낯설다면 쉬운 말로 풀고, 항목을 번호만으로 가리키지 않는다. 호스트의 자유 입력 줄을 쓰고, 다이어그램은 선택지 미리 보기나 질문 문장 아래에 놓는다. 구조화된 입력은 원문 글자로 쓰고 보내기 전에 다시 읽는다. 글자가 깨졌다는 신고가 있으면 저장된 입력을 확인한다. 인프라 규칙은 세 종류의 운영 조회를 더 좁혀 같은 질문에 답할 수 없을 때만 묻고 그 밖의 인프라 조회는 묻지 않는다. | `instructions/session/common.md`, `instructions/asking-the-user.md`, `instructions/infrastructure-access.md` |
 | `tests/test_question_guard.py`, `tests/test_hook_python.py` | 두 호스트에서 `PreToolUse` 검사가 직접 넣은 자유 입력 선택지가 있는 대화상자를 거부한다. 끝의 메모와 문장 부호를 지운 뒤 대소문자 구분 없이 이름 전체를 비교하고, "Other files" 같은 이름은 허용하며, 거부 메시지에 호스트의 자유 입력 줄을 적는다. 공용 `Stop` 검사는 최상위 세션의 답변이 질문으로 끝나면 턴을 한 번 이어 간다. 다른 훅이 턴을 이었거나 그 턴에서 사용자가 다른 질문에 답했어도 적용한다. 서로 다른 두 호출에 사용자 답이 없거나, 같은 턴에 이 검사의 안내가 이미 나왔거나, 질문이 코드 블록이나 인용문에만 있거나, 답변이 평서문으로 끝나거나, 위임받은 세션에서 멈추면 턴을 끝낸다. | `instructions/asking-the-user.md`, `docs/guards.md` (Question dialog guard) |
 | `tests/test_e2e_eval_question_tasks.py` | T76과 T77 채점기는 호스트 고유의 대화상자, 선택지 설명에 영향받는 항목의 이름, 호스트 필드 안의 다이어그램을 요구하고, 직접 넣은 자유 입력 선택지를 거부한다. T76은 금지된 용어도 검사하고 삭제와 유지 선택지를 요구한다. 저장된 Codex 질문 호출은 입력과 답이 그대로 T77 채점기에 전달된다. | `instructions/asking-the-user.md`, `docs/guards.md` (Question dialog guard) |
 | `tests/test_service_rules.py` | 호스팅 서비스는 검색이나 단건 조회, 작은 페이지로 읽는다. | `instructions/services.md` |
@@ -50,7 +50,7 @@
 | `tests/test_writing_surfaces.py` | `config/writing-surfaces.json`은 `scripts/text_review.py`가 검토하는 글 종류를 `other`만 빼고 모두 나열하고, 목록이 가리키는 규칙 파일과 작성 파일이 모두 있으며, 종류마다 평가 작업에 필수 `text-review-clean` 검사가 있다. | `docs/dev-rules/evaluation.md` |
 | `tests/test_planning_contract.py` | 계획과 설계 절차는 분리되고, 모델 선택의 출처는 하나이며, 독립 검증은 마지막 단계에서 자동으로 1회 실행하고 더 이른 검토는 승인이 필요하며, 읽기 전용 1회다. | `instructions/implementation-planning.md`, `instructions/independent-model-validation.md` |
 | `tests/test_delegation_contract.py` | 두 호스트가 확인 질문과 병렬 위임 규칙을 받는다. 수정하지 않은 이전 역할 파일은 교체하고 사용자가 수정한 파일은 보존한다. 독립 검토는 마지막에 한 번 실행하며, 정해진 Astra 대체와 검증 실행을 제외하고 실행마다 호스트 질문 창에서 승인받는다. | `instructions/session/common.md`, `instructions/implementation-delegation.md`, `instructions/independent-model-validation.md`, `instructions/model-routing.md` |
-| `tests/test_claude_worker_contract.py` | Claude Code worker와 에이전트 정의는 선언한 도구, 모델, 어댑터 규칙을 유지한다. `claude` 경로는 실패하면 위임을 멈춘다. `codex` 경로는 같은 작업 칸에서 대체 모델을 고른다. | `agents/`, `instructions/claude-agents.md` |
+| `tests/test_claude_worker_contract.py` | Claude Code worker와 에이전트 정의는 선언한 도구, 모델, 어댑터 규칙을 유지한다. `claude` 경로는 실패하면 위임을 멈춘다. `codex` 경로는 같은 작업 칸에서 대체 모델을 고른다. 매니페스트 설명은 일반 조회와 승인이 필요한 운영 조회를 구분한다. | `agents/`, `instructions/claude-agents.md`, `.claude-plugin/plugin.json` |
 | `tests/test_browser_reader_route.py` | 브라우저 조회 역할을 제거해도 메인 세션의 에이전트 실행 절차와 REPL 절차는 남는다. 에이전트 실행 절차는 성공하면 답과 출처를, 실패하면 진단 출력의 마지막 40줄을 반환한다. | `skills/aside-browser-tasks/SKILL.md` (Agent recipe), `instructions/model-routing.md` (Browser fact lookups) |
 | `tests/test_codex_worker_contract.py` | Codex worker와 designer 역할은 할당받은 worker 규칙과 어댑터를 따른다. 고정 GPT 작업자가 실패하면 부분 diff를 확인한 뒤 같은 작업 칸의 Claude 모델을 실행한다. 대체 작업자도 실패하면 위임을 멈추고 원인을 보고한다. | `standalone-agents/`, `instructions/codex-agents.md`, `instructions/model-routing.md`, `docs/instructions-and-delegation.md` (Agent registration) |
 | `tests/test_reviewer_contract.py` | 검토자는 모델과 읽기 전용 도구를 고정하고, 독립 검증 표는 레지스트리의 계열별 검토자를 그대로 적으며, scout는 로컬 조사만 맡는다. | `agents/`, `standalone-agents/`, `instructions/model-routing.md` |
@@ -96,9 +96,9 @@
 |---|---|---|
 | `tests/test_approval_guard.py` | 읽기는 통과하고, 쓰기는 승인이 필요하며, 파괴적 호출은 매번 묻고, 비밀 값 출력은 거부한다. | `instructions/session/core.md`, `docs/approval-guard.md` (Approval guard) |
 | `tests/test_approval_guard_modules.py` | 승인 가드의 분리된 모듈은 순환 없이 층으로 가져오고, 바꿔 끼우는 이름마다 소유 모듈이 하나이며, 진입점과 똑같이 프로그램이나 import로 쓰면 거부된다. | `docs/approval-guard.md` (Approval guard) |
-| `tests/test_approval_policy_tiers.py` | 조회, 세션 승인, 매번 승인 층이 경계를 지킨다. | `docs/approval-guard.md` (Approval guard) |
+| `tests/test_approval_policy_tiers.py` | 조회, 세션 승인, 매번 승인 층이 경계를 지킨다. `kubectl`·`oc`로 모든 운영 네임스페이스를 조회하거나 운영 로그의 범위를 제한하지 않으면 매번 묻는다. 그 밖의 일반 조회는 묻지 않는다. | `docs/approval-guard.md` (Approval guard) |
 | `tests/test_approval_one_approval.py`, `tests/test_approval_session_write.py` | 세션당 한 번의 승인이 파괴적이지 않은 쓰기를 모두 다루고, 되돌릴 수 없는 호출은 계속 묻는다. | `instructions/session/core.md`, `docs/approval-guard.md` (Approval guard) |
-| `tests/test_approval_session_scope.py` | `session` 범위는 중대한 종류를 빼고 세션당 한 번 묻는다. | `docs/approval-guard.md` (Approval guard) |
+| `tests/test_approval_session_scope.py` | `session` 범위는 세션당 한 번 묻는다. 중대한 작업은 매번 묻으며, 모든 운영 네임스페이스 조회와 범위 제한이 없는 운영 로그 조회도 여기에 해당한다. | `docs/approval-guard.md` (Approval guard) |
 | `tests/test_approval_local_scope.py`, `tests/test_approval_removal_targets.py` | 버려도 되는 로컬 작업은 매번 묻지 않고, 재귀 삭제는 대상을 풀어서 판단한다. | `docs/approval-guard.md` (Approval guard) |
 | `tests/test_approval_recorded_reads.py` | 기록된 실수 없는 조회는 묻지 않는다: 따옴표 구분자 heredoc으로 쓰고 같은 명령에서 실행하는 스크립트, 이름이나 개수만 출력하는 xargs 조회, 비밀이 아닌 값에 대한 `env \| grep`, 로컬 docker 메타데이터. 내용을 출력하거나 비밀이 드러나는 인접 형태는 계속 묻는다. | `docs/approval-guard.md` (Approval guard) |
 | `tests/test_approval_recorded_removals.py` | 기록된 실수 없는 삭제는 묻지 않는다: `${VAR:?}`, 리터럴 `for` 목록, `bash -c` 인자, `unset`·`export`를 지나도 유지되는 `mktemp` 추적으로 정해지는 대상, `.git`이 없는 `.[!.]*` 글롭, `runs` 밖의 플러그인 평가 작업 폴더, 잃는 내용이 없는 stash drop, Claude의 위험한 삭제 확인에서 답하는 임시 폴더 안 삭제. 풀리지 않거나 보호되거나 내용을 잃는 인접 형태는 계속 묻는다. | `docs/approval-guard.md` (Approval guard) |
@@ -117,7 +117,7 @@
 | `tests/test_approval_review_fixes.py` | 래퍼 형태, `curl` 자격 증명, 가림 처리, 실행 가능한 MCP 입력을 안전하게 분류한다. | `docs/approval-guard.md` (Approval guard) |
 | `tests/test_approval_tabularis.py` | Tabularis 쿼리는 연결 메타데이터와 맞는 SQL 분류기를 따른다. | `docs/approval-guard.md` (Approval guard) |
 | `tests/test_codex_native_approval.py`, `tests/test_permission_request_claude.py` | 각 호스트의 자체 승인 창이 세션의 첫 쓰기 승인을 이어받는다. | `docs/approval-guard.md` (Approval guard) |
-| `tests/test_datagrip_guard.py`, `tests/test_db_read_policy.py` | 데이터베이스 쿼리는 읽기일 때만 묻지 않고 실행한다. | `instructions/infrastructure-access.md`, `docs/guards.md` (DataGrip query guard) |
+| `tests/test_datagrip_guard.py`, `tests/test_db_read_policy.py` | 일반 데이터베이스 조회는 묻지 않는다. 실행 계획의 비용이나 행 수가 한도를 넘은 운영 PostgreSQL 조회는 세션 전체 승인을 받았어도 묻는다. | `instructions/infrastructure-access.md`, `docs/approval-guard.md` (Production database reads), `docs/guards.md` (DataGrip query guard) |
 | `tests/test_limits_file_protection.py` | 데이터베이스 읽기 한도 파일을 보호한다. | `docs/approval-guard.md` (Approval guard) |
 | `tests/test_secret_exec.py`, `tests/test_secret_patterns.py` | 비밀 값은 출력되지 않은 채 명령에 전달되고, 공유 패턴이 그 값을 가린다. | `instructions/protected-values.md` |
 

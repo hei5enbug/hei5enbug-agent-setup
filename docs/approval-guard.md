@@ -6,7 +6,7 @@ This page explains which calls need approval, how approvals work on each host, a
 
 A `PreToolUse` hook runs `scripts/approval_guard.py` before Bash, MCP, Claude file tools (`Read`, `Edit`, `Write`,
 `MultiEdit`, `NotebookEdit`), and Codex `apply_patch` calls. It also handles `PermissionRequest`, `PostToolUse`,
-`PostToolUseFailure`, and `UserPromptSubmit`. Reads run without approval on both hosts. A call lands in one of three
+`PostToolUseFailure`, and `UserPromptSubmit`. Routine reads run without approval. A call lands in one of three
 tiers, or is denied or passed:
 
 | Decision | Behavior |
@@ -43,6 +43,9 @@ the local-scope rules below describe them.
 8. Codex runs without sandbox protection.
 9. Calls the guard failed to classify, and unclassifiable calls whose text names a destructive action, including a
    script or the code input of an execution tool.
+10. Production `kubectl` or `oc` reads across all namespaces (`-A` or `--all-namespaces`), and production `logs` reads
+    without `--since`, `--since-time`, or a `--tail` of zero or more. For load from other infrastructure reads, see
+    [Infrastructure access](../instructions/infrastructure-access.md).
 
 ## Local-scope exceptions
 
@@ -120,7 +123,7 @@ writes for this session." A request shows its `--why` text as the description.
 
 | CLI | Read | Secret (denied) | Sensitive (session) | Every time | Target in the prompt |
 |---|---|---|---|---|---|
-| `kubectl`, `oc` | `get`, `describe`, `logs`, `diff`, `config view`, `config get-contexts`, `config current-context`, any call with `--dry-run=client` or `--dry-run=server` | `get secret` with an output format that prints values (a `jsonpath` or `custom-columns` template that reads only names, namespaces, UIDs, labels, owner references, finalizers, timestamps, resource versions, `type`, `kind`, `apiVersion`, or `immutable` is a read; `annotations` stay secret because they can hold the last applied manifest), `get --raw` on a `secrets` path, `config view --raw`, `create token` | `exec ... env` or `printenv` | `delete`, `drain`, `--force` or `--prune` before a `--`, destructive commands inside `exec` | kubeconfig, then context / namespace |
+| `kubectl`, `oc` | `get`, `describe`, `logs` outside the production cases in item 10, `diff`, `config view`, `config get-contexts`, `config current-context`, any call with `--dry-run=client` or `--dry-run=server` | `get secret` with an output format that prints values (a `jsonpath` or `custom-columns` template that reads only names, namespaces, UIDs, labels, owner references, finalizers, timestamps, resource versions, `type`, `kind`, `apiVersion`, or `immutable` is a read; `annotations` stay secret because they can hold the last applied manifest), `get --raw` on a `secrets` path, `config view --raw`, `create token` | `exec ... env` or `printenv` | `delete`, `drain`, `--force` or `--prune` before a `--`, destructive commands inside `exec`, production reads in item 10 above | kubeconfig, then context / namespace |
 | `helm` | `list`, `status`, `get notes`, `repo list` | none | `get all`, `get manifest`, `get values` | `uninstall` | kubeconfig, then context / namespace |
 | `az` | `list`, `show`, `exists`, `query`, `query-*`, `version`; `rest` GET without `--resource` on `https://management.azure.com` or an unresolved variable URL | `keyvault secret show` and `download`, `list-keys`, `account get-access-token`, `rest` GET on a Key Vault `/secrets` or `/keys` URL | none | `delete`, `purge`, `rest` DELETE | subscription / resource group |
 | `terraform`, `tofu` | `plan`, `show`, `validate`, `state list`, `fmt -check`, `output` without `-json` or `-raw` | none | `state show`, `state pull`, `output -json`, `output -raw` | `destroy`, `apply -destroy`, `state rm` | directory : workspace |
@@ -200,7 +203,8 @@ write makes the whole command a write, even with an unverified segment or file o
 when every other segment is a filter such as `grep`, `head`, or `jq`, and output redirections go only to `/dev/null` or
 `2>&1`. Wrappers such as `sudo`, `env`, `nice`, and `time` are skipped, with their options, before the executable is
 read. Targets for write and every-time calls come from flags or the environment. When neither is set, `kubectl config
-current-context` and `az account show` run for those calls only, with a 3-second limit.
+current-context` and `az account show` run with a 3-second limit. An all-namespace or unbounded log read also checks
+the current context if `--context` is absent, using the same CLI and kubeconfig as the read.
 
 A `psql` read is rewritten to run in a subshell with `PGOPTIONS` extended by `-c default_transaction_read_only=on -c
 statement_timeout=60000`, so the server refuses writes even when the guard's read check misses a function call, and the
@@ -239,8 +243,8 @@ credential or writes a protected location gets that decision. A namespace argume
 gives those values to the names the code reads; any other namespace, such as `globals()` or a variable, is not unfolded
 and keeps the session write. An `exec` or `eval` of a variable, `input()`, or standard input keeps the old result, a
 session write, and still draws the credential, installed-code, and protected-location decisions for the rest of the
-script. Node and other non-shell, non-Python executables pass. Reads need no approval; writes need the session write
-approval; destructive, forced, and secret calls keep their normal rules. Unreadable or larger script files are
+script. Node and other non-shell, non-Python executables pass. Routine reads need no approval. Writes need the session
+write approval. Destructive, forced, and secret calls keep their normal rules. Unreadable or larger script files are
 unclassified. An inspected shell script naming a covered CLI or importing `boto3`, `azure`, `kubernetes`, `psycopg`,
 `psycopg2`, `pymysql`, `sqlalchemy`, `pymongo`, `redis`, or `google.cloud` without a classifiable call is unclassified
 too. These calls are writes unless their text contains a destructive action, which asks every time. A script that names
@@ -651,11 +655,12 @@ ends, and a session file that has been idle for 7 days is deleted when another a
 to `false`, or `HEI5ENBUG_APPROVAL_GUARD=false` on Codex, to turn the guard off. In Codex, trust the hooks in `/hooks`.
 
 The `approval_scope` option chooses how often the guard asks. `tiered`, the default, works as described above. `session`
-asks once per session: the first approval of any kind covers every later call in that session, except four kinds that
+asks once per session. The first approval of any kind covers every later call in that session except the kinds that
 still ask every time and whose approval covers only that call. They are discarding uncommitted work (`git reset --hard`,
 `git clean`, a `git checkout` or `git restore` that drops working-tree changes, and `git worktree remove --force`, and
 removing files that hold uncommitted changes or untracked files that are not ignored), deleting statements on a
-production database connection, production infrastructure deletion such as `kubectl delete` on a production context, and
+production database connection, production infrastructure deletion such as `kubectl delete` on a production context,
+the production Kubernetes reads in the every-time list, production PostgreSQL reads whose plan exceeds a limit, and
 Python that writes a security-sensitive location (see the self-approval rules above). A connection or context counts as
 production when its name has a production word or no development word, so an unknown name stays production. Denied calls
 stay denied in both scopes.

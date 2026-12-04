@@ -20,7 +20,7 @@ A personal agent harness that gives Claude Code and Codex users shared skills, s
 | Session instructions | Shared operating rules loaded automatically, with detailed references read only when needed. |
 | Skills | Reusable workflows for engineering, documentation, browser work, and maintenance. |
 | Delegation and model routing | Bounded worker assignments with model, effort, and execution checks. |
-| Approval guard | Reads without approval, session approvals for writes and sensitive reads, and repeated approval for destructive calls. |
+| Approval guard | Routine reads without approval, session approvals for writes and sensitive reads, and per-call approvals for destructive calls and production reads that can heavily load shared systems. |
 | Claude Code mod | Role pinning, built-in agent restrictions, risk labels, a work board that opens expanded, and secret redaction. |
 | Response language and DataGrip guards | Response-language checks and database query safeguards. |
 

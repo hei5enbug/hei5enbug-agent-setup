@@ -280,6 +280,59 @@ def test_kubectl_config_조회는_계속_읽기다(state, fake_bin, command):
     assert outcome.kind == "read"
 
 
+@pytest.mark.parametrize("host", ["claude", "codex"])
+@pytest.mark.parametrize("cli", ["kubectl", "oc"])
+@pytest.mark.parametrize("context", ["prod-demo", "dev-demo"])
+@pytest.mark.parametrize(("args", "broad"), [
+    ("get pods -A", True),
+    ("get pods --all-namespaces", True),
+    ("top pods --all-namespaces=true", True),
+    ("get pods --all-namespaces=false", False),
+    ("logs deploy/demo-a", True),
+    ("logs deploy/demo-a --tail=-1", True),
+    ("get pods -n demo-a", False),
+    ("logs deploy/demo-a --since=10m", False),
+    ("logs deploy/demo-a --since-time=2026-01-01T00:00:00Z", False),
+    ("logs deploy/demo-a --tail=200", False),
+    ("logs deploy/demo-a --tail 0", False),
+])
+def test_운영_전체_조회와_범위_없는_로그만_묻는다(state, fake_bin, monkeypatch, host, cli, context, args, broad):
+    """모든 네임스페이스 조회와 범위를 제한하지 않은 로그는 운영 컨텍스트에서만 승인을 묻는다."""
+    # given
+    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_APPROVAL_SCOPE", "tiered")
+    monkeypatch.setenv("HEI5ENBUG_APPROVAL_SCOPE", "tiered")
+    event = bash_event(f"{cli} {args} --context={context}", cwd=state)
+    # when
+    output = guard.handle(event, host)
+    # then
+    if broad and context == "prod-demo":
+        assert asked(output, host)
+        assert context in reason(output)
+    else:
+        assert passed(output, host)
+
+
+@pytest.mark.parametrize("cli", ["kubectl", "oc"])
+@pytest.mark.parametrize("context", ["prod-demo", "dev-demo"])
+def test_전체_조회는_실행한_cli의_현재_컨텍스트를_쓴다(state, fake_bin, cli, context):
+    """컨텍스트를 생략하면 실행에 쓰는 CLI의 현재 컨텍스트에 따라 전체 조회 승인을 묻는다."""
+    # given
+    for name in ("kubectl", "oc"):
+        current = context if name == cli else ("dev-demo" if context == "prod-demo" else "prod-demo")
+        executable = fake_bin / name
+        executable.write_text(f'#!/bin/sh\n[ "$*" = "config current-context" ] || exit 1\nprintf "%s\\n" {current}\n')
+        executable.chmod(0o755)
+    event = bash_event(f"{cli} get pods -A", cwd=state)
+    # when
+    output = guard.handle(event, "claude")
+    # then
+    if context == "prod-demo":
+        assert asked(output, "claude")
+        assert context in reason(output)
+    else:
+        assert passed(output, "claude")
+
+
 @pytest.mark.parametrize("command", [
     "kubectl apply --force -f a.yaml", "kubectl apply -f a.yaml --prune", "oc replace --force -f a.yaml",
     "kubectl --force apply -f a.yaml",

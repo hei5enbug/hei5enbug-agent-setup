@@ -255,9 +255,12 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
         self.assertEqual(options["review_model"]["default"], "gpt-6.2-sol")
         self.assertEqual(set(options["review_model"]["options"]), set(session_context.REVIEW_MODELS))
         self.assertNotIn("sonnet-worker", options["role_pinning"]["description"])
-        self.assertEqual(
-            options["approval_guard"]["description"],
-            "Run covered CLI, script, database, and MCP reads without approval; ask once per session for all writes, including production changes and git pushes, and once per session for sensitive reads such as .env files; ask every time for force pushes, discarding uncommitted work, recursive deletion outside the session or temporary folders, destructive database statements, remote infrastructure deletion, package publishing, and docker or curl deletion; deny secret-printing commands and approval-state edits.",
+        self.assertIn("routine reads without approval", options["approval_guard"]["description"])
+        self.assertIn(
+            "Ask every time for production reads that could put critical load", options["approval_guard"]["description"]
+        )
+        self.assertIn(
+            "production reads that could put critical load", options["approval_scope"]["description"]
         )
         self.assertEqual(
             options["datagrip_guard"]["description"],

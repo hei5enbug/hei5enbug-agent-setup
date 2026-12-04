@@ -245,7 +245,9 @@ def read_outcome(host, session, tool, connection, name, postgres, sql, shape) ->
     if not all(type(number) in (int, float) and math.isfinite(number) for number in (cost, rows)):
         return _every_time(tool, connection, digest, f"unparsed plan for {label}")
     if cost > bound["postgres_max_cost"] or rows > bound["max_estimated_rows"]:
-        return _every_time(tool, connection, digest, f"estimated cost {cost:g}, rows {rows:g} over the limits ({label})")
+        return _every_time(
+            tool, connection, digest, f"estimated cost {cost:g}, rows {rows:g} over the limits ({label})"
+        )._replace(critical=True)
     return Outcome("read", [], [], ENFORCE_POSTGRES)
 
 
