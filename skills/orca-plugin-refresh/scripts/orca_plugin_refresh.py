@@ -37,8 +37,9 @@ from refresh_follow import (  # noqa: E402
 from refresh_install import (  # noqa: E402
     BUNDLE_SKIPPED_DIRS, CODEX_IDLE_EVENTS, CODEX_TURN_ENV, DEFAULT_HOOKS, HOME_RECORD_WARNING, HOOK_LAUNCHER, HOOK_ROOT, HOOKS_TRUST_WARNING,
     LAUNCHED_SCRIPT, REQUIRED_HOOK_TARGETS, REQUIRED_HOOKS, ROLLOUT_RECENT_SECONDS, ROLLOUT_TAIL_BYTES, bundle_digest,
-    check_hooks, codex_home, codex_trust_reset, hook_file_entries, hooks_digest, inside, install_gate, installed,
-    read_hook_file, read_manifest, rollout_idle, run_install, scan_hook_events, validate_claude_mod, validate_install,
+    check_hooks, claude_unreleased_changes, codex_home, codex_trust_reset, hook_file_entries, hooks_digest, inside,
+    install_gate, installed, read_hook_file, read_manifest, rollout_idle, run_install, scan_hook_events, validate_claude_mod,
+    validate_install,
 )
 import refresh_codex_job as codex_job  # noqa: E402
 import refresh_decide as decide  # noqa: E402
@@ -74,7 +75,6 @@ from refresh_sessions import (  # noqa: E402
 from refresh_probe import DRAFT_UNJUDGED, PROBE_KEY, PROBE_LEFT, PROBE_UNJUDGED, claude_draft_state, has_pending_probe  # noqa: E402
 from refresh_sessions import HELD_INPUT, OPEN_STATUSES, held_input_path, host_record, release_held  # noqa: E402
 
-RUNTIME_PATHS = ("skills", "instructions", "scripts", "hooks", "config", "agents", "standalone-agents", ".claude-plugin", ".codex-plugin")
 SELF_WAIT_SECONDS = FOLLOW_UP_SECONDS
 NOTIFY_SECONDS = 120
 DEFAULT_APPLY_SECONDS = 20
@@ -90,33 +90,6 @@ def recovery_command(root: str | None, companions: Sequence[str] = ()) -> str:
     script = current if current.is_file() else candidate if candidate.is_file() else current
     also = "".join(f" --also {shlex.quote(plugin_id)}" for plugin_id in companions)
     return f"python3 {shlex.quote(str(script))} update{also} --json"
-
-
-def claude_unreleased_changes() -> tuple[list[str], str | None]:
-    """Runtime files the Claude marketplace has but a same-version install cannot pick up, or why that is unknown."""
-    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-    try:
-        record = json.loads((config / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))
-        installed_sha = record["plugins"][PLUGIN_ID][0]["gitCommitSha"]
-    except (OSError, ValueError, KeyError, IndexError, TypeError):
-        return [], "installed commit is not recorded"
-    try:
-        marketplaces = run_json([core.executable("claude"), "plugin", "marketplace", "list", "--json"])
-    except RefreshError as error:
-        return [], error.message
-    entries = [item for item in marketplaces if isinstance(item, dict) and item.get("name") == MARKETPLACE] if isinstance(marketplaces, list) else []
-    if len(entries) != 1 or not isinstance(entries[0].get("installLocation"), str):
-        return [], "the marketplace clone is not listed"
-    clone = entries[0]["installLocation"]
-    head = core.run([core.executable("git"), "-C", clone, "rev-parse", "HEAD"], check=False)
-    if head.returncode != 0 or not head.stdout.strip():
-        return [], "the marketplace revision is unreadable"
-    if head.stdout.strip() == installed_sha:
-        return [], None
-    diff = core.run([core.executable("git"), "-C", clone, "diff", "--name-only", installed_sha, head.stdout.strip(), "--", *RUNTIME_PATHS], check=False)
-    if diff.returncode != 0:
-        return [], "the installed commit is not in the marketplace clone"
-    return [line for line in diff.stdout.splitlines() if line.strip()], None
 
 
 def update_host(host: str, context: dict | None = None) -> dict:

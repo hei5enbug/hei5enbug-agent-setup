@@ -5,19 +5,20 @@ import pytest
 from test_approval_guard import bash_event, fake_bin, guard, state, state_mod
 
 
+@pytest.mark.parametrize(("context", "kind"), [("dev-demo", "read"), ("prod-demo", "always"), ("fake-ctx", "always")])
 @pytest.mark.parametrize("command", [
     "kubectl get secret -A --field-selector metadata.name=x "
     "-o 'custom-columns=NS:.metadata.namespace,NAME:.metadata.name,TYPE:.type'",
     r'''kubectl get secret -A --field-selector metadata.name=x -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} type={.type}{"\n"}{end}' ''',
 ])
-def test_secret_metadata_inventory_commands_are_reads(state, fake_bin, command):
-    """Secret의 네임스페이스와 이름과 타입만 출력하는 목록 명령은 승인 없이 조회한다."""
+def test_secret_metadata_inventory_commands_follow_context_policy(state, fake_bin, command, context, kind):
+    """모든 네임스페이스의 Secret 메타데이터 조회는 운영이거나 확인되지 않은 컨텍스트에서만 매번 승인을 묻는다."""
     # given
-    cwd = str(state)
+    command = f"{command} --context={context}"
     # when
-    outcome = guard.classify_text(command, cwd)
+    outcome = guard.classify_text(command, str(state))
     # then
-    assert outcome.kind == "read"
+    assert outcome.kind == kind
 
 
 @pytest.mark.parametrize("option", ["-o ", "--output ", "-o=", "--output=", "-o"])

@@ -45,6 +45,9 @@ CODEX_INSTALL_LOCK_WAIT_SECONDS = 2 * core.HOST_COMMAND_TIMEOUT + 60.0
 ROLLOUT_TAIL_BYTES = 64 * 1024
 HOOKS_TRUST_WARNING = {"code": "codex_hooks_need_trust", "message": "The plugin's hooks or files changed, which resets Codex hook trust; review and trust the plugin hooks in Codex /hooks, or they are skipped."}
 BUNDLE_SKIPPED_DIRS = frozenset({"__pycache__", ".venv"})
+RUNTIME_PATHS = (
+    "skills", "instructions", "scripts", "hooks", "config", "agents", "standalone-agents", ".claude-plugin", ".codex-plugin",
+)
 HOME_RECORD_WARNING = {"code": "claude_home_project_record", "message": "Claude Code recorded the user install again as a project install for the home folder because a session ran there; it points to the same install."}
 
 
@@ -99,6 +102,33 @@ def installed(host: str) -> dict:
     if not isinstance(version, str) or not root.is_absolute() or not root.is_dir():
         raise RefreshError(f"{host}_root_missing", f"The installed {host} plugin directory is unavailable.")
     return {"version": version, "root": root.resolve().as_posix(), "item": matches[0], "home_project_record": merged}
+
+
+def claude_unreleased_changes() -> tuple[list[str], str | None]:
+    """Runtime files the Claude marketplace has but a same-version install cannot pick up, or why that is unknown."""
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    try:
+        record = json.loads((config / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))
+        installed_sha = record["plugins"][PLUGIN_ID][0]["gitCommitSha"]
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return [], "installed commit is not recorded"
+    try:
+        marketplaces = run_json([core.executable("claude"), "plugin", "marketplace", "list", "--json"])
+    except RefreshError as error:
+        return [], error.message
+    entries = [item for item in marketplaces if isinstance(item, dict) and item.get("name") == MARKETPLACE] if isinstance(marketplaces, list) else []
+    if len(entries) != 1 or not isinstance(entries[0].get("installLocation"), str):
+        return [], "the marketplace clone is not listed"
+    clone = entries[0]["installLocation"]
+    head = core.run([core.executable("git"), "-C", clone, "rev-parse", "HEAD"], check=False)
+    if head.returncode != 0 or not head.stdout.strip():
+        return [], "the marketplace revision is unreadable"
+    if head.stdout.strip() == installed_sha:
+        return [], None
+    diff = core.run([core.executable("git"), "-C", clone, "diff", "--name-only", installed_sha, head.stdout.strip(), "--", *RUNTIME_PATHS], check=False)
+    if diff.returncode != 0:
+        return [], "the installed commit is not in the marketplace clone"
+    return [line for line in diff.stdout.splitlines() if line.strip()], None
 
 
 def inside(root: Path, path: Path) -> bool:
