@@ -444,12 +444,6 @@ def is_report(text: str) -> bool:
     return len(text.strip()) >= MINIMUM_REPORT_CHARACTERS
 
 
-def is_main_session(event: dict) -> bool:
-    if os.environ.get("HEI5ENBUG_ASSIGNED_ROLE") or os.environ.get("HEI5ENBUG_PARENT_SESSION"):
-        return False
-    return not event.get("agent_id")
-
-
 def feedback(reason: str) -> dict:
     """Continue the turn as Stop hook feedback, which Claude Code shows instead of a hook error."""
     return {"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": reason}}
@@ -458,7 +452,7 @@ def feedback(reason: str) -> dict:
 def decide(event: object) -> dict | None:
     if not isinstance(event, dict) or event.get("hook_event_name") not in (None, "Stop"):
         return None
-    if not is_main_session(event) or event.get("background_tasks"):
+    if not hook_runtime.is_main_session(event) or event.get("background_tasks"):
         return None
     transcript = event.get("transcript_path")
     message = event.get("last_assistant_message")

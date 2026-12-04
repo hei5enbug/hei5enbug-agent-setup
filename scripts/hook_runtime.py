@@ -43,6 +43,7 @@ DECLARED_TIMEOUTS = {
     ("orca_placement_hook.py", "PreToolUse"): 5,
     ("orca_send_guard.py", "PreToolUse"): 5,
     ("question_guard.py", "PreToolUse"): 5,
+    ("question_guard.py", "Stop"): 5,
     ("orca_status_hook.py", "PostToolUse"): 10,
     ("orca_status_hook.py", "UserPromptSubmit"): 10,
     ("orca_status_hook.py", "Stop"): 10,
@@ -112,6 +113,11 @@ _push_scan: tuple[int, int, tuple[str, ...]] | None = None
 
 class HookTimeout(BaseException):
     """Raised by the timer when a hook used up its time; it is not an Exception so no handler swallows it."""
+
+
+def is_main_session(event: dict) -> bool:
+    return not (event.get("agent_id") or os.environ.get("HEI5ENBUG_ASSIGNED_ROLE")
+                or os.environ.get("HEI5ENBUG_PARENT_SESSION"))
 
 
 def title_of(script: str) -> str:

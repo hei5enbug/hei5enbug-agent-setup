@@ -220,11 +220,12 @@
       "id": "claude-question-dialog-fields",
       "host": "claude",
       "kind": "host-fact",
-      "statement": "Claude Code supplies an Other input row and renders an option's preview when that option is focused.",
-      "doc_url": "local evidence: the installed Claude Code 2.1.332 AskUserQuestion tool schema and dialog",
+      "statement": "Claude Code has an AskUserQuestion tool. Its schema describes free-form input, unanswered questions, and option previews.",
+      "doc_url": "local evidence: the installed Claude Code 2.1.336 AskUserQuestion tool schema",
       "quote": "the user can always type their own answer or leave a question unanswered. ... Optional preview content rendered when this option is focused.",
-      "verified_on": "2026-11-30",
+      "verified_on": "2026-12-04",
       "lines": [
+        {"file": "instructions/asking-the-user.md", "contains": "the host's question tool (`AskUserQuestion` on Claude Code"},
         {"file": "instructions/asking-the-user.md", "contains": "as Claude Code `AskUserQuestion` and Codex"},
         {"file": "instructions/asking-the-user.md", "contains": "Put it in the option's `preview` field on Claude Code."}
       ]
@@ -234,10 +235,12 @@
       "host": "codex",
       "kind": "host-fact",
       "statement": "Codex supplies free-text input automatically and request_user_input has no option preview field.",
-      "doc_url": "local evidence: the installed Codex CLI 0.172.0 request_user_input tool schema",
-      "quote": "Do not include an Other option or a free-text placeholder; the UI provides free-text input automatically.",
-      "verified_on": "2026-11-30",
+      "doc_url": "local evidence: the installed Codex CLI 0.173.0 request_user_input tool schema",
+      "quote": "Request user input for one to three short questions and wait for the response. ... Do not include an Other option or a free-text placeholder; the UI provides free-text input automatically.",
+      "verified_on": "2026-12-04",
+      "verification_scope": "Installed schema only. Interactive availability, blocking, client-side automatic answers, and timeout delivery were not verified in a live run.",
       "lines": [
+        {"file": "instructions/asking-the-user.md", "contains": "`request_user_input` on Codex)."},
         {"file": "instructions/asking-the-user.md", "contains": "`request_user_input` do, use that row."},
         {"file": "instructions/asking-the-user.md", "contains": "When the tool has no preview field, as on Codex"}
       ]

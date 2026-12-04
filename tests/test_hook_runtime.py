@@ -98,6 +98,7 @@ def test_시간이_다_된_훅은_거부_가능한_이벤트에서만_거부하�
     silent = [
         ("approval_guard.py", "PostToolUse"), ("approval_guard.py", "UserPromptSubmit"),
         ("language_guard.py", "Stop"), ("final_report_hook.py", "Stop"), ("orca_status_hook.py", "Stop"),
+        ("question_guard.py", "Stop"),
         ("required_checks_hook.py", "PreToolUse"), ("orca_send_guard.py", "PreToolUse"),
         ("session_context.py", "SessionStart"),
     ]

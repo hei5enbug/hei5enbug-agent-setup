@@ -7,24 +7,36 @@ instructions decides when to ask.
   permissions and approvals, such as a manual trigger, a dry run, a replay of recorded input, or a comparison with a
   past window. Propose waiting only when none exists, and give the reason and the earliest time to check. A write
   that the approval rules gate still asks first.
-- Use a tool only if host rules permit required, blocking questions; otherwise ask in the final response and end
-  the turn. Never use async questions for required decisions.
+- Continue without asking when the conversation already shows the user wants the work to go on, through a request
+  for the change, an approved plan, or an earlier answer to the same decision. A request for an opinion or
+  explanation alone gives no such direction. Follow the approval guard for writes and the
+  [infrastructure access rules](infrastructure-access.md) for reads.
+- A subagent or dispatched worker session must stop the dependent work and send the decision, its options, and a
+  recommendation to its coordinating session, in its result or through the dispatch's ask channel. The coordinating
+  session applies these rules. Only the top-level session asks the user.
+- When work cannot continue until the user decides, including an end-of-reply proposal such as "Shall I apply this?",
+  the top-level session must ask through the host's question tool (`AskUserQuestion` on Claude Code or
+  `request_user_input` on Codex). Never ask it in reply text while that tool is usable and two attempts have yet to
+  return without a user answer. Never use async questions for required decisions.
+- If the tool returns without an answer the user gave, ask once more through the tool. Empty, automatic, and
+  timed-out answers do not count. If the second ask also gets no answer from the user or the tool cannot be called,
+  ask in the final response and end the turn. Continue the dependent work only on the user's own answer.
 - List options in recommended order. When the host adds a free-form row, as Claude Code `AskUserQuestion` and Codex
   `request_user_input` do, use that row. Never add your own free-form option, such as "Other", "Custom", or
-  "직접 입력". If the tool offers no free-form answer, ask in the final response.
+  "직접 입력". Treat a tool that offers no free-form answer as unavailable for the decision.
 - Add an ASCII diagram only when it clarifies the choice. Put it in the option's `preview` field on Claude Code.
   When the tool has no preview field, as on Codex, put the diagram in the question text below the question sentence.
 - Word the question, its header, and each option's label and description by the reply rules in the common session
-  instructions, for a reader who sees only that dialog. That reader must be able to tell what the decision is about,
-  from one line that names the thing it changes; each item the choice affects, quoted or described in plain words,
-  never only by its number or position in a text the dialog does not show; and what happens to each item under each
-  option. Keep the question to one sentence and put details in the option descriptions or the diagram. Leave out how
-  you reached the question, such as a reviewer's findings or earlier attempts, unless it changes which option is
-  right. Example: "Delete two unused columns from the demo orders table? A: legacy_code, empty since 2025; B:
-  old_status, copied into status", with each option saying which columns remain.
-- When a term, abbreviation, internal component name, or code identifier that the user has not used in the
-  conversation would appear there, use a plain phrase with the same meaning when one exists, such as "the scheduler's
-  own run-history tables" for a meta database, and define the term in the same text only when no such phrase exists.
+  instructions, for a beginner developer who sees only that dialog for the first time. That reader must be able to
+  tell what the decision is about, from one line that names the thing it changes; each item the choice affects,
+  quoted or described in plain words, never only by its number or position in a text the dialog does not show; and
+  what happens to each item under each option. Keep the question and each option as short as these details allow.
+  Keep the question to one sentence and put details in the option descriptions or the diagram. Leave out how you
+  reached the question, such as a reviewer's findings or earlier attempts, unless it changes which option is right.
+- Use a plain phrase with the same meaning for any term, abbreviation, internal component name, or code identifier
+  that reader would not know, even if the user used it. Define it in the dialog only when no plain phrase exists.
+  For example, ask "Delete saved search results after 10 minutes instead of 1 hour?" and say how long each option
+  keeps those results.
 - When a host question tool takes structured input, such as Claude Code `AskUserQuestion`, write the question, its
   header, and each option's label and description as raw characters, never as JSON unicode escapes such as `\uXXXX`,
   even when the text comes from escaped JSON. For text with multi-byte characters, such as Korean, Japanese, or

@@ -72,6 +72,12 @@ placement rules are in [Asking the user](../instructions/asking-the-user.md).
 On Codex, trust this hook in `/hooks`. The recorded `probe-question-hook` run on Codex CLI 0.171.0 received
 `tool_input.questions` and confirmed that a denial stopped the question call.
 
+The same script runs at `Stop` on both hosts. When the top-level session ends its reply with a question outside
+code blocks and quotes, the check asks the session to use the question tool for a pending decision or continue if
+the conversation already settles it. It gives this feedback once per turn and lets the turn end after two recorded
+dialog results without an answer. The reply can already be visible by then. Questions without a final question
+mark pass, and a final question that needs no decision can also trigger the check.
+
 ## Public boundary check
 
 A `PreToolUse` hook on `Bash` calls `scripts/public_boundary_hook.py` in every project on both hosts, with the

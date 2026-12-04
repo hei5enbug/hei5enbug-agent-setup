@@ -44,6 +44,7 @@ EXPECTED_HOOKS = [
     ("Stop", None, "request_budget_hook.py", 5, False),
     ("Stop", None, "language_guard.py", 5, False),
     ("Stop", None, "orca_status_hook.py", 10, False),
+    ("Stop", None, "question_guard.py", 5, False),
     ("SubagentStop", None, "request_budget_hook.py", 5, False),
 ]
 

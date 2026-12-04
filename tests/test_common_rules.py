@@ -86,18 +86,74 @@ class CommonRulesTest(unittest.TestCase):
             with self.subTest(step=step):
                 self.assertIn(step, asking)
 
-    def test_질문_창의_문구도_답변_규칙을_따르고_사용자가_쓰지_않은_용어는_같은_뜻의_쉬운_말로_바꾸고_없을_때만_정의한다(self):
-        """질문, 머리말, 선택지 이름과 설명은 그 창만 보는 사람이 읽을 수 있게 쓰고, 사용자가 쓰지 않은 용어와 식별자는 쉬운 말을 먼저 쓰고 없을 때만 정의한다."""
+    def test_결정이_필요하면_최상위_세션이_질문_도구로_묻고_사용자가_답해야_진행한다(self):
+        """사용자의 결정이 필요한 작업은 질문 도구로 묻고, 도구를 쓸 수 없거나 두 번 답을 못 받으면 최종 답변에서 묻고 멈춘다."""
+        # Given
+        reference = REPO_ROOT / "instructions/asking-the-user.md"
+
+        # When
+        asking = " ".join(reference.read_text(encoding="utf-8").split())
+
+        # Then
+        for rule in (
+            "When work cannot continue until the user decides, including an end-of-reply proposal",
+            "the top-level session must ask through the host's question tool",
+            "Never ask it in reply text while that tool is usable",
+            "If the tool returns without an answer the user gave, ask once more through the tool.",
+            "If the second ask also gets no answer from the user or the tool cannot be called, ask in the final response",
+            "Continue the dependent work only on the user's own answer.",
+            "Never use async questions for required decisions.",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, asking)
+
+    def test_위임받은_세션은_결정과_선택지와_추천을_보낸_세션에_전달한다(self):
+        """서브에이전트와 작업 세션은 사용자에게 직접 묻지 않고 결정을 위임한 세션에 돌려준다."""
+        # Given
+        reference = REPO_ROOT / "instructions/asking-the-user.md"
+
+        # When
+        asking = " ".join(reference.read_text(encoding="utf-8").split())
+
+        # Then
+        for rule in (
+            "A subagent or dispatched worker session must stop the dependent work",
+            "send the decision, its options, and a recommendation to its coordinating session",
+            "Only the top-level session asks the user.",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, asking)
+
+    def test_대화에서_이미_승인하거나_답한_결정은_다시_묻지_않는다(self):
+        """이미 진행 의사가 확인되면 다시 묻지 않고, 의견이나 설명만 요청했다면 변경을 승인한 것으로 여기지 않는다."""
+        # Given
+        reference = REPO_ROOT / "instructions/asking-the-user.md"
+
+        # When
+        asking = " ".join(reference.read_text(encoding="utf-8").split())
+
+        # Then
+        for rule in (
+            "Continue without asking when the conversation already shows the user wants the work to go on",
+            "a request for the change, an approved plan, or an earlier answer to the same decision",
+            "A request for an opinion or explanation alone gives no such direction.",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, asking)
+
+    def test_질문_창만_보는_초보_개발자를_위해_사용자가_쓴_용어도_쉬운_말로_쓴다(self):
+        """초보 개발자가 질문 창만 읽고 결정할 수 있게 앞서 나온 용어도 쉬운 말로 풀고, 결정에 필요한 내용은 모두 담는다."""
         # Given
         asking = " ".join((REPO_ROOT / "instructions/asking-the-user.md").read_text(encoding="utf-8").split())
 
         # When
         rules = (
             "Word the question, its header, and each option's label and description by the reply rules in the common "
-            "session instructions, for a reader who sees only that dialog.",
-            "When a term, abbreviation, internal component name, or code identifier that the user has not used in the "
-            "conversation would appear there, use a plain phrase with the same meaning when one exists,",
-            "and define the term in the same text only when no such phrase exists.",
+            "session instructions, for a beginner developer who sees only that dialog for the first time.",
+            "Use a plain phrase with the same meaning for any term, abbreviation, internal component name, or code "
+            "identifier that reader would not know, even if the user used it.",
+            "Define it in the dialog only when no plain phrase exists.",
+            "Keep the question and each option as short as these details allow.",
         )
 
         # Then
@@ -137,7 +193,7 @@ class CommonRulesTest(unittest.TestCase):
 
         # Then
         self.assertIn("`request_user_input` do, use that row. Never add your own free-form option", asking)
-        self.assertIn("If the tool offers no free-form answer, ask in the final response.", asking)
+        self.assertIn("Treat a tool that offers no free-form answer as unavailable for the decision.", asking)
         self.assertIn("Add an ASCII diagram only when it clarifies the choice.", asking)
         self.assertIn("Put it in the option's `preview` field on Claude Code.", asking)
         self.assertIn("put the diagram in the question text below the question sentence.", asking)
