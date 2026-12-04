@@ -56,6 +56,7 @@ type World = {
 };
 
 function bandWorld(on, world: World = {}) {
+  let sessionId = SESSION;
   const files = new Map(Object.entries(world.files ?? {}));
   const reads: string[] = [];
   const kills: string[] = [];
@@ -68,7 +69,7 @@ function bandWorld(on, world: World = {}) {
   if (world.roles !== undefined) saved.set("roles", { [SESSION]: world.roles });
   const clock = mock.clock(on, { now: NOW });
   mock.env(on, { HOME: "/home/test", XDG_STATE_HOME: "/tmp/work/state" });
-  on("session.id", () => ({ value: SESSION }));
+  on("session.id", () => ({ value: sessionId }));
   on("settings.read", () => ({ value: { language: world.language ?? "English" } }));
   on("session.cwd", () => ({ value: START.cwd }));
   on("session.usage", () => ({ deny: "no usage" }));
@@ -120,20 +121,20 @@ function bandWorld(on, world: World = {}) {
   on("tool.call", async (_$, e) => {
     if (e.tool === "AskUserQuestion") {
       questions.push(e.questions[0]);
-      return { result: { questions: e.questions, answers: { [e.questions[0].question]: world.answer } } };
+    return { result: { questions: e.questions, answers: { [e.questions[0].question]: world.answer ?? "Expanded" } } };
     }
     return world.bash === undefined ? BASH_RESULT : world.bash(e, clock);
   });
   on("ui.render", () => ({ type: "Text", props: {}, children: ["engine band"] }));
-  return { files, reads, kills, toasts, opens, models, submitted, saved, clock, questions };
+  return { files, reads, kills, toasts, opens, models, submitted, saved, clock, questions, setSession: (id: string) => { sessionId = id; } };
 }
 
 function mountBand($, bodyColumns = 80) {
   return $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: "terminal" });
 }
 
-async function band($, bodyColumns = 80) {
-  const ui = await mountBand($, bodyColumns);
+async function band($, bodyColumns = 80, maxRows = BAND.props.maxRows) {
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns, maxRows }, surface: "terminal" });
   const tree = await ui.drawn();
   await ui.unmount();
   const keyed = (node, key) => typeof node === "string" ? undefined : node.props?.key === key
@@ -180,7 +181,12 @@ function bash(command: string, description: string, toolUseId: string, extra: Re
   return { tool: "Bash", command, description, tool_use_id: toolUseId, ...extra };
 }
 
-test("러너와 하위 에이전트가 실행 중이면 기본으로 펼쳐진 둥근 테두리에 작업 수와 두 작업이 보인다", async ($, on) => {
+async function startExpanded($) {
+  await $.session.start(START);
+  await $.command.run({ command: "work-board", args: "" });
+}
+
+test("러너와 하위 에이전트가 실행 중이면 기본으로 작업 수만 보이고 펼치면 둥근 테두리에 두 작업이 보인다", async ($, on) => {
   // given
   const { clock } = bandWorld(on, {
     files: { "job-a.json": { mtimeMs: NOW - 30 * SECOND, body: status() } },
@@ -190,10 +196,14 @@ test("러너와 하위 에이전트가 실행 중이면 기본으로 펼쳐진 �
   await $.session.start(START);
   await $.turn.start({ turnId: "sub-1", text: "", agentId: "a1" });
   await clock.advance(TICK);
+  const collapsed = await band($, 96);
   // when
+  await $.command.run({ command: "work-board", args: "" });
   const expanded = await band($, 96);
 
   // then
+  expect(collapsed.frame).toBeUndefined();
+  expect(headerParts(collapsed).map(elementText)).toEqual(["● 2 running"]);
   expect(expanded.frame?.props).toMatchObject({ borderStyle: "round", borderColor: "planMode" });
   expect(expanded.header.props).toMatchObject({ position: "absolute", top: 0 });
   expect(headerParts(expanded).map((item) => [elementText(item), item.props.color])).toEqual([["● 2 running", "planMode"]]);
@@ -218,7 +228,7 @@ test("종료 코드 0으로 끝난 상태 파일은 60초 뒤 띠에서 빠지�
       },
     },
   });
-  await $.session.start(START);
+  await startExpanded($);
   await clock.advance(TICK);
   const before = await band($, 96);
 
@@ -236,12 +246,102 @@ test("종료 코드 0으로 끝난 상태 파일은 60초 뒤 띠에서 빠지�
   expect(elementText(after.rows[0])).toContain("codex exited");
 });
 
+test("러너와 e2e 상태 파일의 실패는 메인 턴을 시작하고 10초 뒤에 사라진다", async ($, on) => {
+  // given
+  const failed = (id, kind) => ({
+    mtimeMs: NOW + SECOND,
+    body: status({ job_id: id, kind, purpose: id, state: "failed", exit: 1, ended_at: iso(NOW + SECOND) }),
+  });
+  const { clock, files } = bandWorld(on);
+  await startExpanded($);
+  await clock.advance(SECOND);
+  files.set("runner.json", failed("runner", "codex_run"));
+  files.set("campaign.json", failed("campaign", "e2e_campaign"));
+  await clock.advance(119 * SECOND);
+  const waiting = await band($);
+
+  // when
+  await $.turn.start({ turnId: "read-background-failures", text: "" });
+  await clock.advance(9 * SECOND);
+  const beforeExpiry = await band($);
+  await clock.advance(2 * SECOND);
+  const expired = await band($);
+
+  // then
+  expect(waiting.rows.map((row) => row.props.key)).toEqual(["file:campaign", "file:runner"]);
+  expect(waiting.rows.every((row) => elementText(row).includes("exit 1"))).toBe(true);
+  expect(beforeExpiry.rows.map((row) => row.props.key)).toEqual(["file:campaign", "file:runner"]);
+  expect(expired.rows).toEqual([]);
+});
+
+test("종료 시각이 없는 실패는 띠가 그 실패를 처음 본 뒤의 메인 턴부터 10초 동안 보인다", async ($, on) => {
+  // given
+  const { clock, files } = bandWorld(on);
+  await startExpanded($);
+  await $.turn.start({ turnId: "before-discovery", text: "" });
+  files.set("failed.json", { mtimeMs: NOW, body: status({ state: "failed", exit: 1 }) });
+  await clock.advance(TICK);
+  await clock.advance(11 * SECOND);
+  const waiting = await band($);
+
+  // when
+  await $.turn.start({ turnId: "after-discovery", text: "" });
+  await clock.advance(11 * SECOND);
+  const expired = await band($);
+
+  // then
+  expect(waiting.rows.map((row) => row.props.key)).toEqual(["file:job-a"]);
+  expect(expired.rows).toEqual([]);
+});
+
+for (const [kind, command] of [
+  ["codex_run", "python3 scripts/role_runner.py scout --assignment assignment.md --result result.md"],
+  ["e2e_campaign", "python3 evals/e2e/harness/cli.py run --campaign demo"],
+]) {
+  test(`${kind} 실패는 그 프로세스를 시작한 메인 Bash 호출이 반환되고 10초 뒤에 사라진다`, ISOLATED, async ($, on) => {
+    // given
+    const owner = "toolu_owner";
+    const seenCommands = new Map();
+    const { clock, files } = bandWorld(on, { bash: async (e, fake) => {
+      seenCommands.set(e.tool_use_id, e.command);
+      await fake.sleep((e.tool_use_id === owner ? 42 : 22) * SECOND);
+      return BASH_RESULT;
+    } });
+    await startExpanded($);
+    const call = $.tool.call(bash(command, "Run the owner job", owner));
+    const overlap = $.tool.call(bash(command, "Run the overlapping job", "toolu_overlap"));
+    await clock.advance(2 * SECOND);
+    files.set("failed.json", { mtimeMs: NOW + 2 * SECOND, body: status({
+      job_id: "linked", kind, purpose: "linked", caller_tool_use_id: owner, state: "failed", exit: 1,
+      started_at: iso(NOW + SECOND), ended_at: iso(NOW + 2 * SECOND),
+    }) });
+    await clock.advance(20 * SECOND);
+    await overlap;
+    await clock.advance(10 * SECOND);
+    await $.turn.start({ turnId: "main-between-returns", text: "" });
+    await clock.advance(10 * SECOND);
+    await call;
+
+    // when
+    await clock.advance(5 * SECOND);
+    const beforeExpiry = await band($);
+    await clock.advance(6 * SECOND);
+    const expired = await band($);
+
+    // then
+    expect(beforeExpiry.rows.map((row) => row.props.key)).toContain("file:linked");
+    expect(expired.rows.map((row) => row.props.key)).not.toContain("file:linked");
+    expect(seenCommands.get(owner)).toContain("HEI5ENBUG_WORK_BOARD_CALL=toolu_owner");
+    expect(seenCommands.get("toolu_overlap")).toContain("HEI5ENBUG_WORK_BOARD_CALL=toolu_overlap");
+  });
+}
+
 test("/work-board clear는 실패한 작업을 띠에서 빼고 그 id를 세션별로 $.store에 남긴다", async ($, on) => {
   // given
   const { clock, saved, toasts } = bandWorld(on, {
     files: { "job-bad.json": { mtimeMs: NOW, body: status({ job_id: "job-bad", state: "failed", exit: 1, error: "codex exited", ended_at: iso(NOW) }) } },
   });
-  await $.session.start(START);
+  await startExpanded($);
   await clock.advance(TICK);
   const before = await lines($);
 
@@ -265,7 +365,7 @@ test("/work-board clear 뒤 같은 하위 에이전트가 다시 시작한 턴�
     turnId, agentId: "a9", answer: "", durationMs: TICK, isAborted: false, reason: "answer",
     usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, model: "claude-haiku-5-5" },
   });
-  await $.session.start(START);
+  await startExpanded($);
   await $.turn.start(turn("sub-1"));
   await clock.advance(TICK);
   await complete("sub-1");
@@ -295,7 +395,7 @@ test("$.store에 이 세션의 지운 id가 있으면 다시 불러온 뒤에도
     files: { "job-bad.json": { mtimeMs: NOW, body: status({ job_id: "job-bad", state: "failed", exit: 1, ended_at: iso(NOW) }) } },
     stored: { boardDismissed: { [SESSION]: { ids: [`file:job-bad@${NOW}`], time: NOW } } },
   });
-  await $.session.start(START);
+  await startExpanded($);
 
   // when
   await clock.advance(TICK);
@@ -330,12 +430,12 @@ test("띠가 좁아지면 모델을 그대로 표시하고 목적과 마지막 �
     agents: [agent("a1", "running", "hei5enbug-agent-setup:worker", "review the band layout at narrow widths")],
     roles: [{ agentId: "a1", model: "claude-sonnet-5-5", effort: "high", time: NOW }],
   });
-  await $.session.start(START);
+  await startExpanded($);
   await clock.advance(TICK);
   await $.turn.start({ turnId: "sub-1", text: "", agentId: "a1" });
 
   // when
-  const wide = await band($, 96);
+  const wide = await band($, 80);
   const narrow = await band($, 52);
 
   // then
@@ -350,35 +450,60 @@ test("띠가 좁아지면 모델을 그대로 표시하고 목적과 마지막 �
   expect(narrowRows.every((text) => displayWidth(text) <= 48)).toBe(true);
 });
 
-test("/work-board에서 고른 접힘 상태는 다음 세션에도 유지된다", async ($, on) => {
+test("폭을 넘는 모델 이름은 단어를 자르지 않고 빼며 다른 작업 줄은 그대로 보인다", async ($, on) => {
   // given
-  const { clock, saved, questions } = bandWorld(on, {
-    answer: "Collapsed", files: { "job-a.json": { mtimeMs: NOW, body: status() } },
-  });
+  const longModel = "demo-".repeat(20) + "worker";
+  const { clock } = bandWorld(on, { files: {
+    "long.json": { mtimeMs: NOW, body: status({ job_id: "long", model: longModel, purpose: "Check the longest model name" }) },
+    "short.json": { mtimeMs: NOW, body: status({ job_id: "short", purpose: "Check the other row" }) },
+  } });
+  await startExpanded($);
+  await clock.advance(TICK);
+
+  // when
+  const view = await band($, 52);
+
+  // then
+  expect(view.rows.map((row) => row.props.key)).toEqual(["file:long", "file:short"]);
+  expect(elementText(view.rows[0])).not.toContain("demo-");
+  expect(elementText(view.rows[1])).toContain("sol 6.2 · high");
+});
+
+test("/work-board는 펼침, 숨김, 접힘 순서로 돌고 새 세션은 접힌 상태로 시작한다", async ($, on) => {
+  // given
+  const { clock, questions, saved, setSession } = bandWorld(on, { files: { "job-a.json": { mtimeMs: NOW, body: status() } } });
   await $.session.start(START);
   await clock.advance(TICK);
 
   // when
-  const answer = await $.command.run({ command: "work-board", args: "" });
-  const collapsed = await band($);
+  const views = [];
+  for (let index = 0; index < 4; index += 1) {
+    await $.command.run({ command: "work-board", args: "" });
+    views.push(await band($));
+  }
+  await $.session.start(START);
+  const sameSession = await band($);
+  setSession("demo-next-session");
   await $.session.start(START);
   const nextSession = await band($);
 
   // then
-  expect(questions.map((q) => q.options.map((option) => option.label))).toEqual([["Hidden", "Collapsed", "Expanded", "Clear ended jobs"]]);
-  expect(answer.text).toBeUndefined();
-  expect(saved.get("boardMode")).toBe("collapsed");
-  expect(elementText(collapsed.header)).toBe("▸ Collapsed ● 1 running");
+  expect(views.map((view) => view.header === undefined ? null : elementText(view.header).trim())).toEqual([
+    "▾ Expanded ● 1 running", null, "▸ Collapsed ● 1 running", "▾ Expanded ● 1 running",
+  ]);
+  expect(sameSession.frame).toBeDefined();
   expect(nextSession.frame).toBeUndefined();
   expect(elementText(nextSession.header)).toBe("▸ Collapsed ● 1 running");
+  expect(questions).toEqual([]);
+  expect(saved.has("boardMode")).toBe(false);
 });
 
 test("작업 수 앞 버튼을 누르면 띠가 접히고 다시 누르면 펼쳐진다", async ($, on) => {
   // given
-  const { clock, saved } = bandWorld(on, {
-    language: "Korean", files: { "job-a.json": { mtimeMs: NOW, body: status() } },
+  const { clock } = bandWorld(on, {
+    language: "Korean", answer: "펼침", files: { "job-a.json": { mtimeMs: NOW, body: status() } },
   });
-  await $.session.start(START);
+  await startExpanded($);
   await clock.advance(TICK);
   const ui = await mountBand($);
   const before = await ui.find({ key: "board-toggle" });
@@ -397,13 +522,12 @@ test("작업 수 앞 버튼을 누르면 띠가 접히고 다시 누르면 펼�
   expect(closed?.props.plain).toBeUndefined();
   expect(hiddenFrame).toBeUndefined();
   expect(reopened).toBeDefined();
-  expect(saved.get("boardMode")).toBe("expanded");
 });
 
 test("다른 세션이 저장한 상태와 관계없이 표시된 펼침 버튼을 누르면 접힌다", async ($, on) => {
   // given
   const { clock, saved } = bandWorld(on, { files: { "job-a.json": { mtimeMs: NOW, body: status() } } });
-  await $.session.start(START);
+  await startExpanded($);
   await clock.advance(TICK);
   const ui = await mountBand($);
   const before = await ui.find({ key: "board-toggle" });
@@ -416,13 +540,13 @@ test("다른 세션이 저장한 상태와 관계없이 표시된 펼침 버튼�
   expect(before?.props.label).toBe("▾ Expanded");
   expect((await ui.find({ key: "board-toggle" }))?.props.label).toBe("▸ Collapsed");
   expect(await ui.find({ key: "board-frame" })).toBeUndefined();
-  expect(saved.get("boardMode")).toBe("collapsed");
 });
 
-test("숨긴 상태에서는 실패 수만 한 줄에 표시된다", async ($, on) => {
+test("숨긴 상태에서는 실패 수만 한 줄에 표시되고 메인 턴 시작 10초 뒤에 사라진다", async ($, on) => {
   // given
   const { clock, files } = bandWorld(on, { answer: "Hidden", files: { "job-a.json": { mtimeMs: NOW, body: status() } } });
   await $.session.start(START);
+  await $.command.run({ command: "work-board", args: "" });
   await $.command.run({ command: "work-board", args: "" });
   await clock.advance(TICK);
   const running = await lines($);
@@ -431,11 +555,18 @@ test("숨긴 상태에서는 실패 수만 한 줄에 표시된다", async ($, o
   files.set("job-a.json", { mtimeMs: NOW + 3 * SECOND, body: status({ state: "failed", exit: 1, error: "codex exited", ended_at: iso(NOW + 3 * SECOND) }) });
   await clock.advance(TICK);
   const failed = await band($);
+  await $.turn.start({ turnId: "main-2", text: "" });
+  await clock.advance(9 * SECOND);
+  const beforeExpiry = await lines($);
+  await clock.advance(2 * SECOND);
+  const expired = await lines($);
 
   // then
   expect(running).toEqual(["engine band"]);
   expect(headerParts(failed).map((item) => [elementText(item), item.props.color])).toEqual([["✗ 1 failed", "error"]]);
   expect(failed.frame).toBeUndefined();
+  expect(beforeExpiry[0]).toBe("✗ 1 failed");
+  expect(expired).toEqual(["engine band"]);
 });
 
 test("타이머가 한 번 더 돌고 띠를 두 번 다시 그려도 바뀌지 않은 상태 파일은 한 번씩만 읽는다", async ($, on) => {
@@ -446,7 +577,7 @@ test("타이머가 한 번 더 돌고 띠를 두 번 다시 그려도 바뀌지 
       "job-b.json": { mtimeMs: NOW, body: status({ job_id: "job-b", state: "done", exit: 0, ended_at: iso(NOW) }) },
     },
   });
-  await $.session.start(START);
+  await startExpanded($);
   await clock.advance(TICK);
 
   // when
@@ -466,7 +597,7 @@ test("수정 시각이 바뀐 상태 파일만 다시 읽어 새 마지막 줄�
       "job-b.json": { mtimeMs: NOW, body: status({ job_id: "job-b", purpose: "docs-b: #138", started_at: iso(NOW - MINUTE), last_line: "1 of 3 commits" }) },
     },
   });
-  await $.session.start(START);
+  await startExpanded($);
   await clock.advance(TICK);
 
   // when
@@ -487,7 +618,7 @@ test("띠와 /work-board는 모델을 부르지 않고 대화에 글이나 문�
       return BASH_RESULT;
     },
   });
-  await $.session.start(START);
+  await startExpanded($);
   await clock.advance(TICK);
 
   // when
@@ -518,7 +649,7 @@ test("작업이 실패, 실행 중, 대기 중, 완료 순서로 나오고 상�
     },
     agents: [agent("a1", "running", "hei5enbug-agent-setup:scout", "find the status writer")],
   });
-  await $.session.start(START);
+  await startExpanded($);
   await $.turn.start({ turnId: "sub-1", text: "", agentId: "a1" });
   await $.tool.call(bash("npm run dev", "Start the dev server", "toolu_demo2", { run_in_background: true }));
   await clock.advance(TICK);
@@ -544,7 +675,7 @@ test("한국어 설정에서 작업 상태별 수를 한국어로 표시하고 �
     mtimeMs: NOW,
     body: status({ job_id: id, role: "", model: "", effort: "", purpose: id, state, last_line: lastLine, exit, ended_at: iso(NOW) }),
   });
-  const { clock } = bandWorld(on, { language: "Korean", gone: [4243], files: {
+  const { clock } = bandWorld(on, { language: "Korean", answer: "펼침", gone: [4243], files: {
     "failure.json": make("failure", "failed", "exit 1", 1),
     "running-a.json": make("running-a", "running", "running"),
     "running-b.json": make("running-b", "running", "useful detail"),
@@ -552,7 +683,7 @@ test("한국어 설정에서 작업 상태별 수를 한국어로 표시하고 �
     "done.json": make("done", "done", "done", 0),
     "ended.json": { mtimeMs: NOW - 30 * SECOND, body: status({ job_id: "ended", pid: 4243, role: "", model: "", effort: "", purpose: "ended", last_line: "" }) },
   } });
-  await $.session.start(START);
+  await startExpanded($);
   await $.tool.call(bash("npm run dev", "Start the dev server", "toolu_demo6", { run_in_background: true }));
   await clock.advance(TICK);
 
@@ -578,7 +709,7 @@ test("종료 코드가 없는 실패는 실패 문구 대신 오류 내용을 �
     "failure.json": { mtimeMs: NOW, body: status({ state: "failed", exit: null, error: "connection lost", ended_at: iso(NOW) }) },
     "repeat.json": { mtimeMs: NOW, body: status({ job_id: "repeat", purpose: "inspect logs", state: "failed", exit: null, last_line: "failed", ended_at: iso(NOW) }) },
   } });
-  await $.session.start(START);
+  await startExpanded($);
   await clock.advance(TICK);
 
   // when
@@ -591,7 +722,7 @@ test("종료 코드가 없는 실패는 실패 문구 대신 오류 내용을 �
   ]);
 });
 
-test("Bash 호출은 5초가 지나야 실행 중 줄로 보이고 끝날 때 isError가 있으면 실패로 남는다", { options: { secret_redaction: false } }, async ($, on) => {
+test("Bash 호출은 5초가 지나야 실행 중 줄로 보이고 isError를 반환하면 실패 줄이 10초 동안 보인다", { options: { secret_redaction: false } }, async ($, on) => {
   // given
   const { clock } = bandWorld(on, {
     bash: async (_e, mockClock) => {
@@ -599,7 +730,7 @@ test("Bash 호출은 5초가 지나야 실행 중 줄로 보이고 끝날 때 is
       return { ...BASH_RESULT, isError: true };
     },
   });
-  await $.session.start(START);
+  await startExpanded($);
   const call = $.tool.call(bash("npm test", "Run the slow test suite", "toolu_demo3"));
   await clock.advance(2 * TICK);
   const early = await lines($);
@@ -610,11 +741,17 @@ test("Bash 호출은 5초가 지나야 실행 중 줄로 보이고 끝날 때 is
   await clock.advance(TICK);
   await call;
   const ended = await lines($);
+  await clock.advance(9 * SECOND);
+  const beforeExpiry = await lines($);
+  await clock.advance(2 * SECOND);
+  const expired = await lines($);
 
   // then
   expect(early).toEqual(["engine band"]);
   expect(running).toEqual(["● 1 running", "●  bash  6s  Run the slow test suite", "engine band"]);
   expect(ended).toEqual(["✗ 1 failed", "✗  bash  8s  Run the slow test suite  [Dismiss]", "engine band"]);
+  expect(beforeExpiry).toEqual(ended);
+  expect(expired).toEqual(["engine band"]);
 });
 
 test("5초 안에 끝난 Bash 호출은 띠에 나오지 않는다", { options: { secret_redaction: false } }, async ($, on) => {
@@ -625,7 +762,7 @@ test("5초 안에 끝난 Bash 호출은 띠에 나오지 않는다", { options: 
       return BASH_RESULT;
     },
   });
-  await $.session.start(START);
+  await startExpanded($);
 
   // when
   const call = $.tool.call(bash("git status", "Show working tree status", "toolu_demo4"));
@@ -640,7 +777,7 @@ test("5초 안에 끝난 Bash 호출은 띠에 나오지 않는다", { options: 
 test("백그라운드 Bash 호출은 시작됨으로만 보이고 60초 뒤 띠에서 빠진다", { options: { secret_redaction: false } }, async ($, on) => {
   // given
   const { clock } = bandWorld(on);
-  await $.session.start(START);
+  await startExpanded($);
   await $.tool.call(bash("npm run dev", "Start the dev server", "toolu_demo5", { run_in_background: true }));
   const started = await lines($);
 
@@ -655,7 +792,7 @@ test("백그라운드 Bash 호출은 시작됨으로만 보이고 60초 뒤 띠�
 test("실행 중이던 프로세스가 사라지면 종료 기록 없이 끝났다고 표시한다", async ($, on) => {
   // given
   const { clock, kills } = bandWorld(on, { files: { "job-a.json": { mtimeMs: NOW - 30 * SECOND, body: status() } }, gone: [4242] });
-  await $.session.start(START);
+  await startExpanded($);
 
   // when
   await clock.advance(TICK);
@@ -671,7 +808,7 @@ test("실행 중이던 프로세스가 사라지면 종료 기록 없이 끝났�
 test("역할 고정 기록이 없는 하위 에이전트는 마지막 턴이 답한 모델을 보인다", async ($, on) => {
   // given
   const { clock } = bandWorld(on, { agents: [agent("a9", "completed", "other-plugin:helper", "summarize the log")] });
-  await $.session.start(START);
+  await startExpanded($);
   await $.turn.start({ turnId: "sub-9", text: "", agentId: "a9" });
   await clock.advance(TICK);
 
@@ -690,14 +827,14 @@ test("역할 고정 기록이 없는 하위 에이전트는 마지막 턴이 답
   expect(await lines($)).toEqual(["✓ 1 done", "✓  agent helper  haiku 5.5  2s  summarize the log", "engine band"]);
 });
 
-test("실패 줄의 지우기 버튼은 그 작업만 지우고 선택 창에서는 끝난 작업을 지울 수 있다", async ($, on) => {
+test("실패 줄의 지우기 버튼은 그 작업만 지우고 clear는 나머지 실패 줄을 바로 지운다", async ($, on) => {
   // given
   const failed = (id, purpose) => ({ mtimeMs: NOW, body: status({ job_id: id, purpose, state: "failed", exit: 1, ended_at: iso(NOW) }) });
   const { clock, saved } = bandWorld(on, {
-    language: "Korean", answer: "끝난 작업 지우기",
+    language: "Korean", answer: "펼침",
     files: { "a.json": failed("a", "check read errors"), "b.json": failed("b", "check write errors") },
   });
-  await $.session.start(START);
+  await startExpanded($);
   await clock.advance(TICK);
   const ui = await mountBand($);
   const dismiss = await ui.find({ key: "dismiss:file:a" });
@@ -706,7 +843,7 @@ test("실패 줄의 지우기 버튼은 그 작업만 지우고 선택 창에서
   await ui.press({ key: "dismiss:file:a" });
   const afterPress = await ui.findAll({ type: "Button" });
   const stored = (saved.get("boardDismissed") as any)[SESSION].ids;
-  await $.command.run({ command: "work-board", args: "" });
+  await $.command.run({ command: "work-board", args: "clear" });
   const afterClear = await ui.find({ key: "board-frame" });
 
   // then
@@ -729,7 +866,7 @@ test("같은 종류와 역할과 목적 또는 같은 지시 경로로 완료하
       "unrelated.json": failed("unrelated", "check the fixtures", undefined),
     },
   });
-  await $.session.start(START);
+  await startExpanded($);
   await clock.advance(TICK);
   const before = await band($);
 
@@ -751,7 +888,7 @@ test("같은 종류와 역할과 목적 또는 같은 지시 경로로 완료하
   expect(expired.rows.map((row) => row.props.key)).toEqual(["file:unrelated"]);
 });
 
-test("작업은 여덟 줄까지 표시하고 나머지 수는 아래쪽 테두리에 붙인다", async ($, on) => {
+test("펼친 띠는 화면에 들어가는 작업을 모두 표시하고 나머지 수를 아래쪽 테두리에 붙인다", async ($, on) => {
   // given
   const files = Object.fromEntries(Array.from({ length: 9 }, (_, index) => {
     const id = `demo-${index + 1}`;
@@ -760,14 +897,17 @@ test("작업은 여덟 줄까지 표시하고 나머지 수는 아래쪽 테두�
       body: status({ job_id: id, role: "", model: "", effort: "", purpose: id, state: "queued", exit: 5, ended_at: iso(NOW), last_line: "" }),
     }];
   }));
-  const { clock } = bandWorld(on, { files, language: "Korean" });
-  await $.session.start(START);
+  const { clock } = bandWorld(on, { files, language: "Korean", answer: "펼침" });
+  await startExpanded($);
   await clock.advance(TICK);
 
   // when
-  const view = await band($, 40);
+  const full = await band($, 40);
+  const view = await band($, 40, 10);
 
   // then
+  expect(full.rows).toHaveLength(9);
+  expect(full.footer).toBeUndefined();
   expect(view.frame?.props).toMatchObject({ borderColor: "subtle", borderDimColor: true });
   expect(view.rows).toHaveLength(8);
   expect(view.footer?.props).toMatchObject({ position: "absolute", bottom: 0 });
@@ -795,7 +935,7 @@ test("알려진 모델은 이름 뒤에 버전을 두고 모르는 모델 ID는 
     mtimeMs: NOW, body: status({ job_id: `demo-${index}`, model, purpose: `purpose ${index}` }),
   }]));
   const { clock } = bandWorld(on, { files });
-  await $.session.start(START);
+  await startExpanded($);
   await clock.advance(TICK);
 
   // when

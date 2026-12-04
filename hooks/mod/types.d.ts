@@ -13,6 +13,7 @@ export type BoardFileJob = {
   effort: string;
   purpose: string;
   assignment: string;
+  callerToolUseId: string | null;
   retryCount: number;
   mtime: number;
   pid: number | null;

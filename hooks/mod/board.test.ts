@@ -57,13 +57,21 @@ function boardWorld(on, world = {}) {
   on("turn.start", (_$, e) => ({ turnId: e.turnId }));
   on("turn.complete", () => ({ text: "" }));
   on("command.run", () => ({ text: "engine command" }));
-  on("tool.call", () => ({ result: { type: "update", filePath: "", content: "" }, text: "ok" }));
+  on("tool.call", (_$, e) => world.call?.(e, clock) ?? { result: { type: "update", filePath: "", content: "" }, text: "ok" });
   on("ui.render", () => ({ type: "Text", props: {}, children: ["engine band"] }));
   return { toasts, registered, runs, state, clock };
 }
 
 function turnEnd(turnId, agentId = undefined, usage = null) {
   return { turnId, answer: "", durationMs: 1, isAborted: false, reason: "answer", usage, ...(agentId === undefined ? {} : { agentId }) };
+}
+
+function startBoard($) {
+  return $.session.start({ cwd: CWD, surface: "terminal", isInteractive: true });
+}
+
+async function summary($) {
+  return (await texts($, BAND)).map((item) => item.text.trim());
 }
 
 function usageOf(read, creation, input) {
@@ -195,6 +203,92 @@ test("끝난 하위 에이전트가 고친 파일은 충돌로 보지 않는다"
   expect(toasts).toEqual([]);
   expect(band.map((item) => item.text)).toEqual(["● 1 running", "engine band"]);
 });
+
+test("실패한 하위 에이전트는 자기를 시작한 메인 Agent 호출이 반환되고 10초 뒤에 사라진다",
+  { options: { role_pinning: false } }, async ($, on) => {
+    // given
+    const SECOND = 1000;
+    const agentId = "demo-a";
+    const toolId = "toolu_demo_agent";
+    let enter;
+    const entered = new Promise((resolve) => { enter = resolve; });
+    const { clock, state } = boardWorld(on, { call: async (e, fake) => {
+      if (e.tool !== "Agent") return undefined;
+      enter();
+      await fake.sleep(4 * SECOND);
+      return { result: { content: [] }, isError: true };
+    } });
+    on("agent.spawn", () => ({ model: "claude-sonnet-5-5", agentId }));
+    await startBoard($);
+    const call = $.tool.call({ tool: "Agent", tool_use_id: toolId, subagent_type: "demo-worker", description: "Fail the task", prompt: "Fail the task" });
+    await entered;
+    await $.agent.spawn({ tool_use_id: toolId, subagentType: "demo-worker", description: "Fail the task",
+      prompt: "Fail the task", parentModel: "claude-opus-5-5", background: false, fork: false });
+    await $.turn.start({ turnId: "demo-foreground", text: "", agentId });
+    await clock.advance(2 * SECOND);
+    state.agents = [agent(agentId, "failed")];
+    await $.turn.complete(turnEnd("demo-foreground", agentId));
+    await clock.advance(2 * SECOND);
+    await call;
+
+    // when
+    await clock.advance(9 * SECOND);
+    const beforeExpiry = await summary($);
+    await clock.advance(2 * SECOND);
+    const expired = await summary($);
+
+    // then
+    expect(beforeExpiry).toEqual(["✗ 1 failed", "engine band"]);
+    expect(expired).toEqual(["engine band"]);
+  });
+
+for (const [status, recordedEnd] of [["failed", true], ["killed", false]] as const) {
+  test(`백그라운드 하위 에이전트의 ${status} 줄은 메인 턴이 시작되고 10초 뒤에 사라진다`,
+    { options: { role_pinning: false, secret_redaction: false } }, async ($, on) => {
+      // given
+      const SECOND = 1000;
+      const agentId = "demo-b";
+      const toolId = "toolu_demo_background";
+      const { clock, state } = boardWorld(on, { call: async (e, fake) => {
+        if (e.tool === "Bash" && e.tool_use_id === "toolu_unrelated") await fake.sleep(24 * SECOND);
+        return { result: { content: [] } };
+      } });
+      on("agent.spawn", () => ({ model: "claude-sonnet-5-5", agentId }));
+      await startBoard($);
+      const unrelated = $.tool.call({ tool: "Bash", tool_use_id: "toolu_unrelated", command: "git status" });
+      await clock.advance(2 * SECOND);
+      await $.agent.spawn({ tool_use_id: toolId, subagentType: "demo-worker", description: "Fail in the background",
+        prompt: "Fail in the background", parentModel: "claude-opus-5-5", background: true, fork: false });
+      await $.turn.start({ turnId: "demo-background", text: "", agentId });
+      await clock.advance(2 * SECOND);
+      state.agents = [agent(agentId, status)];
+      if (recordedEnd) await $.turn.complete(turnEnd("demo-background", agentId));
+      const failed = await summary($);
+      await clock.advance(5 * SECOND);
+      await $.turn.start({ turnId: "demo-unrelated", text: "", agentId: "demo-c" });
+      await $.tool.call({ tool: "Bash", tool_use_id: "toolu_other_agent", command: "git status", agentId: "demo-c" });
+      await clock.advance(15 * SECOND);
+      await unrelated;
+      await clock.advance(10 * SECOND);
+      const afterUnrelated = await summary($);
+      await clock.advance(90 * SECOND);
+      const stillWaiting = await summary($);
+
+      // when
+      await $.turn.start({ turnId: "demo-main", text: "" });
+      await clock.advance(9 * SECOND);
+      const beforeExpiry = await summary($);
+      await clock.advance(2 * SECOND);
+      const expired = await summary($);
+
+      // then
+      expect(failed[0]).toBe("✗ 1 failed");
+      expect(afterUnrelated[0]).toBe("✗ 1 failed");
+      expect(stillWaiting).toEqual(["✗ 1 failed", "engine band"]);
+      expect(beforeExpiry).toEqual(stillWaiting);
+      expect(expired).toEqual(["engine band"]);
+    });
+}
 
 test("하위 에이전트의 턴은 캐시 적중률을 바꾸지 않고 메인 턴 시작이 메인 대화의 편집 목록을 비워 이전 편집과 충돌하지 않는다", async ($, on) => {
   // given
@@ -390,6 +484,7 @@ test("테두리가 좁아지면 위쪽 항목을 끝부터 빼고 더 좁아지�
   };
   const { clock } = boardWorld(on, { usage, codex: '{"weekly_used_percent": 51.2}', agents: [agent("a1"), agent("a2")] });
   await $.session.start({ cwd: CWD, surface: "terminal", isInteractive: true });
+  await $.command.run({ command: "work-board", args: "" });
   await $.turn.complete(turnEnd("main-1", undefined, usageOf(920, 40, 40)));
   await clock.settle();
   await $.tool.call({ tool: "Edit", file_path: `${CWD}/src/app.ts`, old_string: "a", new_string: "b", agentId: "a1" });

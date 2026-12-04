@@ -86,6 +86,17 @@ class JobStatusTest(unittest.TestCase):
         self.assertEqual(0o700, self.folder.stat().st_mode & 0o777)
         self.assertEqual([0o600], [path.stat().st_mode & 0o777 for path in self.folder.glob("*.json")])
 
+    def test_Bash가_시작한_작업의_상태_파일에는_호출_id가_남는다(self):
+        """작업 상태 파일에 시작한 Bash 호출의 ID를 남긴다."""
+        # given
+        job = self.job(environ={**self.environ, "HEI5ENBUG_WORK_BOARD_CALL": "toolu_demo_owner"})
+
+        # when
+        job.start()
+
+        # then
+        self.assertEqual(self.only_file().get("caller_tool_use_id"), "toolu_demo_owner")
+
     def test_실패로_끝나면_failed와_종료_코드와_오류_글을_쓰고_두_번째_finish는_무시한다(self):
         """finish(3, 글)은 failed로 남고 이어진 finish(0)과 line은 파일을 바꾸지 않는다."""
         # given

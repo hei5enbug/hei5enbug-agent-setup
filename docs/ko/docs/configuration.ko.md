@@ -82,7 +82,7 @@ Codex 설정이나 Claude 설정을 쓰지 않습니다. 설정을 쓰는 것은
 | 내장 서브에이전트 차단 | `agent_guard` | `HEI5ENBUG_AGENT_GUARD` |
 | 역할 모델 고정 | `role_pinning` | 해당 없음 |
 | 도구 호출 위험 라벨 | `risk_highlight` | 해당 없음 |
-| 서브에이전트, 러너 작업, e2e 캠페인, 오래 걸리는 Bash 호출의 작업 현황판 (기본 펼침) | `work_board` | 해당 없음 |
+| 서브에이전트, 러너 작업, e2e 캠페인, 오래 걸리는 Bash 호출의 작업 현황판 (기본 접힘) | `work_board` | 해당 없음 |
 | 도구 결과 비밀값 가리기 | `secret_redaction` | 해당 없음 |
 | 구현 worker 경로 | `implementation_worker` (`auto`, `claude`, `codex`, `haiku`, `sol`, `sonnet`, 또는 `opus`) | 해당 없음 |
 | Claude Code worker 사고 강도 | `worker_effort` (기본 `high`) | 해당 없음 |

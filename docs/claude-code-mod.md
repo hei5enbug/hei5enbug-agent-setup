@@ -51,9 +51,9 @@ normal transcript too, follows the response language, and is cut at the row's ed
 The decision stays in the permission prompt.
 
 With `work_board` on, the band above the prompt tracks Claude subagents, role runner jobs, e2e measurement campaigns,
-and Bash calls that run longer than 5 seconds. It opens expanded with a rounded frame, state counts and usage across
-the top, and up to 8 job rows. The bottom border counts jobs that did not fit. With no jobs, the band shows only
-the usage line. If the band gets too narrow for the frame, it shows a one-line summary.
+and Bash calls that run longer than 5 seconds. It starts collapsed with a one-line summary. When expanded, the frame
+shows one row for each job that fits on screen. The bottom border counts the remaining jobs. With no jobs, the band
+shows only the usage line. If the band gets too narrow for the frame, it shows the one-line summary.
 
 The header shows context use, the prompt-cache hit rate, Claude's 5-hour and weekly usage, Codex's weekly usage, and
 any edit conflicts. Usage starts green, turns yellow if its current pace would exhaust a limit before reset, and
@@ -62,10 +62,19 @@ short model name and effort, elapsed time, purpose, and last output line. An e2e
 shows a bar and a completed/total count.
 
 The header button toggles between expanded and collapsed. Focus the band and press `w` or activate the button with
-Enter. `/work-board` opens a picker for hidden, collapsed, expanded, and clear ended jobs. The selected view persists
-across sessions. Hidden mode still shows the failure count. Use `/work-board clear` to clear ended jobs or use
-`[Dismiss]` on a failed row to clear it alone. A later run of the same job replaces the failure. Completed jobs and
-jobs whose process ended without a record leave the band after 60 seconds.
+Enter. `/work-board` cycles through collapsed, expanded, and hidden for the current session. Hidden mode counts
+failures that still qualify for display. Use `/work-board clear` to clear ended jobs or `[Dismiss]` to clear one
+failed row. A later run of the same job replaces the failure. Completed jobs and jobs whose process ended without a
+record leave the band after 60 seconds.
+
+Failed jobs stay red for 10 seconds after the caller receives the failure. The timer starts at the first applicable
+event below. If the end time is missing, the band uses the time it first saw the job fail.
+
+| Job | Event that starts the timer |
+| --- | --- |
+| Foreground Bash call | The Bash call returns. |
+| Subagent, role runner, or e2e campaign whose foreground main-session caller returns after the job ends | That call returns. |
+| Any other failed job | The first main-session turn starts after the job ends. |
 
 Role runner jobs and e2e campaigns write status under `${XDG_STATE_HOME:-~/.local/state}/hei5enbug-agent-setup/jobs/<session>/`.
 The mod lists that folder every 2 seconds and rereads a file when its modification time or size changes. A role

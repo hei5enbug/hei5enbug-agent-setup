@@ -21,20 +21,16 @@ const WINDOWS = {
 const SEPARATOR = " · ";
 const COUNT_GAP = "  ";
 const KEEP_ORDER = ["failed", "conflict", "running", "queued", "started", "done", "ended", "Codex", "ctx", "5h", "wk", "cache"];
-const MODE_KEY = "boardMode";
-const DEFAULT_MODE = "expanded";
-const MODES = ["hidden", "collapsed", "expanded"];
-const MAX_JOB_ROWS = 8;
+const DEFAULT_MODE = "collapsed";
+const MODES = [DEFAULT_MODE, "expanded", "hidden"];
+const WORK_BOARD_CALL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const JOB_COMMAND = /\b(?:role_runner\.py|scripts\.role_runner)\b|\b(?:cli\.py|evals\.e2e\.harness\.cli)["']?\s+["']?run\b/;
 const LABELS = {
   English: {
-    question: "How should the work board appear?",
-    hidden: "Hidden", collapsed: "Collapsed", expanded: "Expanded", clear: "Clear ended jobs",
     open: "▾ Expanded", closed: "▸ Collapsed", dismiss: "[Dismiss]", more: (count) => `${count} more`,
     ended: "ended without a record", started: "started", retry: (count) => `retry ${count}`,
   },
   Korean: {
-    question: "작업 현황을 어떻게 표시할까요?",
-    hidden: "숨김", collapsed: "접힘", expanded: "펼침", clear: "끝난 작업 지우기",
     open: "▾ 펼침", closed: "▸ 접힘", dismiss: "[지우기]", more: (count) => `외 ${count}개`,
     counts: { failed: "실패", running: "실행", queued: "대기", done: "완료", ended: "끝남", started: "시작됨" },
     ended: "끝남(기록 없음)", started: "시작됨", retry: (count) => `재시도 ${count}`,
@@ -59,12 +55,16 @@ const shellJobs = atom({ plugin: "hei5enbug-agent-setup", key: "boardShell" }, {
 const dismissed = atom({ plugin: "hei5enbug-agent-setup", key: "boardDismissed" }, { session: null, ids: [] });
 
 const pendingShell = new Map();
+const foregroundCalls = new Map();
+const agentCalls = new Map();
+const firstSeenFailures = new Map();
+const mainTurnStarts = [];
+let boardSession;
 let ticker;
 let codexPending = false;
 let lastSignature = "";
 let ticking = false;
 let storeQueue = Promise.resolve();
-let modeQueue = Promise.resolve();
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -188,6 +188,29 @@ async function refreshCodex($) {
   await update($, codexUsage, () => ({ at: now, percent }));
 }
 
+function recordFailureReceipts(jobs, now) {
+  const unrecorded = new Set();
+  for (const job of jobs) {
+    if (job.state !== "failed" || job.kind === "bash") continue;
+    let endedAt = job.endedAt;
+    if (endedAt === null) {
+      unrecorded.add(job.id);
+      endedAt = firstSeenFailures.get(job.id) ?? now;
+      firstSeenFailures.set(job.id, endedAt);
+    }
+    const call = foregroundCalls.get(job.callerToolUseId ?? agentCalls.get(job.id));
+    if (call !== undefined && call.startedAt <= endedAt &&
+        (job.callerToolUseId == null || (job.startedAt !== null && call.startedAt <= job.startedAt))) {
+      if (call.returnedAt === null || call.returnedAt > endedAt) {
+        job.receivedAt = call.returnedAt;
+        continue;
+      }
+    }
+    job.receivedAt = mainTurnStarts.find((startedAt) => startedAt > endedAt);
+  }
+  for (const id of firstSeenFailures.keys()) if (!unrecorded.has(id)) firstSeenFailures.delete(id);
+}
+
 async function collectJobs($, now, agents) {
   const [times, files, shell, held] = await Promise.all([read($, agentTimes), read($, fileJobs), read($, shellJobs), read($, dismissed)]);
   const pins = agents.length > 0 ? await rolePins($).catch(() => new Map()) : new Map();
@@ -197,6 +220,7 @@ async function collectJobs($, now, agents) {
     ...files.map(fileJob),
     ...Object.entries(shell).map(([id, record]) => shellJob(id, record)),
   ];
+  recordFailureReceipts(jobs, now);
   return ordered(removeSuperseded(jobs).filter((job) => isShown(job, now, hidden)));
 }
 
@@ -231,15 +255,6 @@ function dismissJobs($, ids) {
   });
   storeQueue = run.catch(() => undefined);
   return run;
-}
-
-function setMode($, mode) {
-  const saved = modeQueue.then(async () => {
-    await $.store.set(MODE_KEY, mode);
-    await update($, bandMode, () => mode);
-  });
-  modeQueue = saved.catch(() => undefined);
-  return saved;
 }
 
 function sameJson(a, b) {
@@ -287,6 +302,25 @@ function shellPurpose(e) {
   return described || cleanText(String(e.command ?? "").split("\n")[0], 120);
 }
 
+async function trackForeground($, id, startedAt, run) {
+  const call = { startedAt, returnedAt: null };
+  foregroundCalls.set(id, call);
+  let result;
+  try {
+    result = await run();
+    return result;
+  } finally {
+    call.returnedAt = await $.clock.now().catch(() => startedAt);
+    if (result === undefined || result.deny !== undefined) foregroundCalls.delete(id);
+  }
+}
+
+async function trackAgent($, e, next) {
+  if (e.agentId !== undefined || e.run_in_background === true || typeof e.tool_use_id !== "string") return next(e);
+  const startedAt = await $.clock.now().catch(() => undefined);
+  return startedAt === undefined ? next(e) : trackForeground($, e.tool_use_id, startedAt, () => next(e));
+}
+
 async function trackShell($, e, next) {
   const startedAt = await $.clock.now().catch(() => undefined);
   if (startedAt === undefined) return next(e);
@@ -299,10 +333,12 @@ async function trackShell($, e, next) {
     }
     return result;
   }
+  const ownsJob = e.agentId === undefined && typeof e.tool_use_id === "string" && WORK_BOARD_CALL.test(id) && JOB_COMMAND.test(e.command);
   pendingShell.set(id, { purpose, startedAt });
   let result;
   try {
-    result = await next(e);
+    result = ownsJob ? await trackForeground($, id, startedAt,
+      () => next({ ...e, command: `export HEI5ENBUG_WORK_BOARD_CALL=${id}\n${e.command}` })) : await next(e);
   } finally {
     pendingShell.delete(id);
   }
@@ -398,12 +434,12 @@ function renderBand($, elements, jobs, summary, mode, labels, now, { bodyColumns
   if (header.length === 0) return plain();
   const toggle = Button({
     key: "board-toggle", label, hotkey: "w", autoFocus: true,
-    onPress: () => setMode($, expanded ? "collapsed" : "expanded"),
+    onPress: () => update($, bandMode, () => (expanded ? "collapsed" : "expanded")),
   });
   const headerContent = [toggle, Text({ children: [" "] }), ...partElements(Text, header)];
   if (!expanded) return append(Box({ key: "board-header", flexDirection: "row", children: headerContent }));
 
-  const limit = Math.min(MAX_JOB_ROWS, (maxRows ?? Infinity) - 2);
+  const limit = (maxRows ?? Infinity) - 2;
   if (limit < 1) return plain();
   const dismissWidth = displayWidth(labels.dismiss) + JOB_GAP.length;
   const shown = jobs.slice(0, limit);
@@ -434,15 +470,21 @@ function renderBand($, elements, jobs, summary, mode, labels, now, { bodyColumns
 export function registerWorkBoard(on) {
   on("session.start", async ($, e, next) => {
     if (e.isInteractive !== false) {
-      const saved = await $.store.get(MODE_KEY).catch(() => undefined);
-      await update($, bandMode, () => MODES.includes(saved) ? saved : DEFAULT_MODE);
+      const session = await $.session.id();
+      if (boardSession !== session) {
+        boardSession = session;
+        for (const held of [foregroundCalls, agentCalls, firstSeenFailures, pendingShell]) held.clear();
+        mainTurnStarts.length = 0;
+        lastSignature = "";
+        await update($, bandMode, () => DEFAULT_MODE);
+      }
       ticker?.cancel();
       ticker = $.clock.every(TICK_MS, () => void tick($));
     }
     await seedUsage($).catch(() => undefined);
     await $.command.register({
       name: "work-board",
-      description: "Choose how the work board appears or clear ended jobs",
+      description: "Cycle the work board display or clear ended jobs",
       argumentHint: "[clear]",
       immediate: true,
     });
@@ -455,16 +497,12 @@ export function registerWorkBoard(on) {
       $.ui.toast("Work board: use /work-board or /work-board clear");
       return {};
     }
-    const labels = LABELS[await responseLanguage($)];
-    const answer = asked === "clear" ? labels.clear
-      : await $.ui.ask(labels.question, [...MODES.map((mode) => labels[mode]), labels.clear]).catch(() => undefined);
-    if (answer === labels.clear) {
+    if (asked === "clear") {
       const count = await clearEnded($);
       $.ui.toast(count === 0 ? "Work board: no ended jobs to clear" : `Work board: cleared ${count}`);
       return {};
     }
-    const mode = MODES.find((mode) => labels[mode] === answer);
-    if (mode !== undefined) await setMode($, mode);
+    await update($, bandMode, (mode) => MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
     void refreshCodex($).catch(() => undefined);
     return {};
   });
@@ -484,10 +522,23 @@ export function registerWorkBoard(on) {
   }).catch(($, e, next) => next(e));
 
   on("tool.call", { tool: "Bash" }, trackShell).catch(($, e, next) => next(e));
+  on("tool.call", { tool: "Agent" }, trackAgent);
+
+  on("agent.spawn", { background: false }, async ($, e, next) => {
+    const call = foregroundCalls.get(e.tool_use_id);
+    const result = await next(e);
+    if (typeof result.agentId === "string") {
+      const id = `agent:${result.agentId}`;
+      if (call !== undefined) agentCalls.set(id, e.tool_use_id);
+      else agentCalls.delete(id);
+    }
+    return result;
+  });
 
   on("turn.start", async ($, e, next) => {
     if (e.agentId !== undefined) await markTurn($, e.agentId, false);
     else {
+      mainTurnStarts.push(await $.clock.now());
       if (await read($, usageStale)) await seedUsage($).catch(() => undefined);
       if (Object.hasOwn(await read($, edits), MAIN)) await update($, edits, ({ [MAIN]: _, ...rest }) => rest);
       await update($, mainActive, () => true);

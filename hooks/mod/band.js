@@ -1,6 +1,7 @@
 const SECOND = 1000;
 export const DONE_KEEP_MS = 60 * SECOND;
 export const SHELL_SHOW_MS = 5 * SECOND;
+const FAILED_KEEP_MS = 10 * SECOND;
 const PID_CHECK_MS = 10 * SECOND;
 const ACTIVE = new Set(["pending", "running", "waiting"]);
 const FAILED_AGENT = new Set(["failed", "killed"]);
@@ -92,10 +93,11 @@ export function parseStatus(text) {
     effort: cleanText(data.effort, 16),
     purpose: cleanText(data.purpose, PURPOSE_LIMIT),
     assignment: typeof data.assignment === "string" ? data.assignment : "",
+    callerToolUseId: typeof data.caller_tool_use_id === "string" ? data.caller_tool_use_id : null,
     retryCount: Number.isSafeInteger(data.retry_count) && data.retry_count > 0 ? data.retry_count : 0,
     pid: Number.isInteger(data.pid) && data.pid > 0 ? data.pid : null,
     startedAt: timeOf(data.started_at),
-    endedAt: data.state === "running" ? null : timeOf(data.ended_at) ?? (["done", "failed"].includes(data.state) ? timeOf(data.updated_at) : null),
+    endedAt: data.state === "running" ? null : timeOf(data.ended_at) ?? (data.state === "done" ? timeOf(data.updated_at) : null),
     state: data.state,
     lastLine: cleanText(data.last_line),
     progress: counted ? { done: progress.done, total: progress.total } : null,
@@ -194,6 +196,7 @@ export function fileJob(job) {
     role: shortName(job.role),
     identity: [job.kind, job.role, job.purpose],
     assignment: job.assignment,
+    callerToolUseId: job.callerToolUseId,
     mtime: job.mtime,
     model: job.model,
     effort: job.effort,
@@ -210,7 +213,8 @@ export function fileJob(job) {
 
 export function shellJob(id, record) {
   const state = record.isBackground ? "started" : record.endedAt === null ? "running" : record.isError ? "failed" : "done";
-  return { id: `bash:${id}`, kind: "bash", identity: ["bash", record.purpose], model: "", effort: "", state, startedAt: record.startedAt, endedAt: record.endedAt, purpose: record.purpose, detail: "", failure: "failed" };
+  return { id: `bash:${id}`, kind: "bash", identity: ["bash", record.purpose], model: "", effort: "", state,
+    startedAt: record.startedAt, endedAt: record.endedAt, receivedAt: record.endedAt, purpose: record.purpose, detail: "", failure: "failed" };
 }
 
 export function removeSuperseded(jobs) {
@@ -234,6 +238,7 @@ export function dismissKey(job) {
 
 export function isShown(job, now, dismissed) {
   if (dismissed.has(dismissKey(job))) return false;
+  if (job.state === "failed") return job.receivedAt == null || now - job.receivedAt < FAILED_KEEP_MS;
   if (["done", "ended"].includes(job.state)) return job.endedAt !== null && now - job.endedAt < DONE_KEEP_MS;
   if (job.state === "started") return job.startedAt !== null && now - job.startedAt < DONE_KEEP_MS;
   return true;
@@ -298,9 +303,9 @@ export function jobRow(job, now, columns, labels) {
   const progress = job.progress ? progressText(job.progress) : "";
   const count = job.retryCount > 0 ? labels.retry(job.retryCount) : "";
   const status = { text: statusText(job, labels), color: STATE_COLORS[job.state] };
-  let parts = [status, kind, role, { text: model }, elapsedPart, { text: progress }, { text: count }]
+  let parts = [status, kind, role, { text: model, id: "model" }, elapsedPart, { text: progress, id: "progress" }, { text: count, id: "retry" }]
     .filter((part) => part.text);
-  for (const optional of ["elapsed", "role"]) {
+  for (const optional of ["elapsed", "role", "retry", "progress", "model"]) {
     if (rowWidth(parts) > columns) parts = parts.filter((part) => part.id !== optional);
   }
   if (rowWidth(parts) > columns) return undefined;

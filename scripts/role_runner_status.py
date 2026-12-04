@@ -30,6 +30,7 @@ FOLDER_MODE = 0o700
 FILE_MODE = 0o600
 SESSION_ENV = "CLAUDE_CODE_SESSION_ID"
 PARENT_SESSION_ENV = "HEI5ENBUG_PARENT_SESSION"
+CALLER_ENV = "HEI5ENBUG_WORK_BOARD_CALL"
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 
 
@@ -79,6 +80,7 @@ class JobStatus:
         self, kind: str, role: str, model: str, effort: str, purpose: str, total: int | None = None, done: int = 0,
         environ: Mapping[str, str] | None = None, clock: Callable[[], float] = time.time, *, assignment: str | None = None,
     ) -> None:
+        environ = os.environ if environ is None else environ
         self.session = session_id(environ)
         self.folder = jobs_folder(self.session, environ) if self.session else None
         self.clock = clock
@@ -91,6 +93,9 @@ class JobStatus:
         }
         if assignment is not None:
             self.record.update(assignment=os.path.abspath(assignment), retry_count=0)
+        caller = environ.get(CALLER_ENV, "")
+        if SESSION_ID.fullmatch(caller):
+            self.record["caller_tool_use_id"] = caller
         self.started = False
         self.ended = False
 
