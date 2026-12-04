@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import stat
+import subprocess
 import sys
 import tarfile
 from contextlib import ExitStack, contextmanager
@@ -17,6 +18,8 @@ from guard_paths import _protected_path
 
 HEAVY_KINDS = {"build", "test", "data", "agent"}
 WORK_STATES = {"pending", "running", "killed"}
+ORCA_DISCOVERY_TIMEOUT_SECONDS = 15
+MIB = 1024 * 1024
 
 
 def local_resources() -> dict:
@@ -26,6 +29,65 @@ def local_resources() -> dict:
         "available_mib": parallel_limit.read_available_mb(fraction),
         "cpu_count": counters.cpu_count if counters else machine_load.read_cpu_count(),
         "pressure": parallel_limit.memory_pressure_level(),
+    }
+
+
+def orca_result(*command: str) -> dict:
+    label = "orca " + " ".join(command[:2])
+    try:
+        completed = subprocess.run(
+            ["orca", *command, "--json"], capture_output=True, encoding="utf-8", errors="replace",
+            timeout=ORCA_DISCOVERY_TIMEOUT_SECONDS, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise ValueError(f"{label} failed ({error})") from error
+    try:
+        reply = json.loads(completed.stdout)
+    except ValueError:
+        reply = None
+    envelope = reply if isinstance(reply, dict) else {}
+    if completed.returncode or envelope.get("ok") is False:
+        error = envelope.get("error")
+        detail = error.get("message") if isinstance(error, dict) else error
+        detail = " ".join(str(detail or completed.stderr).split())[-500:]
+        if not detail and completed.returncode:
+            detail = f"exit status {completed.returncode}"
+        raise ValueError(f"{label} failed" + (f" ({detail})" if detail else ""))
+    if not isinstance(reply, dict):
+        raise ValueError(f"{label} returned invalid JSON")
+    result = envelope.get("result")
+    if not isinstance(result, dict):
+        raise ValueError(f"{label} returned no result")
+    return result
+
+
+def paired_memory(host_id: str) -> dict:
+    try:
+        host = orca_result("diagnostics", "memory", "--environment", host_id).get("host")
+        available = host.get("availableMemory") if isinstance(host, dict) else None
+        if type(available) is not int or available < 0:
+            raise ValueError("orca diagnostics memory returned invalid result.host.availableMemory")
+    except ValueError as error:
+        return {"error": str(error)}
+    return {"available_mib": available // MIB}
+
+
+def discover_hosts() -> dict:
+    try:
+        rows = orca_result("host", "list").get("hosts")
+        if not isinstance(rows, list) or any(
+            not isinstance(row, dict) or not row.get("kind") for row in rows
+        ):
+            raise ValueError("orca host list returned invalid result.hosts")
+        hosts = [row for row in rows if row["kind"] != "local"]
+        if any(not isinstance(host.get(key), str) or not host[key] for host in hosts for key in ("kind", "id", "name")):
+            raise ValueError("orca host list returned an invalid remote host row")
+    except ValueError as error:
+        return {"hosts": [], "paired_memory": {}, "ssh_needing_readings": [], "error": str(error)}
+    return {
+        "hosts": hosts,
+        "paired_memory": {host["id"]: paired_memory(host["id"]) for host in hosts if host["kind"] == "environment"},
+        "ssh_needing_readings": [host["id"] for host in hosts if host["kind"] == "ssh"],
     }
 
 
@@ -71,7 +133,7 @@ def check(request: dict, local: dict) -> dict:
             *request.get("running_jobs", []), *(run["name"] for run in runs if run["state"] == "running"),
         ])),
         "probe_hosts": reason is None,
-        **({"reason": reason} if reason is not None else {}),
+        **({"reason": reason} if reason is not None else {"discovery": discover_hosts()}),
     }
 
 
@@ -111,13 +173,7 @@ def route(host: dict, command: list[str]) -> list[str]:
     return ["orca", *command, "--environment", "local", "--json"]
 
 
-def blocked_reason(work: dict, evidence: dict, available_mib: int | None) -> str | None:
-    if type(available_mib) is not int:
-        return "available memory could not be confirmed"
-    if available_mib < work["estimated_mib"]:
-        return f"{available_mib} MiB remains, below the {work['estimated_mib']} MiB estimate"
-    if not evidence:
-        return "requirements on this host are unconfirmed"
+def blocked_reason(work: dict, evidence: dict) -> str | None:
     if evidence.get("blocker"):
         return evidence["blocker"]
     files = work.get("extra_files", [])
@@ -126,6 +182,8 @@ def blocked_reason(work: dict, evidence: dict, available_mib: int | None) -> str
             return f"no confirmed file channel for {', '.join(files)}"
         if not work["repository"] or work["state"] == "running":
             return "no confirmed file channel for the inputs and saved results"
+    if not evidence:
+        return "requirements on this host are unconfirmed"
     if work["repository"] and evidence.get("commit") not in {"fetchable", "push"}:
         return "the required commit has no confirmed route to this host"
     if evidence.get("protected_values_ready") is not True:
@@ -135,19 +193,38 @@ def blocked_reason(work: dict, evidence: dict, available_mib: int | None) -> str
     return None
 
 
-def remote_hosts(plan: dict, hosts: list[dict], readings: dict) -> list[dict]:
-    if not plan["probe_hosts"]:
-        return []
+def discovered_state(host: dict, available: int | None, error: str | None) -> str:
+    if host["kind"] == "environment":
+        if available is not None:
+            return f"reachable with {available} MiB available"
+        return f"reachability unconfirmed: {error or 'available memory could not be confirmed'}"
+    connected = host.get("connected")
+    if type(connected) is bool:
+        state = f"Orca reports connected: {json.dumps(connected)}"
+    else:
+        state = "Orca did not report connected"
+    memory = f"{available} MiB available" if available is not None else "available memory could not be confirmed"
+    return f"{memory}; {state}"
+
+
+def remote_hosts(discovery: dict, readings: dict, reserved: dict) -> list[dict]:
     options = []
-    for host in hosts:
-        if host.get("kind") not in {"environment", "ssh"}:
-            continue
+    for host in discovery.get("hosts", []):
         try:
             host_selector(host)
-        except (KeyError, ValueError):
-            continue
+            routable = True
+        except (AttributeError, KeyError, ValueError):
+            routable = False
         reading = readings.get(host["id"], {})
-        options.append({"host": host, "reading": reading, "remaining": reading.get("available_mib")})
+        probe = discovery["paired_memory"].get(host["id"], {})
+        available = reading.get("available_mib") if host["kind"] == "ssh" else probe.get("available_mib")
+        if type(available) is not int:
+            available = None
+        options.append({
+            "host": host, "reading": reading, "available_mib": available,
+            "remaining": None if available is None else available - reserved.get(host["id"], 0),
+            "state": discovered_state(host, available, probe.get("error")), "routable": routable,
+        })
     return sorted(options, key=lambda option: option["host"]["name"])
 
 
@@ -167,38 +244,47 @@ def local_blocker(work: dict, local: dict, remaining: int | None) -> str | None:
 
 
 def remote_candidates(work: dict, hosts: list[dict]) -> tuple[list, list, list]:
-    ready, approvals, blocked = [], [], []
+    ready, approvals, statuses = [], [], []
     for option in hosts:
         host = option["host"]
         evidence = option["reading"].get("work", {}).get(work["name"], {})
-        reason = blocked_reason(work, evidence, option["remaining"])
-        if reason:
-            blocked.append({"host": host["name"], "reason": reason})
-            continue
+        remaining = option["remaining"]
+        details = [option["state"]]
         approval = evidence.get("approval")
-        if evidence.get("commit") == "push":
-            approval = approval or "push the required commit"
-        if approval:
-            approvals.append((option, evidence, approval))
-            blocked.append({"host": host["name"], "reason": f"approval required to {approval}"})
-        else:
-            ready.append((option, evidence))
-    return ready, approvals, blocked
+        if not approval and evidence.get("commit") == "push":
+            approval = "push the required commit"
+        if not option["routable"]:
+            details.append("no confirmed Orca route for this host")
+        elif remaining is not None:
+            if remaining < work["estimated_mib"]:
+                details.append(f"{remaining} MiB remains, below the {work['estimated_mib']} MiB estimate")
+            elif reason := blocked_reason(work, evidence):
+                details.append(reason)
+            elif approval:
+                approvals.append((option, approval))
+                details.append(f"approval required to {approval}")
+            else:
+                ready.append((option, evidence))
+        if (blocker := evidence.get("blocker")) and blocker not in details:
+            details.append(blocker)
+        statuses.append({"host": host["name"], "reason": "; ".join(details)})
+    return ready, approvals, statuses
 
 
 def placement_line(work: dict, local: dict, option: dict, reason: str) -> str:
     local_mib = local["available_mib"]
     available = f"{local_mib} MiB" if local_mib is not None else "unknown"
     host = option["host"]["name"]
-    remote_mib = option["reading"]["available_mib"]
+    remote_mib = option["available_mib"]
     action = "continues" if work["state"] == "running" else "runs"
     return f"{work['name']} {action} on {host} ({reason}, local {available} available, {host} {remote_mib} MiB available)"
 
 
-def offer(plan: dict, hosts: list[dict], readings: dict, parallel: dict | None = None) -> dict:
+def offer(plan: dict, readings: dict, parallel: dict | None = None, *, reserved: dict | None = None) -> dict:
     local = plan["local"]
     local_remaining = local["available_mib"]
-    remote = remote_hosts(plan, hosts, readings)
+    discovery = plan.get("discovery", {"error": "host discovery result is missing"})
+    remote = remote_hosts(discovery, readings, reserved or {}) if plan["probe_hosts"] else []
     for work in plan["work"]:
         if local_remaining is not None and work["state"] == "pending" and (
             work["placement"] == "local" or work["kind"] == "agent" and not work["placement"]
@@ -221,7 +307,7 @@ def offer(plan: dict, hosts: list[dict], readings: dict, parallel: dict | None =
             selected.append(selection)
             continue
         reason = local_blocker(work, local, local_remaining)
-        ready, approvals, blocked = remote_candidates(work, remote)
+        ready, approvals, statuses = remote_candidates(work, remote)
         best, evidence = max(ready, key=lambda candidate: candidate[0]["remaining"], default=(None, None))
         if reason is None and (running or best is None or local_remaining >= best["remaining"]):
             selected.append({"name": name, "placement": "local", "reason": "local memory has room",
@@ -229,11 +315,13 @@ def offer(plan: dict, hosts: list[dict], readings: dict, parallel: dict | None =
             if not running:
                 local_remaining -= memory
             continue
+        causes = [{"host": "local", "reason": reason}, *statuses]
         if best is not None:
             if running and work.get("finished_results_saved") is not True:
                 decisions.append({
                     "name": name, "kind": "stop_running", "host": best["host"]["name"],
                     "reason": "the running process may hold unsaved results",
+                    "blocked": causes,
                     "options": [{"action": "stop_and_move"}, {"action": "keep_running"}],
                 })
                 continue
@@ -246,9 +334,8 @@ def offer(plan: dict, hosts: list[dict], readings: dict, parallel: dict | None =
                 "line": placement_line(work, local, best, reason or "more memory remains on this host"),
             })
             continue
-        causes = [{"host": "local", "reason": reason}, *blocked]
         if not remote and plan["probe_hosts"]:
-            causes.append({"host": "remote", "reason": "no reachable host was confirmed"})
+            causes.append({"host": "remote", "reason": discovery.get("error") or "no remote host is listed"})
         details = "; ".join(f"{cause['host']}: {cause['reason']}" for cause in causes)
         killed = work["state"] == "killed"
         if killed:
@@ -259,7 +346,7 @@ def offer(plan: dict, hosts: list[dict], readings: dict, parallel: dict | None =
             line = f"{name}: {details}"
         blocked_work.append({"name": name, "reasons": causes, "line": line})
         if approvals:
-            option, _, approval = max(approvals, key=lambda candidate: candidate[0]["remaining"])
+            option, approval = max(approvals, key=lambda candidate: candidate[0]["remaining"])
             decisions.append({
                 "name": name, "kind": "approval", "host": option["host"]["name"], "reason": approval,
                 "options": [{"action": "approve"}, {"action": "decline"}], "blocked": causes,
@@ -341,10 +428,7 @@ def main() -> int:
         if args.action == "check":
             result = check(data, local_resources())
         elif args.action == "offer":
-            result = offer(
-                data["check"], data.get("host_list", {}).get("result", {}).get("hosts", []),
-                data.get("readings", {}), data.get("parallel"),
-            )
+            result = offer(data["check"], data.get("readings", {}), data.get("parallel"))
         elif args.action == "route":
             result = route(data["host"], data["command"])
         else:

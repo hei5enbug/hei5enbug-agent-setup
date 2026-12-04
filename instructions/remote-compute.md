@@ -15,13 +15,12 @@ parallel limit, and [Orca worktree status](orca-worktree-status.md#cleanup-when-
   compaction for the current request. Pass a user-named `placement` on the entries it covers. A batch-level
   `placement` applies to the supplied batch alone. For active or externally killed commands set `state` to
   `running` or `killed`. List known running heavy jobs outside the batch by name in `running_jobs`.
-- When `probe_hosts` is true, run `orca host list --json`. Skip the local row. For each paired server, run
-  `orca diagnostics memory --environment <name or id> --json` and take `result.host.availableMemory` in bytes.
-  Read CPU count in a shell on that server if the snapshot omits it. For SSH, read both values over a confirmed SSH
-  route or in a shell in an existing workspace on that SSH host. On Linux read `MemAvailable` in `/proc/meminfo` and
+- When `probe_hosts` is true, use the `hosts` and `paired_memory` fields of `check`'s `discovery` result. Read memory
+  and CPU only for the SSH IDs in its `ssh_needing_readings` list. Use a confirmed SSH route or a shell
+  in an existing workspace on the host. On Linux read `MemAvailable` in `/proc/meminfo` and
   `getconf _NPROCESSORS_ONLN`. On macOS read `memory_pressure -Q` and `sysctl -n hw.memsize hw.logicalcpu`.
   On Windows read `Win32_OperatingSystem.FreePhysicalMemory` in KiB and `[Environment]::ProcessorCount`.
-  Close a probe terminal you opened once its probe exits. If a memory read fails, keep that host as unconfirmed.
+  Close a probe terminal you opened once its probe exits. Omit a memory reading if the probe fails.
 - When `probe_hosts` is false, use its `reason`. The result describes why this batch skips discovery and gives
   no evidence about which hosts exist.
 
@@ -30,27 +29,29 @@ parallel limit, and [Orca worktree status](orca-worktree-status.md#cleanup-when-
 - Coding agent sessions stay local under the existing [launch guard and waiting rule](cross-repository.md#session-placement).
   Use a remote host for a session only when the user's words name that host. For any user-named remote placement,
   discover that host and verify its inputs and workspace before preparing it.
-- For each command and host with room, verify the exact commit in the target clone against a fetchable ref, or
+- For each command and discovered host with room, verify the exact commit in the target clone against a fetchable ref, or
   determine that a push is needed. Confirm a file channel when Git cannot deliver all files or when moving active
   work. Confirm a temporary execution workspace and the required tools or a way to install them. Verify that the
-  host already has the required [protected values](protected-values.md). If a required value is unavailable there,
-  set a `blocker` with the reason. Use the [new worktree contents rule](cross-repository.md#new-worktree-contents)
+  host already has the required [protected values](protected-values.md).
+  Use the [new worktree contents rule](cross-repository.md#new-worktree-contents)
   for protected values in both worktrees and temporary folders.
-- Run the script with `offer`. Pass the `check` result, the `host_list` JSON envelope, and `readings` keyed by
-  host ID. Each reading gives `available_mib` (whole MiB, 1,048,576 bytes each), `cpu_count`, and `work`
+- Run the script with `offer`. Pass the `check` result and any `readings` keyed by discovered host ID.
+  Supply `available_mib` (whole MiB, 1,048,576 bytes each) for SSH hosts, known `cpu_count`, and `work` evidence
   keyed by the original command name. Give each command its `commit` (`fetchable`, `push`, or `unknown`
   for repositories), confirmed `workspace`, `protected_values_ready` (true if the host has all required
   values or the command requires none), confirmed `file_channel` when applicable, and `preparation` steps.
-  Supply `blocker` for another known reason it cannot move or `approval` for a known step requiring approval.
+  Supply `approval` for a known step requiring approval. Set a `blocker` only from a check run on that host in the
+  current request. State which requirement the check found missing and never use `blocker` for connection state.
   When the parallel rule calls for a question, pass `parallel` with its recommendation, reason, and planned peak.
-  If no host probe is needed, omit `host_list` and `readings`.
+  If no host probe is needed, omit `readings`.
 - Run each ready command at its selected `placement`. The script reserves memory for each new execution and
   selects the eligible host with the most memory remaining. Local placement for a new command requires normal
   pressure and enough memory. The local available memory already accounts for commands running there. State each
   automatic remote placement in one line using its `line`, which gives the reason and each host's available memory.
-- Ask once for commands in `question`. Include the blocked hosts and their reasons. For a required approval,
-  ask before that step and apply the answer only to the affected commands. If no host has room or every host is
-  blocked, offer running locally anyway and, if a known heavy job is running, waiting for that job by name.
+- Ask once for commands in `question`. Include the connection state and reasons reported for each host.
+  For a required approval, ask before that step and apply the answer only to the affected commands.
+  If no host has room or every host is blocked, offer running locally anyway and, if a known heavy job is
+  running, waiting for that job by name.
   Without a known running job, offer running locally or skipping the command for now. Present any
   `parallel_question` alongside these decisions with the [parallel choices](implementation-delegation.md#parallel-runs).
   Record the answer for the affected commands and use it in later checks of those commands only.
@@ -76,9 +77,10 @@ parallel limit, and [Orca worktree status](orca-worktree-status.md#cleanup-when-
   run. Pass `--no-heavy-commands` instead only when the run starts none. The child runs every such command through
   the runner, which moves only a listed command, rereads local memory before it starts and while a build or test
   runs, and stops and reruns a build or test on another host without asking.
-- Add `hosts` when `check` for the listed commands sets `probe_hosts`, or when a host is already confirmed in this
-  request. Give each the `host` row from `orca host list`, `available_mib`, `cpu_count`, the Orca `workspace`
-  selector where a terminal opens, and the evidence fields of `offer`. Its `file_channel` holds the confirmed
+- The child runner discovers hosts when its `check` sets `probe_hosts`. Add `hosts` entries for the discovered
+  hosts for which you have evidence in this request. Give each entry its `host_id`, `available_mib` for SSH,
+  known `cpu_count`, and `work` evidence keyed by the exact text in `commands`. Use the same command evidence
+  as for `offer`. Set `workspace` to the Orca selector where a terminal opens. The `file_channel` holds the confirmed
   `send` argument list, run locally with `{archive}` for the snapshot, and the `receive` shell text, run on the host
   with `{folder}` for the new temporary folder and `{name}` for the archive file name. Set `commit` to `push` when
   the move needs a push.

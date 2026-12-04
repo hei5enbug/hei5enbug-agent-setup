@@ -38,6 +38,7 @@ CLIENT = SCRIPTS / "role_runner_remote_client.py"
 RUNNER = SCRIPTS / "role_runner.py"
 BUILD = "sh gradlew build"
 PAIRED = {"kind": "environment", "id": "runtime-demo", "name": "demo-remote", "selector": "--environment demo-remote"}
+LOCAL = {"kind": "local", "id": "local", "name": "demo-local", "selector": "--host local"}
 REMOTE_MIB = 24 * 1024
 GRADLE = """\
 echo "A=$(cat src/A.kt)"
@@ -68,7 +69,12 @@ def value(flag):
     return args[args.index(flag) + 1] if flag in args else None
 
 
-if operation == ["terminal", "create"]:
+if args == ["host", "list", "--json"]:
+    print(json.dumps({{"ok": True, "result": {{"hosts": json.loads(os.environ["DEMO_HOSTS"])}}}}))
+elif args == ["diagnostics", "memory", "--environment", "runtime-demo", "--json"]:
+    available = int(os.environ["DEMO_REMOTE_MIB"]) * 1024 * 1024
+    print(json.dumps({{"ok": True, "result": {{"host": {{"availableMemory": available}}}}}}))
+elif operation == ["terminal", "create"]:
     print(json.dumps({{"result": {{"terminal": {{"handle": "term_demo-remote"}}}}}}))
 elif operation == ["terminal", "send"]:
     with pending.open("a") as typed:
@@ -137,6 +143,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setenv("FAKE_REMOTE_TMP", str(remote_tmp))
     monkeypatch.setenv("FAKE_REMOTE_PATH", f"{remote_bin}:/usr/bin:/bin")
     monkeypatch.setenv("RUN_LOG", str(tmp_path / "runs.log"))
+    monkeypatch.setenv("DEMO_HOSTS", json.dumps([LOCAL, PAIRED]))
+    monkeypatch.setenv("DEMO_REMOTE_MIB", str(REMOTE_MIB))
     pressure = {"level": 1}
     monkeypatch.setattr(remote_compute.parallel_limit, "memory_pressure_level", lambda: pressure["level"])
     world = argparse.Namespace(
@@ -323,7 +331,67 @@ def test_목록에_없는_명령은_메모리가_모자라면_결정을_돌려�
     assert decision["reason"] == "memory is short and the command is not one the parent listed"
     assert decision["options"][0] == {"action": "run_locally"}
     assert runs(world) == [] and not world.started.exists()
-    assert orca_calls(world) == []
+    assert orca_calls(world) == [
+        ["host", "list", "--json"], ["diagnostics", "memory", "--environment", "runtime-demo", "--json"],
+    ]
+
+
+def test_자식_실행_계획에서_빠진_페어링_서버도_결정에_표시한다(world):
+    """계획에 호스트 근거가 없더라도 메모리를 읽은 페어링 서버와 부족한 실행 근거를 이름으로 알린다."""
+    # given
+    memory(world, 1024, 1)
+    command = "sh gradlew test"
+    plan = {"commands": remote.checked_commands([{"command": command, "kind": "test"}]),
+            "hosts": [], "running_jobs": []}
+    service = remote.RemoteService(world.tmp / "mailbox", plan, world.repo, None)
+
+    # when
+    answer = service.place(shlex.split(command), str(world.repo), plan["commands"][0], "pending")
+
+    # then
+    assert answer["placement"] == "decision"
+    row, = [row for row in answer["decision"]["blocked"] if row["host"] != "local"]
+    assert row == {"host": "demo-remote",
+                   "reason": "reachable with 24576 MiB available; no confirmed file channel for the inputs and saved results"}
+
+
+def test_자식_실행_계획은_호스트_행_없이_ID로_명령_근거를_제공한다(world):
+    """계획의 호스트 ID와 명령별 근거를 확인할 때 Orca 호스트 행을 요구하지 않는다."""
+    # given
+    entry = {"host_id": "runtime-demo", "work": {"sh gradlew test": {"protected_values_ready": True}}}
+
+    # when
+    hosts = remote.checked_hosts([entry])
+
+    # then
+    assert hosts == [entry]
+
+
+def test_동시_테스트는_페어링_서버에서_읽은_메모리를_두_번_배정하지_않는다(world, monkeypatch):
+    """페어링 서버의 24576 MiB로는 동시에 들어온 16384 MiB 테스트 중 하나만 실행할 수 있다."""
+    # given
+    memory(world, 1024, 1)
+    monkeypatch.setattr(remote_compute.parallel_limit, "run_memory_mib", lambda _: 16384)
+    plan = {
+        **plan_of(world, hosts=[host_plan(world, available_mib=65536)]),
+        "commands": remote.checked_commands([
+            {"command": "sh gradlew test", "kind": "test"},
+            {"command": "sh gradlew integrationTest", "kind": "test"},
+        ]),
+    }
+    service = remote.RemoteService(world.tmp / "mailbox", plan, world.repo, None)
+    first, second = plan["commands"]
+
+    # when
+    with service.placement(first["tokens"], str(world.repo), first, "pending") as first_answer:
+        with service.placement(second["tokens"], str(world.repo), second, "pending") as second_answer:
+            pass
+
+    # then
+    assert first_answer["selection"]["placement"] == "demo-remote"
+    assert second_answer["placement"] == "decision"
+    row, = [row for row in second_answer["decision"]["blocked"] if row["host"] == "demo-remote"]
+    assert row["reason"] == "reachable with 24576 MiB available; 8192 MiB remains, below the 16384 MiB estimate"
     assert "remote_moves" not in service.evidence()
 
 
@@ -368,7 +436,10 @@ def test_메모리가_모자라면_목록의_빌드를_원격_임시_폴더에�
     # given
     before = digest(world.repo)
     placement = host_plan(world)
-    service, mailbox = serve(world, plan_of(world, hosts=[placement]))
+    host_evidence = {"host_id": "runtime-demo", "work": {BUILD: {
+        key: placement[key] for key in ("workspace", "file_channel", "protected_values_ready")
+    }}}
+    service, mailbox = serve(world, plan_of(world, hosts=remote.checked_hosts([host_evidence])))
 
     # when
     completed = client(world, mailbox)
@@ -527,9 +598,11 @@ def test_폴더_사용자가_없다고_확인하지_못하면_원격_폴더를_�
     ("push", "approval", [{"action": "approve"}, {"action": "decline"}]),
 ])
 def test_옮길_곳이_없거나_push가_필요하면_결정만_돌려주고_원격_명령을_보내지_않는다(world, hosts, kind, options):
-    """메모리가 모자란 호스트뿐이거나 push 승인이 필요하면 상태 증거에 선택지가 든 결정이 남고 orca 명령도 전송도 없다."""
+    """메모리가 모자라거나 push 승인이 필요하면 호스트 조회 후 결정을 남기고 터미널을 열거나 파일을 보내지 않는다."""
     # given
-    entry = host_plan(world, available_mib=1024) if hosts == "full" else host_plan(world, commit="push")
+    if hosts == "full":
+        world.monkeypatch.setenv("DEMO_REMOTE_MIB", "1024")
+    entry = host_plan(world) if hosts == "full" else host_plan(world, commit="push")
     service, mailbox = serve(world, plan_of(world, hosts=[entry]))
 
     # when
@@ -540,7 +613,10 @@ def test_옮길_곳이_없거나_push가_필요하면_결정만_돌려주고_원
     decision, = service.evidence()["remote_decisions"]
     assert completed.returncode == 75
     assert decision["kind"] == kind and decision["options"] == options
-    assert orca_calls(world) == [] and list(world.shared.iterdir()) == []
+    assert orca_calls(world) == [
+        ["host", "list", "--json"], ["diagnostics", "memory", "--environment", "runtime-demo", "--json"],
+    ]
+    assert list(world.shared.iterdir()) == []
     assert runs(world) == []
 
 
@@ -584,7 +660,8 @@ def test_부모가_건너뛰기를_지정하면_명령을_시작하지_않고_�
 def test_동시_요청은_이미_예약한_호스트_메모리를_다시_선택하지_않는다(world, monkeypatch):
     """빌드 하나가 들어갈 호스트에 첫 요청이 자리를 잡으면 동시에 들어온 다음 요청은 배치 결정을 돌려준다."""
     # given
-    service, mailbox = serve(world, plan_of(world, hosts=[host_plan(world, available_mib=1536)]))
+    monkeypatch.setenv("DEMO_REMOTE_MIB", "1536")
+    service, mailbox = serve(world, plan_of(world))
     first_selected = threading.Event()
     release = threading.Event()
     carry_out = service.carry_out
@@ -646,7 +723,7 @@ def test_정상_종료나_중지_응답_시간_초과_뒤에는_원격에서_다
     service.stop()
 
     # then
-    assert orca_calls(world) == []
+    assert all(call[0] != "terminal" for call in orca_calls(world))
     assert "remote_moves" not in service.evidence()
     if acknowledge:
         assert reply == {"placement": "local_result", "exit": 7}
@@ -680,7 +757,8 @@ def test_밖에서_죽인_로컬_명령은_로컬에서_다시_시작하지_않�
         assert completed.returncode == 75
         assert decision["kind"] == "not_finished"
         assert "cannot restart locally" in decision["line"]
-        assert orca_calls(world) == []
+        assert "reachable with 24576 MiB available" in decision["line"]
+        assert all(call[0] != "terminal" for call in orca_calls(world))
 
 
 def test_로컬_빌드_중_압박이_경고로_오르면_멈추고_원격에서_처음부터_다시_실행한다(world):
@@ -808,7 +886,8 @@ def test_데이터_작업은_압박이_올라도_계속_돌고_멈출지_결정�
     assert decision["kind"] == "stop_running"
     assert decision["options"] == [{"action": "stop_and_move"}, {"action": "keep_running"}]
     assert "remote_moves" not in service.evidence()
-    assert runs(world) == [str(world.repo)] and orca_calls(world) == []
+    assert runs(world) == [str(world.repo)]
+    assert all(call[0] != "terminal" for call in orca_calls(world))
 
 
 def test_정상_압박과_넉넉한_메모리에서는_목록의_빌드도_로컬에서_실행한다(world):

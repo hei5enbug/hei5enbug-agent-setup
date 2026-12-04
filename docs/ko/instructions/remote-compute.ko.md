@@ -18,14 +18,13 @@
   유지한다. 사용자가 실행 위치를 지정한 항목에만 `placement`를 설정한다. 묶음에 지정한 `placement`는
   그 묶음에만 적용한다. 실행 중인 명령에는 `state`를 `running`으로, 외부에서 종료한 명령에는 `killed`로
   설정한다. 묶음 밖에서 실행 중이라고 알고 있는 무거운 작업의 이름은 `running_jobs`에 넣는다.
-- `probe_hosts`가 참이면 `orca host list --json`을 실행하고 로컬 행을 건너뛴다. 페어링된 서버마다
-  `orca diagnostics memory --environment <name or id> --json`을 실행해
-  `result.host.availableMemory`를 바이트 단위로 읽는다. 스냅샷에 CPU 수가 없으면 그 서버의 셸에서 읽는다.
-  SSH 대상은 확인된 SSH 경로나 그 호스트의 기존 워크스페이스 셸에서 두 값을 읽는다.
+- `probe_hosts`가 참이면 `check`의 `discovery` 결과에 있는 `hosts`와 `paired_memory`를 사용한다.
+  `ssh_needing_readings`에 ID가 있는 SSH 호스트에서만 메모리와 CPU 수를 읽는다.
+  확인된 SSH 경로나 해당 호스트의 기존 워크스페이스 셸을 사용한다.
   Linux는 `/proc/meminfo`의 `MemAvailable`과 `getconf _NPROCESSORS_ONLN`을, macOS는
   `memory_pressure -Q`와 `sysctl -n hw.memsize hw.logicalcpu`를 확인한다. Windows는
   `Win32_OperatingSystem.FreePhysicalMemory`를 KiB 단위로 읽고 `[Environment]::ProcessorCount`를 확인한다.
-  확인을 위해 연 터미널은 확인 명령이 끝나면 닫는다. 메모리를 읽지 못한 호스트는 미확인으로 둔다.
+  확인을 위해 연 터미널은 확인 명령이 끝나면 닫는다. 메모리를 읽지 못했으면 측정값을 생략한다.
 - `probe_hosts`가 거짓이면 `reason`을 사용한다. 이 결과는 현재 묶음에서 호스트를 조회하지 않은 이유만
   알려 준다. 다른 호스트의 존재 여부는 이 값으로 판단할 수 없다.
 
@@ -34,24 +33,24 @@
 - 코딩 에이전트 세션은 로컬에서 시작하며 [실행 가드와 대기 규칙](cross-repository.ko.md#세션-위치)을 따른다.
   사용자가 세션을 시작할 원격 호스트를 직접 지정한 경우에만 그곳에서 시작한다. 사용자가 지정한 원격 위치는
   준비하기 전에 해당 호스트를 찾아 입력과 워크스페이스를 확인한다.
-- 명령마다 메모리가 충분한 호스트의 대상 클론에서 가져올 수 있는 참조로 정확한 커밋을 확인하거나
+- 명령마다 조회한 호스트 중 메모리가 충분한 곳의 대상 클론에서 가져올 수 있는 참조로 정확한 커밋을 확인하거나
   푸시가 필요한지 판단한다. Git으로 모든 파일을 보낼 수 없거나 실행 중인 작업을 옮길 때는 전송 경로를
   확인한다. 임시 실행 워크스페이스와 필요한 도구 또는 도구를 설치할 방법을 확인한다. 필요한
-  [보호 값](protected-values.ko.md)이 호스트에 이미 있는지 확인한다. 필요한 값이 없으면 `blocker`에
-  이유를 적는다. 작업 트리와 임시 폴더의 보호 값은
+  [보호 값](protected-values.ko.md)이 호스트에 이미 있는지 확인한다. 작업 트리와 임시 폴더의 보호 값은
   [새 작업 트리 내용 규칙](cross-repository.ko.md#새-worktree의-내용)을 따른다.
-- 스크립트를 `offer`로 실행한다. `check` 결과, `host_list` JSON 응답, 호스트 ID별 `readings`를
-  넘긴다. 각 측정값에는 `available_mib`(1,048,576바이트 단위의 정수), `cpu_count`, 원래 명령 이름을 키로
-  쓰는 `work`를 적는다. 각 명령의 저장소 `commit` 상태는 `fetchable`, `push`, `unknown`으로 표시한다.
+- 스크립트를 `offer`로 실행한다. `check` 결과와 조회한 호스트 ID별 `readings`가 있으면 함께 넘긴다.
+  SSH 호스트에는 `available_mib`(1,048,576바이트 단위의 정수)를 적는다. 확인한 `cpu_count`와 원래 명령
+  이름을 키로 쓰는 `work` 근거를 넘긴다. 각 명령의 저장소 `commit` 상태는 `fetchable`, `push`, `unknown`으로 표시한다.
   확인한 `workspace`, `protected_values_ready`(필요한 보호 값이 호스트에 모두 있거나 명령에 필요 없으면 참),
-  해당하는 경우 확인한 `file_channel`, `preparation` 단계를 전달한다. 다른 차단 사유는 `blocker`에,
-  승인이 필요한 단계는 `approval`에 적는다. 병렬 실행 규칙에 따라 질문해야 하면 권장치, 이유, 계획 최대치를
-  `parallel`로 넘긴다. 호스트 조회가 필요 없으면 `host_list`와 `readings`를 생략한다.
+  해당하는 경우 확인한 `file_channel`, `preparation` 단계를 전달한다. 승인이 필요한 단계는 `approval`에 적는다.
+  `blocker`에는 현재 요청에서 해당 호스트를 직접 확인한 결과만 쓴다. 확인 결과에서 명령의 실행 요건을 충족하지
+  못한 이유를 적고, 연결 상태를 표현하는 데 `blocker`를 쓰지 않는다. 병렬 실행 규칙에 따라 질문해야 하면 권장치,
+  이유, 계획 최대치를 `parallel`로 넘긴다. 호스트 조회가 필요 없으면 `readings`를 생략한다.
 - 실행할 수 있는 명령은 선택한 `placement`에서 실행한다. 스크립트는 새 실행마다 메모리를 배정하고 남은
   메모리가 가장 많은 적격 호스트를 선택한다. 새 명령을 로컬에 배치하려면 메모리 압박이 정상이고 여유 메모리가
   충분해야 한다. 로컬 가용 메모리에는 이미 실행 중인 명령의 메모리 사용량이 반영되어 있다. 자동 원격 배치는
   이유와 각 호스트의 가용 메모리를 담은 `line`으로 한 줄씩 알린다.
-- `question`에 있는 명령을 한 번에 묻고, 실행할 수 없는 각 호스트와 그 이유를 알려 준다. 승인이 필요한 단계는
+- `question`에 있는 명령을 한 번에 묻고, 결과에 나온 호스트별 연결 상태와 사유를 알려 준다. 승인이 필요한 단계는
   실행 전에 묻고 해당 명령에만 답을 적용한다. 메모리가 충분한 호스트가 없거나 모든 호스트에서 실행이
   막히면 로컬에서 그대로 실행하는 선택을 제시한다. 실행 중인 무거운 작업을 알고 있으면 그 이름을 밝혀
   기다리는 선택도 제시한다. 실행 중인 작업을 모르면 로컬에서 실행하거나 지금은 건너뛰는 선택을 제시한다.
@@ -80,9 +79,11 @@
   `--no-heavy-commands`를 넘긴다. 자식은 이런 명령을 모두 실행기를 거쳐 실행한다. 실행기는 목록에 있는 명령만
   옮기고, 명령을 시작하기 전과 빌드나 테스트가 실행되는 동안 로컬 메모리를 다시 읽으며, 빌드나 테스트는 묻지
   않고 멈춘 뒤 다른 호스트에서 다시 실행한다.
-- 목록의 명령에 대한 `check`가 `probe_hosts`를 참으로 설정하거나 이번 요청에서 이미 확인한 호스트가 있으면
-  `hosts`를 추가한다. 각 호스트에는 `orca host list`의 `host` 행, `available_mib`, `cpu_count`, 터미널을 열 Orca
-  `workspace` 선택자, `offer`의 근거 필드를 준다. `file_channel`에는 확인된 `send` 인자 목록과 `receive` 셸
+- 자식 실행기의 `check`가 `probe_hosts`를 참으로 설정하면 실행기가 호스트를 조회한다.
+  조회한 호스트 중 이번 요청에서 확인한 근거가 있는 곳의 항목을 `hosts`에 추가한다.
+  각 항목에 `host_id`, SSH 호스트의 `available_mib`, 확인한 `cpu_count`, `commands`에 적은 정확한 명령
+  문자열을 키로 한 `work` 근거를 넣는다. 명령별 근거는 `offer`와 같은 필드를 쓴다.
+  `workspace`에는 터미널을 열 Orca 선택자를 지정한다. `file_channel`에는 확인된 `send` 인자 목록과 `receive` 셸
   문자열을 넣는다. `send`는 로컬에서 실행하며 `{archive}`가 사본 압축 파일을 가리킨다. `receive`는 호스트에서
   실행하며 `{folder}`가 새 임시 폴더를, `{name}`이 압축 파일 이름을 가리킨다. 옮기는 데 push가 필요하면
   `commit`을 `push`로 설정한다.

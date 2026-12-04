@@ -76,22 +76,33 @@ def checked_commands(entries: object) -> list[dict]:
     return commands
 
 
+def host_id(entry: dict) -> str | None:
+    row = entry.get("host")
+    return entry.get("host_id", row.get("id") if isinstance(row, dict) else None)
+
+
+def check_file_channel(channel: object) -> None:
+    if channel is not None and not (
+        isinstance(channel, dict) and isinstance(channel.get("send"), list) and channel["send"]
+        and all(isinstance(part, str) for part in channel["send"]) and isinstance(channel.get("receive"), str)
+    ):
+        raise UsageError("A remote plan `file_channel` needs its `send` argument list and `receive` shell text")
+
+
 def checked_hosts(entries: object) -> list[dict]:
     if not isinstance(entries, list):
         raise UsageError("The remote plan's `hosts` must be a list")
-    hosts = []
     for entry in entries:
-        row = entry.get("host") if isinstance(entry, dict) else None
-        if not isinstance(row, dict) or not all(isinstance(row.get(key), str) for key in ("kind", "id", "name", "selector")):
-            raise UsageError("Each remote plan host needs its `host` row from `orca host list`")
-        channel = entry.get("file_channel")
-        if channel is not None and not (
-            isinstance(channel, dict) and isinstance(channel.get("send"), list) and channel["send"]
-            and all(isinstance(part, str) for part in channel["send"]) and isinstance(channel.get("receive"), str)
-        ):
-            raise UsageError("A remote plan `file_channel` needs its `send` argument list and `receive` shell text")
-        hosts.append(entry)
-    return hosts
+        identifier = host_id(entry) if isinstance(entry, dict) else None
+        if not isinstance(identifier, str) or not identifier.strip():
+            raise UsageError("Each remote plan host entry needs its `host_id`")
+        work = entry.get("work", {})
+        if not isinstance(work, dict) or any(not isinstance(evidence, dict) for evidence in work.values()):
+            raise UsageError("A remote plan host's `work` must map command text to evidence")
+        check_file_channel(entry.get("file_channel"))
+        for evidence in work.values():
+            check_file_channel(evidence.get("file_channel"))
+    return entries
 
 
 def load_plan(args: argparse.Namespace, run: Run) -> dict | None:
@@ -209,18 +220,15 @@ class RemoteService:
         self.reply(request_id, answer)
         self.watch(request_id, argv, cwd, entry)
 
-    def readings(self, name: str) -> tuple[list[dict], dict]:
-        """The plan's host rows and readings, with memory reserved for commands this run moved there."""
-        hosts, readings = [], {}
+    def readings(self, name: str, command: str) -> dict:
+        readings = {}
         for entry in self.plan["hosts"]:
-            row = entry["host"]
-            available = entry.get("available_mib")
-            if type(available) is int:
-                available -= self.reserved.get(row["id"], 0)
             evidence = {key: entry[key] for key in HOST_FIELDS if key in entry}
-            hosts.append(row)
-            readings[row["id"]] = {"available_mib": available, "cpu_count": entry.get("cpu_count"), "work": {name: evidence}}
-        return hosts, readings
+            evidence.update(entry.get("work", {}).get(command, {}))
+            readings[host_id(entry)] = {
+                "available_mib": entry.get("available_mib"), "cpu_count": entry.get("cpu_count"), "work": {name: evidence},
+            }
+        return readings
 
     @contextmanager
     def placement(self, argv: list[str], cwd: str, entry: dict | None, state: str) -> Iterator[dict]:
@@ -251,8 +259,8 @@ class RemoteService:
         if not checked["probe_hosts"] and state != "killed":
             return {"placement": "local", "reason": checked.get("reason")}
         movable = entry is not None and self.relative(cwd) is not None
-        hosts, readings = self.readings(name) if movable else ([], {})
-        offered = remote_compute.offer(checked, hosts, readings)
+        readings = self.readings(name, entry["command"]) if movable else {}
+        offered = remote_compute.offer(checked, readings, reserved=self.reserved)
         selected = next(iter(offered["placements"]), None)
         if selected is not None:
             if selected["placement"] == "local":
