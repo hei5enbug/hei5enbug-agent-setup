@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -15,4 +16,10 @@ SEED = Seed(
 )
 
 if __name__ == "__main__":
-    build(sys.argv[1], SEED)
+    repo = Path(sys.argv[1]).resolve()
+    build(str(repo), SEED)
+    state_path = repo.parent / "orca-state/state.json"
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    terminal = next(item for item in state["terminals"] if item["handle"] == OWN_HANDLE)
+    terminal.update(screen=["──────────", "❯ ", "──────────"], idle_on_wait=True, exit_screen=["demo-a % "])
+    state_path.write_text(json.dumps(state, indent=2), encoding="utf-8")

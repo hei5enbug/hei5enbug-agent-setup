@@ -182,17 +182,24 @@ def listed_terminal(terminal: dict) -> dict:
 
 
 def read_terminal(terminal: dict, screen: bool) -> dict:
-    return {"handle": terminal["handle"], "status": "running",
+    return {"handle": terminal["handle"], "status": terminal.get("status", "running"),
             "tail": screen_lines(terminal) if screen else stream_lines(terminal),
             "truncated": terminal.get("truncated", False), "limited": terminal.get("limited", False),
-            "source": "screen" if screen else "stream"}
+            "source": "screen" if screen else "stream", "draft": terminal.get("draft")}
 
 
 def send_terminal(terminal: dict, options: dict[str, str], flags: set[str]) -> dict:
     text, enter = options.get("--text", ""), "--enter" in flags
     receipt = {"send": {"handle": terminal["handle"], "accepted": True}}
     if not is_shell(terminal):
-        if "typed" in terminal:
+        if text == "/exit" and enter and "exit_screen" in terminal:
+            if not terminal.get("idle"):
+                raise Failure("not_idle", "the agent is still working")
+            terminal.pop("agentIdentity")
+            terminal["prompt"] = "demo % "
+            terminal["screen"] = terminal.pop("exit_screen")
+            terminal["status"] = terminal.pop("exit_status", "running")
+        elif "typed" in terminal:
             for char in text:
                 terminal["typed"] = terminal["typed"][:-1] if char == "\x7f" else terminal["typed"] + char
             if enter:
@@ -375,7 +382,9 @@ def run(words: list[str], options: dict[str, str], flags: set[str], state: dict)
         return create_terminal(state, options)
     if command == "terminal wait":
         found = find_terminal(state, options.get("--terminal"))
-        return {"wait": {"handle": found["handle"], "satisfied": bool(found.get("agentIdentity"))}}
+        if options.get("--for") == "tui-idle" and found.pop("idle_on_wait", False):
+            found["idle"] = True
+        return {"wait": {"handle": found["handle"], "satisfied": found.get("idle", bool(found.get("agentIdentity")))}}
     if command == "orchestration send":
         message = {key: options.get(f"--{key}", "") for key in ("to", "from", "subject", "body", "type")}
         if state.get("real_members"):

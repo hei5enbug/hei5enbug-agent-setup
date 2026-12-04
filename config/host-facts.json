@@ -878,6 +878,18 @@
       ]
     },
     {
+      "id": "orca-session-exit-idle-wait",
+      "host": "both",
+      "kind": "host-fact",
+      "statement": "The Orca terminal wait command accepts a tui-idle condition and a timeout for the named terminal.",
+      "doc_url": "local evidence: Orca 1.4.287 terminal wait --help",
+      "quote": "orca terminal wait [--terminal <handle>] --for exit|tui-idle [--timeout-ms <ms>] [--json]",
+      "verified_on": "2026-12-04",
+      "lines": [
+        {"file": "scripts/orca_session_exit.py", "contains": "terminal_call(\"wait\", \"--for\", \"tui-idle\""}
+      ]
+    },
+    {
       "id": "orca-never-used-shell-evidence",
       "host": "both",
       "kind": "host-fact",

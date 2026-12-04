@@ -961,6 +961,18 @@ class SessionContextTest(unittest.TestCase):
                 self.assertNotIn("Role pinning: active (`role_pinning`).", context)
                 self.assertLess(len(context.encode("utf-8")), 9000)
 
+    def test_완료_보고_전에_세션_정리_지침을_읽는다(self):
+        """Claude Code와 Codex 세션에는 완료 보고 전에 세션 정리 지침을 읽으라는 안내가 나온다."""
+        # Given
+        hosts = ("claude", "codex")
+
+        # When
+        contexts = [self.context(self.run_hook(host)) for host in hosts]
+
+        # Then
+        for context in contexts:
+            self.assertRegex(context, r"sending the final report of a finished request, read\s+\[session cleanup\]")
+
     def test_orca_worktree_토글은_다른_저장소_작업_참조_줄만_제어한다(self):
         """orca_worktree가 꺼지면 두 호스트 모두 다른 저장소 작업 참조 줄만 빠지고, 기본값과 켜짐에서는 남는다."""
         # Given

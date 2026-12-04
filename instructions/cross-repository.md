@@ -107,10 +107,12 @@ repository's worktree, also in a task that changes several repositories; the tic
   It sends the result and each kept worktree's name and reason with
   `orca orchestration send --to <sender handle> --from "$ORCA_TERMINAL_HANDLE" --subject "Result" --body-file -
   --type status --json`, with the report on stdin.
-- After the report reaches the sender, the delegate closes only its own handoff-owned terminal as its last action,
-  with `orca terminal close --terminal "$ORCA_TERMINAL_HANDLE" --json`. Leave the terminal open when the report
-  cannot be delivered, a remaining item blocks ending, a question or approval prompt is open, or the delegate's
-  background work still runs. Tell the sender what kept it open when the report can be sent.
+- After the report reaches the sender, the delegate runs `python3 <plugin-root>/scripts/orca_session_exit.py
+  --handoff-owned` once and ends the turn. The helper closes the delegate's terminal after confirming the agent
+  exited to a shell prompt. Leave the terminal open when the report cannot be delivered, a remaining item blocks
+  ending, a question or approval prompt is open, or the delegate's background work still runs. Tell the sender
+  what kept it open when the report can be sent. Use the [session cleanup](session-cleanup.md) fallback when
+  scheduling or confirming the exit fails.
 - Once the delegate's terminal closes, the sender applies "Cleanup when the task ends" to the delegate's child
   worktree. The Orca status hook also checks a child the sender created under "After the handoff".
 
@@ -143,8 +145,9 @@ protected value into it; the session that needs the file reports it to the user.
 - When the working repository has nothing left for the current request, check the session's remaining items as
   [session cleanup](session-cleanup.md) says, and only when none remains recommend in one line that the user continue
   in the target worktree's session and end this one; otherwise act on or ask about the items instead of recommending.
-- Never end a session yourself, except for your own handoff-owned terminal as "Handoff for one result" says or a
-  child session you started when the cleanup below or "Cleanup of finished members" allows it.
+- End your own agent only when the user chooses to end it under [session cleanup](session-cleanup.md) or when
+  "Handoff for one result" applies. End a child session you started only when the cleanup below or "Cleanup of
+  finished members" allows it.
 - Otherwise continue the remaining work and read the delegate's report from the queue when needed.
 - When the task ends, finished child worktrees of this repository and of the task's ticket are removed as "Cleanup
   when the task ends" in [Orca worktree status](orca-worktree-status.md) says, whichever session started them, and

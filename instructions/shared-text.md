@@ -27,7 +27,7 @@ item's body and its whole comment or reply history.
    End no text with an offer to do more if the reader wants, or with an invitation to object to a choice you made. Ask
    a choice that is the reader's, because it changes the result, the scope, or an outward write, as one direct
    question with your recommendation first; take any other step or keep the choice, and state it with its basis in one
-   line.
+   line. Follow [session cleanup](session-cleanup.md) for the question about ending a finished session.
    In a final report, describe each change by its behavior and each new test, in one sentence, by the regression it
    catches. Name a file, function, or test only when the user must open or act on it, and leave out how the work
    went, such as earlier failures, retries, or who did each part, and counts the user did not ask for. When

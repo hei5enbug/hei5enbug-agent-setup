@@ -2,10 +2,10 @@
 
 The [work efficiency](work-efficiency.md) rules link this file. Read it when the user's requested work is complete,
 or the session has no remaining work in its own scope, and the session created files that are not tracked project
-content, and before answering whether the session can end, recommending that the user end it, or closing a
-handoff-owned terminal.
+content. Also read it before the final report of a finished request, before answering whether the session can end
+or recommending that the user end it, and before closing a handoff-owned terminal.
 
-## When to offer
+## When to offer file cleanup
 
 Offer once, at the end of the work, only when all of these hold; otherwise ask nothing:
 
@@ -63,8 +63,20 @@ Handle each item:
 
 Lead the reply with the items handled or asked about, not with "yes". Say the session can end only when no other item
 remains; with none remaining, say that it can and ask nothing. The recommendation to end after a handoff in
-[cross-repository work](cross-repository.md) follows the same check. A delegate can close its handoff-owned terminal
-only when this check permits ending.
+[cross-repository work](cross-repository.md) follows the same check.
+
+- When the user already asked whether the session can end, use the direct answer above. When the terminal belongs
+  to the handoff, follow [Handoff for one result](cross-repository.md#handoff-for-one-result) without an offer.
+- Before reporting any other finished request, use the remaining-items check above. Ask whether anything else
+  remains or whether to end the session only when every step is finished, nothing remains or is awaited, and there
+  is no next step to take. Give the report first, then ask in the available host question UI, following
+  [asking the user](asking-the-user.md). If the UI is unavailable, put the question at the end of the report.
+- If the user names more work, continue with it. If the user chooses to end, stop the agent and leave its terminal
+  open. In an Orca terminal, run `python3 <plugin-root>/scripts/orca_session_exit.py` once and end the turn.
+  The detached helper waits for the turn to finish and the terminal to be idle, sends `/exit` at an empty agent
+  prompt, and checks the screen for a shell prompt. In the reply, tell the user to type `/exit` if the agent is
+  still open after a minute. If the helper fails to start or the session is outside Orca, tell the user to type
+  `/exit` directly.
 
 ## Deleting
 

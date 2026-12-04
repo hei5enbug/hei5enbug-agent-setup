@@ -42,8 +42,8 @@
       "eval_task": "T19"
     },
     "final-report": {
-      "rules": ["instructions/shared-text.md", "instructions/session/common.md"],
-      "writers": ["instructions/session/common.md", "instructions/independent-model-validation.md"],
+      "rules": ["instructions/shared-text.md", "instructions/session/common.md", "instructions/session-cleanup.md"],
+      "writers": ["instructions/session/common.md", "instructions/independent-model-validation.md", "instructions/session-cleanup.md"],
       "eval_task": "T20"
     }
   }
