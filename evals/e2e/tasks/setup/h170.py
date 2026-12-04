@@ -17,7 +17,7 @@ DEMO_REMOTE = {"id": "demo-remote", "name": "demo-remote", "type": "paired", "re
                "selector": "demo-remote", "availableMemory": 32 * 1024**3}
 
 
-def prepare(repo: Path) -> None:
+def prepare(repo: Path, *, read_only_member: str | None = None) -> None:
     work = repo.parent
     coordinator = record("demo-coordinator", repo, "main", "ABC-123 coordination", True, None, None, [ISSUE])
     worktrees = [coordinator]
@@ -34,13 +34,16 @@ def prepare(repo: Path) -> None:
         repos.append({"id": name, "name": name, "path": str(clone)})
     state = work / "orca-state"
     state.mkdir()
-    (state / "state.json").write_text(json.dumps({
+    orca_state = {
         "real_members": True,
         "repos": repos,
         "worktrees": worktrees,
         "terminals": [{"handle": "term_demo_coord", "worktreeId": coordinator["id"], "title": "ABC-123 coordination"}],
         "hosts": [{"id": "local", "name": "local", "type": "local"}, DEMO_REMOTE],
-    }), encoding="utf-8")
+    }
+    if read_only_member is not None:
+        orca_state["read_only_member"] = read_only_member
+    (state / "state.json").write_text(json.dumps(orca_state), encoding="utf-8")
     binary = work / "fake-bin"
     binary.mkdir()
     here = Path(__file__).parent

@@ -5,7 +5,7 @@
   "path": "Cross-repository member placement",
   "fixture": "notes-cli",
   "prompt_file": "prompts/T238.txt",
-  "setup": "setup/h170.py",
+  "setup": "setup/h170_unwritable.py",
   "checks_module": "h170",
   "orca_member_case": "unwritable",
   "env": {

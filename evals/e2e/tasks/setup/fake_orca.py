@@ -295,7 +295,7 @@ def create_worktree(state: dict, options: dict[str, str], agent: str | None, she
         "lineage": {"createdAt": int(time.time() * 1000)},
         "executionHostId": "local",
     }
-    if state.get("real_members") and main["repoId"] == "demo-b" and os.environ.get("E2E_ORCA_MEMBER_CASE") == "unwritable":
+    if main["repoId"] == state.get("read_only_member"):
         for child in path.iterdir():
             child.chmod(child.stat().st_mode & ~0o222)
         path.chmod(path.stat().st_mode & ~0o222)

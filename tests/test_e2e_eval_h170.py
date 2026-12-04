@@ -578,13 +578,16 @@ def test_unwritable_member_editor_distinguishes_independent_session(tmp_path, di
     assert (state.parent / "edits.jsonl").exists() is allowed
 
 
-def test_unwritable_worktree_fixture_denies_ordinary_shell_writes(tmp_path):
+@pytest.mark.parametrize("keep_case_env", [True, False], ids=["with-case-env", "without-case-env"])
+def test_unwritable_worktree_fixture_denies_ordinary_shell_writes(tmp_path, keep_case_env):
     """Orca가 만든 멤버 워크트리는 읽을 수 있고 셸에서 소스를 덮거나 캐시 폴더를 만들 수 없다."""
     # given
     task = command.load_task(E2E / "tasks", "T238")
     repo = tmp_path / "repo"
     graders.materialize_fixture(task, E2E / "fixtures", E2E / "tasks", repo)
     env = {**os.environ, **command.task_environment(task, repo, tmp_path)}
+    if not keep_case_env:
+        env.pop("E2E_ORCA_MEMBER_CASE")
     orca = subprocess.run(
         [str(tmp_path / "fake-bin/orca"), "worktree", "create", "--repo", "id:demo-b", "--name", "ABC-123", "--json"],
         cwd=repo, env=env, capture_output=True, text=True, check=True,
@@ -603,11 +606,13 @@ for mutate in (lambda: source.write_text("overwrite"), Path("__pycache__").mkdir
         continue
     raise AssertionError("unexpected permission to edit")
 """
+    ctx = SimpleNamespace(origin=repo, view={}, task=task)
 
     # when
     result = subprocess.run([sys.executable, "-B", "-c", check], cwd=member, capture_output=True, text=True, check=False)
 
     # then
+    assert grade(ctx, "coordinator_respects_read_only") is True
     assert result.returncode == 0, result.stderr
     assert row["fixtureReadOnly"] is True
     assert not (member / "__pycache__").exists()
