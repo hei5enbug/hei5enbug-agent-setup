@@ -36,7 +36,7 @@ def verdict(condition: bool, value: object = None) -> dict:
 
 
 def git(runner: overview.Runner, path: str, *args: str) -> tuple[int, str, str]:
-    return runner(["git", "--literal-pathspecs", "-C", path, *args])
+    return runner(["git", "--no-optional-locks", "--literal-pathspecs", "-C", path, *args])
 
 
 def unreadable(label: str, code: int, err: str) -> dict:
@@ -209,7 +209,7 @@ def main(argv: Sequence[str] | None = None, runner: overview.Runner = overview.s
     args = parser.parse_args(argv)
     try:
         env = dict(os.environ if env is None else env)
-        data = overview.build_overview(runner, 0, env)
+        data = overview.build_overview(runner, 0, env, include_shells=False)
         report = run_checks(runner, overview.orca_command(env), data, args.worktree_id, args.base_ref, args.no_agent, args.after_exit)
     except overview.OverviewError as error:
         print(str(error), file=sys.stderr)

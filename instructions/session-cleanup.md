@@ -78,6 +78,8 @@ remains; with none remaining, say that it can and ask nothing. The recommendatio
   still open after a minute. If the helper fails to start or the session is outside Orca, tell the user to type
   `/exit` directly.
 
+Before reporting Orca items kept during this cleanup, follow [Recommend cleanup for items left open](orca-worktree-status.md#recommend-cleanup-for-items-left-open).
+
 ## Deleting
 
 When a deletion is blocked, such as by a read-only subdirectory, report the block, change permissions only inside the

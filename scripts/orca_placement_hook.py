@@ -62,7 +62,7 @@ MEMORY_REASON = (
     "Record the session as waiting for memory, in the root's "
     "status table when it belongs to a group, and continue work that needs no new session. Start it after a "
     "running session or worker of this task finishes or is cleaned up; never poll memory. When nothing of this "
-    "task is running, tell the user in one line and suggest the session-triage skill to free memory. The user can "
+    "task is running, tell the user in one line and suggest the orca-session-cleanup skill to free memory. The user can "
     "lower `session_memory_min_mb`."
 )
 PARENT_REASON = (

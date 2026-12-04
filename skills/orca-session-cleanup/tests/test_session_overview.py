@@ -415,7 +415,7 @@ class FailureCase(unittest.TestCase):
         # then
         self.assertEqual([2, 2], codes)
 
-    def test_인자를_받지_않는다(self) -> None:
+    def test_알_수_없는_인자를_거부한다(self) -> None:
         """모르는 인자를 조용히 무시하면 쓰기 옵션을 붙여도 모르고 지나간다."""
         # given
         err = io.StringIO()

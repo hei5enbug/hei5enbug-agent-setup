@@ -5,7 +5,7 @@ Read this before the first file change of a task in a session that runs in an Or
 named for its task, and remove the finished child worktrees it leaves behind.
 
 No hook or session writes a board status, a worktree comment, or the unread flag on its own; the user sets them, or
-approves such a write in a request, such as the resume note of `session-triage`. The one exception is `completed` in "Cleanup when the task ends". Orca itself notifies the user when a session asks a question.
+approves such a write in a request, such as the resume note of `orca-session-cleanup`. The one exception is `completed` in "Cleanup when the task ends". Orca itself notifies the user when a session asks a question.
 
 Find the worktree with `orca worktree current --json` and name it with
 `orca worktree set --worktree id:<worktree id> --display-name <name> --json`. These flags change only Orca metadata,
@@ -90,3 +90,18 @@ any status id without checking it: when a worktree of the same repository alread
 `in-progress`, `in-review`, or `completed`, the board is customized, so leave its status unchanged. A plugin hook
 denies `completed` for a worktree with uncommitted or unpushed work. The report names every worktree the session
 checked: each removed one, and each kept one with its reason.
+
+### Recommend cleanup for items left open
+
+If this cleanup kept an idle shell solely for lack of ownership proof, or kept a worktree solely because a terminal
+failed its close checks, run the report command below. Give it only the handles and worktree IDs encountered during
+this cleanup. Repeat either selector as needed. Confirm that the worktree's branch passes the finished-work check.
+Leave out worktrees with uncommitted or unpushed work, and shells with typed input or a running process.
+
+```text
+python3 <plugin-root>/skills/orca-session-cleanup/scripts/session_overview.py --recommend-cleanup \
+  [--kept-shell <handle>] [--kept-worktree <worktree_id>]
+```
+
+If it returns a recommendation, end the report with that line in the user's language. The command counts a
+worktree and its terminals as one item. It prints nothing for zero items. Wait for the user to request the skill.

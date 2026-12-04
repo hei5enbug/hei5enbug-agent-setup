@@ -1,31 +1,29 @@
-# 세션 정리
+# Orca 세션 정리
 
-> 영어 원본: [SKILL.md](../../../../skills/session-triage/SKILL.md)
+> 영어 원본: [SKILL.md](../../../../skills/orca-session-cleanup/SKILL.md)
 > 이 문서는 사람을 위한 비권위 한국어 번역본이다. 에이전트 실행 시 읽거나 사용하지 않는다.
 
-Orca에서 실행 중인 모든 Claude Code와 Codex 에이전트 세션을 상태(사용자 대기, 멈춤, 완료, 작업 중)별 표로 보여 주고,
-한 번의 승인을 받아 조치한다. 멈춘 세션은 재촉하고, 유휴 세션은 종료해 메모리를 확보하며,
-완료된 세션의 변경 사항이 없는 worktree를 제거하거나, 탭 이름을 현재 작업으로 바꾼다. 사용자가 Orca에서 실행 중인
-에이전트 세션을 보거나 분류하거나 정리해 달라고 할 때, 자기를 기다리거나 멈춘 세션을 찾아 달라고 할 때, 그 세션이
-쓰는 메모리를 확보해 달라고 할 때 사용한다. 예를 들면 "세션 정리해줘", "free memory used by
-my agent sessions" 같은 요청이다. 플러그인이 메모리 부족으로 시작을 거부하면서 이 스킬을 제안한 뒤 사용자가 동의한
-경우에도 사용한다. 플러그인 업데이트와 세션 다시 불러오기(`orca-plugin-refresh`), 디스크 정리(`local-data-cleanup`),
-worktree 생성에는 사용하지 않는다.
+Orca의 Claude Code와 Codex 세션을 상태별로 보여 준다. 승인을 받으면 멈춘 세션에 지시를 보내거나, 유휴 세션을 종료해
+메모리를 확보하거나, 변경이 없는 완료된 worktree를 제거하거나, 남은 셸 터미널을 닫거나, 탭 이름을 현재 작업에 맞게 바꾼다.
+사용자를 기다리거나 멈춘 세션을 찾을 때, 메모리 부족 안내를 받고 사용자가 동의했을 때, Orca에 남은 터미널이나 워크스페이스,
+현황판을 정리할 때 사용한다. "세션 정리해줘", "남은 터미널 정리해줘", "Orca 보드에 남은 워크스페이스 정리해줘",
+"free memory used by my agent sessions"가 그 예다. 플러그인 업데이트와 세션 다시 불러오기는 `orca-plugin-refresh`,
+디스크 정리는 `local-data-cleanup`을 사용한다. worktree 생성과 현황판 상태 변경은 이 스킬 범위에 포함되지 않는다.
 
 Python 3.12 이상과 실행 중인 Orca에 접근할 수 있는 `orca` CLI가 필요하다. `ORCA_CLI_COMMAND`로 실행 파일을
 바꿀 수 있다. `git`은 정리 검사에만 필요하다.
 
 이 영어 `SKILL.md`만 실행 원본으로 사용한다.
 
-사용자에게 Orca의 모든 에이전트 세션을 간결하게 한눈에 보여 주고, 한 번의 승인으로 모두 조치할 수 있게 한다.
-사용자 결정이 필요 없는 읽기, 분류, 초안 작성, 검증은 모두 직접 한다. 한 번 묻고 실행한다.
+Orca의 에이전트 세션, worktree, 남은 셸 터미널을 한눈에 보여 준다. 읽기, 분류, 초안 작성, 검증은 직접 한다.
+제안한 조치를 한 번에 묻고 사용자가 승인한 조치를 실행한다.
 
 ## 경계
 
 - 현재 세션(`is_current`)에는 worktree 코멘트나 읽지 않음 표시까지 포함해 절대 조치하지 않고, 다른 세션의
   프롬프트에 사용자 대신 답하지 않는다.
-- 프로세스를 강제 종료하지 않는다. 세션은 유휴 프롬프트에 해당 세션의 종료 명령을 입력해서만 끝내고, 터미널은
-  그 에이전트가 종료되고 그 worktree에서 다른 것이 실행되지 않을 때만 닫는다.
+- 프로세스를 강제 종료하지 않는다. 에이전트 세션은 유휴 프롬프트에 해당 세션의 종료 명령을 입력해 끝낸다.
+  worktree 정리 과정에서 해당 터미널을 닫으려면 에이전트가 종료되어야 하고 그 worktree에서 다른 것이 실행되지 않아야 한다.
 - 현황판 상태를 바꾸지 않는다. `sleep`에 필요한 코멘트, `retitle`이 설정하는 탭 제목, `set name`이 설정하는 표시 이름만 쓴다.
 - 한 번의 승인은 질문에 나열한 조치만 허용한다. 침묵은 승인이 아니다. 목록 밖의 조치는 새로 물어야 한다.
 - 검사가 실패하거나 결과를 읽을 수 없으면 해당 세션을 건너뛰고 이유를 밝힌다. 우회하려고 재시도하지 않는다.
@@ -39,12 +37,15 @@ python3 scripts/session_overview.py
 ```
 
 이 `SKILL.md`가 있는 디렉터리를 기준으로 한 상대 경로로, 실행할 때마다 한 번만 실행한다. 읽기 전용이며
-`host_total_mb`, `host_available_mb`, `sessions[]`, `worktrees_without_agent[]`, `renamed_main_worktrees[]`,
-`warnings[]`를 담은 JSON 객체 하나를 출력한다. `worktrees_without_agent[]`는 에이전트 세션이 실행되지 않는 모든 주 worktree가 아닌
+`host_total_mb`, `host_available_mb`, `sessions[]`, `worktrees_without_agent[]`, `shells_without_agent[]`,
+`renamed_main_worktrees[]`, `warnings[]`를 담은 JSON 객체 하나를 출력한다. `worktrees_without_agent[]`는 에이전트 세션이
+실행되지 않는 모든 주 worktree가 아닌
 worktree를 터미널이 있든 없든 담고(`terminal_handles`가 비어 있을 수 있다), 주 worktree는 라이브 터미널이 있는 동안만
 담는다. 종료 코드 2는 Orca에 접근할 수 없거나 필수 조회가 실패했다는 뜻이다. 한 줄짜리 이유를
 보고하고 멈춘다. 행에 영향을 주는 경고를 모두 보여 준다. 메모리나 터미널 핸들이 `null`이면 그 값을 모른다는 뜻이며,
 절대 0이 아니다.
+
+남은 셸 터미널을 보여 주거나 닫기 전에 [남은 셸 터미널](references/leftover-shells.ko.md)을 읽는다.
 
 ### 2. 분류
 
@@ -129,7 +130,8 @@ worktree를 터미널이 있든 없든 담고(`terminal_handles`가 비어 있�
   `base_merged`가 `fail`이고 `squash_possible`이 `pass`이면 계속할지 사용자에게 묻고 승인했을 때만 진행한다. 그 밖의
   `fail`은 worktree를 그대로 둔다. 승인 뒤 `sleep`처럼 에이전트를 종료하고 셸 프롬프트를 확인한 다음(`worktrees_without_agent`
   행에는 에이전트가 없으므로 종료 명령을 보내지 않는다) `--after-exit` 호출을 실행한다. 두 실행의 모든 검사가 통과했을
-  때만(또는 squash 경우를 승인했을 때만) 각 터미널을 `orca terminal close --terminal <handle> --json`으로 닫고
+  때만(또는 squash 경우를 승인했을 때만) 행의 `shells`는 남은 셸 참고 문서의 절차로 닫고, 그 밖의 목록에 있는 터미널은
+  `orca terminal close --terminal <handle> --json`으로 닫는다. 그다음
   `orca worktree rm --worktree "id:<worktree_id>" --delete-branch --json`을 실행한다. 그렇지 않으면 터미널과 worktree를
   그대로 두고 실패한 검사를 보고한다. `finished`가 아닌 세션은 절대 정리하지 않는다. `worktrees_without_agent` 행은
   작업을 보관하는 원격 브랜치를 보고한다.

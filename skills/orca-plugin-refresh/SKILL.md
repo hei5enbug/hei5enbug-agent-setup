@@ -174,9 +174,9 @@ Before asking a question the script returns in `questions`, or running `decide`,
    `codex_plugin_folder_replaced` or `host_release_outdated` with the failed check in `resume_check`) and ask which the user approves; fixing one ends
    it and resumes the same conversation.
    Before running `resume`, read `references/resume.md`, and run it only for the approved terminals.
-7. **Offer to close orphaned terminals.** From the `orphans` section, show each orphaned
-   agent terminal with host, worktree, and idle time, and name the `failed_check` of each one not recommended. Ask the
-   user once which `recommended` terminals to close. Before running `close`, read `references/orphaned-terminals.md`,
+7. **Offer to close orphaned agent terminals.** The orca-session-cleanup skill handles orphaned shells.
+   From `orphans`, show each orphaned agent terminal with its host, worktree, idle time, and any `failed_check`.
+   Ask once which `recommended` terminals to close. Before running `close`, read `references/orphaned-terminals.md`,
    and run it only for the approved terminals.
 
 `--compact` defaults to `auto`, which compacts only stale sessions. Pass `--compact always` or `--compact never`

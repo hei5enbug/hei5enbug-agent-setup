@@ -207,7 +207,7 @@ class SessionMemoryGateTest(unittest.TestCase):
         self.assertIn(f"{available} MB of memory is available, below the {threshold} MB", reason)
         self.assertIn(f"Read `{SCRIPTS.parent / 'instructions' / 'remote-compute.md'}` before waiting.", reason)
         self.assertIn("never poll memory", reason)
-        self.assertIn("session-triage", reason)
+        self.assertIn("orca-session-cleanup", reason)
         self.assertIn("session_memory_min_mb", reason)
 
     def assert_allowed(self, result: subprocess.CompletedProcess[str]) -> None:

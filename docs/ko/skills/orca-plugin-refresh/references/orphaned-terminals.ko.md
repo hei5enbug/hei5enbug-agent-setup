@@ -3,8 +3,8 @@
 > 영어 원본: [orphaned-terminals.md](../../../../../skills/orca-plugin-refresh/references/orphaned-terminals.md)
 > 이 문서는 사람을 위한 비권위 한국어 번역본이다. 에이전트 실행 시 읽거나 사용하지 않는다.
 
-고아 터미널은 Orca 탭이 닫혔는데 에이전트 프로세스가 계속 실행 중인 터미널이다. `orphans`와 `close`는 실행의 마지막에만
-실행하고, `close`는 현재 요청에서 사용자가 승인한 터미널에만 실행한다.
+이 스킬은 Orca 탭이 닫힌 뒤에도 에이전트 프로세스가 계속 실행되는 터미널을 처리한다. 고아 셸은 `orca-session-cleanup`이
+처리한다. `orphans`와 `close`는 실행의 마지막에만 실행하고, `close`는 현재 요청에서 사용자가 승인한 터미널에만 실행한다.
 
 ## 나열
 

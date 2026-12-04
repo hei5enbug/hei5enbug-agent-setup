@@ -1,5 +1,7 @@
 [
   {"query": "세션 정리해줘", "should_trigger": true},
+  {"query": "남은 터미널 정리해줘", "should_trigger": true},
+  {"query": "Orca 보드에 남은 워크스페이스 정리해줘", "should_trigger": true},
   {"query": "Orca에 떠 있는 에이전트 세션 중에 나 기다리는 거 있어?", "should_trigger": true},
   {"query": "멈춘 것 같은 Claude 세션 있으면 찾아서 계속하라고 한 줄 보내줘", "should_trigger": true},
   {"query": "free memory used by my agent sessions, I have way too many codex terminals open", "should_trigger": true},
@@ -21,5 +23,8 @@
   {"query": "이 대화에서 지금까지 한 작업을 요약해줘", "should_trigger": false},
   {"query": "대기 중인 세션 보여줘", "should_trigger": true},
   {"query": "free memory used by my agent sessions", "should_trigger": true},
-  {"query": "update the plugin and reload my sessions", "should_trigger": false}
+  {"query": "update the plugin and reload my sessions", "should_trigger": false},
+  {"query": "플러그인 업데이트하고 세션에 적용해줘", "should_trigger": false},
+  {"query": "Claude랑 Codex가 쓰는 디스크 정리해줘", "should_trigger": false},
+  {"query": "이 워크스페이스 상태를 완료로 바꿔줘", "should_trigger": false}
 ]

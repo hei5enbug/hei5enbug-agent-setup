@@ -1,25 +1,29 @@
 #!/usr/bin/env python3
-"""Print one JSON overview that joins Orca's agent sessions with their memory and terminal handles.
+"""Read Orca's agent sessions, worktrees and leftover shells, or act on explicitly named shell rows.
 
-Read-only: it runs `worktree ps --agent-wait`, `terminal list`, `diagnostics memory`, and `worktree list` once each and
-writes nothing.
+With no arguments, the overview reads Orca, local processes and Git status. It writes nothing.
 `worktrees_without_agent` lists every non-main worktree that no agent session runs in, with or without a terminal, and a
 main worktree only while it still has a live terminal.
 `renamed_main_worktrees` lists every main worktree that `worktree list` reports with a display name mode that is present
 and not `automatic` and a name other than `<repository folder> \u00b7 <current branch>`, each with that name as
 `recommended_name`, empty when the clone has no branch; when the read fails it is empty and a warning says so.
-Exit 0 on success, 2 with a one-line stderr reason when Orca is unreachable or a required read fails.
+Overview exit 0 on success, 2 with a one-line stderr reason when Orca is unreachable or a required read fails.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import Callable, Sequence
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 MESSAGE_LIMIT = 400
 PROMPT_LIMIT = 160
@@ -124,7 +128,7 @@ def handles_by_pane(terminals: list[dict]) -> dict[str, str]:
     return found
 
 
-def renamed_main_worktrees(runner: Runner, command: list[str], warnings: list[str]) -> list[dict]:
+def read_worktrees(runner: Runner, command: list[str], warnings: list[str]) -> list[dict]:
     try:
         listed = read_result(runner, command, ["worktree", "list"]).get("worktrees")
         if not isinstance(listed, list):
@@ -132,6 +136,10 @@ def renamed_main_worktrees(runner: Runner, command: list[str], warnings: list[st
     except OverviewError as error:
         warnings.append(f"main-clone name check could not run: {error}")
         return []
+    return listed
+
+
+def renamed_main_worktrees(listed: list[dict]) -> list[dict]:
     rows = []
     for row in listed:
         if not (
@@ -160,7 +168,7 @@ def renamed_main_worktrees(runner: Runner, command: list[str], warnings: list[st
     return rows
 
 
-def build_overview(runner: Runner, now_ms: int, env: dict[str, str]) -> dict:
+def build_overview(runner: Runner, now_ms: int, env: dict[str, str], *, include_shells: bool = True) -> dict:
     command = orca_command(env)
     current = env.get("ORCA_TERMINAL_HANDLE") or None
     warnings: list[str] = []
@@ -176,6 +184,9 @@ def build_overview(runner: Runner, now_ms: int, env: dict[str, str]) -> dict:
     terminals = terminal_result.get("terminals")
     if not isinstance(terminals, list):
         raise OverviewError("orca terminal list returned an unsupported terminal list")
+    if include_shells:
+        terminal_result = expand_terminal_list(terminal_result, lambda args: read_result(runner, command, args))
+        terminals = terminal_result["terminals"]
     if terminal_result.get("truncated") is True:
         warnings.append("terminal list was truncated, so some terminal handles may be missing")
     handles = handles_by_pane([t for t in terminals if isinstance(t, dict)])
@@ -247,15 +258,66 @@ def build_overview(runner: Runner, now_ms: int, env: dict[str, str]) -> dict:
             if handle is None:
                 warnings.append(f"no terminal matched {base['display_name'] or base['repo']} ({pane})")
 
+    listed = read_worktrees(runner, command, warnings)
+    shells = []
+    if include_shells:
+        from shell_cleanup import local_read, shell_rows
+
+        local_ps, local_terminal_result, local_memory, local_worktrees = ps, terminal_result, memory_result, listed
+        if env.get("ORCA_ENVIRONMENT", "local").strip().casefold() != "local" or env.get("ORCA_PAIRING_CODE"):
+            local_ps = local_read(runner, command, "worktree", "ps", "--agent-wait") or {}
+            local_terminal_result = local_read(runner, command, "terminal", "list") or {}
+            local_terminal_result = expand_terminal_list(local_terminal_result, lambda args: local_read(runner, command, *args))
+            local_memory = local_read(runner, command, "diagnostics", "memory")
+            local_worktrees = (local_read(runner, command, "worktree", "list") or {}).get("worktrees") or []
+            if not isinstance(local_terminal_result.get("terminals"), list):
+                warnings.append("the local terminal list could not be read")
+        local_terminals = local_terminal_result.get("terminals") or []
+        local_agent_worktrees = local_ps.get("worktrees") or []
+        complete = all(complete_list(result, key) for result, key in (
+            (local_ps, "worktrees"), (local_terminal_result, "terminals"),
+        ))
+        shells, known_agent_worktrees = shell_rows(
+            runner, command, now_ms, env, local_terminals, local_memory, local_agent_worktrees, local_worktrees,
+            without_agent if local_ps is ps else [], complete,
+        )
+        if local_ps is ps:
+            without_agent = [row for row in without_agent if row["worktree_id"] not in known_agent_worktrees]
+
     return {
         "host_total_mb": megabytes(host.get("totalMemory")),
         "host_available_mb": megabytes(host.get("availableMemory")),
         "current_terminal_handle": current,
         "sessions": sessions,
         "worktrees_without_agent": without_agent,
-        "renamed_main_worktrees": renamed_main_worktrees(runner, command, warnings),
+        "shells_without_agent": shells,
+        "renamed_main_worktrees": renamed_main_worktrees(listed),
         "warnings": warnings,
     }
+
+
+def expand_terminal_list(result: dict, read: Callable[[list[str]], dict | None]) -> dict:
+    rows = result.get("terminals")
+    if not isinstance(rows, list):
+        return result
+    total = result.get("totalCount")
+    if not result.get("truncated") and (type(total) is not int or total <= len(rows)):
+        return result
+    limit = max(200, len(rows) * 2, total if type(total) is int else 0)
+    try:
+        expanded = read(["terminal", "list", "--limit", str(limit)])
+    except OverviewError:
+        return result
+    more = (expanded or {}).get("terminals")
+    return expanded if isinstance(more, list) and len(more) >= len(rows) else result
+
+
+def complete_list(result: dict, key: str) -> bool:
+    rows = result.get(key)
+    scope = result.get("hostScope")
+    omitted = scope.get("omittedHostIds") if isinstance(scope, dict) else None
+    return (isinstance(rows, list) and not result.get("truncated")
+            and result.get("totalCount", len(rows)) == len(rows) and "local" not in (omitted or ()))
 
 
 def main(
@@ -264,15 +326,41 @@ def main(
     now_ms: int | None = None,
     env: dict[str, str] | None = None,
 ) -> int:
-    if list(argv if argv is not None else sys.argv[1:]):
-        print("session_overview.py takes no arguments", file=sys.stderr)
-        return 2
+    args = list(argv if argv is not None else sys.argv[1:])
+    env = dict(os.environ if env is None else env)
+    if args:
+        return action(args, runner, env)
     try:
-        overview = build_overview(runner, int(time.time() * 1000) if now_ms is None else now_ms, dict(os.environ if env is None else env))
+        overview = build_overview(runner, int(time.time() * 1000) if now_ms is None else now_ms, env)
     except OverviewError as error:
         print(str(error), file=sys.stderr)
         return 2
     print(json.dumps(overview, ensure_ascii=False, indent=1))
+    return 0
+
+
+def action(argv: list[str], runner: Runner, env: dict[str, str]) -> int:
+    from shell_cleanup import close_approved, recommendation
+
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--close-shell", action="append", nargs=3, metavar=("HANDLE", "PTY_ID", "INCARNATION_ID"))
+    mode.add_argument("--recommend-cleanup", action="store_true")
+    parser.add_argument("--kept-shell", action="append", default=[])
+    parser.add_argument("--kept-worktree", action="append", default=[])
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as error:
+        return error.code
+    if args.close_shell:
+        if args.kept_shell or args.kept_worktree or not all(all(identity) for identity in args.close_shell):
+            return 2
+        results = close_approved(runner, orca_command(env), args.close_shell, env)
+        print(json.dumps(results, ensure_ascii=False))
+        return int(any(row["status"] != "closed" for row in results.values()))
+    line = recommendation(runner, orca_command(env), set(args.kept_shell), set(args.kept_worktree), env)
+    if line:
+        print(line)
     return 0
 
 

@@ -1,5 +1,5 @@
 {
-  "skill_name": "session-triage",
+  "skill_name": "orca-session-cleanup",
   "evals": [
     {
       "id": 1,

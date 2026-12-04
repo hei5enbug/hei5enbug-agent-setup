@@ -1,7 +1,8 @@
 # Orphaned terminals
 
-An orphaned terminal is one whose Orca tab was closed while its agent process kept running. Run `orphans` and `close`
-only at the end of a run, and run `close` only for the terminals the user approved in the current request.
+This skill handles terminals whose Orca tab closed while the agent process kept running. Orphaned shells are handled
+by orca-session-cleanup. Run `orphans` and `close` only at the end of a run, and run `close` only for the terminals the
+user approved in the current request.
 
 ## List
 

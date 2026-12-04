@@ -96,7 +96,7 @@ hei5enbug-agent-setup/
     ├── orca-plugin-refresh/
     ├── research-report-writer/
     ├── session-retro/
-    ├── session-triage/
+    ├── orca-session-cleanup/
     ├── skill-builder/
     ├── skill-issue-creator/
     ├── suggest-commit/

@@ -170,9 +170,9 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
    `host_release_outdated`)을 모두 한 번 보여 주고 사용자가 승인할 세션을 묻는다.
    고치면 그 세션이 끝나고 같은 대화가 다시 열린다.
    `resume`을 실행하기 전에 `references/resume.md`를 읽고, 승인된 터미널에만 실행한다.
-7. **고아 터미널 닫기를 제안한다.** `orphans` 절에서 고아 에이전트 터미널마다
-   호스트, 작업 트리, 유휴 시간을 보여 주며 추천되지 않은 터미널은 `failed_check`를 알린다. 추천된(`recommended`) 터미널 중
-   어느 것을 닫을지 사용자에게 한 번 묻는다. `close`를 실행하기 전에 `references/orphaned-terminals.md`를 읽고, 승인된
+7. **고아 에이전트 터미널 닫기를 제안한다.** 고아 셸은 `orca-session-cleanup`이 처리한다.
+   `orphans`의 고아 에이전트 터미널마다 호스트, worktree, 유휴 시간, 실패한 검사(`failed_check`)가 있으면 그 내용도 보여 준다.
+   `recommended`인 터미널 중 어느 것을 닫을지 한 번 묻는다. `close`를 실행하기 전에 `references/orphaned-terminals.md`를 읽고, 승인된
    터미널에만 실행한다.
 
 `--compact`의 기본값은 `auto`이며 낡은 세션만 compact한다. 사용자가 명시적으로 요청한 경우에만

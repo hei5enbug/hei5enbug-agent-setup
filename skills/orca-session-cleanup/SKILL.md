@@ -1,31 +1,30 @@
 ---
-name: session-triage
+name: orca-session-cleanup
 description: >-
-  Table every Claude Code and Codex agent session running in Orca by state (waiting for the user, stalled,
-  finished, working) and, after one approval, act on them: nudge a stalled one, exit an idle one to free memory,
-  remove a finished session's clean worktree, or rename a tab to its current task. Use when the user asks to see,
-  sort out, or clean up running Orca agent sessions, find ones waiting on them or stalled, or free the memory they
-  use, such as "세션 정리해줘" or "free memory used by my agent sessions", or agrees after a plugin memory-gate denial
-  suggested it. Not for updating plugins and reloading sessions (orca-plugin-refresh), disk cleanup
-  (local-data-cleanup), or creating worktrees.
+  Show and sort Orca's Claude Code and Codex sessions by state. With approval, nudge stalled sessions, free memory
+  by exiting idle sessions, remove clean finished worktrees, close leftover shell terminals, or rename tabs for their
+  tasks. Use for sessions waiting on the user or stalled, after the user accepts a memory-denial suggestion, or to
+  clean up leftover Orca terminals, workspaces, or the Orca board. Examples include "세션 정리해줘", "남은 터미널 정리해줘",
+  "Orca 보드에 남은 워크스페이스 정리해줘", and "free memory used by my agent sessions". Plugin updates and session reloads
+  use orca-plugin-refresh. Disk cleanup uses local-data-cleanup. Worktree creation and board status changes are out of scope.
 compatibility: >-
   Needs Python 3.12 or later and the `orca` CLI reaching a running Orca (`ORCA_CLI_COMMAND` overrides the
   executable). `git` is needed only for clean-up checks.
 ---
 
-# Session Triage
+# Orca Session Cleanup
 
 Use this English `SKILL.md` as the only executable source.
 
-Give the user one compact view of every agent session in Orca and let one approval act on all of them. Do everything
-that needs no user decision yourself: read, classify, draft, and verify. Ask once, then act.
+Give the user a compact view of Orca's agent sessions, worktrees, and leftover shell terminals. Read, classify, draft,
+and verify directly. Ask once about the proposed actions, then carry out the ones the user approves.
 
 ## Boundaries
 
 - Never act on the current session (`is_current`), not even its worktree comment or unread mark, and never answer
   another session's prompt for the user.
-- Never kill a process. A session ends only by its own exit command typed at an idle prompt, and a terminal closes
-  only after its agent exited and nothing else runs in that worktree.
+- Never kill a process. End an agent session with its own exit command at an idle prompt. Close its terminal as part
+  of worktree cleanup only after its agent exited and nothing else runs in that worktree.
 - Never change a board status. Write only the comment a `sleep` needs, the tab title a
   `retitle` sets, and the display name a `set name` sets.
 - One approval covers only the actions listed in the question. Silence is not approval. Anything outside the list
@@ -41,12 +40,14 @@ python3 scripts/session_overview.py
 ```
 
 Run it by its path relative to the directory that holds this `SKILL.md`, once per run. It is read-only and prints
-one JSON object: `host_total_mb`, `host_available_mb`, `sessions[]`, `worktrees_without_agent[]`,
-`renamed_main_worktrees[]`, and `warnings[]`.
+one JSON object with `host_total_mb`, `host_available_mb`, `sessions[]`, `worktrees_without_agent[]`,
+`shells_without_agent[]`, `renamed_main_worktrees[]`, and `warnings[]`.
 `worktrees_without_agent[]` holds every non-main worktree that no agent session runs in, with or without a terminal
 (`terminal_handles` may be empty), and a main worktree only while it has a live terminal.
 Exit 2 means Orca was unreachable or a required read failed; report its one-line reason and stop. Show every
 warning that affects a row. A `null` memory or terminal handle means that value is unknown, never zero.
+
+Before showing or closing leftover shell terminals, read [Leftover shell terminals](references/leftover-shells.md).
 
 ### 2. Classify
 
@@ -130,8 +131,8 @@ When there is nothing to act on, say so and ask nothing.
   When `base_merged` is `fail` and `squash_possible` is `pass`, ask the user whether to continue and go on only on
   approval; any other `fail` keeps the worktree. After approval, exit the agent as `sleep` does and confirm the shell
   prompt (a `worktrees_without_agent` row has no agent, so send no exit command), then run the `--after-exit` call. Only
-  when every check of both runs passes (or the squash case was approved), close each terminal with
-  `orca terminal close --terminal <handle> --json` and run
+  when every check of both runs passes (or the squash case was approved), close the row's `shells` as directed in
+  the leftover shell reference, or close its other listed terminals with `orca terminal close --terminal <handle> --json`. Then run
   `orca worktree rm --worktree "id:<worktree_id>" --delete-branch --json`; otherwise keep the terminal and the
   worktree and report the failed check. Never clean up a session that is not `finished`. For a
   `worktrees_without_agent` row, report the remote branch that keeps the work.

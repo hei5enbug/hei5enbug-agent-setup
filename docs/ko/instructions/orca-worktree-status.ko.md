@@ -7,7 +7,7 @@
 다시 이 문서를 읽는다. 세션의 Orca worktree와 탭에 작업 이름을 유지하고, 세션이 남긴 완료된 자식 worktree를 삭제한다.
 
 어떤 훅이나 세션도 스스로 보드 상태, worktree 설명, 읽지 않음 플래그를 쓰지 않는다. 이는 사용자가 정하거나,
-`session-triage`의 재개 메모처럼 요청에서 그 쓰기를 승인한다. 유일한 예외는
+`orca-session-cleanup`의 재개 메모처럼 요청에서 그 쓰기를 승인한다. 유일한 예외는
 "작업이 끝날 때의 정리"의 `completed`다. Orca는 세션이 질문하면 스스로 사용자에게 알린다.
 
 `orca worktree current --json`으로 worktree를 찾고
@@ -87,3 +87,18 @@ worktree가 완료되려면 남은 터미널이 없거나 한 번도 쓰지 않�
 상태 ID를 검증하지 않고 저장한다. 같은 저장소의 worktree가 이미 `todo`, `in-progress`, `in-review`, `completed`가 아닌
 ID를 사용하면 보드를 사용자 정의한 것이므로 그 상태는 바꾸지 않는다. 플러그인 훅은 커밋하지 않았거나 푸시하지 않은 작업이
 있는 worktree를 `completed`로 바꾸는 것을 거부한다. 보고에는 세션이 확인한 worktree를 모두 적는다. 삭제한 것은 각각, 유지한 것은 각각 그 이유와 함께 적는다.
+
+### 열린 채로 둔 항목의 정리 안내
+
+이번 정리에서 소유권만 입증하지 못해 남겨 둔 유휴 셸이나, 터미널의 닫기 검사만 통과하지 못해 남겨 둔 worktree가 있으면
+아래 보고 명령을 실행한다. 이번 정리에서 만난 핸들과 worktree ID만 넘긴다. 필요한 경우 옵션을 반복한다. worktree 브랜치가
+작업 완료 검사를 통과했는지 확인한다. 커밋하지 않았거나 푸시하지 않은 작업이 있는 worktree, 입력 중인 글이 있거나 프로세스가
+실행 중인 셸은 제외한다.
+
+```text
+python3 <plugin-root>/skills/orca-session-cleanup/scripts/session_overview.py --recommend-cleanup \
+  [--kept-shell <handle>] [--kept-worktree <worktree_id>]
+```
+
+안내가 반환되면 사용자의 언어로 보고 마지막에 한 줄을 넣는다. 명령은 worktree와 그 터미널을 한 항목으로 센다. 항목이 없으면 출력하지
+않는다. 사용자가 요청할 때까지 스킬 실행을 기다린다.
