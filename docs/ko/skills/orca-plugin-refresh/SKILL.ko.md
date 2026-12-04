@@ -87,8 +87,10 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
    스크립트가 고른 선택지를 담은 `codex_install` 질문이 하나씩 있다. 3단계처럼 질문한 뒤 `decide`를 실행하면 턴이 끝난
    뒤 재실행 없이 설치한다. 답이 필요 없는 Codex 실행은 기다리며 `codex_install.auto_wait`에 나열한다.
    세 번째 코드는 `recovery_command`를 알려 주고 `update`를 다시 실행하라고 알린다. 스스로 다시 시도하지 않는다. 게이트는 Codex 설치 직전마다 다시 확인하므로 실행 도중 시작된 턴은 그 플러그인과 이후의 모든 Codex 설치를
-   보류하고, 막힌 플러그인은 `deferred`가 되며 Claude Code는 영향받지 않는다. 이후 명령은 반환된 `script` 경로로 실행한다. Codex
-   업데이트가 이 스킬을 불러온 설치 디렉터리를 삭제할 수 있기 때문이다. 모든 경고를 보고한다.
+   보류하고, 막힌 플러그인은 `deferred`가 되며 Claude Code는 영향받지 않는다. 두 `refresh` 명령 모두 호출한 호스트에 더
+   새로 설치된 스크립트가 정상적으로 시작하면 그 스크립트로 `apply`와 `orphans`를 실행한다. 이후 명령은 반환된 `script`
+   경로로 실행한다. `script_switch`가 있으면 `running_version`과 `installed_version`을 보고하고, `script_warning`이 있으면
+   이유와 경로가 나올 경우 그 경로도 알린다. 호스트 경고도 모두 보고한다.
    - `unreleased_same_version`: 버전이 바뀌지 않아 Claude Code가 설치본을 유지한다. 이 파일이 Claude Code에
      반영되려면 버전을 올려야 한다고 알린다.
    - `unreleased_check_unavailable`: Claude Code가 같은 버전의 파일을 놓쳤는지 확인할 수 없다. 이유를 알린다.
@@ -159,7 +161,7 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
    상태의 `others_finished_at`이 설정돼 있고 이 세션만 아직 `queued_after_turn`이면 다른 모든 세션은 최종 상태이므로
    기다리지 말고 보고한다. 이 세션의 작업은 턴이 끝난 뒤 실행되며, 사용자가 이 세션에서 `/reload-plugins`(나열돼
    있으면 `/compact`도)를 실행하면 완료로 센다.
-   모든 세션이 끝나면 도우미는 `python3 <script> status --run-id <run_id> --json`을 실행하라는 프롬프트를 이
+   모든 세션이 끝나면 도우미는 `python3 <saved script> status --run-id <run_id> --json`을 실행하라는 프롬프트를 이
    세션에 한 번 보내고, 자신이 시작한 Orca 대기를 모두 끝낸 뒤 종료한다. 그 프롬프트가 오면 명령을 실행하고
    `hosts`의 플러그인 상태와 함께 모든 세션을 보고한다. `not_refreshed`는 업데이트를 받지 못한 세션 목록이다.
    상태의 `self_notification`이 `sent`가 아니면 프롬프트를 전달하지 못한 것이다. 그래도 상태에 작업 결과가

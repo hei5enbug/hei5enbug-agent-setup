@@ -20,6 +20,7 @@ if SCRIPTS_FOLDER not in sys.path:
     sys.path.insert(0, SCRIPTS_FOLDER)
 
 import refresh_claims as claims  # noqa: E402
+import refresh_continuation as continuation  # noqa: E402
 import refresh_core as core  # noqa: E402
 import refresh_install as installs  # noqa: E402
 import refresh_sessions as driver  # noqa: E402
@@ -257,7 +258,7 @@ def codex_questions(gate: RefreshError | None) -> tuple[list[dict], list[dict]]:
     return [codex_question_record(f"q{number}", item) for number, item in enumerate((item for item in sessions if not item["auto_wait"]), 1)], waited
 
 
-def command_update(also: Sequence[str] = (), spawn: Callable[[str], int] | None = None) -> dict:
+def command_update(also: Sequence[str] = (), spawn: Callable[[str], int] | None = None, *, start_pending: bool = True) -> dict:
     ids, extra = companion_ids(also)
     run_id = uuid.uuid4().hex
     claude_step = run_claude_update()
@@ -268,7 +269,7 @@ def command_update(also: Sequence[str] = (), spawn: Callable[[str], int] | None 
         gate = held if host == "codex" else gate
     questions, waited = codex_questions(gate)
     report = refresh_report(run_id, attach_claude_update(hosts, claude_step), extra, questions, ids, waited)
-    if waited and not questions:
+    if start_pending and waited and not questions:
         hand_codex_job(run_id, spawn or spawn_self_apply)
         report["codex_install"] = codex_job.job_view(load_run(run_id)["codex_install"])
     return report
@@ -302,9 +303,9 @@ def command_apply_installed(also: Sequence[str] = ()) -> dict:
     return refresh_report(run_id, attach_claude_update(hosts, claude_step), extra)
 
 
-def continuation_script(hosts: dict[str, dict]) -> str:
+def continuation_script(hosts: dict[str, dict], script: str | None = None) -> str:
     """The copy of this script that later commands must use; a Codex update deletes the invoking installation."""
-    here = Path(__file__).resolve()
+    here = Path(script or __file__).resolve()
     for result in hosts.values():
         previous, root = result.get("previous_root"), result.get("root")
         if isinstance(previous, str) and isinstance(root, str) and here.is_relative_to(Path(previous)):
@@ -487,7 +488,7 @@ def codex_tick(run_id: str, orca: Orca, sleep: Callable[[float], None], system: 
 
     def installed(saved: dict) -> dict:
         saved["hosts"]["codex"] = entry
-        saved["script"] = continuation_script(saved["hosts"])
+        saved["script"] = continuation_script({"codex": entry}, saved.get("script"))
         saved["codex_install"] = {**saved["codex_install"], "status": "failed" if failure else "done", "finished_at": now(),
                                   **({"detail": failure} if failure else {})}
         return saved
@@ -551,23 +552,61 @@ def error_result(error: RefreshError) -> dict:
     return {"ok": False, "error": {"code": error.code, "message": error.message}}
 
 
-def command_refresh(also: Sequence[str], installed: bool, mode: str) -> dict:
-    """One update (or apply-installed), then apply and orphans on its run id; apply and orphans never run when every host failed."""
-    update = command_apply_installed(also) if installed else command_update(also)
-    output: dict = {"ok": update["ok"], "update": update}
-    if all("error" in host for host in update["hosts"].values()):
-        if update.get("questions"):
-            output["questions"] = update["questions"]
-        return output
-    for name, step in (("apply", lambda: command_apply(update["run_id"], mode, [], DEFAULT_APPLY_SECONDS)),
-                       ("orphans", lambda: run_orphans(update["run_id"]))):
+def refresh_steps(run_id: str, mode: str, apply: bool, pending: bool) -> dict:
+    if pending:
+        hand_codex_job(run_id, spawn_self_apply)
+    if not apply:
+        return {}
+    results = {}
+    for name, step in (("apply", lambda: command_apply(run_id, mode, [], DEFAULT_APPLY_SECONDS)),
+                       ("orphans", lambda: run_orphans(run_id))):
         try:
-            output[name] = step()
+            results[name] = step()
         except RefreshError as error:
-            output[name] = error_result(error)
-    output["ok"] = update["ok"] and output["apply"]["ok"]
-    output["questions"] = [*update.get("questions", []), *output["apply"].get("questions", [])]
-    return output
+            results[name] = error_result(error)
+    return results
+
+
+def command_refresh(also: Sequence[str], installed: bool, mode: str) -> tuple[dict, int | None]:
+    here = Path(__file__).resolve()
+    host = continuation.caller_host()
+    running = continuation.running_version(host, PLUGIN_ROOT)
+    update = dict(command_apply_installed(also) if installed else command_update(also, start_pending=False))
+    run_id = update["run_id"]
+    output = {"ok": update["ok"], "update": update}
+    apply = any("error" not in entry for entry in update["hosts"].values())
+    pending = (update.get("codex_install") or {}).get("status") == "pending"
+    script = continuation.candidate(host, running, here.relative_to(PLUGIN_ROOT), update)
+
+    def save_script(path: Path) -> None:
+        update["script"] = str(path)
+        update_run(run_id, lambda saved: {**saved, "script": str(path)})
+
+    save_script(script or here)
+    if script is None:
+        results = refresh_steps(run_id, mode, apply, pending)
+    else:
+        results, reason, failed = continuation.run_installed(script, run_id, mode, DEFAULT_APPLY_SECONDS, apply, pending)
+        if failed is not None:
+            output.update(error_result(RefreshError("installed_script_failed", f"The installed script exited with status {failed}.")))
+            return output, failed
+        if reason is not None:
+            update["script_warning"] = {"code": "installed_script_start_failed", "script": str(script), "reason": reason}
+            if not here.is_file():
+                output.update(error_result(RefreshError("installed_script_start_failed", "The running script is no longer available.")))
+                return output, None
+            save_script(here)
+            results = refresh_steps(run_id, mode, apply, pending)
+
+    if pending:
+        update["codex_install"] = codex_job.job_view(load_run(run_id)["codex_install"])
+    if apply:
+        output.update(results)
+        output["ok"] = update["ok"] and results["apply"]["ok"]
+        output["questions"] = [*update.get("questions", []), *results["apply"].get("questions", [])]
+    elif update.get("questions"):
+        output["questions"] = update["questions"]
+    return output, None
 
 
 def notify(orca: Orca, entry: dict, run_id: str, sleep: Callable[[float], None]) -> str:
@@ -674,7 +713,7 @@ def command_self_apply(run_id: str, sleep: Callable[[float], None] = time.sleep,
 
 
 def status_command(run_id: str, script: str | None = None) -> str:
-    """The status command line; `script` is the saved copy that a Codex install left in place of the deleted one."""
+    """Build the status command from the script recorded for the run."""
     prefix = f"XDG_STATE_HOME={shlex.quote(os.environ['XDG_STATE_HOME'])} " if os.environ.get("XDG_STATE_HOME") else ""
     return f"{prefix}python3 {shlex.quote(script or str(Path(__file__).resolve()))} status --run-id {run_id} --json"
 
@@ -746,13 +785,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     status.add_argument("--run-id", required=True)
     status.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+    exit_status = None
     try:
         if args.command == "self-apply":
             return command_self_apply(args.run_id)
         if args.command == "update":
             output = command_update(args.also)
         elif args.command == "refresh":
-            output = command_refresh(args.also, args.installed, args.compact)
+            output, exit_status = command_refresh(args.also, args.installed, args.compact)
         elif args.command == "apply-installed":
             output = command_apply_installed(args.also)
         elif args.command == "plan":
@@ -776,6 +816,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if "entry" in error.details:
             output = {"ok": False, "status": "error", "code": error.code, "entry": error.details["entry"], "error": output["error"]}
     print(json.dumps(output, ensure_ascii=False, indent=1))
+    if exit_status is not None:
+        return exit_status
     return 0 if output.get("ok") else 2
 
 

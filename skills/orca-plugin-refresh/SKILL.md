@@ -87,9 +87,10 @@ Before asking a question the script returns in `questions`, or running `decide`,
    end with no rerun. A Codex run that needs no answer is waited for and is listed in `codex_install.auto_wait`. For the third, give its
    `recovery_command` and tell the user to run `update` again; do not retry on your own. The gate is checked again right
    before each Codex install, so a turn that starts mid-run defers that plugin and every later Codex install; the
-   companions it held back are `deferred`, and Claude Code is unaffected. Use the returned
-   `script` path for every later command, because a Codex update deletes the installation this skill was loaded
-   from. Report every warning:
+   companions it held back are `deferred`, and Claude Code is unaffected. Both forms of `refresh` use the
+   calling host's newer installed script for `apply` and `orphans` when it starts successfully. Use the returned
+   `script` path for every later command. When `script_switch` is present, report its `running_version` and
+   `installed_version`. Report the reason and any path from `script_warning`, and every host warning:
    - `unreleased_same_version`: Claude Code keeps its installed copy because the version did not change. Tell
      the user these files reach Claude Code only after a version bump.
    - `unreleased_check_unavailable`: the script could not tell whether Claude Code missed same-version files.
@@ -165,7 +166,7 @@ Before asking a question the script returns in `questions`, or running `decide`,
    so report them without waiting; this session's actions run after its turn ends, or count as done once the user
    runs `/reload-plugins` (and `/compact` when listed) in it.
    After every session finishes, the helper sends this session one prompt that asks to run
-   `python3 <script> status --run-id <run_id> --json`, ends all of its Orca waits, and exits. When that prompt
+   `python3 <saved script> status --run-id <run_id> --json`, ends all of its Orca waits, and exits. When that prompt
    arrives, run it and report every session, with the companion statuses from `hosts`; `not_refreshed` lists the
    sessions that did not receive the update. When `self_notification` in the status is not `sent`, the prompt
    could not be delivered; the status still holds the result.
