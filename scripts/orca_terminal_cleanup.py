@@ -6,10 +6,13 @@ its output.
 
 from __future__ import annotations
 
+import os
+import re
 import time
 from collections.abc import Callable
 
 PROMPT_ENDINGS = ("%", "$", "#", ">", "❯")
+POWERLINE_SEPARATOR = re.compile(r"[\ue0a0-\ue0d7]")
 BANNER = "Last login"
 BUDGET_SECONDS = 4.0
 
@@ -19,7 +22,9 @@ Run = Callable[..., "dict | None"]
 def is_bare_prompt(line: str) -> bool:
     """True for a line that is a shell prompt with nothing typed after it."""
     text = line.rstrip()
-    if not text or not text.endswith(PROMPT_ENDINGS):
+    if POWERLINE_SEPARATOR.search(text):
+        return POWERLINE_SEPARATOR.fullmatch(text[-1]) is not None
+    if not text.endswith(PROMPT_ENDINGS):
         return False
     before = text[:-1]
     return not any(ending in before for ending in PROMPT_ENDINGS) and (
@@ -59,7 +64,7 @@ def read_terminal(run: Run, handle: str, screen: bool) -> dict | None:
     return terminal
 
 
-def never_used(run: Run, handle: str) -> bool:
+def never_used(run: Run, handle: str, pty_id: str | None = None) -> bool:
     """Read the output, then the screen last, so typing that began in between still shows; judge both."""
     stream = read_terminal(run, handle, screen=False)
     if stream is None or stream.get("truncated") is not False or stream.get("limited"):
@@ -67,8 +72,54 @@ def never_used(run: Run, handle: str) -> bool:
     if not only_prompts(stream.get("tail")):
         return False
     screen = read_terminal(run, handle, screen=True)
-    return screen is not None and only_prompts(screen.get("tail")) and len(
-        [line for line in lines_of(screen["tail"]) if line.strip()]) == 1
+    if pty_id is not None and (
+        screen is None or screen.get("handle") != handle or screen.get("ptyId", pty_id) != pty_id
+    ):
+        return False
+    lines = screen_lines(screen)
+    return len(lines) == 1 and only_prompts(lines)
+
+
+def screen_lines(screen: dict | None) -> list[str]:
+    lines = lines_of(screen.get("tail")) if screen is not None else None
+    return [line for line in lines or () if line.strip()]
+
+
+def worktree_terminals(run: Run, worktree: str) -> list[dict] | None:
+    payload = run("terminal", "list", "--worktree", f"id:{worktree}")
+    result = payload.get("result") if payload else None
+    if not isinstance(result, dict) or result.get("truncated"):
+        return None
+    scope = result.get("hostScope")
+    if isinstance(scope, dict) and scope.get("omittedHostIds"):
+        return None
+    rows = result.get("terminals")
+    if (not isinstance(rows, list) or result.get("totalCount", len(rows)) != len(rows)
+            or any(not isinstance(row, dict) or not isinstance(row.get("handle"), str)
+                   or row.get("worktreeId", worktree) != worktree for row in rows)):
+        return None
+    return rows
+
+
+def owned_shell(row: dict, record: dict) -> bool:
+    if row.get("handle") == os.environ.get("ORCA_TERMINAL_HANDLE") or any(
+        row.get(key) for key in ("agentIdentity", "process", "draft")
+    ):
+        return False
+    if row.get("connected") is False or row.get("writable") is False:
+        return False
+    return all(row.get(key) == record[key] for key in ("handle", "ptyId", "worktreeId")) and (
+        not record.get("executionHostId") or row.get("executionHostId") == record["executionHostId"]
+    )
+
+
+def idle_shell(run: Run, handle: str, pty_id: str) -> bool:
+    screen = read_terminal(run, handle, screen=True)
+    if (screen is None or screen.get("handle") != handle or screen.get("ptyId", pty_id) != pty_id
+            or screen.get("limited") or screen.get("truncated")):
+        return False
+    lines = screen_lines(screen)
+    return bool(lines) and is_bare_prompt(lines[-1])
 
 
 def sibling_terminals(run: Run, own_handle: str) -> list[dict]:

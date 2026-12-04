@@ -131,6 +131,9 @@ python3 <Source directory>/scripts/verify_spawn.py --parent "$CODEX_THREAD_ID" -
 
 ## 기능 실행기
 
+모델 역할 실행기의 자식 작업용 worktree를 만들기 전에
+[다른 저장소 작업의 첫 터미널 규칙](cross-repository.ko.md#orca-터미널-밖에서-작업할-worktree의-첫-터미널)을 읽는다.
+
 Codex는 `via: runner` 항목을 가진 기능, 예를 들어 Claude 모델 기능에 역할 실행기를 호출한다.
 
 ```text

@@ -294,8 +294,8 @@ characters; a session with no kept title gets nothing. The title comes from the 
 state lives in `$XDG_STATE_HOME/hei5enbug-agent-setup/orca-status/<session id>.json`.
 
 The hook removes a child worktree that the session created once the agent session that worked there has ended, in code,
-with no model turn. At each `PostToolUse` of a Bash command it records in the state file, from the tool input and never
-from the command's output, the worktrees that `orca worktree create` and `orca orchestration worker-start --worktree
+with no model turn. At each `PostToolUse` of a Bash command it uses the tool input to record in the state file the
+worktrees that `orca worktree create` and `orca orchestration worker-start --worktree
 new-child` create, and the agent sessions that `worker-start` and `orca terminal create --command claude` start in a
 named worktree; a repository or worktree selector that holds a variable is dropped. The created worktree is the one
 non-main worktree of the named repository that `orca worktree list` shows with `lineage.createdAt` inside the command's
@@ -304,18 +304,33 @@ which reports no duration, and that no earlier command of the session claimed; a
 removes nothing. At each `UserPromptSubmit` and `Stop`, when a recorded worktree is neither removed nor kept for good and
 no earlier run of the session still holds its lock, the hook starts `scripts/orca_cleanup_run.py` in a process session of
 its own and returns within its time limit; the run goes on after the session's terminal closes, which a child in the
-terminal's own session would not survive. A session that created no worktree, one whose run still runs, or one outside a terminal Orca manages (no
-`ORCA_USER_DATA_PATH`) starts no detached cleanup. The run ends itself, with every
+terminal's own session would not survive. A session with neither a worktree due for cleanup nor a recorded shell
+to check at turn end starts no detached cleanup. An active run or an absent `ORCA_USER_DATA_PATH` also prevents
+a launch. The run ends itself, with every
 process it started, after `HEI5ENBUG_CLEANUP_RUN_SECONDS` (120 seconds), also when `git fetch` or the Orca CLI hangs. Both hosts run these three events for plugin hooks, as checked in the Claude Code and Codex hook references, so
 no host keeps only the written rule.
 
-The run decides a never-used shell terminal from its reads (`scripts/orca_terminal_cleanup.py`): the terminal runs no agent, its screen read shows a single shell prompt with an empty input line, its output read holds nothing but prompts, and it reports no draft. A terminal that runs a process, holds typed input, or shows an earlier command is not one, and every terminal stays when the session's own terminal is not listed or a read fails. It takes one worktree at a time. It keeps the worktree when it is a main clone, the worktree the session works in,
+For terminal ownership, the hook uses the successful JSON output of a standalone `orca terminal create` or
+`orca worktree create`. It keeps up to 50 records with the handle, PTY, worktree, and session IDs. For a worktree
+create it records the terminal only when the immediate scoped list contains exactly one. Retry, joined, and
+replayed responses supply no ownership record. At turn end the run checks the recorded shells across worktrees,
+including main clones. It matches the PTY, checks for an idle prompt and no other process, and honors terminals kept
+for the user. The same checks apply to immediate closure after reading a command's output.
+
+The never-used check in `scripts/orca_terminal_cleanup.py` requires complete output containing only prompts and a
+final screen read with one empty prompt. Prompt endings include Powerline and Nerd Font separators U+E0A0 through
+U+E0D7. Separator glyphs may repeat between segments. An earlier command, draft, process, or failed read keeps the
+terminal open. Typed input ending in a separator glyph can look like a prompt when no draft or earlier command
+reveals it. The first-terminal check for work outside Orca terminals also requires a fresh ownership record,
+the original host and PTY, and a single terminal in the new worktree.
+
+The run checks one worktree at a time. It keeps the worktree when it is a main clone, the worktree the session works in,
 a worktree with a child worktree, or one on a branch whose worktree the run removed earlier in the session; when a worker
 Dispatch that `orca orchestration worker-list` shows for it did not succeed or cannot be read; when `git status
 --porcelain` is not empty; when, after `git fetch`, the branch has no upstream or a commit missing there; when an ignored
 path is not one of `__pycache__`, `.pytest_cache`, `node_modules`, `build`, `dist`, `.gradle`, and `*.tsbuildinfo`, which
-the run never copies or deletes; and when an open terminal is an agent terminal, also an idle one after `worker_done`, or
-is not a never-used shell terminal. Only then does it close those shell terminals, confirm that no process has its working
+the run never copies or deletes; or when an open terminal is an agent terminal, a recorded terminal still open, or a
+shell that fails the never-used check. Only then does it close any remaining never-used shells, confirm that no process has its working
 directory inside the worktree and that `orca ports` lists no listener, check the state and the upstream once more, and
 run `orca worktree rm --worktree id:<id> --delete-branch`. A check that cannot be confirmed, because it does not hold or
 because Orca or Git fails or does not answer within `HEI5ENBUG_CLEANUP_STEP_SECONDS` (30 seconds), keeps the worktree and

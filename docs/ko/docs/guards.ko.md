@@ -276,7 +276,7 @@ Claude Code 기록과 Codex rollout을 읽으며, `hooks/hooks.json`이 두 호�
 멈춤을 통과시킵니다.
 
 훅은 세션이 만든 자식 worktree를, 거기서 일한 에이전트 세션이 끝난 뒤에 모델 턴 없이 코드로 삭제합니다. Bash 명령의
-`PostToolUse`마다 도구 입력에서만(명령의 출력은 절대 읽지 않습니다) `orca worktree create`와
+`PostToolUse`마다 도구 입력에서 `orca worktree create`와
 `orca orchestration worker-start --worktree new-child`가 만드는 worktree, 그리고 `worker-start`와
 `orca terminal create --command claude`가 이름이 있는 worktree에 시작하는 에이전트 세션을 상태 파일에 기록하며, 변수가 든
 저장소나 worktree 선택자는 버립니다. 만든 worktree는 `orca worktree list`가 보여 주는 이름 붙은 저장소의 주 클론이 아닌
@@ -285,19 +285,30 @@ Claude Code `PostToolUse` 입력의 `duration_ms`이고, 시간을 보고하지 
 아니면 아무것도 기록하지도 삭제하지도 않습니다. 기록된 worktree가 삭제되거나 영구히 유지된 것이 아니고 세션의 앞선 실행이
 잠금을 쥐고 있지 않으면, `UserPromptSubmit`과 `Stop`마다 훅이 `scripts/orca_cleanup_run.py`를 자기만의 프로세스 세션으로
 시작하고 시간 제한 안에 돌아옵니다. 실행은 세션의 터미널이 닫힌 뒤에도 계속되며, 터미널과 같은 세션의 자식은 그렇지
-못합니다. worktree를 만들지 않은 세션, 앞선 실행이 아직 도는 세션, Orca가 관리하는 터미널 밖의 세션(`ORCA_USER_DATA_PATH` 없음)은
-분리된 정리 실행을 시작하지 않습니다. 실행은 `git fetch`나 Orca CLI가 멈춰도
+못합니다. 정리할 worktree도 턴 끝에 확인할 기록된 셸도 없으면 분리된 정리 실행을 시작하지 않습니다. 앞선 실행이 돌아가거나
+`ORCA_USER_DATA_PATH`가 없어도 시작하지 않습니다. 실행은 `git fetch`나 Orca CLI가 멈춰도
 `HEI5ENBUG_CLEANUP_RUN_SECONDS`(120초) 뒤에 자신이 시작한 모든 프로세스와 함께 스스로 끝납니다. 두 호스트 모두 플러그인
 훅에 이 세 이벤트를 실행하므로(Claude Code와 Codex 훅 문서로 확인), 문서 규칙만 남는 호스트는 없습니다.
 
-쓰지 않은 쉘 터미널은 에이전트가 돌지 않고, 화면에 쉘 프롬프트와 빈 입력 줄만 보이며, 출력에 명령이 없는 터미널입니다.
+훅은 단독으로 실행한 `orca terminal create`나 `orca worktree create`의 성공 JSON 출력으로 터미널 소유권을 확인합니다.
+터미널 핸들, PTY, worktree, 세션 ID가 든 기록을 최대 50개 보관합니다. worktree를 만들었을 때는 직후 해당 worktree를
+조회해 터미널이 하나만 나오면 기록합니다. 재시도하거나 진행 중인 요청에 합류하거나 이전 결과를 받으면 기록하지 않습니다.
+턴이 끝나면 주 클론을 포함해 worktree 전반의 기록된 셸을 확인합니다. PTY가 일치하고 다른 프로세스가 실행되지 않으며
+프롬프트가 유휴 상태인지 검사하고, 사용자를 위해 남긴 터미널은 열어 둡니다. 명령 출력을 읽고 즉시 닫을 때도 같은 검사를 합니다.
+
+`scripts/orca_terminal_cleanup.py`의 한 번도 쓰지 않은 셸 검사는 전체 출력에 프롬프트만 있고, 마지막에 읽은 화면에
+입력이 비어 있는 프롬프트 하나만 있는지 확인합니다. Powerline과 Nerd Font의 U+E0A0부터 U+E0D7까지 구분 기호도
+프롬프트 끝으로 인정하며, 구분 기호는 구간 사이에 반복될 수 있습니다. 이전 명령, 초안, 프로세스가 있거나 읽기에
+실패하면 터미널을 열어 둡니다. 입력한 글이 구분 기호로 끝나면 초안이나 이전 명령으로 드러나지 않는 한 프롬프트처럼
+보일 수 있습니다. Orca 터미널 밖에서 작업할 때 첫 터미널을 닫으려면 새로 만든 소유권 기록이 있고, 원래
+호스트와 PTY가 일치하며, 새 worktree에 터미널이 하나뿐이어야 합니다.
 
 실행은 worktree를 하나씩 처리합니다. 주 클론, 세션이 일하는 worktree, 자식 worktree가 있는 worktree, 실행이 같은 세션에서
 앞서 삭제한 브랜치의 worktree이면 유지합니다. `orca orchestration worker-list`가 보여 주는 그 worktree의 worker
 Dispatch가 성공하지 않았거나 읽을 수 없을 때, `git status --porcelain`이 비어 있지 않을 때, `git fetch` 뒤 브랜치에
 업스트림이 없거나 업스트림에 없는 커밋이 있을 때, 무시된 경로가 `__pycache__`, `.pytest_cache`, `node_modules`, `build`,
 `dist`, `.gradle`, `*.tsbuildinfo`가 아닐 때(실행은 그 파일을 복사하거나 삭제하지 않습니다), 열린 터미널이 에이전트
-터미널이거나(`worker_done` 뒤 유휴 상태도 포함) 쓰지 않은 쉘 터미널이 아닐 때도 유지합니다. 모두 통과해야 그 쉘 터미널을
+터미널이거나, 기록이 있는데 아직 열려 있거나, 한 번도 쓰지 않은 셸 검사에 실패했을 때도 유지합니다. 모두 통과해야 남은 셸을
 닫고, worktree 안에 작업 디렉터리를 둔 프로세스가 없는지와 `orca ports`에 열린 포트가 없는지 확인하고, 상태와 업스트림을
 한 번 더 확인한 뒤 `orca worktree rm --worktree id:<id> --delete-branch`를 실행합니다. 성립하지 않아서든 Orca나 Git이
 실패하거나 `HEI5ENBUG_CLEANUP_STEP_SECONDS`(30초) 안에 답하지 않아서든 확인할 수 없는 검사가 있으면 worktree를 유지하고

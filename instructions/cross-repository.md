@@ -96,6 +96,29 @@ repository's worktree, also in a task that changes several repositories; the tic
   Otherwise use `orca terminal create --worktree id:<id> --command "<host command>" --json`.
 - The Orca status hook closes never-used sibling shells at a session's first prompt.
 
+### First terminal of a worktree used outside Orca terminals
+
+- Create the worktree with a standalone `orca worktree create ... --json` without `--agent`. When it succeeds, run
+  `python3 <Source directory>/scripts/orca_status_hook.py close-first '<worktree id>'` before starting the child
+  run or script. Use the ID from that create. The helper checks that this session recorded the first terminal from
+  the fresh create, the host and PTY still match, and the worktree has only that terminal. It checks for a never-used
+  shell as above, with complete output and the screen read last.
+- Leave the first terminal open when a retry joined or replayed the create, or when the helper cannot confirm
+  ownership, exclusive use, or a never-used shell. Create a terminal later if the work needs one.
+
+### Shell terminals created by this session
+
+- Use a standalone `orca terminal create ... --json` or `orca worktree create ... --json` so the status hook can
+  record the terminal from the fresh creation. That record is the proof of ownership.
+- When the terminal's command finishes, read its output, then immediately run
+  `python3 <Source directory>/scripts/orca_status_hook.py close-terminal '<handle>'` without asking. It closes the
+  recorded shell only if its PTY still matches, its screen shows an empty input line, and only its shell runs.
+- Before directing the user to a terminal, run
+  `python3 <Source directory>/scripts/orca_status_hook.py keep-terminal '<handle>'` to keep it open through cleanup.
+  If it cannot record that protection, leave the terminal alone and share the result in the reply.
+- Before the final report, apply [task-end cleanup](orca-worktree-status.md#cleanup-when-the-task-ends) to the
+  remaining recorded terminals, including shells in main clones. Leave shells open when a check fails.
+
 ### Handoff for one result
 
 - A brief for one result names the sender's terminal as the report destination. When the sender created the
@@ -162,8 +185,8 @@ protected value into it; the session that needs the file reports it to the user.
   `git status --porcelain --ignored` lists only regenerable caches such as `__pycache__`, `.pytest_cache`, or
   `node_modules`. When a check fails, offer once instead and list the ignored files; remove only what the user
   approves, and otherwise remove a worktree or branch only when the user asks.
-- The plugin's Orca status hook removes a child worktree that this session created, with its never-used shell
-  terminals and local branch, once an agent session ran there and none is open any more, its work is on the remote with
+- The plugin's Orca status hook removes a child worktree that this session created, with its eligible shell terminals
+  and local branch, once an agent session ran there and none is open any more, its work is on the remote with
   nothing uncommitted, only regenerable build output is ignored, and no process or listener is left. It never removes
   the pull request or the remote branch, and it keeps a worktree it cannot confirm. When later work needs a removed
   worktree, recreate it from the remote branch with steps 3 and 4: create the worktree, then `git switch <branch>`

@@ -21,6 +21,9 @@
 
 ## 역할 실행기
 
+모델 역할 실행기의 자식 작업용 worktree를 만들기 전에
+[다른 저장소 작업의 첫 터미널 규칙](cross-repository.ko.md#orca-터미널-밖에서-작업할-worktree의-첫-터미널)을 읽는다.
+
 scout, researcher, reviewer, Codex worker 역할은 역할 실행기로 실행한다. 할당을 파일로 쓴 뒤 세션 폴더에서 다음을
 실행한다. 다른 작업을 이어갈 수 있으면 백그라운드로 실행한다. `<Source directory>`는 세션 컨텍스트의 그 줄이다.
 

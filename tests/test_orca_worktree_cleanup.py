@@ -29,6 +29,7 @@ SESSION = "s1"
 BRANCH = "feature/ABC-123"
 IGNORED = "build/\nnode_modules/\n.env\n"
 SHELL_LINE = "user@host demo %"
+POWERLINE = "/tmp/work \ue0b0 \ue0a0 demo \ue0b0 "
 SEED = Seed(terminals=(agent(handoff_common.OWN_HANDLE, "demo-a"), agent(handoff_common.SENDER_HANDLE, "demo-b")))
 
 
@@ -79,10 +80,13 @@ class World:
     def result(self) -> dict:
         return orca_cleanup_state.read_results(orca_cleanup_state.result_path(self.hook_state_path()))
 
-    def fire(self, event: str, command: str | None = None, cwd=None, env=None, timeout: float = 30):
+    def fire(self, event: str, command: str | None = None, cwd=None, env=None, timeout: float = 30,
+             response: object = "", **fields):
         payload = {"hook_event_name": event, "session_id": SESSION, "cwd": str(cwd or self.repo)}
         if event == "PostToolUse":
-            payload.update({"tool_name": "Bash", "tool_input": {"command": command}, "tool_response": {"stdout": ""}})
+            payload.update({"tool_name": "Bash", "tool_input": {"command": command},
+                            "tool_response": {"stdout": response if isinstance(response, str) else json.dumps(response)}})
+        payload.update(fields)
         start = time.monotonic()
         done = subprocess.run([sys.executable, "-B", str(HOOK)], input=json.dumps(payload), capture_output=True,
                               text=True, env={**os.environ, **self.env, **(env or {})}, timeout=timeout)
@@ -152,6 +156,21 @@ class World:
     def shell_handles(self, wt: dict) -> list[str]:
         return [item["handle"] for item in self.state()["terminals"] if item["worktreeId"] == wt["id"]]
 
+    def terminal_records(self) -> list[dict]:
+        path = self.hook_state_path()
+        return json.loads(path.read_text(encoding="utf-8")).get("terminals", []) if path.exists() else []
+
+    def terminal_action(self, verb: str, target: str, session: str = SESSION):
+        return subprocess.run([sys.executable, "-B", str(HOOK), verb, target], capture_output=True, text=True,
+                              env={**os.environ, **self.env, "CODEX_THREAD_ID": session, "CODEX_SESSION_ID": session,
+                                   "CLAUDECODE": ""}, timeout=10)
+
+    def created_shell(self, worktree="current") -> dict:
+        command = ["terminal", "create", "--worktree", worktree]
+        reply = self.orca(*command)
+        self.fire("PostToolUse", "orca " + " ".join(command) + " --json", response=reply)
+        return reply["result"]["terminal"]
+
     def reasons(self) -> dict[str, str | None]:
         return {key: entry.get("check") for key, entry in self.result()["entries"].items()}
 
@@ -172,6 +191,7 @@ def test_종료된_워커가_푸시한_작업은_턴이_끝나면_셸_터미널�
     # given
     wt = world.r1()
     shell = world.shell_handles(wt)
+    world.edit_terminal(shell[0], screen=[POWERLINE], stream=[POWERLINE])
     # when
     world.end_turn()
     # then
@@ -546,3 +566,196 @@ def test_정리_실행은_Orca나_git이_멈춰도_정해진_시간_안에_스�
     # then
     assert not lock.exists() and ended < bound + 3
     assert alive == [] and world.present(wt)
+
+
+def test_터미널_생성_성공_결과만_세션에_기록한다(world):
+    # given
+    command = "orca terminal create --json"
+    terminal = {"handle": "term_demo", "ptyId": "pty_demo", "worktreeId": "demo-worktree"}
+    fresh = {"ok": True, "result": {"terminal": terminal}}
+    # when
+    for raw, response in (
+        (command, {"ok": False, "result": {"terminal": {**terminal, "handle": "term_failed"}}}),
+        (command, "terminal created"),
+        (command + " --retry-request demo", fresh),
+        (command + " --retry-launch=demo", fresh),
+        (command, {**fresh, "joined": True}),
+        (command, {**fresh, "result": {**fresh["result"], "replayed": True}}),
+        (command, fresh),
+    ):
+        world.fire("PostToolUse", raw, response=response)
+    # then
+    assert [{key: row[key] for key in (*terminal, "sessionId")} for row in world.terminal_records()] == [
+        {**terminal, "sessionId": SESSION}
+    ]
+
+
+def test_쉘_도구가_반환한_JSON만_기록하고_최근_쉰_개를_남긴다(world, monkeypatch):
+    # given
+    monkeypatch.setenv("XDG_STATE_HOME", str(world.state_dir))
+    monkeypatch.setenv("ORCA_TERMINAL_HANDLE", "term_demo_a")
+    monkeypatch.delenv("HEI5ENBUG_ASSIGNED_ROLE", raising=False)
+    monkeypatch.delenv("HEI5ENBUG_PARENT_SESSION", raising=False)
+    # when
+    for index in range(51):
+        reply = json.dumps({"ok": True, "result": {"terminal": {
+            "handle": f"term_example_{index}", "ptyId": f"pty_example_{index}", "worktreeId": "demo-worktree",
+        }}})
+        orca_status_hook.handle({
+            "session_id": SESSION, "hook_event_name": "PostToolUse", "tool_name": "Bash",
+            "tool_input": {"command": "orca terminal create --json"},
+            "tool_response": {"output": f"Chunk ID: demo\nWall time: 0.1 seconds\nProcess exited with code 0\nOutput:\n{reply}"},
+        })
+    # then
+    assert [row["handle"] for row in world.terminal_records()] == [f"term_example_{i}" for i in range(1, 51)]
+
+
+def test_생성_응답에_핸들만_있으면_그_터미널에서_PTY와_워크트리를_확인한다(world):
+    # given
+    terminal = world.orca("terminal", "create")["result"]["terminal"]
+    reply = {"ok": True, "result": {"terminal": {"handle": terminal["handle"]}}}
+    # when
+    world.fire("PostToolUse", "orca terminal create --json", response=reply)
+    # then
+    keys = ("handle", "ptyId", "worktreeId")
+    assert [{key: row[key] for key in keys} for row in world.terminal_records()] == [
+        {key: terminal[key] for key in keys}
+    ]
+
+
+@pytest.mark.parametrize("extra", ["", " --retry-request=demo", " --retry-launch demo", "two", "none"])
+def test_새_워크트리에_터미널이_하나일_때만_기록한다(world, extra):
+    # given
+    command = "orca worktree create --repo id:demo-b --name example --json"
+    reply = world.orca("worktree", "create", "--repo", "id:demo-b", "--name", "example")
+    worktree = reply["result"]["worktree"]["id"]
+    handle = world.shell_handles({"id": worktree})[0]
+    if extra == "two":
+        world.add_terminal({"handle": "term_other", "ptyId": "pty_other", "worktreeId": worktree})
+    elif extra == "none":
+        world.orca("terminal", "close", "--terminal", handle)
+    # when
+    world.fire("PostToolUse", command + (extra if extra.startswith(" ") else ""), response=reply)
+    # then
+    assert [row["handle"] for row in world.terminal_records()] == ([] if extra else [handle])
+
+
+@pytest.mark.parametrize("condition", ["unused", "typed", "history", "busy", "unreadable", "second",
+                                       "retry", "wrong-host", "replaced", "agent"])
+def test_터미널_밖에서_작업하기_전에_새_워크트리의_빈_터미널만_닫는다(world, condition):
+    # given
+    args = ["worktree", "create", "--repo", "id:demo-b", "--name", "example"]
+    if condition == "agent":
+        args.extend(("--agent", "claude"))
+    reply = world.orca(*args)
+    wt = reply["result"]["worktree"]
+    handle = world.shell_handles(wt)[0]
+    command = "orca " + " ".join(args) + " --json" + (" --retry-request demo" if condition == "retry" else "")
+    world.edit_terminal(handle, prompt=POWERLINE)
+    world.fire("PostToolUse", command, response=reply)
+    changes = {"typed": {"typed": "ls"}, "history": {"history": [POWERLINE + "ls"]},
+               "busy": {"process": "sleep 20", "screen": [POWERLINE]}, "unreadable": {"readFails": True},
+               "wrong-host": {"executionHostId": "ssh:example"}, "replaced": {"ptyId": "pty_replaced"}}
+    world.edit_terminal(handle, **changes.get(condition, {}))
+    if condition == "second":
+        world.add_terminal({"handle": "term_other", "ptyId": "pty_other", "worktreeId": wt["id"]})
+    # when
+    done = world.terminal_action("close-first", wt["id"])
+    world.orca("orchestration", "worker-start", "--worktree", f"id:{wt['id']}", "--agent", "claude", "--spec", "demo")
+    # then
+    relevant = [call for call in world.calls() if call[:2] in
+                (["worktree", "create"], ["terminal", "close"], ["orchestration", "worker-start"])]
+    expected = [["worktree", "create"], ["orchestration", "worker-start"]]
+    if condition == "unused":
+        assert done.returncode == 0, done.stderr
+        expected.insert(1, ["terminal", "close"])
+        assert relevant[1][2:4] == ["--terminal", handle]
+        close = world.calls().index(relevant[1])
+        assert world.calls()[close - 1] == ["terminal", "read", "--terminal", handle, "--screen"]
+    else:
+        assert done.returncode == 1, done.stderr
+    assert [call[:2] for call in relevant] == expected
+
+
+@pytest.mark.parametrize("condition", ["ready", "typed", "busy", "replaced", "unreadable", "protected", "other-session"])
+def test_출력을_읽은_뒤_기록한_셸의_소유권과_빈_프롬프트를_확인하고_닫는다(world, condition):
+    # given
+    terminal = world.created_shell()
+    handle = terminal["handle"]
+    world.edit_terminal(handle, prompt=POWERLINE, history=[POWERLINE + "echo demo", "demo"])
+    world.orca("terminal", "read", "--terminal", handle)
+    changes = {"typed": {"typed": "ls"}, "busy": {"process": "sleep 20", "screen": [POWERLINE]},
+               "replaced": {"ptyId": "pty_replaced"}, "unreadable": {"readFails": True}}
+    world.edit_terminal(handle, **changes.get(condition, {}))
+    protection = world.terminal_action("keep-terminal", handle) if condition == "protected" else None
+    # when
+    result = world.terminal_action("close-terminal", handle, "s2" if condition == "other-session" else SESSION)
+    world.orca("terminal", "list")
+    # then
+    if protection:
+        assert protection.returncode == 0, protection.stderr
+    assert result.returncode == (0 if condition == "ready" else 1), result.stderr
+    assert (handle not in world.terminals()) == (condition == "ready")
+    if condition == "ready":
+        assert world.calls()[-2] == ["terminal", "close", "--terminal", handle]
+
+
+def test_같은_생성_결과를_재시도로_받으면_첫_터미널을_닫지_않는다(world):
+    # given
+    command = "orca worktree create --repo id:demo-b --name example --json"
+    reply = world.orca("worktree", "create", "--repo", "id:demo-b", "--name", "example")
+    wt = reply["result"]["worktree"]
+    handle = world.shell_handles(wt)[0]
+    world.fire("PostToolUse", command, response=reply)
+    world.fire("PostToolUse", command + " --retry-request demo", response=reply)
+    # when
+    done = world.terminal_action("close-first", wt["id"])
+    # then
+    assert done.returncode == 1
+    assert handle in world.terminals()
+
+
+def test_턴_끝에는_프로세스가_끝난_기록된_셸을_주_클론에서도_닫는다(world):
+    # given
+    handle = world.created_shell()["handle"]
+    protected = world.created_shell()["handle"]
+    replaced = world.created_shell()["handle"]
+    world.edit_terminal(handle, prompt=POWERLINE, history=[POWERLINE + "echo demo", "demo"], process="sleep 20")
+    world.edit_terminal(replaced, ptyId="pty_replaced")
+    deferred = world.terminal_action("close-terminal", handle)
+    keep = world.terminal_action("keep-terminal", protected)
+    world.edit_terminal(handle, process=None)
+    world.add_terminal({"handle": "term_unowned", "worktreeId": world.state()["worktrees"][0]["id"],
+                        "prompt": POWERLINE, "history": [POWERLINE + "echo demo", "demo"]})
+    # when
+    world.end_turn()
+    # then
+    assert deferred.returncode == 1
+    assert keep.returncode == 0
+    assert handle not in world.terminals()
+    assert {protected, replaced, "term_unowned", "term_demo_a", "term_sender"} <= world.terminals()
+    assert world.repo.exists()
+
+
+def test_답변에서_사용자에게_보라고_한_터미널은_이후에도_남는다(world):
+    # given
+    handle = world.created_shell()["handle"]
+    other = world.created_shell()["handle"]
+    # when
+    world.end_turn(last_assistant_message=f"Look at the output in `{handle}`.")
+    # then
+    assert other not in world.terminals()
+    assert handle in world.terminals()
+    assert any(row.get("keep") for row in world.terminal_records() if row["handle"] == handle)
+
+
+def test_작업이_끝난_워크트리에서_기록한_셸의_이전_출력이_정리를_막지_않는다(world):
+    # given
+    wt = world.r1()
+    handle = world.created_shell(f"id:{wt['id']}")["handle"]
+    world.edit_terminal(handle, prompt=POWERLINE, history=[POWERLINE + "echo demo", "demo"])
+    # when
+    world.end_turn()
+    # then
+    assert handle not in world.terminals()
+    assert not world.present(wt)

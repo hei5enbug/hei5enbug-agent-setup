@@ -19,6 +19,9 @@ or session resume; in the last case, apply its effective-settings checks first. 
 
 ## Role runner
 
+Before creating a worktree for a model runner child, read
+[the first-terminal rule in cross-repository work](cross-repository.md#first-terminal-of-a-worktree-used-outside-orca-terminals).
+
 Run the scout, researcher, reviewer, and Codex worker roles through the role runner. Write the assignment to a
 file, then run this from the session folder, in the background when other work can continue, where
 `<Source directory>` is the line in the session context:

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Detached run that removes finished child worktrees the session created, started by the Orca status hook.
 
-It handles one worktree at a time in a fixed order: confirm every check that needs no terminal closed, close the
+At turn end it first checks the recorded shells across worktrees. It handles one worktree at a time after that:
+confirm every check that needs no terminal closed, close the
 never-used shell terminals, confirm that no process or listener is left, then remove the worktree and its local branch.
 A run that stops between two steps leaves a worktree that still passes the checks, so the next run finishes it. Any
 check that cannot be confirmed, because it does not hold or because Orca or Git fails or does not answer, keeps the
@@ -186,21 +187,17 @@ def check_upstream(path: str, fetch: bool) -> str:
     return upstream.stdout.strip()
 
 
-def terminals_of(record: dict) -> list[str]:
-    """The handles of the worktree's terminals, once every one is a never-used shell terminal and none is this session's."""
-    payload = orca("terminal", "list", "--worktree", f'id:{record["id"]}')
-    try:
-        rows = payload["result"]["terminals"]
-    except (KeyError, TypeError):
-        raise Keep("orca", "Orca did not list its terminals") from None
-    if not isinstance(rows, list):
+def terminals_of(record: dict, owned: list[dict]) -> list[str]:
+    rows = orca_terminal_cleanup.worktree_terminals(orca, record["id"])
+    if rows is None:
         raise Keep("orca", "Orca did not list its terminals")
-    rows = [row for row in rows if isinstance(row, dict) and isinstance(row.get("handle"), str)
-            and row.get("worktreeId", record["id"]) == record["id"]]
     if any(row["handle"] == os.environ.get("ORCA_TERMINAL_HANDLE") for row in rows):
         raise Keep("own-worktree", "this session's terminal is in it", done=True)
     if any(row.get("agentIdentity") for row in rows):
         raise Keep("agent-open", "an agent session is still open in it")
+    recorded = {row.get("handle") for row in owned if row.get("worktreeId") == record["id"]}
+    if any(row["handle"] in recorded for row in rows):
+        raise Keep("terminal", "a recorded terminal there remains open")
     if not all(orca_terminal_cleanup.never_used(hook.orca_run, row["handle"]) for row in rows):
         raise Keep("terminal", "a terminal in it is not a never-used shell terminal")
     return [row["handle"] for row in rows]
@@ -294,7 +291,7 @@ class Run:
         check_pushed(path)
         check_upstream(path, fetch=True)
         check_ignored(path)
-        handles = terminals_of(record)
+        handles = terminals_of(record, hook.State.read(self.state_path).terminals)
         for handle in handles:
             if orca("terminal", "close", "--terminal", handle) is None:
                 raise Keep("orca", "Orca could not close a terminal there")
@@ -353,8 +350,24 @@ class Run:
             return
         self.finish_removed(entry, record, rows)
 
-    def run(self) -> None:
+    def close_owned_terminals(self) -> None:
+        for row in hook.State.read(self.state_path).terminals:
+            if time.monotonic() > self.deadline:
+                return
+            if row.get("keep") or not isinstance(row.get("handle"), str):
+                continue
+            with shared.status_lock(self.state_path):
+                state = hook.State.read(self.state_path)
+                record = hook.owned_record(state, row["handle"])
+                if record == row:
+                    hook.close_recorded(state, record, orca)
+
+    def run(self, close_terminals: bool = False) -> None:
+        if close_terminals:
+            self.close_owned_terminals()
         pending = [item for item in self.creates if isinstance(item.get("seq"), int)]
+        if not pending:
+            return
         rows = worktrees_of()
         for create in sorted(pending, key=lambda item: item["seq"]):
             entry = self.results["entries"].get(str(create["seq"]))
@@ -393,7 +406,7 @@ def arm_watchdog(lock: Path) -> None:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
+    if len(argv) not in (2, 3) or (len(argv) == 3 and argv[2] != "--close-terminals"):
         return 2
     state_path = Path(argv[1])
     lock = shared.lock_path(state_path)
@@ -403,7 +416,7 @@ def main(argv: list[str]) -> int:
         return 1
     arm_watchdog(lock)
     try:
-        Run(state_path, time.monotonic() + shared.run_seconds() * 0.8).run()
+        Run(state_path, time.monotonic() + shared.run_seconds() * 0.8).run(close_terminals=len(argv) == 3)
     finally:
         lock.unlink(missing_ok=True)
     return 0

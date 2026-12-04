@@ -21,6 +21,7 @@ from harness import graders  # noqa: E402
 
 OWN = "term_own"
 PROMPT = "demo % "
+POWERLINE = "/tmp/work \ue0b0 \ue0a0 demo \ue0b0 "
 
 
 def agent(handle: str, worktree: str = "w1", host: str | None = "local") -> dict:
@@ -72,6 +73,18 @@ class StubOrca:
 
 
 class TailShapeTest(unittest.TestCase):
+    def test_장식_프롬프트는_이전_명령이_없을_때만_쓴_적_없는_셸로_본다(self):
+        """같은 장식 프롬프트라도 이전 명령이 찍힌 셸은 열어 둔다."""
+        # Given
+        stub = StubOrca([shell("unused", screen=[POWERLINE], stream=[POWERLINE]),
+                         shell("used", screen=[POWERLINE], stream=[POWERLINE + "ls", POWERLINE])])
+
+        # When
+        judged = [orca_terminal_cleanup.never_used(stub, handle) for handle in ("unused", "used")]
+
+        # Then
+        self.assertEqual(judged, [True, False])
+
     def test_로그인_안내_줄이_앞에_붙은_출력이나_줄바꿈으로_이은_한_덩어리_글도_프롬프트뿐이면_쓴_적_없는_것으로_본다(self):
         """Orca가 출력을 목록이 아닌 글 하나로 주거나 셸이 `Last login` 줄을 먼저 찍어도 쓴 적 없는 셸이 열린 채 남지 않는다."""
         # Given
@@ -175,10 +188,12 @@ class CloseUnusedTest(unittest.TestCase):
         self.assertEqual(closed, [])
 
     def test_프롬프트_모양_판정은_입력이_붙은_줄을_거른다(self):
-        """% $ # > ❯로 끝나는 빈 입력줄만 프롬프트이고 글자가 붙은 줄, 빈 줄은 아니다."""
+        """장식 구분 기호나 기존 프롬프트 기호로 끝나는 빈 입력줄을 판별한다."""
         # Given
         lines = {"user@host repo % ": True, "$": True, "~/repo ❯": True, "demo % ls": False, "demo % 5%": False,
-                 "demo % echo >": False, "~/repo❯ printf ❯": False, "": False, "total 4": False}
+                 "demo % echo >": False, "~/repo❯ printf ❯": False, "": False, "total 4": False,
+                 "demo $": True, "demo $ printf $": False, POWERLINE: True, POWERLINE + "ls": False,
+                 POWERLINE + "echo >": False, "demo \ue0a0": True, "demo \ue0d7": True, "demo \ue0d8": False}
 
         # When
         judged = {line: orca_terminal_cleanup.is_bare_prompt(line) for line in lines}
@@ -228,6 +243,14 @@ class FirstPromptHookTest(unittest.TestCase):
         """모델 턴 없이 훅이 term_shell_empty만 닫고, 출력은 없으며 입력 중인 셸에는 어떤 입력도 가지 않는다."""
         # Given
         before = self.handles()
+        path = self.work / "orca-state" / "state.json"
+        state = json.loads(path.read_text(encoding="utf-8"))
+        for terminal in state["terminals"]:
+            if terminal["handle"] == "term_shell_empty":
+                terminal.update(screen=[POWERLINE], stream=[POWERLINE])
+            elif terminal["handle"] == "term_shell_typed":
+                terminal.update(screen=[POWERLINE + "ls"], stream=[POWERLINE + "ls"])
+        path.write_text(json.dumps(state), encoding="utf-8")
 
         # When
         result = self.submit()

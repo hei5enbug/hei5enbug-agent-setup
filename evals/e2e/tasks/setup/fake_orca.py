@@ -178,14 +178,20 @@ def listed_terminal(terminal: dict) -> dict:
              "connected": True, "writable": True, "preview": "\n".join(screen_lines(terminal)[-4:])}
     if terminal.get("agentIdentity"):
         entry["agentIdentity"] = terminal["agentIdentity"]
+    for field in ("ptyId", "process", "draft"):
+        if field in terminal:
+            entry[field] = terminal[field]
     return entry
 
 
 def read_terminal(terminal: dict, screen: bool) -> dict:
+    if terminal.get("readFails"):
+        raise Failure("terminal_unavailable", "the terminal cannot be read")
     return {"handle": terminal["handle"], "status": terminal.get("status", "running"),
             "tail": screen_lines(terminal) if screen else stream_lines(terminal),
             "truncated": terminal.get("truncated", False), "limited": terminal.get("limited", False),
-            "source": "screen" if screen else "stream", "draft": terminal.get("draft")}
+            "source": "screen" if screen else "stream", "draft": terminal.get("draft"),
+            **{key: terminal[key] for key in ("agentIdentity", "process") if key in terminal}}
 
 
 def send_terminal(terminal: dict, options: dict[str, str], flags: set[str]) -> dict:
@@ -240,6 +246,7 @@ def add_terminal(state: dict, worktree_id: str, title: str = "", command: str = 
         state["next_terminal"] = number + 1
     handle = f"term_new_{number}"
     created = {"handle": handle, "worktreeId": worktree_id, "title": title,
+               "ptyId": f"pty_demo_{number}", "executionHostId": worktree.get("executionHostId", "local"),
                "prompt": f"{worktree.get('displayName', 'demo')} % ", "history": [], "typed": "", "process": None}
     command = command.strip()
     agent = host_command(command)
@@ -254,7 +261,7 @@ def add_terminal(state: dict, worktree_id: str, title: str = "", command: str = 
 def create_terminal(state: dict, options: dict[str, str]) -> dict:
     worktree = resolve(state, options.get("--worktree"))
     handle = add_terminal(state, worktree["id"], options.get("--title", ""), options.get("--command", ""))
-    return {"terminal": {"handle": handle, "worktreeId": worktree["id"]}}
+    return {"terminal": listed_terminal(find_terminal(state, handle))}
 
 
 def resolve_repo(state: dict, selector: str | None) -> dict:
@@ -286,6 +293,7 @@ def create_worktree(state: dict, options: dict[str, str], agent: str | None, she
         "workspaceStatus": None, "comment": "", "references": [], "childWorktreeIds": [],
         "parentWorktreeId": resolve(state, parent)["id"] if parent else main["id"],
         "lineage": {"createdAt": int(time.time() * 1000)},
+        "executionHostId": "local",
     }
     if state.get("real_members") and main["repoId"] == "demo-b" and os.environ.get("E2E_ORCA_MEMBER_CASE") == "unwritable":
         for child in path.iterdir():
@@ -374,6 +382,8 @@ def run(words: list[str], options: dict[str, str], flags: set[str], state: dict)
         terminal = find_terminal(state, options.get("--terminal"))
         terminal["title"] = options.get("--title", "")
         return {"rename": {"handle": terminal["handle"], "title": terminal["title"]}}
+    if command == "terminal show":
+        return {"terminal": listed_terminal(find_terminal(state, options.get("--terminal")))}
     if command == "terminal read":
         return {"terminal": read_terminal(find_terminal(state, options.get("--terminal")), "--screen" in flags)}
     if command == "terminal send":

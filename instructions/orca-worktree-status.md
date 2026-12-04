@@ -49,7 +49,11 @@ The sender of a [handoff for one result](cross-repository.md#handoff-for-one-res
 where it started the delegate once the delegate's terminal is closed.
 Never remove a main clone, the current worktree, a worktree with child worktrees, or a remote branch.
 
-A worktree is finished when it has no terminal or only never-used shell terminals, and either its base holds the
+For each [shell this session recorded](cross-repository.md#shell-terminals-created-by-this-session), including shells
+in main clones, retry `close-terminal` once the shell's work is done. Leave a terminal open when its ownership or
+idle-shell check fails or it was kept for the user. The status hook also tries the recorded shells at turn end.
+
+A worktree is finished when it has no remaining terminal or only never-used shell terminals, and either its base holds the
 content of every commit of its branch, including commits applied under another hash, or its branch is pushed.
 To confirm it is pushed, run `git fetch` and confirm `git rev-list --count @{upstream}..HEAD` is 0. A branch with no
 upstream fails that check. For a finished worktree:
@@ -57,9 +61,9 @@ upstream fails that check. For a finished worktree:
 1. Confirm that `git status --porcelain` is empty and that `git status --porcelain --ignored` lists only regenerable
    caches or build output, such as `__pycache__`, `.pytest_cache`, or `node_modules`.
 2. List its terminals with `orca terminal list --worktree id:<worktree id> --json`. Close them with
-   `orca terminal close --terminal <handle> --json` only when each is a never-used shell as defined in
-   [cross-repository work](cross-repository.md#starting-an-agent-in-a-terminal). If any terminal fails that check,
-   keep the worktree and its terminals.
+   `orca terminal close --terminal <handle> --json` only when each remaining terminal is an unrecorded, never-used
+   shell as defined in [cross-repository work](cross-repository.md#starting-an-agent-in-a-terminal). If any remaining
+   terminal fails that check, keep the worktree and its remaining terminals.
 3. Confirm that no process has its working directory inside, for example with `lsof -d cwd -Fpn`, and that
    `orca ports --worktree id:<worktree id> --json` lists no listener. Stop a process that the worktree's own session
    started. Closing a terminal does not stop a process that detached into a session of its own, such as a daemon or a

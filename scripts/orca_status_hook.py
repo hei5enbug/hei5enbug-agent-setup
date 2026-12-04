@@ -9,9 +9,8 @@ It runs only in an Orca terminal, for the main session. It reads Orca, Git, and 
   neither removed nor kept for good and no run is active, the hook starts the detached run in a process session of its
   own, so it returns within its time limit and the run survives the closing of the session's terminal. At the first
   event after a run ends the user gets one line (`systemMessage`) naming each removed and kept worktree, and the next
-  prompt adds the same facts once to the session's context. The run starts only when `ORCA_USER_DATA_PATH`, which Orca
-  sets in every terminal it manages, is set and a recorded worktree is still to be checked, so a prompt or turn end
-  with nothing recorded starts no process.
+  prompt adds the same facts once to the session's context. The run requires `ORCA_USER_DATA_PATH`.
+- A successful create response records the terminal identity. A turn end checks the recorded shells for closure.
 - After the session renames its own terminal tab with a literal title (PostToolUse), that title is remembered, and each
   later prompt (UserPromptSubmit) gets one context line that names it, so the session can retitle when its work moves on.
 - On the first prompt, after creating a worktree, and at Stop after a Git command that may change the branch, the
@@ -25,7 +24,7 @@ from __future__ import annotations
 import os
 import sys
 
-if __name__ == "__main__" and not os.environ.get("ORCA_TERMINAL_HANDLE"):
+if __name__ == "__main__" and len(sys.argv) == 1 and not os.environ.get("ORCA_TERMINAL_HANDLE"):
     raise SystemExit(0)
 
 import json
@@ -251,15 +250,21 @@ def orca_worktree(run: orca_terminal_cleanup.Run) -> dict | None:
     return worktree_record(result_record(run("worktree", "current"), "worktree"))
 
 
+def status_path(session_id: object) -> Path | None:
+    key = approval_state_store.session_key(session_id)
+    return approval_state_store.state_dir().parent / STATE_SUBDIRECTORY / f"{key}.json" if key else None
+
+
 @dataclass
 class State:
-    """One session's memory: fired fingerprints, its tab title, and the worktrees it created."""
+    """One session's memory: fired fingerprints, its tab title, and the worktrees and terminals it created."""
 
     path: Path | None
     fired: set[str] = field(default_factory=set)
     tab_title: str | None = None
     creates: list[dict] = field(default_factory=list)
     agents: list[dict] = field(default_factory=list)
+    terminals: list[dict] = field(default_factory=list)
     cwd: str | None = None
     checked_workspace: list[str] | None = None
     checked_path: str | None = None
@@ -270,12 +275,15 @@ class State:
 
     @classmethod
     def load(cls, session_id: object) -> State:
-        key = approval_state_store.session_key(session_id)
-        if key is None:
-            return cls(None)
-        state = cls(approval_state_store.state_dir().parent / STATE_SUBDIRECTORY / f"{key}.json")
+        return cls.read(status_path(session_id))
+
+    @classmethod
+    def read(cls, path: Path | None) -> State:
+        state = cls(path)
+        if path is None:
+            return state
         try:
-            data = json.loads(state.path.read_text(encoding="utf-8"))
+            data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return state
         if not isinstance(data, dict):
@@ -284,7 +292,7 @@ class State:
         state.fired = {item for item in fired if isinstance(item, str)} if isinstance(fired, list) else set()
         if isinstance(data.get("tab_title"), str):
             state.tab_title = data["tab_title"]
-        for name in ("creates", "agents"):
+        for name in ("creates", "agents", "terminals"):
             if isinstance(data.get(name), list):
                 setattr(state, name, [item for item in data[name] if isinstance(item, dict)])
         if isinstance(data.get("cwd"), str):
@@ -312,6 +320,7 @@ class State:
             "tab_title": self.tab_title,
             "creates": self.creates,
             "agents": self.agents,
+            "terminals": self.terminals,
             "cwd": self.cwd,
             "checked_workspace": self.checked_workspace,
             "checked_path": self.checked_path,
@@ -344,6 +353,167 @@ def response_text(event: dict) -> str:
     if isinstance(response, dict):
         return "\n".join(str(response.get(name) or "") for name in ("stdout", "output") if response.get(name))
     return response if isinstance(response, str) else ""
+
+
+def creation_result(event: dict) -> tuple[dict, bool] | None:
+    output = response_text(event).strip()
+    if output.startswith("Chunk ID:"):
+        header, marker, output = output.partition("\nOutput:\n")
+        if not marker:
+            header, marker, output = header.partition("\nFinal output:\n")
+        if not marker or not re.search(r"(?m)^Process exited with code 0$", header):
+            return None
+    try:
+        payload = json.loads(output)
+    except ValueError:
+        return None
+    result = payload.get("result") if isinstance(payload, dict) and payload.get("ok") is True else None
+    if not isinstance(result, dict):
+        return None
+    replay = any(
+        isinstance(item, dict) and any(item.get(key) for key in ("replayed", "joined", "replayOnly"))
+        for item in (payload, result, result.get("receipt"))
+    )
+    return result, replay
+
+
+def terminal_runner(run: orca_terminal_cleanup.Run, environment: str | None) -> orca_terminal_cleanup.Run:
+    if not environment:
+        return run
+    return lambda *args: run(*args, "--environment", environment)
+
+
+def terminal_identity(terminal: object) -> dict | None:
+    keys = ("handle", "ptyId", "worktreeId")
+    if isinstance(terminal, dict) and all(isinstance(terminal.get(key), str) and terminal[key] for key in keys):
+        return {key: terminal[key] for key in keys}
+    return None
+
+
+def record_terminal(event: dict, state: State) -> None:
+    tool_input = event.get("tool_input")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if state.path is None or event.get("tool_name") != "Bash" or not isinstance(command, str) or "orca" not in command:
+        return
+    segments = segments_of(command)
+    args = orca_arguments(segments[0]) if len(segments) == 1 else None
+    if not args or args[:2] not in (["terminal", "create"], ["worktree", "create"]):
+        return
+    if orca_cleanup_state.has_option(args, "--pairing-code"):
+        return
+    environment = orca_cleanup_state.literal(orca_cleanup_state.last_value(args, "--environment"))
+    if environment is None and orca_cleanup_state.has_option(args, "--environment"):
+        return
+    creation = creation_result(event)
+    if creation is None:
+        return
+    result, replay = creation
+    worktree = worktree_record(result.get("worktree")) if args[0] == "worktree" else None
+    if replay or orca_cleanup_state.has_option(args, "--retry-request", "--retry-launch"):
+        if worktree is not None:
+            record = owned_record(state, worktree["id"], first=True)
+            if record is not None and record.get("environment") == environment:
+                record["first"] = False
+                state.save()
+        return
+    run = terminal_runner(naming_runner(), environment)
+    first = False
+    if args[0] == "worktree":
+        if worktree is None or worktree.get("isMainWorktree") is not False:
+            return
+        rows = orca_terminal_cleanup.worktree_terminals(run, worktree["id"])
+        if rows is None or len(rows) != 1:
+            return
+        terminal = rows[0]
+        host = worktree.get("executionHostId") or orca_cleanup_state.last_value(args, "--host")
+        terminal_receipt = result.get("terminal")
+        opened = terminal_receipt.get("handle") if isinstance(terminal_receipt, dict) else result.get("terminalHandle")
+        if opened is not None and opened != terminal.get("handle"):
+            return
+        first = (
+            not orca_cleanup_state.has_option(args, "--agent")
+            and isinstance(terminal.get("executionHostId"), str) and bool(terminal["executionHostId"].strip())
+            and terminal["executionHostId"] != "runtime:unresolved-owner"
+            and (host is None or terminal["executionHostId"] == host)
+        )
+    else:
+        terminal = result.get("terminal")
+        if isinstance(terminal, dict) and not terminal_identity(terminal):
+            handle = terminal.get("handle")
+            if not isinstance(handle, str) or not handle or handle == os.environ.get("ORCA_TERMINAL_HANDLE"):
+                return
+            shown = result_record(run("terminal", "show", "--terminal", handle), "terminal")
+            if not isinstance(shown, dict) or any(
+                terminal.get(key) is not None and shown.get(key) != terminal[key]
+                for key in ("handle", "ptyId", "worktreeId", "executionHostId")
+            ):
+                return
+            terminal = shown
+    identity = terminal_identity(terminal)
+    if identity is None or identity["handle"] == os.environ.get("ORCA_TERMINAL_HANDLE"):
+        return
+    if any(terminal_identity(row) == identity for row in state.terminals):
+        return
+    state.terminals = [*state.terminals, {
+        **identity, "sessionId": state.path.stem, "executionHostId": terminal.get("executionHostId"),
+        "environment": environment, "first": first,
+    }][-orca_cleanup_state.MAX_RECORDS:]
+    state.save()
+
+
+def owned_record(state: State, target: str, first: bool = False) -> dict | None:
+    if state.path is None:
+        return None
+    key = "worktreeId" if first else "handle"
+    matches = [
+        row for row in state.terminals
+        if terminal_identity(row) and row.get("sessionId") == state.path.stem
+        and row[key] == target and (not first or row.get("first") is True)
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def close_recorded(state: State, record: dict, run: orca_terminal_cleanup.Run, first: bool = False) -> bool:
+    if record.get("keep"):
+        return False
+    run = terminal_runner(run, record.get("environment"))
+    rows = orca_terminal_cleanup.worktree_terminals(run, record["worktreeId"])
+    if rows is None or (first and len(rows) != 1):
+        return False
+    handle = record["handle"]
+    matches = [row for row in rows if row["handle"] == handle]
+    if not matches and not first:
+        state.terminals.remove(record)
+        state.save()
+        return False
+    if len(matches) != 1 or not orca_terminal_cleanup.owned_shell(matches[0], record):
+        return False
+    idle = (orca_terminal_cleanup.never_used(run, handle, record["ptyId"]) if first else
+            orca_terminal_cleanup.idle_shell(run, handle, record["ptyId"]))
+    if not idle:
+        return False
+    closed = run("terminal", "close", "--terminal", handle)
+    if closed is None or closed.get("ok") is not True or result_record(closed, "closed") == 0:
+        return False
+    state.terminals.remove(record)
+    state.save()
+    return True
+
+
+def keep_mentioned_terminals(event: dict, state: State) -> None:
+    message = event.get("last_assistant_message")
+    if not isinstance(message, str):
+        return
+    kept = False
+    for row in state.terminals:
+        handle = row.get("handle")
+        if isinstance(handle, str) and handle and not row.get("keep") and re.search(
+            rf"(?<![\w-]){re.escape(handle)}(?![\w-])", message
+        ):
+            row["keep"] = True
+            kept = True
+    if kept:
+        state.save()
 
 
 def literal_rename_title(command: str) -> str | None:
@@ -633,13 +803,9 @@ def name_created_worktree(event: dict, state: State, recorded: tuple[str, list[d
 
 
 def cleanup_step(name: str, event: dict, state: State) -> tuple[str | None, str | None]:
-    """Start the detached run when a created worktree is due, and return the user line and the context line to show.
-
-    Nothing starts and nothing is shown for a session that created no worktree, or while a run is active; the lines
-    name each worktree the last run removed or kept, the user line at the first event after it and the context line at
-    the next prompt.
-    """
-    if state.path is None or not state.creates:
+    """Start due worktree or shell cleanup and return the worktree notices for the user and the next prompt."""
+    close_terminals = name == "Stop" and any(not row.get("keep") for row in state.terminals)
+    if state.path is None or not (state.creates or close_terminals):
         return None, None
     cwd = event.get("cwd")
     if isinstance(cwd, str) and cwd != state.cwd:
@@ -649,9 +815,9 @@ def cleanup_step(name: str, event: dict, state: State) -> tuple[str | None, str 
     if (
         name in ("Stop", "UserPromptSubmit")
         and os.environ.get(ORCA_TERMINAL_MARKER)
-        and orca_cleanup_state.needs_run(state.creates, len(state.agents), results)
+        and (close_terminals or orca_cleanup_state.needs_run(state.creates, len(state.agents), results))
     ):
-        orca_cleanup_state.start_run(state.path)
+        orca_cleanup_state.start_run(state.path, close_terminals=close_terminals)
     if orca_cleanup_state.run_active(state.path):
         return None, None
     user = orca_cleanup_state.unseen_notices(results, state.shown_user)
@@ -716,11 +882,20 @@ def handle(event: object) -> dict | None:
     name = event.get("hook_event_name")
     if name not in ("Stop", "PostToolUse", "UserPromptSubmit"):
         return None
-    state = State.load(event.get("session_id"))
+    path = status_path(event.get("session_id"))
+    if path is None:
+        return handle_event(name, event, State(None))
+    with orca_cleanup_state.status_lock(path):
+        return handle_event(name, event, State.read(path))
+
+
+def handle_event(name: str, event: dict, state: State) -> dict | None:
     command = None
     if name == "Stop":
+        keep_mentioned_terminals(event, state)
         output = handle_stop(event, state)
     elif name == "PostToolUse":
+        record_terminal(event, state)
         record_own_rename(event, state)
         command = name_created_worktree(event, state, record_creations(event, state))
         output = None
@@ -732,7 +907,32 @@ def handle(event: object) -> dict | None:
     return with_notices(output, name, user, "\n".join(filter(None, [notice, context])))
 
 
+def terminal_action(verb: str, target: str) -> int:
+    from approval_state_grants import parent_link
+
+    session = parent_link(os.environ)
+    if not session or not applies({}):
+        return 1
+    path = status_path(session.partition(":")[2])
+    if path is None:
+        return 1
+    with orca_cleanup_state.status_lock(path):
+        state = State.read(path)
+        first = verb == "close-first"
+        record = owned_record(state, target, first)
+        if record is None:
+            return 1
+        if verb == "keep-terminal":
+            record["keep"] = True
+            return 0 if state.save() else 1
+        return 0 if close_recorded(state, record, naming_runner(), first) else 1
+
+
 def main() -> int:
+    if len(sys.argv) > 1:
+        if len(sys.argv) == 3 and sys.argv[1] in ("close-first", "close-terminal", "keep-terminal"):
+            return terminal_action(sys.argv[1], sys.argv[2])
+        return 2
     try:
         event = json.load(sys.stdin)
     except ValueError:

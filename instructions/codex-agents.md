@@ -138,6 +138,9 @@ first parallel launch or running `choose`, read [parallel runs](implementation-d
 
 ## Capability runner
 
+Before creating a worktree for a model runner child, read
+[the first-terminal rule in cross-repository work](cross-repository.md#first-terminal-of-a-worktree-used-outside-orca-terminals).
+
 Codex calls the role runner for a capability whose entry is `via: runner`, such as a Claude model capability:
 
 ```text

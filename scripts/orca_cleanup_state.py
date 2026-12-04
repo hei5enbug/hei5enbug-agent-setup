@@ -8,12 +8,14 @@ never calls Orca or Git.
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from orca_placement_hook import orca_arguments
@@ -122,6 +124,14 @@ def lock_path(state_path: Path) -> Path:
     return state_path.with_name(f"{state_path.stem}.cleanup.lock")
 
 
+@contextmanager
+def status_lock(path: Path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.with_suffix(".state.lock").open("a", encoding="utf-8") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        yield
+
+
 def read_results(path: Path) -> dict:
     """The run's result file, or an empty result when it is missing or unreadable."""
     try:
@@ -199,14 +209,14 @@ def claim(lock: Path) -> bool:
     return False
 
 
-def start_run(state_path: Path) -> bool:
+def start_run(state_path: Path, close_terminals: bool = False) -> bool:
     """Start the detached run in a process session of its own, so it survives the closing of the session's terminal."""
     lock = lock_path(state_path)
     if not claim(lock):
         return False
     try:
         subprocess.Popen(
-            [sys.executable, "-B", str(RUN_SCRIPT), str(state_path)],
+            [sys.executable, "-B", str(RUN_SCRIPT), str(state_path), *(["--close-terminals"] if close_terminals else [])],
             cwd=os.path.sep, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             close_fds=True, start_new_session=True,
         )
