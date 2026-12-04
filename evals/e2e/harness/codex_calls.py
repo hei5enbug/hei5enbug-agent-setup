@@ -33,19 +33,24 @@ def decode_js_escape(match: re.Match[str]) -> str:
     return chr(int(code, 16)) if code else JS_ESCAPES.get(match.group(4), match.group(4))
 
 
+def unescape_js(text: str) -> str:
+    """Decode the escapes of a JavaScript string literal body."""
+    return ESCAPE.sub(decode_js_escape, text)
+
+
 def js_commands(source: str) -> list[str]:
     """Extract command literals and resolve preceding string constants in a direct exec_command template."""
     bindings: dict[str, str] = {}
     end = 0
     while declaration := JS_CONST.match(source, end):
         name, double, single = declaration.groups()
-        bindings[name] = ESCAPE.sub(decode_js_escape, double if double is not None else single)
+        bindings[name] = unescape_js(double if double is not None else single)
         end = declaration.end()
     direct = JS_EXEC_START.match(source, end) if bindings else None
 
     def expand_template(template: str) -> str:
         if any(part[0].startswith("$") and part["name"] not in bindings for part in JS_TEMPLATE_PART.finditer(template)):
-            return ESCAPE.sub(decode_js_escape, template)
+            return unescape_js(template)
         return JS_TEMPLATE_PART.sub(
             lambda part: bindings[part["name"]] if part["name"] is not None else decode_js_escape(part), template,
         )
@@ -57,7 +62,7 @@ def js_commands(source: str) -> list[str]:
             commands.append(expand_template(template))
         else:
             body = next(part for part in (double, single, template) if part is not None)
-            commands.append(ESCAPE.sub(decode_js_escape, body))
+            commands.append(unescape_js(body))
     return commands
 
 

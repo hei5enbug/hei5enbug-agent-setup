@@ -251,7 +251,9 @@ def run_cleaning_tree(
 ) -> subprocess.CompletedProcess:
     """Run `command` capturing text output; on timeout end it and every descendant, even in other sessions, then raise.
 
-    When `interrupt` is set the same cleanup runs and GradingInterrupted is raised, without waiting for the timeout."""
+    When `interrupt` is set, raise GradingInterrupted and clean up any process already started."""
+    if interrupt is not None and interrupt.is_set():
+        raise GradingInterrupted("grading stopped by a harness interrupt")
     process = subprocess.Popen(
         command, cwd=cwd, env=None if env is None else dict(env), stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding=encoding, errors=errors, start_new_session=True,
