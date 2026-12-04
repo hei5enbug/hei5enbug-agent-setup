@@ -146,6 +146,13 @@
       "description": "Megabytes of available memory the plugin keeps free: a command that starts another agent session through Orca is denied below this value so the agent queues the session until another one finishes. 0, off, false, or no turns the check off; an invalid value uses 2048. Unknown memory never denies.",
       "default": "2048"
     },
+    "memory_resume": {
+      "type": "string",
+      "title": "Idle session memory sweep",
+      "description": "Check idle Claude Code sessions when macOS reports memory pressure. Log records eligibility. On also logs pending a verified mail hold across restarts. Off disables the sweep.",
+      "options": ["off", "log", "on"],
+      "default": "log"
+    },
     "request_run_cap": {
       "type": "string",
       "title": "Delegated runs per request",

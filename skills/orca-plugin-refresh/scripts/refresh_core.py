@@ -22,6 +22,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 HOSTS = ("claude", "codex")
 RUN_ID = re.compile(r"^[0-9a-f]{32}$")
 HANDLE = re.compile(r"^[A-Za-z0-9._:-]{1,200}$")
+CLAUDE_SESSION_ID = re.compile(r"^[0-9A-Za-z][0-9A-Za-z-]{7,79}$")
 RUN_STATE_WAIT_SECONDS = 60.0
 SESSIONS_LOCK_WAIT_SECONDS = 30.0
 HOST_COMMAND_TIMEOUT = 180.0
@@ -75,6 +76,12 @@ def read_marker(handle: str) -> dict | None:
     return payload if isinstance(payload, dict) else None
 
 
+def claude_session_id(marker: dict | None) -> str | None:
+    path = (marker or {}).get("transcript_path")
+    stem = Path(path).stem if isinstance(path, str) and path.endswith(".jsonl") else None
+    return stem if stem and CLAUDE_SESSION_ID.fullmatch(stem) else None
+
+
 def executable(name: str) -> str:
     path = shutil.which(name)
     if not path:
@@ -113,9 +120,13 @@ def run_json(argv: Sequence[str], *, timeout: float = 60.0) -> object:
         raise RefreshError("invalid_json", f"{Path(argv[0]).name} returned unreadable JSON.") from error
 
 
-def state_root() -> Path:
+def plugin_state_path() -> Path:
     base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
-    root = base / PLUGIN / "orca-plugin-refresh"
+    return base / PLUGIN
+
+
+def state_root() -> Path:
+    root = plugin_state_path() / "orca-plugin-refresh"
     (root / "runs").mkdir(mode=0o700, parents=True, exist_ok=True)
     return root
 

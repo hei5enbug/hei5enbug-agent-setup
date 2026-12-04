@@ -58,14 +58,17 @@
   unread mail, or if the inbox cannot be checked. A notice Orca has already typed and submitted no longer holds
   the session. Held input is typed back after two minutes even then, so it is not lost. Mail that arrives during
   the probe or the send itself remains a race.
-- Read the Claude Code draft with `orca terminal read --screen --json` before and after the probe, during cleanup,
-  and when restoring text. When Orca omits `draft`, treat it as empty only if `source` is `screen` and the rendered
-  Claude Code composer shows an empty input line. When the read fails or the draft is still unknown, keep the session
-  pending and poll again without typing.
-- When the draft stays unchanged for five seconds, type one `x`. It replaces a suggestion or extends typed text
-  at the cursor. Send one backspace when the draft matches either result exactly, then confirm the original draft.
-  When the probe shows typed text of one line without a paste or image
-  placeholder or a leading `-`, the script holds it in memory, clears it with backspaces, and sends the commands.
+- Read the Claude Code draft with `orca terminal read --screen --json` and compare it with the input record.
+  Use the record only for the marker's conversation and when it was written after the session's process started.
+  A matching typed hash, a paste or image placeholder, or a newline means typed input. When the recorded typed
+  length is zero, a blank draft or one matching the suggestion hash means the line is empty. The record stores hashes
+  and a length, and never stores the input or suggestion itself.
+- If the draft and record still disagree after a second read five seconds later, use the existing probe for a stable
+  non-blank draft. Type one `x` and send one backspace only when it exactly replaced a suggestion or was inserted at
+  the cursor. Confirm the original draft. When Orca omits `draft`, treat it as empty only when the screen shows an
+  empty Claude Code input line. If the read fails, keep polling without typing.
+- When the verdict is typed text of one line without a paste or image placeholder or a leading `-`, the script
+  holds it in memory, clears it with backspaces, and sends the commands.
   It types the draft back without Enter after the last action is confirmed or fails, or before deferring the
   session. If a failed clear leaves part of the draft, the script completes the line.
   If the foreground still cannot read the line two minutes after restoration starts, it saves the draft in a

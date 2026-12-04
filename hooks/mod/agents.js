@@ -315,15 +315,15 @@ export function registerRolePinning(on, options) {
     await update($, markerSession, () => null);
     return next(e);
   }).catch(($, e, next) => next(e));
+}
 
-  on("prompt.submit", async ($, e, next) => {
-    if (isUserPrompt(e)) await recordRequest($, e);
-    else if (isUnstampedPrompt(e)) await saveRequest($, NO_REQUEST);
-    if (e.agentId !== undefined) return next(e);
-    const sessionId = await $.session.id();
-    if ((await read($, markerSession)) === sessionId) return next(e);
-    const result = await next({ ...e, context: [...(e.context ?? []), MARKER] });
-    if (result?.drop === undefined) await update($, markerSession, () => sessionId);
-    return result;
-  }).catch(($, e, next) => next(e));
+export async function rolePrompt($, e, next) {
+  if (isUserPrompt(e)) await recordRequest($, e);
+  else if (isUnstampedPrompt(e)) await saveRequest($, NO_REQUEST);
+  if (e.agentId !== undefined) return next(e);
+  const sessionId = await $.session.id();
+  if ((await read($, markerSession)) === sessionId) return next(e);
+  const result = await next({ ...e, context: [...(e.context ?? []), MARKER] });
+  if (result?.drop === undefined) await update($, markerSession, () => sessionId);
+  return result;
 }

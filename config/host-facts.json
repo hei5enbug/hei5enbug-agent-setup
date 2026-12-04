@@ -1220,6 +1220,94 @@
           "contains": "the one folder its sandbox lets it write"
         }
       ]
+    },
+    {
+      "id": "claude-mod-composer-events",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "The Claude Code 2.1.336 mod API exposes prompt.suggest, prompt.edit, prompt.change, and prompt.submit. The prompt suggestion result reports whether the suggestion is shown.",
+      "doc_url": "https://code.claude.com/docs/en/plugins/mods/create",
+      "quote": "Local evidence: Claude Code 2.1.336 generated declarations describe prompt.suggest as firing when “a text is proposed as the prompt box's dim suggestion, Tab to take,” prompt.edit when “the person edits the main prompt box,” and prompt.change after an edit event did not carry a text change. The installed runtime returns {isShown: false} when a proposal is not shown.",
+      "verified_on": "2026-12-05",
+      "lines": [
+        {
+          "file": "hooks/mod/composer.js",
+          "contains": "on(\"prompt.suggest\""
+        },
+        {
+          "file": "hooks/mod/composer.js",
+          "contains": "on(\"prompt.edit\""
+        },
+        {
+          "file": "hooks/mod/composer.js",
+          "contains": "on(\"prompt.change\""
+        },
+        {
+          "file": "hooks/mod/register.js",
+          "contains": "on(\"prompt.submit\""
+        }
+      ]
+    },
+    {
+      "id": "claude-mod-composer-record-functions",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "The Claude Code 2.1.336 mod calls $.prompt.read() for the draft and cursor, $.session.id() for the conversation identifier, and $.fs.write(), $.fs.rename(), and $.fs.remove() for local files.",
+      "doc_url": "https://code.claude.com/docs/en/plugins/mods/create",
+      "quote": "Local evidence: the 2.1.336 declaration for $.prompt.read “Returns the prompt box as it stands, the draft typed so far and the cursor's offset into it”. The installed runtime exposes fs.write(path, text), fs.rename(from, to), fs.remove(path), and session.id().",
+      "verified_on": "2026-12-05",
+      "lines": [
+        {
+          "file": "hooks/mod/composer.js",
+          "contains": "await $.prompt.read()"
+        },
+        {
+          "file": "hooks/mod/composer.js",
+          "contains": "await $.session.id()"
+        },
+        {
+          "file": "hooks/mod/composer.js",
+          "contains": "await $.fs.write("
+        },
+        {
+          "file": "hooks/mod/composer.js",
+          "contains": "await $.fs.rename("
+        },
+        {
+          "file": "hooks/mod/composer.js",
+          "contains": "await $.fs.remove("
+        }
+      ]
+    },
+    {
+      "id": "orca-worktree-agent-idle-start",
+      "host": "both",
+      "kind": "host-fact",
+      "statement": "Orca CLI 1.4.288 exposes terminal-backed worktree agent rows with an address, state, and stateStartedAt in milliseconds.",
+      "doc_url": "local evidence: Orca 1.4.288 CLI worktree ps --help and the installed worktree agent row serializer",
+      "quote": "Worktree rows carry agents. A terminal-backed agent has address, state, and stateStartedAt. The CLI says: An idle agent is open at its prompt.",
+      "verified_on": "2026-12-05",
+      "lines": [
+        {
+          "file": "skills/orca-plugin-refresh/scripts/refresh_memory.py",
+          "contains": "row.get(\"stateStartedAt\")"
+        }
+      ]
+    },
+    {
+      "id": "claude-resume-runtime-options",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Plain session resume requires passing launch flags again, including --add-dir for directories added during a session; background Bash and monitor jobs are not restored.",
+      "doc_url": "https://code.claude.com/docs/en/sessions",
+      "quote": "Use `--add-dir` for directories you added with `/add-dir` too. … Background Bash and monitor tasks aren't restored.",
+      "verified_on": "2026-12-04",
+      "lines": [
+        {
+          "file": "skills/orca-plugin-refresh/scripts/refresh_memory.py",
+          "contains": "def preserved_directory"
+        }
+      ]
     }
   ]
 }

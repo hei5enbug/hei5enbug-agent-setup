@@ -61,9 +61,8 @@ workflow](../skills/orca-plugin-refresh/SKILL.md) for commands and limits.
 
 The skill decides that instructions are stale from the session-start marker: it is missing, holds another digest, or
 points at a plugin directory that was replaced or removed. It sends a command only to an idle terminal whose input line
-is empty and confirms every result from the session transcript or the screen. For a Claude Code session, the skill may
-type and delete one character to tell a grey prompt suggestion from typed text; it never sends to a session with typed
-text. A busy session is retried for up to one hour and is then reported as skipped. Before it sends anything, the
+is empty and confirms every result from the session transcript or the screen. For Claude Code it checks the input record first and falls back to a one-character probe for an
+unclassified draft. A busy session is retried for up to one hour and is then reported as skipped. Before it sends anything, the
 skill ends and resumes, in the same terminal and with the same conversation, each session that runs an older Claude
 Code release than the installed one and passes every check: its turn record is idle, no background task, subagent, or
 wakeup owes a notification, no question or approval prompt is open, and its input line is empty. It does not ask first,

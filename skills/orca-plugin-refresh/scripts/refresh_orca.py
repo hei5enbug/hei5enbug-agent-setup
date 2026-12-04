@@ -96,12 +96,12 @@ class Orca:
                     terminals[worker["dispatchId"]] = worker["terminal"]
         return terminals
 
-    def mail_pending(self, handle: str) -> bool:
+    def mail_pending(self, handle: str, *, strict: bool = False) -> bool | None:
         """Return whether Orca still owes typing or Enter for an unread notice to this terminal, or cannot tell."""
         try:
             inbox = self.orchestration("inbox", "--limit", str(INBOX_LIMIT), "--full")
             if inbox is None:
-                return False
+                return None if strict else False
             messages = inbox.get("messages")
             if not isinstance(messages, list) or any(not isinstance(item, dict) for item in messages) or len(messages) >= INBOX_LIMIT:
                 raise RefreshError("orca_invalid", "Orca returned an unsupported or truncated inbox.")
@@ -139,7 +139,7 @@ class Orca:
                     return True
             return False
         except RefreshError:
-            return True
+            return None if strict else True
 
     def terminals(self) -> list[dict]:
         result = self.call("terminal", "list")

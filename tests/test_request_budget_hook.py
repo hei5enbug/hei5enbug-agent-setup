@@ -20,6 +20,7 @@ WORKER = "hei5enbug-agent-setup:worker"
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_MEMORY_RESUME", "off")
     for name in ("HEI5ENBUG_PARENT_SESSION", "PLUGIN_ROOT", "CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP",
                  "CLAUDE_PLUGIN_OPTION_REQUEST_RETRY_CAP", "HEI5ENBUG_PARALLEL_LIMIT_MAX",
                  "CLAUDE_PLUGIN_OPTION_SESSION_MEMORY_MIN_MB"):
@@ -374,3 +375,66 @@ def test_프로세스는_표준_출력에_거부_결정을_JSON으로_낸다(tmp
     # then
     assert first.returncode == 0 and first.stdout == ""
     assert json.loads(second.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+@pytest.mark.parametrize(("mode", "pressure", "agent", "expected"), [
+    pytest.param("log", 1, None, [], id="정상 메모리 압력에서는 검사를 시작하지 않는다"),
+    pytest.param("log", 2, None, ["log"], id="경고부터 메인 프롬프트에서 기록 검사를 시작한다"),
+    pytest.param("on", 4, None, ["on"], id="위험 압력에서도 검사를 시작한다"),
+    pytest.param("off", 4, None, [], id="꺼짐이면 메모리 압력과 관계없이 시작하지 않는다"),
+    pytest.param("unexpected", 2, None, ["log"], id="잘못된 옵션은 기록 모드를 쓴다"),
+    pytest.param("on", 4, "demo-worker", [], id="하위 에이전트 프롬프트에서는 시작하지 않는다"),
+])
+def test_메인_프롬프트에서_압력과_옵션으로_메모리_검사를_시작한다(monkeypatch, mode, pressure, agent, expected):
+    # given
+    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_MEMORY_RESUME", mode)
+    monkeypatch.setattr(hook.parallel_limit, "memory_pressure_level", lambda: pressure)
+    launches = []
+    monkeypatch.setattr(hook, "start_memory_sweep", lambda mode, *args: launches.append(mode), raising=False)
+
+    # when
+    hook.handle(event("UserPromptSubmit", agent_id=agent, prompt="demo"))
+
+    # then
+    assert launches == expected
+
+
+def test_두_프롬프트는_실행_중인_검사를_하나만_유지한다(monkeypatch):
+    # given
+    held = []
+    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_MEMORY_RESUME", "log")
+    monkeypatch.setenv("ORCA_TERMINAL_HANDLE", "demo-self")
+    monkeypatch.setattr(hook.parallel_limit, "memory_pressure_level", lambda: 2)
+
+    def launch(*args, pass_fds, **kwargs):
+        held.append(os.dup(pass_fds[0]))
+
+    import subprocess
+    monkeypatch.setattr(subprocess, "Popen", launch)
+
+    # when
+    try:
+        hook.handle(event("UserPromptSubmit"))
+        hook.handle(event("UserPromptSubmit"))
+    finally:
+        for fd in held:
+            os.close(fd)
+
+    # then
+    assert len(held) == 1
+
+
+def test_메모리_재개_실패와_보류_메일은_다음_메인_프롬프트에_한_번_보인다(tmp_path):
+    # given
+    directory = tmp_path / "state" / "hei5enbug-agent-setup" / "memory-resume-notices"
+    directory.mkdir(parents=True)
+    notice = "Memory sweep failed for demo-a. claude --resume demo-session. 2 held messages."
+    (directory / "demo.txt").write_text(notice)
+
+    # when
+    first = hook.handle(event("UserPromptSubmit"))
+    second = hook.handle(event("UserPromptSubmit"))
+
+    # then
+    assert notice in first["hookSpecificOutput"]["additionalContext"]
+    assert notice not in second["hookSpecificOutput"]["additionalContext"]

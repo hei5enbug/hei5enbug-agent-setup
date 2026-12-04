@@ -1,5 +1,6 @@
-import { registerAgentGuard, registerRolePinning } from "./agents.js";
+import { registerAgentGuard, registerRolePinning, rolePrompt } from "./agents.js";
 import { registerWorkBoard } from "./board.js";
+import { recordComposer, registerComposer } from "./composer.js";
 import { registerGpt } from "./gpt.js";
 import { registerSecretRedaction } from "./redact.js";
 import { registerRiskHighlight } from "./risk.js";
@@ -16,8 +17,19 @@ export function enabled(value) {
 export function register(on, options) {
   const settings = options ?? {};
   if (enabled(settings.agent_guard)) registerAgentGuard(on);
-  if (enabled(settings.role_pinning)) registerRolePinning(on, settings);
+  const rolePinning = enabled(settings.role_pinning);
+  if (rolePinning) registerRolePinning(on, settings);
   registerGpt(on);
+  registerComposer(on);
+  on("prompt.submit", async ($, e, next) => {
+    const result = await (rolePinning ? rolePrompt($, e, next) : next(e));
+    await recordComposer($, null);
+    return result;
+  }).catch(async ($, e, next) => {
+    const result = await next(e);
+    await recordComposer($, null);
+    return result;
+  });
   registerZshGuard(on);
   if (enabled(settings.risk_highlight)) registerRiskHighlight(on);
   if (enabled(settings.work_board)) registerWorkBoard(on);

@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
+import os
+import subprocess
 import sys
 import uuid
+from pathlib import Path
 
 import hook_runtime
 import parallel_limit
@@ -12,6 +16,7 @@ import plugin_toggles
 import request_budget
 
 AGENT_TOOLS = frozenset({"Agent", "Task", "spawn_agent"})
+REFRESH_SCRIPT = Path(__file__).resolve().parents[1] / "skills/orca-plugin-refresh/scripts/orca_plugin_refresh.py"
 
 
 def deny(reason: str) -> dict:
@@ -45,11 +50,55 @@ def response_failed(response: object) -> bool:
     return bool(fields.get("is_error") or fields.get("error"))
 
 
+def start_memory_sweep(mode: str, session_id: str) -> None:
+    state = parallel_limit.state_dir().parent / "orca-plugin-refresh"
+    try:
+        state.mkdir(parents=True, mode=0o700, exist_ok=True)
+        fd = os.open(state / "memory-sweep.lock", os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            subprocess.Popen(
+                [sys.executable, str(REFRESH_SCRIPT), "memory-sweep", "--mode", mode,
+                 "--initiator", os.environ.get("ORCA_TERMINAL_HANDLE", ""),
+                 "--session-id", session_id, "--lock-fd", str(fd)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                start_new_session=True, pass_fds=(fd,),
+            )
+        finally:
+            os.close(fd)
+    except OSError:
+        pass
+
+
+def memory_sweep_notices() -> list[str]:
+    directory = parallel_limit.state_dir().parent / "memory-resume-notices"
+    notices = []
+    if not directory.is_dir():
+        return notices
+    for path in sorted(directory.glob("*.txt")):
+        claimed = path.with_suffix(".claimed")
+        try:
+            path.rename(claimed)
+            notice = claimed.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+        claimed.unlink(missing_ok=True)
+        notices.append(notice)
+    return notices
+
+
 def on_prompt(event: dict, who: tuple[str, str]) -> dict | None:
     if event.get("agent_id") or request_budget.approval_state.parent_session() is not None:
         return None
     request_budget.reset(who, new_prompt=True)
     runs, reason, counters, available, pressure = parallel_limit.measure_memory_guidance(event.get("cwd") or ".")
+    if pressure is not None and pressure >= parallel_limit.PRESSURE_WARNING:
+        mode = plugin_toggles.option_value("memory_resume")
+        if not mode and who[0] == "codex":
+            saved, _ = plugin_toggles.saved_options(("memory_resume",))
+            mode = saved.get("memory_resume")
+        if mode != "off":
+            start_memory_sweep("on" if mode == "on" else "log", who[1])
     cpu = max(1, counters.cpu_count - 1) if counters.cpu_count else "unknown"
     load = f"{counters.load_average:g}" if counters.load_average is not None else "unknown"
     host = parallel_limit.host_limit(who[0]) or "unknown"
@@ -61,6 +110,8 @@ def on_prompt(event: dict, who: tuple[str, str]) -> dict | None:
     below_start_threshold = available is not None and available < parallel_limit.memory_threshold_mb()
     if below_start_threshold or runs == 1 or (pressure or 0) >= parallel_limit.PRESSURE_WARNING:
         line += f"\nBefore memory-heavy work, read `{parallel_limit.REMOTE_COMPUTE_REFERENCE}`."
+    for notice in memory_sweep_notices():
+        line += f"\n{notice}"
     return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": line}}
 
 

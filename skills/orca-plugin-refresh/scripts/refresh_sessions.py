@@ -8,13 +8,14 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 import refresh_claims as claims
-from refresh_core import FOLLOW_UP_SECONDS, HANDLE, RefreshError, parse_time, read_marker, run_path, save_json
+from refresh_core import (FOLLOW_UP_SECONDS, HANDLE, RefreshError, claude_session_id, parse_time, plugin_state_path,
+                          read_marker, run_path, save_json)
 from refresh_codex_session import replaced_before_start
 from refresh_dialog import answer_compact_dialog, dialog_open
 from refresh_host_record import COMMAND_RECORD_PREFIXES, TRANSCRIPT_TAIL_BYTES, background_pending, record_state
 from refresh_orca import Orca
 from refresh_probe import (
-    BACKSPACE, DRAFT_UNJUDGED, PROBE_KEPT, PROBE_UNJUDGED, claude_draft_state, expiry_status, has_pending_probe,
+    BACKSPACE, DRAFT_UNJUDGED, PROBE_KEPT, PROBE_UNJUDGED, claude_draft_state, digest, expiry_status, has_pending_probe,
     probe_record, recover_probe, settle,
 )
 from refresh_outcome import (
@@ -22,7 +23,7 @@ from refresh_outcome import (
     last_item_is,
     result_counts, transcript_outcome, transcript_records, transcript_size,
 )
-from refresh_process import session_process_present, session_release
+from refresh_process import ProcessOs, find_session_process, session_process_present, session_release
 from refresh_reload import judge_reload, reload_may_need_force, screen_report
 from refresh_session_rules import agent_host, compact_reason, leftover_of, typed_length
 from refresh_screen import input_state, codex_fresh, screen_host
@@ -156,6 +157,57 @@ def unsent_input(entry: dict, draft: object, lines: list[str]) -> tuple[str, lis
     return "unsent_input", lines
 
 
+def recorded_draft(draft: object, handle: str, marker: dict | None = None, system: ProcessOs | None = None) -> str:
+    if not isinstance(draft, str):
+        return "unknown"
+    if UNRESTORABLE_INPUT.search(draft) or "\n" in draft or "\r" in draft:
+        return "text"
+    marker = read_marker(handle) if marker is None else marker
+    session_id = claude_session_id(marker) if (marker or {}).get("host") == "claude" else None
+    if session_id is None:
+        return "unknown"
+    path = plugin_state_path() / "composer" / f"{session_id}.json"
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(record, dict) or record.get("session_id") != session_id:
+            return "unknown"
+        written = parse_time(record.get("written_at"))
+        length = record.get("typed_length")
+        if written is None or type(length) is not int or length < 0:
+            return "unknown"
+        os_calls = system or ProcessOs()
+        process = find_session_process(handle, os_calls)
+        started = os_calls.started_at(process.pid) if process is not None else None
+    except (OSError, ValueError, OverflowError, RefreshError):
+        return "unknown"
+    if started is None or written <= started:
+        return "unknown"
+    fingerprint = digest(draft)
+    if length == 0 and record.get("typed_sha256") == digest("") and (
+        not draft.strip() or fingerprint == record.get("suggestion_sha256")
+    ):
+        return "empty"
+    if length > 0 and fingerprint == record.get("typed_sha256"):
+        return "text"
+    return "unknown"
+
+
+def read_claude_draft(orca: Orca, handle: str, sleep: Callable[[float], None] = time.sleep, *,
+                      marker: dict | None = None, system: ProcessOs | None = None) -> str:
+    """Judge the input with two read-only samples at most."""
+    for attempt in range(2):
+        if attempt:
+            sleep(DRAFT_STABLE_SECONDS)
+        try:
+            draft = orca.draft(handle)
+        except RefreshError:
+            continue
+        verdict = recorded_draft(draft, handle, marker, system)
+        if verdict != "unknown":
+            return verdict
+    return "unknown"
+
+
 def input_ready(orca: Orca, entry: dict, known_text: bool = False, recovery_only: bool = False) -> tuple[str | None, list[str]]:
     """`known_text` lets a paste or image placeholder on the line count as typed text without the probe character, which a
     session that is about to be asked about its input must not receive."""
@@ -192,6 +244,13 @@ def input_ready(orca: Orca, entry: dict, known_text: bool = False, recovery_only
     entry["observed_draft"] = draft if isinstance(draft, str) else None
     if cleaned:
         return None, lines
+    if entry["host"] == "claude":
+        verdict = recorded_draft(draft, entry["handle"])
+        if verdict == "empty":
+            return None, lines
+        if verdict == "text":
+            entry["typed_draft"] = draft
+            return unsent_input(entry, draft, lines)
     if not (isinstance(draft, str) and draft.strip()):
         state = input_state(entry["host"], lines)
         return (None if state == "empty" else (unsent_input(entry, None, lines)[0] if state == "text" else "input_unknown")), lines
@@ -277,6 +336,12 @@ def line_empty(orca: Orca, handle: str, probed: dict | None = None, sleep: Calla
             return True, draft
         ghost = draft if isinstance(draft, str) and draft.strip() else None
         if ghost is not None:
+            verdict = recorded_draft(ghost, handle)
+            if verdict == "text":
+                return False, ghost
+            if verdict == "empty":
+                lines, latest = orca.screen(handle)
+                return latest == ghost and screen_host(lines) == "claude" and not dialog_open(lines), latest
             verdict = probed.get(ghost) if probed is not None else None
             if verdict is None:
                 verdict = claude_draft_state(orca, handle, ghost, sleep)

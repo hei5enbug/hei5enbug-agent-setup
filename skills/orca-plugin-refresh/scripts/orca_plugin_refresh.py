@@ -711,6 +711,12 @@ def command_status(run_id: str) -> dict:
     }
 
 
+def command_memory_sweep(*args, **kwargs):
+    from refresh_memory import command_memory_sweep as sweep
+
+    return sweep(*args, **kwargs)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -732,6 +738,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if name == "apply":
             sub.add_argument("--timeout-seconds", type=int, default=DEFAULT_APPLY_SECONDS)
     commands.add_parser("self-apply").add_argument("--run-id", required=True)
+    memory = commands.add_parser("memory-sweep")
+    memory.add_argument("--mode", choices=("off", "log", "on"), default="log")
+    memory.add_argument("--initiator", required=True)
+    memory.add_argument("--session-id", required=True)
+    memory.add_argument("--lock-fd", type=int)
     decide = commands.add_parser("decide")
     decide.add_argument("--run-id", required=True)
     decide.add_argument("--answer", action="append", required=True, metavar="QUESTION=wait|interrupt|end|skip")
@@ -760,6 +771,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     exit_status = None
     try:
+        if args.command == "memory-sweep":
+            command_memory_sweep(args.mode, args.initiator, args.session_id, lock_fd=args.lock_fd)
+            return 0
         if args.command == "self-apply":
             return command_self_apply(args.run_id)
         if args.command == "update":

@@ -61,7 +61,7 @@ Any other value means `apply`. Claude Code reads the option from `/config`; Code
 
 Seven boolean features can be turned off, and each defaults to on. The implementation worker route, the worker models
 and efforts, the review model, the host settings mode, the minimum free memory for starting an agent session
-(`session_memory_min_mb`), the request caps (`request_run_cap` and `request_retry_cap`), the hook Python interpreter, and the plugins refreshed with this one (`refresh_plugins`)
+(`session_memory_min_mb`), the idle session memory sweep (`memory_resume`), the request caps (`request_run_cap` and `request_retry_cap`), the hook Python interpreter, and the plugins refreshed with this one (`refresh_plugins`)
 are string options in Claude Code. Choose a route from the implementation worker table for the
 route; an unset or unrecognized value uses `auto`, where the main session picks the worker per assignment. Choose
 `apply` or `report` for the host settings mode; an unset or unrecognized value uses `apply`. It decides whether
@@ -100,6 +100,7 @@ never writes Codex or Claude settings. Only the allowlisted changes in [Host set
 | Orca worktrees for other repositories | `orca_worktree` | `HEI5ENBUG_ORCA_WORKTREE` |
 | Host settings mode | `host_settings` (`apply` or `report`, default `apply`) | `HEI5ENBUG_HOST_SETTINGS` |
 | Minimum free memory to start an agent session | `session_memory_min_mb` (MB, default `2048`; `0`, `off`, `false`, or `no` turns the gate off; see [Orca session start](guards.md#orca-session-start)) | `HEI5ENBUG_SESSION_MEMORY_MIN_MB` |
+| Idle session memory sweep under macOS memory pressure | `memory_resume` (`off`, `log`, or `on`, default `log`; see [Memory pressure sweep](../skills/orca-plugin-refresh/references/resume.md#memory-pressure-sweep)) | `HEI5ENBUG_MEMORY_RESUME` overrides the saved Claude Code option |
 | Delegated runs per request | `request_run_cap` (default `40`; `0`, `off`, `false`, or `no` turns the cap off; see [Request caps and parallel limit](guards.md#request-caps-and-parallel-limit)) | `HEI5ENBUG_REQUEST_RUN_CAP` |
 | Retries per request | `request_retry_cap` (default `5`; `0`, `off`, `false`, or `no` turns the cap off) | `HEI5ENBUG_REQUEST_RETRY_CAP` |
 | Hook Python interpreter | `python` (an absolute path, default empty) | `HEI5ENBUG_PYTHON` |

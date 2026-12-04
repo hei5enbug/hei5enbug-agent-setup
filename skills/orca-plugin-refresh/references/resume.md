@@ -27,8 +27,8 @@ For each named Claude Code terminal, in this order, it:
 
 1. Reads the conversation ID from the session marker's transcript file name. Without one it skips the session.
 2. Checks that the session is idle by its own turn record, owes no background notification, has no open question or
-   approval prompt on screen, and has an empty input line. It uses the same screen read for every draft check and
-   handles a pending probe as described in [Safety and limits](safety-and-limits.md).
+   approval prompt on screen, and has an empty input line. It reads the same input record and screen as refresh, with the fallback probe and
+   cleanup in [Safety and limits](safety-and-limits.md).
 3. Finds the session's process by the `ORCA_TERMINAL_HANDLE` in its own environment, and reads its exact arguments and
    `CLAUDE_CONFIG_DIR` from that process, never from the terminal's shell.
 4. Sends `/exit`, waits up to 60 seconds for that process to end, then keeps checking for 120 more seconds. It sends
@@ -70,3 +70,17 @@ For each named Claude Code terminal, in this order, it:
   `resumed_process_missing` and `config_dir_mismatch` mean the new process is missing or runs on a
   different configuration folder. `plugin_load_error` means the resumed session still reports a load error, with
   `plugin_load` holding the counts. Tell the user to check that terminal; the script never retries.
+
+## Memory pressure sweep
+
+- A main-session prompt starts at most one detached sweep when macOS memory pressure reaches warning or higher.
+  `memory_resume=off` disables it. An unset or invalid value uses `log`.
+- Check other Claude Code sessions in Orca, largest process tree first. Stop when pressure returns to normal.
+  Require 60 minutes of idle time, an empty input verdict from the record, an idle turn with no work owing,
+  a readable inbox with no unread delivery due, reproducible launch arguments, and a session the sweep can claim.
+  Skip on unresolved MCP state, changed runtime options, open tasks, unconfirmed approvals or permission mode,
+  a plugin load error, or any missing evidence. The eligibility checks send no keys.
+- In `log` mode, append a JSON line per checked candidate to `memory-resume.jsonl` in the plugin state folder.
+  Each row records the time, terminal, process-tree and identified MCP footprints, idle minutes, verdict, reason,
+  and resume line. `on` also logs with `mail_hold_unavailable` until mail delivery can be held through the restart.
+  Keep the task-list check until resume with open tasks has been verified.

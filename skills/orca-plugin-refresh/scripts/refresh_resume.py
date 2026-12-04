@@ -1,22 +1,19 @@
 from __future__ import annotations
 
-import re
 import shlex
 import time
-from pathlib import Path
 from typing import Callable, Sequence
 
 import refresh_claims as claims
 import refresh_sessions as driver
 import refresh_codex_session as codex_session
-from refresh_core import HANDLE, RefreshError, load_run, parse_time, update_run
+from refresh_core import HANDLE, RefreshError, claude_session_id, load_run, parse_time, update_run
 from refresh_host_record import record_state
 from refresh_orca import Orca
 from refresh_screen import screen_shape, shell_prompt_empty
 from refresh_process import (ProcessOs, SessionProcess, find_session_process, installed_release, launch_arguments, release_of,
                              scan_session_processes)
 
-SESSION_ID = re.compile(r"^[0-9A-Za-z][0-9A-Za-z-]{7,79}$")
 EXIT_TIMEOUT = 60.0
 LATE_EXIT_TIMEOUT = 120.0
 MARKER_TIMEOUT = 90.0
@@ -30,9 +27,7 @@ def session_id_of(marker: dict | None) -> str | None:
     """The conversation ID: the stem of the transcript file the session marker names."""
     if (marker or {}).get("host") == "codex":
         return codex_session.rollout_identity(marker)[0]
-    path = (marker or {}).get("transcript_path")
-    stem = Path(path).stem if isinstance(path, str) and path.endswith(".jsonl") else None
-    return stem if stem and SESSION_ID.fullmatch(stem) else None
+    return claude_session_id(marker)
 
 
 def resume_line(claude: str, config_dir: str | None, arguments: Sequence[str], session_id: str) -> str:
@@ -144,10 +139,11 @@ def reload_after_resume(orca: Orca, entry: dict, state: dict, sleep: Callable[[f
 
 
 def end_and_resume(orca: Orca, entry: dict, state: dict, process: SessionProcess, line: str, session_id: str,
-                   system: ProcessOs | None, sleep: Callable[[float], None], reload: bool = True) -> dict:
+                   system: ProcessOs | None, sleep: Callable[[float], None], reload: bool = True, *,
+                   readiness: Callable[[dict[str, dict]], str | None] | None = None) -> dict:
     handle = entry["handle"]
     live = {item.get("handle"): item for item in orca.terminals()}
-    reason = not_ready_reason(orca, entry, live, sleep)
+    reason = not_ready_reason(orca, entry, live, sleep) if readiness is None else readiness(live)
     if reason:
         return {"status": "skipped", "detail": reason}
     orca.send(handle, "/exit")

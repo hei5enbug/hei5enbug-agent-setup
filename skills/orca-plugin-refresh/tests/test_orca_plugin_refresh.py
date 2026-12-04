@@ -2346,7 +2346,7 @@ class HostRecordFlowTest(unittest.TestCase):
                           "undecided_idle": ("sent", 1)}, outcomes)
 
     def test_정확히_되돌릴_수_없는_입력은_지우고_보내고_글은_어디에도_남기지_않는다(self):
-        """demo-d: 붙여넣기 자리표시가 있는 초안은 지운 뒤 명령을 보내 확인하고 cleared로 알리며, 실행 상태 폴더 어느 파일에도 글이 없다."""
+        """demo-d: 붙여넣기 자리표시가 있는 초안은 확인 문자를 입력하지 않고 지운 뒤 명령을 보내고 cleared로 알리며, 실행 상태 폴더 어느 파일에도 글이 없다."""
         # Given
         draft = "[Pasted text #1 +20 lines]"
         self.marker_with("demo-d", FINISHED_TURN)
@@ -2361,8 +2361,7 @@ class HostRecordFlowTest(unittest.TestCase):
         # Then
         self.assertEqual([("demo-d", "/reload-plugins")], fake.sent)
         typed = [text for _, text in fake.keystrokes]
-        self.assertEqual([refresh.PROBE_KEY, refresh.BACKSPACE], typed[:2])
-        self.assertEqual([refresh.BACKSPACE] * (len(draft) + refresh_sessions.CLEAR_MARGIN), typed[2:])
+        self.assertEqual([refresh.BACKSPACE] * (len(draft) + refresh_sessions.CLEAR_MARGIN), typed)
         self.assertEqual("", fake.draft("demo-d"))
         view = result["sessions"][0]
         self.assertEqual(("done", "applied", "cleared"), (view["status"], view["detail"], view["input"]))

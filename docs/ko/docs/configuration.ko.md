@@ -56,7 +56,7 @@ Claude Code는 이 옵션을 `/config`에서 읽고, Codex는 `HEI5ENBUG_HOST_SE
 ## 기능 옵션
 
 끌 수 있는 boolean 기능은 일곱 가지이며 각각 기본값은 켜짐입니다. Claude Code의 구현 worker 경로, worker 모델과 사고 강도,
-검토 모델, 호스트 설정 모드, 에이전트 세션을 시작하는 데 필요한 최소 여유 메모리(`session_memory_min_mb`), 요청 한도(`request_run_cap`, `request_retry_cap`),
+검토 모델, 호스트 설정 모드, 에이전트 세션을 시작하는 데 필요한 최소 여유 메모리(`session_memory_min_mb`), 유휴 세션 메모리 점검(`memory_resume`), 요청 한도(`request_run_cap`, `request_retry_cap`),
 훅 Python 인터프리터, 이 플러그인과 함께
 새로고침할 플러그인(`refresh_plugins`)은 문자열 옵션입니다. 경로는 구현 작업자 설정 표에서 고르고, 값이 비어 있거나 알 수 없으면
 `auto`를 씁니다.
@@ -96,6 +96,7 @@ Codex 설정이나 Claude 설정을 쓰지 않습니다. 설정을 쓰는 것은
 | 다른 저장소에 Orca 워크트리 사용 | `orca_worktree` | `HEI5ENBUG_ORCA_WORKTREE` |
 | 호스트 설정 모드 | `host_settings` (`apply` 또는 `report`, 기본 `apply`) | `HEI5ENBUG_HOST_SETTINGS` |
 | 에이전트 세션을 시작하는 데 필요한 최소 여유 메모리 | `session_memory_min_mb` (MB, 기본값 `2048`; `0`, `off`, `false`, `no`이면 차단 규칙을 끔; [Orca 세션 시작](guards.ko.md#orca-세션-시작) 참고) | `HEI5ENBUG_SESSION_MEMORY_MIN_MB` |
+| macOS 메모리 압력에 따른 유휴 세션 점검 | `memory_resume` (`off`, `log`, `on`, 기본값 `log`. [메모리 압력에 따른 점검](../skills/orca-plugin-refresh/references/resume.ko.md#메모리-압력에-따른-점검) 참고) | `HEI5ENBUG_MEMORY_RESUME`이 저장된 Claude Code 옵션보다 우선 |
 | 요청당 위임 실행 수 | `request_run_cap` (기본값 `40`; `0`, `off`, `false`, `no`이면 한도를 끔; [요청 한도와 병렬 한도](guards.ko.md#요청-한도와-병렬-한도) 참고) | `HEI5ENBUG_REQUEST_RUN_CAP` |
 | 요청당 재시도 수 | `request_retry_cap` (기본값 `5`; `0`, `off`, `false`, `no`이면 한도를 끔) | `HEI5ENBUG_REQUEST_RETRY_CAP` |
 | 훅 Python 인터프리터 | `python` (절대 경로, 기본값 빈 문자열) | `HEI5ENBUG_PYTHON` |

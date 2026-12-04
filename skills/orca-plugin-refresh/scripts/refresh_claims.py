@@ -5,7 +5,7 @@ import os
 from contextlib import contextmanager
 from typing import Callable, Iterator, Sequence
 
-from refresh_core import RefreshError, exclusive, save_json, state_root
+from refresh_core import RefreshError, exclusive, plugin_state_path, save_json
 from refresh_process import process_started_at
 
 CLAIMS_WAIT_SECONDS = 10.0
@@ -62,20 +62,26 @@ def mine(record: dict | None) -> bool:
 
 
 def claims_path():
-    return state_root() / "claims.json"
+    return plugin_state_path() / "orca-plugin-refresh" / "claims.json"
 
 
-def read() -> dict[str, dict]:
+def read(*, strict: bool = False) -> dict[str, dict]:
     try:
         payload = json.loads(claims_path().read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError) as error:
+        if strict:
+            raise RefreshError("session_claim_unavailable", "The session claims could not be read.") from error
+        return {}
+    if strict and (not isinstance(payload, dict) or any(not isinstance(record, dict) for record in payload.values())):
+        raise RefreshError("session_claim_unavailable", "The session claims could not be read.")
     return {handle: record for handle, record in payload.items() if isinstance(record, dict)} if isinstance(payload, dict) else {}
 
 
-def holder(handle: str) -> dict | None:
+def holder(handle: str, *, strict: bool = False) -> dict | None:
     """The claim another running process holds on the session, else None."""
-    record = read().get(handle)
+    record = (read(strict=True) if strict else read()).get(handle)
     return record if record and not mine(record) and alive(record) else None
 
 
@@ -83,12 +89,12 @@ def write(records: dict[str, dict]) -> None:
     save_json(claims_path(), {handle: record for handle, record in records.items() if mine(record) or alive(record)})
 
 
-def take(handle: str) -> bool:
+def take(handle: str, *, strict: bool = False) -> bool:
     """Claim the session for this process; False while another running process holds it."""
-    if mine(read().get(handle)):
+    if mine((read(strict=True) if strict else read()).get(handle)):
         return True
     with exclusive("claims", wait_seconds=CLAIMS_WAIT_SECONDS):
-        records = read()
+        records = read(strict=True) if strict else read()
         record = records.get(handle)
         if record and not mine(record) and alive(record):
             return False
@@ -143,10 +149,10 @@ def sweep(entries: Sequence[dict]) -> None:
 
 
 @contextmanager
-def pinned(handle: str, keep: Callable[[], bool] | None = None) -> Iterator[None]:
+def pinned(handle: str, keep: Callable[[], bool] | None = None, *, strict: bool = False) -> Iterator[None]:
     """Claim the session for the whole block, whatever the loops inside it release. The claim is given up at the end
     unless `keep()` says a sequence is still open."""
-    if not take(handle):
+    if not (take(handle, strict=True) if strict else take(handle)):
         raise RefreshError("session_claimed", "Another process is working in this session.")
     PINNED[handle] = PINNED.get(handle, 0) + 1
     try:

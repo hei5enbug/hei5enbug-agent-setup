@@ -244,12 +244,15 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
                 "orca_worktree",
                 "host_settings",
                 "session_memory_min_mb",
+                "memory_resume",
                 "request_run_cap",
                 "request_retry_cap",
                 "python",
                 "refresh_plugins",
             ],
         )
+        self.assertEqual(options["memory_resume"]["options"], ["off", "log", "on"])
+        self.assertEqual(options["memory_resume"]["default"], "log")
         self.assertEqual(options["implementation_worker"]["type"], "string")
         self.assertEqual(options["review_model"]["type"], "string")
         self.assertEqual(options["review_model"]["default"], "gpt-6.2-sol")
@@ -268,7 +271,7 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
         )
         for key, option in options.items():
             with self.subTest(key=key):
-                if key in {"implementation_worker", "worker_effort", "codex_worker_model", "codex_worker_effort", "codex_service_tier", "review_model", "host_settings", "session_memory_min_mb", "request_run_cap", "request_retry_cap", "python", "refresh_plugins", "approval_scope"}:
+                if key in {"implementation_worker", "worker_effort", "codex_worker_model", "codex_worker_effort", "codex_service_tier", "review_model", "host_settings", "session_memory_min_mb", "memory_resume", "request_run_cap", "request_retry_cap", "python", "refresh_plugins", "approval_scope"}:
                     self.assertTrue(option["title"].isascii() and option["description"].isascii())
                     continue
                 self.assertEqual(option["type"], "boolean")
