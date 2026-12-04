@@ -9,11 +9,19 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 ADOPTION_RULE = (
-    "is adopted or rejected only on a record under `evals/e2e/records/`",
-    "`evals/e2e/harness/cli.py record`",
-    "run on both Claude Code and Codex",
-    "a candidate with no record stays open as undecided",
+    "is adopted when the same check reproduces the problem before the fix and passes after it",
+    "a failing deterministic test or, for text a model reads, one real run in which it appears",
+    "check behavior that only Codex has once on Codex as well",
+    "a change whose problem no check reproduces stays open as undecided",
+    "never close or drop it",
     "never call an existing rule sufficient, on a judgment alone",
+    "only a decision that compares models with each other to choose a model or effort level follows the "
+    "measurement rules in `docs/dev-rules/evaluation.md` and requires a record under `evals/e2e/records/` "
+    "written by `evals/e2e/harness/cli.py record`",
+    "scripts check the form requirements",
+    "the owner compares the before and after texts blind only when the owner says they will or answers yes "
+    "when asked at the start of the work to run the comparison",
+    "when the owner compares the texts, the change passes only if the owner judges the after text the same or better",
 )
 MODEL_EVALUATION_RULES = {
     "시간": "time is the wall time until the accepted, integrated result, never the time to produce a draft",
@@ -33,8 +41,8 @@ def flat(path: str) -> str:
 
 
 class EvaluationRulesTest(unittest.TestCase):
-    def test_AGENTS는_기록이_있어야_변경을_채택하거나_기각한다는_규칙을_담는다(self):
-        """given AGENTS.md when 채택 규칙의 고유 문구를 찾으면 then 모두 있고 보호 절 앞에 있다."""
+    def test_AGENTS는_재현한_문제가_수정_후_통과해야_변경을_채택한다는_규칙을_담는다(self):
+        """재현과 통과, 모델 선택 기록, 소유자 비교에 관한 채택 규칙은 보호 절 앞에 있다."""
         # given
         text = flat("AGENTS.md")
 

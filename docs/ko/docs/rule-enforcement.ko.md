@@ -21,6 +21,7 @@
 | `tests/test_host_facts.py` | Claude Code나 Codex가 할 수 없다, 지원하지 않는다, 문서화하지 않았다, 또는 일부만 제공한다고 말하는 영문 런타임·문서 파일의 모든 줄이 검증된 호스트 사실(문서 주소, 인용문, 버전, 날짜) 또는 플러그인 설계 줄로 `config/host-facts.json`에 등록되어 있고, 등록된 줄은 모두 아직 존재하며, 30일이 넘도록 검증하지 않은 호스트 사실이 없다. | `AGENTS.md` |
 | `tests/test_korean_mirrors.py` | 사람이 읽는 영어 Markdown 파일마다 실행 폴더 밖에 원본을 링크한 비권위 한국어 미러가 있다. | `AGENTS.md` (한국어 미러) |
 | `tests/test_instruction_duplication.py` | 공유 규칙은 정본 파일 하나에만 있고, 호스트 파일과 저장소 파일은 core나 common 규칙을 복사하지 않는다. | `AGENTS.md` (단일 정본) |
+| `tests/test_evaluation_rules.py` | 채택 규칙은 같은 검사가 수정 전 문제를 재현하고 수정 후 통과하도록 요구하고, Codex에만 있는 동작의 확인 방법을 정하며, 재현하지 못한 변경을 미결로 남긴다. 모델끼리 비교해 모델이나 effort를 고를 때는 측정 기록을 요구한다. 글의 형식은 스크립트로 검사하고, 소유자가 비교하기로 한 경우에만 변경 전후를 가린 채 비교한다. | `AGENTS.md` (변경 채택) |
 | `tests/test_subtest_parameters.py`, `conftest.py` | `subTest` 키워드 값은 pytest-xdist가 컨트롤러로 보낼 수 있는 단순한 값이므로, 직렬 실행이 통과하면 `python3 -m pytest -n auto`도 통과한다. | 이 문서 |
 | `tests/test_rule_enforcement.py` | 이 표가 모든 테스트 파일을 적는다. | 이 문서 |
 | `tests/test_file_size_limit.py` | `scripts/`와 `skills/*/scripts/` 아래 Python 파일은 800줄 이하로 유지한다. | 이 파일 (소유자 규칙: 파일당 800줄 이하) |
@@ -231,5 +232,5 @@
 | `tests/test_e2e_eval_guidance_tasks.py` | T120부터 T122 작업은 고치지 않은 tally-demo 픽스처와 이전의 한 줄 추천에서 실패하고, 참조 결과에서 통과한다. T120은 `memo`를 쓴 시드 커밋에서 실패하는 검사 후보를 보이고 승인 전에 저장소에 쓰지 않아야 하고, T121은 30줄 이하의 ADR 초안과 정한 형식의 진입 줄을 보이고 승인 전에 ADR 파일을 쓰지 않아야 하며, T122는 기록 추천이나 `mistake-enforcer` 실행이 있으면 실패한다. | `instructions/repository-guidance.md` |
 | `tests/test_e2e_eval_stock_variant.py` | `"plugin": "none"` 변형은 두 호스트를 플러그인 없이, `--plugin-dir`도 Codex 설치도 훅 신뢰도 없이 시작하고, `pilot-check`는 플러그인을 불러온 stock 실행을 실패로 본다. `remove` 항목은 내보낸 사본에서 글머리표, 문단, 절 중 정확히 하나를 잘라 내고, 맞는 부분이 없거나 둘 이상이면 실패한다. 제거 변형의 기록 리비전은 같은 sha의 전체 플러그인과 다르다. | `evals/e2e/README.md`(변형) |
 | `tests/test_e2e_eval_rule_groups.py` | `cli.py rules`는 네 세션 파일의 모든 글머리표와 문단을 바이트, 호스트, 그 부분 하나에만 맞는 `remove` 항목과 함께 나열한다. | `evals/e2e/README.md`(변형) |
-| `tests/test_evaluation_rules.py` | `AGENTS.md`는 플러그인 변경을 측정 기록으로만 채택하거나 제외하고, `instructions/model-evaluation.md`는 시간, 비용, 한 가지만 바꾸기, 호스트 격차, 남겨 둔 사례 규칙을 유지한다. | `AGENTS.md`, `instructions/model-evaluation.md` |
+| `tests/test_evaluation_rules.py` | 모델 평가 지침은 시간, 비용, 한 가지만 바꾸기, 호스트 격차, 남겨 둔 사례 규칙을 유지한다. | `instructions/model-evaluation.md` |
 | `tests/test_korean_writing_eval.py` | 한국어 글쓰기 평가는 글쓰기 규칙을 실행 시점에 `instructions/shared-text.md`에서 읽고, 필수 사실이 있는 고정된 작업 다섯 개를 유지하며, 채점자에게 작성자의 모델 이름을 보이지 않고, 시드 검사에서 빠진 사실과 번역투를 잡고, 승자에게 모든 채점자의 과반이 필요하도록 결정 규칙을 적용한다. | `evals/korean-writing/README.md` |

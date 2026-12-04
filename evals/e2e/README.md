@@ -1,9 +1,9 @@
 # End-to-end golden evaluation
 
-This harness measures the plugin as a whole coding-agent harness. Each run starts `claude -p` with one plugin
-revision loaded, gives it a realistic development task in a throwaway fictional repository, and grades the result.
-Two variants run the same tasks under the same conditions, so their results can be compared. A run can use Claude Code
-or Codex as the agent host (`--hosts`), and a change to the plugin is judged on both by default.
+This harness compares models when choosing a model or effort level and supports optional measurements of plugin
+changes. Each run loads a plugin revision on Claude Code or Codex (`--hosts`), gives it a realistic development task
+in a throwaway fictional repository, and grades the result. Two variants run the same tasks under the same conditions.
+[Repository development rules](../../AGENTS.md) define the check required to adopt a change.
 
 The harness runs real agent sessions and spends real model usage. It is not one of the development checks in the
 repository README; only its unit tests are.
@@ -232,7 +232,7 @@ Run every command from the repository root. The default run root is
 | List the rule groups of the session instructions with their bytes | `python3 evals/e2e/harness/cli.py rules [--json] [--min-bytes 200]` |
 | Judge the loop-shape candidates and write their record | `python3 evals/e2e/harness/cli.py loop-record --campaign <name> --issue <n> --baseline <variant> --candidate a=<variant> [--candidate b=<variant>] [--combined <variant>] [--tasks T13,T14]` |
 | Build the combined revision of adopted loop-shape candidates and print its SHA | `python3 evals/e2e/harness/cli.py build-combined --base <baseline branch> --candidate <branch> --candidate <branch> [--worktree <folder>] [--dry-run]` |
-| Judge a change and write its record | `python3 evals/e2e/harness/cli.py record --campaign <name> --issue <n> --before <variant> --after <variant> [--claim wall_seconds,cost_usd [--claim-cases T36]] [--tasks T08]` |
+| Write a comparison record | `python3 evals/e2e/harness/cli.py record --campaign <name> --issue <n> --before <variant> --after <variant> [--claim wall_seconds,cost_usd [--claim-cases T36]] [--tasks T08]` |
 
 `--parallel` sets the number of runs at once (default 3). With several variants the order alternates per task and
 repetition (ABAB, then BABA), so time-of-day effects spread evenly.
@@ -554,8 +554,8 @@ group on one machine. The harness reuses a finished task, variant, and host resu
 
 The area regression rows share executions. Use the issue's own task and variant entries to write each numbered
 record. When a bundled case fails, run the affected change separately to attribute the failure. The scripted proofs
-exercise local fixture behavior. Record missing host, time, and cost evidence as open. Keep the owner’s blind
-judgments with the affected text records. A failed case or a worse result can trigger a repeat.
+exercise local fixture behavior. Record missing host, time, and cost evidence as open. If the owner runs a blind
+text comparison, keep their judgments with the affected records. A failed case or a worse result can trigger a repeat.
 
 | Area | Existing behavior the campaign retires or carries forward |
 |---|---|
@@ -570,8 +570,10 @@ complete comparison. The variants use the same Sol review-model options on both 
 
 ## Comparing a change on both hosts
 
-A change to the plugin is measured with a before variant and an after variant that differ only by that change, on the
-cases its issue names, on both hosts by default. The rule is in `harness/verdict.py`, which holds the exact steps; its summary:
+For a harness comparison, run before and after variants that differ only in what is being measured. Use the selected
+cases on both hosts by default. To choose a model or effort level by comparing models, follow the
+[evaluation rules](../../docs/dev-rules/evaluation.md) and save the comparison with `record`. You can also record
+optional measurements of other changes. The harness computes comparison verdicts in `harness/verdict.py`.
 
 - A run passes when every required check passes. Time is the `wall_seconds` of the run plus those of its archived earlier
   attempts, and cost is the list-price spend of the whole run, including archived earlier attempts: Claude spend as the
@@ -597,7 +599,7 @@ cases its issue names, on both hosts by default. The rule is in `harness/verdict
 - A missing time or cost value gives `not measured`, never a pass, also for a case with no before run, for one whose
   first gap before is above 2, and for a case with a host that has no before run when a before value on the other host is
   missing.
-- Improvement claim (`--claim`): a change adopted because it lowers time or cost names the claimed measures. Per case
+- Improvement claim (`--claim`): to measure a claimed reduction in time or cost, name the measures. Per case
   and host over five alternating runs, every after run passes, the median of each claimed measure after is below the
   lowest value before, and the median of each other measure after is not above the highest value before. One pair
   runs first, and a second pair runs when the first fails; the claim is rejected when the second fails too. A claim that
@@ -676,8 +678,8 @@ revision. The text tasks grade with that checkout's `scripts/text_review.py`, wh
 `loop-record` reads both hosts' runs of the baseline and of each `--candidate`, in the order they are adopted, and writes
 `records/<issue number>.json` with every run's `loop` measures (`review_loop` of `metrics.json`) and `passed`, and a
 `candidates` list with the verdict of each candidate and the step that decided it. `harness/loop_verdict.py` holds the
-steps. A candidate is adopted only when all three hold; the first failing one rejects it, and an unfinished one leaves it
-`undecided`:
+steps. In the issue 102 campaign, all three checks had to pass to adopt a candidate. The first failing check gives
+a rejection and an unfinished check leaves the verdict `undecided`.
 
 - Writing rule: on each host, over the first run of T13 to T20, no task whose `text-review-clean` check passed on the
   baseline fails on the candidate, and the number of passing tasks does not fall.

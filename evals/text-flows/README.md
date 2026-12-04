@@ -17,6 +17,8 @@ A flow differs from F1 only by one text edit of `instructions/shared-text.md` or
 
 ## Judging
 
+Use this comparison when the owner runs a blind comparison under the [repository development rules](../../AGENTS.md).
+
 1. Form checks: every required check of the task except `text-review-clean` and `ran-text-review`. A flow whose text fails a form
    check does not pass that text kind.
 2. Quality: the owner ranks the texts of each kind blind. `tf_pages.py` writes one page per kind with neutral labels in an order

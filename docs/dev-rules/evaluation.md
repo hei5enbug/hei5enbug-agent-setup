@@ -1,7 +1,7 @@
 # Evaluation rules
 
-These repository development rules extend `AGENTS.md`, which keeps the quality rule, the deterministic-first order,
-the record rule, and its 2026-11-19 exceptions.
+`AGENTS.md` sets the quality rule, the deterministic-first order, and the reproduction required to adopt a change.
+This reference covers how to choose a model or effort level by measurement and how to scope evaluation cases.
 
 ## Cases
 
@@ -24,13 +24,10 @@ Efficiency rule (owner decision, 2026-11-15): when an evaluation chooses the mos
 
 ## Writing surfaces
 
-`config/writing-surfaces.json` lists each kind of text people read that this plugin writes, with the files that hold
-its rules, the skills and instructions that write it, and its writing task in `evals/e2e`. Before changing how a listed
-file writes such text, or `scripts/text_review.py`, run those tasks on the baseline and the changed revision. Accept
-the change only when no task whose `text-review-clean` check passes on the baseline fails on the changed one and the
-number of passing tasks does not fall. Under the 2026-11-19 owner decisions in `AGENTS.md`, the owner's blind A/B
-comparison of the before and after texts takes the place of the `text-review-clean` check: a task passes only when the
-owner judges the after text the same or better.
+`config/writing-surfaces.json` lists each kind of text people read that this plugin writes, the files that hold its
+rules, the skills and instructions that write it, and its `evals/e2e` task for optional measurements. When changing
+how a listed file writes such text or changing `scripts/text_review.py`, check the form requirements with scripts.
+Follow `AGENTS.md` for reproducing the problem and for when the owner's blind comparison applies.
 
 ## Korean writing model
 

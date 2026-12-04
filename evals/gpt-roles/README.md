@@ -60,4 +60,5 @@ within 10 percent or $0.05. It then prints the registry rows to change.
   wins by the rule takes that model alone.
 - `gpt-6-luna` replaces `gpt-5.6-luna` in a role when it passes every case `gpt-5.6-luna` passes, is not dropped, and costs no
   more outside the tie band. `runner.role_model` changes only when every luna role changes.
-- A new language winner still needs the owner's blind comparison of its drafts against the current ones.
+- When the owner runs a blind comparison under the [repository development rules](../../AGENTS.md), compare the
+  `language` winner's drafts with the current model's drafts.

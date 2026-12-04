@@ -27,31 +27,22 @@
   instruction loading, repeated reads, tool calls, and duplicated content. Reuse loaded instructions and validation
   results only while their relevant inputs remain unchanged. During local work, run the checks the change affects;
   broaden them for unresolved risks.
-- Place each piece of work in the first of these that passes its cases and that the quality and efficiency rules in
-  `docs/dev-rules/evaluation.md` keep: a deterministic script, check, test, or hook; a skill or agent pinned to the
-  model those rules choose; the main session. A skill whose process and output
-  barely vary always runs on the cost-effective model its measurement chose. This is the order of candidates to
-  measure, not permission to change a model without a record: before measuring a rule, skill, agent, or hook change,
-  check whether a deterministic script, check, test, or hook can do or enforce the same thing, and measure it as a
-  candidate when it can.
-- A change to a rule, skill, agent, hook, or route of this plugin is adopted or rejected only on a record under
-  `evals/e2e/records/` that `evals/e2e/harness/cli.py record` wrote from a before and an after variant differing only
-  by that change, run on both Claude Code and Codex and judged by the comparison rule in `evals/e2e/README.md`. A
-  candidate with no record stays open as undecided: never close or drop it, and never call an existing rule
-  sufficient, on a judgment alone. The owner decisions of 2026-11-19 on measuring and adopting changes are the
-  exceptions to this whole bullet:
-  - Run the regression cases of several changes to one area once, on their bundle, and split them per change only
-    when the bundle fails. Run the cases that show each change's own effect per change.
-  - For text people read, scripts check the form requirements, and the owner decides expression quality by a blind
-    A/B comparison of the before and after texts. A case passes only when the owner judges the after text the same
-    or better.
-  - Adopt a change to a rule, skill, agent, hook, or route that alters no text a model reads, such as a script a
-    skill bundles or a hook's code, on deterministic tests and one real run, without a record.
-  - Only while the owner excludes Codex and GPT models: adopt on a Claude Code record alone and list each Codex run
-    it still owes in the change report; run each text review once, on `claude-sonnet-5-5` or `claude-opus-5-5` chosen
-    per run through the text review script's model option, without changing the pinned review model; skip a review
-    only where an owner-approved skip rule allows, and skip none before the owner approves one; and defer the final
-    review until a GPT reviewer is available.
+- Place each piece of work in the first option that passes its cases and meets the quality and efficiency rules.
+  First check whether a deterministic script, check, test, or hook can do or enforce the work, and test it against
+  the cases when it can. Then consider a skill or agent pinned to a model chosen under `docs/dev-rules/evaluation.md`,
+  followed by the main session. A skill whose process and output barely vary always runs on the cost-effective model
+  its measurement chose.
+- A change to a rule, skill, agent, hook, or route of this plugin is adopted when the same check reproduces the
+  problem before the fix and passes after it (owner decision, 2026-12-04). Show the problem with a failing
+  deterministic test or, for text a model reads, one real run in which it appears. Check behavior that only Codex
+  has once on Codex as well. A change whose problem no check reproduces stays open as undecided. Never close or
+  drop it, and never call an existing rule sufficient, on a judgment alone. Only a decision that compares models
+  with each other to choose a model or effort level follows the measurement rules in `docs/dev-rules/evaluation.md`
+  and requires a record under `evals/e2e/records/` written by `evals/e2e/harness/cli.py record`.
+  - For a change to how text people read is written, scripts check the form requirements. The owner compares the
+    before and after texts blind only when the owner says they will or answers yes when asked at the start of the
+    work to run the comparison. When the owner compares the texts, the change passes only if the owner judges the
+    after text the same or better.
 - Before designing or running an evaluation that costs model calls, writing issue acceptance criteria, choosing among
   measured candidates, changing how a rules file, skill, or instruction listed in `config/writing-surfaces.json` writes
   text people read or changing `scripts/text_review.py`, or changing the model of the `language` capability or of `scripts/text_review.py`, read
