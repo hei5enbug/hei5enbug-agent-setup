@@ -2633,6 +2633,49 @@ class TranscriptTest(unittest.TestCase):
         self.assertEqual([True, False], observed)
 
 
+class OrcaScreenTest(unittest.TestCase):
+    def test_초안_필드가_없어도_화면의_입력창이_비어_있으면_준비된_세션으로_본다(self):
+        """Orca가 초안 필드를 생략해도 화면의 Claude Code 입력창이 비어 있으면 세션을 준비 상태로 판단한다."""
+        # Given
+        lines = ["ctx 8% · 5h 32% · wk 66%   [-]", *CLAUDE_EMPTY[2:]]
+        response = {"terminal": {"source": "screen", "tail": lines}}
+        entry = {"handle": "term_demo", "host": "claude", "screen_identified": True}
+        with patch.dict(os.environ, {"ORCA_CLI_COMMAND": "orca"}):
+            orca = refresh.Orca()
+
+        # When
+        with patch.object(orca, "call", return_value=response), patch.object(orca, "mail_pending", return_value=False):
+            readiness = refresh_sessions.input_ready(orca, entry)
+
+        # Then
+        self.assertEqual((None, lines), readiness)
+        self.assertEqual("", entry["observed_draft"])
+
+    def test_초안_필드가_없고_빈_입력창을_확인할_수_없으면_판단을_보류한다(self):
+        """초안 필드가 없을 때 입력창에 글이 있거나 화면으로 빈 입력창을 확인할 수 없으면 초안 상태를 알 수 없다."""
+        # Given
+        typed = [*CLAUDE_EMPTY[:3], "❯ draft text", *CLAUDE_EMPTY[4:]]
+        cases = [
+            ("screen", typed),
+            ("screen", ["❯ "]),
+            ("stream", CLAUDE_EMPTY),
+            ("screen-unavailable", CLAUDE_EMPTY),
+        ]
+        with patch.dict(os.environ, {"ORCA_CLI_COMMAND": "orca"}):
+            orca = refresh.Orca()
+
+        for source, lines in cases:
+            with self.subTest(source=source, lines=lines):
+                response = {"terminal": {"source": source, "tail": lines}}
+
+                # When
+                with patch.object(orca, "call", return_value=response):
+                    _, draft = orca.screen("term_demo")
+
+                # Then
+                self.assertIsNone(draft)
+
+
 class OrcaWaitTest(unittest.TestCase):
     def test_대기_시간_초과_오류는_작업_중으로_해석한다(self):
         """Orca는 작업 중인 터미널에 timeout 오류와 종료 코드 1을 돌려주므로 이를 실패가 아니라 작업 중으로 본다."""

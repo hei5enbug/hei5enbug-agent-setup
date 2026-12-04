@@ -195,15 +195,17 @@ class Orca:
         return self.wait_result(stdout)
 
     def screen(self, handle: str) -> tuple[list[str], object]:
+        """Read screen lines and draft, inferring an omitted draft as empty only from a rendered empty Claude composer."""
         terminal = self.call("terminal", "read", "--terminal", handle, "--screen").get("terminal")
         if not isinstance(terminal, dict):
             raise RefreshError("orca_invalid", "Orca returned an unsupported screen.")
-        if terminal.get("source") == "screen-unavailable":
+        source = terminal.get("source")
+        if source == "screen-unavailable":
             return [], None
         tail = terminal.get("tail")
         lines = [line for line in tail if isinstance(line, str)] if isinstance(tail, list) else []
         draft = terminal.get("draft")
-        if draft is None and "draft" in terminal and input_state("claude", lines) == "empty":
+        if draft is None and ("draft" in terminal or source == "screen") and input_state("claude", lines) == "empty":
             draft = ""
         return lines, draft
 

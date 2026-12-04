@@ -59,7 +59,9 @@
   the session. Held input is typed back after two minutes even then, so it is not lost. Mail that arrives during
   the probe or the send itself remains a race.
 - Read the Claude Code draft with `orca terminal read --screen --json` before and after the probe, during cleanup,
-  and when restoring text. When the read fails or has no draft, keep the session pending and poll again without typing.
+  and when restoring text. When Orca omits `draft`, treat it as empty only if `source` is `screen` and the rendered
+  Claude Code composer shows an empty input line. When the read fails or the draft is still unknown, keep the session
+  pending and poll again without typing.
 - When the draft stays unchanged for five seconds, type one `x`. It replaces a suggestion or extends typed text
   at the cursor. Send one backspace when the draft matches either result exactly, then confirm the original draft.
   When the probe shows typed text of one line without a paste or image
