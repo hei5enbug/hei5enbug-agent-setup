@@ -1114,6 +1114,24 @@ def unflagged_starts(text: str) -> list[str]:
 
 
 class SessionStartFlagsTest(unittest.TestCase):
+    def test_group_members_use_subagents_before_worker_sessions(self):
+        """조건에 맞는 그룹 구성원은 서브에이전트에 맡기고 먼저 사용하지 않은 셸을 정리한다."""
+        # Given
+        instructions = REPO_ROOT / "instructions"
+
+        # When
+        grouping = (instructions / "orca-groups.md").read_text(encoding="utf-8").split(
+            "## Grouping\n", 1
+        )[1].split("\n## ", 1)[0]
+        routes = grouping.split("\n- ")
+        subagent = next((i for i, route in enumerate(routes) if "native implementation subagent" in route), None)
+        session = next(i for i, route in enumerate(routes) if "orca orchestration worker-start --worktree" in route)
+
+        # Then
+        self.assertIsNotNone(subagent, "Grouping must give eligible members a native subagent route")
+        self.assertLess(subagent, session, "Grouping must present Orca worker sessions as the fallback")
+        self.assertIn("cross-repository.md#first-terminal-of-a-worktree-used-outside-orca-terminals", routes[subagent])
+
     def test_세_파일이_보여_주는_모든_세션_시작은_모델과_effort_플래그를_가진다(self):
         """cross-repository, orca-groups, delegation이 보여 주는 세션 시작 명령에서 --model이나 --effort가 빠지면 실패한다."""
         for name in START_SOURCES:

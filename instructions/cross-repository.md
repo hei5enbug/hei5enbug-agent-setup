@@ -5,16 +5,19 @@ session's working directory, before starting an agent session in Orca, and befor
 Reading another repository needs none of it.
 
 Make the change in a worktree of the target repository on this task's branch, never in a checkout on another branch,
-such as a main clone on the default branch, which may hold other work. The target's session owns the change, so its
-own instructions, hooks, and branch rules apply.
+such as a main clone on the default branch, which may hold other work. Whoever makes the change follows the target
+repository's instructions, hooks, and branch rules.
 
 ## Orca worktree
 
 Use the Orca CLI when `orca status --json` reports a reachable runtime. For a flag this file does not give, run
-`orca skills get orca-cli` once. Before starting Orca sessions for a task that changes more than one repository, or
+`orca skills get orca-cli` once. Before starting work in Orca on a task that changes more than one repository, or
 joining such a task, read [Orca worktree groups](orca-groups.md).
 
 ### Session placement
+
+For a ticket that changes several repositories, choose who does each member's work under
+[Grouping](orca-groups.md#grouping). The placement rules below apply when that work needs an Orca session.
 
 Start every new agent session under a workspace that Orca already lists for its repository, in this repository as
 in another one; never create an independent top-level worktree while one exists. A repository's workspace is the

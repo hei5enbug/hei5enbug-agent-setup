@@ -53,6 +53,9 @@ For each [shell this session recorded](cross-repository.md#shell-terminals-creat
 in main clones, retry `close-terminal` once the shell's work is done. Leave a terminal open when its ownership or
 idle-shell check fails or it was kept for the user. The status hook also tries the recorded shells at turn end.
 
+For a group member assigned to a subagent, confirm in the coordinator's status that the member is finished before
+removing its worktree or marking it `completed`.
+
 A worktree is finished when it has no remaining terminal or only never-used shell terminals, and either its base holds the
 content of every commit of its branch, including commits applied under another hash, or its branch is pushed.
 To confirm it is pushed, run `git fetch` and confirm `git rev-list --count @{upstream}..HEAD` is 0. A branch with no

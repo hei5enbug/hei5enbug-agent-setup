@@ -1,6 +1,6 @@
 # Orca worktree groups
 
-Read this before starting Orca sessions for a task that changes more than one repository, and before a later session
+Read this before starting work in Orca on a task that changes more than one repository, and before a later session
 joins such a task. A group is every Orca worktree created for one ticket or issue, identified by its key or link, or
 for the current request when there is none. Every worktree sits under its own repository's workspace, or under the Orca
 folder workspace the user names for the ticket, never under another repository's worktree; the ticket ties the group
@@ -20,12 +20,21 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
   begins with it. Find the Run with `orca orchestration run-list --json` by its objective: the ticket key, a space, and
   the summary; a longer key that only begins with the same characters is another ticket. When no Run exists, the
   coordinator creates it with `orca orchestration run-create --objective "<ticket key> <summary>" --json`.
-- The coordinator makes each other repository's member a worker of the Run, so it can ask and report. Choose the branch
-  and base as in step 2 of cross-repository work. Create the worktree without an agent under that repository's own
-  workspace, `orca worktree create --repo id:<repoId> --name <branch> --base-branch <base> --parent-worktree
+- Choose the branch and base for each other repository's member as in step 2 of cross-repository work. Create the
+  worktree without an agent under its repository's workspace with the standalone command
+  `orca worktree create --repo id:<repoId> --name <branch> --base-branch <base> --parent-worktree
   id:<repoId>::<clone path> --reference <issue link> --json`, apply step 4 of cross-repository work, confirm the branch
-  in `orca worktree list`, and set the display name. Only then start the worker, so it never runs before its branch is
-  final: `orca orchestration worker-start --worktree path:<worktree path> --agent <host> --model <id> --effort <level>
+  in `orca worktree list`, and set the display name. Start the member once its branch is final.
+- Use the coordinator's native implementation subagent when the change is bounded, the coordinator can verify it in
+  the same session, and the host allows that subagent to run on the member's model and effort with read and write
+  access to the worktree. Follow [First terminal of a worktree used outside Orca terminals](cross-repository.md#first-terminal-of-a-worktree-used-outside-orca-terminals)
+  before launch. Set the model and effort on the launch and name the worktree in the assignment. Give the subagent no
+  agent terminal. The coordinator relays its questions, contracts, and results through the Run under the coordinator's
+  identity.
+- Start an Orca worker session when the member must continue after the coordinator ends, must wait across days,
+  the user must watch or answer in that session, no allowed native subagent can start or reach the worktree, or
+  low memory requires a remote host. Start it as a worker of the Run so it can ask and report:
+  `orca orchestration worker-start --worktree path:<worktree path> --agent <host> --model <id> --effort <level>
   --run <run id> --task-title "<ticket key> <repository>" --spec-file <brief file> --json`, with the brief written as
   step 6 of cross-repository work does. A member makes a bounded change and reports through the Run, so `<id>` and
   `<level>` come from the implementation worker row of "Session placement" in
@@ -34,8 +43,8 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
   from the table in "Session placement", hands off as cross-repository work does, and tells the coordinator through
   the Run.
 - Start a member only when it can finish its part without waiting on another member. When its part needs a contract,
-  schema, API, or decision that another member has not shared yet, create neither its worktree nor its worker: list it
-  in the status table as waiting on that item, and start it once the item is shared. Start members without such a
+  schema, API, or decision that another member has not shared in the Run yet, record that dependency in the status
+  table. Create its worktree and start its work only once the item is shared in the Run. Start members without such a
   dependency together. When the plugin denies a start for low memory, read [remote compute](remote-compute.md)
   before waiting. If the member still needs to wait for memory, list it as waiting for memory and start it after
   another member finishes or is cleaned up, never polling memory.
@@ -50,16 +59,16 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
 
 - A member shares, as soon as it knows, anything another member's work depends on: a contract, schema, or API change,
   a decision, a pull request link, a deployment or merge order, or a blocker. It never shares routine progress.
-- A worker sends it with `orca orchestration send --to @all --subject <topic> --body <text> --json`, which reaches the
-  other members, and with no `--to`, which reaches the coordinator's Run. The coordinator sends to one member with
-  `--to dispatch:<id>`. A member that is not a worker sends to `run:<run id>`. Use a terminal handle only for the
+- An Orca worker sends it with `orca orchestration send --to @all --subject <topic> --body <text> --json`, which reaches
+  the other members, and with no `--to`, which reaches the coordinator's Run. The coordinator sends to one Orca worker
+  with `--to dispatch:<id>`. An Orca session outside a Dispatch sends to `run:<run id>`. Use a terminal handle only for the
   answer below or for a direct [handoff for one result](cross-repository.md#handoff-for-one-result). That mailbox is
   lost when the terminal closes. Never type a shared change into another session's input line. Any terminal send
   follows "Messaging another session" in [cross-repository work](cross-repository.md).
-- A member that needs another member's answer to continue asks the coordinator and ends its turn. A worker runs
+- A member that needs another member's answer to continue asks the coordinator and ends its turn. An Orca worker runs
   `orca orchestration ask --question <text>`, and the coordinator answers with
-  `orca orchestration reply --id <message id> --body <text>`. `ask` fails outside a Dispatch, so a member that is not a
-  worker sends `orca orchestration send --to run:<run id> --from $ORCA_TERMINAL_HANDLE --subject "Question: <topic>"
+  `orca orchestration reply --id <message id> --body <text>`. `ask` fails outside a Dispatch, so an Orca session outside a
+  Dispatch sends `orca orchestration send --to run:<run id> --from $ORCA_TERMINAL_HANDLE --subject "Question: <topic>"
   --body <text> --json` and waits with `orca orchestration check --terminal $ORCA_TERMINAL_HANDLE --wait --timeout-ms
   1800000 --json`, in the background when the host notifies on background completion; the coordinator answers it with
   `orca orchestration send --to <that member's terminal handle> --subject "Answer: <topic>" --body <text> --json`
@@ -71,8 +80,8 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
 
 - The coordinator keeps a table of the members: repository, worktree, branch, pull request, checks, and open blockers,
   and for a member not started yet, the item it waits for.
-- It updates the table on events, such as `worker_done`, a question, or a shared change, and reads a member with
-  `orca orchestration worker-read` only after a long silence, never by continuous polling.
+- It updates the table on events, such as `worker_done`, a question, or a shared change. It reads an Orca worker with
+  `orca orchestration worker-read` only after a long silence and never polls continuously.
 - It never answers a member's approval prompt or a question meant for the user; it reports it to the user.
 - Before the coordinator stops, for example at a usage limit, it writes the table into a resume note under
   [pause and resume](pause-and-resume.md), so a resumed session continues from it.
@@ -81,10 +90,11 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
 ## Cleanup of finished members
 
 Any session of the group removes its finished worktrees when its task ends, as "Cleanup when the task ends" in
-[Orca worktree status](orca-worktree-status.md) says, whichever session started them. In addition, when a member is
-finished, the coordinator ends the member's session at once if the coordinator started it, as the paragraph below says.
-The Orca status hook removes the member's child worktree that the coordinator created, as "After the handoff" says in
-[cross-repository work](cross-repository.md). A handoff for one result follows the closing rule there.
+[Orca worktree status](orca-worktree-status.md) says, whichever session started them. When a member finishes in an Orca
+worker session the coordinator started, the coordinator ends that session at once as the paragraph below says.
+The Orca status hook checks the child worktree the coordinator created for a member that ran in its own session.
+Follow "After the handoff" in [cross-repository work](cross-repository.md) for the hook's removal checks and the closing
+rule for a handoff for one result.
 When the coordinator itself finishes, it sweeps the whole group once more for a finished member the hook left or missed,
 by the same checks and steps. When the coordinator started a member in a main checkout, stop only the member's
 background work, processes, and terminal. Keep the checkout and its default branch.
