@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -23,10 +24,6 @@ ISOLATED_VARIABLES = (
     "CLAUDE_CODE_PLUGIN_CACHE_DIR",
     "TMPDIR",
 )
-HOLD_CODE = "import sys,time;print('ready',flush=True);time.sleep(300)"
-HOLD_SHELL = "echo ready; read line"
-OPEN_CODE = "import sys,time;f=open(sys.stdin.readline().strip());print('ready',flush=True);time.sleep(300)"
-CHILD_TIMEOUT = 20
 
 
 @dataclass(frozen=True)
@@ -63,11 +60,40 @@ class FixtureCase(unittest.TestCase):
         self.out = self.root / "out"
         for folder in (self.home, self.temp, self.work, self.out, self.launcher.parent):
             folder.mkdir(parents=True, exist_ok=True)
+        self.script_environment = self.probe_environment()
 
-    def env(self, **extra: str) -> dict[str, str]:
+    def env(self) -> dict[str, str]:
         environment = {k: v for k, v in os.environ.items() if k not in ISOLATED_VARIABLES}
         environment.update(HOME=str(self.home), PYTHONDONTWRITEBYTECODE="1", LC_ALL="C")
-        environment.update(extra)
+        return environment
+
+    def probe_environment(
+        self,
+        *,
+        process_args: str = "demo-command",
+        open_paths: tuple[Path, ...] = (),
+        missing: str | None = None,
+        failing: str | None = None,
+    ) -> dict[str, str]:
+        commands = Path(tempfile.mkdtemp(prefix="probes-", dir=self.root))
+        outputs = {
+            "ps": f"101 Mon Jan  5 00:00:00 2026 {process_args}\n",
+            "lsof": "".join(f"n{path}\n" for path in (self.work, *open_paths)),
+        }
+        for name, output in outputs.items():
+            if name == missing:
+                continue
+            script = commands / name
+            script.write_text(
+                f"#!/bin/sh\nprintf '%s' {shlex.quote(output)}\nexit {int(name == failing)}\n",
+                encoding="utf-8",
+            )
+            script.chmod(0o755)
+        environment = self.env()
+        search_path = [str(commands)]
+        if missing is None:
+            search_path.append(environment.get("PATH", os.defpath))
+        environment["PATH"] = os.pathsep.join(search_path)
         return environment
 
     def run_script(self, *args: str, environment: dict[str, str] | None = None) -> Result:
@@ -76,7 +102,7 @@ class FixtureCase(unittest.TestCase):
             capture_output=True,
             text=True,
             cwd=self.work,
-            env=environment or self.env(),
+            env=environment if environment is not None else self.script_environment,
             timeout=300,
         )
         data = json.loads(done.stdout) if done.stdout.strip() else None
@@ -130,36 +156,6 @@ class FixtureCase(unittest.TestCase):
         self.write(folder / "data.bin", size)
         self.age(folder)
         return folder
-
-    def spawn(self, code: str = HOLD_CODE, *args: str, cwd: Path | None = None, argv0: str | None = None) -> subprocess.Popen:
-        # A framework Python on macOS re-executes itself under another path, so a requested argv[0] needs a plain shell.
-        if argv0:
-            command, executable = [argv0, "-c", HOLD_SHELL], "/bin/sh"
-        else:
-            command, executable = [sys.executable, "-c", code, *args], sys.executable
-        process = subprocess.Popen(
-            command, executable=executable, cwd=cwd or self.work, env=self.env(),
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-        )
-        self.addCleanup(self.stop, process)
-        return process
-
-    def stop(self, process: subprocess.Popen) -> None:
-        process.kill()
-        process.wait(timeout=CHILD_TIMEOUT)
-        for stream in (process.stdin, process.stdout):
-            if stream:
-                stream.close()
-
-    def wait_ready(self, process: subprocess.Popen) -> None:
-        self.assertEqual("ready", process.stdout.readline().strip())
-
-    def hold_open(self, path: Path) -> subprocess.Popen:
-        process = self.spawn(OPEN_CODE)
-        process.stdin.write(str(path) + "\n")
-        process.stdin.flush()
-        self.wait_ready(process)
-        return process
 
     def git(self, repo: Path, *args: str) -> None:
         command = ["git", "-c", "user.name=demo", "-c", "user.email=demo@example.com", *args]

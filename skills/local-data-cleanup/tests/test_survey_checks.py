@@ -5,12 +5,11 @@ from __future__ import annotations
 
 import json
 import os
-import shlex
 import shutil
 import unittest
 from pathlib import Path
 
-from data_fixture import HOLD_CODE, OLD_DAYS, FixtureCase
+from data_fixture import OLD_DAYS, FixtureCase
 
 LIVE_ID = "0199aaaa-0000-7000-8000-000000000001"
 ENDED_ID = "0199aaaa-0000-7000-8000-000000000002"
@@ -22,17 +21,16 @@ class OwnerAndOpenCase(FixtureCase):
         """실행 중인 프로세스가 argv로 이름을 부르거나 작업 폴더가 안에 있는 스크래치 폴더는 후보가 되지 않는다."""
         # given
         named, inside, free = self.scratch("argv-named"), self.scratch("cwd-inside"), self.scratch("unheld")
-        self.wait_ready(self.spawn(HOLD_CODE, str(named)))
-        self.wait_ready(self.spawn(cwd=inside))
+        environment = self.probe_environment(process_args=f"demo-command {named}", open_paths=(inside,))
         # when
-        result = self.survey("--host", "claude")
+        result = self.survey("--host", "claude", environment=environment)
         # then
         by_name = self.item(result, "argv-named")
         self.assertEqual("report-only", by_name["verdict"])
         self.assertIn("owner", self.checks_of(by_name))
         by_cwd = self.item(result, "cwd-inside")
         self.assertEqual("report-only", by_cwd["verdict"])
-        self.assertTrue(self.checks_of(by_cwd) & {"owner", "open"})
+        self.assertEqual({"open"}, self.checks_of(by_cwd))
         self.assertEqual("candidate", self.item(result, "unheld")["verdict"])
         self.assertTrue(free.exists())
 
@@ -40,9 +38,9 @@ class OwnerAndOpenCase(FixtureCase):
         """자식 프로세스가 안의 파일을 열어 둔 스크래치 폴더는 open 검사에서 실패한다."""
         # given
         held = self.scratch("held-session")
-        self.hold_open(held / "data.bin")
+        environment = self.probe_environment(open_paths=(held / "data.bin",))
         # when
-        result = self.survey("--host", "claude")
+        result = self.survey("--host", "claude", environment=environment)
         # then
         item = self.item(result, "held-session")
         self.assertEqual("report-only", item["verdict"])
@@ -93,9 +91,9 @@ class OwnerAndOpenCase(FixtureCase):
         self.write(self.codex / "sessions" / days["unnamed"] / "rollout-without-id.jsonl")
         self.write(self.codex / "sessions" / days["ended"] / f"rollout-2026-01-07T10-00-00-{ENDED_ID}.jsonl")
         self.age(self.codex / "sessions")
-        self.wait_ready(self.spawn(HOLD_CODE, "resume", LIVE_ID))
+        environment = self.probe_environment(process_args=f"demo-command resume {LIVE_ID}")
         # when
-        result = self.survey("--host", "codex")
+        result = self.survey("--host", "codex", environment=environment)
         # then
         named, unnamed = self.item(result, days["named"]), self.item(result, days["unnamed"])
         self.assertEqual(("report-only", {"owner"}), (named["verdict"], self.checks_of(named)))
@@ -279,26 +277,11 @@ class RecentOutsideGitCase(FixtureCase):
 
 
 class MissingCommandCase(FixtureCase):
-    def probe_environment(self, *available: str, failing: str | None = None) -> dict[str, str]:
-        commands = self.root / ("probes-" + "-".join(available) + (f"-failed-{failing}" if failing else ""))
-        commands.mkdir()
-        outputs = {
-            "ps": "101 Mon Jan  5 00:00:00 2026 demo-command\n",
-            "lsof": "n/tmp/work/demo-open\n",
-            "git": "",
-        }
-        for name in available:
-            script = commands / name
-            script.write_text(f"#!/bin/sh\nprintf '%s' {shlex.quote(outputs[name])}\nexit {int(name == failing)}\n",
-                              encoding="utf-8")
-            script.chmod(0o755)
-        return self.env(PATH=str(commands))
-
     def test_without_lsof_candidates_become_report_only_open(self) -> None:
         """lsof를 쓸 수 없으면 후보였던 항목도 open 검사가 알 수 없음으로 실패해 보고 전용이 된다."""
         # given
         self.scratch("any-session")
-        environment = self.probe_environment("ps", "git")
+        environment = self.probe_environment(missing="lsof")
         # when
         result = self.survey("--host", "claude", environment=environment)
         # then
@@ -310,7 +293,7 @@ class MissingCommandCase(FixtureCase):
         """ps를 쓸 수 없으면 owner 검사가 알 수 없음으로 실패해 아무것도 후보가 되지 않는다."""
         # given
         self.scratch("any-session")
-        environment = self.probe_environment("lsof", "git")
+        environment = self.probe_environment(missing="ps")
         # when
         result = self.survey("--host", "claude", environment=environment)
         # then
@@ -326,7 +309,7 @@ class MissingCommandCase(FixtureCase):
         cases = {"lsof": "open", "ps": "owner"}
         for command, check in cases.items():
             with self.subTest(command=command):
-                environment = self.probe_environment("ps", "lsof", "git", failing=command)
+                environment = self.probe_environment(failing=command)
                 # when
                 result = self.survey("--host", "claude", environment=environment)
                 # then
@@ -339,10 +322,9 @@ class MissingCommandCase(FixtureCase):
         """삭제할 때 lsof가 0이 아닌 종료 코드로 끝나면 선택 항목을 open 때문에 건너뛰고 지우지 않는다."""
         # given
         target = self.scratch("chosen-session")
-        healthy = self.probe_environment("ps", "lsof", "git")
-        merged = self.offer_all(self.survey("--host", "claude", environment=healthy))
+        merged = self.offer_all(self.survey("--host", "claude"))
         arguments = ["delete", "--plan", str(self.out / "plan.json"), "--select", str(self.item(merged, "chosen-session")["id"])]
-        failing = self.probe_environment("ps", "lsof", "git", failing="lsof")
+        failing = self.probe_environment(failing="lsof")
         # when
         result = self.run_script(*arguments, environment=failing)
         # then

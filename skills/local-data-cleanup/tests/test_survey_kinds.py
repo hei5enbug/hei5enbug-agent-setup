@@ -99,10 +99,9 @@ class PluginVersionCase(FixtureCase):
         """argv[0]의 이름이 claude인 프로세스가 갱신 시각보다 먼저 시작했으면 낮은 버전은 owner 때문에 보고 전용이다."""
         # given
         self.install_plugin(FUTURE_UPDATE)
-        (self.root / "bin").mkdir()
-        self.wait_ready(self.spawn(argv0=str(self.root / "bin" / "claude")))
+        environment = self.probe_environment(process_args=str(self.root / "bin" / "claude"))
         # when
-        result = self.survey("--host", "claude")
+        result = self.survey("--host", "claude", environment=environment)
         # then
         old = self.item(result, "demo-plugin/1.0.0")
         self.assertEqual("report-only", old["verdict"])
@@ -113,10 +112,16 @@ class PluginVersionCase(FixtureCase):
         """argv[0]를 지정해 띄운 자식은 인터프리터 빌드와 상관없이 ps의 args 첫 토큰이 그 이름이다."""
         # given
         name = str(self.root / "bin" / "claude")
-        process = self.spawn(argv0=name)
-        self.wait_ready(process)
-        # when
-        done = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(process.pid)], capture_output=True, text=True, check=True)
+        with subprocess.Popen(
+            [name, "-c", "read line"], executable="/bin/sh", stdin=subprocess.PIPE, cwd=self.work, env=self.env(),
+        ) as process:
+            # when
+            try:
+                done = subprocess.run(
+                    ["ps", "-ww", "-o", "args=", "-p", str(process.pid)], capture_output=True, text=True, check=True,
+                )
+            except (FileNotFoundError, PermissionError) as error:
+                self.skipTest(f"cannot run ps: {error}")
         # then
         self.assertEqual(name, done.stdout.split()[0])
 
@@ -275,7 +280,7 @@ class DefaultRootCase(FixtureCase):
         """CLAUDE_CONFIG_DIR와 CODEX_HOME이 있으면 그 경로를 쓰고 플러그인 캐시는 Claude 폴더 아래로 따라간다."""
         # given
         claude, codex = self.root / "env-claude", self.root / "env-codex"
-        environment = self.env(CLAUDE_CONFIG_DIR=str(claude), CODEX_HOME=str(codex))
+        environment = {**self.script_environment, "CLAUDE_CONFIG_DIR": str(claude), "CODEX_HOME": str(codex)}
         arguments = ["survey", "--host", "both", "--temp-root", str(self.temp), "--out", str(self.out / "s.json")]
         # when
         result = self.run_script(*arguments, environment=environment)
