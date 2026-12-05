@@ -137,6 +137,16 @@ def parent_pid_ps(pid: int) -> int | None:
     return int(value) if result.returncode == 0 and value.isdigit() else None
 
 
+def process_cwd(pid: int) -> str | None:
+    if sys.platform == "darwin":
+        output = command_output(["lsof", "-nP", "-a", "-p", str(pid), "-d", "cwd", "-Fn"])
+        return next((line[1:] for line in (output or "").splitlines() if line.startswith("n/")), None)
+    try:
+        return os.readlink(f"/proc/{pid}/cwd")
+    except OSError:
+        return None
+
+
 def terminate_process(pid: int) -> None:
     os.kill(pid, signal.SIGTERM)
 
@@ -176,6 +186,7 @@ class ProcessOs:
     open_files: Callable[[int], list[str]] = open_files_lsof
     parent_pid: Callable[[int], int | None] = parent_pid_ps
     terminate: Callable[[int], None] = terminate_process
+    cwd: Callable[[int], str | None] = process_cwd
 
 
 def command_output(argv: Sequence[str]) -> str | None:

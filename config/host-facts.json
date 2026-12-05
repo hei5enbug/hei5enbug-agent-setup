@@ -1308,6 +1308,21 @@
           "contains": "def preserved_directory"
         }
       ]
+    },
+    {
+      "id": "claude-mcp-command-line-configuration",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code 2.1.336 accepts MCP configurations as files or inline JSON, and strict MCP configuration excludes other sources.",
+      "doc_url": "local evidence: Claude Code 2.1.336 --help, --mcp-config and --strict-mcp-config",
+      "quote": "Load MCP servers from JSON files or strings (space-separated). Only use MCP servers from --mcp-config, ignoring all other MCP configurations.",
+      "verified_on": "2026-12-05",
+      "lines": [
+        {
+          "file": "skills/orca-plugin-refresh/scripts/refresh_mcp.py",
+          "contains": "\"--strict-mcp-config\" not in options"
+        }
+      ]
     }
   ]
 }

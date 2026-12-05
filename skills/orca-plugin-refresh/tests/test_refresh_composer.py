@@ -10,6 +10,7 @@ import pytest
 from test_orca_plugin_refresh import FakeOrca, terminal
 from test_refresh_resume import HANDLE, SESSION_ID, ResumeCase
 
+import refresh_composer
 import refresh_core
 import refresh_process
 import refresh_sessions
@@ -32,7 +33,7 @@ class ComposerCase(ResumeCase):
     def setUp(self):
         super().setUp()
         system = replace(self.processes.system(), started_at=lambda pid: 1796342400.0)
-        self.enterContext(patch.object(refresh_sessions, "ProcessOs", return_value=system))
+        self.enterContext(patch.object(refresh_composer, "ProcessOs", return_value=system))
 
     def test_제안과_입력이_같아도_사용자가_쓴_글을_키를_보내지_않고_보호한다(self):
         # given
@@ -47,17 +48,20 @@ class ComposerCase(ResumeCase):
         self.assertEqual(self.fake.keystrokes, [])
         self.assertEqual(self.fake.draft(HANDLE), SUGGESTION)
 
-    def test_기록과_일치하는_제안만_보이면_확인_키를_보내지_않고_재개한다(self):
+    def test_제안과_입력을_구분할_수_없으면_확인한_뒤_재개한다(self):
         # given
         self.fake.ghosts[HANDLE] = SUGGESTION
         write_record(self.temp.name)
+        keys = self.fake.keystrokes
 
         # when
         result = self.resume()
 
         # then
         self.assertEqual(result["sessions"][0]["status"], "done")
-        self.assertEqual(self.fake.keystrokes, [])
+        self.assertTrue(keys)
+        self.assertEqual(keys[::2], [(HANDLE, "x")] * (len(keys) // 2))
+        self.assertEqual(keys[1::2], [(HANDLE, "\x7f")] * (len(keys) // 2))
         self.assertEqual(self.exits(), ["/exit"])
 
     def test_시작보다_오래된_기록이면_기존_확인_키를_보낸다(self):
@@ -73,9 +77,23 @@ class ComposerCase(ResumeCase):
         self.assertIsNone(reason)
         self.assertEqual(self.fake.keystrokes, [(HANDLE, "x"), (HANDLE, "\x7f")])
 
+    def test_기록_갱신에_실패하면_이전_제안과_같은_입력도_보호한다(self):
+        # given
+        write_record(self.temp.name)
+        self.fake.typed[HANDLE] = SUGGESTION
+
+        # when
+        result = self.resume()
+
+        # then
+        self.assertEqual(result["sessions"][0]["detail"], "unsent_input")
+        self.assertEqual(self.exits(), [])
+        self.assertEqual(self.fake.draft(HANDLE), SUGGESTION)
+
 
 @pytest.mark.parametrize(("draft", "typed", "written_at", "session", "expected", "waits"), [
-    pytest.param(SUGGESTION, "", "2026-12-04T00:00:02+00:00", SESSION_ID, "empty", [], id="제안만 있으면 비어 있다"),
+    pytest.param("", "", "2026-12-04T00:00:02+00:00", SESSION_ID, "empty", [], id="화면과 기록 모두 비어 있으면 입력이 없다"),
+    pytest.param(SUGGESTION, "", "2026-12-04T00:00:02+00:00", SESSION_ID, "unknown", [5.0], id="제안과 입력을 구분할 수 없으면 미확인이다"),
     pytest.param(SUGGESTION, SUGGESTION, "2026-12-04T00:00:02+00:00", SESSION_ID, "text", [], id="제안과 같아도 사용자가 썼으면 입력이다"),
     pytest.param("[Pasted text #1 +12 lines]", None, None, None, "text", [], id="기록 없이도 붙여넣기 표시는 입력이다"),
     pytest.param("[Image #1]", None, None, None, "text", [], id="기록 없이도 이미지 표시는 입력이다"),
@@ -99,10 +117,9 @@ def test_읽기_전용_판정은_키를_보내지_않는다(tmp_path, monkeypatc
         write_record(tmp_path, typed, written_at=written_at, session=session)
     fake = FakeOrca([terminal(HANDLE, "claude")], typed={HANDLE: draft})
     delays = []
-    verdict = getattr(refresh_sessions, "read_claude_draft", lambda *args, **kwargs: "unavailable")
 
     # when
-    state = verdict(fake, HANDLE, delays.append, marker=marker, system=system)
+    state = refresh_composer.read_claude_draft(fake, HANDLE, delays.append, marker=marker, system=system)
 
     # then
     assert state == expected

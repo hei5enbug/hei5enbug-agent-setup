@@ -51,6 +51,7 @@ from refresh_codex_session import gate_sessions, refreshable_now  # noqa: E402
 from refresh_orca import LazyOrca, Orca  # noqa: E402
 from refresh_orphans import run_close, run_orphans  # noqa: E402
 from refresh_interrupt import interrupt_apply, send_continue  # noqa: E402
+from refresh_memory_cli import add_memory_parser, command_memory_sweep, dispatch_memory_sweep  # noqa: E402
 from refresh_manual import ACTIONS as MANUAL_ACTIONS, RESULTS as MANUAL_RESULTS, run_record_manual  # noqa: E402
 from refresh_questions import (  # noqa: E402
     CHOICES, CODEX_INSTALL, codex_question_record, merge_reasons, origin_view, question_record, question_view, reuse_answers,
@@ -521,10 +522,6 @@ def command_decide(run_id: str, answers: Sequence[str], spawn: Callable[[str], i
     return decide.command_decide(run_id, answers, spawn, system, sleep, decide_codex, lambda: Orca())
 
 
-def error_result(error: RefreshError) -> dict:
-    return {"ok": False, "error": {"code": error.code, "message": error.message}}
-
-
 def refresh_steps(run_id: str, mode: str, apply: bool, pending: bool) -> dict:
     if pending:
         hand_codex_job(run_id, spawn_self_apply)
@@ -536,7 +533,7 @@ def refresh_steps(run_id: str, mode: str, apply: bool, pending: bool) -> dict:
         try:
             results[name] = step()
         except RefreshError as error:
-            results[name] = error_result(error)
+            results[name] = core.error_result(error)
     return results
 
 
@@ -561,12 +558,12 @@ def command_refresh(also: Sequence[str], installed: bool, mode: str) -> tuple[di
     else:
         results, reason, failed = continuation.run_installed(script, run_id, mode, DEFAULT_APPLY_SECONDS, apply, pending)
         if failed is not None:
-            output.update(error_result(RefreshError("installed_script_failed", f"The installed script exited with status {failed}.")))
+            output.update(core.error_result(RefreshError("installed_script_failed", f"The installed script exited with status {failed}.")))
             return output, failed
         if reason is not None:
             update["script_warning"] = {"code": "installed_script_start_failed", "script": str(script), "reason": reason}
             if not here.is_file():
-                output.update(error_result(RefreshError("installed_script_start_failed", "The running script is no longer available.")))
+                output.update(core.error_result(RefreshError("installed_script_start_failed", "The running script is no longer available.")))
                 return output, None
             save_script(here)
             results = refresh_steps(run_id, mode, apply, pending)
@@ -711,12 +708,6 @@ def command_status(run_id: str) -> dict:
     }
 
 
-def command_memory_sweep(*args, **kwargs):
-    from refresh_memory import command_memory_sweep as sweep
-
-    return sweep(*args, **kwargs)
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -738,11 +729,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if name == "apply":
             sub.add_argument("--timeout-seconds", type=int, default=DEFAULT_APPLY_SECONDS)
     commands.add_parser("self-apply").add_argument("--run-id", required=True)
-    memory = commands.add_parser("memory-sweep")
-    memory.add_argument("--mode", choices=("off", "log", "on"), default="log")
-    memory.add_argument("--initiator", required=True)
-    memory.add_argument("--session-id", required=True)
-    memory.add_argument("--lock-fd", type=int)
+    add_memory_parser(commands)
     decide = commands.add_parser("decide")
     decide.add_argument("--run-id", required=True)
     decide.add_argument("--answer", action="append", required=True, metavar="QUESTION=wait|interrupt|end|skip")
@@ -772,8 +759,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     exit_status = None
     try:
         if args.command == "memory-sweep":
-            command_memory_sweep(args.mode, args.initiator, args.session_id, lock_fd=args.lock_fd)
-            return 0
+            return dispatch_memory_sweep(args)
         if args.command == "self-apply":
             return command_self_apply(args.run_id)
         if args.command == "update":
@@ -799,7 +785,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             output = command_status(args.run_id)
     except RefreshError as error:
-        output = {"ok": False, "error": {"code": error.code, "message": error.message}}
+        output = core.error_result(error)
         if "entry" in error.details:
             output = {"ok": False, "status": "error", "code": error.code, "entry": error.details["entry"], "error": output["error"]}
     print(json.dumps(output, ensure_ascii=False, indent=1))

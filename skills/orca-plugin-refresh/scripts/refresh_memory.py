@@ -12,23 +12,24 @@ import sys
 import tempfile
 import time
 from collections import defaultdict
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
 import parallel_limit
-from approval_state import redact
 import refresh_claims as claims
 import refresh_sessions as sessions
+from refresh_composer import read_claude_draft
 from refresh_core import HANDLE, RefreshError, claude_session_id, exclusive, now, plugin_state_path, read_marker, run, state_root
 from refresh_dialog import dialog_open
 from refresh_host_record import message_content, plain_text, record_state
 from refresh_orca import Orca
-from refresh_process import ProcessOs, SessionProcess, find_session_process, installed_release, launch_arguments
+from refresh_mcp import mcp_commands, safe_resume_line
+from refresh_process import (ProcessOs, SessionProcess, find_session_process, installed_release, launch_arguments,
+                             scan_session_processes)
 from refresh_reload import screen_report
 from refresh_resume import READY_TIMEOUT, RECORD_REASONS, end_and_resume, resume_line, wait_for
-from refresh_screen import screen_host
-from refresh_sessions import read_claude_draft
+from refresh_screen import screen_host, shell_prompt_empty
 
 OPEN_MCP = re.compile(r"(?:^|[_-])(?:open|begin|start|connect|attach|create_session)(?:$|[_-])", re.I)
 CLOSE_MCP = re.compile(r"(?:^|[_-])(?:close|commit|rollback|end|stop|detach|disconnect)(?:$|[_-])", re.I)
@@ -44,35 +45,6 @@ class Sample:
     mcp_footprint_mib: dict[str, float]
     non_mcp_children: bool | None
     problem: str | None = None
-
-
-def mcp_commands(argv):
-    commands = {}
-    for index, token in enumerate(argv):
-        name, equals, value = token.partition("=")
-        if name != "--mcp-config":
-            continue
-        sources = [value] if equals else []
-        if not equals:
-            for value in argv[index + 1:]:
-                if value.startswith("-"):
-                    break
-                sources.append(value)
-        for source in sources:
-            try:
-                config = json.loads(source)
-            except ValueError:
-                continue
-            servers = config.get("mcpServers") if isinstance(config, dict) else None
-            if not isinstance(servers, dict):
-                continue
-            for server, entry in servers.items():
-                if not isinstance(entry, dict) or entry.get("type", "stdio") != "stdio":
-                    continue
-                cmd, args = entry.get("command"), entry.get("args", [])
-                if isinstance(cmd, str) and isinstance(args, list) and all(isinstance(arg, str) for arg in args):
-                    commands[(Path(cmd).name, *args)] = server
-    return commands
 
 
 def process_children() -> dict[int, list[int]]:
@@ -99,11 +71,11 @@ def physical_bytes(pid: int) -> int | None:
 
 
 def sample_tree(process, children, system) -> Sample:
-    commands = mcp_commands(process.argv)
+    commands, incomplete = mcp_commands(process, system) if children.get(process.pid) else ({}, False)
     pending = [process.pid]
     visited = set()
     footprints = defaultdict(int)
-    total, available, non_mcp = 0, True, False
+    total, available, non_mcp, unknown = 0, True, False, False
     while pending:
         pid = pending.pop()
         server = None
@@ -112,11 +84,17 @@ def sample_tree(process, children, system) -> Sample:
         visited.add(pid)
         if pid != process.pid:
             child = system.read_args(pid)
-            if child is not None and child[0]:
+            if child is None or not child[0]:
+                unknown = True
+            else:
                 argv = child[0]
-                server = commands.get((Path(argv[0]).name, *argv[1:]))
-            if server is None:
-                non_mcp = True
+                key = (Path(argv[0]).name, *argv[1:])
+                server = commands.get(key)
+                if server is None:
+                    if incomplete or key in commands:
+                        unknown = True
+                    else:
+                        non_mcp = True
         size = physical_bytes(pid)
         if size is None:
             available = False
@@ -126,7 +104,8 @@ def sample_tree(process, children, system) -> Sample:
                 footprints[server] += size
         pending.extend(children.get(pid, ()))
     return Sample(process, round(total / MIB, 2) if available else None,
-                  {key: round(value / MIB, 2) for key, value in footprints.items()}, non_mcp)
+                  {key: round(value / MIB, 2) for key, value in footprints.items()},
+                  None if unknown and not non_mcp else non_mcp, "mcp_attribution_unknown" if unknown else None)
 
 
 def orca_agent_rows(orca: Orca) -> dict:
@@ -385,6 +364,41 @@ def save_notice(notice: str) -> None:
     name.rename(name.with_suffix(".txt"))
 
 
+@contextmanager
+def guard_failed_restart(orca, handle, system, exit_attempted):
+    try:
+        yield
+    except (OSError, RefreshError) as error:
+        if exit_attempted():
+            reason = error.code if isinstance(error, RefreshError) else "resume_io_error"
+            try:
+                safe = close_failed_shell(orca, handle, system)
+            except (OSError, RefreshError):
+                safe = False
+            if not safe:
+                raise RefreshError(f"{reason}_and_shell_safety_unconfirmed", "The terminal could not be secured.") from error
+        raise
+
+
+def close_failed_shell(orca, handle, system) -> bool:
+    if not any(item.get("handle") == handle for item in orca.terminals()):
+        return True
+    lines, draft = orca.screen(handle)
+    if screen_host(lines) == "claude":
+        return find_session_process(handle, system) is not None
+    if not shell_prompt_empty(lines) or draft not in (None, ""):
+        return False
+    for host in ("claude", "codex"):
+        found, unreadable = scan_session_processes(handle, system, host)
+        if found or unreadable:
+            return False
+    lines, draft = orca.screen(handle)
+    if not shell_prompt_empty(lines) or draft not in (None, ""):
+        return False
+    orca.close(handle)
+    return all(item.get("handle") != handle for item in orca.terminals())
+
+
 def restart_candidate(orca, terminal, sample, line, mail_hold, system, sleep, final_check, measure):
     handle = terminal["handle"]
     worktree = terminal.get("worktreePath")
@@ -393,14 +407,18 @@ def restart_candidate(orca, terminal, sample, line, mail_hold, system, sleep, fi
     session = claude_session_id(marker)
     if process is None or session is None or not isinstance(worktree, str) or not line:
         return "skipped", "resume_details_unavailable"
-    if redact(line) != line or "\n" in line or "\r" in line:
+    if safe_resume_line(line, hide_paths=False) != line or "\n" in line or "\r" in line:
         return "skipped", "resume_line_sensitive"
     receipt = None
     resumed_ok = False
+    before = None
+
+    def exit_attempted():
+        return before is not None and receipt is not None
+
     try:
-        with claims.pinned(handle, strict=True):
+        with claims.pinned(handle, strict=True), guard_failed_restart(orca, handle, system, exit_attempted):
             receipt = mail_hold.hold(handle)
-            before = None
 
             def ready(live):
                 nonlocal before
@@ -531,7 +549,8 @@ def command_memory_sweep(mode: str, initiator: str, origin_session: str, *, lock
                 write_log({
                     "time": now(), "terminal": handle, "footprint_mib": sample.footprint_mib,
                     "mcp_footprint_mib": sample.mcp_footprint_mib, "idle_minutes": age, "verdict": verdict,
-                    "reason": reason, "resume_line": redact(line) if line else None,
+                    "reason": reason, "resume_line": safe_resume_line(line),
+                    **({"mcp_attribution": "unknown"} if sample.problem == "mcp_attribution_unknown" else {}),
                     **({"mail_hold": "mail_hold_unavailable"} if mode == "on" and mail_hold is None else {}),
                 })
                 if verdict == "failed":

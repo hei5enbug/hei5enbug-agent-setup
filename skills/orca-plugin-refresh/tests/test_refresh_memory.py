@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -8,9 +9,11 @@ import pytest
 
 from test_orca_plugin_refresh import (CLAUDE_EMPTY, FINISHED_TURN, RUNNING_TURN, FakeOrca, assistant_record,
                                       refresh, terminal, tool_use, user_record, write_records)
-from test_refresh_resume import FakeProcesses, HANDLE, ResumeCase, SESSION_ID
+from test_refresh_resume import FakeProcesses, HANDLE, ResumeCase, SESSION_ID, SHELL_AFTER_EXIT
 
 import refresh_core
+import refresh_memory
+from refresh_process import SessionProcess
 
 
 def sweep(*args, **kwargs):
@@ -38,8 +41,9 @@ def test_후보를_메모리순으로_기록하고_터미널에는_쓰지_않는
                      terminal("demo-other", "codex"), terminal("demo-self", "claude")])
     footprints = {"demo-b": 300, "demo-a": 500}
     def measurements(handle):
-        from refresh_memory import Sample
-        return Sample(None, footprints[handle], {"demo-server": 20}, False)
+        unknown = handle == "demo-b"
+        return refresh_memory.Sample(None, footprints[handle], {"demo-server": 20}, None if unknown else False,
+                                     "mcp_attribution_unknown" if unknown else None)
 
     # when
     sweep(mode, "demo-self", "demo-session", orca=fake, pressure=lambda: level, measurements=measurements,
@@ -50,6 +54,7 @@ def test_후보를_메모리순으로_기록하고_터미널에는_쓰지_않는
     assert [row["terminal"] for row in rows] == expected
     assert [row["footprint_mib"] for row in rows] == [footprints[handle] for handle in expected]
     assert [row["mcp_footprint_mib"] for row in rows] == [{"demo-server": 20} for _ in expected]
+    assert [row.get("mcp_attribution") for row in rows] == [None if handle == "demo-a" else "unknown" for handle in expected]
     assert all(row["idle_minutes"] == 90 and row["verdict"] == "would_resume" for row in rows)
     if mode == "on":
         assert all(row["mail_hold"] == "mail_hold_unavailable" for row in rows)
@@ -72,6 +77,58 @@ def test_검사_잠금이_이미_있으면_새_후보를_기록하지_않는다(
     # then
     assert checks == []
     assert logs(tmp_path) == []
+
+
+def test_MCP_인라인_설정의_토큰을_메모리_로그에_남기지_않는다(tmp_path, monkeypatch):
+    # given
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setenv("ORCA_USER_DATA_PATH", str(tmp_path))
+    fake = FakeOrca([terminal("demo-a", "claude")])
+    config = '{"mcpServers":{"demo":{"command":"demo","env":{"DEMO_TOKEN":"fictional-demo-value"}}}}'
+    line = shlex.join(["claude", "--mcp-config", config, f"--mcp-config={config}", "--resume", SESSION_ID])
+
+    # when
+    sweep("log", "demo-self", "demo-session", orca=fake, pressure=lambda: 2,
+          measurements=lambda _: refresh_memory.Sample(None, 40, {}, False),
+          check=lambda *args: (90, "skipped", "permission_grants_unknown", line))
+
+    # then
+    logged = logs(tmp_path)[0]["resume_line"]
+    assert "fictional-demo-value" not in logged
+    assert "DEMO_TOKEN" not in logged
+    assert "--resume" in logged and SESSION_ID in logged
+    assert fake.sent == []
+
+
+@pytest.mark.parametrize(("source", "footprints", "reason"), [
+    pytest.param("absolute", {"demo": 20}, None, id="설정 파일에서 MCP 서버의 메모리를 찾는다"),
+    pytest.param("relative", {"demo": 20}, None, id="상대 경로는 대상 세션의 작업 폴더에서 찾는다"),
+    pytest.param("inline", {"demo": 20}, None, id="인라인 설정에서 MCP 서버의 메모리를 찾는다"),
+    pytest.param("missing", {}, "mcp_attribution_unknown", id="설정 파일을 읽을 수 없으면 분류를 알 수 없다고 기록한다"),
+    pytest.param("implicit", {}, "mcp_attribution_unknown", id="다른 MCP 설정이 적용될 수 있으면 분류를 미확인으로 둔다"),
+])
+def test_MCP_설정_파일로_하위_프로세스를_분류한다(tmp_path, monkeypatch, source, footprints, reason):
+    # given
+    config = tmp_path / "demo-mcp.json"
+    contents = '{"mcpServers":{"demo":{"command":"demo-mcp","args":["stdio"]}}}'
+    if source in ("absolute", "relative"):
+        config.write_text(contents)
+    argv = ("claude",)
+    if source != "implicit":
+        value = {"relative": config.name, "inline": contents}.get(source, str(config))
+        argv += ("--strict-mcp-config", "--mcp-config", value)
+    process = SessionProcess(101, argv, {}, None)
+    system = SimpleNamespace(read_args=lambda _: (["/tmp/work/demo-mcp", "stdio"], {}), cwd=lambda _: str(tmp_path))
+    monkeypatch.setattr(refresh_memory, "physical_bytes", lambda _: 20 * 1024 * 1024)
+
+    # when
+    sample = refresh_memory.sample_tree(process, {101: [102]}, system)
+
+    # then
+    assert sample.footprint_mib == 40
+    assert sample.mcp_footprint_mib == footprints
+    assert sample.non_mcp_children is (False if reason is None else None)
+    assert sample.problem == reason
 
 
 @pytest.mark.parametrize(("condition", "expected"), [
@@ -235,4 +292,20 @@ class MemoryResumeCase(ResumeCase):
         self.assertIn("2 held messages", self.comment)
         notice = (Path(self.temp.name) / "hei5enbug-agent-setup" / "memory-resume-notices")
         self.assertTrue(any(self.line() in item.read_text() and "2 held messages" in item.read_text() for item in notice.glob("*.txt")))
+        self.assertEqual([row["terminal"] for row in logs(self.temp.name)], [HANDLE])
+
+    def test_재시작에_실패해_빈_셸만_남으면_터미널을_닫는다(self):
+        # given
+        self.fake.list.append(terminal("demo-b", "claude"))
+        self.fake.on_send = lambda fake, handle, line: self.simulate(fake, handle, line) if line == "/exit" else None
+        self.fake.close = lambda handle: self.fake.list.remove(
+            next(item for item in self.fake.list if item["handle"] == handle))
+
+        # when
+        self.run_sweep()
+
+        # then
+        self.assertEqual(self.fake.screens[HANDLE], SHELL_AFTER_EXIT)
+        self.assertEqual([item["handle"] for item in self.fake.terminals()], ["demo-b"])
+        self.assertNotIn(("deliver", 2), self.events)
         self.assertEqual([row["terminal"] for row in logs(self.temp.name)], [HANDLE])

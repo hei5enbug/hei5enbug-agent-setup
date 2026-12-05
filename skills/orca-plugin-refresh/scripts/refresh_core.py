@@ -38,6 +38,10 @@ class RefreshError(Exception):
         self.details = details or {}
 
 
+def error_result(error: RefreshError) -> dict:
+    return {"ok": False, "error": {"code": error.code, "message": error.message}}
+
+
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 

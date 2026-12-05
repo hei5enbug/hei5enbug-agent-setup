@@ -60,11 +60,11 @@
   the probe or the send itself remains a race.
 - Read the Claude Code draft with `orca terminal read --screen --json` and compare it with the input record.
   Use the record only for the marker's conversation and when it was written after the session's process started.
-  A matching typed hash, a paste or image placeholder, or a newline means typed input. When the recorded typed
-  length is zero, a blank draft or one matching the suggestion hash means the line is empty. The record stores hashes
-  and a length, and never stores the input or suggestion itself.
-- If the draft and record still disagree after a second read five seconds later, use the existing probe for a stable
-  non-blank draft. Type one `x` and send one backspace only when it exactly replaced a suggestion or was inserted at
+  A matching typed hash, a paste or image placeholder, or a newline means typed input. A blank draft and an empty
+  input record agree that the line is empty. The record stores hashes and a length. A nonblank draft that matches
+  a recorded suggestion is ambiguous because a failed record update can leave that same suggestion hash on disk.
+- Use the probe when a nonblank draft stays ambiguous across reads five seconds apart.
+  Type one `x` and send one backspace only when it exactly replaced a suggestion or was inserted at
   the cursor. Confirm the original draft. When Orca omits `draft`, treat it as empty only when the screen shows an
   empty Claude Code input line. If the read fails, keep polling without typing.
 - When the verdict is typed text of one line without a paste or image placeholder or a leading `-`, the script

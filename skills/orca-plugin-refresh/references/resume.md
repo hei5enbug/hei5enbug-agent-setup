@@ -80,7 +80,12 @@ For each named Claude Code terminal, in this order, it:
   a readable inbox with no unread delivery due, reproducible launch arguments, and a session the sweep can claim.
   Skip on unresolved MCP state, changed runtime options, open tasks, unconfirmed approvals or permission mode,
   a plugin load error, or any missing evidence. The eligibility checks send no keys.
+  Keep the task-list check until resume with open tasks has been verified.
 - In `log` mode, append a JSON line per checked candidate to `memory-resume.jsonl` in the plugin state folder.
   Each row records the time, terminal, process-tree and identified MCP footprints, idle minutes, verdict, reason,
-  and resume line. `on` also logs with `mail_hold_unavailable` until mail delivery can be held through the restart.
-  Keep the task-list check until resume with open tasks has been verified.
+  and resume line with configuration arguments redacted. Match child processes against inline and file-based MCP
+  launch configurations. Report `mcp_attribution: unknown` when a child might belong to an unresolved configuration.
+  `on` also logs with `mail_hold_unavailable` until mail delivery can be held through the restart.
+- If a restart under a mail hold fails, keep mail held and stop the sweep. Close the target terminal only after
+  confirming it contains an empty shell and no agent process. Report `shell_safety_unconfirmed` in the failure
+  reason when the shell could not be secured.
