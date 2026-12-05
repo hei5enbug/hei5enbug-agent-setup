@@ -8,6 +8,7 @@ the wrapper, which writes them into the DOM for `--dump-dom`; a second Chrome ru
 
 from __future__ import annotations
 
+import contextlib
 import html
 import json
 import os
@@ -40,6 +41,8 @@ BUILD_TIMEOUT_SECONDS = 60
 CHROME_TIMEOUT_SECONDS = 60
 VIRTUAL_TIME_MS = 1500
 CHROME_POLL_SECONDS = 0.1
+PROFILE_REMOVE_ATTEMPTS = 50
+PROFILE_REMOVE_WAIT_SECONDS = 0.1
 OVERFLOW_TOLERANCE_PX = 1
 RESULT_PATTERN = re.compile(r'<pre id="out">(.*?)</pre>', re.DOTALL)
 
@@ -207,11 +210,36 @@ def end_group(process: subprocess.Popen) -> None:
     process.wait()
 
 
+@contextlib.contextmanager
+def chrome_profile() -> Any:
+    """Yield a new Chrome profile folder and remove it afterwards.
+
+    Chrome's helpers can keep writing to the profile briefly after their group is killed, mostly under load, so removal
+    retries; a folder they still hold after the last try stays in the temporary directory instead of failing the check."""
+    folder = Path(tempfile.mkdtemp(prefix="render-profile-"))
+    try:
+        yield folder
+    finally:
+        remove_profile(folder)
+
+
+def remove_profile(folder: Path) -> None:
+    for _ in range(PROFILE_REMOVE_ATTEMPTS):
+        try:
+            shutil.rmtree(folder)
+            return
+        except FileNotFoundError:
+            return
+        except OSError:
+            time.sleep(PROFILE_REMOVE_WAIT_SECONDS)
+    shutil.rmtree(folder, ignore_errors=True)
+
+
 def measure(chrome: str, build: Path, widths: Sequence[int], interrupt: Any = None) -> dict[str, dict[str, Any]]:
     wrapper = build / "measure.html"
     wrapper.write_text(wrapper_html(widths), encoding="utf-8")
-    with tempfile.TemporaryDirectory(prefix="render-profile-") as profile:
-        done = run_chrome(chrome_command(chrome, Path(profile), "--dump-dom", wrapper.as_uri()), interrupt)
+    with chrome_profile() as profile:
+        done = run_chrome(chrome_command(chrome, profile, "--dump-dom", wrapper.as_uri()), interrupt)
     found = RESULT_PATTERN.search(done.stdout or "")
     text = html.unescape(found.group(1)).strip() if found else ""
     if not text:
@@ -223,8 +251,8 @@ def screenshot(chrome: str, build: Path, width: int, height: int, target: Path, 
     wrapper = build / f"shot-{width}.html"
     wrapper.write_text(wrapper_html([width], {width: height}), encoding="utf-8")
     window = f"{max(width, MIN_WINDOW_WIDTH)},{height}"
-    with tempfile.TemporaryDirectory(prefix="render-profile-") as profile:
-        run_chrome(chrome_command(chrome, Path(profile), f"--window-size={window}", f"--screenshot={target}", wrapper.as_uri()),
+    with chrome_profile() as profile:
+        run_chrome(chrome_command(chrome, profile, f"--window-size={window}", f"--screenshot={target}", wrapper.as_uri()),
                    interrupt)
     if not target.is_file() or target.stat().st_size == 0:
         raise RenderFailed(f"Chrome wrote no screenshot for {width} px")

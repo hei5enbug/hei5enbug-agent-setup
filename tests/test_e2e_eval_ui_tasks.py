@@ -94,6 +94,34 @@ class UiTaskCase(unittest.TestCase):
         path.write_text(path.read_text(encoding="utf-8") + text, encoding="utf-8")
 
 
+class ChromeProfileCleanupTest(unittest.TestCase):
+    """Chrome helpers can still write to the profile when the browser group ends under load."""
+
+    def test_프로필_폴더를_처음_지울_때_비어_있지_않다는_오류가_나도_측정_결과를_돌려준다(self):
+        # given
+        real_rmtree = shutil.rmtree
+        failed: list[str] = []
+
+        def rmtree_busy_once(path, *args, **kwargs):
+            if "render-profile-" in str(path) and not failed:
+                failed.append(str(path))
+                raise OSError(66, "Directory not empty", str(path))
+            return real_rmtree(path, *args, **kwargs)
+
+        def fake_chrome(command, interrupt=None):
+            return subprocess.CompletedProcess(command, 0, '<pre id="out">{"1280": {"contentHeight": 10}}</pre>', "")
+
+        with tempfile.TemporaryDirectory() as build, mock.patch.object(render, "run_chrome", fake_chrome), \
+                mock.patch.object(shutil, "rmtree", rmtree_busy_once):
+            # when
+            metrics = render.measure("chrome", Path(build), [1280])
+
+        # then
+        self.assertEqual(metrics, {"1280": {"contentHeight": 10}})
+        self.assertEqual(len(failed), 1)
+        self.assertFalse(Path(failed[0]).exists())
+
+
 class TaskDefinitionTest(UiTaskCase):
     def test_세_UI_과제의_정의는_프롬프트_픽스처_참조_해법_검사_함수가_모두_있다(self):
         """T82 T83 T84은 프롬프트, demo-app 픽스처, 참조 해법이 있고 모든 custom 검사 함수가 정의돼 있다."""
