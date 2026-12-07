@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from refresh_install import CODEX_IDLE_EVENTS, rollout_last_record
+from refresh_install import rollout_turn_state
 
 
 TRANSCRIPT_TAIL_BYTES = 512 * 1024
@@ -261,12 +261,8 @@ def record_state(host: str, path: object, now: float | None = None, detailed: bo
         return None
     try:
         if host == "codex":
-            record = rollout_last_record(Path(path))
-            payload = record.get("payload") if record else None
-            if record is None:
-                return None
-            idle = record.get("type") == "event_msg" and isinstance(payload, dict) and payload.get("type") in CODEX_IDLE_EVENTS
-            return "idle" if idle else "busy"
+            state = rollout_turn_state(Path(path))
+            return "idle" if state == "aborted" else state
         tail = transcript_tail(path)
         if tail is None:
             return None

@@ -36,7 +36,7 @@ from refresh_follow import (  # noqa: E402
     IDLE_CONFIRM_SECONDS, INSTALL_CHECK_SECONDS, IdleWaiters, follow_up, install_current, still_needed,
 )
 from refresh_install import (  # noqa: E402
-    BUNDLE_SKIPPED_DIRS, CODEX_IDLE_EVENTS, CODEX_TURN_ENV, DEFAULT_HOOKS, HOME_RECORD_WARNING, HOOK_LAUNCHER, HOOK_ROOT, HOOKS_TRUST_WARNING,
+    BUNDLE_SKIPPED_DIRS, CODEX_TURN_ENV, DEFAULT_HOOKS, HOME_RECORD_WARNING, HOOK_LAUNCHER, HOOK_ROOT, HOOKS_TRUST_WARNING,
     LAUNCHED_SCRIPT, REQUIRED_HOOK_TARGETS, REQUIRED_HOOKS, ROLLOUT_RECENT_SECONDS, ROLLOUT_TAIL_BYTES, bundle_digest,
     check_hooks, claude_unreleased_changes, codex_home, codex_trust_reset, hook_file_entries, hooks_digest, inside,
     install_gate, installed, read_hook_file, read_manifest, rollout_idle, run_install, scan_hook_events, validate_claude_mod,

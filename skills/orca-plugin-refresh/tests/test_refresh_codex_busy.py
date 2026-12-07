@@ -206,7 +206,7 @@ class ReplacedFolderResumeTest(CodexCase):
     def test_차례가_진행_중이면_resume을_남기고_넘겨_도우미가_차례_종료_기록_뒤에_재개한다(self):
         """term_demo-a: 바쁜 세션은 deferred와 남은 동작 resume으로 도우미에 넘기고, 도우미는 롤아웃이 차례 끝을 기록한 뒤에만 exit와 재개 줄을 보낸다."""
         # Given
-        self.append(SESSION, "agent_message")
+        self.append(SESSION, "task_started")
         result = self.apply()
         deferred = self.view(result)
         ended = []
@@ -328,7 +328,7 @@ class InstallQuestionTest(InstallCase):
 
         def gate(host, **kwargs):
             if host == "codex" and market in self.cli.commands:
-                self.append(SESSION, "agent_message")
+                self.append(SESSION, "task_started")
             return real(host, **kwargs)
 
         # When
@@ -399,9 +399,15 @@ class DecideTest(InstallCase):
         self.assertTrue(status["script"])
 
     def test_interrupt를_답하면_Esc_차례_중단_기록_설치_재개_이어서_작업하라는_문장_순서로_진행한다(self):
-        """term_demo-a: interrupt 답은 Esc 한 번, 기록된 차례 중단, Codex 설치, exit와 재개, 이어서 작업하라는 고정 문장을 이 순서로 보내고 decide가 끝나기 전에 마친다."""
+        """차례 중단 뒤 항목 완료가 기록돼도 중단을 확인하고 설치와 세션 재개를 마친다."""
         # Given
         update = self.asked(SESSION)
+
+        def abort_then_complete_item(fake, handle, text):
+            self.on_keys(fake, handle, text)
+            self.append(handle, "item_completed")
+
+        self.fake.on_keys = abort_then_complete_item
 
         # When
         decided = self.decide(f"{update['questions'][0]['id']}=interrupt")
@@ -753,7 +759,7 @@ class DeferredResumeApprovalTest(CodexCase):
         """term_demo-a: 미룬 resume이 한도까지 unsent_input으로 끝나면 detail은 codex_plugin_folder_replaced, resume_check는 unsent_input이고 resume_approval_needed가 붙는다."""
         # Given
         self.add_session(SESSION)
-        self.append(SESSION, "agent_message")
+        self.append(SESSION, "task_started")
         self.fake.screens[SESSION] = CODEX_EMPTY[:2] + ["› 쓰다 만 요청"] + CODEX_EMPTY[3:]
         result = self.apply()
         self.after(0.1, lambda: self.append(SESSION, "task_complete"))

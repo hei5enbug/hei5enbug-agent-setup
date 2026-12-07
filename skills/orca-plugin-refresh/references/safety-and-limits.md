@@ -11,8 +11,10 @@
   the Claude Code mod files, and the instruction digest. A failed plugin does not hide another plugin's or host's
   successful result.
 - The Codex gate reads the Codex rollout files modified in the last 30 minutes and those a live Codex process holds open,
-  and counts a session as idle only when its last complete line ends a turn. A partial or unreadable last line defers, and
-  so does an unreadable process list, which keeps every rollout whose turn has not ended, whatever its age. It
+  and counts a session as idle when the newest turn boundary in the bounded tail is `task_complete` or `turn_aborted`.
+  A newer `task_started` means the turn is busy. Events after the boundary leave that state in effect. The gate defers
+  when it finds no boundary or the last line is partial or unreadable. An unreadable process list keeps every rollout
+  whose turn has not ended, whatever its age, and defers the gate. It
   reads no prompt text; to judge staleness it reads only the times of the origin session's prompt records. It names every
   busy rollout, each matched to an Orca terminal through the Codex session markers' transcript path or reported as
   `outside_orca`, with its origin or `origin_unknown`. The script waits for a non-interactive run that is not stale
@@ -50,7 +52,7 @@
   waits. When the next action is `/compact` or `/clear`, or the step is `resume`, which ends the tasks, the session is
   not ready (`background_task`), and Orca's `tui-idle` never overrides that; it is sent once a turn ends with nothing
   owed. A session still waiting for that reason at the six-hour deadline ends as `not_idle_before_deadline`. A turn
-  in progress means busy, and a Codex rollout's last complete line decides the same way. When the record is missing,
+  in progress means busy. A Codex rollout uses the same turn boundaries as the install gate. When the record is missing,
   partial, or not decisive, Orca's `tui-idle` decides. A short race remains.
 - Orca delivers an orchestration mail notice by typing it into an idle agent's input line and pressing Enter,
   which submits whatever is already on the line. Before it probes, sends, or types held input back, the script

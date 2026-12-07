@@ -56,8 +56,8 @@ and sessions that have never run a turn.
 
 ## Busy sessions and the install gate
 
-The install gate names every Codex rollout whose last complete line does not end a turn and that was modified in the last 30
-minutes or is held open by a live Codex process, whatever its age. When the process list is unreadable, no rollout can
+The install gate names every Codex rollout that is busy under the [turn boundary rule](safety-and-limits.md#safety-and-limits)
+and was either modified in the last 30 minutes or held open by a live Codex process. When the process list is unreadable, no rollout can
 be ruled out by age or by an ended process: every rollout that has not recorded the end of its turn is kept, and the
 install is deferred with `update_deferred_unknown_session_state` (its `rollouts` and `process_list_failed` name them).
 The script matches each rollout to an Orca terminal through the Codex session markers'

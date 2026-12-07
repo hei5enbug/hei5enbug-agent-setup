@@ -11,20 +11,18 @@ import refresh_process as processes
 import refresh_resume as resume
 import refresh_sessions as driver
 from refresh_core import RefreshError
-from refresh_install import codex_home, rollout_idle, rollout_last_record
+from refresh_install import codex_home, rollout_idle, rollout_turn_state
 from refresh_orca import Orca
 
 ENDED = ("skipped", "ended_by_user")
 
 
 def aborted(path: Path) -> bool:
-    """True only when the rollout's last record is a turn abort; False when it is unreadable."""
+    """True when the rollout's latest turn boundary is an abort."""
     try:
-        record = rollout_last_record(path)
+        return rollout_turn_state(path) == "aborted"
     except OSError:
         return False
-    payload = record.get("payload") if record else None
-    return isinstance(payload, dict) and payload.get("type") == "turn_aborted"
 
 
 def turn_running(orca: Orca, item: dict, confirming: bool) -> bool | None:

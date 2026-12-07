@@ -1935,16 +1935,17 @@ class HostRecordTest(unittest.TestCase):
         self.assertGreater(scanned_second, scanned_first)
         self.assertEqual(tail_records, tracked.call_count)
 
-    def test_Codex_롤아웃은_마지막_완전한_줄로_판단하고_덜_쓰인_줄은_판단하지_않는다(self):
-        """차례 종료 이벤트는 idle, 다른 완전한 줄은 busy, 덜 쓰인 줄이나 빈 파일은 None이다."""
+    def test_Codex_롤아웃의_최근_차례_기록으로_상태를_판단한다(self):
+        """항목 완료 뒤에도 최근 차례의 시작과 종료로 상태를 판단하고, 덜 쓰인 줄이나 빈 파일은 판단을 보류한다."""
         # Given
-        done = {"type": "event_msg", "payload": {"type": "task_complete"}}
-        running = {"type": "event_msg", "payload": {"type": "agent_message"}}
+        done = rollout_event("task_complete")
+        running = rollout_event("task_started")
+        item = rollout_event("item_completed")
 
         # When
         states = [
-            self.state([running, done], host="codex"),
-            self.state([done, running], host="codex"),
+            self.state([running, done, item], host="codex"),
+            self.state([done, running, item], host="codex"),
             self.state([done], host="codex", partial='{"type": "event_msg", "pay'),
             self.state([], host="codex"),
         ]
@@ -4246,11 +4247,29 @@ class CodexGateTest(unittest.TestCase):
                 # Then
                 self.assertEqual("update_deferred_active_session", code)
 
-    def test_마지막_완전한_줄이_차례_종료이면_설치할_수_있다(self):
-        """최근 롤아웃의 마지막 줄이 task_complete나 turn_aborted이면 유휴로 보고, 바깥 type이 다르면 진행 중으로 본다."""
+    def test_차례가_끝난_뒤_항목이_완료돼도_설치를_기다리지_않는다(self):
+        """차례 종료 뒤 항목 완료 이벤트가 기록돼도 설치를 허용하고 보류한 작업의 대기 목록에서도 뺀다."""
+        # Given
+        path = write_rollout(self.home, "done", [rollout_event("task_complete"), rollout_event("item_completed")])
+        job = {"waits": [str(path)]}
+
+        # When
+        with patch.object(refresh_install.time, "time", return_value=path.stat().st_mtime):
+            outcomes = (refresh_install.rollout_open(path), refresh_install.rollout_busy(path), self.code(),
+                        refresh.codex_job.waiting_on(job))
+
+        # Then
+        for name, actual, expected in zip(("rollout_open", "rollout_busy", "install_gate", "waiting_on"),
+                                          outcomes, (False, False, None, []), strict=True):
+            with self.subTest(name=name):
+                self.assertEqual(expected, actual)
+
+    def test_최근_차례가_끝났으면_설치할_수_있다(self):
+        """최근 차례가 완료되거나 중단됐으면 유휴로 보고, 바깥 type이 다른 종료 기록은 인정하지 않는다."""
         # Given
         write_rollout(self.home, "done", [rollout_event("task_started"), rollout_event("task_complete")])
-        write_rollout(self.home, "aborted", [rollout_event("task_started"), rollout_event("turn_aborted")])
+        write_rollout(self.home, "aborted", [rollout_event("task_started"), rollout_event("turn_aborted"),
+                                             rollout_event("item_completed")])
         idle = self.code()
         wrong_outer = write_rollout(self.home, "wrong", [rollout_event("task_complete", outer="response_item")])
 
@@ -4263,30 +4282,34 @@ class CodexGateTest(unittest.TestCase):
         self.assertEqual("codex_turn_in_progress", busy)
         self.assertIsNone(self.code())
 
-    def test_마지막_줄이_차례_종료가_아니면_진행_중으로_미룬다(self):
-        """마지막 줄이 다른 이벤트이거나 JSON이 아니거나 비어 있으면 진행 중으로 보고, 한 세션만 진행 중이어도 미룬다."""
+    def test_새_차례가_시작되면_항목이_완료돼도_설치를_미룬다(self):
+        """이전 차례가 끝났어도 새 차례의 시작 뒤 항목 완료만 기록되면 세션을 기다린다."""
         # Given
-        write_rollout(self.home, "done", [rollout_event("task_complete")])
-        cases = {
-            "message": [rollout_event("task_complete"), rollout_event("agent_message")],
-            "started": [rollout_event("task_started")],
-        }
+        path = write_rollout(self.home, "busy", [rollout_event("task_complete"), rollout_event("task_started"),
+                                               rollout_event("item_completed")])
+        job = {"waits": [str(path)]}
 
-        for name, events in cases.items():
+        # When
+        with patch.object(refresh_install.time, "time", return_value=path.stat().st_mtime):
+            outcomes = (refresh_install.rollout_open(path), refresh_install.rollout_busy(path), self.code(),
+                        refresh.codex_job.waiting_on(job))
+
+        # Then
+        self.assertEqual((True, True, "codex_turn_in_progress", [str(path)]), outcomes)
+
+    def test_유효한_기록이_없는_롤아웃은_설치를_미룬다(self):
+        """마지막 줄이 JSON이 아니거나 롤아웃에 기록이 없으면 설치를 미룬다."""
+        for name, text in {"not-json": json.dumps(rollout_event("task_complete")) + "\nnot json\n",
+                           "empty": "", "blank": "\n\n"}.items():
             with self.subTest(name=name):
-                path = write_rollout(self.home, "busy", events)
+                # Given
+                path = write_rollout(self.home, "odd", [], text=text)
 
                 # When
                 code = self.code()
                 path.unlink()
 
                 # Then
-                self.assertEqual("codex_turn_in_progress", code)
-        for name, text in {"not-json": '{"type": "event_msg"}\nnot json\n', "empty": "", "blank": "\n\n"}.items():
-            with self.subTest(name=name):
-                path = write_rollout(self.home, "odd", [], text=text)
-                code = self.code()
-                path.unlink()
                 self.assertEqual("codex_turn_in_progress", code)
 
     def test_줄이_끝나지_않은_롤아웃은_진행_중으로_미룬다(self):
@@ -4353,22 +4376,26 @@ class CodexGateTest(unittest.TestCase):
         # Then
         self.assertEqual(["update_deferred_unknown_session_state"] * 3, [walk_error, read_error, not_folder])
 
-    def test_꼬리_범위를_넘는_롤아웃은_마지막_줄만_보고_판단한다(self):
-        """파일이 꼬리 한도보다 커도 마지막 완전한 줄로 판단하고, 한도보다 긴 마지막 줄은 확인할 수 없어 미룬다."""
+    def test_꼬리_범위_안에서만_차례가_끝났는지_판단한다(self):
+        """롤아웃의 꼬리 범위 안에서 완전한 종료 기록을 확인할 수 있을 때만 설치를 허용한다."""
         # Given
-        padding = {"type": "event_msg", "payload": {"type": "agent_message", "text": "x" * 1000}}
-        size = write_rollout(self.home, "long", [padding] * 200 + [rollout_event("task_complete")]).stat().st_size
-        idle = self.code()
+        padding = {"type": "event_msg", "payload": {"type": "item_completed", "text": "x" * 1000}}
         huge = {"type": "event_msg", "payload": {"type": "task_complete", "last_agent_message": "y" * (refresh.ROLLOUT_TAIL_BYTES + 10)}}
-        write_rollout(self.home, "long", [rollout_event("task_started"), huge])
+        cases = {
+            "end-inside-tail": ([padding] * 200 + [rollout_event("task_complete"), padding], None),
+            "end-before-tail": ([rollout_event("task_complete"), *([padding] * 200)], "codex_turn_in_progress"),
+            "end-crosses-tail": ([rollout_event("task_started"), huge], "codex_turn_in_progress"),
+        }
 
-        # When
-        deferred = self.code()
+        for name, (events, expected) in cases.items():
+            with self.subTest(name=name):
+                write_rollout(self.home, "long", events)
 
-        # Then
-        self.assertGreater(size, refresh.ROLLOUT_TAIL_BYTES)
-        self.assertIsNone(idle)
-        self.assertEqual("codex_turn_in_progress", deferred)
+                # When
+                code = self.code()
+
+                # Then
+                self.assertEqual(expected, code)
 
 
 @unittest.skipUnless(shutil.which("orca") and os.environ.get("ORCA_TERMINAL_HANDLE"), "Run inside an Orca terminal with the Orca CLI to check the live response shapes.")

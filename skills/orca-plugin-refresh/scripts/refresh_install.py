@@ -40,7 +40,6 @@ HOOK_LAUNCHER = "scripts/hook_python.sh"
 LAUNCHED_SCRIPT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.py")
 HOOK_ROOT = "${CLAUDE_PLUGIN_ROOT}/"
 CODEX_TURN_ENV = ("CODEX_THREAD_ID", "CODEX_SESSION_ID")
-CODEX_IDLE_EVENTS = {"task_complete", "turn_aborted"}
 ROLLOUT_RECENT_SECONDS = 30 * 60
 CODEX_INSTALL_LOCK_WAIT_SECONDS = 2 * core.HOST_COMMAND_TIMEOUT + 60.0
 ROLLOUT_TAIL_BYTES = 64 * 1024
@@ -301,13 +300,13 @@ def codex_home() -> Path:
     return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
 
 
-def rollout_last_record(path: Path) -> dict | None:
-    """The last complete JSON object of a Codex rollout file, or None when the tail is partial, empty, or not an object."""
+def rollout_turn_state(path: Path) -> str | None:
+    """The latest turn's idle, aborted, or busy state, or None when the last record is missing or unreadable."""
     with path.open("rb") as stream:
         size = stream.seek(0, os.SEEK_END)
         start = max(0, size - ROLLOUT_TAIL_BYTES)
         stream.seek(start)
-        data = stream.read()
+        data = stream.read(size - start)
     if not data.endswith(b"\n"):
         return None
     lines = data.split(b"\n")
@@ -316,18 +315,29 @@ def rollout_last_record(path: Path) -> dict | None:
     lines = [line for line in lines if line.strip()]
     if not lines:
         return None
-    try:
-        record = json.loads(lines[-1].decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        return None
-    return record if isinstance(record, dict) else None
+    for index, line in enumerate(reversed(lines)):
+        try:
+            record = json.loads(line.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return "busy" if index else None
+        if not isinstance(record, dict):
+            return "busy" if index else None
+        payload = record.get("payload")
+        if record.get("type") != "event_msg" or not isinstance(payload, dict):
+            continue
+        match payload.get("type"):
+            case "task_started":
+                return "busy"
+            case "task_complete":
+                return "idle"
+            case "turn_aborted":
+                return "aborted"
+    return "busy"
 
 
 def rollout_idle(path: Path) -> bool:
-    """True only when the last complete line of a Codex rollout file records the end of a turn."""
-    record = rollout_last_record(path)
-    payload = record.get("payload") if record else None
-    return bool(record) and record.get("type") == "event_msg" and isinstance(payload, dict) and payload.get("type") in CODEX_IDLE_EVENTS
+    """True when the latest turn boundary in the Codex rollout tail is a completion or abort."""
+    return rollout_turn_state(path) in ("idle", "aborted")
 
 
 def held_rollouts(*, all_profiles: bool = False) -> dict[str, list[int]] | None:
