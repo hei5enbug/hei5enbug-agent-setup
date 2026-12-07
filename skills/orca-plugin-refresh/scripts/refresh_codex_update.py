@@ -25,10 +25,10 @@ def update_context(context: dict, step: dict | None) -> None:
         core.executable("codex")
     except core.RefreshError:
         context["codex_cli"] = step or skipped()
-        raise
 
 
-def run_codex_update(system: UpdateSystem | None = None) -> dict:
+def run_codex_update(system: UpdateSystem | None = None, *, gate: Callable[[], core.RefreshError | None] | None = None) -> dict | None:
+    """Return the CLI update result, or None when the gate defers it."""
     system = system or UpdateSystem()
 
     def release() -> str | None:
@@ -44,6 +44,8 @@ def run_codex_update(system: UpdateSystem | None = None) -> dict:
         return skipped()
     before = release()
     failure: dict = {}
+    if gate is not None and gate():
+        return None
     try:
         result = system.run([cli, "update"], timeout=UPDATE_TIMEOUT, check=False)
         if result.returncode:

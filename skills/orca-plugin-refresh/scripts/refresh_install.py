@@ -330,17 +330,17 @@ def rollout_idle(path: Path) -> bool:
     return bool(record) and record.get("type") == "event_msg" and isinstance(payload, dict) and payload.get("type") in CODEX_IDLE_EVENTS
 
 
-def held_rollouts() -> dict[str, list[int]] | None:
+def held_rollouts(*, all_profiles: bool = False) -> dict[str, list[int]] | None:
     """The rollout files a live Codex process holds open, whatever their age; None when the process list is unreadable."""
     try:
-        return processes.open_rollouts(processes.ProcessOs(), codex_home() / "sessions")
+        return processes.open_rollouts(processes.ProcessOs(), codex_home() / "sessions", all_profiles=all_profiles)
     except core.RefreshError:
         return None
 
 
 def live_rollouts() -> dict[str, list[int]]:
-    """`held_rollouts`, empty when the process list is unreadable."""
-    return held_rollouts() or {}
+    """Held rollouts across profiles, empty when the process list is unreadable."""
+    return held_rollouts(all_profiles=True) or {}
 
 
 def recent_rollouts(live: Container[str] = (), everything: bool = False) -> list[Path]:
@@ -385,7 +385,12 @@ def rollout_open(path: Path) -> bool:
 
 
 def install_gate(host: str, ignore_env: bool = False, ended: Container[str] = ()) -> RefreshError | None:
-    """Why an install on `host` must wait, or None. A Codex update deletes the old install, so no Codex turn may run.
+    """Why a plugin install on `host` must wait, or None."""
+    return codex_gate(ignore_env, ended) if host == "codex" else None
+
+
+def codex_gate(ignore_env: bool = False, ended: Container[str] = (), *, all_profiles: bool = False) -> RefreshError | None:
+    """Why a Codex update must wait, or None. For a CLI update, include live rollouts across profiles.
 
     The error's `details["rollouts"]` names every rollout that has not ended its turn and was modified recently or is held
     open by a live Codex process, and `details["holders"]` the pids that hold each such file open. A rollout named in `ended`,
@@ -393,13 +398,15 @@ def install_gate(host: str, ignore_env: bool = False, ended: Container[str] = ()
     caller's own Codex turn, for the detached helper that inherited the variables of a session that ended. When the process
     list cannot be read, no rollout can be ruled out by age or by its ended process, so every rollout that has not recorded
     the end of its turn is named in `details["rollouts"]` with `details["process_list_failed"]`."""
-    if host != "codex":
-        return None
-    discovered = held_rollouts()
+    discovered = held_rollouts(all_profiles=all_profiles)
     held = discovered or {}
     unreadable = discovered is None
     try:
-        busy = [str(path) for path in recent_rollouts(held, everything=unreadable)
+        rollouts = recent_rollouts(held, everything=unreadable)
+        if all_profiles:
+            found = {os.path.realpath(path) for path in rollouts}
+            rollouts.extend(Path(path) for path in held if path not in found)
+        busy = [str(path) for path in rollouts
                 if not rollout_idle(path) and not (not unreadable and str(path) in ended and os.path.realpath(path) not in held)]
     except Exception:
         busy = None
@@ -407,7 +414,7 @@ def install_gate(host: str, ignore_env: bool = False, ended: Container[str] = ()
         return RefreshError("update_deferred_active_session", "This command runs inside a Codex turn.", {"rollouts": busy or [], "holders": held})
     if busy is None:
         return RefreshError("update_deferred_unknown_session_state", "The Codex session state could not be read.")
-    if busy and unreadable:
+    if unreadable and (busy or all_profiles):
         return RefreshError("update_deferred_unknown_session_state", "The process list could not be read, so no Codex session with an unfinished turn can be ruled out.",
                             {"rollouts": busy, "process_list_failed": True})
     if busy:
@@ -441,13 +448,19 @@ def install_commands(host: str, plugin_id: str, context: dict) -> RefreshError |
             context["blocked"] = install_gate(host, ignore_env=True, **extra) if context.get("ignore_env") else install_gate(host, **extra)
         return context["blocked"]
 
+    def cli_gate() -> RefreshError | None:
+        context["blocked"] = codex_gate(context.get("ignore_env", False), context.get("ended", ()), all_profiles=True)
+        return context["blocked"]
+
     marketplace = plugin_id.partition("@")[2]
     if host == "codex" and marketplace in context.get("release_errors", {}):
         raise context["release_errors"][marketplace]
     if host == "codex" and "codex_cli" in context and context["codex_cli"] is None:
         if blocked():
             return context["blocked"]
-        context["codex_cli"] = run_codex_update()
+        context["codex_cli"] = run_codex_update(gate=cli_gate)
+        if context["blocked"]:
+            return context["blocked"]
     cli = core.executable(host)
     if marketplace in marketplaces:
         if marketplaces[marketplace]:

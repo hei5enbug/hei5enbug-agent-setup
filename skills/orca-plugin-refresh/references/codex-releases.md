@@ -35,7 +35,9 @@ user to review the remaining hooks in `/hooks`; Codex skips them until trusted.
 ## CLI update
 
 The Codex install gate also controls `codex update`. Run it once before the first plugin install, under the
-install lock. If a turn holds back the install, the helper runs the CLI update when the install can proceed.
+install lock. Read the CLI release before the final gate check, then dispatch the update immediately after it passes.
+For the CLI update, include rollout files held open by live Codex processes in every profile. The plugin install gate
+checks the caller's `CODEX_HOME`. If a turn blocks the CLI update, defer the install job so the helper can retry.
 An installed-only refresh reads the current Codex CLI release for comparison.
 
 Report `hosts.codex.codex_cli` when present, including `status` (`updated`, `current`, `failed`, or `skipped`),

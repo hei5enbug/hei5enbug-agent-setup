@@ -219,7 +219,7 @@ class Sandbox:
         spawn = lambda _: os.getpid()
         sleep = lambda seconds: setattr(self, "clock", self.clock + max(seconds, 0.2))
 
-        def host_entry(host, ids, ignore_env=False, ended=()):
+        def host_entry(host, ids, ignore_env=False, ended=(), codex_cli=None):
             gate = call_compatible(refresh_install.install_gate, host, ignore_env=ignore_env, ended=ended)
             if gate:
                 if self.case == "shared":
@@ -228,9 +228,12 @@ class Sandbox:
                     entry["status"] = "pending"
                 else:
                     entry = {"plugins": [], "error": {"code": gate.code, "message": gate.message}}
-                return entry, gate
-            self.log("install", host=host)
-            return self.hosts()[host], None
+            else:
+                self.log("install", host=host)
+                entry = self.hosts()[host]
+            if codex_cli is not None:
+                entry = refresh.attach_codex_update(entry, codex_cli)
+            return entry, gate
 
         with ExitStack() as stack:
             stack.enter_context(patch.dict(os.environ, {"XDG_STATE_HOME": str(self.work / "state"),
@@ -246,7 +249,7 @@ class Sandbox:
                 if module is not None and hasattr(module, "ProcessOs"):
                     patches.append((module, "ProcessOs", lambda: system))
             if hasattr(refresh_install, "held_rollouts"):
-                patches.append((refresh_install, "held_rollouts", lambda: {
+                patches.append((refresh_install, "held_rollouts", lambda *, all_profiles=False: {
                     row["path"]: [int(pid)] for pid, row in self.processes.items() if row["host"] == "codex"
                 }))
             if hasattr(refresh, "update_host_entry"):

@@ -412,18 +412,24 @@ def agent_processes(system: ProcessOs, host: str) -> list[tuple[int, list[str], 
     return found
 
 
-def open_rollouts(system: ProcessOs, sessions_root: Path) -> dict[str, list[int]]:
-    """Each Codex rollout file under `sessions_root` that a live Codex process holds open, mapped to the pids that hold it.
-    Paths are compared by their resolved names; look one up with `holders`."""
+def open_rollouts(system: ProcessOs, sessions_root: Path, *, all_profiles: bool = False) -> dict[str, list[int]]:
+    """Open rollout files under `sessions_root`, plus each holder's own sessions folder when `all_profiles` is set."""
     held: dict[str, list[int]] = {}
     root = Path(os.path.realpath(sessions_root))
-    for pid, _, _ in agent_processes(system, "codex"):
+    for pid, _, env in agent_processes(system, "codex"):
+        roots = [root]
+        if all_profiles:
+            home = Path(env.get("CODEX_HOME") or Path(env.get("HOME") or Path.home()) / ".codex")
+            if not home.is_absolute() and (cwd := system.cwd(pid)):
+                home = Path(cwd) / home
+            if home.is_absolute():
+                roots.append(Path(os.path.realpath(home / "sessions")))
         for name in system.open_files(pid):
-            resolved = os.path.realpath(name)
-            if Path(resolved).name.startswith("rollout-") and resolved.endswith(".jsonl") and Path(resolved).is_relative_to(root):
-                held.setdefault(resolved, [])
-                if pid not in held[resolved]:
-                    held[resolved].append(pid)
+            path = Path(os.path.realpath(name))
+            if path.name.startswith("rollout-") and path.suffix == ".jsonl" and any(path.is_relative_to(folder) for folder in roots):
+                pids = held.setdefault(str(path), [])
+                if pid not in pids:
+                    pids.append(pid)
     return held
 
 

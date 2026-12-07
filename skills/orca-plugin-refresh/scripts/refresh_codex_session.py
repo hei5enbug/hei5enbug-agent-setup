@@ -231,6 +231,7 @@ def gate_sessions(error: RefreshError, environ: Mapping[str, str] = os.environ, 
     command, when the gate is `update_deferred_active_session`, comes first and is marked `own`."""
     rollouts = [path for path in error.details.get("rollouts", []) if isinstance(path, str)]
     markers = marker_handles()
+    marker_paths = {os.path.realpath(path): path for path in markers}
     system = system or processes.ProcessOs()
     held = error.details.get("holders")
     if held is None:
@@ -248,12 +249,17 @@ def gate_sessions(error: RefreshError, environ: Mapping[str, str] = os.environ, 
     for path in rollouts:
         groups.setdefault(origin.root_of(path, find_thread), []).append(path)
 
-    def session(root: str | None, own: bool, handle: str | None) -> dict:
+    def session(root: str | None, own: bool, handle: str | None = None) -> dict:
         members = groups.pop(root, []) if root else []
+        path = root
+        if path and not own:
+            if path not in markers:
+                path = marker_paths.get(os.path.realpath(path), path)
+            handle = markers.get(path)
         info = origin.describe(root, handle, held, system, now) if root and not own else {
             "kind": None, "origin": None, "origin_unknown": False, "process": None, "stale": False, "last_prompt": None,
             "cwd": rollout_cwd(root) if root else None}
-        return {"rollout": root, "rollouts": members or ([root] if root else []), "handle": handle, "outside_orca": handle is None,
+        return {"rollout": path, "rollouts": members or ([root] if root else []), "handle": handle, "outside_orca": handle is None,
                 "own": own, **info, "worktree": info["cwd"], "auto_wait": bool(
                     not own and handle is None and info["kind"] != "interactive" and not info["stale"])}
 
@@ -268,5 +274,5 @@ def gate_sessions(error: RefreshError, environ: Mapping[str, str] = os.environ, 
         own_rollout = own_rollout or thread_rollout(thread)
         sessions.append(session(own_rollout, True, handle))
     for root in list(groups):
-        sessions.append(session(root, False, markers.get(root)))
+        sessions.append(session(root, False))
     return sessions

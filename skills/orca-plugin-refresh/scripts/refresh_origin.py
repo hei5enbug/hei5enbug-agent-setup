@@ -148,7 +148,7 @@ def sole_process(path: str, held: Mapping[str, list[int]], system: processes.Pro
 def same_process(process: dict, system: processes.ProcessOs, sessions_root: Path) -> bool:
     """True when the rollout is still held open by exactly the process, with the same start time, that was recorded."""
     try:
-        held = processes.open_rollouts(system, sessions_root)
+        held = processes.open_rollouts(system, sessions_root, all_profiles=True)
     except RefreshError:
         return False
     current = sole_process(process["rollout"], held, system)

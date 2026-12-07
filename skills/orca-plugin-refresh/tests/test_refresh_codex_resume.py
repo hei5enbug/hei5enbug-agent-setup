@@ -146,4 +146,3 @@ class CodexResumeTest(CodexCase):
         self.assertEqual("done", self.view(result)["status"])
         self.assertEqual("resume", refresh.read_marker(SESSION)["source"])
         self.assertEqual(["/exit", "resume"], self.sent())
-
