@@ -4264,6 +4264,53 @@ class CodexGateTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(expected, actual)
 
+    def test_꼬리_시작점에_정확히_걸친_종료_기록도_읽는다(self):
+        """꼬리 구간이 줄 경계에서 시작하면 첫 줄의 차례 종료 기록을 버리지 않는다."""
+        # Given
+        head = json.dumps(rollout_event("task_started")) + "\n"
+        end = json.dumps(rollout_event("task_complete")) + "\n"
+        item = rollout_event("item_completed")
+        item["payload"]["pad"] = ""
+        item_line = json.dumps(item) + "\n"
+        item["payload"]["pad"] = "x" * (refresh.ROLLOUT_TAIL_BYTES - len(end) - len(item_line))
+        item_line = json.dumps(item) + "\n"
+        path = write_rollout(self.home, "edge", [], text=head + end + item_line)
+        self.assertEqual(refresh.ROLLOUT_TAIL_BYTES, len(end) + len(item_line))
+
+        # When
+        state = refresh_install.rollout_turn_state(path)
+
+        # Then
+        self.assertEqual("idle", state)
+
+    def test_크기를_잰_뒤_덧붙은_차례_시작도_읽는다(self):
+        """파일 크기를 잰 뒤 읽기 전에 새 차례 시작이 덧붙으면 그 기록까지 읽어 작업 중으로 본다."""
+        # Given
+        path = write_rollout(self.home, "grow", [rollout_event("task_complete")])
+        real_open = Path.open
+
+        def open_then_append(target, *args, **kwargs):
+            stream = real_open(target, *args, **kwargs)
+            if target == path:
+                real_seek = stream.seek
+
+                def seek(offset, whence=os.SEEK_SET):
+                    position = real_seek(offset, whence)
+                    if whence == os.SEEK_END:
+                        with real_open(path, "a", encoding="utf-8") as tail:
+                            tail.write(json.dumps(rollout_event("task_started")) + "\n")
+                    return position
+
+                stream.seek = seek
+            return stream
+
+        # When
+        with patch.object(Path, "open", open_then_append):
+            state = refresh_install.rollout_turn_state(path)
+
+        # Then
+        self.assertEqual("busy", state)
+
     def test_최근_차례가_끝났으면_설치할_수_있다(self):
         """최근 차례가 완료되거나 중단됐으면 유휴로 보고, 바깥 type이 다른 종료 기록은 인정하지 않는다."""
         # Given

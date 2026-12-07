@@ -305,8 +305,8 @@ def rollout_turn_state(path: Path) -> str | None:
     with path.open("rb") as stream:
         size = stream.seek(0, os.SEEK_END)
         start = max(0, size - ROLLOUT_TAIL_BYTES)
-        stream.seek(start)
-        data = stream.read(size - start)
+        stream.seek(max(0, start - 1))
+        data = stream.read()
     if not data.endswith(b"\n"):
         return None
     lines = data.split(b"\n")
