@@ -8,7 +8,8 @@ import refresh_claims as claims
 import refresh_end as ends
 import refresh_interrupt as interrupts
 import refresh_sessions as driver
-from refresh_core import RefreshError, load_run, update_run
+from refresh_codex_update import attach_codex_update
+from refresh_core import RefreshError, load_run, now, update_run
 from refresh_end import aborted
 from refresh_handoff import public
 from refresh_install import live_rollouts, rollout_busy, rollout_open
@@ -30,6 +31,32 @@ def change_job(run_id: str, **changes: object) -> dict:
         return saved
 
     return update_run(run_id, change)["codex_install"]
+
+
+def defer_install(run_id: str, detail: str, step: dict | None) -> None:
+    def change(saved: dict) -> dict:
+        host = saved["hosts"]["codex"]
+        if "codex_cli" not in host:
+            attach_codex_update(host, step)
+        saved["codex_install"].update(status="pending", detail=detail)
+        return saved
+
+    update_run(run_id, change)
+
+
+def finish_install(run_id: str, entry: dict, continuation: Callable[[dict[str, dict], str | None], str]) -> None:
+    failure = (entry.get("error") or {}).get("code") or next((item.get("code") or "plugin_error" for item in entry.get("plugins", [])
+                                                              if item["status"] == "error"), None)
+
+    def change(saved: dict) -> dict:
+        saved["hosts"]["codex"] = entry
+        saved["script"] = continuation({"codex": entry}, saved.get("script"))
+        saved["codex_install"].update(status="failed" if failure else "done", finished_at=now())
+        if failure:
+            saved["codex_install"]["detail"] = failure
+        return saved
+
+    update_run(run_id, change)
 
 
 def waiting_on(job: dict) -> list[str]:

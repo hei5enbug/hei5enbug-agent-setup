@@ -1,7 +1,7 @@
 # Resume a session
 
-`apply` runs this resume by itself, before it sends anything, for each other Claude Code session that reports
-`host_release_outdated` and each other Codex session on a replaced plugin folder that passes every check below; it does not ask. A resumed session gets no `/reload-plugins`,
+`apply` automatically resumes each other session with `host_release_outdated` or `codex_plugin_folder_replaced`
+that passes every check below. A resumed session gets no `/reload-plugins`,
 because the new process loads the installed plugins at start, and it gets `/compact` afterwards only when its loaded
 instructions are stale, so the conversation ends with one copy of the current instructions. A session that fails a
 check stays as planned, shows the failed check in `resume_check`, and is offered once for approval. A session with
@@ -13,15 +13,24 @@ Run the `resume` subcommand only for a Claude Code or Codex session that reports
 terminals the user approved in the current request. Run `python3 <script> resume --run-id <run_id> --terminal <handle> --json`, repeating
 `--terminal` once per approved session. The handle is the full Orca terminal handle, not the `…` suffix in a report.
 
-For a Codex session with `codex_plugin_folder_replaced`, the script reads its thread ID
-from the rollout's `session_meta` record, keeps its process's `CODEX_HOME` and launch options, and uses
-`codex resume <thread ID>` in the same terminal after `/exit`. It drops the old prompt, old resume selector, `--last`,
-and `--all`. Unknown options or an unreadable help response stop it before `/exit`. It applies the same idle,
-empty-input, process-exit, and conversation checks below; it also confirms the current plugin root and digest in the
-new marker. Codex receives no `/reload-plugins`. A successful resume removes its not-refreshed status. After a Codex
-install that `decide` carried out, this resume applies to every Codex session on a replaced folder.
+## Codex
 
-## What the script does
+- Read the thread ID from the rollout's `session_meta` record. Keep the process's `CODEX_HOME` and launch options.
+  Drop the old prompt, resume selector, `--last`, and `--all`. An unknown option or unreadable help stops the
+  resume before `/exit`.
+- Apply the idle, empty-input, and process-exit checks below. In the same terminal, launch
+  `codex resume <thread ID> -c check_for_update_on_startup=false`, replacing any existing override for that key.
+- Confirm a new Codex process in the same terminal with the same thread ID and `CODEX_HOME`, and check that the
+  screen shows the Codex input line. Report `done` with `resumed` and `instructions_load_on_next_turn`.
+  Observed Codex resumes reached the input line while the old marker remained. A fresh Codex session wrote its
+  marker on its first turn.
+  The helper accepts the marker when the next turn writes it and leaves a confirmed resume complete.
+- If the screen shows the Codex CLI update prompt with **Update now** and **Skip**, report `codex_update_prompt`
+  and send no key.
+- After `decide` installs the Codex update, apply these checks to Codex sessions on older CLI releases or replaced
+  plugin folders.
+
+## Claude Code
 
 For each named Claude Code terminal, in this order, it:
 
@@ -47,8 +56,8 @@ For each named Claude Code terminal, in this order, it:
 
 ## Report each session
 
-- `done` with `resumed`: every confirmation passed. `note: no_config_dir_in_process` means the ended process had no
-  `CLAUDE_CONFIG_DIR` (Claude Code) or `CODEX_HOME` (Codex), so the line carries none. `release_before` and `release_after` name the two releases.
+- `done` with `resumed`: every confirmation passed. `note: no_config_dir_in_process` means the ended Claude Code
+  process had no `CLAUDE_CONFIG_DIR` to include. `release_before` and `release_after` name the two releases when known.
 - `skipped`: nothing was sent and the session was not ended. `busy`, `unsent_input`, `input_unknown`, and the other
   not-ready reasons mean it was not idle with an empty input line. `background_task` means a background task, subagent,
   or wakeup still owes a notification, and ending the session would stop it; tell the user and let them choose again
@@ -65,8 +74,8 @@ For each named Claude Code terminal, in this order, it:
   has a shell prompt character, and whether an agent screen is still shown, so the cause can be told without reading the
   terminal. Give the user the terminal and the exact line. Tell them to run it only after confirming that the old process
   ended and the terminal shows an empty shell prompt.
-  `resume_marker_missing` and `resume_session_mismatch` mean the resumed session was not confirmed to hold the same
-  conversation. `resume_plugin_mismatch` means the Codex marker does not match the installed plugin.
+  `resume_marker_missing` means Claude Code did not write a new marker. `resume_session_mismatch` means the resumed
+  conversation does not match. `resume_input_unconfirmed` means the Codex input line could not be verified.
   `resumed_process_missing` and `config_dir_mismatch` mean the new process is missing or runs on a
   different configuration folder. `plugin_load_error` means the resumed session still reports a load error, with
   `plugin_load` holding the counts. Tell the user to check that terminal; the script never retries.

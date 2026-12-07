@@ -143,7 +143,10 @@ def after_handoff_actions(entry: dict, marker: dict | None, target: dict) -> lis
         return list(entry["actions"])
     new_process = entry["host"] == "claude" and marker.get("source") in NEW_PROCESS_SOURCES
     settled = compact_reason(entry["host"], marker, target, "auto") is None and not compact_owed(entry, marker)
-    return [action for action in entry["actions"] if not (new_process if action == "reload" else settled)]
+    confirmed_resume = (settled and not entry.get("host_release_outdated") and marker.get("source") in NEW_PROCESS_SOURCES
+                        and all(marker.get(key) == target.get(key) for key in ("root", "digest")))
+    settled_actions = {"reload": new_process, "resume": confirmed_resume}
+    return [action for action in entry["actions"] if not settled_actions.get(action, settled)]
 
 
 def current_actions(entry: dict, state: dict) -> list[str]:
@@ -266,7 +269,8 @@ def deadline_detail(entry: dict) -> str:
 def expire(entry: dict) -> None:
     """End a pending entry at its deadline, with failed Codex resume checks going to the approval list."""
     if entry["actions"][:1] == ["resume"] and entry.get("resume_check"):
-        entry.update(status="skipped", detail="codex_plugin_folder_replaced", actions=[])
+        detail = "codex_cli_outdated" if entry.get("host_release_outdated") else "codex_plugin_folder_replaced"
+        entry.update(status="skipped", detail=detail, actions=[])
     else:
         entry.update(status=expiry_status(entry, "skipped"), detail=deadline_detail(entry), actions=[])
 

@@ -116,3 +116,8 @@ def codex_fresh(lines: Sequence[str]) -> bool:
     conversation = any(line.strip().startswith("•") for line in lines)
     prompts = [line for line in lines if line.strip().startswith("›")]
     return banner and not conversation and len(prompts) <= 1 and input_state("codex", lines) != "text"
+
+
+def codex_update_prompt(lines: Sequence[str]) -> bool:
+    visible = "\n".join(lines[-16:])
+    return all(label in visible for label in ("Update available", "Update now", "Skip"))

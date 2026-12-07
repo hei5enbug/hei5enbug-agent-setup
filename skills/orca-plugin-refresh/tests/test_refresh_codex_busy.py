@@ -217,7 +217,8 @@ class ReplacedFolderResumeTest(CodexCase):
 
         # When
         self.after(0.3, end_turn)
-        status = self.helper()
+        with patch.object(self, "write_codex_marker"):
+            status = self.helper()
 
         # Then
         self.assertEqual(("deferred", ["resume"]), (deferred["status"], deferred["actions"]))
@@ -225,6 +226,8 @@ class ReplacedFolderResumeTest(CodexCase):
         self.assertEqual(["/exit", "resume"], self.sent())
         final = self.view(status)
         self.assertEqual(("done", ["resumed"]), (final["status"], final["completed"]))
+        self.assertEqual("instructions_load_on_next_turn", final["note"])
+        self.assertEqual("startup", refresh.read_marker(SESSION)["source"])
         self.assertNotIn("resume_approval_needed", final)
 
 
@@ -365,9 +368,11 @@ class DecideTest(InstallCase):
         # Given
         update = self.asked(SESSION)
         installed_while_busy = []
+        updated_while_busy = []
 
         def end_turn():
             installed_while_busy.append(len(self.installed_codex()))
+            updated_while_busy.append(self.cli.commands.count(["codex", "update"]))
             self.append(SESSION, "task_complete")
 
         # When
@@ -380,6 +385,11 @@ class DecideTest(InstallCase):
         self.assertEqual(("pending", []), (decided["codex_install"]["status"], before_helper))
         self.assertEqual([self.run_id], self.spawned)
         self.assertEqual([0], installed_while_busy)
+        self.assertEqual([0], updated_while_busy)
+        self.assertEqual(1, self.cli.commands.count(["codex", "update"]))
+        self.assertLess(self.cli.commands.index(["codex", "update"]),
+                        self.cli.commands.index(["codex", "plugin", "add", refresh.PLUGIN_ID]))
+        self.assertEqual("current", status["hosts"]["codex"]["codex_cli"]["status"])
         self.assertIn(["codex", "plugin", "add", refresh.PLUGIN_ID], self.cli.codex_installs())
         self.assertNotIn("error", status["hosts"]["codex"])
         self.assertEqual("done", status["codex_install"]["status"])

@@ -3,8 +3,8 @@
 > 영어 원본: [resume.md](../../../../../skills/orca-plugin-refresh/references/resume.md)
 > 이 문서는 사람을 위한 비권위 한국어 번역본이다. 에이전트 실행 시 읽거나 사용하지 않는다.
 
-`apply`는 무엇이든 보내기 전에 `host_release_outdated`를 보고하고 아래의 모든 확인을 통과한 다른 Claude Code
-세션과 플러그인 폴더가 교체되고 아래의 모든 확인을 통과한 다른 Codex 세션을 각각 스스로 재개하며, 묻지 않는다. 새 프로세스가 시작할 때 설치된 플러그인을 불러오므로 재개한 세션에는
+`apply`는 `host_release_outdated` 또는 `codex_plugin_folder_replaced`를 보고한 다른 세션 중 아래의 모든 확인을
+통과한 세션을 자동으로 재개한다. 새 프로세스가 시작할 때 설치된 플러그인을 불러오므로 재개한 세션에는
 `/reload-plugins`를 보내지 않는다. 이후 `/compact`는 불러온 지침이 오래됐을 때만 보내므로, 대화에는 최종적으로
 현재 지침이 한 벌만 남는다. 확인을 통과하지 못한 세션은 계획된 상태를 유지하고, 실패한 확인을 `resume_check`에
 표시하며, 승인을 한 번 요청한다. `plugin_load_error`가 있는 세션은 승인 없이 재개하지 않는다. 바쁜 Codex 세션은 남은 작업 `resume`과 함께 `deferred`가 되며,
@@ -14,14 +14,22 @@
 승인한 터미널에만 실행한다. `python3 <script> resume --run-id <run_id> --terminal <handle> --json`을 실행하며,
 승인된 세션마다 `--terminal`을 반복한다. 핸들은 보고서의 `…` 접미사가 아니라 Orca 터미널 핸들 전체다.
 
-`codex_plugin_folder_replaced`인 Codex 세션은 롤아웃의 `session_meta`
-기록에서 스레드 ID를 읽고, 프로세스의 `CODEX_HOME`과 시작 옵션을 보존한다. `/exit` 뒤 같은 터미널에서
-`codex resume <thread ID>`로 재개한다. 이전 프롬프트, 이전 재개 선택자, `--last`, `--all`은 뺀다.
-알 수 없는 옵션이 있거나 도움말을 읽지 못하면 `/exit` 전에 중단한다. 아래의 유휴 상태, 빈 입력, 프로세스 종료,
-같은 대화 확인을 적용하며, 새 표식의 현재 플러그인 경로와 digest도 확인한다. Codex에는 `/reload-plugins`를 보내지
-않는다. 재개에 성공하면 새로고침되지 않은 상태가 해제된다. `decide`가 Codex를 설치한 뒤에는 폴더가 교체된 모든 Codex 세션에 이 재개를 적용한다.
+## Codex
 
-## 스크립트가 하는 일
+- 롤아웃의 `session_meta` 기록에서 스레드 ID를 읽는다. 프로세스의 `CODEX_HOME`과 시작 옵션을 유지한다.
+  이전 프롬프트, 재개 대상 선택 옵션, `--last`, `--all`을 뺀다. 알 수 없는 옵션이 있거나 도움말을 읽지 못하면
+  `/exit` 전에 중단한다.
+- 아래 기준에 따라 유휴 상태, 빈 입력 줄, 프로세스 종료를 확인한다. 같은 터미널에서
+  `codex resume <thread ID> -c check_for_update_on_startup=false`를 실행한다. 같은 설정이 있으면 이 값으로 바꾼다.
+- 같은 터미널에서 새 Codex 프로세스의 스레드 ID와 `CODEX_HOME`이 같고, 화면에 Codex 입력 줄이 보이는지 확인한다.
+  확인을 통과하면 `done`, `resumed`, `instructions_load_on_next_turn`을 보고한다.
+  관찰한 Codex 재개에서는 이전 표식이 남은 상태에서 입력 줄이 나타났다. 새 Codex 세션은 첫 턴에 표식을 기록했다.
+  도우미는 다음 턴에 기록된 표식을 받아들이고, 이미 확인된 재개는 완료 상태로 유지한다.
+- Codex CLI의 업데이트 안내에 **Update now**와 **Skip**이 표시되면 `codex_update_prompt`를 보고하고 키를 보내지
+  않는다.
+- `decide`가 Codex 업데이트를 설치하면 오래된 CLI 릴리스나 교체된 플러그인 폴더를 쓰는 Codex 세션에 이 확인을 적용한다.
+
+## Claude Code
 
 지정한 Claude Code 터미널마다 다음 순서로 처리한다.
 
@@ -45,8 +53,8 @@
 
 ## 세션별 보고
 
-- `done`과 `resumed`: 모든 확인을 통과했다. `note: no_config_dir_in_process`는 끝난 프로세스에
-  `CLAUDE_CONFIG_DIR`(Claude Code) 또는 `CODEX_HOME`(Codex)이 없어 줄에 포함하지 않았다는 뜻이다. `release_before`와 `release_after`는 두 릴리스를 알려 준다.
+- `done`과 `resumed`: 모든 확인을 통과했다. `note: no_config_dir_in_process`는 종료한 Claude Code 프로세스에
+  명령에 포함할 `CLAUDE_CONFIG_DIR`가 없었다는 뜻이다. 버전을 확인하면 `release_before`와 `release_after`에 보고한다.
 - `skipped`: 아무것도 보내지 않았고 세션을 끝내지 않았다. `busy`, `unsent_input`, `input_unknown` 등 준비되지 않은
   이유는 세션이 유휴 상태이면서 입력 줄이 비어 있는 조건을 충족하지 못했다는 뜻이다. `background_task`는 백그라운드 작업,
   서브에이전트, 예약된 깨우기가 아직 알림을 남겨야 하고 세션을 끝내면 멈춘다는 뜻이다.
@@ -63,8 +71,8 @@
   문자가 있는지, 에이전트 화면이 아직 보이는지를 알려 주므로 터미널을 읽지 않고도 원인을 가릴 수 있다.
   사용자에게 터미널과 정확한 줄을 알려 준다. 이전 프로세스가 끝났고 터미널에 입력이 빈 셸 프롬프트가
   보이는지 확인한 뒤에만 실행하도록 안내한다.
-  `resume_marker_missing`과 `resume_session_mismatch`는 재개된 세션이 같은 대화인지 확인하지 못했다는 뜻이다.
-  `resume_plugin_mismatch`는 Codex 표식이 설치된 플러그인과 다르다는 뜻이다.
+  `resume_marker_missing`은 Claude Code가 새 표식을 쓰지 않았다는 뜻이다. `resume_session_mismatch`는 재개한
+  대화가 다르다는 뜻이다. `resume_input_unconfirmed`는 Codex 입력 줄을 확인하지 못했다는 뜻이다.
   `resumed_process_missing`과 `config_dir_mismatch`는 새 프로세스가 없거나 다른 설정 폴더로 실행 중이라는 뜻이다.
   `plugin_load_error`는 재개된 세션이 여전히 로드 오류를 보고한다는 뜻이며 `plugin_load`에 개수가 있다. 해당
   터미널을 확인하라고 사용자에게 알린다. 스크립트는 다시 시도하지 않는다.

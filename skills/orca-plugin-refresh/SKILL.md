@@ -3,9 +3,9 @@ name: orca-plugin-refresh
 description: >-
   Update hei5enbug-agent-setup and any plugins the user names in Claude Code and Codex, then apply the installed
   versions to running Orca agent sessions: reload or compact idle ones, queue commands into busy Claude Code ones
-  and ask where applying could disturb work, resume ones on an older Claude Code release or a replaced Codex plugin
+  and ask where applying could disturb work, resume ones on an older CLI release or a replaced Codex plugin
   folder, and ask about busy Codex sessions that hold back the Codex update. Use for requests to refresh or restart
-  running Orca sessions on a newer Claude Code release or to apply an installed update to them, even without the
+  running Orca sessions on a newer CLI release or to apply an installed update to them, even without the
   skill's name; use apply-installed when installation is already done. Not for creating worktrees, reading
   terminals, or Orca browser work.
 compatibility: >-
@@ -20,8 +20,7 @@ Use this English `SKILL.md` as the only executable source.
 
 This skill updates `hei5enbug-agent-setup` and the other plugins the user chose, then applies the installed
 versions to running Orca sessions without ending them. It never restarts a session or replaces a conversation,
-except that `apply` first resumes, without asking, a Claude Code session on an older release or an idle Codex session on
-a replaced plugin folder that passes every resume check (step 3), and the user can approve one a check held back (step 6).
+except for sessions eligible for automatic resume (step 3) and sessions the user approves (step 6).
 
 ## How an update reaches a running session
 
@@ -46,7 +45,7 @@ nothing: its first turn loads the new instructions.
 
 Let `<script>` be `scripts/orca_plugin_refresh.py` in the directory that holds this `SKILL.md`.
 
-Before updating Codex plugins or reporting their hook-trust warnings, read `references/codex-releases.md`.
+Before updating Codex or reporting its CLI and hook-trust results, read `references/codex-releases.md`.
 Before asking a question the script returns in `questions`, or running `decide`, read `references/busy-sessions.md`.
 
 1. **Choose the install path.** To install a new version, run `python3 <script> refresh --json` once: it runs the
@@ -78,7 +77,7 @@ Before asking a question the script returns in `questions`, or running `decide`,
    install command, and stays usable for `apply`. When this plugin's host has an `error`, report its code and
    message; that host's sessions stay untouched.
    Claude Code installs at any time, because an update adds the new version beside the old one and running
-   sessions keep their loaded directory until `/reload-plugins`. A Codex update deletes the old install, so the
+   sessions keep their loaded directory until `/reload-plugins`. A Codex plugin update deletes the old install, so the
    script defers it with `update_deferred_active_session` when the caller is inside a Codex turn,
    `codex_turn_in_progress` when a Codex session has not ended its turn, or
    `update_deferred_unknown_session_state` when the Codex sessions cannot be read. Report a deferred Codex host
@@ -105,16 +104,13 @@ Before asking a question the script returns in `questions`, or running `decide`,
    confirming the commands already sent and restoring any text it can restore exactly. It hands every session that is
    still busy or not ready to one detached helper as `deferred` instead of waiting. When the output holds `questions`, ask each unanswered one with
    the question tool as soon as the script returns, before any other report, then run `decide`. An `already_running` error means another process kept the typing lock for 30 seconds; run `apply` again. A host with an update error stays blocked while successful hosts
-   can proceed. Before it sends anything, `apply` resumes each other Claude Code session that reports
-   `host_release_outdated` and each other Codex session on a replaced plugin folder that passes every resume check (the helper
-   resumes a busy one after its turn); a resumed session gets no `/reload-plugins`, and `/compact` afterwards only when its
-   instructions are stale. Before reporting a session that `apply` resumed or
-   tried to resume, read `references/resume.md`.
+   can proceed. Before sending commands, `apply` resumes eligible sessions on older CLI releases or replaced Codex
+   plugin folders. Before reporting an attempted resume, read `references/resume.md`.
 4. **Report every session.** Show the terminal suffix, host, worktree, status, completed actions, and detail:
    - `done`: every needed action is confirmed. `already_current` means nothing was needed, and
      `fresh_session_loads_on_first_turn` marks a Codex session that never ran a turn. The note
      `empty_session_cleared` marks an empty Claude Code session that got `/clear`, and
-     `instructions_load_on_next_turn` marks a compacted Codex session, and
+     `instructions_load_on_next_turn` marks a resumed or compacted Codex session, and
      `applied_by_session` marks a session that ran `/reload-plugins` itself after the handoff, and
      `instructions_on_next_compaction` marks a Claude Code session with prompts whose `/compact` was refused as
      too short after the reload was confirmed; its instructions refresh at its next compaction or restart.
@@ -127,8 +123,8 @@ Before asking a question the script returns in `questions`, or running `decide`,
      Other skipped details include `probe_kept_interrupted` and `ended_by_user`.
    - Every session also reports `ready_signal` (`host_record` or `tui_idle`, the signal that allowed the send) and,
      when it held input, `input` (`restored`, or `cleared` for input that could not be restored exactly).
-     A Claude Code session also reports its `release`, and `host_release_outdated` with both versions when it runs
-     an older release than the installed one or its executable is gone.
+     Sessions report their CLI `release` when known and `host_release_outdated` when an older release is found
+     or the running Claude Code executable is gone.
    - `failed`: an action was sent but not confirmed, or Claude Code refused it. `plugin_load_error` means the
      reload answered with `N error(s) during load` or loaded fewer plugins than are enabled; `plugin_load` holds
      the reported counts. A reload refusal that asks for

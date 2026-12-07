@@ -221,7 +221,8 @@ class CodexResumeTest(resume_base.ResumeCase):
         self.assertTrue(refresh.public(entry)["resume_approval_needed"])
         self.assertEqual("done", result["sessions"][0]["status"])
         self.assertEqual("/exit", captured[0])
-        self.assertEqual(["CODEX_HOME=/tmp/profile", "/tmp/codex", "resume", SESSION_ID, *self.launch_args[1:]], shlex.split(captured[1]))
+        self.assertEqual(["CODEX_HOME=/tmp/profile", "/tmp/codex", "resume", SESSION_ID, *self.launch_args[1:],
+                          "-c", "check_for_update_on_startup=false"], shlex.split(captured[1]))
 
     def test_설치_뒤_시작했거나_턴이_없으면_재개_대상에서_제외한다(self):
         """설치 뒤 시작한 프로세스와 턴이 없는 세션은 재개에서 제외하고 시작 시각을 모르면 확인되지 않은 상태를 반환한다."""
@@ -234,12 +235,16 @@ class CodexResumeTest(resume_base.ResumeCase):
         fresh.write_text(json.dumps({"type": "session_meta", "payload": {"id": SESSION_ID}}) + "\n")
 
         # When
-        detection = [sessions.replaced_before_start("term_claude", item, self.state["hosts"]["codex"], environment)
-                     for item, environment in ((marker, system), (marker, later), ({**marker, "transcript_path": str(fresh)}, system),
-                                               (marker, unknown))]
+        entries = []
+        for item, environment in ((marker, system), (marker, later), ({**marker, "transcript_path": str(fresh)}, system),
+                                  (marker, unknown)):
+            entry = {"handle": "term_claude"}
+            sessions.plan_resume(self.fake, entry, item, self.state["hosts"]["codex"], {}, environment)
+            entries.append(entry)
 
         # Then
-        self.assertEqual([True, False, False, None], detection)
+        self.assertEqual(["codex_plugin_folder_replaced", None, None, "codex_process_unavailable"],
+                         [entry.get("detail") for entry in entries])
 
     def test_재개_승인이_있어도_진행_중인_턴에는_종료_명령을_보내지_않는다(self):
         """재개를 요청해도 턴이 아직 끝나지 않았으면 세션을 종료하지 않는다."""

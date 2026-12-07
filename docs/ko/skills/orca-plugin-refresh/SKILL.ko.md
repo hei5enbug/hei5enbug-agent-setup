@@ -8,9 +8,9 @@ name: orca-plugin-refresh
 description: >-
   Claude Code와 Codex에서 hei5enbug-agent-setup과 사용자가 지정한 플러그인을 업데이트한 뒤, 설치된 버전을
   실행 중인 Orca 에이전트 세션에 적용한다. 유휴 세션은 reload하거나 compact하고, 바쁜 Claude Code 세션에는
-  명령을 대기열에 넣고 작업을 방해할 수 있는 경우 사용자에게 묻는다. 오래된 Claude Code 릴리스나 교체된
+  명령을 대기열에 넣고 작업을 방해할 수 있는 경우 사용자에게 묻는다. 오래된 CLI 릴리스나 교체된
   Codex 플러그인 폴더를 쓰는 세션은 재개하고, Codex 업데이트를 막는 바쁜 Codex 세션은 사용자에게 묻는다.
-  스킬 이름이 없어도 실행 중인 Orca 세션을 더 새로운 Claude Code 릴리스로 새로고침하거나
+  스킬 이름이 없어도 실행 중인 Orca 세션을 더 새로운 CLI 릴리스로 새로고침하거나
   재시작해 달라는 요청, 또는 설치된 업데이트를 세션에 적용해 달라는 요청에 사용한다. 설치가 이미 끝났으면
   apply-installed를 사용한다. 작업 트리 생성, 터미널 읽기, Orca 브라우저 작업에는 사용하지 않는다.
 compatibility: >-
@@ -22,8 +22,7 @@ compatibility: >-
 이 영어 `SKILL.md`만 실행 가능한 원본으로 사용한다.
 
 이 스킬은 `hei5enbug-agent-setup`과 사용자가 고른 다른 플러그인을 업데이트한 뒤, 설치된 버전을 실행 중인
-Orca 세션에 세션을 끝내지 않고 적용한다. 세션을 재시작하거나 대화를 교체하지 않는다. 다만 `apply`는 모든
-재개 확인을 통과한 오래된 릴리스의 Claude Code 세션이나 플러그인 폴더가 교체된 유휴 Codex 세션을 먼저 묻지 않고 재개한다(3단계). 확인에 막힌 세션은 사용자가 승인할 수 있다(6단계).
+Orca 세션에 세션을 끝내지 않고 적용한다. 자동 재개 대상인 세션(3단계)과 사용자가 승인한 세션(6단계)은 재개한다.
 
 ## 업데이트가 실행 중인 세션에 반영되는 방법
 
@@ -48,7 +47,7 @@ compact할 수 없다고 답하고 대화 기록에 프롬프트가 없으면 �
 
 `<script>`는 이 `SKILL.md`가 있는 디렉터리의 `scripts/orca_plugin_refresh.py`다.
 
-Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 전에 `references/codex-releases.md`를 읽는다.
+Codex를 업데이트하거나 CLI 업데이트 및 훅 신뢰 결과를 보고하기 전에 `references/codex-releases.md`를 읽는다.
 스크립트가 `questions`에 반환한 질문을 묻거나 `decide`를 실행하기 전에 `references/busy-sessions.md`를 읽는다.
 
 1. **설치 경로를 고른다.** 새 버전을 설치하려면 `python3 <script> refresh --json`을 한 번 실행한다. 이 명령은
@@ -80,7 +79,7 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
    실행하지 않으며, `apply`에는 계속 쓸 수 있다. 이 플러그인의 호스트에 `error`가 있으면 코드와 메시지를 알린다.
    해당 호스트의 세션은 건드리지 않는다.
    Claude Code는 업데이트가 옛 버전 옆에 새 버전을 추가하고 실행 중인 세션이 `/reload-plugins` 전까지 불러온
-   디렉터리를 유지하므로 언제든 설치한다. Codex 업데이트는 옛 설치본을 삭제하므로, 호출자가 Codex 턴 안에
+   디렉터리를 유지하므로 언제든 설치한다. Codex 플러그인 업데이트는 옛 설치본을 삭제하므로, 호출자가 Codex 턴 안에
    있으면 `update_deferred_active_session`, Codex 세션이 턴을 끝내지 않았으면
    `codex_turn_in_progress`, Codex 세션을 읽을 수 없으면 `update_deferred_unknown_session_state`로
    보류한다. 보류된 Codex 호스트는 `root`와 함께 보고한다. 처음 두 코드는 `questions`에 답이 필요한 바쁜 세션마다
@@ -105,14 +104,13 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
    있으면 스크립트가 반환하자마자 다른 보고보다 먼저 질문 도구로 답하지 않은 질문을 각각 묻고 `decide`를 실행한다.
    `already_running` 오류는 다른 프로세스가 입력 잠금을 30초 동안 쥐고 있었다는 뜻이다. `apply`를
    다시 실행한다. 업데이트에 실패한 호스트는 계속 차단하고, 성공한 호스트는 진행할 수 있다.
-   `apply`는 무엇이든 보내기 전에 `host_release_outdated`를 보고하는 다른 Claude Code 세션과 플러그인 폴더가
-   교체된 다른 Codex 세션 중 모든 재개 확인을 통과한 세션을 각각 재개한다. 바쁜 Codex 세션은 턴이 끝난 뒤 도우미가 재개한다. 재개한 세션에는 `/reload-plugins`를 보내지 않고, 이후 `/compact`는 지침이 오래됐을 때만
-   보낸다. `apply`가 재개했거나 재개를 시도한 세션을 보고하기 전에 `references/resume.md`를 읽는다.
+   `apply`는 명령을 보내기 전에 오래된 CLI 릴리스나 교체된 Codex 플러그인 폴더를 쓰는 세션 중 재개 조건을 충족한
+   세션을 재개한다. 재개 시도 결과를 보고하기 전에 `references/resume.md`를 읽는다.
 4. **모든 세션 결과를 보고한다.** 터미널 접미사, 호스트, 작업 트리, 상태, 완료한 작업, 세부 내용을 표시한다.
    - `done`: 필요한 작업이 모두 확인됐다. `already_current`는 할 일이 없었다는 뜻이다.
      `fresh_session_loads_on_first_turn`은 턴을 진행하지 않은 Codex 세션을 나타낸다.
      `empty_session_cleared`는 비어 있는 Claude Code 세션에 `/clear`를 보냈다는 뜻이다.
-     `instructions_load_on_next_turn`은 compact된 Codex 세션이 다음 턴에 지침을 불러온다는 뜻이다.
+     `instructions_load_on_next_turn`은 재개하거나 compact한 Codex 세션이 다음 턴에 지침을 불러온다는 뜻이다.
      `applied_by_session`은 세션이 넘긴 뒤 `/reload-plugins`를 스스로 실행했다는 뜻이다.
      `instructions_on_next_compaction`은 프롬프트가 있는 Claude Code 세션이 reload 확인 뒤 `/compact`를 너무 짧다는 이유로
      거부당했다는 뜻이며, 지침은 다음 compact 또는 재시작 때 갱신된다.
@@ -126,8 +124,8 @@ Codex 플러그인을 업데이트하거나 훅 신뢰 경고를 보고하기 �
      그 밖의 건너뜀 세부 사항에는 `probe_kept_interrupted`와 `ended_by_user`가 있다.
    - 모든 세션은 `ready_signal`(전송을 허용한 신호인 `host_record` 또는 `tui_idle`)도 보고하고, 입력을 붙들었다면
      `input`(`restored`, 정확히 되돌릴 수 없는 입력이면 `cleared`)도 보고한다.
-     Claude Code 세션은 `release`도 보고하며, 설치된 릴리스보다 오래된 릴리스로 실행 중이거나 실행 파일이 없어졌으면 두 버전과
-     함께 `host_release_outdated`를 보고한다.
+     CLI 릴리스를 확인하면 `release`를 보고한다. 설치된 버전보다 오래된 릴리스를 발견하거나 실행 중인 Claude Code의
+     실행 파일이 없어지면 `host_release_outdated`를 보고한다.
    - `failed`: 보낸 작업이 확인되지 않았거나 Claude Code가 거부했다. `plugin_load_error`는 reload 답이
      `N error(s) during load`를 알렸거나 활성화된 플러그인보다 적게 불러왔다는 뜻이며, `plugin_load`에 보고된 개수가
      있다. `--force`를 요청하는 reload 거부는

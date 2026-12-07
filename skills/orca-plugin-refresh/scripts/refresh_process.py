@@ -297,12 +297,19 @@ def release_key(release: str) -> tuple[int, ...]:
     return tuple(int(part) for part in release.split("."))
 
 
-def installed_release(system: ProcessOs | None = None) -> tuple[str | None, str | None]:
-    """(version, executable path) of the `claude` that is current on PATH: the resolved link's version name, else `--version`."""
+def codex_version(output: str | None) -> str | None:
+    match = RELEASE.match((output or "").strip().removeprefix("codex-cli "))
+    return match.group(0) if match else None
+
+
+def installed_release(system: ProcessOs | None = None, host: str = "claude") -> tuple[str | None, str | None]:
+    """The release and executable on PATH."""
     system = system or ProcessOs()
-    path = system.which("claude")
+    path = system.which(host)
     if not path:
         return None, None
+    if host == "codex":
+        return codex_version(system.version_text(path)), path
     version = release_of(system.realpath(path))
     if version is None:
         match = RELEASE.match((system.version_text(path) or "").strip())

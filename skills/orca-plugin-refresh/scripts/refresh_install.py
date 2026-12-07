@@ -11,6 +11,7 @@ from typing import Container
 
 import refresh_core as core
 import refresh_process as processes
+from refresh_codex_update import run_codex_update
 from refresh_core import MARKETPLACE, PLUGIN, PLUGIN_ID, SESSION_CONTEXT, RefreshError, run_json
 
 
@@ -443,6 +444,10 @@ def install_commands(host: str, plugin_id: str, context: dict) -> RefreshError |
     marketplace = plugin_id.partition("@")[2]
     if host == "codex" and marketplace in context.get("release_errors", {}):
         raise context["release_errors"][marketplace]
+    if host == "codex" and "codex_cli" in context and context["codex_cli"] is None:
+        if blocked():
+            return context["blocked"]
+        context["codex_cli"] = run_codex_update()
     cli = core.executable(host)
     if marketplace in marketplaces:
         if marketplaces[marketplace]:

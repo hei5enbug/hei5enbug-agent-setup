@@ -2,6 +2,51 @@
   "comment": "Registry of host-capability statements. Add a line here after verifying the statement against the official page; tests/test_host_facts.py fails on an unregistered limitation phrase and on a verified_on older than 30 days.",
   "claims": [
     {
+      "id": "codex-resume-marker-timing",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "On Codex CLI 0.173.0, observed idle resumes reached the input line without a new session marker. In a separate fresh session the marker appeared at its first turn.",
+      "doc_url": "https://learn.chatgpt.com/docs/hooks.md",
+      "quote": "SessionStart: When a session or subagent starts. Local evidence (issue #190, 2026-12-07): Four resumed sessions showed the Codex input line, and their markers remained unchanged through the 90-second wait and the next hour. A fresh session started at 00:21:36, began its first turn at 00:22:14, and wrote a startup marker at 00:22:15.",
+      "verified_on": "2026-12-07",
+      "lines": [
+        {
+          "file": "skills/orca-plugin-refresh/references/resume.md",
+          "contains": "Observed Codex resumes reached the input line while the old marker remained."
+        }
+      ]
+    },
+    {
+      "id": "codex-startup-update-override",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "Codex resume accepts a per-launch override of check_for_update_on_startup.",
+      "doc_url": "local evidence: Codex CLI 0.173.0 binary and codex resume --help",
+      "quote": "The binary contains check_for_update_on_startup. Resume help lists -c, --config <key=value> and says: Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.",
+      "verified_on": "2026-12-07",
+      "lines": [
+        {
+          "file": "skills/orca-plugin-refresh/references/resume.md",
+          "contains": "codex resume <thread ID> -c check_for_update_on_startup=false"
+        }
+      ]
+    },
+    {
+      "id": "codex-cli-update-command",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "Codex CLI 0.173.0 exposes the update command and reports its installed release with --version.",
+      "doc_url": "local evidence: Codex CLI 0.173.0 --help and --version",
+      "quote": "update  Update Codex to the latest version. The version command returned codex-cli 0.173.0.",
+      "verified_on": "2026-12-07",
+      "lines": [
+        {
+          "file": "skills/orca-plugin-refresh/references/codex-releases.md",
+          "contains": "The Codex install gate also controls `codex update`."
+        }
+      ]
+    },
+    {
       "id": "claude-stop-fires-each-turn",
       "host": "claude",
       "kind": "host-fact",

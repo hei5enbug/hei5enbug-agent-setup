@@ -26,6 +26,7 @@ import refresh_install as installs  # noqa: E402
 import refresh_sessions as driver  # noqa: E402
 from refresh_claude_update import attach_claude_update, run_claude_update  # noqa: E402
 from refresh_codex_release import cached_root, install_time, prepare_marketplaces, verify_files, verify_hook  # noqa: E402
+from refresh_codex_update import attach_codex_update, update_context  # noqa: E402
 from refresh_core import (  # noqa: E402
     CODEX_HOOK_TRUST, FOLLOW_UP_SECONDS, HANDLE, HOSTS, MARKETPLACE, PLUGIN, PLUGIN_ID, PLUGIN_ROOT, RUN_ID, SESSION_CONTEXT, RefreshError,
     exclusive, executable, load_plugin_script, load_run, now, parse_time, run, run_json, run_path, save_json, state_root, update_run,
@@ -181,7 +182,8 @@ def refresh_report(run_id: str, hosts: dict[str, dict], extra: dict, questions: 
     return {"ok": not failed, "run_id": run_id, "script": continuation_script(hosts), "hosts": hosts, **extra, **asked}
 
 
-def update_host_entry(host: str, ids: Sequence[str], ignore_env: bool = False, ended: Sequence[str] = ()) -> tuple[dict, RefreshError | None]:
+def update_host_entry(host: str, ids: Sequence[str], ignore_env: bool = False, ended: Sequence[str] = (),
+                      codex_cli: dict | None = None) -> tuple[dict, RefreshError | None]:
     """One host's update with its companions as a result entry, and the install gate that held an install back, if any.
 
     `ignore_env` skips the check of the caller's own Codex turn, for the detached helper that runs the install later. `ended`
@@ -194,6 +196,7 @@ def update_host_entry(host: str, ids: Sequence[str], ignore_env: bool = False, e
 
     try:
         if host == "codex":
+            update_context(context, codex_cli)
             held = gate()
             prepare_marketplaces([PLUGIN_ID, *ids], context, advance=held is None)
             held = held or gate()
@@ -205,7 +208,7 @@ def update_host_entry(host: str, ids: Sequence[str], ignore_env: bool = False, e
                 entry["plugins"] = [{"plugin": plugin_id, "status": "deferred", "code": blocked.code,
                                      "message": blocked.message, "before_version": None, "after_version": None,
                                      "warnings": []} for plugin_id in ids]
-                return entry, blocked
+                return attach_codex_update(entry, codex_cli), blocked
         entry = update_host(host, context)
     except RefreshError as error:
         entry = host_failure(error)
@@ -215,10 +218,10 @@ def update_host_entry(host: str, ids: Sequence[str], ignore_env: bool = False, e
         entry["plugins"] = [{"plugin": plugin_id, "status": "error", "code": "codex_config_unreadable",
                              "message": "Release refs could not be prepared; no Codex command ran.",
                              "before_version": None, "after_version": None, "warnings": []} for plugin_id in ids]
-        return entry, context.get("blocked")
-    plugins = [refresh_companion(host, plugin_id, True, context) for plugin_id in ids]
-    entry["plugins"] = settle_companion_trust(plugins, context)
-    return entry, context.get("blocked")
+    else:
+        plugins = [refresh_companion(host, plugin_id, True, context) for plugin_id in ids]
+        entry["plugins"] = settle_companion_trust(plugins, context)
+    return attach_codex_update(entry, context.get("codex_cli")), context.get("blocked")
 
 
 def codex_questions(gate: RefreshError | None) -> tuple[list[dict], list[dict]]:
@@ -358,7 +361,7 @@ def command_apply(run_id: str, mode: str, only: Sequence[str], seconds: int, spa
         pass
     state = load_run(run_id)
     orca = Orca()
-    sessions = plan_sessions(orca, state, mode, only)
+    sessions = plan_sessions(orca, state, mode, only, system)
     drafts = {item["handle"]: item for item in state.get("follow_up", [])
               if isinstance(item, dict) and (path := held_input_path(item)) is not None and path.is_file()}
     for entry in sessions:
@@ -391,7 +394,10 @@ def apply_codex_sessions(run_id: str, orca: Orca, interrupted: set[str], spawn: 
     session the job ended is left alone."""
     state = load_run(run_id)
     mode, handed = state.get("compact_mode", "auto"), time.time()
-    sessions = [entry for entry in plan_sessions(orca, state, mode, []) if entry["host"] == "codex" and entry["handle"] not in ended]
+    resumed = {handle for handle, entry in state.get("sessions", {}).items()
+               if entry.get("status") == "done" and "resumed" in entry.get("completed", [])}
+    sessions = [entry for entry in plan_sessions(orca, state, mode, [], system)
+                if entry["host"] == "codex" and entry["handle"] not in ended and entry["handle"] not in resumed]
     for entry in sessions:
         entry["initiator"] = False
     resume_outdated(orca, sessions, state, run_id, system, sleep)
@@ -449,25 +455,16 @@ def codex_tick(run_id: str, orca: Orca, sleep: Callable[[float], None], system: 
     if codex_job.claim(run_id) != "claimed":
         return False
     try:
-        entry, blocked = update_host_entry("codex", job.get("ids", []), ignore_env, ended)
+        cli_step = load_run(run_id)["hosts"]["codex"].get("codex_cli")
+        entry, blocked = update_host_entry("codex", job.get("ids", []), ignore_env, ended, cli_step)
     except BaseException:
         codex_job.change_job(run_id, status="pending")
         raise
     if blocked:
-        codex_job.change_job(run_id, status="pending", detail=blocked.code)
+        codex_job.defer_install(run_id, blocked.code, entry.get("codex_cli"))
         return True
 
-    failure = (entry.get("error") or {}).get("code") or next((item.get("code") or "plugin_error" for item in entry.get("plugins", [])
-                                                              if item["status"] == "error"), None)
-
-    def installed(saved: dict) -> dict:
-        saved["hosts"]["codex"] = entry
-        saved["script"] = continuation_script({"codex": entry}, saved.get("script"))
-        saved["codex_install"] = {**saved["codex_install"], "status": "failed" if failure else "done", "finished_at": now(),
-                                  **({"detail": failure} if failure else {})}
-        return saved
-
-    update_run(run_id, installed)
+    codex_job.finish_install(run_id, entry, continuation_script)
     if "error" not in entry:
         apply_codex_sessions(run_id, orca, {item["handle"] for item in job["interrupts"] if item["state"] == "interrupted"}, spawn, system, sleep,
                              {item["handle"] for item in codex_job.job_of(run_id).get("ends", []) if item.get("handle") and item.get("status") == "skipped"})

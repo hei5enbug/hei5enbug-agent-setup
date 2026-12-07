@@ -10,7 +10,7 @@ import refresh_codex_session as codex_session
 from refresh_core import HANDLE, RefreshError, claude_session_id, load_run, parse_time, update_run
 from refresh_host_record import record_state
 from refresh_orca import Orca
-from refresh_screen import screen_shape, shell_prompt_empty
+from refresh_screen import codex_update_prompt, screen_host, screen_shape, shell_prompt_empty
 from refresh_process import (ProcessOs, SessionProcess, find_session_process, installed_release, launch_arguments, release_of,
                              scan_session_processes)
 
@@ -138,6 +138,42 @@ def reload_after_resume(orca: Orca, entry: dict, state: dict, sleep: Callable[[f
     return {"status": "failed", "detail": detail if detail == "plugin_load_error" else f"reload_{detail}", **extra}
 
 
+def confirm_codex_resume(orca: Orca, handle: str, ended: SessionProcess, thread: str, system: ProcessOs | None,
+                         sleep: Callable[[float], None]) -> dict:
+    result: dict = {}
+
+    def confirmed() -> bool:
+        nonlocal result
+        try:
+            lines = orca.screen(handle)[0]
+        except RefreshError:
+            lines = []
+        has_input = screen_host(lines) == "codex"
+        if not has_input and codex_update_prompt(lines):
+            result = {"status": "failed", "detail": "codex_update_prompt"}
+            return True
+        try:
+            started = find_session_process(handle, system, "codex")
+        except RefreshError:
+            started = None
+        if started is None or started.pid == ended.pid:
+            result = {"status": "failed", "detail": "resumed_process_missing"}
+        elif not codex_session.resumes_thread(started.argv, thread):
+            result = {"status": "failed", "detail": "resume_session_mismatch"}
+        elif started.config_dir != ended.config_dir:
+            result = {"status": "failed", "detail": "config_dir_mismatch"}
+        elif not has_input:
+            result = {"status": "failed", "detail": "resume_input_unconfirmed"}
+        else:
+            result = {"status": "done", "detail": "resumed", "release_after": release_of(started.exe) or codex_session.screen_release(lines),
+                      "note": "instructions_load_on_next_turn"}
+            return True
+        return False
+
+    wait_for(confirmed, READY_TIMEOUT, sleep)
+    return result
+
+
 def end_and_resume(orca: Orca, entry: dict, state: dict, process: SessionProcess, line: str, session_id: str,
                    system: ProcessOs | None, sleep: Callable[[float], None], reload: bool = True, *,
                    readiness: Callable[[dict[str, dict]], str | None] | None = None) -> dict:
@@ -157,6 +193,9 @@ def end_and_resume(orca: Orca, entry: dict, state: dict, process: SessionProcess
         if failure:
             return failure
         late = {"exit_late": True}
+    if entry["host"] == "codex":
+        orca.send(handle, line)
+        return {**late, **confirm_codex_resume(orca, handle, process, session_id, system, sleep)}
     snapshot, sent_at = driver.read_marker(handle), time.time()
     orca.send(handle, line)
     marker: dict | None = None
@@ -170,10 +209,6 @@ def end_and_resume(orca: Orca, entry: dict, state: dict, process: SessionProcess
         return {"status": "failed", "detail": "resume_marker_missing"}
     if marker.get("source") != "resume" or session_id_of(marker) != session_id:
         return {"status": "failed", "detail": "resume_session_mismatch"}
-    if entry["host"] == "codex":
-        target = state.get("hosts", {}).get("codex", {})
-        if any(marker.get(key) != target.get(key) for key in ("root", "digest")):
-            return {"status": "failed", "detail": "resume_plugin_mismatch"}
     try:
         started = find_session_process(handle, system, entry["host"])
     except RefreshError:
@@ -190,7 +225,7 @@ def end_and_resume(orca: Orca, entry: dict, state: dict, process: SessionProcess
 
 def resume_session(orca: Orca, entry: dict, state: dict, live: dict[str, dict], system: ProcessOs | None,
                    sleep: Callable[[float], None], reload: bool = True) -> dict:
-    """`resume_checked` with the session claimed from the first check to the resumed session's marker, so nothing else is
+    """`resume_checked` with the session claimed from the first check through resume confirmation, so nothing else is
     typed into it meanwhile; `skipped` with `session_claimed` when another process holds it."""
     try:
         with claims.pinned(entry["handle"], keep=lambda: claims.open_sequence(entry)):
@@ -247,9 +282,13 @@ def record_resume(entry: dict, result: dict) -> None:
     elif result["status"] == "done":
         remaining = [action for action in entry["actions"] if action == "compact"]
         entry.pop("host_release_outdated", None)
-        entry.update(carried, release=result.get("release_after") or entry.get("release"), actions=remaining,
+        detail = "resumed" if entry["host"] == "codex" else "applied"
+        release = result.get("release_after")
+        if entry["host"] == "claude" and not release:
+            release = entry.get("release")
+        entry.update(carried, release=release, actions=remaining,
                      completed=[*entry.get("completed", []), "resumed"], status="pending" if remaining else "done",
-                     detail=None if remaining else "applied", **({"compact_after_resume": True} if remaining else {}))
+                     detail=None if remaining else detail, **({"compact_after_resume": True} if remaining else {}))
     else:
         entry.update(carried, status="failed", detail=result["detail"])
 
@@ -265,7 +304,7 @@ def resume_candidate(entry: dict, state: dict) -> bool:
     if entry["initiator"] or entry.get("handled"):
         return False
     if entry["host"] == "codex":
-        return entry["status"] == "skipped" and entry.get("detail") == "codex_plugin_folder_replaced"
+        return entry["status"] == "skipped" and entry.get("detail") in codex_session.RESUME_DETAILS
     return (entry["host"] == "claude" and bool(entry.get("host_release_outdated")) and entry["status"] == "pending"
             and saved_detail(state, entry["handle"]) != "plugin_load_error")
 
@@ -314,7 +353,8 @@ def resume_deferred(orca: Orca, entry: dict, state: dict, system: ProcessOs | No
             entry["resume_check"] = result["detail"]
         return
     if result["status"] == "skipped":
-        entry.update(status="skipped", detail="codex_plugin_folder_replaced", actions=[])
+        fallback = "codex_cli_outdated" if entry.get("host_release_outdated") else "codex_plugin_folder_replaced"
+        entry.update(status="skipped", detail=fallback, actions=[])
     record_resume(entry, result)
     if entry["status"] == "failed":
         entry["actions"] = []
@@ -330,14 +370,14 @@ def run_resume(run_id: str, handles: Sequence[str], orca: Orca | None = None, sy
     state = load_run(run_id)
     orca = orca or Orca()
     requested = list(dict.fromkeys(handles))
-    entries = {entry["handle"]: entry for entry in driver.plan_sessions(orca, state, "never", requested)}
+    entries = {entry["handle"]: entry for entry in driver.plan_sessions(orca, state, "never", requested, system)}
     live = {item.get("handle"): item for item in orca.terminals()}
     views = []
     for handle in requested:
         entry = entries.get(handle)
         if entry is None or entry["host"] not in {"claude", "codex"}:
             result = {"status": "skipped", "detail": "not_an_agent_session"}
-        elif entry["host"] == "codex" and entry.get("detail") != "codex_plugin_folder_replaced":
+        elif entry["host"] == "codex" and entry.get("detail") not in codex_session.RESUME_DETAILS:
             result = {"status": "skipped", "detail": "resume_not_needed"}
         else:
             try:

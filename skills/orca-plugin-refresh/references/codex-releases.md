@@ -1,6 +1,6 @@
 # Codex release updates
 
-Before the first Codex command in an `update` run, the script resolves each selected Git marketplace's newest
+Before the Codex plugin install, the script resolves each selected Git marketplace's newest
 `v<major>.<minor>.<patch>` tag from its remote and writes the commit that tag points to (the peeled commit of an
 annotated tag) to its `config.toml` ref, not the tag name, because Codex reinstalls a marketplace pinned to an annotated
 tag name at every start. Preview tags are excluded. The tag name stays in the pins and reports. A ref that is already
@@ -32,14 +32,25 @@ The script uses Codex's `config/value/write` to trust the current hashes and con
 Report `codex_hooks_trusted: true` on success. Otherwise report `codex_hooks_need_trust` with its reason and ask the
 user to review the remaining hooks in `/hooks`; Codex skips them until trusted.
 
-## Sessions on replaced folders
+## CLI update
+
+The Codex install gate also controls `codex update`. Run it once before the first plugin install, under the
+install lock. If a turn holds back the install, the helper runs the CLI update when the install can proceed.
+An installed-only refresh reads the current Codex CLI release for comparison.
+
+Report `hosts.codex.codex_cli` when present, including `status` (`updated`, `current`, `failed`, or `skipped`),
+and the `before` and `after` releases from `codex --version`. A missing CLI reports `reason: codex_missing`.
+A failure reports `exit_status`, `detail`, and a `codex_update_failed` warning. The plugin install can proceed.
+
+## Sessions that need a resume
 
 For a Codex session that has run a turn, `apply` compares its process start with the selected plugins' install-marker
-times. A process that predates an installed folder receives no compact command. `apply` resumes it when it is idle with an empty
+times and compares its known CLI release with the installed release. A process on an older release or one that
+predates an installed folder follows the resume checks in [Resume a session](resume.md). `apply` resumes it when it is idle with an empty
 input line (`done` with `resumed`) and hands a busy one to the helper with the remaining action `resume`. When a resume
-check fails it is `skipped` with `codex_plugin_folder_replaced`, `resume_check`, and `resume_approval_needed`; report it as
-not refreshed and offer its resume in step 6. A process started after installation, including a resumed one, and a
-session with no turn are excluded.
+check fails it is `skipped` with `codex_plugin_folder_replaced` or `codex_cli_outdated`, `resume_check`, and
+`resume_approval_needed`. Offer its resume in step 6. The folder check excludes processes started after installation
+and sessions that have never run a turn.
 
 ## Busy sessions and the install gate
 

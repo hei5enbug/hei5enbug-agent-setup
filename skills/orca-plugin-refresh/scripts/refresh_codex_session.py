@@ -6,16 +6,20 @@ import re
 import shlex
 import time
 from pathlib import Path
-from typing import Mapping
+from typing import Mapping, Sequence
 
 import refresh_origin as origin
 import refresh_process as processes
 from refresh_core import HANDLE, SESSION_CONTEXT, RefreshError
 from refresh_install import CODEX_TURN_ENV, codex_home
+from refresh_orca import Orca
 from refresh_process import ProcessOs, find_session_process
 
 THREAD_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 OPTION = re.compile(r"^\s{2,}((?:-[\w?],\s+)?--[\w-]+)(?:\s+(\[[^]]+\]|<[^>]+>))?")
+STARTUP_UPDATE_KEY = "check_for_update_on_startup"
+RELEASE_BANNER = re.compile(r"^\s*(?:[│╭]\s*)?(?:>_\s*)?OpenAI Codex \(v(\d+(?:\.\d+)+)\)")
+RESUME_DETAILS = {"codex_plugin_folder_replaced", "codex_cli_outdated"}
 
 
 def rollout_identity(marker: dict | None) -> tuple[str | None, bool]:
@@ -38,18 +42,77 @@ def rollout_identity(marker: dict | None) -> tuple[str | None, bool]:
     return identity, False
 
 
-def replaced_before_start(handle: str, marker: dict | None, target: dict, system: ProcessOs | None = None) -> bool | None:
+def replacement_times(marker: dict | None, target: dict) -> list[float]:
     times = [item.get("installed_at") for item in [target, *target.get("plugins", [])]]
     times = [value for value in times if isinstance(value, (int, float))]
-    if not times or not rollout_identity(marker)[1]:
-        return False
-    system = system or ProcessOs()
+    return times if times and rollout_identity(marker)[1] else []
+
+
+def codex_process(handle: str, system: ProcessOs) -> processes.SessionProcess | None:
     try:
-        process = find_session_process(handle, system, "codex")
+        return find_session_process(handle, system, "codex")
     except RefreshError:
         return None
-    started = system.started_at(process.pid) if process else None
+
+
+def predates_install(times: list[float], started: float | None) -> bool | None:
+    if not times:
+        return False
     return any(started < installed for installed in times) if started is not None else None
+
+
+def running_release(process: processes.SessionProcess, marker: dict | None = None) -> str | None:
+    release = processes.release_of(process.exe)
+    if release:
+        return release
+    path = (marker or {}).get("transcript_path")
+    if isinstance(path, str) and "resume" not in process.argv[1:]:
+        version = origin.rollout_meta(path).get("cli_version")
+        if isinstance(version, str) and (release := processes.codex_version(version)):
+            return release
+    return None
+
+
+def screen_release(lines: Sequence[str]) -> str | None:
+    return next((match[1] for line in reversed(lines) if (match := RELEASE_BANNER.match(line))), None)
+
+
+def release_report(orca: Orca, handle: str, process: processes.SessionProcess, marker: dict, installed: str) -> dict:
+    running = running_release(process, marker)
+    if running is None:
+        try:
+            running = screen_release(orca.screen(handle)[0])
+        except RefreshError:
+            pass
+    if running and processes.release_key(running) < processes.release_key(installed):
+        return {"release": running, "host_release_outdated": {"running": running, "installed": installed}}
+    return {"release": running} if running else {}
+
+
+def plan_resume(orca: Orca, entry: dict, marker: dict | None, target: dict, releases: dict[str, str | None],
+                system: ProcessOs | None) -> None:
+    if marker is None:
+        return
+    system = system or ProcessOs()
+    if "codex" not in releases:
+        releases["codex"] = (target.get("codex_cli") or {}).get("after") or processes.installed_release(system, host="codex")[0]
+    installed, times = releases["codex"], replacement_times(marker, target)
+    if not installed and not times:
+        return
+    handle = entry["handle"]
+    process = codex_process(handle, system)
+    if installed and process:
+        entry.update(release_report(orca, handle, process, marker, installed))
+    replaced = predates_install(times, system.started_at(process.pid) if times and process else None)
+    if replaced:
+        detail = "codex_plugin_folder_replaced"
+    elif entry.get("host_release_outdated"):
+        detail = "codex_cli_outdated"
+    elif replaced is None:
+        detail = "codex_process_unavailable"
+    else:
+        return
+    entry.update(status="skipped", detail=detail, actions=[])
 
 
 def resume_arguments(argv: tuple[str, ...], help_text: str | None) -> list[str] | None:
@@ -73,7 +136,7 @@ def resume_arguments(argv: tuple[str, ...], help_text: str | None) -> list[str] 
             if token in {"exec", "fork", "app-server", "mcp-server"}:
                 return None
             continue
-        name, separator, _ = token.partition("=")
+        name, separator, value = token.partition("=")
         if name in {"--last", "--all"}:
             continue
         if name not in table:
@@ -84,6 +147,9 @@ def resume_arguments(argv: tuple[str, ...], help_text: str | None) -> list[str] 
                 return None
             values = [items[index]]
             index += 1
+        config = value if separator else next(iter(values), "")
+        if name in {"-c", "--config"} and config.partition("=")[0].strip() == STARTUP_UPDATE_KEY:
+            continue
         kept.extend([token, *values])
     return kept
 
@@ -91,7 +157,11 @@ def resume_arguments(argv: tuple[str, ...], help_text: str | None) -> list[str] 
 def resume_line(executable: str, config_dir: str | None, arguments: list[str], thread_id: str) -> str:
     prefix = [f"CODEX_HOME={shlex.quote(config_dir)}"] if config_dir else []
     return " ".join([*prefix, shlex.quote(executable), "resume", shlex.quote(thread_id),
-                     *(shlex.quote(item) for item in arguments)])
+                     *(shlex.quote(item) for item in arguments), "-c", f"{STARTUP_UPDATE_KEY}=false"])
+
+
+def resumes_thread(argv: tuple[str, ...], thread_id: str) -> bool:
+    return argv[1:3] == ("resume", thread_id)
 
 
 ROLLOUT_META_BYTES = 1024 * 1024

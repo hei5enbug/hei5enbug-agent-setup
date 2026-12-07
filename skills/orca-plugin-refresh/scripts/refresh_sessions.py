@@ -9,7 +9,7 @@ from typing import Callable, Sequence
 import refresh_claims as claims
 from refresh_composer import DRAFT_STABLE_SECONDS, UNRESTORABLE_INPUT, recorded_draft, restorable_text
 from refresh_core import FOLLOW_UP_SECONDS, HANDLE, RefreshError, parse_time, read_marker, run_path, save_json
-from refresh_codex_session import replaced_before_start
+import refresh_codex_session as codex_session
 from refresh_dialog import answer_compact_dialog, dialog_open
 from refresh_host_record import COMMAND_RECORD_PREFIXES, TRANSCRIPT_TAIL_BYTES, background_pending, record_state
 from refresh_orca import Orca
@@ -22,7 +22,7 @@ from refresh_outcome import (
     last_item_is,
     result_counts, transcript_outcome, transcript_records, transcript_size,
 )
-from refresh_process import session_process_present, session_release
+from refresh_process import ProcessOs, session_process_present, session_release
 from refresh_reload import judge_reload, reload_may_need_force, screen_report
 from refresh_session_rules import agent_host, compact_reason, leftover_of, typed_length
 from refresh_screen import input_state, codex_fresh, screen_host
@@ -91,9 +91,10 @@ def host_record(entry: dict, actions: list[str] | None = None) -> str | None:
     return "idle" if remaining[0] == "reload" or (remaining[0] == "compact" and entry.get("compact_while_owing")) else "owing"
 
 
-def plan_sessions(orca: Orca, state: dict, mode: str, only: Sequence[str]) -> list[dict]:
+def plan_sessions(orca: Orca, state: dict, mode: str, only: Sequence[str], system: ProcessOs | None = None) -> list[dict]:
     initiator = os.environ.get("ORCA_TERMINAL_HANDLE")
     sessions: list[dict] = []
+    releases: dict[str, str | None] = {}
     for terminal in orca.terminals():
         host = terminal_host(orca, terminal)
         handle = terminal.get("handle")
@@ -121,7 +122,8 @@ def plan_sessions(orca: Orca, state: dict, mode: str, only: Sequence[str]) -> li
         else:
             if host == "claude":
                 entry["actions"].append("reload")
-            reason = compact_reason(host, read_marker(handle), target, mode)
+            marker = read_marker(handle)
+            reason = compact_reason(host, marker, target, mode)
             if reason:
                 entry["actions"].append("compact")
                 entry["compact_reason"] = reason
@@ -129,9 +131,7 @@ def plan_sessions(orca: Orca, state: dict, mode: str, only: Sequence[str]) -> li
                 entry.update(status="done", detail="already_current")
             entry["planned"] = list(entry["actions"])
             if host == "codex":
-                replaced = replaced_before_start(handle, read_marker(handle), target)
-                if replaced is not False:
-                    entry.update(status="skipped", detail="codex_plugin_folder_replaced" if replaced else "codex_process_unavailable", actions=[])
+                codex_session.plan_resume(orca, entry, marker, target, releases, system)
         sessions.append(entry)
     return sessions
 

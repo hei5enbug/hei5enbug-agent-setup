@@ -2743,6 +2743,7 @@ class UpdateTest(unittest.TestCase):
         for name in (*refresh.CODEX_TURN_ENV, refresh.COMPANION_ENV):
             os.environ.pop(name, None)
         self.addCleanup(self.env.stop)
+        self.enterContext(patch.object(refresh_install, "held_rollouts", return_value={}))
         trust = patch.object(refresh, "trust_codex_hooks", return_value="automatic trust is off in these tests")
         self.trust_codex_hooks = trust.start()
         self.addCleanup(trust.stop)
@@ -3314,6 +3315,7 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(
             [["claude", "plugin", "marketplace", "update", "hei5enbug"], ["claude", "plugin", "update", refresh.PLUGIN_ID],
              ["claude", "plugin", "marketplace", "update", "mk"], ["claude", "plugin", "update", "upd@mk"], ["claude", "plugin", "update", "same@mk"],
+             ["codex", "--version"], ["codex", "update"], ["codex", "--version"],
              ["codex", "plugin", "marketplace", "upgrade", "hei5enbug"], ["codex", "plugin", "add", refresh.PLUGIN_ID],
              ["codex", "plugin", "marketplace", "upgrade", "mk"], ["codex", "plugin", "add", "upd@mk"], ["codex", "plugin", "add", "same@mk"]],
             fake.installs(),
@@ -4216,6 +4218,7 @@ class CodexGateTest(unittest.TestCase):
         self.addCleanup(env.stop)
         for name in refresh.CODEX_TURN_ENV:
             os.environ.pop(name, None)
+        self.enterContext(patch.object(refresh_install, "held_rollouts", return_value={}))
 
     def code(self):
         gate = refresh.install_gate("codex")

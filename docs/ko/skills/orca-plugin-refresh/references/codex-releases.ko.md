@@ -3,7 +3,7 @@
 > 영어 원본: [codex-releases.md](../../../../../skills/orca-plugin-refresh/references/codex-releases.md)
 > 이 문서는 사람을 위한 비권위 한국어 번역본이다. 에이전트 실행 시 읽거나 사용하지 않는다.
 
-스크립트는 `update` 실행에서 첫 Codex 명령을 보내기 전에 선택된 Git 마켓플레이스마다 원격의 최신
+스크립트는 Codex 플러그인을 설치하기 전에 선택한 Git 마켓플레이스마다 원격의 최신
 `v<major>.<minor>.<patch>` 태그를 찾아 태그 이름이 아닌 그 태그가 가리키는 커밋(주석 태그가 가리키는 커밋)을
 `config.toml`의 ref에 쓴다. Codex가 주석 태그 이름으로 고정된 마켓플레이스를 시작할 때마다 재설치하기 때문이다.
 미리 보기 태그는 제외한다. 태그 이름은 고정 목록과 보고에 남는다. 이미 광고된 태그의 커밋인 ref는 해당 태그에 고정된 것으로 본다.
@@ -34,14 +34,24 @@ Codex 명령을 중단한다.
 성공하면 `codex_hooks_trusted: true`를 보고한다. 실패하면 이유와 함께 `codex_hooks_need_trust`를 보고하고
 사용자에게 `/hooks`에서 남은 훅을 검토하도록 요청한다. Codex는 신뢰될 때까지 그 훅을 건너뛴다.
 
-## 교체된 폴더를 쓰는 세션
+## CLI 업데이트
 
-`apply`는 턴을 진행한 Codex 세션에 대해 프로세스 시작 시각과 선택한 플러그인의 설치 표식 시각을 비교한다.
-설치 폴더보다 먼저 시작한 프로세스에는 compact 명령을 보내지 않는다. 유휴 상태이고 입력 줄이 비어 있으면
-`apply`가 재개해 `done`과 `resumed`를 보고하고, 바쁜 세션은 남은 작업 `resume`과 함께 도우미에 넘긴다.
-재개 확인이 실패하면 `skipped`, `codex_plugin_folder_replaced`, `resume_check`, `resume_approval_needed`를 보고한다.
-새로고침되지 않은 세션으로 보고하고 6단계에서 재개를 제안한다. 재개한 프로세스를 포함해 설치 뒤 시작한 프로세스와
-턴을 진행하지 않은 세션은 제외한다.
+Codex 설치 게이트는 `codex update`에도 적용된다. 설치 잠금을 잡은 상태에서 첫 플러그인 설치 전에 한 번 실행한다.
+진행 중인 턴 때문에 설치가 보류되면, 도우미가 설치를 진행할 수 있을 때 CLI를 업데이트한다.
+설치된 버전만 적용하는 새로고침은 비교에 쓸 현재 Codex CLI 릴리스를 읽는다.
+
+`hosts.codex.codex_cli`가 있으면 `status`(`updated`, `current`, `failed`, `skipped`)와
+`codex --version`으로 확인한 전후 릴리스 `before`와 `after`를 보고한다. CLI가 없으면 `reason: codex_missing`을
+보고한다. 실패하면 `exit_status`, `detail`, `codex_update_failed` 경고를 보고한다. 플러그인 설치는 진행할 수 있다.
+
+## 재개가 필요한 세션
+
+`apply`는 턴을 진행한 Codex 세션의 프로세스 시작 시각을 선택한 플러그인의 설치 표식 시각과 비교한다.
+확인한 CLI 버전은 설치된 버전과 비교한다. 설치 폴더보다 먼저 시작했거나 오래된 CLI를 쓰는 프로세스는
+[세션 재개](resume.ko.md)의 기준을 따른다. 유휴 상태이고 입력 줄이 비어 있으면 `apply`가 재개해 `done`과 `resumed`를
+보고하고, 바쁜 세션은 남은 작업 `resume`과 함께 도우미에 넘긴다. 재개 확인이 실패하면 `skipped`,
+`codex_plugin_folder_replaced` 또는 `codex_cli_outdated`, `resume_check`, `resume_approval_needed`를 보고한다.
+6단계에서 재개를 제안한다. 설치 뒤 시작한 프로세스나 턴을 진행한 적 없는 세션은 폴더 교체 확인에서 제외한다.
 
 ## 바쁜 세션과 설치 게이트
 
