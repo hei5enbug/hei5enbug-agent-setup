@@ -3378,6 +3378,64 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(("1.0.0", "1.1.0"), (updated["hosts"]["claude"]["before_version"], updated["hosts"]["claude"]["after_version"]))
         self.assertTrue(applied["ok"])
 
+    def claude_profile_plugins(self, name, shared_plugins):
+        profile = self.base / name
+        profile.mkdir()
+        plugins = profile / "plugins"
+        plugins.symlink_to(shared_plugins, target_is_directory=True)
+        return plugins
+
+    def test_두_프로필의_심볼릭_링크가_같은_설치를_가리키면_기록을_합치고_경고한다(self):
+        """두 프로필의 plugins 링크가 같은 설치를 가리키면 설치본 적용이 진행되고 홈 폴더 프로젝트 기록 경고가 표시된다."""
+        # Given
+        fake = FakeCli()
+        self.stage(fake, upgrade=False)
+        shared_plugins = self.base / "claude-cache"
+        user_plugins = self.claude_profile_plugins("user-profile", shared_plugins)
+        project_plugins = self.claude_profile_plugins("project-profile", shared_plugins)
+        root = self.plugin_root("claude", refresh.PLUGIN, refresh.MARKETPLACE, "1.0.0")
+        install = root.relative_to(shared_plugins)
+        fake.add("claude", refresh.PLUGIN_ID, "1.0.0", user_plugins / install)
+        fake.duplicate(refresh.PLUGIN_ID, installPath=str(project_plugins / install))
+
+        # When
+        result = self.run_with(fake, refresh.command_apply_installed, [])
+
+        # Then
+        claude = result["hosts"]["claude"]
+        self.assertIsNone(claude.get("error"))
+        self.assertEqual(str(root.resolve()), claude["root"])
+        self.assertEqual(["claude_home_project_record"], [warning["code"] for warning in claude["warnings"]])
+
+    def test_다른_설치나_없는_설치를_가리키는_프로필_경로는_합치지_않는다(self):
+        """프로필 경로가 서로 다른 설치를 가리키거나 경로를 해석할 수 없으면 claude_plugin_missing을 보고한다."""
+        # Given
+        shared_plugins = self.base / "claude-cache"
+        other_plugins = self.base / "other-plugins"
+        root = self.plugin_root("claude", refresh.PLUGIN, refresh.MARKETPLACE, "1.0.0")
+        install = root.relative_to(shared_plugins)
+        self.install("claude", "1.0.0", root=other_plugins / install)
+        user_plugins = self.claude_profile_plugins("user-profile", shared_plugins)
+        separate_plugins = self.claude_profile_plugins("separate-profile", other_plugins)
+        project_plugins = self.claude_profile_plugins("project-profile", shared_plugins)
+        cases = {
+            "separate": (user_plugins / install, separate_plugins / install),
+            "missing": (user_plugins / "missing", project_plugins / "missing"),
+        }
+        for name, (user_path, project_path) in cases.items():
+            with self.subTest(case=name):
+                # Given
+                fake = FakeCli()
+                self.stage(fake, upgrade=False)
+                fake.add("claude", refresh.PLUGIN_ID, "1.0.0", user_path)
+                fake.duplicate(refresh.PLUGIN_ID, installPath=str(project_path))
+
+                # When
+                result = self.run_with(fake, refresh.command_apply_installed, [])
+
+                # Then
+                self.assertEqual("claude_plugin_missing", result["hosts"]["claude"]["error"]["code"])
+
     def test_홈_폴더_프로젝트_기록이_있는_동반_플러그인도_설치된_것으로_보고하고_경고한다(self):
         """같은 설치를 가리키는 홈 폴더 프로젝트 기록 때문에 동반 플러그인이 not_installed로 건너뛰어지지 않는다."""
         # Given

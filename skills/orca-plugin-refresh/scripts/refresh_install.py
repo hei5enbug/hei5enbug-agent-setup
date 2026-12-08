@@ -64,7 +64,7 @@ def effective_claude_record(records: list[dict]) -> tuple[dict | None, bool]:
     """The one record that stands for a plugin in Claude Code's list, and whether a home-folder project record was merged into it.
 
     Two records merge only when they are an enabled user record and an enabled project record for the home folder with the same
-    install path and version; any other number or mix of records has no effective record.
+    version and matching install paths. Distinct paths match only when both resolve to the same location.
     """
     if len(records) == 1:
         return records[0], False
@@ -75,9 +75,21 @@ def effective_claude_record(records: list[dict]) -> tuple[dict | None, bool]:
     if len(users) != 1 or len(projects) != 1:
         return None, False
     user, project = users[0], projects[0]
-    same = all(user.get(key) == project.get(key) and isinstance(user.get(key), str) and user.get(key) for key in ("installPath", "version"))
-    if same and user.get("enabled") is True and project.get("enabled") is True and is_home_folder(project.get("projectPath")):
+    version = user.get("version")
+    if not isinstance(version, str) or not version or version != project.get("version"):
+        return None, False
+    if user.get("enabled") is not True or project.get("enabled") is not True or not is_home_folder(project.get("projectPath")):
+        return None, False
+    user_path, project_path = user.get("installPath"), project.get("installPath")
+    if not isinstance(user_path, str) or not user_path or not isinstance(project_path, str) or not project_path:
+        return None, False
+    if user_path == project_path:
         return user, True
+    try:
+        if os.path.realpath(user_path, strict=True) == os.path.realpath(project_path, strict=True):
+            return user, True
+    except (OSError, ValueError):
+        return None, False
     return None, False
 
 

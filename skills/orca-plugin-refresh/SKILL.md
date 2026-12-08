@@ -94,8 +94,8 @@ Before asking a question the script returns in `questions`, or running `decide`,
      the user these files reach Claude Code only after a version bump.
    - `unreleased_check_unavailable`: the script could not tell whether Claude Code missed same-version files.
      Report the reason.
-   - `claude_home_project_record`: a session ran in the home folder, so Claude Code listed the user install a second
-     time as a home-folder project install of the same copy. The script treated them as one install; nothing to do.
+   - `claude_home_project_record`: Claude Code listed the user install again as a home-folder project install.
+     The script merged the records because their versions match and their install paths resolve to the same directory.
 3. **Apply to the sessions.** When this plugin's host update succeeded, or the installed-only run returned that host
    without an error, `refresh` runs `apply` itself, in the foreground within the shell timeout of step 1, and its
    `apply` section holds the result; when every host has an error, the output holds only `update`. Do not ask the
