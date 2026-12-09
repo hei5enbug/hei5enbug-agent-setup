@@ -91,14 +91,14 @@ def folder_version(entry: dict, name: str) -> str | None:
     return version if isinstance(version, str) and version else None
 
 
-def describe_plugin(host: str, plugin_id: str, context: dict) -> dict | None:
+def describe_plugin(host: str, plugin_id: str, context: dict, *, allow_drift: bool = False) -> dict | None:
     """The plugin's listing on `host` as {version, root, local, note?}, or None unless it is installed and enabled exactly once."""
     name, _, marketplace = plugin_id.partition("@")
     payload = run_json([core.executable(host), "plugin", "list", "--json"], timeout=core.HOST_COMMAND_TIMEOUT)
     merged = False
     if host == "claude":
         records = [item for item in payload if isinstance(item, dict) and item.get("id") == plugin_id] if isinstance(payload, list) else []
-        item, merged = effective_claude_record(records)
+        item, merged = effective_claude_record(records, allow_drift=allow_drift)
     else:
         listed = payload.get("installed") if isinstance(payload, dict) else None
         items = [item for item in listed if isinstance(item, dict) and item.get("pluginId") == plugin_id] if isinstance(listed, list) else []
@@ -129,7 +129,7 @@ def validate_companion(host: str, plugin_id: str, found: dict) -> str | None:
 def refresh_companion(host: str, plugin_id: str, update: bool, context: dict) -> dict:
     result = {"plugin": plugin_id, "status": "error", "before_version": None, "after_version": None, "warnings": []}
     try:
-        found = describe_plugin(host, plugin_id, context)
+        found = describe_plugin(host, plugin_id, context, allow_drift=update)
         if found is None:
             result["status"] = "not_installed"
             return result

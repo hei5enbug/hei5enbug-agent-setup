@@ -60,44 +60,61 @@ def is_home_folder(value: object) -> bool:
         return False
 
 
-def effective_claude_record(records: list[dict]) -> tuple[dict | None, bool]:
+def home_record_pair(records: list[dict]) -> tuple[dict, dict] | None:
+    """The enabled user record and the enabled home-folder project record that make up exactly two records, else None."""
+    users = [record for record in records if record.get("scope") == "user"]
+    projects = [record for record in records if record.get("scope") == "project"]
+    if len(records) != 2 or len(users) != 1 or len(projects) != 1:
+        return None
+    user, project = users[0], projects[0]
+    if user.get("enabled") is not True or project.get("enabled") is not True or not is_home_folder(project.get("projectPath")):
+        return None
+    return user, project
+
+
+def resolves_together(first: object, second: object, *, parents: bool = False) -> bool:
+    """Whether two install paths resolve to one location, or with `parents`, to one plugin folder that holds the versions."""
+    if not isinstance(first, str) or not first or not isinstance(second, str) or not second:
+        return False
+    if first == second and not parents:
+        return True
+    try:
+        if parents:
+            first, second = os.path.dirname(first), os.path.dirname(second)
+        return os.path.realpath(first, strict=True) == os.path.realpath(second, strict=True)
+    except (OSError, ValueError):
+        return False
+
+
+def effective_claude_record(records: list[dict], *, allow_drift: bool = False) -> tuple[dict | None, bool]:
     """The one record that stands for a plugin in Claude Code's list, and whether a home-folder project record was merged into it.
 
     Two records merge only when they are an enabled user record and an enabled project record for the home folder with the same
-    version and matching install paths. Distinct paths match only when both resolve to the same location.
+    version and matching install paths. Distinct paths match only when both resolve to the same location. With `allow_drift`, a
+    pair whose versions differ also merges when both install paths sit in one plugin folder, so an update can repair it.
     """
     if len(records) == 1:
         return records[0], False
-    if len(records) != 2:
+    pair = home_record_pair(records)
+    if pair is None:
         return None, False
-    users = [record for record in records if record.get("scope") == "user"]
-    projects = [record for record in records if record.get("scope") == "project"]
-    if len(users) != 1 or len(projects) != 1:
-        return None, False
-    user, project = users[0], projects[0]
+    user, project = pair
     version = user.get("version")
-    if not isinstance(version, str) or not version or version != project.get("version"):
+    if not isinstance(version, str) or not version:
         return None, False
-    if user.get("enabled") is not True or project.get("enabled") is not True or not is_home_folder(project.get("projectPath")):
-        return None, False
-    user_path, project_path = user.get("installPath"), project.get("installPath")
-    if not isinstance(user_path, str) or not user_path or not isinstance(project_path, str) or not project_path:
-        return None, False
-    if user_path == project_path:
+    if version == project.get("version"):
+        return (user, True) if resolves_together(user.get("installPath"), project.get("installPath")) else (None, False)
+    drifted = allow_drift and isinstance(project.get("version"), str) and project.get("version")
+    if drifted and resolves_together(user.get("installPath"), project.get("installPath"), parents=True):
         return user, True
-    try:
-        if os.path.realpath(user_path, strict=True) == os.path.realpath(project_path, strict=True):
-            return user, True
-    except (OSError, ValueError):
-        return None, False
     return None, False
 
 
-def installed(host: str) -> dict:
+def installed(host: str, *, allow_drift: bool = False) -> dict:
     if host == "claude":
         payload = run_json([core.executable("claude"), "plugin", "list", "--json"], timeout=core.HOST_COMMAND_TIMEOUT)
         records = [item for item in payload if isinstance(item, dict) and item.get("id") == PLUGIN_ID] if isinstance(payload, list) else []
-        record, merged = effective_claude_record(records)
+        record, merged = effective_claude_record(records, allow_drift=allow_drift)
         if record is None or record.get("enabled") is not True:
             raise RefreshError("claude_plugin_missing", "The Claude Code plugin is not installed and enabled exactly once.")
         matches = [record]

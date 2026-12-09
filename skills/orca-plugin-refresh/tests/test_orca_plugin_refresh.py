@@ -2804,7 +2804,7 @@ class UpdateTest(unittest.TestCase):
 
         # When
         with (
-            patch.object(refresh_install, "installed", side_effect=lambda host: states.pop(0)),
+            patch.object(refresh_install, "installed", side_effect=lambda host, **_: states.pop(0)),
             patch.object(refresh_core, "run", side_effect=lambda argv, **kwargs: None),
             patch.object(refresh_core, "executable", side_effect=lambda name: name),
         ):
@@ -2825,7 +2825,7 @@ class UpdateTest(unittest.TestCase):
 
         # When
         with (
-            patch.object(refresh_install, "installed", side_effect=lambda host: states.pop(0)),
+            patch.object(refresh_install, "installed", side_effect=lambda host, **_: states.pop(0)),
             patch.object(refresh_core, "run", side_effect=lambda argv, **kwargs: None),
             patch.object(refresh_core, "executable", side_effect=lambda name: name),
         ):
@@ -2849,7 +2849,7 @@ class UpdateTest(unittest.TestCase):
         states = {"claude": [claude, claude], "codex": [codex_before, codex_after]}
         commands: list[list[str]] = []
 
-        def fake_installed(host):
+        def fake_installed(host, **_):
             return states[host].pop(0)
 
         # When
@@ -2878,7 +2878,7 @@ class UpdateTest(unittest.TestCase):
 
         # When
         with (
-            patch.object(refresh_install, "installed", side_effect=lambda host: states.pop(0)),
+            patch.object(refresh_install, "installed", side_effect=lambda host, **_: states.pop(0)),
             patch.object(refresh_core, "run"),
             patch.object(refresh_core, "executable", side_effect=lambda name: name),
             patch.object(refresh, "claude_unreleased_changes", return_value=([], "the installed commit is not in the marketplace clone")),
@@ -2898,7 +2898,7 @@ class UpdateTest(unittest.TestCase):
 
         # When
         with (
-            patch.object(refresh_install, "installed", side_effect=lambda host: states.pop(0)),
+            patch.object(refresh_install, "installed", side_effect=lambda host, **_: states.pop(0)),
             patch.object(refresh_core, "run", side_effect=lambda argv, **kwargs: commands.append(list(argv))),
             patch.object(refresh_core, "executable", side_effect=lambda name: name),
         ):
@@ -3077,7 +3077,7 @@ class UpdateTest(unittest.TestCase):
                 path.write_bytes(b"\xff")
                 try:
                     # When
-                    with patch.object(refresh_install, "installed", side_effect=lambda host: roots[host]), patch.object(refresh_core, "run") as commands:
+                    with patch.object(refresh_install, "installed", side_effect=lambda host, **_: roots[host]), patch.object(refresh_core, "run") as commands:
                         result = refresh.command_apply_installed()
 
                     # Then

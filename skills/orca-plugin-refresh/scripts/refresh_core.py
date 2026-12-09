@@ -90,7 +90,7 @@ def executable(name: str) -> str:
     path = shutil.which(name)
     if not path:
         raise RefreshError("command_missing", f"Required command is unavailable: {name}.")
-    return path
+    return os.path.abspath(path)
 
 
 def command_name(argv: Sequence[str]) -> str:

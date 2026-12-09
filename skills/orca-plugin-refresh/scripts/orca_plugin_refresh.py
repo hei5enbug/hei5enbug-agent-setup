@@ -96,7 +96,7 @@ def recovery_command(root: str | None, companions: Sequence[str] = ()) -> str:
 
 def update_host(host: str, context: dict | None = None) -> dict:
     context = {} if context is None else context
-    before = installs.installed(host)
+    before = installs.installed(host, allow_drift=True)
     before_snapshot = validate_install(host, before)
     saved = context.get("codex_before", {}).get(PLUGIN_ID) if host == "codex" else None
     if saved:
