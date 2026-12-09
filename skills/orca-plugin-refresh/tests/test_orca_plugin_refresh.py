@@ -3358,25 +3358,67 @@ class UpdateTest(unittest.TestCase):
         (clone / "plugins" / "bare").mkdir(parents=True)
         return clone
 
-    def test_홈_폴더_프로젝트_기록이_사용자_기록과_같은_설치면_update와_apply_installed가_진행하고_경고한다(self):
-        """사용자 기록과 같은 버전과 설치 경로의 홈 폴더 프로젝트 기록은 한 설치로 합쳐 claude_plugin_missing 없이 진행하고 경고를 낸다."""
+    def test_사용자와_홈_폴더_프로젝트_기록을_함께_갱신한다(self):
+        """사용자와 홈 폴더 프로젝트 기록을 모두 새 버전으로 갱신하고 경고를 표시한다."""
         # Given
         fake = FakeCli()
         self.stage(fake)
         fake.duplicate(refresh.PLUGIN_ID)
 
         # When
-        updated = self.run_with(fake, refresh.command_update, [])
-        applied = self.run_with(fake, refresh.command_apply_installed, [])
+        result = self.run_with(fake, refresh.command_update, [])
 
         # Then
-        for result in (updated, applied):
-            claude = result["hosts"]["claude"]
-            self.assertNotIn("error", claude)
-            self.assertEqual(["claude_home_project_record"], [warning["code"] for warning in claude["warnings"]])
-            self.assertNotIn("claude_home_project_record", json.dumps(result["hosts"]["codex"]))
-        self.assertEqual(("1.0.0", "1.1.0"), (updated["hosts"]["claude"]["before_version"], updated["hosts"]["claude"]["after_version"]))
-        self.assertTrue(applied["ok"])
+        claude = result["hosts"]["claude"]
+        records = fake.listing("claude")
+        self.assertIsNone(claude.get("error"), [(entry["scope"], entry["version"]) for entry in records])
+        self.assertEqual([("user", "1.1.0"), ("project", "1.1.0")], [(entry["scope"], entry["version"]) for entry in records])
+        self.assertEqual(("1.0.0", "1.1.0"), (claude["before_version"], claude["after_version"]))
+        self.assertEqual(["claude_home_project_record"], [warning["code"] for warning in claude["warnings"]])
+        self.assertNotIn("claude_home_project_record", json.dumps(result["hosts"]["codex"]))
+        self.assertTrue(result["ok"])
+        self.assertEqual(
+            [["claude", "plugin", "update", refresh.PLUGIN_ID, "--scope", scope] for scope in ("user", "project")],
+            [command for command in fake.installs() if command[:3] == ["claude", "plugin", "update"]],
+        )
+
+    def test_사용자_기록만_있으면_기존_명령으로_한_번_갱신한다(self):
+        """사용자 기록만 있으면 범위 옵션 없이 한 번 실행해 새 버전으로 갱신한다."""
+        # Given
+        fake = FakeCli()
+        self.stage(fake)
+
+        # When
+        result = self.run_with(fake, refresh.command_update, [])
+
+        # Then
+        self.assertTrue(result["ok"])
+        self.assertEqual("1.1.0", result["hosts"]["claude"]["after_version"])
+        self.assertEqual([["claude", "plugin", "update", refresh.PLUGIN_ID]],
+                         [command for command in fake.installs() if command[:3] == ["claude", "plugin", "update"]])
+
+    def test_범위_업데이트가_실패하면_해당_오류를_보고하고_Claude_세션을_차단한다(self):
+        """사용자나 프로젝트 범위의 업데이트가 실패하면 해당 범위의 오류를 표시하고 세션에 명령을 보내지 않는다."""
+        for scope, code in (("user", "claude_user_scope_update_failed"), ("project", "claude_project_scope_update_failed")):
+            with self.subTest(scope=scope):
+                # Given
+                fake = FakeCli()
+                self.stage(fake)
+                fake.duplicate(refresh.PLUGIN_ID)
+                fake.failing.add(("claude", "plugin", "update", refresh.PLUGIN_ID, "--scope", scope))
+                result = self.run_with(fake, refresh.command_update, [])
+                orca = FakeOrca([terminal("term_claude", "claude")])
+
+                # When
+                with patch.object(refresh, "Orca", return_value=orca):
+                    applied = refresh.command_apply(result["run_id"], "never", [], 30, spawn=lambda run_id: None)
+
+                # Then
+                self.assertFalse(result["ok"])
+                self.assertEqual(code, result["hosts"]["claude"]["error"]["code"])
+                self.assertEqual([("blocked", "claude_update_failed")],
+                                 [(entry["status"], entry["detail"]) for entry in applied["sessions"]])
+                self.assertEqual([], orca.sent)
 
     def claude_profile_plugins(self, name, shared_plugins):
         profile = self.base / name
@@ -4187,8 +4229,10 @@ class FakeCli:
         self.plugins[host][plugin_id] = {"version": version, "root": str(root), "enabled": enabled, "source": source}
 
     def duplicate(self, plugin_id, **overrides):
-        """List the Claude Code plugin a second time as a project record for the home folder, with `overrides` applied."""
-        self.duplicates[plugin_id] = overrides
+        """Record a separate Claude Code project install for the home folder."""
+        item = self.plugins["claude"][plugin_id]
+        self.duplicates[plugin_id] = {"id": plugin_id, "scope": "project", "projectPath": str(Path.home()),
+                                      "enabled": item["enabled"], "version": item["version"], "installPath": item["root"], **overrides}
 
     def upgrade(self, host, plugin_id, version, root):
         self.upgrades[(host, plugin_id)] = {"version": version, "root": str(root)}
@@ -4200,9 +4244,7 @@ class FakeCli:
         if host == "claude":
             records = [{"id": name, "scope": "user", "enabled": item["enabled"], "version": item["version"], "installPath": item["root"]}
                        for name, item in self.plugins[host].items()]
-            home = str(Path.home())
-            return records + [{**record, "scope": "project", "projectPath": home, **self.duplicates[record["id"]]}
-                              for record in records if record["id"] in self.duplicates]
+            return records + list(self.duplicates.values())
         installed = []
         for name, item in self.plugins[host].items():
             entry = {"pluginId": name, "enabled": item["enabled"], "version": item["version"]}
@@ -4223,7 +4265,14 @@ class FakeCli:
             if tuple(argv) in self.failing:
                 raise refresh.RefreshError("command_failed", "the command failed")
             if rest[:2] == ["plugin", "update" if host == "claude" else "add"] and (host, rest[2]) in self.upgrades:
-                self.plugins[host][rest[2]].update(self.upgrades[(host, rest[2])])
+                plugin_id = rest[2]
+                upgrade = self.upgrades[(host, plugin_id)]
+                if host == "claude" and rest[3:] == ["--scope", "project"]:
+                    if kwargs.get("cwd") != Path.home():
+                        raise refresh.RefreshError("command_failed", "the project is outside the working directory")
+                    self.duplicates[plugin_id].update(version=upgrade["version"], installPath=upgrade["root"])
+                else:
+                    self.plugins[host][plugin_id].update(upgrade)
             return refresh.subprocess.CompletedProcess(argv, 0, "", "")
         return refresh.subprocess.CompletedProcess(argv, 0, json.dumps(payload), "")
 

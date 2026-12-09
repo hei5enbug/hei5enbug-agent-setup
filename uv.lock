@@ -22,7 +22,7 @@ wheels = [
 
 [[package]]
 name = "hei5enbug-agent-setup"
-version = "2.36.2"
+version = "2.36.3"
 source = { editable = "." }
 dependencies = [
     { name = "pyyaml" },

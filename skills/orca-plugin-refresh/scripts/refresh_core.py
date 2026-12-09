@@ -103,9 +103,9 @@ def command_name(argv: Sequence[str]) -> str:
     return " ".join(words)
 
 
-def run(argv: Sequence[str], *, timeout: float = 60.0, check: bool = True) -> subprocess.CompletedProcess[str]:
+def run(argv: Sequence[str], *, timeout: float = 60.0, check: bool = True, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
     try:
-        result = subprocess.run(list(argv), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout, check=False)
+        result = subprocess.run(list(argv), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout, check=False, cwd=cwd)
     except subprocess.TimeoutExpired as error:
         raise RefreshError("command_timeout", f"{command_name(argv)} did not finish in {int(timeout)} seconds.") from error
     except OSError as error:

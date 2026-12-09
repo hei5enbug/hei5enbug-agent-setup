@@ -444,19 +444,19 @@ def codex_gate(ignore_env: bool = False, ended: Container[str] = (), *, all_prof
     return None
 
 
-def run_install(host: str, plugin_id: str, context: dict) -> RefreshError | None:
+def run_install(host: str, plugin_id: str, context: dict, *, home_project_record: bool = False) -> RefreshError | None:
     """Refresh the plugin's marketplace at most once per run, then update the plugin.
 
     A Codex marketplace update and install run under the `codex-install` lock, so two install jobs never overlap and no
     session typing waits for one.
     """
     if host != "codex":
-        return install_commands(host, plugin_id, context)
+        return install_commands(host, plugin_id, context, home_project_record=home_project_record)
     with core.exclusive("codex-install", wait_seconds=CODEX_INSTALL_LOCK_WAIT_SECONDS):
         return install_commands(host, plugin_id, context)
 
 
-def install_commands(host: str, plugin_id: str, context: dict) -> RefreshError | None:
+def install_commands(host: str, plugin_id: str, context: dict, *, home_project_record: bool = False) -> RefreshError | None:
     """The marketplace refresh and plugin update of one host.
 
     The host gate is checked again right before each install command. A gate that fails is returned instead of
@@ -498,7 +498,15 @@ def install_commands(host: str, plugin_id: str, context: dict) -> RefreshError |
             raise
     if blocked():
         return context["blocked"]
-    core.run([cli, "plugin", "update" if host == "claude" else "add", plugin_id], timeout=core.HOST_COMMAND_TIMEOUT)
+    command = [cli, "plugin", "update" if host == "claude" else "add", plugin_id]
+    if host == "claude" and home_project_record:
+        for scope in ("user", "project"):
+            try:
+                core.run([*command, "--scope", scope], timeout=core.HOST_COMMAND_TIMEOUT, cwd=Path.home())
+            except RefreshError as error:
+                raise RefreshError(f"claude_{scope}_scope_update_failed", f"The Claude Code plugin update failed in the {scope} scope. {error.message}") from error
+    else:
+        core.run(command, timeout=core.HOST_COMMAND_TIMEOUT)
     return None
 
 

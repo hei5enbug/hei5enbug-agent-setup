@@ -103,7 +103,8 @@ def update_host(host: str, context: dict | None = None) -> dict:
         before = {**before, "root": saved["root"], "version": saved["version"]}
         before_snapshot = {**before_snapshot, "digest": saved.get("digest"), "hooks": saved["hooks"]}
     local = local_source(host, PLUGIN_ID, before.get("item"), context)
-    merged = [dict(HOME_RECORD_WARNING)] if before.get("home_project_record") else []
+    home_project_record = before.get("home_project_record", False)
+    merged = [dict(HOME_RECORD_WARNING)] if home_project_record else []
     if local:
         version = local["version"] or before["version"]
         result = {
@@ -120,11 +121,13 @@ def update_host(host: str, context: dict | None = None) -> dict:
             result["note"] = local["note"]
         return result
     before_bundle = saved["bundle"] if saved else bundle_digest(Path(before["root"])) if host == "codex" else None
-    blocked = run_install(host, PLUGIN_ID, context)
+    blocked = run_install(host, PLUGIN_ID, context, home_project_record=home_project_record)
     if blocked:
         blocked.details.update(root=before["root"], recovery_command=recovery_command(before["root"], context.get("ids", ())))
         raise blocked
     after = installs.installed(host)
+    if home_project_record and not after.get("home_project_record"):
+        raise RefreshError("claude_plugin_missing", "The Claude Code user and home-folder project records are not both present after the update.")
     after_snapshot = validate_install(host, after)
     result = {
         "before_version": before["version"],

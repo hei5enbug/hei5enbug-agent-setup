@@ -134,7 +134,8 @@ def refresh_companion(host: str, plugin_id: str, update: bool, context: dict) ->
             result["status"] = "not_installed"
             return result
         result["before_version"] = result["after_version"] = found["version"]
-        if found.get("home_project_record"):
+        home_project_record = found.get("home_project_record", False)
+        if home_project_record:
             result["warnings"].append(dict(HOME_RECORD_WARNING))
         if found["local"]:
             result["status"] = "local_source"
@@ -149,13 +150,15 @@ def refresh_companion(host: str, plugin_id: str, update: bool, context: dict) ->
             previous_root, before_hooks, before_bundle = saved["root"], saved["hooks"], saved["bundle"]
             result["before_version"] = saved["version"]
         if update:
-            blocked = run_install(host, plugin_id, context)
+            blocked = run_install(host, plugin_id, context, home_project_record=home_project_record)
             if blocked:
                 result.update(status="deferred", code=blocked.code, message=blocked.message)
                 return result
             found = describe_plugin(host, plugin_id, context)
             if found is None or found["local"]:
                 raise RefreshError(f"{host}_plugin_missing", f"The {host} plugin is not installed and enabled exactly once after the update.")
+            if home_project_record and not found["home_project_record"]:
+                raise RefreshError("claude_plugin_missing", "The Claude Code user and home-folder project records are not both present after the update.")
             result["after_version"] = found["version"]
         after_hooks = validate_companion(host, plugin_id, found)
         result.update(root=str(found["root"]), previous_root=previous_root)
