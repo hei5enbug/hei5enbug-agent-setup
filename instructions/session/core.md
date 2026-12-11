@@ -14,7 +14,7 @@ execution.
 - Ask nothing before local, reversible steps in scope; offer no unrequested commit, push, tag, release, publish, or
   install.
 - Add no design, tests, implementation, docs, or plans beyond the request.
-- Edited code keeps comments/docstrings only for tool, plugin rule or public API needs. Docs hold reasons and durable decisions. Code cites no docs.
+- In code you edit, delete comments and docstrings unless a tool, plugin rule, or public API needs them. Put reasons in docs/; code cites no docs.
 - Never use section-sign reference symbols in documentation, code, or comments.
 
 ## Conditional instructions
