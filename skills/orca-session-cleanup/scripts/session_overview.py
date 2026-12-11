@@ -39,10 +39,11 @@ class OverviewError(Exception):
     """A required Orca read failed."""
 
 
-def subprocess_runner(argv: Sequence[str]) -> tuple[int, str, str]:
+def subprocess_runner(argv: Sequence[str], *, input_text: str | None = None) -> tuple[int, str, str]:
     try:
         done = subprocess.run(
-            list(argv), capture_output=True, text=True, timeout=READ_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL, check=False
+            list(argv), capture_output=True, encoding="utf-8", errors="surrogateescape", timeout=READ_TIMEOUT_SECONDS,
+            stdin=subprocess.DEVNULL if input_text is None else None, input=input_text, check=False,
         )
     except FileNotFoundError:
         return 127, "", f"`{argv[0]}` was not found"
@@ -128,15 +129,15 @@ def handles_by_pane(terminals: list[dict]) -> dict[str, str]:
     return found
 
 
-def read_worktrees(runner: Runner, command: list[str], warnings: list[str]) -> list[dict]:
+def read_worktrees(runner: Runner, command: list[str], warnings: list[str]) -> list[dict] | None:
     try:
-        listed = read_result(runner, command, ["worktree", "list"]).get("worktrees")
-        if not isinstance(listed, list):
-            raise OverviewError("orca worktree list returned an unsupported worktree list")
+        result = read_result(runner, command, ["worktree", "list"])
+        if not complete_list(result, "worktrees"):
+            raise OverviewError("orca worktree list returned an incomplete worktree list")
     except OverviewError as error:
         warnings.append(f"main-clone name check could not run: {error}")
-        return []
-    return listed
+        return None
+    return result["worktrees"]
 
 
 def renamed_main_worktrees(listed: list[dict]) -> list[dict]:
@@ -168,7 +169,9 @@ def renamed_main_worktrees(listed: list[dict]) -> list[dict]:
     return rows
 
 
-def build_overview(runner: Runner, now_ms: int, env: dict[str, str], *, include_shells: bool = True) -> dict:
+def build_overview(runner: Runner, now_ms: int, env: dict[str, str], *, include_shells: bool = True,
+                   cleanup_repos: list[str] | None = None, cleanup_targets: list[str] | None = None,
+                   approvals: list[list[str]] | None = None) -> dict:
     command = orca_command(env)
     current = env.get("ORCA_TERMINAL_HANDLE") or None
     warnings: list[str] = []
@@ -214,6 +217,7 @@ def build_overview(runner: Runner, now_ms: int, env: dict[str, str], *, include_
             "board_status": worktree.get("workspaceStatus"),
             "comment": worktree.get("comment") or "",
             "is_main_worktree": bool(worktree.get("isMainWorktree")),
+            "host_id": worktree.get("hostId"),
         }
         if not agents:
             live = worktree.get("liveTerminalCount")
@@ -259,12 +263,13 @@ def build_overview(runner: Runner, now_ms: int, env: dict[str, str], *, include_
                 warnings.append(f"no terminal matched {base['display_name'] or base['repo']} ({pane})")
 
     listed = read_worktrees(runner, command, warnings)
+    paired = env.get("ORCA_ENVIRONMENT", "local").strip().casefold() != "local" or env.get("ORCA_PAIRING_CODE")
     shells = []
     if include_shells:
         from shell_cleanup import local_read, shell_rows
 
-        local_ps, local_terminal_result, local_memory, local_worktrees = ps, terminal_result, memory_result, listed
-        if env.get("ORCA_ENVIRONMENT", "local").strip().casefold() != "local" or env.get("ORCA_PAIRING_CODE"):
+        local_ps, local_terminal_result, local_memory, local_worktrees = ps, terminal_result, memory_result, listed or []
+        if paired:
             local_ps = local_read(runner, command, "worktree", "ps", "--agent-wait") or {}
             local_terminal_result = local_read(runner, command, "terminal", "list") or {}
             local_terminal_result = expand_terminal_list(local_terminal_result, lambda args: local_read(runner, command, *args))
@@ -284,16 +289,30 @@ def build_overview(runner: Runner, now_ms: int, env: dict[str, str], *, include_
         if local_ps is ps:
             without_agent = [row for row in without_agent if row["worktree_id"] not in known_agent_worktrees]
 
-    return {
+    data = {
         "host_total_mb": megabytes(host.get("totalMemory")),
         "host_available_mb": megabytes(host.get("availableMemory")),
         "current_terminal_handle": current,
         "sessions": sessions,
         "worktrees_without_agent": without_agent,
         "shells_without_agent": shells,
-        "renamed_main_worktrees": renamed_main_worktrees(listed),
+        "renamed_main_worktrees": renamed_main_worktrees(listed or []),
         "warnings": warnings,
     }
+    if include_shells:
+        from worktree_cleanup import Cleanup, inventory
+
+        scope = cleanup_repos or [item[1] for item in approvals or ()]
+        git_rows, managed = inventory(runner, command, None if paired else listed, warnings, scope)
+        data.update(git_rows)
+        if cleanup_repos is not None or approvals:
+            if paired or listed is None or not complete_list(ps, "worktrees") or not complete_list(terminal_result, "terminals"):
+                warnings.append("automatic cleanup requires complete local worktree, session and terminal lists")
+                data["cleanup"] = []
+            else:
+                data["cleanup"] = Cleanup(runner, command, env, data).run(managed, cleanup_repos or [],
+                                                                       cleanup_targets or [], approvals)
+    return data
 
 
 def expand_terminal_list(result: dict, read: Callable[[list[str]], dict | None]) -> dict:
@@ -328,10 +347,21 @@ def main(
 ) -> int:
     args = list(argv if argv is not None else sys.argv[1:])
     env = dict(os.environ if env is None else env)
-    if args:
+    cleanup_repos, cleanup_targets, approvals = None, None, None
+    if "--cleanup-safe" in args or "--cleanup-approved" in args:
+        parser = argparse.ArgumentParser(allow_abbrev=False)
+        mode = parser.add_mutually_exclusive_group(required=True)
+        mode.add_argument("--cleanup-safe", action="store_true")
+        mode.add_argument("--cleanup-approved", action="append", nargs=4, metavar=("KIND", "REPO", "TARGET", "HEAD"))
+        parser.add_argument("--repo", action="append", default=[])
+        parser.add_argument("--target", action="append", default=[])
+        selected = parser.parse_args(args)
+        cleanup_repos, cleanup_targets, approvals = selected.repo, selected.target, selected.cleanup_approved
+    elif args:
         return action(args, runner, env)
     try:
-        overview = build_overview(runner, int(time.time() * 1000) if now_ms is None else now_ms, env)
+        overview = build_overview(runner, int(time.time() * 1000) if now_ms is None else now_ms, env,
+                                  cleanup_repos=cleanup_repos, cleanup_targets=cleanup_targets, approvals=approvals)
     except OverviewError as error:
         print(str(error), file=sys.stderr)
         return 2

@@ -92,6 +92,7 @@ class FakeOrca:
             ("terminal", "list"): ok({"terminals": terminals if terminals is not None else []}),
             ("diagnostics", "memory"): ok(mem if mem is not None else memory(None, {})),
             ("worktree", "list"): ok({"worktrees": listed if listed is not None else []}),
+            ("repo", "list"): ok({"repos": []}),
         }
         self.answers.update(failures or {})
         self.calls: list[list[str]] = []
@@ -427,7 +428,7 @@ class FailureCase(unittest.TestCase):
 
 
 class ReadOnlyCase(unittest.TestCase):
-    def test_정해진_네_읽기_명령을_한_번씩만_실행한다(self) -> None:
+    def test_정해진_읽기_명령을_한_번씩만_실행한다(self) -> None:
         """메모리 조회는 프로세스를 훑으므로 반복하면 느려지고, 읽기 외 명령이 섞이면 읽기 전용 약속이 깨진다."""
         # given
         fake = standard_fake()
@@ -440,6 +441,7 @@ class ReadOnlyCase(unittest.TestCase):
                 ["orca", "terminal", "list", "--json"],
                 ["orca", "diagnostics", "memory", "--json"],
                 ["orca", "worktree", "list", "--json"],
+                ["orca", "repo", "list", "--json"],
             ],
             fake.calls,
         )
@@ -467,6 +469,7 @@ class ProcessCase(unittest.TestCase):
                         "list": {"ok": True, "result": {"terminals": [terminal(HANDLE_A, PANE_A)]}},
                         "memory": {"ok": True, "result": memory(None, {PANE_A: 50 * MIB})},
                         "worktree_list": {"ok": True, "result": {"worktrees": []}},
+                        "repo_list": {"ok": True, "result": {"repos": []}},
                     }
                 ),
                 encoding="utf-8",
@@ -477,6 +480,7 @@ class ProcessCase(unittest.TestCase):
                 f"answers = json.load(open({str(fixture)!r}))\n"
                 "key = {'ps': 'ps', 'list': 'list', 'memory': 'memory'}[sys.argv[2]]\n"
                 "if sys.argv[1] == 'worktree' and sys.argv[2] == 'list': key = 'worktree_list'\n"
+                "if sys.argv[1] == 'repo' and sys.argv[2] == 'list': key = 'repo_list'\n"
                 "print(json.dumps(answers[key]))\n",
                 encoding="utf-8",
             )

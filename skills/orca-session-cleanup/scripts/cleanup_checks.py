@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Run the clean-up checks of one worktree and print one JSON object with `pass`, `fail`, or `unreadable` per check.
 
-`--worktree-id <id> --base-ref <ref>` checks a finished agent session's worktree. `--no-agent` checks a worktree no
+`--worktree-id <id>` checks a finished agent session's worktree. `--no-agent` checks a worktree no
 agent runs in, and `--after-exit` adds the port and process checks that only make sense once the agent has exited.
-Read-only except `git fetch` in `--no-agent` mode. Exit 0 when every check except `squash_possible` passes, 1 when
-one fails, 3 when none fails but one is unreadable, 2 for a usage error or when the overview cannot be read.
+Read-only except for refreshing remote refs. Exit 0 when every required check passes, 1 when one fails,
+3 when none fails but one is unreadable, and 2 for a usage error or when the overview cannot be read.
+`--base-ref <ref>` retains the explicit-ref diagnostics for existing callers.
 """
 
 from __future__ import annotations
@@ -53,7 +54,7 @@ def orca_list(runner: overview.Runner, command: list[str], args: list[str], key:
 
 
 def status_checks(runner: overview.Runner, path: str) -> tuple[dict, list[str]]:
-    code, out, err = git(runner, path, "status", "--porcelain", "--ignored")
+    code, out, err = git(runner, path, "status", "--porcelain", "--ignored", "--untracked-files=normal", "--ignore-submodules=none")
     if code != 0:
         return unreadable("git status", code, err), []
     lines = [line for line in out.splitlines() if line]
@@ -101,7 +102,7 @@ def squash_possible(runner: overview.Runner, path: str, ref: str, merged: dict) 
 
 def lsof_processes(runner: overview.Runner) -> list[tuple[int, str]] | None:
     code, out, _ = runner(["lsof", "-d", "cwd", "-Fpn"])
-    if not out.strip():
+    if code or not out.strip():
         return None
     found: list[tuple[int, str]] = []
     pid = None
@@ -175,21 +176,42 @@ def terminal_checks(runner: overview.Runner, command: list[str], data: dict, row
     return checks
 
 
-def run_checks(runner: overview.Runner, command: list[str], data: dict, worktree_id: str, ref: str, no_agent: bool, after_exit: bool) -> dict:
+def resolved_git_checks(runner: overview.Runner, path: str) -> dict:
+    from worktree_cleanup import Repository, git_checks
+
+    code, out, err = git(runner, path, "symbolic-ref", "-q", "HEAD")
+    if code not in (0, 1):
+        return {"content": unreadable("git symbolic-ref", code, err)}
+    ref = out.strip()
+    branch = overview.branch_name(ref) if code == 0 else None
+    upstream = None
+    if branch:
+        code, out, err = git(runner, path, "for-each-ref", "--format=%(refname)%00%(upstream)", ref)
+        if code:
+            return {"content": unreadable("git for-each-ref", code, err)}
+        upstream = next((value for line in out.splitlines() for name, _, value in [line.partition("\0")] if name == ref), None)
+    _, checks = git_checks(Repository(path, runner), {"branch": branch, "head": "HEAD", "upstream": upstream})
+    return checks
+
+
+def run_checks(runner: overview.Runner, command: list[str], data: dict, worktree_id: str, ref: str | None, no_agent: bool,
+               after_exit: bool) -> dict:
     row, sessions = candidate(data, worktree_id, no_agent, after_exit)
     if row is None:
         raise overview.OverviewError(f"worktree {worktree_id} is not a {'worktree without an agent' if no_agent else 'session worktree'} in the overview")
     path = row["path"]
     status, ignored = status_checks(runner, path)
-    merged = unpushed_commits(runner, path) if no_agent else merged_into_ref(runner, path, ref)
     checks = {
         "not_main": verdict(not row["is_main_worktree"], row["is_main_worktree"]),
         "no_children": verdict(row["child_count"] == 0, row["child_count"]),
         **terminal_checks(runner, command, data, row, sessions, no_agent),
         "status_clean": status,
-        "base_merged": merged,
-        INFORMATIONAL: squash_possible(runner, path, ref, merged),
     }
+    if ref is None:
+        checks.update(resolved_git_checks(runner, path))
+    else:
+        merged = unpushed_commits(runner, path) if no_agent else merged_into_ref(runner, path, ref)
+        checks.update(base_merged=merged, squash_possible=squash_possible(runner, path, ref, merged))
     if after_exit:
         checks.update(no_ports=no_ports(runner, command, worktree_id), no_processes=no_processes(runner, path))
     return {"worktree_id": worktree_id, "path": path, "checks": checks, "ignored": ignored}
@@ -203,7 +225,7 @@ def exit_code(checks: dict) -> int:
 def main(argv: Sequence[str] | None = None, runner: overview.Runner = overview.subprocess_runner, env: dict | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--worktree-id", required=True)
-    parser.add_argument("--base-ref", required=True)
+    parser.add_argument("--base-ref")
     parser.add_argument("--no-agent", action="store_true")
     parser.add_argument("--after-exit", action="store_true")
     args = parser.parse_args(argv)

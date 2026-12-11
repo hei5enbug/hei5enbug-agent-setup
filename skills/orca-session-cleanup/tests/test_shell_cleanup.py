@@ -79,6 +79,8 @@ class ShellOrca(FakeOrca):
                 return 1, "", ""
             raise AssertionError(argv)
         verb = tuple(argv[1:3])
+        if verb == ("repo", "list"):
+            return ok({"repos": []})
         if verb == ("worktree", "ps"):
             return ok({"worktrees": list(self.wts.values()), "truncated": False})
         if verb == ("worktree", "list"):
