@@ -48,7 +48,9 @@ such as a shared file that no task may edit. Wait for the answer, and make no su
 Before adding a persistent structure such as a database table or column, feature flag, configuration key, bucket,
 folder, queue, or record file format, check the [decisions that govern it](repository-guidance.md#decision-sources).
 Search the repository for a structure that can meet the need and use it if it fits. When none fits, proceed without
-asking and explain why each candidate fails in the pull request description or, without a pull request, the report.
+asking and name each rejected structure and the requirement it cannot satisfy in the pull request description or,
+without a pull request, the final report. Search ADRs for these decisions only when the change adds a persistent
+structure.
 When the request or assignment names the structure to add, skip the search for alternatives and still check the decisions.
 
 If the new or reused structure conflicts with a decision, stop before writing it. The top-level session puts every

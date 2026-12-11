@@ -88,8 +88,9 @@ repository's worktree, also in a task that changes several repositories; the tic
    goal, the evidence found so far with file paths, the branch and base, and the acceptance checks. Its decisions field
    quotes each decision the user or coordinator already made that constrains the task, with where it was made. Write
    `Decisions: none` when there are none. Label a decision made after the handoff as a decision when sending it.
-   The recipient treats it as part of the brief for the rest of the task and quotes it in the report when it
-   constrains the result. A brief for one result also follows "Handoff for one result". Once Orca queues it,
+   The recipient treats it as part of the brief for the rest of the task and copies the full decision verbatim into
+   the report when it constrains the result. A brief for one result also follows "Handoff for one result". Once
+   Orca queues it,
    continue without waiting for the work.
 
 ### Starting an agent in a terminal

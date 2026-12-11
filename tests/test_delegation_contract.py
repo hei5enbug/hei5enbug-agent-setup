@@ -21,7 +21,8 @@ import session_context as context
     pytest.param("implementation-execution.md", "## Assignment fields", "## Acceptance",
                  ("Decisions field", "where it was made"), id="할당에 결정과 출처를 적는다"),
     pytest.param("implementation-delegation.md", "## Assigned workers", "\n## ",
-                 ("a persistent structure", "new design", "report it to the coordinator"),
+                 ("a persistent structure", "new design", "Before editing", "which persistent structure is needed",
+                  "wait for its decision"),
                  id="할당에 없는 영속 구조는 새 설계로 보고한다"),
 ])
 def test_작업_위임은_기존_결정을_전달하고_할당에_없는_영속_구조를_보고한다(path, start, end, required):
