@@ -108,6 +108,19 @@ never writes Codex or Claude settings. Only the allowlisted changes in [Host set
 | Subagent permission block in `~/.codex/AGENTS.md` | Not applicable | `HEI5ENBUG_SUBAGENT_POLICY` |
 | Question tool flag | Not applicable | `HEI5ENBUG_CODEX_ASK_TOOL` |
 
+With `memory_resume=on`, the sweep runs in log-only mode and records `mail_hold_unavailable` for each candidate. Orca provides no supported way to hold terminal mail across exit and resume. The sweep leaves all sessions running.
+
+An isolated exit-and-resume test on Claude Code 2.1.345 and Orca 1.4.302 recorded these results.
+
+| Check | Result |
+|---|---|
+| Conversation | The session ID stayed the same, and all 607,475 pre-exit transcript bytes matched after resume. |
+| Memory | Process-tree footprint fell from 96.39 to 90.69 MiB. The host reported 20,316 MiB available before and after. |
+| Approval | The same write ran after resume using the prior approval-guard grant, without asking again. |
+| Open tasks | The same task items appeared after resume with their pending, in-progress, and completed states. |
+| Background work | With a live monitor and simulated warning pressure, the sweep skipped the session with `background_task`. |
+| Mail delivery | Delivery during restart remains unverified because the check requires a hold that spans exit and resume. |
+
 The Codex service tier `fast` adds `-c service_tier="fast"` to every Codex run that `role_runner.py` starts, a new run
 or a resume, and to the reviewer runs of `text_review.py review`; the option `--service-tier fast` of both scripts sets
 it for one call, and the option or the environment variable `HEI5ENBUG_CODEX_SERVICE_TIER` overrides the saved

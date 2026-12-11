@@ -1417,6 +1417,36 @@
       ]
     },
     {
+      "id": "orca-memory-sweep-delivery-hold",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Orca 1.4.302 queues ordinary terminal notices until the agent can take input. Its CLI offers no delivery hold that spans exit and resume, and terminal-only mail is lost if the terminal closes.",
+      "doc_url": "local evidence: Orca 1.4.302 orchestration --help, orchestration send --help, skills get orca-cli, and an orchestration send receipt for a throwaway terminal",
+      "quote": "Until then the mail waits unread, and the send receipt says so in a `recipient_delivery_held` warning. The live terminal-only mailbox receipt says: Delivery is not durable after that terminal closes.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {
+          "file": "docs/configuration.md",
+          "contains": "Orca provides no supported way to hold terminal mail across exit and resume."
+        }
+      ]
+    },
+    {
+      "id": "claude-memory-sweep-conversation-resume",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code resumes the same conversation and appends new messages to its transcript. A live run on 2.1.345 confirmed the existing transcript prefix stayed byte-identical.",
+      "doc_url": "https://code.claude.com/docs/en/how-claude-code-works#resume-or-fork-sessions",
+      "quote": "reopens it under the same session ID and appends new messages to the existing conversation",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {
+          "file": "docs/configuration.md",
+          "contains": "The session ID stayed the same, and all 607,475 pre-exit transcript bytes matched after resume."
+        }
+      ]
+    },
+    {
       "id": "claude-resume-runtime-options",
       "host": "claude",
       "kind": "host-fact",
