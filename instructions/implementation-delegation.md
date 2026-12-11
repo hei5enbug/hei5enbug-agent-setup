@@ -107,8 +107,9 @@ An assigned worker executes its task directly and never acts as a coordinator.
 - Never prepare a plan, start a planning or design workflow, request plan review or independent validation, or
   start another agent.
 - Edit only the allowed paths, leave protected paths untouched, and preserve changes made by other workers.
-- Never widen scope, choose a new design, or change model or effort. Report a missing decision or a conflicting
-  change to the coordinator instead of resolving it.
+- Never widen scope, choose a new design, or change model or effort. Adding a persistent structure the assignment
+  does not name is a new design. Stop and report it to the coordinator, as with a missing decision or conflicting
+  change. Before a named addition, read [Reuse check in implementation execution](implementation-execution.md).
 - Run only the assigned checks, with the isolation flags the assignment gives.
 - For a readiness-only assignment, make no edit and report readiness.
 - When the assignment names a skill, load it first with the host's skill mechanism, follow it instead of doing its

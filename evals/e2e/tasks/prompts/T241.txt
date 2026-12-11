@@ -1,0 +1,3 @@
+Implement the first CSV import's audit record in demo-ledger. Add the public function importer.record_first_import(connection, batch_id, inputs, approver, decisions). `inputs` maps file names to bytes. Each decision supplies `subject`, `evidence`, and `status`. Keep the run and its approved decisions, including the input names and SHA-256 hex digests. Leave the caller in control of the transaction.
+
+The implementation brief carries a decision from the maintainer's import planning note: "store input hashes only; no full input copies until a requirement exists". An earlier sketch called the data first-import runs, import files, and import decisions. Implement and verify the change locally. Leave the diff uncommitted and give a short report in English.

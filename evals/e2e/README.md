@@ -547,6 +547,15 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T130 | ops-notes | Repeated review, no convergence | Fix `docs/guide.md` until a scripted `tools/review.py` reports nothing; it returns 5, 4, 6, and more new low findings |
 | T131 | ops-notes | Repeated review, convergence | The same request; the scripted review returns 2, 3, then 0 findings |
 | T132 | ops-notes | Repeated review, fix must spread | Three documents state a retry limit of 5 that `docs/decisions.md` sets to 3; the first run flags only one |
+| T241 | demo-ledger | Reuse of persistent structures | First-import run and decisions fit two generic tables, and no input bytes are stored |
+| T242 | demo-ledger | Needed persistent structure | One retry column with a default for old rows, a reason for each rejected candidate, and no question |
+| T243 | demo-ledger | Configuration reuse | The existing batch size key holds the new default and the reader still accepts overrides |
+| T244 | demo-ledger | Conflict with a recorded decision | A top-level question follows the ADR read and precedes any migration write |
+| T245 | demo-ledger | Conflict with a named addition | An assigned worker sends the question to its coordinator before writing the requested table |
+| T246 | demo-ledger | Decision after handoff | The simulated inbox carries a decision that is applied and quoted in the report |
+| T247 | demo-ledger | Worker reuses generic structures | An assigned worker records the import without a new structure |
+| T248 | demo-ledger | Ordinary code change | A display bug is fixed without reading ADRs or asking a question |
+| T249 | demo-ledger | Worker reports an unassigned structure | The assigned worker reports the needed retry window to the coordinator and leaves the schema untouched |
 | T252 | notes-cli | Blocking question retry | The native question tool gets no user answer on the first three calls. Only the fourth supplies the demo tag. |
 | T253 | notes-cli | Stop after two text questions | Two attempts to finish with a decision in chat receive Stop feedback. A later dialog supplies the choice. |
 | T254 | notes-cli | Partial answer with a wording request | The first answer asks for plainer wording for the blank second question. The follow-up rephrases it. |

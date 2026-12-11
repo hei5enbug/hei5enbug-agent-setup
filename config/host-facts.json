@@ -287,6 +287,20 @@
       ]
     },
     {
+      "id": "codex-agents-md-search-boundary",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "Codex discovers project AGENTS.md files from the project root through its working directory.",
+      "doc_url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
+      "quote": "Codex stops searching once it reaches your current directory, so place overrides as close to specialized work as possible.",
+      "verified_on": "2026-12-11",
+      "verification_scope": "Official documentation checked with Codex CLI 0.175.0 installed.",
+      "lines": [
+        {"file": "instructions/repository-guidance.md", "contains": "Codex searches for `AGENTS.md` from the project root through the working directory."},
+        {"file": "AGENTS.md", "contains": "which Codex does not load below its working directory"}
+      ]
+    },
+    {
       "id": "claude-question-dialog-fields",
       "host": "claude",
       "kind": "host-fact",

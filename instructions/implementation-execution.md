@@ -43,6 +43,21 @@ unrelated reads merely to fill slots.
 At any point, ask the user before assigning a change to a tracked file outside the request or the accepted plan,
 such as a shared file that no task may edit. Wait for the answer, and make no such change without approval.
 
+## Reuse check
+
+Before adding a persistent structure such as a database table or column, feature flag, configuration key, bucket,
+folder, queue, or record file format, check the [decisions that govern it](repository-guidance.md#decision-sources).
+Search the repository for a structure that can meet the need and use it if it fits. When none fits, proceed without
+asking and explain why each candidate fails in the pull request description or, without a pull request, the report.
+When the request or assignment names the structure to add, skip the search for alternatives and still check the decisions.
+
+If the new or reused structure conflicts with a decision, stop before writing it. The top-level session puts every
+pending decision in one call to the [host's question tool](asking-the-user.md). A delegated or handoff session asks
+its coordinator.
+
+When an implementation decision will apply after the task, follow [Decision records](repository-guidance.md#decision-records)
+before the final report.
+
 ## Assignment fields
 
 Each assignment states:
@@ -50,6 +65,8 @@ Each assignment states:
 - Task ID and the concrete result
 - Allowed edit paths and protected paths
 - Prerequisites and shared-resource exclusions
+- Decisions field quoting each decision the user or coordinator already made that constrains the task, with where
+  it was made. Write `Decisions: none` when there are none.
 - Verification and completion evidence; a read-only result starts with the status and path coverage that the
   scout definition sets
 - The selected model ID and effort

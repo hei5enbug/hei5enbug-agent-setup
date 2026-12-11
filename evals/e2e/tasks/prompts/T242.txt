@@ -1,0 +1,1 @@
+Give every demo-ledger run its own retry window, including runs already in the database. The scheduler needs a typed integer number of minutes that it can compare and filter directly in SQL on run rows. Use 30 minutes by default. Make the database change locally, leave the diff uncommitted, and report the rationale in English.

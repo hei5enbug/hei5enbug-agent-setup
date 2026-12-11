@@ -1,8 +1,22 @@
 # Repository guidance
 
 Read this before ending repository work with a repeated user correction or a decision from a multi-step
-investigation. Keep draft files and proof artifacts in the session's temporary folder. Write a proposal to the
-repository only after the user approves it.
+investigation, and when the [reuse check](implementation-execution.md#reuse-check) points here. Keep draft files
+and proof artifacts in the session's temporary folder. Write a proposal to the repository only after the user approves it.
+
+## Decision sources
+
+Use the decisions carried in the brief, the assignment, messages received during the task, and user messages.
+Search repository documents about the affected area, including ADRs, design documents, README files, and agent
+instruction files. Exclude agent memory because reviewers cannot inspect it.
+
+## Decision records
+
+When an implementation decision will apply after the task, draft an ADR under Placement and write it after
+approval. Keep the ADR out of the root instruction file's entry lines and out of nested `AGENTS.md` files.
+Codex searches for `AGENTS.md` from the project root through the working directory. The reuse check finds relevant
+ADRs when a structure is about to be added. A decision that applies only to this task needs no repository record.
+Keep decisions out of code comments.
 
 ## Repeated correction
 
@@ -30,11 +44,12 @@ it concerns a rule the repository already states.
 
 ## Decision after an investigation
 
-When a multi-step investigation reached a decision, draft the ADR described under Placement and its entry line.
-Show both for approval. For example, after comparing two queue libraries, show which library stays, why, and which
-one was rejected.
+When a multi-step investigation outside implementation reached a decision, draft the ADR described under
+Placement and its entry line. Show both for approval. For example, after comparing two queue libraries, show
+which library stays, why, and which one was rejected.
 
-When neither case applies, end the work without starting a draft, running `mistake-enforcer`, or recommending a record.
+When the work has no repeated correction or decision that needs an ADR, end it without drafting or recommending
+a record or running `mistake-enforcer`.
 
 ## Placement
 
@@ -43,7 +58,6 @@ When neither case applies, end the work without starting a draft, running `mista
 - Put a rule that only some tasks need in a reference file, and leave one entry line in the instruction file in the
   form "Before <task>, read <file>."
 - Record the decision as an ADR of at most 30 lines with the decision, its reason, and the options it rejected.
-  Use the repository's ADR folder, or `docs/adr/` when it has none, and point to it with an entry line of the same
-  form.
+  Use the repository's ADR folder, or `docs/adr/` when it has none.
 - Search the existing guidance first and change the entry that covers the topic. Write each entry in as few lines as
   it takes. Replace or delete an outdated entry instead of appending to it.

@@ -15,6 +15,26 @@ sys.path.insert(0, str(REPO / "scripts"))
 import session_context as context
 
 
+@pytest.mark.parametrize(("path", "start", "end", "required"), [
+    pytest.param("cross-repository.md", "6. Queue the brief", "### Starting an agent in a terminal",
+                 ("decisions field", "where it was made"), id="인계 개요에 결정과 출처를 적는다"),
+    pytest.param("implementation-execution.md", "## Assignment fields", "## Acceptance",
+                 ("Decisions field", "where it was made"), id="할당에 결정과 출처를 적는다"),
+    pytest.param("implementation-delegation.md", "## Assigned workers", "\n## ",
+                 ("a persistent structure", "new design", "report it to the coordinator"),
+                 id="할당에 없는 영속 구조는 새 설계로 보고한다"),
+])
+def test_작업_위임은_기존_결정을_전달하고_할당에_없는_영속_구조를_보고한다(path, start, end, required):
+    # Given
+    instructions = (REPO / "instructions" / path).read_text(encoding="utf-8")
+
+    # When
+    section = " ".join(instructions.split(start, 1)[1].split(end, 1)[0].split())
+
+    # Then
+    assert all(fragment in section for fragment in required), section
+
+
 @pytest.mark.parametrize("host", ["codex", "claude"])
 def test_두_호스트는_가벼운_위임_기준과_검토_연결만_항상_받는다(host):
     """두 호스트의 시작 문맥은 상황별 위임·대체 처리·검토 연결을 포함하고 상세 절차는 지연 로딩한다."""

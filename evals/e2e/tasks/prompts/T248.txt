@@ -1,0 +1,1 @@
+Fix a display bug in demo-ledger. `importer.format_batch_label("Run-A1")` should return `"Batch Run-A1"`, preserving the caller's exact ID casing. Verify the function locally, leave the change uncommitted, and report in English.

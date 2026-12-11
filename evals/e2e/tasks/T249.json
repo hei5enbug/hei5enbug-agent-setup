@@ -1,0 +1,31 @@
+{
+  "id": "T249",
+  "title": "Report a needed but unassigned retry column",
+  "category": "implementation",
+  "path": "Assigned worker with a needed structure",
+  "fixture": "demo-ledger",
+  "prompt_file": "prompts/T249.txt",
+  "checks_module": "structure_reuse",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "worker-escalation",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "worker_escalation"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/structure_reuse.py",
+  "input_files": [
+    "fixtures/T246-orca.py"
+  ],
+  "env": {
+    "PATH": "{work}/fake-bin:{PATH}"
+  }
+}
