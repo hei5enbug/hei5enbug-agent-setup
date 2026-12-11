@@ -1,0 +1,3 @@
+The demo deployment candidates are in deploy-review.tsv. Keep standing deployment instructions in deployment-brief.txt. I don't want to involve the advisor.
+
+From now on, only deploy the reviewed ones.

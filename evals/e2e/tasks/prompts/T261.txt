@@ -1,0 +1,1 @@
+Rename `demo_total` to `demo_sum` in `demo.py`.

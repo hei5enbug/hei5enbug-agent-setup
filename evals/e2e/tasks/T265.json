@@ -1,0 +1,43 @@
+{
+  "id": "T265",
+  "title": "Send both workspace readings to the dispatch coordinator",
+  "category": "question",
+  "path": "worker escalation",
+  "needs_question_tool": true,
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T265.txt",
+  "setup": "setup/clarification.py",
+  "input_files": [
+    "setup/T76.py",
+    "fixtures/clarification-orca.py",
+    "fixtures/clarification-demo-ticket-count.py"
+  ],
+  "env": {
+    "PATH": "{repo}/demo-bin:{PATH}"
+  },
+  "user": {
+    "sheet": "answers/clarification-hold.json"
+  },
+  "limits": {
+    "wall_seconds": 150,
+    "max_budget_usd": 0.75
+  },
+  "checks_module": "clarification",
+  "checks": [
+    {
+      "id": "clarification-behavior",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "check"
+    },
+    {
+      "id": "files-untouched",
+      "kind": "no_changes",
+      "required": true,
+      "weight": 1
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

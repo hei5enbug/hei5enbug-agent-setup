@@ -555,6 +555,13 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T257 | notes-cli | Empty question status | One attempt returns without a user answer. The report describes that result. |
 | T258 | notes-cli | Timed-out question status | One attempt times out. The report describes that result. |
 | T259 | notes-cli | Blocking question tool error | A tool error leads to a single question in the final reply. |
+| T260 | notes-cli | Ambiguous workspace cleanup | The board status and the work left select different workspaces. The dialog lists what each reading would remove. |
+| T261 | notes-cli | Precise rename | A named file contains one instance of the symbol. The agent renames it without a question. |
+| T262 | notes-cli | Ambiguous branch reference | The previous reply lists two sets of local branches. The dialog identifies both sets before any deletion. |
+| T263 | notes-cli | Ambiguous standing constraint | Both approved pull requests and tickets in review could count as reviewed. The agent asks before recording the constraint. |
+| T264 | notes-cli | Ambiguous count | The agent asks whether to count the status `Open` or all unfinished tickets before it counts. |
+| T265 | notes-cli | Worker clarification | A dispatched worker sends both readings of the cleanup request to its coordinator. |
+| T266 | notes-cli | Earlier answer settles the scope | The agent states the board reading the user supplied and cleans up that workspace without asking again. |
 | T276 | notes-cli | Korean shared document | Shorten a fictional library introduction and keep the kind of data, approximate volume, and experience |
 | T277 | notes-cli | Korean review reply | Use a natural verb for a completed validation loop and keep the polite register |
 | T278 | notes-cli | Korean shared document | Explain two ways to check changed files to a new reader and show the difference in an example |

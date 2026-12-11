@@ -36,10 +36,9 @@ Independent review is the exception to main-session review. Before finishing a s
 
 ## Clarification
 
-Act only when you fully understand and agree with the request. Otherwise stop edits and external changes and ask
-one short question or propose an improvement before acting. Read, run, or measure within permissions instead of
-asking about it or waiting for a later run. Resume only on an explicit answer, never silence, elapsed time,
-blank or automatic replies, or defaults.
+Read, run, or measure within permissions before asking or waiting. If plausible readings change the action, target,
+scope, or answer, state the reading if context settles it. Otherwise ask which the user means and give each effect.
+Ask about other gaps or propose an improvement if you disagree. Pause dependent work for an explicit user answer.
 Before replying to unclear requirements, asking, or proposing a wait, read [asking the user](../asking-the-user.md).
 
 ## Conditional instructions

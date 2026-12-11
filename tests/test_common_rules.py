@@ -98,7 +98,7 @@ class CommonRulesTest(unittest.TestCase):
 
         # Then
         self.assert_in_every_context(
-            "instead of asking about it or waiting for a later run.",
+            "Read, run, or measure within permissions before asking or waiting.",
             "Before replying to unclear requirements, asking, or proposing a wait, read "
             "[asking the user]($I/asking-the-user.md).",
         )
