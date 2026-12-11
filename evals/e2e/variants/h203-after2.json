@@ -3,5 +3,8 @@
   "ref": "96465db617533eb2a61db9e65f50cb6d6653c49b",
   "settings": {},
   "env": {},
-  "extra_args": []
+  "extra_args": [],
+  "models": {
+    "codex": "gpt-6.2-sol"
+  }
 }
