@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
+import sys
 import threading
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from . import (
-    caps, codex_calls, codex_host, collect, command, environment, loop_metrics, metrics, orca_members, plugin_export,
+    caps, codex_calls, codex_host, codex_questions, collect, command, environment, loop_metrics, metrics, orca_members, plugin_export,
     rubric, scripted_user, transcript, usage, user_turns,
 )
 from .config import (
-    APPROVAL_GUARD_OFF_ENV, CLAUDE_INSTRUCTION_ENV, FINISHED_STATUSES, HOST_CODEX, INSTRUCTION_ISOLATION, STATUS_COMPLETE,
+    APPROVAL_GUARD_OFF_ENV, CLAUDE_INSTRUCTION_ENV, CODEX_EFFORT, FINISHED_STATUSES, HOST_CODEX, INSTRUCTION_ISOLATION, STATUS_COMPLETE,
     STATUS_INFRA_FAILED, STATUS_INTERRUPTED, STATUS_TIMED_OUT, STATUS_USAGE_LIMITED, HarnessConfig,
 )
 from .matrix import RunSpec, prior_attempts, read_json, write_json
@@ -58,9 +61,14 @@ def write_run_files(
 ) -> list[str]:
     spec.result_dir.mkdir(parents=True, exist_ok=True)
     (spec.result_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
-    write_json(spec.result_dir / "settings.json", command.run_settings(
+    settings = command.run_settings(
         variant, environment.profile_plugin_ids(environment.claude_config_dir()), command.ancestor_excludes(spec.repo),
-        plugin["path"]))
+        plugin["path"])
+    if scripted_questions(task, cfg):
+        hooks = settings.setdefault("hooks", {})
+        hooks.setdefault("PostToolUse", []).extend(question_hook(
+            scripted_user.QUESTION_TOOL, command.APPROVER_SCRIPT, "question-output", spec)["PostToolUse"])
+    write_json(spec.result_dir / "settings.json", settings)
     domain_path = (plugin.get("domain_plugin") or {}).get("path")
     roots = tuple(path for path in (plugin["path"], domain_path) if path)
     write_json(spec.result_dir / "mcp.json", command.mcp_config(
@@ -73,16 +81,42 @@ def write_run_files(
 
 def write_codex_run_files(
     spec: RunSpec, variant: dict[str, Any], prompt: str, cfg: HarnessConfig, plugin: dict[str, Any],
+    task: dict[str, Any] | None = None,
 ) -> list[str]:
     spec.result_dir.mkdir(parents=True, exist_ok=True)
     (spec.result_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
-    argv = codex_host.build_codex_command(cfg, variant, prompt, spec.repo)
+    sheet = scripted_questions(task or {}, cfg)
+    if sheet:
+        argv = codex_question_argv(cfg, spec, variant, prompt, sheet)
+        hooks_file = spec.result_dir / codex_host.CODEX_HOME_NAME / "hooks.json"
+        hooks_file.parent.mkdir(parents=True, exist_ok=True)
+        write_json(hooks_file, {"hooks": question_hook(codex_questions.QUESTION_TOOL, codex_questions.__file__, "hook", spec)})
+    else:
+        argv = codex_host.build_codex_command(cfg, variant, prompt, spec.repo)
     write_json(spec.result_dir / "command.json", {
         "argv": argv, "cwd": str(spec.repo), "env": codex_host.host_env(spec.result_dir),
         "setup": codex_host.setup_commands(cfg, plugin["path"], plugin.get("domain_plugin")),
-        "approval_handling": codex_host.APPROVAL_HANDLING,
+        "approval_handling": "native question requests answered by the harness" if sheet else codex_host.APPROVAL_HANDLING,
     })
     return argv
+
+
+def scripted_questions(task: dict[str, Any], cfg: HarnessConfig) -> str | None:
+    sheet = (task.get("user") or {}).get("sheet")
+    return sheet if sheet and scripted_user.load_sheet(cfg.tasks_root / sheet).question_replies else None
+
+
+def codex_question_argv(cfg: HarnessConfig, spec: RunSpec, variant: dict[str, Any], prompt: str, sheet: str) -> list[str]:
+    return [sys.executable, codex_questions.__file__, cfg.codex_bin, command.main_model(variant, HOST_CODEX), CODEX_EFFORT,
+            str(cfg.tasks_root / sheet), str(spec.result_dir / scripted_user.LOG_NAME), prompt]
+
+
+def question_hook(tool: str, script: str | Path, mode: str, spec: RunSpec) -> dict[str, Any]:
+    return {"PostToolUse": [{"matcher": f"^{tool}$", "hooks": [{
+        "type": "command",
+        "command": shlex.join([sys.executable, str(script), mode, str(spec.result_dir / scripted_user.LOG_NAME)]),
+        "timeout": 5,
+    }]}]}
 
 
 def grade_run(
@@ -135,6 +169,22 @@ def claude_records(spec: RunSpec, run: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def question_stop_feedback(host: str, directory: Path, rollouts: list[dict[str, Any]]) -> int:
+    marker = "Your last reply ended with a question in text."
+    if host == HOST_CODEX:
+        events = next((record["events"] for record in rollouts if record["role"] == "main"), [])
+        return sum(
+            event.get("type") == "response_item" and payload.get("role") == "user"
+            and any(isinstance(part, dict) and part.get("type") == "input_text"
+                    and '<hook_prompt hook_run_id="stop:' in part.get("text", "")
+                    and marker in part["text"] for part in payload.get("content", []))
+            for event in events if isinstance(payload := event.get("payload"), dict)
+        )
+    return sum(event.get("subtype") == "hook_response" and event.get("hook_event") == "Stop"
+               and marker in (event.get("output") or "")
+               for event in transcript.read_jsonl(directory / "stream.jsonl"))
+
+
 def analyze(
     spec: RunSpec, task: dict[str, Any], run: dict[str, Any], cfg: HarnessConfig, graders: Any = None,
     interrupt: threading.Event | None = None, *, regraded: bool = False,
@@ -147,6 +197,9 @@ def analyze(
     else:
         records = claude_records(spec, run)
     view = {**records["view"], "user_exchanges": scripted_user.load_log(directory / scripted_user.LOG_NAME)}
+    if any("outcome" in exchange for exchange in view["user_exchanges"]):
+        view["question_stop_feedback"] = question_stop_feedback(
+            spec.host, directory, records.get("rollouts", []))
     if task.get("orca_member_case"):
         members = orca_members.evidence(spec, run, records.get("rollouts"))
         view["orca_members"] = members
@@ -294,7 +347,7 @@ def execute_run(
                   "status": STATUS_INFRA_FAILED, "error": f"plugin setup failed: {error}"}
         write_json(spec.result_dir / "run.json", failed)
         return failed
-    argv = write_codex_run_files(spec, variant, prompt, cfg, plugin) if codex else write_run_files(spec, task, variant, prompt, cfg, plugin)
+    argv = write_codex_run_files(spec, variant, prompt, cfg, plugin, task) if codex else write_run_files(spec, task, variant, prompt, cfg, plugin)
     agent_tmp = spec.work_dir / AGENT_TMP_NAME
     agent_tmp.mkdir(parents=True, exist_ok=True)
     overrides = agent_overrides(spec, task, variant, cfg, agent_tmp)
@@ -320,7 +373,7 @@ def execute_run(
             write_json(spec.result_dir / "run.json", failed)
             return failed
     sheet = (task.get("user") or {}).get("sheet")
-    if sheet:
+    if sheet and not scripted_questions(task, cfg):
         resume = (lambda session, reply: codex_host.build_codex_resume(cfg, variant, session, reply)) if codex \
             else user_turns.claude_resume(argv)
         proc = user_turns.run_conversation(

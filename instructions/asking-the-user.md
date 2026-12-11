@@ -16,11 +16,16 @@ instructions decides when to ask.
   session applies these rules. Only the top-level session asks the user.
 - When work cannot continue until the user decides, including an end-of-reply proposal such as "Shall I apply this?",
   the top-level session must ask through the host's question tool (`AskUserQuestion` on Claude Code or
-  `request_user_input` on Codex). Never ask it in reply text while that tool is usable and two attempts have yet to
-  return without a user answer. Never use async questions for required decisions.
-- If the tool returns without an answer the user gave, ask once more through the tool. Empty, automatic, and
-  timed-out answers do not count. If the second ask also gets no answer from the user or the tool cannot be called,
-  ask in the final response and end the turn. Continue the dependent work only on the user's own answer.
+  `request_user_input` on Codex). After every result without a user answer, including empty, automatic, timed-out,
+  accepted, or queued results, ask again through the same blocking tool. Continue dependent work only on the
+  user's answer. Never switch to a non-blocking question tool for a required decision. If the call itself returns
+  an error, ask in the final response and end the turn.
+- When a dialog returns some answers and leaves other questions blank, read every answer and note first. Apply
+  decisions to every question they settle. Apply requests about wording, context, or options to every question
+  they cover, including questions left blank. Ask through the same blocking tool for the decisions still open.
+  Repeat questions outside the note's scope unchanged. Treat a blank covered by a note as part of that reply.
+- When the tool returns a status or error without a user answer, describe only what the result shows. Say the
+  user saw the question or that it is on screen only when the tool result or the screen confirms it.
 - List options in recommended order. When the host adds a free-form row, as Claude Code `AskUserQuestion` and Codex
   `request_user_input` do, use that row. Never add your own free-form option, such as "Other", "Custom", or
   "직접 입력". Treat a tool that offers no free-form answer as unavailable for the decision.

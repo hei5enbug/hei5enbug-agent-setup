@@ -22,7 +22,7 @@ from .matrix import (
     CampaignState, RunSpec, campaign_dir, make_spec, move_aside, parse_run_id, plan_runs, read_json, run_id_for, runs_to_start,
     write_json,
 )
-from .runner import execute_run, regrade_run
+from .runner import codex_question_argv, execute_run, regrade_run, scripted_questions
 
 RunFunction = Callable[..., dict[str, Any]]
 STATUS_SCRIPT = REPO_ROOT / "scripts" / "role_runner_status.py"
@@ -84,7 +84,9 @@ def print_plan(out: TextIO, cfg: HarnessConfig, specs: list[RunSpec], tasks: dic
                 header += f"implementation_worker={route}\n"
             out.write(f"{header}{shlex.join(argv)}\n")
             continue
-        argv = codex_host.build_codex_command(cfg, variant, prompt, spec.repo)
+        sheet = scripted_questions(task, cfg)
+        argv = (codex_question_argv(cfg, spec, variant, prompt, sheet) if sheet
+                else codex_host.build_codex_command(cfg, variant, prompt, spec.repo))
         env = " ".join(f"{name}={shlex.quote(value)}" for name, value in codex_host.host_env(spec.result_dir).items())
         setup = "".join(f"setup: {env} {shlex.join(step)}\n"
                         for step in codex_host.setup_commands(cfg, plugin_path, domain))

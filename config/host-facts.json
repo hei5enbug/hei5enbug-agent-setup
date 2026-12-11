@@ -343,6 +343,59 @@
       ]
     },
     {
+      "id": "codex-async-question-pretooluse",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "Codex CLI 0.175.0 runs a matching PreToolUse hook for request_user_input_async and records its denial in the rollout.",
+      "doc_url": "https://developers.openai.com/codex/hooks#tool-coverage",
+      "quote": "Most local function tools use the same hook path, so you can match their tool name, inspect their JSON arguments, and, for PreToolUse, block or rewrite the call.",
+      "verification_scope": "Installed 0.175.0, gpt-6.2-sol, isolated app-server thread: native request_user_input returned an empty answer map, then native request_user_input_async returned the guard's PreToolUse denial.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {"file": "hooks/hooks.json", "contains": "^request_user_input_async$"},
+        {"file": "scripts/question_guard.py", "contains": "The last blocking question returned without a user answer."}
+      ]
+    },
+    {
+      "id": "claude-stop-hook-question-continuation",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code Stop hooks can resume the turn with additionalContext, including on a repeated Stop.",
+      "doc_url": "https://code.claude.com/docs/en/hooks#stop-decision-control",
+      "quote": "Claude keeps working and receives your text.",
+      "verification_scope": "Official Stop input lists stop_hook_active. Installed version 2.1.345. The native consecutive-continuation cap still applies.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {"file": "scripts/question_guard.py", "contains": "\"hookEventName\": \"Stop\", \"additionalContext\": reason"}
+      ]
+    },
+    {
+      "id": "codex-native-scripted-question-responses",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "The Codex app-server accepts a client answer to a native question and a PostToolUse hook can replace its model-facing result.",
+      "doc_url": "https://developers.openai.com/codex/app-server#toolrequestuserinput",
+      "quote": "When the client responds to `item/tool/requestUserInput`, app-server emits `serverRequest/resolved`",
+      "verification_scope": "Installed 0.175.0 generated ToolRequestUserInputResponse schema requires an answers map. Native responses and PostToolUse replacements were observed in two isolated rollouts, including an injected error in the PreToolUse denial probe.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {"file": "evals/e2e/harness/codex_questions.py", "contains": "item/tool/requestUserInput"}
+      ]
+    },
+    {
+      "id": "claude-scripted-question-status-context",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code sends PostToolUse additionalContext next to the original question result.",
+      "doc_url": "https://code.claude.com/docs/en/hooks#posttooluse-decision-control",
+      "quote": "String added to Claude’s context alongside the tool result.",
+      "verification_scope": "Installed 2.1.345 print-mode smoke: the MCP permission prompt supplied empty and answered maps and a denial presented as a tool error. The AskUserQuestion native result stayed empty for injected status cases and the statuses appeared as PostToolUse additionalContext.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {"file": "evals/e2e/harness/approval_mcp.py", "contains": "\"hookEventName\": \"PostToolUse\", \"additionalContext\""}
+      ]
+    },
+    {
       "id": "codex-default-mode-request-user-input",
       "host": "codex",
       "kind": "host-fact",

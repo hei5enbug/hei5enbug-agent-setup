@@ -58,3 +58,21 @@ def trust_plugin_hooks(codex_bin: str, env: Mapping[str, str], cwd: str, timeout
     if pending:
         raise HookTrustError(f"Codex still lists {len(pending)} {trust.PLUGIN_ID} hooks as not trusted: {pending}")
     return [hook["key"] for hook in targets]
+
+
+def trust_question_hook(codex_bin: str, env: Mapping[str, str], cwd: str, path: Path) -> None:
+    trust = hook_trust_module()
+    command, request = [codex_bin, "app-server"], ("hooks/list", {"cwds": [cwd]})
+    try:
+        hooks = trust.listed_hooks(trust.app_server_calls(command, dict(env), cwd, [request], HOOK_TRUST_TIMEOUT_SECONDS)[0], cwd)
+        match = [hook for hook in hooks if Path(hook.get("sourcePath", "")).resolve() == path.resolve()]
+        if len(match) != 1:
+            raise HookTrustError("Codex did not list exactly one scripted question hook")
+        if match[0]["trustStatus"] != "trusted":
+            writes = [("config/value/write", params) for params in trust.trust_writes(match)]
+            result = trust.app_server_calls(command, dict(env), cwd, [*writes, request], HOOK_TRUST_TIMEOUT_SECONDS)[-1]
+            hooks = trust.listed_hooks(result, cwd)
+            if not any(hook["key"] == match[0]["key"] and hook["trustStatus"] == "trusted" for hook in hooks):
+                raise HookTrustError("Codex did not trust the scripted question hook")
+    except trust.TrustError as error:
+        raise HookTrustError(str(error)) from error

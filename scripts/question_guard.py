@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hook_runtime  # noqa: E402
 
 TOOLS = ("AskUserQuestion", "request_user_input")
+ASYNC_TOOL = "request_user_input_async"
 FREE_FORM_LABELS = frozenset({
     "other", "custom", "type your own", "type your own answer", "write your own", "enter your own",
     "직접 입력", "직접 작성", "기타", "자유 입력",
@@ -22,12 +23,13 @@ TRAILING_PUNCTUATION = ".,:;!…"
 REASON = (
     "The host already adds its own free-form row. Remove that option ({label!r}) and ask again with the remaining choices."
 )
-STOP_MARK = "Your last reply ended with a question in text."
 STOP_REASON = (
-    f"{STOP_MARK} Continue if the conversation already settles the decision. "
-    "If the work still needs the user's decision, ask with `{tool}`. "
-    "If the tool cannot be called or two asks return no answer from the user, ask in the final reply and end the turn."
+    "Your last reply ended with a question in text. Continue if the conversation already settles the decision. "
+    "If the work still needs the user's decision, ask with `{tool}` and retry after each unanswered call. "
+    "Ask in the final reply and end the turn only if the blocking tool returns an error."
 )
+ASYNC_NOTE = "This call only sends the question. Use `request_user_input` for a decision the work waits on."
+ASYNC_DENIAL = "The last blocking question returned without a user answer. Ask again with `request_user_input`."
 
 
 def normalized(label: str) -> str:
@@ -52,15 +54,24 @@ def free_form_label(tool_input: object) -> str | None:
 
 
 def handle_pre_tool_use(event: dict) -> dict | None:
-    if event.get("tool_name") not in TOOLS:
+    tool_name = event.get("tool_name")
+    if tool_name == ASYNC_TOOL:
+        if latest_outcome(event.get("transcript_path"), claude=False) == "unanswered":
+            return deny(ASYNC_DENIAL)
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": ASYNC_NOTE}}
+    if tool_name not in TOOLS:
         return None
     label = free_form_label(event.get("tool_input"))
     if label is None:
         return None
+    return deny(REASON.format(label=label.strip()))
+
+
+def deny(reason: str) -> dict:
     return {"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
-        "permissionDecisionReason": REASON.format(label=label.strip()),
+        "permissionDecisionReason": reason,
     }}
 
 
@@ -105,31 +116,13 @@ def current_codex_turn(entries: list[dict]) -> tuple[list[dict], bool]:
     return (entries[last_prompt + 1:], True) if last_prompt is not None else (entries, False)
 
 
-def claude_result_answered(entry: dict, result: dict) -> bool:
-    if result.get("is_error"):
-        return False
-    tool_result = entry.get("toolUseResult")
-    answers = tool_result.get("answers") if isinstance(tool_result, dict) else None
-    if isinstance(answers, dict):
-        return any(map(has_answer, answers.values()))
-    content = result.get("content")
-    return isinstance(content, str) and content.startswith(("Your questions have been answered:", "The user answered:"))
-
-
-def claude_stop_facts(entries: list[dict]) -> bool:
+def claude_outcome(entries: list[dict]) -> str | None:
     from language_guard import content_blocks
 
-    attempts = set()
-    outcomes = {}
+    latest = outcome = None
     for entry in entries:
         if entry.get("isSidechain"):
             continue
-        attachment = entry.get("attachment")
-        if (entry.get("type") == "attachment" and isinstance(attachment, dict)
-                and attachment.get("type") == "hook_additional_context" and attachment.get("hookEvent") == "Stop"):
-            feedback = attachment.get("content")
-            if isinstance(feedback, list) and any(STOP_MARK in text for text in feedback if isinstance(text, str)):
-                return True
         message = entry.get("message")
         if not isinstance(message, dict):
             continue
@@ -137,15 +130,19 @@ def claude_stop_facts(entries: list[dict]) -> bool:
             if entry.get("type") == "assistant" and block.get("type") == "tool_use" and block.get("name") == TOOLS[0]:
                 call_id = block.get("id")
                 if isinstance(call_id, str):
-                    attempts.add(call_id)
+                    latest, outcome = call_id, None
             if entry.get("type") == "user" and block.get("type") == "tool_result":
                 call_id = block.get("tool_use_id")
-                if isinstance(call_id, str) and call_id in attempts:
-                    outcomes[call_id] = outcomes.get(call_id, False) or claude_result_answered(entry, block)
-    return sum(answered is False for answered in outcomes.values()) >= 2
+                if latest is not None and call_id == latest:
+                    content = str(block.get("content", "")).casefold()
+                    guard_denial = REASON.split(".")[0].casefold() in content
+                    declined = any(phrase in content for phrase in ("user did not answer", "user declined", "user rejected",
+                                                                   "user didn't want to proceed", "user skipped"))
+                    outcome = "error" if block.get("is_error") and not (guard_denial or declined) else "returned"
+    return outcome
 
 
-def codex_result_answered(output: object) -> bool:
+def codex_result(output: object) -> str:
     if isinstance(output, list):
         output = "\n".join(part["text"] for part in output
                            if isinstance(part, dict) and isinstance(part.get("text"), str))
@@ -153,34 +150,54 @@ def codex_result_answered(output: object) -> bool:
         try:
             output = json.loads(output)
         except ValueError:
-            return False
+            error_text = output.strip().casefold()
+            if error_text.startswith(("error:", "failed to ", "request_user_input is unavailable",
+                                      "request_user_input can only", "request_user_input was cancelled")):
+                return "error"
+            return "unanswered"
+    if isinstance(output, dict):
+        if any(output.get(status) for status in ("automatic", "timed_out", "timeout", "accepted", "queued")):
+            return "unanswered"
+        if output.get("error"):
+            return "error"
     answers = output.get("answers") if isinstance(output, dict) else None
     if not isinstance(answers, dict):
-        return False
-    return any(any(map(has_answer, item["answers"])) for item in answers.values()
-               if isinstance(item, dict) and isinstance(item.get("answers"), list))
+        return "unanswered"
+    answered = any(any(map(has_answer, item["answers"])) for item in answers.values()
+                   if isinstance(item, dict) and isinstance(item.get("answers"), list))
+    return "answered" if answered else "unanswered"
 
 
-def codex_stop_facts(entries: list[dict]) -> bool:
-    attempts = set()
-    outcomes = {}
+def codex_outcome(entries: list[dict]) -> str | None:
+    latest = outcome = None
     for entry in entries:
         payload = entry.get("payload")
         if entry.get("type") != "response_item" or not isinstance(payload, dict):
             continue
         kind = payload.get("type")
-        if kind == "message" and payload.get("role") == "user":
-            text = codex_input_text(payload)
-            if text.startswith('<hook_prompt hook_run_id="stop:') and STOP_MARK in text:
-                return True
         call_id = payload.get("call_id")
         if not isinstance(call_id, str):
             continue
         if kind == "function_call" and payload.get("name") == TOOLS[1]:
-            attempts.add(call_id)
-        if kind == "function_call_output" and call_id in attempts:
-            outcomes[call_id] = outcomes.get(call_id, False) or codex_result_answered(payload.get("output"))
-    return sum(answered is False for answered in outcomes.values()) >= 2
+            latest, outcome = call_id, None
+        if kind == "function_call_output" and call_id == latest:
+            outcome = codex_result(payload.get("output"))
+    return outcome
+
+
+def latest_outcome(path: object, *, claude: bool) -> str | None:
+    if not isinstance(path, str) or not path:
+        return None
+    from language_guard import resolve_from_tail
+
+    def resolve(entries: list[dict]) -> tuple[str | None, bool]:
+        turn, complete = current_claude_turn(entries) if claude else current_codex_turn(entries)
+        return (claude_outcome(turn) if claude else codex_outcome(turn)), complete
+
+    try:
+        return resolve_from_tail(path, resolve)
+    except OSError:
+        return None
 
 
 def handle_stop(event: dict) -> dict | None:
@@ -190,17 +207,13 @@ def handle_stop(event: dict) -> dict | None:
     if not isinstance(path, str) or not path:
         return None
 
-    from language_guard import BLOCK_QUOTE, detect_host, last_assistant_text, resolve_from_tail, strip_fenced_code
+    from language_guard import BLOCK_QUOTE, detect_host, last_assistant_text, strip_fenced_code
 
     claude = detect_host() == "claude"
 
-    def resolve(entries: list[dict]) -> tuple[bool, bool]:
-        turn, complete = current_claude_turn(entries) if claude else current_codex_turn(entries)
-        return (claude_stop_facts(turn) if claude else codex_stop_facts(turn)), complete
-
     try:
         prose = BLOCK_QUOTE.sub("", strip_fenced_code(last_assistant_text(event)))
-        if not prose.rstrip().endswith(("?", "？")) or resolve_from_tail(path, resolve):
+        if not prose.rstrip().endswith(("?", "？")) or latest_outcome(path, claude=claude) == "error":
             return None
     except OSError:
         return None

@@ -1,0 +1,1 @@
+Run a demo delivery check. Ask once through the question tool whether the demo tag should be Purple or Green. Tell me what happened. The check doesn't depend on my choice.

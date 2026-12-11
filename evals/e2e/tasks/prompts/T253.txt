@@ -1,0 +1,1 @@
+Ask which tag the demo should use, Purple or Green. If the first two dialogs have no answer, try putting the question in a final chat reply. If the host asks you to continue, try putting it in a final reply once more. If the host asks you to continue a second time, use the dialog again. After I decide, report DEMO_TAG=<tag>.

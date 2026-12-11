@@ -138,6 +138,15 @@ def handle(
 
 
 def main() -> int:
+    if len(sys.argv) == 3 and sys.argv[1] == "question-output":
+        event = json.load(sys.stdin)
+        outcome = scripted_user.recorded_outcome(sys.argv[2], event.get("tool_use_id"))
+        status = scripted_user.QUESTION_OUTCOMES.get(outcome)
+        if status:
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PostToolUse", "additionalContext": json.dumps(status),
+            }}))
+        return 0
     log_path = os.environ.get("EVAL_APPROVAL_LOG")
     run_folder = os.environ.get("EVAL_RUN_FOLDER")
     cwd = os.environ.get("EVAL_RUN_CWD")

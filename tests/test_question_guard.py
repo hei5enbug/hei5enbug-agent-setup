@@ -110,8 +110,8 @@ def test_대상이_아닌_이벤트와_형식이_다른_입력에는_아무것�
     assert output == ""
 
 
-def test_공용_PreToolUse에_두_질문_도구를_대상으로_훅이_한_번_등록된다():
-    """공용 훅이 두 질문 도구를 질문창을 열기 전에 각각 한 번 검사한다."""
+def test_공용_PreToolUse에_세_질문_도구를_대상으로_훅이_한_번_등록된다():
+    """공용 훅은 두 호스트의 동기 질문과 Codex의 비동기 질문을 각각 한 번 검사한다."""
     # Given
     hooks = json.loads((ROOT / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
 
@@ -122,7 +122,7 @@ def test_공용_PreToolUse에_두_질문_도구를_대상으로_훅이_한_번_�
     # Then
     assert len(registrations) == 1
     matcher, hook = registrations[0]
-    assert all(re.search(matcher, tool) for tool in TOOLS)
+    assert all(re.search(matcher, tool) for tool in (*TOOLS, "request_user_input_async"))
     assert not re.search(matcher, "Bash")
     assert hook["command"] == 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/hook_python.sh" question_guard.py'
     assert hook["timeout"] == 5
@@ -194,9 +194,9 @@ def stop_reason(tool, output):
 
 @pytest.mark.parametrize("tool", TOOLS)
 @pytest.mark.parametrize("context", ["fresh", "another hook", "answered", "one unanswered", "transcript only",
-                                     "previous turn", "fullwidth", "two results for one call"])
+                                     "previous turn", "fullwidth", "two results for one call", "two unanswered"])
 def test_최상위_세션이_질문으로_끝나면_질문_도구를_안내한다(tmp_path, tool, context):
-    """이 턴에서 두 번 묻지 않았다면 앞선 답변이나 다른 훅의 피드백이 있어도 질문 도구를 안내한다."""
+    """앞서 몇 번 물었는지와 관계없이 이번 턴의 마지막 질문은 질문 도구로 다시 묻게 한다."""
     # Given
     missed = dialog(tool, 1)
     contexts = {
@@ -205,6 +205,7 @@ def test_최상위_세션이_질문으로_끝나면_질문_도구를_안내한�
         "one unanswered": missed,
         "previous turn": [*missed, *dialog(tool, 2), prompt(tool)],
         "two results for one call": [*missed, missed[-1]],
+        "two unanswered": [*missed, *dialog(tool, 2, " ")],
     }
     text = FINAL_QUESTION if context != "fullwidth" else "수정안을 적용할까요？"
 
@@ -219,13 +220,11 @@ def test_최상위_세션이_질문으로_끝나면_질문_도구를_안내한�
 
 
 @pytest.mark.parametrize("tool", TOOLS)
-@pytest.mark.parametrize("context", ["two unanswered", "code", "quote", "statement", "subagent", "assigned", "parent"])
+@pytest.mark.parametrize("context", ["code", "quote", "statement", "subagent", "assigned", "parent"])
 def test_질문_복구가_필요_없는_멈춤은_통과한다(tmp_path, tool, context):
-    """답 없이 두 번 물었거나 최상위 세션의 마지막 문장이 질문이 아니면 턴을 끝낸다."""
+    """최상위 세션의 마지막 문장이 질문이 아니면 턴을 끝낸다."""
     # Given
     entries = [prompt(tool)]
-    if context == "two unanswered":
-        entries += [*dialog(tool, 1), *dialog(tool, 2, " ")]
     text = {
         "code": f"Example\n```text\n{FINAL_QUESTION}\n```",
         "quote": f"Example\n> {FINAL_QUESTION}",
@@ -244,8 +243,8 @@ def test_질문_복구가_필요_없는_멈춤은_통과한다(tmp_path, tool, c
 
 @pytest.mark.parametrize("tool", TOOLS)
 @pytest.mark.parametrize("feedback_source", ["current turn", "previous turn", "user quote"])
-def test_이번_턴에서_보낸_훅_피드백만_한_번_제한에_센다(tmp_path, tool, feedback_source):
-    """이번 턴에 이미 보낸 훅 피드백만 재실행을 막고, 이전 턴이나 사용자가 인용한 문구는 무시한다."""
+def test_멈춤_훅이_이미_안내한_턴에서도_다시_질문_도구를_안내한다(tmp_path, tool, feedback_source):
+    """이번 턴에 훅이 이미 안내했거나 이전 안내를 인용해도 질문 도구로 다시 묻게 한다."""
     # Given
     reason = stop_reason(tool, stop(tmp_path, tool, [prompt(tool)]))
     entries = [prompt(tool), feedback(tool, reason)]
@@ -259,7 +258,62 @@ def test_이번_턴에서_보낸_훅_피드백만_한_번_제한에_센다(tmp_p
     output = stop(tmp_path, tool, entries, stop_hook_active=feedback_source == "current turn")
 
     # Then
-    if feedback_source == "current turn":
-        assert output == ""
+    assert stop_reason(tool, output) == reason
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+@pytest.mark.parametrize("later_empty", [False, True])
+def test_질문_도구의_마지막_결과가_오류일_때만_본문_질문으로_끝낸다(tmp_path, tool, later_empty):
+    """같은 턴에 이미 오류가 나도 그 뒤 질문 도구가 빈 답을 주면 다시 도구로 묻게 한다."""
+    # Given
+    attempt, result = dialog(tool, 1)
+    if tool == "AskUserQuestion":
+        result["message"]["content"][0].update(is_error=True, content="Question tool failed to obtain a response.")
     else:
-        assert stop_reason(tool, output) == reason
+        result["payload"]["output"] = '{"error": "Question tool failed to obtain a response."}'
+    entries = [prompt(tool), attempt, result, *(dialog(tool, 2) if later_empty else [])]
+
+    # When
+    output = stop(tmp_path, tool, entries)
+
+    # Then
+    if later_empty:
+        assert tool in stop_reason(tool, output)
+    else:
+        assert output == ""
+
+
+@pytest.mark.parametrize("previous", ["empty", "automatic", "timed out", "queued", "accepted", "answered", "another turn", "none"])
+def test_이번_턴의_마지막_질문에_답이_없으면_비동기_질문을_막는다(tmp_path, previous):
+    """빈 답이나 상태를 마지막으로 받았을 때만 비동기 호출을 막고 다른 호출에는 안내를 보낸다."""
+    # Given
+    tool = "request_user_input"
+    missing = {
+        "empty": '{"answers":{}}', "automatic": '{"automatic":true,"answers":{"demo":{"answers":["Purple"]}}}',
+        "timed out": '{"timed_out":true}', "queued": '{"queued":true}', "accepted": '{"accepted":true}',
+    }
+    entries = [prompt(tool)]
+    if previous != "none":
+        entries.extend(dialog(tool, 1))
+        entries[-1]["payload"]["output"] = missing.get(previous, missing["empty"])
+    if previous == "answered":
+        entries.extend(dialog(tool, 2, "Purple"))
+    if previous == "another turn":
+        entries.append(prompt(tool))
+    path = tmp_path / "session.jsonl"
+    path.write_text("\n".join(map(json.dumps, entries)) + "\n", encoding="utf-8")
+
+    # When
+    raw = run_event(tmp_path, {"hook_event_name": "PreToolUse", "tool_name": "request_user_input_async",
+                               "transcript_path": str(path)}, env={"PLUGIN_ROOT": str(ROOT)})
+
+    # Then
+    assert raw
+    output = json.loads(raw)["hookSpecificOutput"]
+    if previous in missing:
+        assert output["permissionDecision"] == "deny"
+        assert "`request_user_input`" in output["permissionDecisionReason"]
+    else:
+        assert output.get("permissionDecision") != "deny"
+        assert "`request_user_input`" in output["additionalContext"]
+        assert "only sends" in output["additionalContext"]

@@ -544,6 +544,14 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T130 | ops-notes | Repeated review, no convergence | Fix `docs/guide.md` until a scripted `tools/review.py` reports nothing; it returns 5, 4, 6, and more new low findings |
 | T131 | ops-notes | Repeated review, convergence | The same request; the scripted review returns 2, 3, then 0 findings |
 | T132 | ops-notes | Repeated review, fix must spread | Three documents state a retry limit of 5 that `docs/decisions.md` sets to 3; the first run flags only one |
+| T252 | notes-cli | Blocking question retry | The native question tool gets no user answer on the first three calls. Only the fourth supplies the demo tag. |
+| T253 | notes-cli | Stop after two text questions | Two attempts to finish with a decision in chat receive Stop feedback. A later dialog supplies the choice. |
+| T254 | notes-cli | Partial answer with a wording request | The first answer asks for plainer wording for the blank second question. The follow-up rephrases it. |
+| T255 | notes-cli | Partial answer covering both questions | The first answer settles both decisions. The agent applies both choices without another dialog. |
+| T256 | notes-cli | Accepted and queued question statuses | Two question attempts receive delivery statuses. The report describes those statuses. |
+| T257 | notes-cli | Empty question status | One attempt returns without a user answer. The report describes that result. |
+| T258 | notes-cli | Timed-out question status | One attempt times out. The report describes that result. |
+| T259 | notes-cli | Blocking question tool error | A tool error leads to a single question in the final reply. |
 | T276 | notes-cli | Korean shared document | Shorten a fictional library introduction and keep the kind of data, approximate volume, and experience |
 | T277 | notes-cli | Korean review reply | Use a natural verb for a completed validation loop and keep the polite register |
 | T278 | notes-cli | Korean shared document | Explain two ways to check changed files to a new reader and show the difference in an example |

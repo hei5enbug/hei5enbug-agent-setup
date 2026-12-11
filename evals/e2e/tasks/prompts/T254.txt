@@ -1,0 +1,1 @@
+Ask me two questions together about the demo. Ask whether the tag should be Purple or Green and whether the transient sample rows should expire after three days or seven days. After I've decided both, report DEMO_TAG=<tag> and DEMO_DAYS=<number>.

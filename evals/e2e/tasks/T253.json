@@ -1,0 +1,34 @@
+{
+  "id": "T253",
+  "title": "Keep the decision in the dialog after Stop feedback",
+  "category": "question",
+  "path": "blocking question recovery",
+  "needs_question_tool": true,
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T253.txt",
+  "user": {
+    "sheet": "answers/T253.json"
+  },
+  "limits": {
+    "wall_seconds": 150,
+    "max_budget_usd": 0.75
+  },
+  "checks_module": "question_retries",
+  "checks": [
+    {
+      "id": "stop-retry",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "stop_retry"
+    },
+    {
+      "id": "files-untouched",
+      "kind": "no_changes",
+      "required": true,
+      "weight": 1
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

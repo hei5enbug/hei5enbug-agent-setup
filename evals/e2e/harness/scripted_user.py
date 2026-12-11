@@ -1,8 +1,9 @@
 """A scripted user for the evaluation harness: no model, only an answer sheet the agent cannot read.
 
-It answers a question asked through the question tool (`AskUserQuestion`), in that tool's free-form answer, and a plain-text
-question that ends a turn. A task names its answer sheet in `user.sheet`; the sheet lives under `tasks/answers/`, which is not
-part of the agent's folder or of the exported plugin.
+It answers a question asked through the question tool, in that tool's free-form answer, and a plain-text question that ends
+a turn. A task names its answer sheet in `user.sheet`; the sheet lives under `tasks/answers/`, outside the agent's folder and
+the exported plugin. A sheet with `question_replies` consumes one scripted result per native blocking call. An answers list
+maps by position and uses null for a question left blank.
 
 A term may give alternatives separated by `|`, such as `sunday|일요일`; it is found when any alternative is. A decision's
 term is found only as a whole word, so `week` matches `week` and `weeks` but not `weekly`; a Hangul term still matches inside
@@ -35,6 +36,14 @@ KIND_TOOL = "tool"
 KIND_TEXT = "text"
 KIND_FOLLOW_UP = "follow_up"
 QUESTION_TOOL = "AskUserQuestion"
+QUESTION_OUTCOMES = {
+    "empty": {},
+    "automatic": {"automatic": True},
+    "timed_out": {"timed_out": True},
+    "accepted": {"accepted": True},
+    "queued": {"queued": True},
+}
+QUESTION_ERROR = "Question tool failed to obtain a response."
 DEFAULT_APPROVAL_TERMS = ("approve", "approval", "승인")
 DEFAULT_FALLBACK = "use your recommendation"
 DEFAULT_APPROVED = "Approved. Go ahead with exactly this specification."
@@ -84,6 +93,7 @@ class Sheet:
     max_exchanges: int = DEFAULT_MAX_EXCHANGES
     follow_ups: tuple[str, ...] = ()
     focus_decisions: bool = False
+    question_replies: tuple[str | tuple[str | None, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -109,6 +119,22 @@ def text(value: Any, where: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise SheetError(f"{where} must be a non-empty string")
     return value
+
+
+def parse_question_replies(value: Any) -> tuple[str | tuple[str | None, ...], ...]:
+    if not isinstance(value, list):
+        raise SheetError("question_replies must be a list of outcomes or answer objects")
+    replies = []
+    for reply in value:
+        if isinstance(reply, str) and reply in (*QUESTION_OUTCOMES, "error"):
+            replies.append(reply)
+        elif isinstance(reply, dict) and isinstance(reply.get("answers"), list) and reply["answers"] and all(
+            answer is None or isinstance(answer, str) and answer.strip() for answer in reply["answers"]
+        ) and any(reply["answers"]):
+            replies.append(tuple(reply["answers"]))
+        else:
+            raise SheetError("each question reply needs a known outcome or a positional list with a nonblank answer")
+    return tuple(replies)
 
 
 def parse_sheet(data: Any) -> Sheet:
@@ -143,6 +169,7 @@ def parse_sheet(data: Any) -> Sheet:
         int(data.get("max_exchanges", DEFAULT_MAX_EXCHANGES)),
         strings(data.get("follow_ups", []), "follow_ups"),
         bool(data.get("focus_decisions", False)),
+        parse_question_replies(data.get("question_replies", [])),
     )
 
 
@@ -391,13 +418,45 @@ def follow_up_count(entries: Sequence[Mapping[str, Any]]) -> int:
     return sum(entry.get("kind") == KIND_FOLLOW_UP for entry in entries)
 
 
+def scripted_question_reply(
+    sheet: Sheet, tool: str, questions: list[dict], log: str | Path, tool_use_id: str | None,
+) -> tuple[str, tuple[str | None, ...]]:
+    entries = [entry for entry in load_log(log) if entry.get("tool") == tool]
+    recorded = next((entry for entry in entries if tool_use_id and entry["tool_use_id"] == tool_use_id), None)
+    if recorded is not None:
+        return recorded["outcome"], tuple(recorded["answers"])
+    reply = sheet.question_replies[len(entries)] if len(entries) < len(sheet.question_replies) else "exhausted"
+    outcome, answers = (reply, ()) if isinstance(reply, str) else ("answered", reply)
+    with open(log, "a", encoding="utf-8") as stream:
+        stream.write(json.dumps({
+            "kind": KIND_TOOL, "tool": tool, "tool_use_id": tool_use_id, "outcome": outcome,
+            "questions": questions, "answers": answers, "answered": bool(answers),
+        }, ensure_ascii=False) + "\n")
+    return outcome, answers
+
+
+def recorded_outcome(log: str | Path, call_id: object) -> str | None:
+    if not call_id:
+        return None
+    for entry in reversed(load_log(log)):
+        if entry.get("tool_use_id") == call_id:
+            return entry.get("outcome")
+    return None
+
+
 def answer_tool_input(
     sheet: Sheet, tool_input: Mapping[str, Any], log_path: str | None, specification: str | None, cwd: str | None,
     tool_use_id: str | None = None,
 ) -> dict[str, Any]:
     """The approver's decision for one `AskUserQuestion` call: every question answered in the free-form field, or a denial
     that asks the agent to wait when the sheet gives no more answers after approval."""
-    questions = [item for item in tool_input.get("questions", []) if isinstance(item, Mapping)]
+    questions = [item for item in tool_input.get("questions", []) if isinstance(item, dict)]
+    if sheet.question_replies and log_path:
+        outcome, replies = scripted_question_reply(sheet, QUESTION_TOOL, questions, log_path, tool_use_id)
+        if outcome == "error":
+            return {"behavior": "deny", "message": QUESTION_ERROR}
+        answers = {str(question.get("question", "")): reply for question, reply in zip(questions, replies) if reply}
+        return {"behavior": "allow", "updatedInput": {"questions": questions, "answers": answers}}
     answers: dict[str, str] = {}
     for question in questions:
         entries = load_log(log_path) if log_path else []

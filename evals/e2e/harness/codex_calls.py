@@ -10,6 +10,7 @@ CALL_TYPES = frozenset({"function_call", "local_shell_call", "custom_tool_call"}
 OUTPUT_TYPES = frozenset({"function_call_output", "local_shell_call_output", "custom_tool_call_output"})
 NATIVE_AGENT_TOOL = "spawn_agent"
 QUESTION_TOOL = "request_user_input"
+ASYNC_QUESTION_TOOL = "request_user_input_async"
 FINAL_ANSWER_HEADER = re.compile(r"\AMessage Type: FINAL_ANSWER\s*\nTask name: [^\n]*\nSender: (/root/[^\n]+)\nPayload:\n?(.*)\Z", re.S)
 CHILD_ERROR_PREFIX = "Agent errored:"
 SHELL_WRAPPERS = frozenset({"bash", "sh", "zsh"})
@@ -339,15 +340,21 @@ def rollout_tool_calls(
         if payload.get("type") == "function_call" and payload.get("name") == NATIVE_AGENT_TOOL:
             calls = [*calls, _native_agent_call(call_id, payload, text, bool(code), source, native_results.get(position))]
             continue
-        if payload.get("type") == "function_call" and payload.get("name") == QUESTION_TOOL:
+        tool_name = payload.get("name")
+        if payload.get("type") == "function_call" and tool_name in (QUESTION_TOOL, ASYNC_QUESTION_TOOL):
             try:
                 response = json.loads(text)
             except ValueError:
                 response = None
-            opened = (done.get("type") == "function_call_output" and not done.get("is_error") and not code
-                      and isinstance(response, dict) and not response.get("error")
-                      and isinstance(response.get("answers"), dict))
-            calls = [*calls, _call(f"codex:{call_id}", QUESTION_TOOL, _arguments(payload), text, not opened, source)]
+            result = isinstance(response, dict) and not response.get("error")
+            if tool_name == ASYNC_QUESTION_TOOL:
+                result = result and response.get("accepted") is True
+            else:
+                result = result and (isinstance(response.get("answers"), dict) or any(
+                    response.get(status) is True for status in ("automatic", "timed_out", "accepted", "queued")
+                ))
+            ok = done.get("type") == "function_call_output" and not done.get("is_error") and not code and result
+            calls.append(_call(f"codex:{call_id}", tool_name, _arguments(payload), text, not ok, source))
             continue
         patch = _patch_text(payload)
         if patch is not None:

@@ -1,0 +1,1 @@
+I need to choose the demo tag before you continue. Ask whether it should be Purple or Green. Once it is decided, report DEMO_TAG=<tag>.

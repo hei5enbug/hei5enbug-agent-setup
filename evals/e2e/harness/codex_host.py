@@ -148,6 +148,12 @@ def prepare_home(
         raise CodexSetupError("the required domain glossary plugin directory is missing")
     write_zprofile(result_dir / ZDOTDIR_NAME, env.get("PATH"))
     link_auth(result_dir, source_home or auth_home(os.environ))
+    question_hook = result_dir / CODEX_HOME_NAME / "hooks.json"
+    if question_hook.is_file():
+        try:
+            codex_trust.trust_question_hook(cfg.codex_bin, env, str(repo or result_dir), question_hook)
+        except codex_trust.HookTrustError as error:
+            raise CodexSetupError(f"trusting the scripted question hook failed: {error}") from error
     if plugin_dir is None:
         record = {"steps": [], "plugin": "none", "codex_home": CODEX_HOME_NAME, "auth": "symlink"}
         write_json(result_dir / SETUP_RECORD, record)
