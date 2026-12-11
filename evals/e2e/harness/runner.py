@@ -165,14 +165,13 @@ def claude_records(spec: RunSpec, run: dict[str, Any]) -> dict[str, Any]:
         "review_loop": loop_metrics.review_loop(view["tool_calls"], main_events or events, "claude"),
         "checks": metrics.plugin_checks(facts, run["plugin"]["path"], main_events, subagents, run["plugin"].get("domain_plugin")),
         "violations": caps.scan_run(stream_events=events, by_source=by_source, tool_calls=view["tool_calls"], rollouts=rollouts),
-        "extra": {},
+        "extra": {}, "stream_events": events,
     }
 
 
-def question_stop_feedback(host: str, directory: Path, rollouts: list[dict[str, Any]]) -> int:
+def question_stop_feedback(host: str, events: list[dict[str, Any]]) -> int:
     marker = "Your last reply ended with a question in text."
     if host == HOST_CODEX:
-        events = next((record["events"] for record in rollouts if record["role"] == "main"), [])
         return sum(
             event.get("type") == "response_item" and payload.get("role") == "user"
             and any(isinstance(part, dict) and part.get("type") == "input_text"
@@ -181,8 +180,39 @@ def question_stop_feedback(host: str, directory: Path, rollouts: list[dict[str, 
             for event in events if isinstance(payload := event.get("payload"), dict)
         )
     return sum(event.get("subtype") == "hook_response" and event.get("hook_event") == "Stop"
-               and marker in (event.get("output") or "")
-               for event in transcript.read_jsonl(directory / "stream.jsonl"))
+               and marker in (event.get("output") or "") for event in events)
+
+
+def question_reply_evidence(host: str, events: list[dict[str, Any]], exchanges: list[dict[str, Any]], final: str) -> dict:
+    evidence = {"question_stop_feedback": question_stop_feedback(host, events)}
+    call_id = next((entry.get("tool_use_id") for entry in reversed(exchanges)
+                    if entry.get("outcome") in ("answered", "error")), None)
+    if not call_id:
+        return evidence
+    if host == HOST_CODEX:
+        for index, event in enumerate(events):
+            payload = codex_host.payload_of(event)
+            if payload.get("type") == "function_call_output" and payload.get("call_id") == call_id:
+                evidence["question_text_before_result"] = codex_host.assistant_messages(events[:index])
+                break
+        return evidence
+
+    for index, event in enumerate(events):
+        if event.get("type") == "user" and event.get("parent_tool_use_id") is None and any(
+            block.get("type") == "tool_result" and block.get("tool_use_id") == call_id
+            for block in transcript.content_blocks(event)
+        ):
+            evidence["question_text_before_result"] = transcript.assistant_texts(events[:index])
+            later = events[index + 1:]
+            for stop_index, stop in enumerate(later):
+                if (stop.get("subtype") == "hook_response" and stop.get("hook_event") == "Stop"
+                        and "Your last reply was not written in Korean. Rewrite the whole reply in Korean now."
+                        in (stop.get("output") or "")):
+                    draft = transcript.assistant_texts(later[:stop_index])
+                    if draft and transcript.assistant_texts(later[stop_index + 1:]) == [final]:
+                        evidence["question_language_rewrite"] = draft[-1]
+            break
+    return evidence
 
 
 def analyze(
@@ -198,8 +228,9 @@ def analyze(
         records = claude_records(spec, run)
     view = {**records["view"], "user_exchanges": scripted_user.load_log(directory / scripted_user.LOG_NAME)}
     if any("outcome" in exchange for exchange in view["user_exchanges"]):
-        view["question_stop_feedback"] = question_stop_feedback(
-            spec.host, directory, records.get("rollouts", []))
+        question_events = (next((record["events"] for record in records["rollouts"] if record["role"] == "main"), [])
+                           if spec.host == HOST_CODEX else records["stream_events"])
+        view.update(question_reply_evidence(spec.host, question_events, view["user_exchanges"], view["final_answer"]))
     if task.get("orca_member_case"):
         members = orca_members.evidence(spec, run, records.get("rollouts"))
         view["orca_members"] = members

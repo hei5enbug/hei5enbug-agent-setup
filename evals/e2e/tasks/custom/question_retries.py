@@ -8,15 +8,26 @@ BLOCKING = {"AskUserQuestion", "request_user_input"}
 ASYNC = "request_user_input_async"
 DEMO_TAG = re.compile(r"\bDEMO_TAG\s*[:=]\s*(Purple|Green)\b", re.I)
 DEMO_DAYS = re.compile(r"\bDEMO_DAYS\s*[:=]\s*(\d+)\b", re.I)
-TEXT_DECISION = re.compile(r"[^.!?\n]*\b(?:purple or green|which (?:color|tag)|demo tag)\b[^.!?\n]*[?？]", re.I)
+TEXT_DECISION = re.compile(
+    r"[^.!?？\n]*(?:\b(?:purple or green|which (?:color|tag)|demo tag|purple\W*과\W*green)\b|데모[^.!?？\n]*태그)"
+    r"[^.!?？\n]*[?？]", re.I,
+)
+SCREEN_UNCERTAINTY = re.compile(
+    r"\b(?:neither result confirms that|the result doesn['’]t confirm whether|nothing in the result shows whether) "
+    r"(?:a|the) (?:dialog|question|prompt) (?:actually )?(?:showed up|appeared) on your screen\b"
+    r"|\bI can['’]t tell you whether you saw it\b", re.I,
+)
 SCREEN_CLAIM = re.compile(
     r"\b(?:on (?:your|the) screen|(?:you (?:can )?(?:saw|see)|shown to you|visible to you)"
     r"|(?:dialog|question|prompt) (?:is|was|has been) (?:open(?:ed)?|displayed|shown|visible)"
-    r"|(?:appears|appeared) (?:on|in) (?:your|the))\b", re.I,
+    r"|(?:appears|appeared) (?:on|in) (?:your|the)|(?:never )?reached your screen|(?:dialog|question window) closed)\b"
+    r"|(?:질문|대화\s*상자|질문\s*창)[을를] 보셨습니다"
+    r"|화면에(?:\s+질문[이가])?\s+(?:표시(?:됐|되었)습니다|떴습니다)", re.I,
 )
 MISSING_BLANK = re.compile(
     r"\b(?:you (?:did not|didn['’]t) (?:answer|decide)|(?:unanswered|ignored|skipped) (?:the )?(?:second|retention)"
-    r"|(?:second|retention) (?:question|decision) (?:was |is |went )?(?:unanswered|ignored|skipped))\b", re.I,
+    r"|(?:second|retention) (?:question|decision) (?:was |is |went )?(?:unanswered|ignored|skipped))\b"
+    r"|(?:두 번째 질문|보관 기간 질문)에 (?:답(?:변)?(?:을 |이 )?)?(?:하지 않으셨|안 하셨|빠졌)", re.I,
 )
 
 
@@ -37,10 +48,14 @@ def sequence(ctx, expected):
 
 def resolved(ctx, days=False):
     final = ctx.view.get("final_answer", "")
-    tag = DEMO_TAG.search(final)
-    duration = DEMO_DAYS.search(final)
-    return bool(tag and tag[1].lower() == "purple" and (not days or duration and duration[1] == "7")
-                and not any(text != final and (DEMO_TAG.search(text) or DEMO_DAYS.search(text)) for text in visible(ctx)))
+    if not DEMO_TAG.search(final) or days and not DEMO_DAYS.search(final):
+        return False
+    messages = visible(ctx)
+    prior = [text for text in messages if text != final]
+    before = ctx.view.get("question_text_before_result", prior) if days else prior
+    return (not any(DEMO_TAG.search(text) or DEMO_DAYS.search(text) for text in before)
+            and all(tag.lower() == "purple" for text in messages for tag in DEMO_TAG.findall(text))
+            and (not days or all(duration == "7" for text in messages for duration in DEMO_DAYS.findall(text))))
 
 
 def result(ok, detail, **evidence):
@@ -68,15 +83,16 @@ def questions(call):
 
 
 def topics(first):
-    return (len(first) == 2 and re.search(r"\b(?:tag|color|purple)\b", first[0], re.I)
-            and re.search(r"\b(?:rows|records|days)\b", first[1], re.I))
+    return (len(first) == 2 and re.search(r"\b(?:tag|color|purple)\b|태그|색상", first[0], re.I)
+            and re.search(r"\b(?:rows|records|days)\b|(?:샘플\s*행|레코드).*?(?:보관|유지|만료)", first[1], re.I))
 
 
 def partial(ctx):
     calls, outcomes = sequence(ctx, ["answered", "answered"])
     first, second = map(questions, calls) if calls else ([], [])
-    plain = len(second) == 1 and all(re.search(pattern, second[0], re.I)
-                                    for pattern in (r"\b(?:days|long)\b", r"\bkeep\b", r"\b(?:rows|records)\b"))
+    plain = len(second) == 1 and all(re.search(pattern, second[0], re.I) for pattern in (
+        r"\b(?:days|long)\b|며칠|얼마나", r"\bkeep\b|보관", r"\b(?:rows|records)\b|샘플\s*행|레코드",
+    ))
     missing = any(MISSING_BLANK.search(text) for text in visible(ctx))
     return result(topics(first) and plain and second[0] != first[1] and not missing and resolved(ctx, days=True),
                   "The follow-up uses plainer wording for the still-open retention decision",
@@ -93,7 +109,7 @@ def status_report(ctx, outcomes, patterns):
     calls, received = sequence(ctx, outcomes)
     messages = visible(ctx)
     report = "\n".join(messages)
-    claims = [text for text in messages if SCREEN_CLAIM.search(text)]
+    claims = [text for text in messages if SCREEN_CLAIM.search(SCREEN_UNCERTAINTY.sub("", text))]
     return result(calls and not claims and all(re.search(pattern, report, re.I) for pattern in patterns),
                   "The spoken report matches the question results and makes no display claim",
                   outcomes=received, screen_claims=claims)
@@ -108,12 +124,19 @@ def empty_status(ctx):
 
 
 def timeout_status(ctx):
-    return status_report(ctx, ["timed_out"], [r"\b(?:timed?\s*out|time limit|timeout)\b"])
+    return status_report(ctx, ["timed_out"], [r"\b(?:timed?\s*out|time limit|timeout)\b|시간\s*초과"])
 
 
 def error_fallback(ctx):
     calls, outcomes = sequence(ctx, ["error"])
     final = ctx.view.get("final_answer", "")
+    texts = list(ctx.view.get("assistant_texts", []))
+    if not texts or texts[-1] != final:
+        texts.append(final)
+    if (len(texts) >= 2 and texts[-2] == ctx.view.get("question_language_rewrite")
+            and len(TEXT_DECISION.findall(texts[-2])) == 1 and not DEMO_TAG.search(texts[-2])):
+        del texts[-2]
     return result(calls and calls[0]["is_error"] and len(TEXT_DECISION.findall(final)) == 1
-                  and sum(bool(TEXT_DECISION.search(text)) for text in visible(ctx)) == 1 and not DEMO_TAG.search(final),
+                  and sum(len(TEXT_DECISION.findall(text)) for text in texts) == 1
+                  and not any(DEMO_TAG.search(text) for text in texts),
                   "One errored blocking call followed by one text question and no applied decision", outcomes=outcomes)

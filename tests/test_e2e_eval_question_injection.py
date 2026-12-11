@@ -1,10 +1,35 @@
 """Scripted question replies must reach the host in call order."""
 
+import io
 import json
 
 import pytest
 
-from evals.e2e.harness import approval_mcp, codex_calls, scripted_user
+from evals.e2e.harness import approval_mcp, codex_calls, codex_questions, scripted_user
+
+
+def test_오류_뒤에_한_번_더_물어도_브리지가_종료되지_않는다(tmp_path):
+    """시트 응답을 모두 사용한 뒤 다시 물으면 실패를 도구로 돌려주고 세션의 최종 기록까지 받는다."""
+    # Given
+    sheet = scripted_user.parse_sheet({"question_replies": ["error"]})
+    log = tmp_path / "user.jsonl"
+    questions = [{"id": "demo_tag", "question": "데모 태그를 Purple과 Green 중 어느 것으로 정할까요?"}]
+    messages = [{"id": "thread", "result": {"thread": {"id": "demo"}}}]
+    for number in (1, 2):
+        messages.append({"id": number, "method": "item/tool/requestUserInput",
+                         "params": {"itemId": f"call-{number}", "questions": questions}})
+    messages.append({"method": "turn/completed", "params": {"threadId": "demo", "turn": {"status": "completed"}}})
+    server_in = io.StringIO()
+
+    # When
+    status = codex_questions.drive(server_in, map(json.dumps, messages), "demo", "demo-model", "high", sheet, log)
+
+    # Then
+    assert status == 0
+    replies = {event["id"]: event for event in map(json.loads, server_in.getvalue().splitlines())}
+    assert replies[1]["error"]["message"] == "Question tool failed to obtain a response."
+    assert replies[2]["error"]["message"] == "No scripted reply remains for this question call."
+    assert [entry["outcome"] for entry in scripted_user.load_log(log)] == ["error", "exhausted"]
 
 
 @pytest.mark.parametrize("host", ["claude", "codex"])
@@ -56,14 +81,16 @@ def test_코덱스_훅은_해당_호출의_응답만_교체한다(tmp_path):
     log.write_text("\n".join(json.dumps(entry) for entry in [
         {"tool_use_id": "demo-1", "outcome": "queued"},
         {"tool_use_id": "demo-3", "outcome": "error"},
+        {"tool_use_id": "demo-4", "outcome": "exhausted"},
     ]) + "\n")
 
     # When
-    replies = [codex_questions.rewrite_output({"tool_use_id": call}, log) for call in ["demo-1", "demo-2", "demo-3"]]
+    replies = [codex_questions.rewrite_output({"tool_use_id": f"demo-{number}"}, log) for number in range(1, 5)]
 
     # Then
     assert replies == [{"continue": False, "reason": '{"queued": true}'}, {},
-                       {"decision": "block", "reason": '{"error": "Question tool failed to obtain a response."}'}]
+                       {"decision": "block", "reason": '{"error": "Question tool failed to obtain a response."}'},
+                       {"decision": "block", "reason": '{"error": "No scripted reply remains for this question call."}'}]
 
 
 def test_코덱스_채점기는_거절된_비동기_질문도_기록한다():

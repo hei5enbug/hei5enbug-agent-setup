@@ -15,24 +15,26 @@ else:
 
 QUESTION_TOOL = "request_user_input"
 REQUEST_METHOD = "item/tool/requestUserInput"
+QUESTION_ERRORS = {
+    "error": scripted_user.QUESTION_ERROR,
+    "exhausted": "No scripted reply remains for this question call.",
+}
 
 
 def question_response(message: dict, sheet: scripted_user.Sheet, log: Path) -> dict:
     params = message["params"]
     questions = params["questions"]
     outcome, replies = scripted_user.scripted_question_reply(sheet, QUESTION_TOOL, questions, log, params["itemId"])
-    if outcome == "error":
-        return {"id": message["id"], "error": {"code": -32000, "message": scripted_user.QUESTION_ERROR}}
-    if outcome == "exhausted":
-        raise RuntimeError("The native question tool used all scripted replies")
+    if error := QUESTION_ERRORS.get(outcome):
+        return {"id": message["id"], "error": {"code": -32000, "message": error}}
     answers = {question["id"]: {"answers": [answer]} for question, answer in zip(questions, replies) if answer}
     return {"id": message["id"], "result": {"answers": answers}}
 
 
 def rewrite_output(event: dict, log: Path) -> dict:
     outcome = scripted_user.recorded_outcome(log, event.get("tool_use_id"))
-    if outcome == "error":
-        return {"decision": "block", "reason": json.dumps({"error": scripted_user.QUESTION_ERROR})}
+    if error := QUESTION_ERRORS.get(outcome):
+        return {"decision": "block", "reason": json.dumps({"error": error})}
     status = scripted_user.QUESTION_OUTCOMES.get(outcome)
     if not status:
         return {}
