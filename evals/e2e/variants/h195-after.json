@@ -1,0 +1,10 @@
+{
+  "name": "h195-after",
+  "ref": "c5fdb4c1b32fb0dfd568c15e5017a7529fbdfb17",
+  "settings": {},
+  "env": {},
+  "extra_args": [],
+  "models": {
+    "codex": "gpt-6.2-sol"
+  }
+}

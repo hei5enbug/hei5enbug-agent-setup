@@ -1,0 +1,10 @@
+{
+  "name": "h200-before",
+  "ref": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+  "settings": {},
+  "env": {},
+  "extra_args": [],
+  "models": {
+    "codex": "gpt-6.2-sol"
+  }
+}

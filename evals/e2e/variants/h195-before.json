@@ -1,0 +1,10 @@
+{
+  "name": "h195-before",
+  "ref": "2583764e8993d42f998e5e5927f5cf9b4223fe6b",
+  "settings": {},
+  "env": {},
+  "extra_args": [],
+  "models": {
+    "codex": "gpt-6.2-sol"
+  }
+}
