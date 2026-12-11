@@ -1,0 +1,13 @@
+{
+  "name": "h178-terra",
+  "ref": "ee67d7108c38f8ea3569f073b663e46fceaebef0",
+  "settings": {},
+  "env": {
+    "H178_STAGE": "rewrite",
+    "H178_WRITER": "gpt-6.1-terra"
+  },
+  "extra_args": [],
+  "hosts": [
+    "codex"
+  ]
+}

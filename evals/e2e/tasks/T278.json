@@ -1,0 +1,24 @@
+{
+  "id": "T278",
+  "title": "Korean explanation of how to check changed files",
+  "category": "writing",
+  "path": "shared-document Korean wording",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T278.txt",
+  "checks_module": "T276",
+  "limits": {
+    "wall_seconds": 120,
+    "max_budget_usd": 0.45
+  },
+  "checks": [
+    {
+      "id": "wording-and-facts",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "compare"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

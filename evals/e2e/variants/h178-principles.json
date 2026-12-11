@@ -1,0 +1,14 @@
+{
+  "name": "h178-principles",
+  "ref": "ee67d7108c38f8ea3569f073b663e46fceaebef0",
+  "settings": {},
+  "env": {
+    "H178_STAGE": "write",
+    "H178_WRITER": "gpt-6.1-sol",
+    "H178_PRINCIPLES": "## Korean writing principles\n\nEach principle pairs a writing decision with one fictional example.\n\n| Principle | What to check | Example rewrite |\n|---|---|---|\n| Reader vocabulary | Choose words the intended reader can understand right away. Explain what happens in familiar words and keep terms the reader needs for precision. | `할당량 소진 시 등록을 차단합니다.` → `정해 둔 신청 건수를 채우면 새 신청을 받지 않습니다.` |\n| Information order | Put the point the reader needs first. When applying A-18 to a long condition or modifier, show how the resulting sentences relate. | `마지막에 제출한 신청서에 필수 정보가 있는지 살핀 뒤 접수 순서를 정합니다.` → `접수 순서를 정하기 전에 마지막으로 제출한 신청서를 확인합니다. 필수 정보가 빠졌는지 살핍니다.` |\n| Repeated information | Cut facts already stated and modifiers that repeat the same meaning. Compare with the original to keep the conditions the reader needs to act. | `담당자가 예약 목록을 확인한 다음에 확인을 마치면 결과를 알려 드립니다.` → `담당자가 예약 목록을 확인한 뒤 결과를 알려 드립니다.` |\n| Register | Match the level of politeness and formality to the destination and its readers. Choose an ending that fits a report, request, or personal remark. | `내일 오전 9시 정기 점검의 실시가 예정되어 있음을 안내드립니다.` → `내일 오전 9시에 정기 점검할 예정입니다.` |\n| Scope of claims | State where a result was verified and keep the distinction between preparation, an attempt, and completion when it changes the claim. Put the scope next to the action it limits. | `새 백업 방식을 적용했습니다(시험 환경).` → `시험 환경에 새 백업 방식을 적용했습니다.` |"
+  },
+  "extra_args": [],
+  "hosts": [
+    "codex"
+  ]
+}

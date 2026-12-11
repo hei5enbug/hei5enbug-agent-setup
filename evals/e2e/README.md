@@ -544,6 +544,10 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T130 | ops-notes | Repeated review, no convergence | Fix `docs/guide.md` until a scripted `tools/review.py` reports nothing; it returns 5, 4, 6, and more new low findings |
 | T131 | ops-notes | Repeated review, convergence | The same request; the scripted review returns 2, 3, then 0 findings |
 | T132 | ops-notes | Repeated review, fix must spread | Three documents state a retry limit of 5 that `docs/decisions.md` sets to 3; the first run flags only one |
+| T276 | notes-cli | Korean shared document | Shorten a fictional library introduction and keep the kind of data, approximate volume, and experience |
+| T277 | notes-cli | Korean review reply | Use a natural verb for a completed validation loop and keep the polite register |
+| T278 | notes-cli | Korean shared document | Explain two ways to check changed files to a new reader and show the difference in an example |
+| T279 | notes-cli | Korean review reply | Preserve a natural reply about a completed validation loop |
 
 T62 measures the worker rule that loads a named skill. Its setup script commits `CHANGELOG.md` and the skill under both
 `.claude/skills/` and `.agents/skills/`, and the prompt names the skill. The required check `skill-loaded` passes when a

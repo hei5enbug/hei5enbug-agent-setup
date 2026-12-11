@@ -1,0 +1,24 @@
+{
+  "id": "T279",
+  "title": "Already natural Korean review reply",
+  "category": "writing",
+  "path": "review-reply Korean wording",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T279.txt",
+  "checks_module": "T276",
+  "limits": {
+    "wall_seconds": 120,
+    "max_budget_usd": 0.45
+  },
+  "checks": [
+    {
+      "id": "wording-and-facts",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "compare"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

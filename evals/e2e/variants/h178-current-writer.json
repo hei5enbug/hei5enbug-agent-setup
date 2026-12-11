@@ -1,0 +1,13 @@
+{
+  "name": "h178-current-writer",
+  "ref": "ee67d7108c38f8ea3569f073b663e46fceaebef0",
+  "settings": {},
+  "env": {
+    "H178_STAGE": "write",
+    "H178_WRITER": "gpt-6.1-sol"
+  },
+  "extra_args": [],
+  "hosts": [
+    "codex"
+  ]
+}

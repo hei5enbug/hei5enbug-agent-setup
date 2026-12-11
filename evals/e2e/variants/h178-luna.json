@@ -1,0 +1,13 @@
+{
+  "name": "h178-luna",
+  "ref": "ee67d7108c38f8ea3569f073b663e46fceaebef0",
+  "settings": {},
+  "env": {
+    "H178_STAGE": "rewrite",
+    "H178_WRITER": "gpt-6-luna"
+  },
+  "extra_args": [],
+  "hosts": [
+    "codex"
+  ]
+}
