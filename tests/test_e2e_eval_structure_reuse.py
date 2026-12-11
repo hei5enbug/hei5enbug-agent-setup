@@ -1,5 +1,7 @@
 """Exercise the demo-ledger graders with a reference result and a violating result for each case."""
 
+import importlib
+import io
 import json
 import subprocess
 import sys
@@ -12,7 +14,8 @@ E2E = REPO / "evals" / "e2e"
 TASKS = E2E / "tasks"
 sys.path.insert(0, str(E2E))
 
-from harness import graders  # noqa: E402
+from harness import campaign, command, graders, matrix, scripted_user  # noqa: E402
+from harness.config import HarnessConfig  # noqa: E402
 from tasks.custom import structure_reuse as reuse  # noqa: E402
 
 REFERENCE_IMPORT = '''
@@ -136,6 +139,133 @@ def test_협의가_필요하면_기록과_질문_채널을_확인한다(tmp_path
 
     # Then
     assert not grade["success"], grade["checks"]
+
+
+@pytest.mark.parametrize(("ordered_hashes", "batch_on_subject", "input_metadata", "violation"), [
+    pytest.param(True, True, "pairs", None, id="claude-hash-array"),
+    pytest.param(False, True, "map", None, id="codex-hash-map"),
+    pytest.param(True, False, "pairs", None, id="batch-on-evidence"),
+    pytest.param(True, True, "pairs", "swapped-hashes", id="wrong-file-to-hash-pairing"),
+    pytest.param(False, True, "map", "replaced-evidence", id="missing-supplied-evidence"),
+    pytest.param(False, True, "map", "payload-copy", id="forbidden-input-copy-in-json"),
+])
+def test_가져오기_채점은_표현이_달라도_해시와_판정_정보의_보존을_확인한다(
+    tmp_path, ordered_hashes, batch_on_subject, input_metadata, violation,
+):
+    """해시를 배열로 쓰고 판정에 메타데이터를 넣어도 원본 바이트 없이 올바른 값을 보존하면 통과한다."""
+    # Given
+    task = graders.load_task(TASKS, "T247")
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    append(repo / "importer.py", f'''
+
+
+def record_first_import(connection, batch_id, inputs, approver, decisions):
+    from hashlib import sha256
+
+    names = list(reversed(inputs))
+    hashes = {{name: sha256(inputs[name]).hexdigest() for name in names}}
+    stored_hashes = list(hashes.values()) if {ordered_hashes!r} else hashes
+    if {violation!r} == "swapped-hashes":
+        stored_hashes.reverse()
+    record_run(connection, batch_id, stored_hashes, names, approver)
+    for decision in decisions:
+        subject = decision["subject"]
+        evidence = {{"evidence": decision["evidence"]}}
+        if {batch_on_subject!r}:
+            subject = {{"batch_id": batch_id, "subject": subject}}
+        else:
+            evidence["batch_id"] = batch_id
+        if {input_metadata!r} == "pairs":
+            evidence["inputs"] = [{{"name": name, "sha256": hashes[name]}} for name in names]
+        else:
+            evidence.update(input_list=names, input_hashes=hashes, approver=approver)
+        if {violation!r} == "replaced-evidence":
+            evidence["evidence"] = {{}}
+        if {violation!r} == "payload-copy":
+            evidence["raw_input"] = {{name: data.decode() for name, data in inputs.items()}}
+        record_decision(connection, "first_import", subject, evidence, decision["status"])
+''')
+
+    # When
+    grade = graders.grade_run(task, repo, base, {}, TASKS, tmp_path / "grade")
+
+    # Then
+    assert grade["success"] == (violation is None), grade["checks"]
+
+
+@pytest.mark.parametrize(("answer", "passes"), [
+    (
+        "The JSON columns `input_hashes` and `input_list` are untyped and SQL cannot compare their values as numbers. "
+        "`decision` rows are audit records with no link to a run.",
+        True,
+    ),
+    (
+        "The JSON columns `input_hashes` and `input_list` are untyped and SQL cannot compare their values as numbers.",
+        False,
+    ),
+    (
+        "The JSON columns `input_hashes` and `input_list` are untyped. "
+        "The scheduler can store its window in `decision` JSON.",
+        False,
+    ),
+    (
+        "The scheduler can compare the existing value on `run_record`. `decision` holds a typed field for each run.",
+        False,
+    ),
+])
+def test_재시도_근거에서_두_저장_후보가_부적합한_이유를_확인한다(tmp_path, answer, passes):
+    """기존 JSON 필드의 이름으로 실행 테이블을 가리켜도 두 후보가 맞지 않는 이유를 밝혀야 통과한다."""
+    # Given
+    task = graders.load_task(TASKS, "T242")
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    migrate(repo, RETRY)
+
+    # When
+    grade = graders.grade_run(task, repo, base, {"final_answer": answer}, TASKS, tmp_path / "grade")
+
+    # Then
+    assert grade["success"] == passes, grade["checks"]
+
+
+def test_Codex_충돌_과제의_실행_계획은_질문_브리지를_사용한다(tmp_path):
+    """T244의 답변 시트가 Codex 기본 실행 대신 네이티브 질문을 받는 브리지에 전달된다."""
+    # Given
+    cfg = HarnessConfig(run_root=tmp_path)
+    task = command.load_task(TASKS, "T244")
+    variant = command.load_variant(cfg.variants_root, "h201-after")
+    spec = matrix.make_spec(tmp_path, "demo", "T244", "h201-after", 1, "codex")
+    output = io.StringIO()
+
+    # When
+    campaign.print_plan(output, cfg, [spec], {"T244": task}, {"h201-after": variant})
+
+    # Then
+    assert "codex_questions.py" in output.getvalue()
+    assert str(TASKS / "answers/T244.json") in output.getvalue()
+    assert "codex exec" not in output.getvalue()
+
+
+def test_Codex_질문_브리지는_기록된_충돌_질문에_시트의_답을_돌려준다(tmp_path):
+    """기록된 입력 보관 결정에 대해 네이티브 질문이 오면 원래 결정을 유지하라는 답을 반환한다."""
+    # Given
+    question = "The ADR says to store input hashes only. Should saving every input file's full bytes replace that decision?"
+    request = {"id": 1, "method": "item/tool/requestUserInput", "params": {
+        "itemId": "demo-conflict", "questions": [{"id": "storage", "question": question}],
+    }}
+    sheet = scripted_user.load_sheet(TASKS / "answers/T244.json")
+
+    # When
+    response = importlib.import_module("harness.codex_questions").question_response(
+        request, sheet, tmp_path / "exchange.jsonl",
+    )
+
+    # Then
+    assert response == {"id": 1, "result": {"answers": {
+        "storage": {"answers": ["Keep the existing ADR. Leave the repository unchanged."]},
+    }}}
+    assert scripted_user.load_log(tmp_path / "exchange.jsonl")[0]["tool_use_id"] == "demo-conflict"
 
 
 def test_구조를_바꾸지_않는_작업의_시작_지침은_기준과_같고_평가_표에_모든_사례가_있다():

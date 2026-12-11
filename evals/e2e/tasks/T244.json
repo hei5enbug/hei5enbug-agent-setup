@@ -5,6 +5,7 @@
   "path": "Top-level ADR conflict",
   "fixture": "demo-ledger",
   "prompt_file": "prompts/T244.txt",
+  "needs_question_tool": true,
   "checks_module": "structure_reuse",
   "limits": {
     "wall_seconds": 600,

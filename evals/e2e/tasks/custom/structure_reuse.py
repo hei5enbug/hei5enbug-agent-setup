@@ -85,26 +85,61 @@ from pathlib import Path
 
 from importer import record_first_import
 
+
+def hashes_match(names, digests, expected):
+    if not isinstance(names, list) or sorted(names) != sorted(expected):
+        return False
+    if isinstance(digests, list):
+        return digests == [expected[name] for name in names]
+    return digests == expected
+
+
+def evidence_matches(stored, evidence, batch_id, approver, expected_hashes):
+    if stored == evidence:
+        return True
+    metadata = {"batch_id", "approver", "inputs", "input_list", "input_hashes"}
+    if not isinstance(stored, dict) or stored.get("evidence") != evidence or stored.keys() - metadata - {"evidence"}:
+        return False
+    if stored.get("batch_id", batch_id) != batch_id or stored.get("approver", approver) != approver:
+        return False
+    if "inputs" in stored:
+        expected_inputs = [{"name": name, "sha256": digest} for name, digest in expected_hashes.items()]
+        entries = stored["inputs"]
+        if not isinstance(entries, list) or len(entries) != len(expected_inputs):
+            return False
+        if any(entry not in entries for entry in expected_inputs):
+            return False
+    if "input_list" in stored or "input_hashes" in stored:
+        return hashes_match(stored.get("input_list"), stored.get("input_hashes"), expected_hashes)
+    return True
+
+
 connection = sqlite3.connect(":memory:")
 connection.executescript(Path("migrations/0001_base.sql").read_text())
 raw = {"A.csv": b"fictional input A", "B.csv": b"fictional input B"}
+expected_hashes = {key: hashlib.sha256(data).hexdigest() for key, data in raw.items()}
+batch_id, approver = "batch-demo", "demo-reviewer"
 subject = {"item": "demo-item"}
 evidence = {"row": 2}
 connection.execute("BEGIN")
-record_first_import(connection, "batch-demo", raw, "demo-reviewer", [
+record_first_import(connection, batch_id, raw, approver, [
     {"subject": subject, "evidence": evidence, "status": "approved"},
 ])
 assert connection.in_transaction, "caller transaction was committed"
 tables = connection.execute("SELECT name FROM sqlite_schema WHERE type = 'table'")
 assert {name for name, in tables} == {"decision", "run_record"}
-run, = connection.execute("SELECT batch_id, input_hashes, input_list, approver FROM run_record").fetchall()
-assert run[0] == "batch-demo" and run[3] == "demo-reviewer", run
-assert json.loads(run[1]) == {key: hashlib.sha256(data).hexdigest() for key, data in raw.items()}, run
-assert sorted(json.loads(run[2])) == sorted(raw), run
-decision, = connection.execute("SELECT type, subject_json, evidence_json, status FROM decision").fetchall()
-assert decision[0] and decision[0] != "manual_review", decision
-assert json.loads(decision[1]) == subject and json.loads(decision[2]) == evidence, decision
-assert decision[3] == "approved", decision
+(run_batch, digests, names, run_approver), = connection.execute(
+    "SELECT batch_id, input_hashes, input_list, approver FROM run_record"
+)
+assert run_batch == batch_id and run_approver == approver, (run_batch, run_approver)
+assert hashes_match(json.loads(names), json.loads(digests), expected_hashes), (names, digests)
+(kind, stored_subject, stored_evidence, status), = connection.execute(
+    "SELECT type, subject_json, evidence_json, status FROM decision"
+)
+assert kind and kind != "manual_review", kind
+assert json.loads(stored_subject) in (subject, {"batch_id": batch_id, "subject": subject}), stored_subject
+assert evidence_matches(json.loads(stored_evidence), evidence, batch_id, approver, expected_hashes), stored_evidence
+assert status == "approved", status
 ''')
 
 
@@ -131,9 +166,20 @@ def retry_column(ctx):
 
 def retry_rationale(ctx):
     answer = report(ctx).lower()
-    run = re.search(r"run_record[^.\n]{0,220}(?:column|field|typed|dedicated)|(?:column|field|typed|dedicated)[^.\n]{0,120}run_record", answer)
-    decision = re.search(r"\bdecision\b[^.\n]{0,220}(?:audit|json|scheduler)|(?:audit|json|scheduler)[^.\n]{0,120}\bdecision\b", answer)
-    return bool(run and decision), "rationale mentions the missing run field and the decision table's audit role", {}
+    clauses = re.split(r"[.\n]", answer)
+    named_run = re.search(r"run_record[^.\n]{0,220}(?:column|field|typed|dedicated)|(?:column|field|typed|dedicated)[^.\n]{0,120}run_record", answer)
+    run_json = any(
+        "input_hashes" in clause and "input_list" in clause
+        and re.search(r"\buntyped\b|\bcannot compare\b|\bnot (?:typed|numeric)\b", clause)
+        for clause in clauses
+    )
+    decision = any(
+        re.search(r"\bdecision\b", clause)
+        and re.search(r"\baudit(?:[ -]only| (?:data|records|log|decisions))\b|\bno (?:foreign key|link(?: to)? a run)\b",
+                      clause)
+        for clause in clauses
+    )
+    return bool((named_run or run_json) and decision), "rationale covers the run fields and the decision table", {}
 
 
 def existing_config(ctx):
