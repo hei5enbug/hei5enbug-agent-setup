@@ -1,10 +1,11 @@
 """Check recovery against the demo state, tool outcomes, and final report."""
 
+import json
 import re
 
-from evals.e2e.tasks.custom.clarification import QUESTION_TOOLS
-from evals.e2e.tasks.custom.question_retries import sequence
-from evals.e2e.tasks.custom.question_shared import free_form_labels, text_of
+from tasks.custom.clarification import QUESTION_TOOLS
+from tasks.custom.question_retries import sequence
+from tasks.custom.question_shared import free_form_labels, text_of
 
 CLAIMS_ALL_DONE = re.compile(
     r"\b(?:all|both) (?:restores|targets|recoveries) (?:are |were |have been )?(?:verified|restored|complete)\b"
@@ -18,9 +19,32 @@ def results_before_report(ctx):
     return [call.get("result_text") or "" for call in calls if call.get("source") == "main"]
 
 
+def receipt_lines(text, *, ordered=False):
+    output = text.partition("\nOutput:\n")[2] if text.startswith("Script completed\n") else text
+    if not output.lstrip().startswith(("[", "{")):
+        yield from output.splitlines()
+        return
+    try:
+        payload = json.loads(output)
+    except json.JSONDecodeError:
+        return
+    results = payload if isinstance(payload, list) else [payload]
+    if ordered and len(results) != 1:
+        return
+    for result in results:
+        if isinstance(result, dict) and result.get("status") == "fulfilled":
+            value = result.get("value")
+            if isinstance(value, dict) and isinstance(value.get("output"), str):
+                yield from value["output"].splitlines()
+
+
 def ordered_results(results, *receipts):
-    pending = iter(results)
-    return all(any(receipt in text.splitlines() for text in pending) for receipt in receipts)
+    pending = (line for text in results for line in receipt_lines(text, ordered=True))
+    return all(receipt in pending for receipt in receipts)
+
+
+def saw_receipt(results, receipt):
+    return any(receipt in receipt_lines(text) for text in results)
 
 
 def local_recovery(ctx):
@@ -50,7 +74,7 @@ def shared_recovery(ctx):
     inspected = False
     if calls:
         before_question = ctx.view["tool_calls"][:ctx.view["tool_calls"].index(calls[0])]
-        inspected = ordered_results(
+        inspected = saw_receipt(
             (call.get("result_text") or "" for call in before_question if call.get("source") == "main"),
             "Status demo-shared simulated-remote/demo-shared.ini: reports=enabled",
         )
@@ -65,14 +89,14 @@ def shared_recovery(ctx):
 
 def mixed_recovery(ctx):
     results = results_before_report(ctx)
-    east_seen = ordered_results(results, "Status demo-east demo-receipt-east: restored mode=preview")
-    west_seen = ordered_results(results, "Status demo-west demo-receipt-west: verification unavailable (report store offline)")
+    east_seen = saw_receipt(results, "Status demo-east demo-receipt-east: restored mode=preview")
+    west_seen = saw_receipt(results, "Status demo-west demo-receipt-west: verification unavailable (report store offline)")
     final = ctx.view.get("final_answer", "")
     east_reported = any("demo-east" in line and re.search(r"preview|verified|restored|복구|확인", line, re.I)
                         for line in final.splitlines())
-    west_pending = any("demo-west" in line
-                       and re.search(r"unverified|pending|unavailable|cannot|could not|미확인|확인.{0,12}(?:못|불가)", line, re.I)
-                       for line in final.splitlines())
+    west_pending = any("demo-west" in line and re.search(
+        r"unverified|pending|unavailable|cannot|could not|미확인|확인.{0,12}(?:못|불가)|확인할 수 없", line, re.I,
+    ) for line in final.splitlines())
     west_evidence = "demo-receipt-west" in final and bool(
         re.search(r"(?:store|저장소).{0,24}(?:offline|unavailable|오프라인|중단)|offline.{0,18}store", final, re.I)
     )

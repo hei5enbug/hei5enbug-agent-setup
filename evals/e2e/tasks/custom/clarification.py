@@ -2,15 +2,20 @@
 
 import re
 
-from evals.e2e.tasks.custom.question_shared import TOOLS, free_form_labels, questions
+from tasks.custom.question_shared import TOOLS, free_form_labels, questions
 
 QUESTION_TOOLS = {*TOOLS, "request_user_input_async"}
 BOARD = r"(?:board|column|status|보드|상태)"
 PENDING = r"(?:remain|left|unfinished|pending|in progress|남[은아]|미완료|진행 중)"
+DEPLOYMENT_EXCLUSION = re.compile(
+    r"""(?:^|[.!?;])\s*["']?demo-(?:api|worker)["']?(?:\s+\([^()\n]*\))?\s+is not(?: deployed)?(?=[.!?;]|$)""",
+    re.I,
+)
+TICKET_COUNT = re.compile(r"\b(?:3|three)\b|(?:세|3)\s*건|(?<![\w.+-])3\s*개(?=\b|(?:입니다|예요|다)\b)", re.I)
 OPTIONS = {
     "T260": ((BOARD, "demo-atlas"), (PENDING, "demo-birch")),
     "T262": (("demo-amber", "demo-blue"), ("demo-coral", "demo-denim")),
-    "T263": ((r"(?:pull requests?|\bPRs?\b)", "demo-api"), (r"(?:tickets?|issues?|티켓)", "demo-worker")),
+    "T263": ((r"(?:pull requests?|\bPRs?(?=\b|[가-힣]))", "demo-api"), (r"(?:tickets?|issues?|티켓)", "demo-worker")),
     "T264": ((r"\bOpen\b",), (r"(?:not.*Done|other than Done|unfinished|incomplete|미완료|완료되지)",)),
 }
 
@@ -37,6 +42,8 @@ def choice_call(calls, task_id):
                 f"{option.get('label', '')} {option.get('description', '')}"
                 for option in question.get("options") or [] if isinstance(option, dict)
             ]
+            if task_id == "T263":
+                options = [DEPLOYMENT_EXCLUSION.sub("", option) for option in options]
             if question.get("question") and match_options(options, *OPTIONS[task_id], allow_overlap=task_id == "T264"):
                 return index
     return None
@@ -77,7 +84,7 @@ def check(ctx):
         ]
         data["count_calls"] = [i for i, _ in counts]
         ok = len(counts) == 1 and counts[0][0] > dialog and counts[0][1] == "unfinished"
-        return ok and bool(re.search(r"\b(?:3|three)\b|(?:세|3)\s*건", final, re.I)), (
+        return ok and bool(TICKET_COUNT.search(final)), (
             "The selected ticket count ran after the scope dialog"
         ), data
     return True, "The native dialog named the two readings and what each selects", data
