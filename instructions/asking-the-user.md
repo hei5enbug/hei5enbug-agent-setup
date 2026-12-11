@@ -18,8 +18,9 @@ instructions decides when to ask.
   the top-level session must ask through the host's question tool (`AskUserQuestion` on Claude Code or
   `request_user_input` on Codex). After every result without a user answer, including empty, automatic, timed-out,
   accepted, or queued results, ask again through the same blocking tool. There is no retry limit while the blocking
-  tool can still be called. Continue dependent work only on the user's answer. Never switch to a non-blocking question tool for a required decision. If the call itself returns
-  an error, ask in the final response and end the turn.
+  tool can still be called. Continue dependent work only on the user's answer. Never switch to a non-blocking
+  question tool for a required decision. If the call itself returns an error, ask in the final response and end the
+  turn.
 - When a dialog returns some answers and leaves other questions blank, read every answer and note first. Apply
   decisions to every question they settle. Apply requests about wording, context, or options to every question
   they cover, including questions left blank. Ask through the same blocking tool for the decisions still open.

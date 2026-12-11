@@ -107,7 +107,7 @@ class CommonRulesTest(unittest.TestCase):
                 self.assertIn(step, asking)
 
     def test_결정이_필요하면_최상위_세션이_질문_도구로_묻고_사용자가_답해야_진행한다(self):
-        """사용자의 결정이 필요한 작업은 질문 도구로 묻고, 도구를 쓸 수 없거나 두 번 답을 못 받으면 최종 답변에서 묻고 멈춘다."""
+        """사용자의 결정이 필요한 작업은 차단형 질문 도구로 답을 받을 때까지 다시 묻고, 호출 자체가 오류면 최종 답변에서 묻고 멈춘다."""
         # Given
         reference = REPO_ROOT / "instructions/asking-the-user.md"
 
@@ -118,11 +118,12 @@ class CommonRulesTest(unittest.TestCase):
         for rule in (
             "When work cannot continue until the user decides, including an end-of-reply proposal",
             "the top-level session must ask through the host's question tool",
-            "Never ask it in reply text while that tool is usable",
-            "If the tool returns without an answer the user gave, ask once more through the tool.",
-            "If the second ask also gets no answer from the user or the tool cannot be called, ask in the final response",
-            "Continue the dependent work only on the user's own answer.",
-            "Never use async questions for required decisions.",
+            "After every result without a user answer, including empty, automatic, timed-out, accepted, or queued "
+            "results, ask again through the same blocking tool.",
+            "There is no retry limit while the blocking tool can still be called.",
+            "Continue dependent work only on the user's answer.",
+            "Never switch to a non-blocking question tool for a required decision.",
+            "If the call itself returns an error, ask in the final response and end the turn.",
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, asking)
