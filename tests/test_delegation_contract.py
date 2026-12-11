@@ -243,3 +243,7 @@ def test_Astra와_Fable의_실행_승인은_기본_예외를_구분한다():
     assert "approval for every other Astra or Fable run" in text
     assert "`AskUserQuestion` or Codex `request_user_input`" in text
     assert "`--user-requested`" in text
+    assert "The approval rule also covers direct `claude` and `codex` CLI runs." in text
+    advisor = " ".join(routing.split("## Advisor")[1].split("## Worker model by difficulty")[0].split())
+    assert "advisor for open problems" in advisor
+    assert "researcher or scout to gather evidence or classify records under a settled rule" in advisor

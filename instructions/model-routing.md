@@ -66,12 +66,15 @@ under the existing service-access rules.
   model approval. Get the user's approval for every other Astra or Fable run through Claude Code
   `AskUserQuestion` or Codex `request_user_input` with free-text input. Name the Fable pin when offering the
   advisor. Follow [asking the user](asking-the-user.md), then pass `--user-requested` to the runner.
+  The approval rule also covers direct `claude` and `codex` CLI runs.
 
 ## Advisor
 
 - Follow [the advisor offer rules](asking-the-user.md#advisor). Give the advisor the open problem, known
   requirements, evidence it may read, and plugin source directory. The [role definition](../agents/advisor.md)
   specifies its output and read-only scope.
+  Reserve the advisor for open problems and use the researcher or scout to gather evidence or classify records
+  under a settled rule.
 - Both hosts start on `claude-fable-5-2` at `high`. In Claude Code, spawn `hei5enbug-agent-setup:advisor`.
   If Fable is unavailable, run `role_runner.py advisor --host claude --fallback --assignment <file> --result <file>`.
   The runner tries `gpt-6.2-astra`, then `claude-opus-5-5`, both at `xhigh`. If the main session already runs

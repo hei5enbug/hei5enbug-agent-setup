@@ -1,4 +1,4 @@
-"""PreToolUse hook for Bash: run public boundary, required checks, Orca placement and Orca send checks together.
+"""PreToolUse hook for Bash: run public boundary, required checks, reserved model, Orca placement and Orca send checks.
 
 Each check runs on the same input in that order, within half of the timeout it declares, the budget its own process
 has when it runs alone. The first deny ends the run and is returned with the name of the check that denied. A check
@@ -13,6 +13,7 @@ import importlib
 import json
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import hook_runtime
@@ -27,6 +28,7 @@ class Check:
     module: str
     needs: tuple[str, ...] = ()
     limit: float | None = None
+    prefilter: Callable[[str], bool] | None = None
 
     def budget(self) -> float:
         if self.limit is not None:
@@ -34,10 +36,18 @@ class Check:
         return hook_runtime.DECLARED_TIMEOUTS[(self.script, EVENT)] / 2
 
     def applies_to(self, text: str) -> bool:
-        return not self.needs or any(word in text for word in self.needs)
+        return (not self.needs or any(word in text for word in self.needs)) and (
+            self.prefilter is None or self.prefilter(text)
+        )
 
     def main(self):
         return importlib.import_module(self.module).main()
+
+
+def names_reserved_model(raw: str) -> bool:
+    from orca_session_model import reserved_family
+
+    return reserved_family(raw) is not None
 
 
 CHECKS = (
@@ -45,6 +55,8 @@ CHECKS = (
     Check("required_checks_hook.py", "required_checks_hook"),
     Check("orca_placement_hook.py", "orca_placement_hook", needs=("orca", "EnterWorktree", "worktree")),
     Check("orca_send_guard.py", "orca_send_guard", needs=("orca",)),
+    Check("reserved_cli_model.py", "reserved_cli_model", needs=("claude", "codex"), limit=2.5,
+          prefilter=names_reserved_model),
 )
 
 

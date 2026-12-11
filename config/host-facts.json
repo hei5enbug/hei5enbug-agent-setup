@@ -1144,6 +1144,58 @@
       ]
     },
     {
+      "id": "claude-reserved-cli-pretooluse-input",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "The plugin's default hooks file loads together with additional manifest hooks. Claude Code sends Bash command text and the transcript path to PreToolUse.",
+      "doc_url": "https://code.claude.com/docs/en/hooks#common-input-fields",
+      "quote": "Claude Code sends the tool input as JSON on stdin to the hook: { \"tool_name\": \"Bash\", \"tool_input\": { \"command\": \"rm -rf /tmp/build\" }, ... }",
+      "verification_scope": "Claude Code 2.1.345. The plugin manifest reference (https://code.claude.com/docs/en/plugins/manifest-reference) says: Loaded together with `hooks/hooks.json`.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {"file": "docs/guards.md", "contains": "Claude Code and Codex send the Bash command in `tool_input.command`"}
+      ]
+    },
+    {
+      "id": "codex-reserved-cli-pretooluse-input",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "Codex sends Bash command text and the transcript path to PreToolUse.",
+      "doc_url": "https://developers.openai.com/codex/hooks#pretooluse",
+      "quote": "`Bash` and `apply_patch` use `tool_input.command`.",
+      "verification_scope": "Codex CLI 0.175.0. The same page describes transcript_path as Path to the session transcript file, if any.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {"file": "docs/guards.md", "contains": "Claude Code and Codex send the Bash command in `tool_input.command`"}
+      ]
+    },
+    {
+      "id": "claude-reserved-cli-question-answers",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "AskUserQuestion maps question text to the chosen answer.",
+      "doc_url": "https://code.claude.com/docs/en/hooks#askuserquestion",
+      "quote": "Maps question text to the selected option label. Multi-select answers join labels with commas.",
+      "verification_scope": "Claude Code 2.1.345. The transcript wrapper follows the repository's existing question guard fixtures.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {"file": "scripts/reserved_cli_model.py", "contains": "answer_key = question.get(\"id\") if host == \"codex\" else text"}
+      ]
+    },
+    {
+      "id": "codex-reserved-cli-question-answers",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "The request_user_input function returns a JSON response keyed by question ID, with a list of answers per question.",
+      "doc_url": "https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/protocol/src/request_user_input.rs",
+      "quote": "pub struct RequestUserInputResponse { pub answers: HashMap<String, RequestUserInputAnswer>, }",
+      "verification_scope": "Codex CLI 0.175.0 source. The matching request_user_input handler serializes the response as tool output text.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {"file": "scripts/reserved_cli_model.py", "contains": "choices = json_object(answer).get(\"answers\") if host == \"codex\" else [answer]"}
+      ]
+    },
+    {
       "id": "orca-terminal-send-agent-mail",
       "host": "both",
       "kind": "host-fact",

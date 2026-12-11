@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -199,7 +200,7 @@ def test_합친_등록은_40초를_유지하고_검사_예산의_합은_그_안�
     assert [handler["timeout"] for handler in entry] == [40]
     assert hook_runtime.DECLARED_TIMEOUTS[("bash_pretool_checks.py", BASH_EVENT)] == 40
     assert sum(check.budget() for check in dispatcher.CHECKS) < 40
-    assert [check.script for check in dispatcher.CHECKS] == list(ORDER)
+    assert [check.script for check in dispatcher.CHECKS] == [*ORDER, "reserved_cli_model.py"]
 
 
 class Sandbox:
@@ -236,6 +237,189 @@ class Sandbox:
 @pytest.fixture
 def sandbox(tmp_path):
     return Sandbox(tmp_path)
+
+
+RESERVED_CLAUDE = 'claude -p --model claude-fable-5-2 "classify demo-a"'
+NO_MODEL_PROMPT = "Classify demo-a."
+
+
+def reserved_prompt(host, text):
+    if host == "claude":
+        return {"type": "user", "message": {"role": "user", "content": text}}
+    return codex_item("message", role="user", content=[{"type": "input_text", "text": text}])
+
+
+def codex_item(kind, **fields):
+    return {"type": "response_item", "payload": {"type": kind, **fields}}
+
+
+def reserved_dialog(host, answer, question="Use claude-fable-5-2 once for the quoted estimate?", call_id="call-1"):
+    item = {
+        "question": question,
+        "options": [{"label": "Use claude-fable-5-2"}, {"label": "Use Sonnet"}],
+    }
+    if host == "claude":
+        call = {"type": "tool_use", "id": call_id, "name": "AskUserQuestion", "input": {"questions": [item]}}
+        result = {"type": "tool_result", "tool_use_id": call_id, "content": "The user answered."}
+        return (
+            {"type": "assistant", "message": {"role": "assistant", "content": [call]}},
+            {"type": "user", "message": {"role": "user", "content": [result]},
+             "toolUseResult": {"questions": [item], "answers": {question: answer}}},
+        )
+    item["id"] = "choose_model"
+    return (
+        codex_item("function_call", call_id=call_id, name="request_user_input", arguments=json.dumps({"questions": [item]})),
+        codex_item("function_call_output", call_id=call_id,
+                   output=json.dumps({"answers": {item["id"]: {"answers": [answer]}}})),
+    )
+
+
+@pytest.fixture(params=("claude", "codex"))
+def registered_bash(sandbox, request):
+    host = request.param
+    files = ["./hooks/hooks.json"]
+    if host == "codex":
+        manifest = json.loads((REPO_ROOT / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        files = manifest["hooks"]
+    [(command, timeout)] = [
+        (handler["command"], handler["timeout"])
+        for path in files
+        for group in json.loads((REPO_ROOT / path).read_text(encoding="utf-8"))["hooks"].get(BASH_EVENT, [])
+        if group.get("matcher") == "^Bash$" and re.fullmatch(group["matcher"], "Bash")
+        for handler in group["hooks"]
+    ]
+
+    def run(command_text, entries):
+        transcript = sandbox.base / "session.jsonl"
+        transcript.write_text("\n".join(map(json.dumps, entries)) + "\n", encoding="utf-8")
+        tool_input = {"command": command_text}
+        if host == "claude":
+            tool_input.update(description="Check a demo command", run_in_background=False)
+        else:
+            tool_input.update(workdir=str(sandbox.session), yield_time_ms=1000)
+        event = {
+            "session_id": "demo-session", "transcript_path": str(transcript), "cwd": str(sandbox.session),
+            "permission_mode": "default", "hook_event_name": BASH_EVENT, "tool_name": "Bash",
+            "tool_use_id": "demo-call", "tool_input": tool_input,
+        }
+        if host == "codex":
+            event.update(turn_id="demo-turn", model="gpt-6-luna")
+        payload = json.dumps(event)
+        env = {**sandbox.env, "CLAUDE_PLUGIN_ROOT": str(sandbox.root), "CODEX_PLUGIN_ROOT": str(sandbox.root)}
+        result = subprocess.run(["sh", "-c", command], input=payload, text=True, env=env,
+                                cwd=sandbox.session, capture_output=True, timeout=timeout, check=True)
+        return dispatcher_decision((result.stdout, result.stderr, result.returncode))["denied"]
+
+    return host, run
+
+
+def test_등록된_배시_훅은_승인_없이_직접_Fable을_실행하면_차단하고_가능한_경로를_안내한다(registered_bash):
+    """모델을 지정하지 않은 사용자 프롬프트가 있으면 Fable 실행에 필요한 승인과 작업별 경로를 안내한다."""
+    # Given
+    host, run = registered_bash
+    # When
+    reasons = run(RESERVED_CLAUDE, [reserved_prompt(host, NO_MODEL_PROMPT)])
+    # Then
+    assert len(reasons) == 1, f"the registered Bash hook let the direct launch pass: {reasons}"
+    assert all(word in reasons[0] for word in (
+        "claude-fable-5-2", "role_runner.py researcher", "scout", "aside-browser-tasks", "advisor",
+        "AskUserQuestion", "request_user_input", "number of runs", "expected cost",
+    ))
+
+
+@pytest.mark.parametrize("command", [
+    'sh -c \'claude -p --model fable "x"\'', 'bash -lc \'claude -p --model=fable x\'',
+    "env FOO=1 claude --model claude-fable-5-2 -p x", "exec claude --model claude-fable-5-2 -p x",
+    "time command nohup claude --model fable -p x", "echo $(claude -p --model claude-fable-5-2 x)",
+    'echo "$(claude -p --model claude-fable-5-2 x)"',
+    "cat <<EOF\n$(claude -p --model claude-fable-5-2 x)\nEOF",
+    "cat <<EOF | wc -c\n$(claude -p --model fable x)\nEOF",
+    'codex exec -m gpt-6.2-astra "x"', 'codex exec -c model="gpt-6.2-astra" "x"',
+    'codex exec --config model=gpt-6.2-astra "x"',
+])
+def test_등록된_배시_훅은_래퍼와_명령_치환과_Codex_모델_옵션에서도_승인을_요구한다(registered_bash, command):
+    """래퍼와 셸 치환으로 실행하거나 Codex 옵션으로 모델을 정해도 승인 없이 예약 모델을 실행할 수 없다."""
+    # Given
+    host, run = registered_bash
+    # When
+    reasons = run(command, [reserved_prompt(host, NO_MODEL_PROMPT)])
+    # Then
+    assert len(reasons) == 1
+    assert "expected cost" in reasons[0]
+
+
+@pytest.mark.parametrize("command", [
+    "rg claude-fable-5-2 /tmp/work", 'echo "--model claude-fable-5-2"',
+    "true # claude -p --model claude-fable-5-2", "true # $(claude -p --model fable x)",
+    "cat <<'EOF'\nclaude -p --model claude-fable-5-2\n$(claude -p --model fable x)\nEOF",
+    "cat <<\\EOF\n$(claude -p --model fable x)\nEOF",
+    "cat <<'EOF' | wc -c\nclaude -p --model fable x\n$(claude -p --model fable x)\nEOF",
+    "cat <<EOF > /tmp/work/notes\nclaude -p --model claude-fable-5-2\nEOF",
+    "some-tool -- --model claude-fable-5-2", "claude -p -- --model claude-fable-5-2",
+    'claude -p "x"', 'claude -p --model claude-sonnet-5-5 "x"', 'codex exec -m gpt-6-luna "x"',
+    "python3 scripts/role_runner.py advisor --host claude --model claude-fable-5-2 --effort high "
+    "--user-requested --assignment /tmp/work/a.md --result /tmp/work/r.md",
+])
+def test_등록된_배시_훅은_예약_모델을_사용하지_않는_명령을_통과시킨다(registered_bash, command):
+    """모델 이름을 데이터로 쓰는 명령과 예약 모델 없이 실행하는 명령, 플러그인 역할 실행기를 통과시킨다."""
+    # Given
+    host, run = registered_bash
+    # When
+    reasons = run(command, [reserved_prompt(host, NO_MODEL_PROMPT)])
+    # Then
+    assert not reasons
+
+
+@pytest.mark.parametrize(("prompt", "allowed"), [
+    ("run this once on Fable", True), ("do not use Fable for this", False),
+    ("Fable is not approved for this.", False), ("Fable은 사용하지 마세요.", False),
+    ("Do not use Sonnet. Run this once on Fable.", True),
+])
+def test_최신_프롬프트는_같은_문장에서_모델_사용을_부정하지_않아야_승인으로_인정한다(registered_bash, prompt, allowed):
+    """최신 프롬프트가 Fable을 지정하면 통과하고, 같은 문장에서 Fable 사용을 부정하면 승인을 다시 요청한다."""
+    # Given
+    host, run = registered_bash
+    # When
+    reasons = run(RESERVED_CLAUDE, [reserved_prompt(host, prompt)])
+    # Then
+    assert not reasons if allowed else reasons and "expected cost" in reasons[0]
+
+
+@pytest.mark.parametrize(("answer", "question", "later_prompt", "allowed"), [
+    ("Use claude-fable-5-2", "Use claude-fable-5-2 once?", None, True),
+    ("yes", "Use claude-fable-5-2 once?", None, True),
+    ("yes, use claude-fable-5-2", "Use claude-fable-5-2 once?", None, True),
+    ("Use Sonnet", "Use claude-fable-5-2 once?", None, False),
+    ("yes, use claude-fable-5-2", "Use claude-fable-5-2 once?", "Classify demo-b.", False),
+    ("yes, use claude-fable-5-2", "Which task should run?", None, False),
+    ("No, do not use claude-fable-5-2", "Use claude-fable-5-2 once?", None, False),
+    ("No", "Use claude-fable-5-2 once?", None, False),
+])
+def test_질문_창에서_모델을_명시한_최신_답변이_실행을_승인하면_통과한다(
+    registered_bash, answer, question, later_prompt, allowed,
+):
+    """모델을 지정한 질문의 선택지나 자유 입력 답변이 승인하고 그 뒤에 프롬프트가 없으면 통과한다."""
+    # Given
+    host, run = registered_bash
+    entries = [reserved_prompt(host, NO_MODEL_PROMPT), *reserved_dialog(host, answer, question)]
+    if later_prompt:
+        entries.append(reserved_prompt(host, later_prompt))
+    # When
+    reasons = run(RESERVED_CLAUDE, entries)
+    # Then
+    assert not reasons if allowed else reasons and "expected cost" in reasons[0]
+
+
+def test_질문_창에서_나중에_다른_모델을_고르면_이전_승인을_적용하지_않는다(registered_bash):
+    """나중에 다른 모델을 고른 답변은 같은 프롬프트 아래에서 받은 Fable 승인을 대체한다."""
+    # Given
+    host, run = registered_bash
+    entries = [reserved_prompt(host, NO_MODEL_PROMPT), *reserved_dialog(host, "Use claude-fable-5-2"),
+               *reserved_dialog(host, "Use Sonnet", call_id="call-2")]
+    # When
+    reasons = run(RESERVED_CLAUDE, entries)
+    # Then
+    assert reasons and "expected cost" in reasons[0]
 
 
 def issue(body: str) -> str:

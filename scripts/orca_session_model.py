@@ -11,9 +11,6 @@ import json
 import re
 from pathlib import Path
 
-import language_guard
-import plugin_toggles
-
 REGISTRY_PATH = Path(__file__).resolve().parents[1] / "config" / "model-registry.json"
 RESERVED = ("fable", "astra")
 NOT_A_PROMPT = (
@@ -54,37 +51,46 @@ def real_prompt(text: str) -> bool:
     return bool(text.strip()) and not text.lstrip().startswith(NOT_A_PROMPT)
 
 
+def user_prompt_of(entry: dict) -> str | None:
+    """Return the real user prompt from one Claude Code or Codex transcript entry, if present."""
+    if entry.get("type") == "user" and isinstance(entry.get("message"), dict):
+        blocks = entry["message"].get("content")
+        hidden = entry.get("isMeta") or entry.get("isSidechain") or entry.get("isCompactSummary")
+        if hidden or (isinstance(blocks, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in blocks)):
+            return None
+        text = prompt_text(blocks)
+    elif entry.get("type") == "response_item" and isinstance(entry.get("payload"), dict):
+        payload = entry["payload"]
+        if payload.get("type") != "message" or payload.get("role") != "user":
+            return None
+        text = prompt_text(payload.get("content"))
+    else:
+        return None
+    return text if real_prompt(text) else None
+
+
 def latest_prompt_of(entries: list[dict]) -> tuple[str | None, bool]:
     """Return the newest real user prompt in the entries, in either transcript format, and whether it was found."""
     for entry in reversed(entries):
-        if entry.get("type") == "user" and isinstance(entry.get("message"), dict):
-            blocks = entry["message"].get("content")
-            hidden = entry.get("isMeta") or entry.get("isSidechain") or entry.get("isCompactSummary")
-            if hidden or (isinstance(blocks, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in blocks)):
-                continue
-            text = prompt_text(blocks)
-        elif entry.get("type") == "response_item" and isinstance(entry.get("payload"), dict):
-            payload = entry["payload"]
-            if payload.get("type") != "message" or payload.get("role") != "user":
-                continue
-            text = prompt_text(payload.get("content"))
-        else:
-            continue
-        if real_prompt(text):
+        if text := user_prompt_of(entry):
             return text, True
     return None, False
 
 
 def latest_prompt(event: dict) -> str | None:
     """Return the user's latest prompt from the event's transcript, or None when it cannot be read."""
+    from language_guard import resolve_from_tail
+
     try:
-        return language_guard.resolve_from_tail(event.get("transcript_path"), latest_prompt_of)
+        return resolve_from_tail(event.get("transcript_path"), latest_prompt_of)
     except OSError:
         return None
 
 
 def codex_worker_text(registry: dict) -> str:
     """The Codex family member of the worker table, or an explicitly configured GPT worker model."""
+    import plugin_toggles
+
     model, effort, _ = plugin_toggles.worker_setting()
     if model not in ("auto", registry["pins"]["claude-sonnet"]):
         return f"`{model}` at `{effort}` (the `codex_worker_model` and `codex_worker_effort` settings)"

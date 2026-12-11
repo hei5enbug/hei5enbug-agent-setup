@@ -483,12 +483,23 @@ and answers on its own:
   so the agent's work continues.
 
 The Bash `PreToolUse` dispatcher, `scripts/bash_pretool_checks.py`, has a 40-second timeout. It runs the public
-boundary, required checks, Orca placement, and Orca terminal send checks in that order on the same input.
-Each runs within half of its declared timeout, counted from its own start
+boundary, required checks, Orca placement, Orca terminal send, and reserved CLI model checks in that order.
+Each runs within half of its declared timeout, or 2.5 seconds for the reserved CLI model check, counted from its own start
 except for the first, which counts from the launcher start. The first deny ends the run and is returned with the name
 of the check that denied. A check that raises or runs out of its budget uses its own failure or timeout behavior. If
 it allows the call, the dispatcher continues with the remaining checks and reports any error as a system message.
 The reminder and notice text of the checks that pass is merged into one answer.
+
+- **Reserved CLI models.** Claude Code and Codex send the Bash command in `tool_input.command` and the path to the
+  session log in `transcript_path`. The dispatcher checks direct `claude` and `codex` calls that select Fable or Astra with
+  `--model`, `-m`, `-c model=`, or `--config model=`. It checks simple shell wrappers, `sh -c` and `bash -c`,
+  command substitutions, and substitutions in unquoted here-documents. It allows model names used as data and calls
+  that select another model or have no model option. The plugin's `role_runner.py` keeps its own approval checks.
+  The latest real prompt must name the model in a sentence without a negation, or the latest question UI answer
+  must accept that model in reply to a question that names it, with no later real prompt. A denial gives the
+  work routes in `instructions/model-routing.md` and asks for the model, number of runs, and expected cost in
+  the host question UI.
+
 The Orca placement hook keeps its own registration for `EnterWorktree`,
 and `scripts/hook_python.sh` exits 0 for `orca_status_hook.py` before choosing an interpreter when
 `ORCA_TERMINAL_HANDLE` is unset or empty.
