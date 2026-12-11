@@ -1,0 +1,10 @@
+{
+  "name": "h203-after",
+  "ref": "203f5e9ee415e7caa700c82e7e1e375f825578a2",
+  "settings": {},
+  "env": {},
+  "extra_args": [],
+  "models": {
+    "codex": "gpt-6.2-sol"
+  }
+}
