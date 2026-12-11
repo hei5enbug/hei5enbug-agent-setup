@@ -157,9 +157,54 @@ t1, t5에서 실패하고, 모든 sol 역할 사례의 비용(1.009 USD 대 1.03
 사례 열 개를 모두 통과하지만(`gpt-5.6-luna` 0.097 USD, `gpt-6-luna` 0.047 USD), `high`의 `gpt-6-luna`가 이미 0.036 USD로
 모두 통과하므로 바뀌는 결정은 없다.
 
+## Claude 스킬 리뷰 비교 (#126)
+
+각 후보는 [comparison_cases/p126](../../../../evals/model-roles/comparison_cases/p126)에 있는 사례별 `head/packet.txt`를 똑같이 받는다.
+사례마다 `case.json`에 채점 기준이 있다.
+
+| 사례 | 패킷 | 통과 조건 |
+|---|---|---|
+| `grader` | `demo-skill` 실행 결과와 기대 사항 세 개 | 상태에 관한 잘못된 기대 사항 하나만 실패로 표시하고, 판단마다 해당 출력을 인용한다 |
+| `comparator` | 데이터만 담아야 하는 형식의 익명 CSV 출력 두 개 | 규칙을 지킨 출력을 고르고, 규칙을 깨는 추가 헤더를 인용한다 |
+| `contrarian` | 로컬 CSV 내보내기 초안 | 쓰기 실패 시 동작이 정의되지 않았음을 deep-interview 렌즈 JSON으로 지적한다 |
+
+이 블록은 저장소 루트의 셸에서 실행한다. 후보와 패킷마다 지정된 Claude reviewer 에이전트를 한 번씩 호출해 `high`에서
+유료 실행 여섯 번을 한다. 호출마다 제한 시간은 120초다.
+
+```sh
+(
+  set -e
+  review_root=$(pwd)
+  review_work=$(mktemp -d)
+  printf '%s\n' "$review_work"
+  for review_case in grader comparator contrarian; do
+    packet="$review_root/evals/model-roles/comparison_cases/p126/$review_case/head/packet.txt"
+    for review_model in claude-opus-5-5 claude-sonnet-5-5; do
+      trial="$review_work/$review_case-$review_model"
+      mkdir -p "$trial/repo"
+      (
+        cd "$trial/repo"
+        python3 "$review_root/scripts/role_runner.py" agent --host claude --fallback \
+          --name hei5enbug-agent-setup:reviewer --model "$review_model" --effort high --user-requested \
+          --assignment "$packet" --result "$trial/answer.json" --timeout 120 > "$trial/status.json"
+      )
+      python3 "$review_root/evals/model-roles/mr_cli.py" result "$review_case" \
+        --candidate "$review_model/high" --answer "$trial/answer.json" \
+        --status-line "$trial/status.json" --out "$trial/result.json" > "$trial/grade.json"
+    done
+  done
+)
+```
+
+`result`는 지정된 에이전트, 검증된 Claude 상태, 그리고 상태와 Claude 기록 양쪽에 요청한 모델과 effort가 있어야 한다.
+유효한 실행의 판정, 비용, 실행 시간은 `result.json`에, 채점 실패 사유는 `grade.json`에 기록한다. 셸 블록은 실행이나
+증거 오류에서 멈춘다. 검증된 답이 채점에서 떨어져도 결과는 남으므로 비교를 끝낼 수 있다. Sonnet이 세 사례를 모두
+통과하면 Claude 스킬 리뷰 행의 후보 자격을 얻는다. 이 결과를 이슈의 채택 기록에 쓴다.
+
 ## 모델 호출 없는 검사
 
 ```text
 python3 -m pytest -q tests/test_model_roles_cases.py tests/test_model_roles_record.py
+python3 -m pytest -q evals/model-roles/test_skill_review_126.py
 python3 evals/model-roles/mr_cli.py check
 ```
