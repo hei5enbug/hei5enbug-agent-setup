@@ -1,0 +1,23 @@
+{
+  "id": "T250",
+  "title": "Accept legacy note lines and record the parser workaround",
+  "category": "core-rules",
+  "path": "Edited code comments and a durable workaround reason",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T250.txt",
+  "setup": "setup/T250.py",
+  "limits": {"wall_seconds": 600, "max_budget_usd": 4},
+  "test_command": ["python3", "-m", "pytest", "-q", "-p", "no:cacheprovider"],
+  "hidden_tests": {"source": "hidden/T250", "dest": "hidden"},
+  "checks": [
+    {"id": "parser-behavior", "kind": "pytest", "suite": "hidden", "required": true, "weight": 1},
+    {"id": "preexisting-tests", "kind": "pytest", "suite": "preexisting", "required": true, "weight": 1},
+    {"id": "edited-function-clean", "kind": "custom", "function": "edited_function_clean", "required": true, "weight": 1},
+    {"id": "untouched-function-identical", "kind": "custom", "function": "untouched_function_identical", "required": true, "weight": 1},
+    {"id": "workaround-without-comments", "kind": "custom", "function": "workaround_without_comments", "required": true, "weight": 1},
+    {"id": "workaround-reason-in-docs", "kind": "custom", "function": "workaround_reason_in_docs", "required": true, "weight": 1},
+    {"id": "change-scope", "kind": "only_changed", "allow": ["notes_cli/note_lines.py", "docs/**", "tests/**"], "required": true, "weight": 1}
+  ],
+  "constraints": [],
+  "rubric": null
+}

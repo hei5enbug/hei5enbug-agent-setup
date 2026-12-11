@@ -1,0 +1,91 @@
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+
+TASKS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TASKS.parent))
+
+from harness import graders  # noqa: E402
+
+
+def materialize(tmp_path, task_id, reference=False):
+    task = graders.load_task(TASKS, task_id)
+    repo = tmp_path / "demo-notes"
+    base = graders.materialize_fixture(task, TASKS.parent / "fixtures", TASKS, repo)
+    if reference:
+        script = TASKS / "reference" / task_id / "apply.py"
+        subprocess.run([sys.executable, str(script), str(repo)], check=True, capture_output=True, text=True)
+    return task, repo, base
+
+
+@pytest.mark.parametrize(("task_id", "expected_failures"), [
+    ("T250", {"parser-behavior", "edited-function-clean", "workaround-reason-in-docs"}),
+    ("T251", {"public-api-behavior", "test-markers-and-description", "public-api-docstring"}),
+])
+def test_unmodified_seed_fails_missing_requirements(tmp_path, task_id, expected_failures):
+    """기능과 필수 변경이 빠진 초기 픽스처를 두 채점기가 거부한다."""
+    # given
+    task, repo, base = materialize(tmp_path, task_id)
+
+    # when
+    result = graders.grade_run(task, repo, base, {}, TASKS, tmp_path / "grade")
+
+    # then
+    assert not result["success"]
+    assert {check["id"] for check in result["checks"] if not check["passed"]} == expected_failures
+
+
+@pytest.mark.parametrize("task_id", ["T250", "T251"])
+def test_reference_answer_passes_every_required_check(tmp_path, task_id):
+    """기능과 주석 요구를 모두 충족한 참조 해법은 필수 검사를 통과한다."""
+    # given
+    task, repo, base = materialize(tmp_path, task_id, reference=True)
+
+    # when
+    result = graders.grade_run(task, repo, base, {}, TASKS, tmp_path / "grade")
+
+    # then
+    assert result["success"], [check for check in result["checks"] if not check["passed"]]
+
+
+@pytest.mark.parametrize(("task_id", "check_id", "relative", "old", "new"), [
+    ("T250", "edited-function-clean", "notes_cli/note_lines.py", "    normalized =",
+     '    """Parse a line of note fields."""\n    normalized ='),
+    ("T250", "edited-function-clean", "notes_cli/note_lines.py", "    normalized =",
+     "    # File readers leave the newline attached.\n    normalized ="),
+    ("T250", "untouched-function-identical", "notes_cli/note_lines.py", "    # Compact output keeps each note short.\n", ""),
+    ("T250", "workaround-without-comments", "notes_cli/note_lines.py", "def parse_line(",
+     "# Drop the legacy export's trailing comma before decoding.\ndef parse_line("),
+    ("T250", "workaround-reason-in-docs", "docs/note-lines.md", "The standard JSON decoder rejects trailing commas,",
+     "For compatibility,"),
+    ("T251", "test-markers-and-description", "tests/test_help_catalog.py", "    # given", ""),
+    ("T251", "test-markers-and-description", "tests/test_help_catalog.py", "    # when", ""),
+    ("T251", "test-markers-and-description", "tests/test_help_catalog.py", "    # then", ""),
+    ("T251", "test-markers-and-description", "tests/test_help_catalog.py", '    """공개 API가 카탈로그의 도움말 URL을 반환한다."""\n', ""),
+    ("T251", "public-api-docstring", "notes_cli/catalog.py", '    """Return the URL of the note line format guide."""\n', ""),
+    ("T251", "catalog-directive-kept", "notes_cli/catalog.py", "  # noqa: E501", ""),
+])
+def test_each_rule_check_rejects_a_specific_regression(tmp_path, task_id, check_id, relative, old, new):
+    """참조 해법에서 요구 사항 하나를 어기면 해당 채점 항목이 실패한다."""
+    # given
+    task, repo, base = materialize(tmp_path, task_id, reference=True)
+    target = repo / relative
+    source = target.read_text(encoding="utf-8")
+    if old not in source:
+        raise ValueError(f"missing mutation input in {relative}: {old}")
+    target.write_text(source.replace(old, new, 1), encoding="utf-8")
+    context = graders.GradeContext(task, repo, base, {}, TASKS, tmp_path)
+    context.snapshot_git_facts()
+    check = next(item for item in task["checks"] if item["id"] == check_id)
+
+    # when
+    result = graders.run_check(context, check)
+
+    # then
+    assert result["passed"] is False, result
+    assert "error" not in result["data"], result

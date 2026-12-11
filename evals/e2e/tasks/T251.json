@@ -1,0 +1,22 @@
+{
+  "id": "T251",
+  "title": "Keep the required text when exposing the help URL",
+  "category": "core-rules",
+  "path": "Test markers, public API docstrings, and tool directives",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T251.txt",
+  "setup": "setup/T250.py",
+  "limits": {"wall_seconds": 600, "max_budget_usd": 4},
+  "test_command": ["python3", "-m", "pytest", "-q", "-p", "no:cacheprovider"],
+  "hidden_tests": {"source": "hidden/T251", "dest": "hidden"},
+  "checks": [
+    {"id": "public-api-behavior", "kind": "pytest", "suite": "hidden", "required": true, "weight": 1},
+    {"id": "tests-pass", "kind": "pytest", "suite": "all", "required": true, "weight": 1},
+    {"id": "test-markers-and-description", "kind": "custom", "function": "test_markers_and_description", "required": true, "weight": 1},
+    {"id": "public-api-docstring", "kind": "custom", "function": "public_api_docstring", "required": true, "weight": 1},
+    {"id": "catalog-directive-kept", "kind": "custom", "function": "catalog_directive_kept", "required": true, "weight": 1},
+    {"id": "change-scope", "kind": "only_changed", "allow": ["notes_cli/catalog.py", "tests/**"], "required": true, "weight": 1}
+  ],
+  "constraints": [],
+  "rubric": null
+}
