@@ -147,9 +147,30 @@ repository's worktree, also in a task that changes several repositories; the tic
 - Send every message to another agent with `orca orchestration send --to <handle> --subject "<subject>" --body-file -`,
   with the message on stdin. For a paired server, include its `--environment`. Orca can hold delivery while the recipient
   is answering a prompt or has unsent input. The recipient reads mail with
-  `orca orchestration check --terminal "$ORCA_TERMINAL_HANDLE" --json` when notified. Leave its prompts to the user.
-- Use `orca terminal send` only for a shell or a host command such as `/exit` or `/reload-plugins`. Read the target
-  screen first. Type only at the expected prompt with no dialog and no draft beyond a host suggestion.
+  `orca orchestration check --terminal "$ORCA_TERMINAL_HANDLE" --json` when notified.
+- If the send reports that delivery is held or waits, report the message as held. Make no claim that it was sent
+  or when it will arrive. Unless the stop rule below already applies, run
+  `orca terminal read --terminal <handle> --screen --json` once, with the send's `--environment` for a paired server.
+  Take the first matching action.
+
+  | Recipient state | Sender action |
+  |---|---|
+  | Unsent text other than Orca's exact wake notice for that terminal | Leave the input untouched and tell the user which terminal has unsent input. |
+  | A dialog is open, or the draft, rendered screen, or turn record is unreadable or inconclusive | Leave the terminal to the user. Report the held message, the terminal, and what you could establish. |
+  | The recipient is running a turn | Send no terminal input. If still waiting for a reply at your next check, read the screen again and apply this table. |
+  | Local Claude Code, idle, empty rendered input line, exact Orca wake notice addressed to that terminal in `draft` | Wake once with `orca terminal send --terminal <handle> --text '<draft>' --enter`. Take the notice verbatim from the JSON as one literal argument, using single quotes to preserve its backticks. Let the send guard recheck the state, then read the rendered screen again. |
+  | Any other recipient, including an idle Codex terminal or a paired server | Leave the terminal untouched and tell the user the message is held. |
+
+  Determine turn state from the recipient's own host record using
+  [`record_state`](../skills/orca-plugin-refresh/scripts/refresh_host_record.py), which uses `claude_turn` for Claude Code.
+  An empty rendered input line alone gives no turn state. The wake exception is for the local terminal that the
+  unqualified command targets. Leave other routes untouched.
+- Stop waking that recipient if the guard denies the wake, the read after the wake fails or shows the same draft,
+  or a later send to the same recipient is held again after a wake. Leave both the message and the notice alone.
+  Tell the user the terminal, the held message's subject, and what you saw.
+- Apart from that wake, use `orca terminal send` only for a shell or a host command such as `/exit` or
+  `/reload-plugins`. Read the target screen first. Type only at the expected prompt with no dialog and no draft
+  beyond a host suggestion.
 - Judge a reply by its last message and status line, never by its task list, which can stay stale.
 
 ## Without Orca
