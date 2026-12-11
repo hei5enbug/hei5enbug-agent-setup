@@ -57,6 +57,9 @@ instructions decides when to ask.
 
 ## Signs of multiple readings
 
+Inspect available evidence within permissions. A matching status label or identical branch commits do not settle
+intent. For an ambiguous count, ask which set to count before counting either.
+
 - A word can name a tool value or describe ordinary work. "Clean up only the active workspaces" can mean
   the workspaces with board status `active` or the ones with work left. Name which workspaces each reading
   would remove. If an earlier answer specified the board status, state that reading and proceed.
