@@ -9,7 +9,8 @@ from typing import Any, Callable, Mapping, Sequence
 
 FENCE = re.compile(r"```json\s*(\{.*?\})\s*```", re.DOTALL)
 LOCATION = re.compile(r"^\s*`?(?P<file>[^\s:`]+):(?P<start>\d+)(?:\s*[-\u2013\u2014]\s*(?P<end>\d+))?`?\s*$")
-CITATION = re.compile(r"[\w./-]+:\d+(?:\s*[-\u2013\u2014]\s*\d+)?")
+LINE_RANGE = r"\d+(?:\s*[-\u2013\u2014]\s*\d+)?"
+CITATION = re.compile(rf"[\w./-]+:{LINE_RANGE}(?:\s*,\s*{LINE_RANGE})*")
 FIELDS = ("location", "problem", "effect")
 Judge = Callable[[str, str], bool | None]
 
@@ -76,12 +77,20 @@ def wording_precheck(finding: Mapping[str, str], problem: Mapping[str, Any]) -> 
     )
 
 
+def cited_locations(text: str) -> list[str]:
+    locations = []
+    for citation in CITATION.findall(text):
+        name, _, ranges = citation.partition(":")
+        locations.extend(f"{name}:{part.strip()}" for part in ranges.split(","))
+    return locations
+
+
 def cites_related(location: str, text: str, groups: Sequence[Sequence[Mapping[str, Any]]]) -> bool:
     if not groups:
         return True
     covered = {0}
     seen = set()
-    for reference in (location, *CITATION.findall(text)):
+    for reference in (location, *cited_locations(text)):
         parsed = parse_location(reference)
         if parsed is None or parsed in seen:
             continue
