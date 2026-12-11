@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 from dataclasses import replace
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -151,3 +152,111 @@ def test_다른_명령은_대상_터미널을_읽지_않고_허용한다(orca, c
     # then
     assert decision == {}
     assert calls == []
+
+
+WAKE_TERMINAL = "demo-a"
+WAKE_NOTICE = "You have 1 orchestration message. Run `orca orchestration check --terminal demo-a`."
+RUN_WAKE_NOTICE = "You have 2 orchestration messages. Run `orca orchestration check --run run_demo --terminal demo-a`."
+CLAUDE_EMPTY = [CLAUDE_FRAME, "❯", CLAUDE_FRAME]
+
+
+@pytest.fixture
+def wake_records(tmp_path, monkeypatch):
+    refresh_scripts = Path(__file__).resolve().parents[1] / "skills" / "orca-plugin-refresh" / "scripts"
+    monkeypatch.syspath_prepend(str(refresh_scripts))
+    import refresh_process
+
+    def install(*, composer, turn):
+        orca_data = tmp_path / "orca"
+        marker_dir = orca_data / "hei5enbug-agent-setup" / "terminals"
+        marker_dir.mkdir(parents=True)
+        monkeypatch.setenv("ORCA_USER_DATA_PATH", str(orca_data))
+        monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+        session_id = "demo-session"
+        transcript = tmp_path / f"{session_id}.jsonl"
+        (marker_dir / f"{WAKE_TERMINAL}.json").write_text(json.dumps({"host": "claude", "transcript_path": str(transcript)}))
+        entries = [{"type": "system", "subtype": "turn_duration"}]
+        if turn == "busy":
+            entries.append({"type": "user", "message": {"content": "Check the build"}})
+        if turn != "missing":
+            transcript.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
+        if composer is not None:
+            written_at, typed = composer
+            composer_dir = tmp_path / "hei5enbug-agent-setup" / "composer"
+            composer_dir.mkdir(parents=True)
+            (composer_dir / f"{session_id}.json").write_text(json.dumps({
+                "session_id": session_id, "written_at": written_at, "typed_length": len(typed),
+                "typed_sha256": sha256(typed.encode()).hexdigest(),
+            }))
+        system = refresh_process.ProcessOs(
+            list_processes=lambda: [(123, "claude")],
+            read_args=lambda pid: (["claude"], {"ORCA_TERMINAL_HANDLE": WAKE_TERMINAL}),
+            exe_path=lambda pid: "/tmp/work/claude",
+            started_at=lambda pid: 1796342400.0,
+        )
+        monkeypatch.setattr(refresh_process, "ProcessOs", lambda: system)
+
+    return install
+
+
+@pytest.mark.parametrize(("overrides", "reason"), [
+    pytest.param({}, None, id="1 조건이 모두 맞으면 같은 알림을 보내고 엔터를 누를 수 있다"),
+    pytest.param({"draft": RUN_WAKE_NOTICE}, None, id="1 여러 메시지를 알리는 문구에 실행 ID가 있어도 허용한다"),
+    pytest.param({"body": WAKE_NOTICE[:-1] + "!"}, "queue", id="2 보낼 글이 한 글자라도 다르면 막는다"),
+    pytest.param({"draft": RUN_WAKE_NOTICE, "body": RUN_WAKE_NOTICE.replace("run_demo", "run_demb")}, "queue",
+                 id="2 두 문구 모두 알림이어도 실행 ID가 다르면 막는다"),
+    pytest.param({"draft": "please check the build"}, "queue", id="3 알림 문구가 아닌 글은 초안과 같아도 막는다"),
+    pytest.param({"draft": WAKE_NOTICE.replace("demo-a", "demo-b")}, "queue", id="4 다른 터미널에 온 알림은 막는다"),
+    pytest.param({"draft": WAKE_NOTICE.replace(" --terminal", " --all --terminal")}, "queue", id="5 알림에 추가 옵션이 있으면 막는다"),
+    pytest.param({"send_flags": " --interrupt"}, "queue", id="5 전송에 인터럽트 옵션을 붙이면 막는다"),
+    pytest.param({"expand_body": True}, "queue", id="5 알림 안의 백틱이 셸 명령으로 실행되면 막는다"),
+    pytest.param({"enter": False}, "queue", id="6 엔터 없이 알림만 보내면 막는다"),
+    pytest.param({"composer": None}, "queue", id="7 작성창 기록이 없으면 막는다"),
+    pytest.param({"composer": ("2026-12-03T23:59:59+00:00", "")}, "queue", id="7 프로세스보다 오래된 작성창 기록은 받아들이지 않는다"),
+    pytest.param({"composer": ("2026-12-04T00:00:02+00:00", "typed")}, "queue", id="7 작성창 기록에 입력한 글이 있으면 막는다"),
+    pytest.param({"lines": [CLAUDE_FRAME, "❯ my draft", CLAUDE_FRAME]}, "queue", id="8 화면의 입력창에 글이 있으면 막는다"),
+    pytest.param({"lines": [*CLAUDE_EMPTY, *DIALOG]}, "queue", id="8 화면의 입력창이 비어 있어도 대화상자가 열려 있으면 막는다"),
+    pytest.param({"turn": "busy"}, "queue", id="8 턴이 진행 중이면 막는다"),
+    pytest.param({"turn": "missing"}, "queue", id="8 턴이 끝났다는 기록이 없으면 막는다"),
+    pytest.param({"screen_source": "screen-unavailable"}, "queue", id="8 화면을 읽을 수 없으면 막는다"),
+    pytest.param({"identity": "codex", "lines": ["› Ask Codex to do anything", CODEX_FOOTER], "composer": None},
+                 "queue", id="9 코덱스 입력창이 비어 있어도 초안에 남은 알림을 다시 보낼 수 없다"),
+    pytest.param({"body": "/reload-plugins"}, "mismatch", id="10 슬래시 명령을 막고 초안과 작성창이 다르다고 알린다"),
+    pytest.param({"body": "/reload-plugins", "identity": "codex", "composer": None,
+                  "lines": ["› Ask Codex to do anything", CODEX_FOOTER]}, "occupied",
+                 id="10 코덱스의 알림 초안이 있으면 슬래시 명령의 기존 거부 이유를 표시한다"),
+])
+def test_알림이_남은_터미널에는_모든_조건을_확인한_경우에만_같은_알림을_보낼_수_있다(orca, wake_records, overrides, reason):
+    # given
+    draft = overrides.get("draft", WAKE_NOTICE)
+    body = overrides.get("body", draft)
+    lines = overrides.get("lines", CLAUDE_EMPTY)
+    identity = overrides.get("identity", "claude")
+    wake_records(composer=overrides.get("composer", ("2026-12-04T00:00:02+00:00", "")), turn=overrides.get("turn", "idle"))
+    calls = orca(
+        record=result({"handle": WAKE_TERMINAL, "agentIdentity": identity}),
+        screen=result({"handle": WAKE_TERMINAL, "source": overrides.get("screen_source", "screen"), "tail": lines, "draft": draft}),
+    )
+    literal = f'"{body}"' if overrides.get("expand_body") else shlex.quote(body)
+    command = f"orca terminal send --terminal {WAKE_TERMINAL} --text {literal}"
+    if overrides.get("enter", True):
+        command += " --enter"
+    command += overrides.get("send_flags", "")
+
+    # when
+    decision = run(command)
+
+    # then
+    if reason is None:
+        assert decision == {}
+        assert [call[2] for call in calls] == ["show", "read"]
+    else:
+        assert decision["permissionDecision"] == "deny"
+        if reason == "mismatch":
+            assert "Orca's draft disagrees with the empty composer" in decision["permissionDecisionReason"]
+        elif reason == "occupied":
+            assert decision["permissionDecisionReason"].endswith(
+                "Resend the host command to `demo-a` after the dialog closes or the input line is empty."
+            )
+        else:
+            assert f"orca orchestration send --to {WAKE_TERMINAL}" in decision["permissionDecisionReason"]

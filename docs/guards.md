@@ -262,9 +262,10 @@ The Bash dispatcher runs `scripts/orca_send_guard.py` before `orca terminal send
 
 | Target and text | Decision |
 |---|---|
-| Agent terminal, plain text | Denies the send and shows the queue command with the target handle. |
-| Agent terminal, host command | Reads the screen once. If a dialog is open, the input line holds typed text, or the screen read includes a non-empty `draft`, it denies the send and asks you to retry on that terminal once the dialog closes or the input line is empty. An empty line or a host suggestion alone is allowed. |
-| Shell, missing agent identity, or failed or timed-out Orca read | Allows the send. |
+| Local Claude Code terminal, exact orchestration wake notice with `--enter` | Allows the send when the notice names that terminal and exactly matches its Orca `draft`, the current composer record and rendered input are empty, no dialog is open, and the turn record shows the session is idle. |
+| Agent terminal, other plain text | Denies the send and shows the queue command with the target handle. |
+| Agent terminal, host command | Reads the screen once. Denies the send if a dialog is open, the input line holds typed text, or the screen read includes a non-empty `draft`. When a current Claude Code composer record and the screen both show empty input but Orca reports a draft, the denial explains the mismatch. An empty line or a host suggestion alone is allowed. |
+| Shell, missing agent identity, failed or timed-out target lookup, or failed or timed-out screen read for a host command | Allows the send. |
 | Body recognized as shell substitution | Allows the send without reading the expanded body so a safe send can proceed. |
 
 A host command occupies one line. It starts with `/` and a name made of letters, digits, hyphens, or colons, followed

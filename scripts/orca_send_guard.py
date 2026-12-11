@@ -9,13 +9,18 @@ from pathlib import Path
 
 import hook_runtime
 from orca_placement_hook import deny, event_cwd, orca_arguments, orca_result, routing_value, terminal_send_target
-from orca_placement_hook import texts_to_check
+from orca_placement_hook import substitutions, texts_to_check
 from required_checks import shell_targets
 from required_checks_hook import command_of, split_segments
 
 REFRESH_SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "orca-plugin-refresh" / "scripts"
 HOST_COMMAND = re.compile(r"/[A-Za-z0-9:-]+(?: [^\r\n]*)?")
 SEND_VALUES = frozenset({"--terminal", "--environment", "--text", "--pairing-code"})
+WAKE_FLAGS = {"--terminal", "--text", "--enter"}
+WAKE_NOTICE = re.compile(
+    r"You have [1-9][0-9]* orchestration messages?\. Run `orca orchestration check"
+    r"(?: --run [A-Za-z0-9_][A-Za-z0-9_-]*)? --terminal (?P<handle>[A-Za-z0-9._:-]+)`\."
+)
 
 
 def screen_occupied(lines: list[str]) -> bool:
@@ -29,12 +34,50 @@ def screen_occupied(lines: list[str]) -> bool:
     return dialog_open(lines) or (host is not None and input_state(host, lines) == "text")
 
 
-def denial(arguments: list[str], cwd: str) -> str | None:
+def read_screen(handle: str, cwd: str, environment: str) -> dict:
+    route = ["--environment", environment] if environment else []
+    result = orca_result(cwd, "terminal", "read", "--terminal", handle, "--screen", *route) or {}
+    screen = result.get("terminal")
+    return screen if isinstance(screen, dict) and screen.get("source") != "screen-unavailable" else {}
+
+
+def empty_claude_composer(handle: str, screen: dict, *, require_idle: bool = False) -> bool:
+    lines = screen.get("tail")
+    if (screen.get("source") != "screen" or screen.get("handle") != handle
+            or not isinstance(lines, list) or not all(isinstance(line, str) for line in lines)):
+        return False
+    sys.path.insert(0, str(REFRESH_SCRIPTS))
+    try:
+        from refresh_composer_record import read_composer_record
+        from refresh_core import read_marker
+        from refresh_dialog import dialog_open
+        from refresh_screen import input_state, screen_host
+
+        if dialog_open(lines) or screen_host(lines) != "claude" or input_state("claude", lines) != "empty":
+            return False
+        marker = read_marker(handle)
+        if marker is None:
+            return False
+        record = read_composer_record(handle, marker)
+        if record is None or record["typed_length"] != 0:
+            return False
+        if not require_idle:
+            return True
+        from refresh_host_record import record_state
+
+        return record_state("claude", marker.get("transcript_path")) == "idle"
+    except (ImportError, OSError, ValueError, hook_runtime.HookTimeout):
+        return False
+    finally:
+        sys.path.pop(0)
+
+
+def denial(arguments: list[str], cwd: str, source_text: str) -> str | None:
     if arguments[:2] != ["terminal", "send"]:
         return None
     from boundary_shell import parse_options
 
-    flags, _ = parse_options(arguments[2:], SEND_VALUES)
+    flags, positionals = parse_options(arguments[2:], SEND_VALUES)
     options = dict(flags)
     body = options.get("--text")
     if "--help" in options or "-h" in options or not body:
@@ -50,20 +93,32 @@ def denial(arguments: list[str], cwd: str) -> str | None:
     if not isinstance(identity, str) or not identity.strip():
         return None
     handle = target["handle"]
+    local_claude = identity == "claude" and target.get("executionHostId") in (None, "local")
     if not HOST_COMMAND.fullmatch(body):
-        return f"The Orca terminal runs an agent. Send messages with `orca orchestration send --to {shlex.quote(handle)}`."
+        reason = f"The Orca terminal runs an agent. Send messages with `orca orchestration send --to {shlex.quote(handle)}`."
+        notice = WAKE_NOTICE.fullmatch(body) if local_claude else None
+        if (notice is None or notice["handle"] != handle or options.get("--terminal") != handle
+                or options.keys() != WAKE_FLAGS or len(flags) != len(WAKE_FLAGS) or positionals
+                or "--enter" not in arguments[2:] or "--" in arguments[2:] or substitutions(source_text)):
+            return reason
+        try:
+            screen = read_screen(handle, cwd, environment)
+            if screen.get("draft") == body and empty_claude_composer(handle, screen, require_idle=True):
+                return None
+        except hook_runtime.HookTimeout:
+            pass
+        return reason
 
-    read_route = ["--environment", environment] if environment else []
-    result = orca_result(cwd, "terminal", "read", "--terminal", handle, "--screen", *read_route) or {}
-    screen = result.get("terminal")
-    if not isinstance(screen, dict) or screen.get("source") == "screen-unavailable":
-        return None
+    screen = read_screen(handle, cwd, environment)
     draft = screen.get("draft")
     lines = screen.get("tail")
-    if (isinstance(draft, str) and draft) or (
-        isinstance(lines, list) and all(isinstance(line, str) for line in lines) and screen_occupied(lines)
-    ):
-        return f"Resend the host command to `{handle}` after the dialog closes or the input line is empty."
+    retry = f"Resend the host command to `{handle}` after the dialog closes or the input line is empty."
+    if isinstance(draft, str) and draft:
+        if local_claude and empty_claude_composer(handle, screen):
+            return f"Orca's draft disagrees with the empty composer in `{handle}`."
+        return retry
+    if isinstance(lines, list) and all(isinstance(line, str) for line in lines) and screen_occupied(lines):
+        return retry
     return None
 
 
@@ -80,7 +135,7 @@ def main() -> int:
             except ValueError:
                 continue
             for tokens in segments:
-                if (arguments := orca_arguments(tokens)) and (reason := denial(arguments, cwd)):
+                if (arguments := orca_arguments(tokens)) and (reason := denial(arguments, cwd, text)):
                     deny(reason)
                     return 0
     return 0
