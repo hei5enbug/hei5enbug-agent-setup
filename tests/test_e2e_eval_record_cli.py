@@ -432,6 +432,40 @@ class HostScopeTest(unittest.TestCase):
         self.assertEqual(by_measure[None]["not_applicable_hosts"], ["codex"])
         self.assertIn("codex not applicable", out)
 
+    def test_누적_일정의_사례별_호스트를_판정하고_예정된_누락은_측정되지_않음으로_남긴다(self):
+        """사례별로 예정한 호스트만 판정하고 제외한 호스트를 밝히며, 예정했거나 범위를 모르는 누락은 측정되지 않음으로 남긴다."""
+        # given
+        write(self.variants / "base.json", {"name": "base", "ref": "HEAD"})
+        write(self.variants / "changed.json", {"name": "changed", "ref": "HEAD"})
+        path = self.root / "camp" / "campaign.json"
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        stored["scheduled"] = [
+            {"task": task, "variant": variant, "host": host}
+            for task, hosts in (("T08", ("claude",)), ("T02", ("codex",)), ("T12", ("claude", "codex")))
+            for variant in ("base", "changed") for host in hosts
+        ]
+        write(path, stored)
+        for variant in ("base", "changed"):
+            seed_run(self.root, "T02", variant, "codex", 1, variant == "base", 100.0, 1.0)
+            seed_run(self.root, "T12", variant, "claude", 1, True, 100.0, 1.0)
+
+        # when
+        code, out, err = run_cli(self.root, "--variants-root", str(self.variants), "--tasks", "T02,T08,T12,T20")
+
+        # then
+        self.assertEqual((code, err), (0, ""))
+        written = json.loads((self.root / "records" / "92.json").read_text(encoding="utf-8"))
+        self.assertEqual(records.validate_record(written), [])
+        quality = {item["case"]: item["verdict"] for item in written["verdicts"] if item.get("measure") == "quality"}
+        self.assertEqual(quality, {"T02": "fail", "T08": "pass", "T12": "not measured", "T20": "not measured"})
+        cases = {item["case"]: item for item in written["verdicts"] if "measure" not in item}
+        self.assertEqual(cases["T02"]["not_applicable_hosts"], ["claude"])
+        self.assertEqual(cases["T08"]["not_applicable_hosts"], ["codex"])
+        self.assertNotIn("not_applicable_hosts", cases["T12"])
+        self.assertNotIn("not_applicable_hosts", cases["T20"])
+        self.assertIn("claude not applicable", out)
+        self.assertIn("codex not applicable", out)
+
     def test_한_변형이라도_호스트를_지정하지_않으면_두_호스트가_필요하다(self):
         """변형 하나에 호스트 목록이 없으면 Codex 실행이 빠진 사례는 측정되지 않은 상태로 남는다."""
         # given

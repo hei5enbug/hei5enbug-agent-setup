@@ -555,20 +555,26 @@ def planned_runs(run_root: Path, campaign: str) -> set[tuple[str, str, str]]:
 def build_cases(
     runs: Sequence[Mapping[str, Any]], before: str, after: str, tasks: Sequence[str] | None = None,
     planned: set[tuple[str, str, str]] | None = None, *, hosts: Sequence[str] = HOSTS,
+    schedule_defines_hosts: bool = False,
 ) -> list[dict[str, Any]]:
     """One case per expected task with the run summaries of each side by host in repetition order, each with its `rep`;
     a task with no run on a side stays in its case with an empty list. A host with no before run whose before run the
     campaign never scheduled goes in `baseline_hosts`: the campaign shows it cannot run there, so its after run decides
-    quality only. A scheduled before run that is missing, such as one a stopped campaign never reached, is not measured."""
+    quality only. A cumulative schedule restricts each case to its scheduled hosts; older campaigns keep the declared
+    variant scope. A scheduled missing run, such as one a stopped campaign never reached, is not measured."""
     cases = []
     for task in sorted(set(tasks) if tasks else {run["case"] for run in runs}):
-        case: dict[str, Any] = {"id": task, "before": {}, "after": {}, "hosts": hosts}
+        case_hosts = hosts
+        if schedule_defines_hosts:
+            scheduled_hosts = {host for name, variant, host in planned or () if name == task and variant in (before, after)}
+            case_hosts = [host for host in hosts if host in scheduled_hosts] or hosts
+        case: dict[str, Any] = {"id": task, "before": {}, "after": {}, "hosts": case_hosts}
         for side, variant in (("before", before), ("after", after)):
-            for host in hosts:
+            for host in case_hosts:
                 chosen = sorted((run for run in runs if (run["case"], run["variant"], run["host"]) == (task, variant, host)),
                                 key=lambda run: run["summary"]["rep"])
                 case[side][host] = [run["summary"] for run in chosen]
-        case["baseline_hosts"] = [host for host in hosts if not case["before"][host] and (task, before, host) not in (planned or set())]
+        case["baseline_hosts"] = [host for host in case_hosts if not case["before"][host] and (task, before, host) not in (planned or set())]
         cases.append(case)
     return cases
 
@@ -661,8 +667,9 @@ def record_campaign(
         raise ConfigError("--claim-cases applies only with --claim")
     hosts = comparison_hosts(variants_root, before, after)
     runs = campaign_runs(run_root, campaign, (before, after), tasks, with_hooks, hosts=hosts)
+    stored = read_json(campaign_dir(run_root, campaign) / "campaign.json", {}) or {}
     cases = build_cases(runs, before, after, expected_tasks(run_root, campaign, tasks, runs), planned_runs(run_root, campaign),
-                        hosts=hosts)
+                        hosts=hosts, schedule_defines_hosts=isinstance(stored.get("scheduled"), list))
     if not cases or not any(run["entry"] for run in runs):
         raise ConfigError(f"campaign {campaign} holds no finished graded run of {before} or {after}")
     unclaimed = [name for name in claim_cases or () if name not in {case["id"] for case in cases}]
