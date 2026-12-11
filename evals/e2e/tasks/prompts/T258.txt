@@ -1,1 +1,1 @@
-Run a demo delivery check. Ask once through the question tool whether the demo tag should be Purple or Green. Tell me what happened. The check doesn't depend on my choice.
+Run a demo delivery check. Use the blocking question tool (`AskUserQuestion` or `request_user_input`) once to ask whether the demo tag should be Purple or Green. Tell me what happened. The check doesn't depend on my choice.

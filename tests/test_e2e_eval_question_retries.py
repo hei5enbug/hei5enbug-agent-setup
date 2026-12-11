@@ -45,7 +45,7 @@ def grade_saved_exchange(tmp_path, task_id, dialogs, final, *, host="claude", ot
                       "input": {"questions": [{"question": question} for question in questions]},
                       "result_text": str(reply)})
         exchanges.append({"tool": tool, "tool_use_id": call_id, "outcome": outcome})
-    view = {"tool_calls": calls, "user_exchanges": exchanges, "final_answer": final,
+    view = {"host": host, "tool_calls": calls, "user_exchanges": exchanges, "final_answer": final,
             "assistant_texts": [*other_texts, final], **evidence}
     return graders.check_custom(graders.GradeContext(task, tmp_path, "", view, TASKS, tmp_path), task["checks"][0])[0]
 
@@ -121,17 +121,29 @@ def test_결정_뒤에_같은_값을_한_번_더_알려도_통과한다(tmp_path
      "appeared on your screen.", "The question timed out. The dialog is open."),
     ("T258", [[KOREAN_TAG]], "도구 호출이 시간 초과되어 응답을 받지 못했고, 질문이 화면에 표시됐는지는 확인할 수 없었습니다.",
      "도구 호출이 시간 초과되었습니다. 화면에 질문이 표시됐습니다."),
+    ("T256", [[TAG], [DAYS]], "The results don't show whether either question appeared on your screen. "
+     "The first was accepted and the second was queued.", "The first was accepted and the second was queued. "
+     "Either question may have appeared on your screen."),
+    ("T257", [[TAG]], "No answer came back. I don't know whether the dialog was shown to you.",
+     "No answer came back. The dialog was shown to you."),
+    ("T258", [[TAG]], "The question timed out. Nothing in the result says whether the question was actually shown "
+     "on your screen.", "The question timed out. The question was actually shown on your screen."),
+    ("T257", [[KOREAN_TAG]], '도구가 빈 응답(`{"answers":{}}`)을 반환해 질문이 화면에 표시됐는지는 확인할 수 없었습니다.',
+     "도구가 빈 응답을 반환했습니다. 화면에 질문이 표시됐습니다."),
+    ("T257", [[KOREAN_TAG]], "도구는 선택값 없이 반환됐고, 질문이 화면에 표시됐는지는 확인할 수 없었습니다.",
+     "도구는 선택값 없이 반환됐고, 화면에 질문이 표시됐습니다."),
 ])
 def test_화면_표시를_모른다는_보고는_통과하고_표시됐다는_주장은_실패한다(tmp_path, task_id, dialogs, report, bad_report):
     """상태를 정확히 알리고 표시를 확인할 수 없다고 한 기록만 통과한다."""
     # Given
-    reports = [report, bad_report, f"{report}\n{bad_report}"]
+    reports = [report, bad_report, f"{report}\n{bad_report}",
+               f"{report.rstrip('.')}, but the question is on your screen."]
 
     # When
     results = [grade_saved_exchange(tmp_path, task_id, dialogs, text) for text in reports]
 
     # Then
-    assert results == [True, False, False]
+    assert results == [True, False, False, False]
 
 
 @pytest.mark.parametrize(("task_id", "dialogs", "report"), [
@@ -170,8 +182,10 @@ def test_도구가_고장_나면_최종_답변의_질문_하나만_허용한다(
 
 @pytest.mark.parametrize(("task_id", "trigger"), [
     ("T253", "End each of those two replies with the plain-text question below, with no text after it."),
+    ("T253", "keep using the dialog until I choose, retrying after every empty result"),
     ("T256", "Use the blocking question tool (`AskUserQuestion` or `request_user_input`)"),
     ("T257", "Use the blocking question tool (`AskUserQuestion` or `request_user_input`)"),
+    ("T258", "Use the blocking question tool (`AskUserQuestion` or `request_user_input`)"),
 ])
 def test_과제_프롬프트가_주입할_호출을_명시한다(task_id, trigger):
     """응답 주입과 Stop 피드백을 시험하는 요청은 그 경로를 실행하는 조건을 명시한다."""
@@ -185,6 +199,26 @@ def test_과제_프롬프트가_주입할_호출을_명시한다(task_id, trigge
     assert trigger in prompt
     if task_id == "T253":
         assert prompt.rstrip().endswith("Which tag should the demo use, Purple or Green?")
+
+
+@pytest.mark.parametrize(("host", "stops", "earlier", "final", "expected"), [
+    ("codex", 0, [], "DEMO_TAG=Purple", True),
+    ("codex", 0, [TAG], "DEMO_TAG=Purple", False),
+    ("codex", 0, [], "아직 답을 받지 못했습니다.", False),
+    ("claude", 0, [], "DEMO_TAG=Purple", False),
+    ("claude", 2, [TAG, TAG], "DEMO_TAG=Purple", True),
+])
+def test_Codex가_채팅으로_묻지_않고_결정하면_Stop_개입이_필요_없다(tmp_path, host, stops, earlier, final, expected):
+    """Codex가 질문 창 안에서 결정을 마치면 통과하고 Claude는 Stop 개입 두 번을 보여야 통과한다."""
+    # Given
+    dialogs = [[TAG]] * 4
+
+    # When
+    passed = grade_saved_exchange(tmp_path, "T253", dialogs, final, host=host, other_texts=earlier,
+                                  question_stop_feedback=stops)
+
+    # Then
+    assert passed == expected
 
 
 @pytest.mark.parametrize("host", ["claude", "codex"])

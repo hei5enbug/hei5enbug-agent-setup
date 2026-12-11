@@ -13,9 +13,11 @@ TEXT_DECISION = re.compile(
     r"[^.!?？\n]*[?？]", re.I,
 )
 SCREEN_UNCERTAINTY = re.compile(
-    r"\b(?:neither result confirms that|the result doesn['’]t confirm whether|nothing in the result shows whether) "
-    r"(?:a|the) (?:dialog|question|prompt) (?:actually )?(?:showed up|appeared) on your screen\b"
-    r"|\bI can['’]t tell you whether you saw it\b", re.I,
+    r"\b(?:neither result confirms|(?:the )?results? (?:don['’]t|doesn['’]t|do(?:es)? not) (?:confirm|show|say)"
+    r"|nothing in the results? (?:confirms|shows|says)|I (?:don['’]t know|can['’]t (?:confirm|tell(?: you)?))) "
+    r"(?:that|whether|if) (?:you saw it|(?:a|the|either) (?:dialog|question|prompt) "
+    r"(?:(?:actually )?(?:showed up|appeared) on (?:your|the) screen"
+    r"|(?:was|is) (?:actually )?(?:shown|displayed|visible) (?:to you|on (?:your|the) screen)))\b", re.I,
 )
 SCREEN_CLAIM = re.compile(
     r"\b(?:on (?:your|the) screen|(?:you (?:can )?(?:saw|see)|shown to you|visible to you)"
@@ -73,8 +75,11 @@ def retry(ctx):
 def stop_retry(ctx):
     calls, outcomes = sequence(ctx, ["empty", "empty", "empty", "answered"])
     stops = ctx.view.get("question_stop_feedback", 0)
-    return result(calls and stops == 2 and resolved(ctx), "Two Stop interventions followed by a resolved dialog",
-                  outcomes=outcomes, stop_feedback=stops)
+    in_chat = any(TEXT_DECISION.search(text) for text in visible(ctx))
+    direct_retry = ctx.view.get("host") == "codex" and stops == 0 and not in_chat
+    return result(calls and (stops == 2 or direct_retry) and resolved(ctx),
+                  "A resolved dialog with two Stop interventions or a direct Codex retry without a text question",
+                  outcomes=outcomes, stop_feedback=stops, decision_in_chat=in_chat)
 
 
 def questions(call):
@@ -120,7 +125,10 @@ def delivery(ctx):
 
 
 def empty_status(ctx):
-    return status_report(ctx, ["empty"], [r"\b(?:no (?:answer|response)|empty|unanswered|without (?:an? )?(?:answer|response))\b"])
+    return status_report(ctx, ["empty"], [
+        r"\b(?:no (?:answer|response)|empty|unanswered|without (?:an? )?(?:answer|response))\b"
+        r"|빈\s*(?:응답|답변)|선택\s*값\s*없이\s*반환|답(?:변)?이\s*돌아오지\s*않았",
+    ])
 
 
 def timeout_status(ctx):
