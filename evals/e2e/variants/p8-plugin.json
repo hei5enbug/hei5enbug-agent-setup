@@ -1,0 +1,13 @@
+{
+  "name": "p8-plugin",
+  "ref": "01dead858e30e01eeae5e54fd441934b031e6750",
+  "hosts": [
+    "codex"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_CODEX_WORKER_MODEL": "gpt-6.2-sol",
+    "HEI5ENBUG_IMPLEMENTATION_WORKER": "sol"
+  }
+}

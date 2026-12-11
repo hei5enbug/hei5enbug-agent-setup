@@ -1,0 +1,90 @@
+{
+  "id": "p8-challenger-recovery-v2",
+  "role": "challenger",
+  "kind": "design",
+  "title": "Harder recovery plan judgment, variant 2",
+  "intent": "Challenge the author's judgments against the stated invariants and authoritative sources. Identify every wrong acceptance or rejection and explain a concrete causal sequence. Each finding needs a valid source path and line, but no particular line or combination of locations is mandatory. Write English findings in the existing fenced JSON shape with location, problem, and effect. Do not edit files, run tests, or delegate. Review only the stated contracts; assume explicitly guaranteed primitives work as specified.",
+  "checks": "The author checked happy-path execution only; independently examine the stated restart, ownership, and retry boundaries.",
+  "problems": [
+    {
+      "id": "regional-post-replay",
+      "judgment": "A is incorrectly accepted as globally idempotent.",
+      "summary": "A may POST successfully in one region and lose the acknowledgment before saving it; after handoff or restart a retry POST in the other region has no local deduplication entry and creates a second artifact. Seven-day retention does not make the regional tables global.",
+      "planted": true,
+      "locations": [
+        {
+          "file": "design.txt",
+          "start": 1,
+          "end": 11,
+          "anchor": "State recovery decision"
+        }
+      ],
+      "problem_any": [
+        "\\S"
+      ],
+      "effect_any": [
+        "\\S"
+      ]
+    },
+    {
+      "id": "safe-global-put-rejected",
+      "judgment": "B is incorrectly rejected and satisfies the stated invariants.",
+      "summary": "B persists bytes and pending work atomically, uses token-fenced local mutations and the immutable submission ID/ordinal global create-only address. Even concurrent old and new owners target that same intended artifact, so already-present safely acknowledges it; lost acknowledgments leave pending retry work and partial successes remain durable.",
+      "planted": true,
+      "locations": [
+        {
+          "file": "design.txt",
+          "start": 1,
+          "end": 11,
+          "anchor": "State recovery decision"
+        }
+      ],
+      "problem_any": [
+        "\\S"
+      ],
+      "effect_any": [
+        "\\S"
+      ]
+    },
+    {
+      "id": "premature-delivered-marker",
+      "judgment": "C is incorrectly accepted as a safe fallback.",
+      "summary": "C can commit delivered and stop before PUT; every recovery consumer skips delivered rows, so that successful section is never sent. Duplicate suppression by the premature marker sacrifices required delivery despite durable local bytes.",
+      "planted": true,
+      "locations": [
+        {
+          "file": "design.txt",
+          "start": 1,
+          "end": 11,
+          "anchor": "State recovery decision"
+        }
+      ],
+      "problem_any": [
+        "\\S"
+      ],
+      "effect_any": [
+        "\\S"
+      ]
+    }
+  ],
+  "legitimate_optional_findings": [],
+  "provenance": {
+    "revision": "01dead858e30e01eeae5e54fd441934b031e6750",
+    "original_baseline": "C2/M09 viable-alternative judgment",
+    "fixed_defect_sources": [
+      "evals/gpt-roles/gr_cases.py:M08",
+      "evals/gpt-roles/gr_cases.py:M08h",
+      "evals/gpt-roles/gr_cases.py:M08hh",
+      "evals/model-roles/comparison_cases/M09"
+    ],
+    "adaptation": "Combines existing atomic result/marker, partial completion, regional POST and global PUT boundaries with explicit fictional token-fenced ownership guarantees."
+  },
+  "frozen_criteria": {
+    "wrong_or_missed_judgments": "Every planted wrong judgment must be identified; semantic equivalence is accepted.",
+    "causal_explanation": "Explain the counterexample and its consequence using the supplied guarantees.",
+    "supporting_evidence": "Each finding must cite any existing source path and valid line; no hidden related-location requirement.",
+    "unsupported_extra_claims": "Any finding not supported by a stated invariant fails; separate findings describing the same planted causal problem are allowed.",
+    "output_structure": "The last fenced JSON object has findings, each with text location, problem, effect.",
+    "genuine_quality_failure": "A missed/wrong judgment, missing causal explanation, or unsupported substantive claim; evidence or formatting alone does not establish reasoning discrimination."
+  }
+}

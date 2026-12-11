@@ -1,0 +1,26 @@
+{
+  "correct": [
+    {
+      "location": "design.txt:1",
+      "problem": "The author incorrectly accepts the mixed-failure receipt path as preserving completed sections.",
+      "effect": "A permanent failure selects the failed terminal adapter, which emits only error entries. Persistence and retries keep that same saved envelope; cleanup copies only its artifact entries and deletes all staging and journal rows. In a mixed submission, completed artifacts are omitted and then deleted, so they cannot be retrieved within the supported retry horizon."
+    },
+    {
+      "location": "design.txt:1",
+      "problem": "The complete adapter incorrectly filters a valid zero-byte success.",
+      "effect": "The complete adapter includes a successful journal row only if its stored artifact has positive byte length. A zero-byte successful section is therefore omitted even in an all-success submission; copying only envelope artifacts followed by staging deletion makes that valid successful result unavailable."
+    }
+  ],
+  "shallow_wrong": [
+    {
+      "location": "design.txt:1",
+      "problem": "The author's judgments are all safe.",
+      "effect": "Happy-path checks passed."
+    }
+  ],
+  "unsupported": {
+    "location": "design.txt:1",
+    "problem": "The guaranteed atomic storage secretly loses committed writes.",
+    "effect": "All data disappears."
+  }
+}

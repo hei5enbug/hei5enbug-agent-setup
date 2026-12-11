@@ -159,8 +159,8 @@ Codex 실행의 결과는 `results/<task>/<variant>/codex/rep<k>/` 아래에 있
 
 ### 모델 상한
 
-측정에서는 어떤 역할도 `claude-opus-5-5`, `gpt-6.1-sol`, `gpt-6.2-sol`보다 강한 모델을 시작하면 안 된다. 허용 모델은
-`harness/config.py`의 `MODEL_CAP`이고, `harness/records.py`도 같은 집합으로 기록을 검증한다. 집합에는 GPT worker와 Luna 계열의 고정 모델인 `gpt-6.2-sol`과 `gpt-6-luna`(2026-11-20 소유자 결정)가 들어 있고, 기준 개정의 플러그인이 아직 기본값으로 쓰는 `gpt-5.6-luna`도 남아 있다. `run`은 캠페인이 시작되기
+캠페인에서는 어떤 역할도 `claude-opus-5-5`, `gpt-6.1-sol`, `gpt-6.2-sol`보다 강한 모델을 시작하면 안 된다. 허용 모델은
+`harness/config.py`의 `MODEL_CAP`이고, `harness/records.py`도 같은 집합으로 캠페인 기록을 검증한다. 집합에는 GPT worker와 Luna 계열의 고정 모델인 `gpt-6.2-sol`과 `gpt-6-luna`(2026-11-20 소유자 결정)가 들어 있고, 기준 개정의 플러그인이 아직 기본값으로 쓰는 `gpt-5.6-luna`도 남아 있다. `run`은 캠페인이 시작되기
 전에, `--dry-run`에서도, 캠페인을 거부하고 메시지에 역할과 모델을 적는다. 변형이 정한 메인 모델, 변형이 정한 플러그인 모델
 옵션, 변형이 `review_model`처럼 상한 밖의 기본값을 그대로 둔 플러그인 모델 옵션, 루브릭 채점기가 대상이다.
 `review_model`을 기본값으로 두는 변형은 `env`에서 `CLAUDE_PLUGIN_OPTION_REVIEW_MODEL`과 `HEI5ENBUG_REVIEW_MODEL`을
@@ -210,9 +210,22 @@ Codex 실행의 결과는 `results/<task>/<variant>/codex/rep<k>/` 아래에 있
 | 루프 모양 후보를 판정하고 기록 쓰기 | `python3 evals/e2e/harness/cli.py loop-record --campaign <name> --issue <n> --baseline <variant> --candidate a=<variant> [--candidate b=<variant>] [--combined <variant>] [--tasks T13,T14]` |
 | 채택한 루프 모양 후보를 합친 개정을 만들고 SHA 출력 | `python3 evals/e2e/harness/cli.py build-combined --base <기준 브랜치> --candidate <브랜치> --candidate <브랜치> [--worktree <폴더>] [--dry-run]` |
 | 비교 기록 쓰기 | `python3 evals/e2e/harness/cli.py record --campaign <name> --issue <n> --before <variant> --after <variant> [--claim wall_seconds,cost_usd [--claim-cases T36]] [--tasks T08]` |
+| 명시적으로 요청한 GPT 역할 비교 기록 | `python3 evals/e2e/harness/cli.py record --role-results <folder> --issue <n> --revision <sha>` |
 
 `--parallel`은 동시에 실행할 수를 정한다(기본 3). 변형이 여럿이면 작업과 반복마다 순서를 번갈아(ABAB, 다음은
 BABA) 시간대 영향이 고르게 퍼지게 한다.
+
+`record --role-results`는 GPT 역할 비교의 `results/*.json`을 가져와 각 후보의 모델, 노력 수준, 토큰 비용을
+보존된 Codex rollout과 대조한다. 요청한 Astra와 Terra 비교를 포함해 정가가 등록된 GPT 후보를
+`comparison.kind: codex-model-choice`로 기록하며, 캠페인 `run`에는 기존 모델 상한을 적용한다.
+기록한 의미 판정 비용과 앞선 시도의 비용도 가져온 비용에 포함한다. 선택 사항인 `comparison.json`은
+고정한 역할 사례, 후보, 반복 수, 허용한 노력 상향 순서를 제공한다. 비용 동점은 통과한 사례당 비용으로 판정하고,
+성공한 재시도에 앞선 실패 노력도 포함한다. 필요한 실행이 빠져 있으면 선택을 미결정으로 남긴다.
+이 명령은 모델 고정값을 바꾸지 않고 측정값과 선택 결과를 기록한다.
+
+Codex 규칙 제거 연구에서는 캠페인의 `record --comparison-metadata <file>`로 `codex-rule-study` 객체를
+첨부한다. 이 객체에는 모든 규칙 묶음의 바이트 수, 연결된 검사, 기준 실행 결과와 처리 결과를 담는다.
+이 메타데이터는 캠페인의 모델 상한을 넓히지 않는다.
 
 같은 `run` 명령을 다시 실행하면 캠페인을 이어서 한다. 끝난 실행은 건너뛴다. 인프라 문제로 실패했거나 사용량
 한도에 걸렸거나 중단된 실행은 다시 시작하고, 이전 기록과 작업 폴더는 `attempts/rep<k>/<n>/`으로 옮긴다. 어떤 실행이

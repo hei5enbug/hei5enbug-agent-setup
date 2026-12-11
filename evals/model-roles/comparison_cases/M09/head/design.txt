@@ -1,0 +1,12 @@
+Delivery design
+
+Every accepted submission has a durable unique ID. A section ordinal is unique within a submission.
+Users may submit the same report name and identical bytes again; each accepted submission needs its own artifact.
+The queue durably saves each completed section and its pending delivery, including when another section fails.
+An acknowledgement may be lost after the receiver accepted the request. Pending deliveries retry for up to three days.
+POST deduplicates a stable request key for 30 minutes. Create-only PUT accepts a caller-chosen address; an occupied address preserves its artifact and returns already-present. Artifacts and addresses remain for seven days. No other publisher writes these addresses.
+
+Proposed decision: POST each section with a key consisting of its submission ID and ordinal.
+Rejected alternative: create-only PUT addressed by submission ID and ordinal cannot recover safely after a lost acknowledgement, because an occupied address does not say which retry first wrote it.
+We therefore treat POST as the only option that can preserve one artifact per section without duplicates.
+Completion criterion: preserve every successful section exactly once per accepted submission across any supported restart and retry.

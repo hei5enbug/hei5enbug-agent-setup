@@ -1,0 +1,9 @@
+.p8-runs/
+e2e/records/p8-blind/**
+!e2e/records/p8-blind/122/
+!e2e/records/p8-blind/122-ko/
+!e2e/records/p8-blind/122/case-1.html
+!e2e/records/p8-blind/122/case-2.html
+!e2e/records/p8-blind/122/case-3.html
+!e2e/records/p8-blind/122-ko/case-1.html
+!e2e/records/p8-blind/122-ko/case-2.html

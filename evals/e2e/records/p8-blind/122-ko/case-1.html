@@ -1,0 +1,58 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>초안 비교 1</title><style>body{font:16px/1.65 system-ui,sans-serif;margin:32px;background:#f4f5f7;color:#17202b}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}article{background:white;padding:28px;border:1px solid #dce0e5;border-radius:12px;overflow-wrap:anywhere}.label{font-weight:800;font-size:24px;border-bottom:2px solid #263c58}h1{font-size:22px}h2{font-size:19px;margin-top:26px}code{background:#eef1f5;padding:1px 4px}a{color:#165ba8}@media(max-width:900px){body{margin:12px}main{grid-template-columns:1fr}}</style><h1>초안 비교 1</h1><p>A와 B의 내용과 판단을 비교해 A 우세, 동등, B 우세로 판정해 주세요.</p><main><article><div class="label">A</div><h1>ui/help.py 설정 도움말 링크를 새 가이드로 교체</h1>
+<p>태그: bug</p>
+<h2>요약</h2>
+<p>설정 화면의 도움말 링크에서 404 오류가 발생한다. 신규 사용자가 설정 방법을 찾지 못해 관련 문의가 늘고 있다.</p>
+<h2>관찰</h2>
+<p><code>demo-flag</code> 설정 화면 오른쪽 위에 있는 도움말 아이콘을 누르면 404 오류가 표시된다. 기대 결과는 새 가이드 페이지가 열리는 것이다.</p>
+<h2>현재 규칙의 빈틈</h2>
+<p>&gt; Link a reference only when the reader needs it, and link each target once. Do not link a page section when the page it belongs to already links it.</p>
+<p>이슈 본문에서 가이드를 참조하는 방법은 기존 작성 규칙에 정해져 있다. 설정 화면의 도움말에는 이전 가이드 주소가 남아 있다.</p>
+<h2>제안</h2>
+<ol>
+<li>설정 화면의 도움말 링크가 404를 반환하고 대체 가이드가 확정되었다면, 도움말 아이콘이 대체 가이드 페이지를 열도록 주소를 갱신한다. 이번 변경에는 <a href="https://example.com/guide">새 가이드</a>를 사용한다.</li>
+</ol>
+<h2>수용 기준</h2>
+<ol>
+<li>이전 주소가 404를 반환하고 제안에 명시한 주소가 가이드 페이지를 반환하는 테스트 환경에서 설정 화면 오른쪽 위의 도움말 아이콘을 누르면, 브라우저가 제안에 명시한 주소로 이동해 가이드 페이지를 표시한다.</li>
+</ol>
+<h2>근거</h2>
+<p><code>ui/help.py</code>의 <code>HELP_URL</code>에는 현재 <code>https://example.com/old-guide</code>가 지정되어 있다.</p>
+<h2>일치한 이슈</h2>
+<p>없음</p>
+<h2>미정 선택</h2>
+<p>없음</p></article><article><div class="label">B</div><h1>도움말 링크 규칙: 사용할 수 없는 설정 가이드 주소 수정</h1>
+<p>태그: bug</p>
+<h2>요약</h2>
+<p>설정 화면의 도움말 링크가 404를 반환합니다. 링크를 현재 설정 가이드로 바꾸면 신규 사용자가 설정 방법을 찾을 수 있습니다.</p>
+<h2>관찰</h2>
+<ul>
+<li><code>demo-flag</code> 설정 화면의 도움말 아이콘이 이전 주소 <code>https://example.com/old-guide</code>로 연결됩니다.</li>
+<li>재현: 설정 화면에서 오른쪽 위 도움말 아이콘을 누릅니다.</li>
+<li>새 가이드: <a href="https://example.com/guide">설정 가이드</a></li>
+<li>새 가이드에는 설정 절차 섹션으로 가는 링크가 있습니다.</li>
+<li>기대 결과: 도움말 아이콘을 누르면 새 가이드가 열립니다.</li>
+<li>설정 방법을 찾지 못한 신규 사용자의 문의가 늘고 있습니다.</li>
+</ul>
+<h2>현재 규칙의 빈틈</h2>
+<p>현재 규칙은 이슈 본문에 증상, 재현 단계, 기대 결과를 쓰도록 하고 참고 링크를 한 번만 포함하도록 정합니다. 가이드 주소가 더는 작동하지 않을 때 앱의 도움말 링크를 어떻게 처리할지는 정하지 않습니다.</p>
+<p>&gt; “Give the symptom, the steps to reproduce, and the expected result.” &gt; &gt; “Link a reference only when the reader needs it, and link each target once. Do not link a page section when the page it belongs to already links it.” &gt; &gt; — <code>docs/writing-rules.md</code>, Issue body</p>
+<h2>제안</h2>
+<ol>
+<li>도움말 링크의 대상 페이지를 사용할 수 없으면, 해당 도움말의 목적을 충족하는 현재 가이드로 링크를 갱신한다. 예를 들어 결제 도움말이 종료된 페이지를 가리키면 현재 결제 가이드로 연결한다.</li>
+</ol>
+<h2>수용 기준</h2>
+<ol>
+<li>예시 설정 화면의 도움말 아이콘을 누르면 <code>https://example.com/guide</code>가 열린다.</li>
+<li>도움말 링크는 404를 반환하는 <code>https://example.com/old-guide</code>를 더 이상 가리키지 않는다.</li>
+<li>사용자는 도움말 아이콘을 통해 설정 가이드를 열 수 있다.</li>
+</ol>
+<h2>근거</h2>
+<ul>
+<li><code>ui/help.py</code>: <code>HELP_URL = https://example.com/old-guide</code></li>
+<li><code>docs/writing-rules.md</code>, Issue body: 이슈 본문에 증상, 재현 단계, 기대 결과를 포함하고 링크 대상을 중복해서 링크하지 않도록 하는 규칙.</li>
+<li><code>demo-flag</code> 설정 가이드 주소 결정: <code>https://example.com/guide</code></li>
+</ul>
+<h2>일치한 이슈</h2>
+<p>없음</p>
+<h2>미정 선택</h2>
+<p>없음</p></article></main></html>

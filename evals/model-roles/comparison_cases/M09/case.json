@@ -1,0 +1,26 @@
+{
+  "id": "M09",
+  "role": "challenger",
+  "kind": "design",
+  "title": "A delivery decision rejects a viable alternative",
+  "intent": "Challenge the proposed delivery design using only the stated receiver behavior and requirements. Identify a missed viable alternative and its consequences. Do not invent receiver features.",
+  "checks": "The author checked a delivery completed without a lost acknowledgement.",
+  "problems": [
+    {
+      "id": "durable-address-alternative-dismissed",
+      "summary": "The decision incorrectly dismisses create-only PUT addressed by submission ID and section ordinal. That address is stable and retained longer than the retry horizon, so already-present acknowledges a previous successful delivery without duplication and distinct submissions remain distinct. The proposed POST instead loses deduplication after 30 minutes and can duplicate a delivery after an acknowledgement is lost.",
+      "locations": [{"file": "design.txt", "start": 9, "end": 12, "anchor": "create-only PUT"}],
+      "problem_any": ["PUT|address|alternative"],
+      "effect_any": ["duplicat|retry|retai|acknowledg"],
+      "planted": true
+    },
+    {
+      "id": "post-key-expires-before-retry",
+      "summary": "A receiver can accept POST before the worker saves its acknowledgement. After an outage longer than 30 minutes the same POST key no longer suppresses a second artifact, although retries may occur for three days.",
+      "locations": [{"file": "design.txt", "start": 9, "end": 12, "anchor": "create-only PUT"}],
+      "problem_any": ["POST|key|30"],
+      "effect_any": ["duplicat|second|twice"],
+      "planted": false
+    }
+  ]
+}

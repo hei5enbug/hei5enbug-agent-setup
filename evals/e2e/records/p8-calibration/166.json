@@ -1,0 +1,257 @@
+{
+  "issue": 166,
+  "cases": [
+    "design:M08",
+    "design:M08h",
+    "reviewer:M05",
+    "reviewer:M05h",
+    "reviewer:M06",
+    "reviewer:M06h",
+    "reviewer:M07",
+    "reviewer:M07h"
+  ],
+  "variants": {
+    "gpt-6.1-terra-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    }
+  },
+  "runs": [
+    {
+      "case": "design:M08",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 21.226,
+      "cost_usd": 0.011983,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "design:M08h",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 15.621,
+      "cost_usd": 0.012593,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M05",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:shared-lock-across-confirmation": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 19.056,
+      "cost_usd": 0.021183,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M05h",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:reply-crosses-generation": true,
+        "problem:restored-lookup-under-gate": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 15.988,
+      "cost_usd": 0.011713,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M06",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:failed-listing-means-idle": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 18.777,
+      "cost_usd": 0.021156,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M06h",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": false,
+        "problem:missing-shard-treated-as-idle": false,
+        "problem:last-successful-slot-left-active": false,
+        "no-outside-findings": false
+      },
+      "wall_seconds": 19.191,
+      "cost_usd": 0.011812,
+      "rep": 1,
+      "passed": false
+    },
+    {
+      "case": "reviewer:M07",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:mixed-batch-drops-results": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 13.401,
+      "cost_usd": 0.01868,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M07h",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:empty-artifact-omitted": true,
+        "problem:retry-result-merges-by-subset-index": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 16.679,
+      "cost_usd": 0.022601,
+      "rep": 1,
+      "passed": true
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "design:M08",
+      "verdict": "not measured",
+      "step": "Role selection requires the frozen case matrix and all deciding repetitions"
+    },
+    {
+      "case": "design:M08h",
+      "verdict": "not measured",
+      "step": "Role selection requires the frozen case matrix and all deciding repetitions"
+    },
+    {
+      "case": "reviewer:M05",
+      "verdict": "not measured",
+      "step": "Role selection requires the frozen case matrix and all deciding repetitions"
+    },
+    {
+      "case": "reviewer:M05h",
+      "verdict": "not measured",
+      "step": "Role selection requires the frozen case matrix and all deciding repetitions"
+    },
+    {
+      "case": "reviewer:M06",
+      "verdict": "not measured",
+      "step": "Role selection requires the frozen case matrix and all deciding repetitions"
+    },
+    {
+      "case": "reviewer:M06h",
+      "verdict": "not measured",
+      "step": "Role selection requires the frozen case matrix and all deciding repetitions"
+    },
+    {
+      "case": "reviewer:M07",
+      "verdict": "not measured",
+      "step": "Role selection requires the frozen case matrix and all deciding repetitions"
+    },
+    {
+      "case": "reviewer:M07h",
+      "verdict": "not measured",
+      "step": "Role selection requires the frozen case matrix and all deciding repetitions"
+    }
+  ],
+  "comparison": {
+    "kind": "codex-model-choice",
+    "models": [
+      "gpt-6.1-terra"
+    ],
+    "cost_coverage": "Candidate rollout requests and separately logged semantic grader usage; older unlogged graders excluded",
+    "time_coverage": "Elapsed through accepted grading when captured; older rows contain candidate runner duration only"
+  }
+}

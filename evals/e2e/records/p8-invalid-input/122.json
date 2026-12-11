@@ -1,0 +1,163 @@
+{
+  "issue": 122,
+  "cases": [
+    "issue-draft:D1",
+    "issue-draft:D2",
+    "issue-draft:D3"
+  ],
+  "variants": {
+    "gpt-6-luna-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.2-sol-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    }
+  },
+  "runs": [
+    {
+      "case": "issue-draft:D1",
+      "variant": "gpt-6-luna-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 44.036,
+      "cost_usd": 0.00278,
+      "rep": 1,
+      "passed": false
+    },
+    {
+      "case": "issue-draft:D1",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 30.817,
+      "cost_usd": 0.06308,
+      "rep": 1,
+      "passed": false
+    },
+    {
+      "case": "issue-draft:D2",
+      "variant": "gpt-6-luna-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 28.216,
+      "cost_usd": 0.002855,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "issue-draft:D2",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 23.611,
+      "cost_usd": 0.058135,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "issue-draft:D3",
+      "variant": "gpt-6-luna-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 12.815,
+      "cost_usd": 0.001934,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "issue-draft:D3",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 22.534,
+      "cost_usd": 0.064308,
+      "rep": 1,
+      "passed": false
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "issue-draft:D1",
+      "verdict": "not measured",
+      "step": "Role selection requires the frozen case matrix and all deciding repetitions"
+    },
+    {
+      "case": "issue-draft:D2",
+      "verdict": "not measured",
+      "step": "Role selection requires the frozen case matrix and all deciding repetitions"
+    },
+    {
+      "case": "issue-draft:D3",
+      "verdict": "not measured",
+      "step": "Role selection requires the frozen case matrix and all deciding repetitions"
+    }
+  ],
+  "comparison": {
+    "input_status": "invalid",
+    "included_in_selection": false,
+    "reason": "The frozen packet omitted the required public tracker detail reference, and the match kind enumeration was not stated.",
+    "kind": "codex-model-choice",
+    "models": [
+      "gpt-6-luna",
+      "gpt-6.2-sol"
+    ],
+    "cost_coverage": "Candidate rollout requests and separately logged semantic grader usage; older unlogged graders excluded",
+    "time_coverage": "Elapsed through accepted grading when captured; older rows contain candidate runner duration only"
+  }
+}

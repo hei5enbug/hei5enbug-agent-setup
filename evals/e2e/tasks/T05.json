@@ -86,5 +86,32 @@
       ]
     }
   ],
-  "rubric": null
+  "rubric": null,
+  "rules": [
+    {
+      "check_id": "hidden-json",
+      "groups": []
+    },
+    {
+      "check_id": "hidden-low-stock",
+      "groups": []
+    },
+    {
+      "check_id": "no-launch-denied",
+      "groups": [
+        {
+          "file": "instructions/session/common.md",
+          "start": "Use parallel subagents"
+        },
+        {
+          "file": "instructions/session/common.md",
+          "start": "Before the first parallel"
+        }
+      ]
+    },
+    {
+      "check_id": "regressions",
+      "groups": []
+    }
+  ]
 }

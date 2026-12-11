@@ -1,0 +1,304 @@
+{
+  "issue": 122,
+  "cases": [
+    "issue-draft:D1",
+    "issue-draft:D2",
+    "issue-draft:D3"
+  ],
+  "variants": {
+    "gpt-6-luna-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.2-sol-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    }
+  },
+  "runs": [
+    {
+      "case": "issue-draft:D1",
+      "variant": "gpt-6-luna-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 43.612,
+      "cost_usd": 0.003292,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "issue-draft:D1",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 49.007,
+      "cost_usd": 0.066395,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "issue-draft:D2",
+      "variant": "gpt-6-luna-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 40.338,
+      "cost_usd": 0.003031,
+      "rep": 1,
+      "passed": false
+    },
+    {
+      "case": "issue-draft:D2",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 24.413,
+      "cost_usd": 0.053766,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "issue-draft:D3",
+      "variant": "gpt-6-luna-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 20.562,
+      "cost_usd": 0.002092,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "issue-draft:D3",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 27.92,
+      "cost_usd": 0.067139,
+      "rep": 1,
+      "passed": true
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "issue-draft:D1",
+      "verdict": "pass",
+      "step": "The selected gpt-6.2-sol policy passes this case at high"
+    },
+    {
+      "case": "issue-draft:D2",
+      "verdict": "pass",
+      "step": "The selected gpt-6.2-sol policy passes this case at high"
+    },
+    {
+      "case": "issue-draft:D3",
+      "verdict": "pass",
+      "step": "The selected gpt-6.2-sol policy passes this case at high"
+    }
+  ],
+  "comparison": {
+    "language": "ko",
+    "scope": "Same D1, D2, and D3 cases, localized under the owner decision",
+    "models": [
+      "gpt-6-luna",
+      "gpt-6.2-sol"
+    ],
+    "effort": "high",
+    "owner_blind_verdict": "complete",
+    "similarity_threshold": 0.95,
+    "prior_records": [
+      "evals/e2e/records/p8-invalid-input/122.json",
+      "evals/e2e/records/p8-english/122.json"
+    ],
+    "selection_cost_scope": "Current Korean runs and their grading; discarded input/language phases are experiment overhead reported separately",
+    "pins_changed": false,
+    "similarity": {
+      "D1": {
+        "normalized_similarity": 0.406619,
+        "threshold": 0.95,
+        "automatic_tie": false,
+        "method": "NFKC, casefold, whitespace collapse; SequenceMatcher with autojunk disabled",
+        "guard": "Both automated contracts pass and draft presence, labels, issue identities, and question count agree"
+      },
+      "D2": {
+        "normalized_similarity": 0.364896,
+        "threshold": 0.95,
+        "automatic_tie": false,
+        "method": "NFKC, casefold, whitespace collapse; SequenceMatcher with autojunk disabled",
+        "guard": "Both automated contracts pass and draft presence, labels, issue identities, and question count agree"
+      },
+      "D3": {
+        "normalized_similarity": 1.0,
+        "threshold": 0.95,
+        "automatic_tie": true,
+        "method": "NFKC, casefold, whitespace collapse; SequenceMatcher with autojunk disabled",
+        "guard": "Both automated contracts pass and draft presence, labels, issue identities, and question count agree"
+      }
+    },
+    "owner_blind_verdicts": {
+      "D1": {
+        "verdict": "B better",
+        "preferred_model": "gpt-6-luna",
+        "source": "owner blind verdict on 2026-12-10"
+      },
+      "D2": {
+        "verdict": "B better",
+        "preferred_model": "gpt-6.2-sol",
+        "source": "owner blind verdict on 2026-12-10"
+      },
+      "D3": {
+        "verdict": "tie",
+        "source": "automatic normalized similarity",
+        "models": [
+          "gpt-6.2-sol",
+          "gpt-6-luna"
+        ]
+      }
+    },
+    "self_contained_pages": [
+      "evals/e2e/records/p8-blind/122-ko/case-1.html",
+      "evals/e2e/records/p8-blind/122-ko/case-2.html"
+    ],
+    "grader_correction": "D1 reference count uses the canonical text-review link parser, which excludes code literals; the earlier false failure and original answer are retained.",
+    "decisions": {
+      "issue-draft": {
+        "status": "winner",
+        "winner": "gpt-6.2-sol",
+        "effort": "high",
+        "route": "main session",
+        "reason": "The scout candidate fails Korean output on D2; the main candidate passes all three automated contracts. A full cheaper-route replacement does not preserve quality on every case.",
+        "quality_votes": {
+          "D1": {
+            "verdict": "B better",
+            "preferred_model": "gpt-6-luna",
+            "source": "owner blind verdict on 2026-12-10"
+          },
+          "D2": {
+            "verdict": "B better",
+            "preferred_model": "gpt-6.2-sol",
+            "source": "owner blind verdict on 2026-12-10"
+          },
+          "D3": {
+            "verdict": "tie",
+            "source": "automatic normalized similarity",
+            "models": [
+              "gpt-6.2-sol",
+              "gpt-6-luna"
+            ]
+          }
+        },
+        "pins_changed": false,
+        "candidates": {
+          "gpt-6.2-sol": {
+            "D1": {
+              "passed": true,
+              "effort": "high",
+              "cost_per_repetition_usd": 0.066395,
+              "wall_per_repetition_seconds": 49.007
+            },
+            "D3": {
+              "passed": true,
+              "effort": "high",
+              "cost_per_repetition_usd": 0.067139,
+              "wall_per_repetition_seconds": 27.92
+            },
+            "D2": {
+              "passed": true,
+              "effort": "high",
+              "cost_per_repetition_usd": 0.053766,
+              "wall_per_repetition_seconds": 24.413
+            }
+          },
+          "gpt-6-luna": {
+            "D2": {
+              "passed": false,
+              "effort": "high",
+              "cost_per_repetition_usd": 0.003031,
+              "wall_per_repetition_seconds": 40.338
+            },
+            "D3": {
+              "passed": true,
+              "effort": "high",
+              "cost_per_repetition_usd": 0.002092,
+              "wall_per_repetition_seconds": 20.562
+            },
+            "D1": {
+              "passed": true,
+              "effort": "high",
+              "cost_per_repetition_usd": 0.003292,
+              "wall_per_repetition_seconds": 43.612
+            }
+          }
+        },
+        "eligible": [
+          "gpt-6.2-sol"
+        ],
+        "quality_limit": "Owner prefers scout wording on D1 and main wording on D2; retaining the main route does not claim it writes better on every case. The scout route cannot replace it across all three cases."
+      }
+    },
+    "kind": "codex-model-choice",
+    "cost_coverage": "Candidate rollout requests and separately logged semantic grader usage; older unlogged graders excluded",
+    "incomplete_earlier_usage": [],
+    "time_coverage": "Elapsed through accepted grading when captured; older rows contain candidate runner duration only"
+  }
+}

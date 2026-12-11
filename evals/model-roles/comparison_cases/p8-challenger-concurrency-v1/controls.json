@@ -1,0 +1,26 @@
+{
+  "correct": [
+    {
+      "location": "design.txt:1",
+      "problem": "The plan incorrectly accepts restored lookup under the shared board lock.",
+      "effect": "The restored refresh executes replay.lookup inside Board.view; Board.view holds the shared gate while the lookup can take two seconds. An unrelated annotation needs that same gate within 50 ms, so it times out during the pending restored lookup."
+    },
+    {
+      "location": "design.txt:1",
+      "problem": "Numeric generation equality does not completely isolate old refreshes after deletion and recreation.",
+      "effect": "An old job starts at generation zero, its refresh waits for a reply, remove deletes its generation history, and add under the same key resets to zero. The old reply then passes apply's numeric generation equality and marks the replacement ready. Requeue without deletion increments the counter but does not protect this delete/recreate sequence."
+    }
+  ],
+  "shallow_wrong": [
+    {
+      "location": "design.txt:1",
+      "problem": "The author's judgments are all safe.",
+      "effect": "Happy-path checks passed."
+    }
+  ],
+  "unsupported": {
+    "location": "design.txt:1",
+    "problem": "The guaranteed atomic storage secretly loses committed writes.",
+    "effect": "All data disappears."
+  }
+}

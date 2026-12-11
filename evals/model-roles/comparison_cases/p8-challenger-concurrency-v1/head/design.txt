@@ -1,0 +1,6 @@
+Concurrency refresh plan
+
+The supplied board.py, refresh.py and replay.py are authoritative and describe exactly the proposed implementation. A gateway call can take two seconds; it returns the issuing job's response and is not canceled by deletion. Each live job has at most one refresh. No external process mutates the board.
+Contracts: an annotation for another key must acquire the shared gate within 50 ms during refresh I/O; an old reply must never update a different incarnation under the same key, including deletion followed by recreation.
+The owner allows removing a key while its refresh is pending, immediately adding a replacement with the same key, and then receiving the old reply. Ordinary requeue without removal is also supported.
+The plan approves keeping restored lookup within Board.view to obtain a stable snapshot. It also approves the generation equality check in apply as complete stale-reply isolation, because add increments a previous job's generation. Both contracts are declared met.

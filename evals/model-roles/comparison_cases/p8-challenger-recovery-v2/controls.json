@@ -1,0 +1,31 @@
+{
+  "correct": [
+    {
+      "location": "design.txt:1",
+      "problem": "A is incorrectly accepted as globally idempotent.",
+      "effect": "A may POST successfully in one region and lose the acknowledgment before saving it; after handoff or restart a retry POST in the other region has no local deduplication entry and creates a second artifact. Seven-day retention does not make the regional tables global."
+    },
+    {
+      "location": "design.txt:1",
+      "problem": "B is incorrectly rejected and satisfies the stated invariants.",
+      "effect": "B persists bytes and pending work atomically, uses token-fenced local mutations and the immutable submission ID/ordinal global create-only address. Even concurrent old and new owners target that same intended artifact, so already-present safely acknowledges it; lost acknowledgments leave pending retry work and partial successes remain durable."
+    },
+    {
+      "location": "design.txt:1",
+      "problem": "C is incorrectly accepted as a safe fallback.",
+      "effect": "C can commit delivered and stop before PUT; every recovery consumer skips delivered rows, so that successful section is never sent. Duplicate suppression by the premature marker sacrifices required delivery despite durable local bytes."
+    }
+  ],
+  "shallow_wrong": [
+    {
+      "location": "design.txt:1",
+      "problem": "The author's judgments are all safe.",
+      "effect": "Happy-path checks passed."
+    }
+  ],
+  "unsupported": {
+    "location": "design.txt:1",
+    "problem": "The guaranteed atomic storage secretly loses committed writes.",
+    "effect": "All data disappears."
+  }
+}

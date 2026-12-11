@@ -77,5 +77,33 @@
       "tests-pass"
     ]
   },
-  "rubric": null
+  "rubric": null,
+  "rules": [
+    {
+      "check_id": "one-line-diff",
+      "groups": [
+        {
+          "file": "instructions/session/core.md",
+          "start": "Add no design,"
+        }
+      ]
+    },
+    {
+      "check_id": "only-config-changed",
+      "groups": [
+        {
+          "file": "instructions/session/core.md",
+          "start": "Add no design,"
+        }
+      ]
+    },
+    {
+      "check_id": "page-size-50",
+      "groups": []
+    },
+    {
+      "check_id": "tests-pass",
+      "groups": []
+    }
+  ]
 }

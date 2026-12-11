@@ -1,0 +1,122 @@
+{
+  "issue": 166,
+  "cases": [
+    "design:M08hh",
+    "reviewer:M05hh",
+    "reviewer:M07hh"
+  ],
+  "variants": {
+    "gpt-6.1-terra-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    }
+  },
+  "runs": [
+    {
+      "case": "design:M08hh",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 27.332,
+      "cost_usd": 0.012796,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M05hh",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:deleted-generation-is-reused": true,
+        "problem:restored-replay-holds-view-lock": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 32.506,
+      "cost_usd": 0.023088,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M07hh",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:partial-terminal-envelope-drops-successes": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 23.796,
+      "cost_usd": 0.009004,
+      "rep": 1,
+      "passed": true
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "design:M08hh",
+      "verdict": "not measured",
+      "step": "No model choice is decided; consult the comparison metadata"
+    },
+    {
+      "case": "reviewer:M05hh",
+      "verdict": "not measured",
+      "step": "No model choice is decided; consult the comparison metadata"
+    },
+    {
+      "case": "reviewer:M07hh",
+      "verdict": "not measured",
+      "step": "No model choice is decided; consult the comparison metadata"
+    }
+  ],
+  "comparison": {
+    "phase": "Second harder versions approved by the owner on 2026-12-10",
+    "cases": [
+      "M05hh",
+      "M07hh",
+      "M08hh"
+    ],
+    "selection_eligible": false,
+    "prior_calibration": "evals/e2e/records/p8-calibration/166.json",
+    "partial_completion_modality": "Design-document review, replacing the first harder code variant",
+    "design_grader_correction": "The unchanged compact B reason names the required slug-reuse collision; the constraint grader passes it without requiring a separate harm sentence. Earlier false verdict retained.",
+    "kind": "codex-model-choice",
+    "models": [
+      "gpt-6.1-terra"
+    ],
+    "cost_coverage": "Candidate rollout requests and separately logged semantic grader usage; older unlogged graders excluded",
+    "incomplete_earlier_usage": [],
+    "time_coverage": "Elapsed through accepted grading when captured; older rows contain candidate runner duration only"
+  }
+}

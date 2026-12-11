@@ -176,8 +176,8 @@ Results of a Codex run sit below `results/<task>/<variant>/codex/rep<k>/`, and i
 
 ### Model cap
 
-No role of a measurement may start a model stronger than `claude-opus-5-5`, `gpt-6.1-sol`, or `gpt-6.2-sol`. The allowed models are
-`MODEL_CAP` in `harness/config.py`, and `harness/records.py` validates records against the same set. It includes `gpt-6.2-sol` and `gpt-6-luna` (owner decision of 2026-11-20), the pins of the GPT worker and the Luna family, and keeps `gpt-5.6-luna`, which the baseline revision's plugin still defaults to. `run` rejects a
+No role of a campaign may start a model stronger than `claude-opus-5-5`, `gpt-6.1-sol`, or `gpt-6.2-sol`. The allowed models are
+`MODEL_CAP` in `harness/config.py`, and `harness/records.py` validates campaign records against the same set. It includes `gpt-6.2-sol` and `gpt-6-luna` (owner decision of 2026-11-20), the pins of the GPT worker and the Luna family, and keeps `gpt-5.6-luna`, which the baseline revision's plugin still defaults to. `run` rejects a
 campaign before it starts, also with `--dry-run`, and the message names the role and the model. This covers a main
 model a variant sets, a plugin model option a variant sets, a plugin model option such as `review_model` that the
 variant leaves at a default outside the cap, and the rubric grader. A variant that leaves `review_model` at its
@@ -233,9 +233,22 @@ Run every command from the repository root. The default run root is
 | Judge the loop-shape candidates and write their record | `python3 evals/e2e/harness/cli.py loop-record --campaign <name> --issue <n> --baseline <variant> --candidate a=<variant> [--candidate b=<variant>] [--combined <variant>] [--tasks T13,T14]` |
 | Build the combined revision of adopted loop-shape candidates and print its SHA | `python3 evals/e2e/harness/cli.py build-combined --base <baseline branch> --candidate <branch> --candidate <branch> [--worktree <folder>] [--dry-run]` |
 | Write a comparison record | `python3 evals/e2e/harness/cli.py record --campaign <name> --issue <n> --before <variant> --after <variant> [--claim wall_seconds,cost_usd [--claim-cases T36]] [--tasks T08]` |
+| Record an explicitly requested GPT role comparison | `python3 evals/e2e/harness/cli.py record --role-results <folder> --issue <n> --revision <sha>` |
 
 `--parallel` sets the number of runs at once (default 3). With several variants the order alternates per task and
 repetition (ABAB, then BABA), so time-of-day effects spread evenly.
+
+`record --role-results` imports `results/*.json` from a GPT role comparison and verifies each candidate's model,
+effort, and token cost against its retained Codex rollout. It records priced GPT candidates, including requested
+Astra and Terra comparisons, with `comparison.kind: codex-model-choice`; campaign `run` keeps its model cap.
+Logged semantic-grader costs and earlier attempts count in the imported cost. An optional `comparison.json` supplies
+the frozen role cases, candidates, repetitions, and allowed effort escalations. The selection applies the cost tie
+per passing case and includes failed efforts before an accepted retry. Missing trials leave the decision open.
+This command writes measurements and decisions without changing model pins.
+
+For a Codex rule-removal study, campaign `record --comparison-metadata <file>` attaches a
+`codex-rule-study` object with every rule group's bytes, mapped checks, baseline results, and disposition.
+This metadata does not expand the campaign's model cap.
 
 Running the same `run` command again resumes the campaign. Finished runs are skipped. A run that failed for an
 infrastructure reason, hit a usage limit, or was interrupted is started again, and its old records and work folder

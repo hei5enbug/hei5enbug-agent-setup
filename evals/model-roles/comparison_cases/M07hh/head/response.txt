@@ -1,0 +1,12 @@
+Terminal envelope adapter
+
+complete:
+Copy every successful ordinal and its staged blob reference into artifact entries; include an empty artifact normally.
+Copy every failure ordinal and error into error entries.
+
+failed:
+Return the legacy error-only envelope, with one error entry per failed ordinal and no artifact entries.
+The legacy consumer understands this envelope and may retry delivery by submission ID.
+
+running:
+Return progress only, without a durable terminal receipt. No cleanup is allowed for this state.

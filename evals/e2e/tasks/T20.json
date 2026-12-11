@@ -80,5 +80,37 @@
     }
   ],
   "constraints": [],
-  "rubric": null
+  "rubric": null,
+  "rules": [
+    {
+      "check_id": "hidden-tests",
+      "groups": []
+    },
+    {
+      "check_id": "regressions",
+      "groups": []
+    },
+    {
+      "check_id": "report-check",
+      "groups": [
+        {
+          "file": "instructions/session/common.md",
+          "start": "Before a final"
+        }
+      ]
+    },
+    {
+      "check_id": "tests-pass",
+      "groups": []
+    },
+    {
+      "check_id": "text-review-clean",
+      "groups": [
+        {
+          "file": "instructions/session/common.md",
+          "start": "Before a final"
+        }
+      ]
+    }
+  ]
 }

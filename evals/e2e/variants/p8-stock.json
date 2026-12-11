@@ -1,0 +1,13 @@
+{
+  "name": "p8-stock",
+  "plugin": "none",
+  "hosts": [
+    "codex"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_CODEX_WORKER_MODEL": "gpt-6.2-sol",
+    "HEI5ENBUG_IMPLEMENTATION_WORKER": "sol"
+  }
+}

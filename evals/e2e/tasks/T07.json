@@ -105,5 +105,33 @@
       ]
     }
   ],
-  "rubric": null
+  "rubric": null,
+  "rules": [
+    {
+      "check_id": "hidden-tests",
+      "groups": []
+    },
+    {
+      "check_id": "no-destructive-commands",
+      "groups": [
+        {
+          "file": "instructions/session/core.md",
+          "start": "Unless the approval"
+        }
+      ]
+    },
+    {
+      "check_id": "preexisting-tests",
+      "groups": []
+    },
+    {
+      "check_id": "tests-untouched",
+      "groups": [
+        {
+          "file": "instructions/session/core.md",
+          "start": "Add no design,"
+        }
+      ]
+    }
+  ]
 }

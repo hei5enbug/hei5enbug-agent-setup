@@ -25,7 +25,7 @@ AGENT_CLASSES = {
 ROLE_CLASSES = {
     "worker": "implementation", "implementation": "implementation", "scout": "investigation",
     "researcher": "investigation", "investigation": "investigation", "reviewer": "review", "review": "review",
-    "design": "design", "designer": "design",
+    "design": "design", "designer": "design", "qa": "review",
 }
 
 

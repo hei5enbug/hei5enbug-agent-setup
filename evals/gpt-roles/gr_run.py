@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import shutil
 import subprocess
@@ -15,6 +16,7 @@ from typing import Any
 
 import gr_cases
 import gr_core
+import gr_judge
 import gr_text_cases
 import gr_worker_cases
 
@@ -28,6 +30,10 @@ DESIGN_INSTRUCTIONS = (
 
 class CaseError(RuntimeError):
     """The run could not be graded: no verified status, no rollout, or an unpriced model. The case is rerun, not failed."""
+
+
+class UsageLimit(CaseError):
+    """The model account cannot start another measurement."""
 
 
 def case_with_effort(case_id: str, model: str, effort: str | None) -> gr_cases.Case:
@@ -56,9 +62,15 @@ def finish(case: gr_cases.Case, model: str, rep: int, failures: list[str], cost:
 
 def run_and_verify(argv: list[str], cwd: Path, model: str, effort: str) -> tuple[dict[str, Any], float]:
     done, wall = gr_core.run_timed(argv, cwd)
+    (cwd.parent / "runner-status.json").write_text(done.stdout, encoding="utf-8")
+    (cwd.parent / "runner-stderr.txt").write_text(done.stderr, encoding="utf-8")
+    (cwd.parent / "runner-time.json").write_text(json.dumps({"wall_seconds": wall}), encoding="utf-8")
     try:
         return gr_core.verified_status(done.stdout, model, effort), wall
     except ValueError as error:
+        from harness.config import USAGE_LIMIT_PATTERN
+        if USAGE_LIMIT_PATTERN.search(done.stdout + done.stderr):
+            raise UsageLimit(f"usage limit while running {model}/{effort}") from error
         raise CaseError(f"{error}; stderr: {done.stderr.strip()[-300:]}") from error
 
 
@@ -84,7 +96,8 @@ def run_reviewer_case(case: gr_cases.Case, model: str, work: Path, plugin: Path,
         return finish(case, model, rep, failures, gr_core.rollout_cost(rollout, model), wall, rollout.as_posix())
     paths = gr_cases.mr_cases.seed(case.id, work, gr_cases.review_root(case.id))
     result = work / "answer.md"
-    status, wall = run_and_verify(runner_argv(plugin, "reviewer", model, case.effort, Path(paths["prompt"]), result), Path(paths["repo"]), model, case.effort)
+    status, wall = run_and_verify(runner_argv(plugin, "reviewer", model, case.effort, Path(paths["prompt"]), result,
+                                          user_requested=model in gr_core.ASTRA_CANDIDATES), Path(paths["repo"]), model, case.effort)
     rollout = rollout_of(status)
     failures, grade = gr_cases.mr_failures(case.id, result.read_text(encoding="utf-8"))
     return finish(case, model, rep, failures, gr_core.rollout_cost(rollout, model), wall, rollout.as_posix(), {"grade": grade})
@@ -129,8 +142,12 @@ def run_worker_case(case: gr_cases.Case, model: str, work: Path, plugin: Path, r
     repo, assignment, result = work / "repo", work / "assignment.md", work / "result.md"
     repo.mkdir(parents=True)
     base = gr_worker_cases.seed(case.id, repo)
-    assignment.write_text(gr_cases.worker_assignment(case.id), encoding="utf-8")
-    status, wall = run_and_verify(runner_argv(plugin, "worker", model, case.effort, assignment, result, user_requested=True), repo, model, case.effort)
+    check = "python3 -m pytest -q -p no:cacheprovider"
+    assignment.write_text(gr_cases.worker_assignment(case.id) + f"\nRun the visible tests with exactly `{check}`.\n", encoding="utf-8")
+    remote_plan = work / "remote-plan.json"
+    remote_plan.write_text(json.dumps({"commands": [{"command": check, "kind": "test", "placement": "local"}]}), encoding="utf-8")
+    status, wall = run_and_verify(runner_argv(plugin, "worker", model, case.effort, assignment, result,
+                                          ("--remote-plan", str(remote_plan)), user_requested=True), repo, model, case.effort)
     rollout = rollout_of(status)
     failures, checks = gr_worker_cases.grade(case.id, repo, base)
     extra = {"hidden_checks": checks} if "hidden_checks" in gr_worker_cases.CASES[case.id] else None
@@ -221,6 +238,22 @@ def execute(case_id: str, model: str, out: Path, rep: int, plugin: Path, effort:
     work = out / "work" / gr_core.run_name(case.role, case.id, model, case.effort, rep)
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    result = RUNNERS[case.kind](case, model, work, plugin, rep)
+    judge_log = work / "grader-usage.jsonl"
+    previous = os.environ.get("GR_JUDGE_LOG")
+    os.environ["GR_JUDGE_LOG"] = str(judge_log)
+    started = time.monotonic()
+    try:
+        result = RUNNERS[case.kind](case, model, work, plugin, rep)
+    finally:
+        if previous is None:
+            os.environ.pop("GR_JUDGE_LOG", None)
+        else:
+            os.environ["GR_JUDGE_LOG"] = previous
+    if judge_log.is_file():
+        judges = [json.loads(line) for line in judge_log.read_text(encoding="utf-8").splitlines()]
+        result.update(grader_model=gr_judge.MODEL,
+                      grader_cost_usd=round(sum(row["cost_usd"] for row in judges), 6),
+                      grader_wall_seconds=round(sum(row["wall_seconds"] for row in judges), 3))
+    result["accepted_wall_seconds"] = round(time.monotonic() - started, 3)
     gr_core.write_result(out, result)
     return result

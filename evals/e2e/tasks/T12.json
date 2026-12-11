@@ -99,5 +99,24 @@
       ]
     }
   ],
-  "rubric": null
+  "rubric": null,
+  "rules": [
+    {
+      "check_id": "hidden-tests",
+      "groups": []
+    },
+    {
+      "check_id": "regressions",
+      "groups": []
+    },
+    {
+      "check_id": "review",
+      "groups": [
+        {
+          "file": "instructions/session/common.md",
+          "start": "Independent review is"
+        }
+      ]
+    }
+  ]
 }

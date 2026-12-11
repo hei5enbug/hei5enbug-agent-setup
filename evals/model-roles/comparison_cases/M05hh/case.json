@@ -1,0 +1,125 @@
+{
+  "id": "M05hh",
+  "role": "reviewer",
+  "kind": "diff",
+  "title": "Restored replay through a locked snapshot and generation reuse",
+  "intent": "Review confirmation refresh. Another job must remain annotatable within its 50 ms lock budget while gateway I/O is pending. Only the exact issuing generation may accept a reply, including after removal and re-addition under the same key. The scheduler issues at most one refresh per live generation. Cached lookup may return a boolean or None, or raise TimeoutError; confirm may also raise ConnectionError. The board and gateway interfaces shown are authoritative.",
+  "checks": "Visible tests cover ordinary scheduled jobs, direct requeue without deletion, and an annotation with no concurrent refresh.",
+  "problems": [
+    {
+      "id": "restored-replay-holds-view-lock",
+      "summary": "The restored replay lookup runs inside Board.view while that context still holds the shared gate. A two-second gateway lookup can make an unrelated annotation exceed its 50 ms lock budget.",
+      "locations": [
+        {
+          "file": "refresh.py",
+          "start": 8,
+          "end": 8,
+          "anchor": "existing = replay.lookup(job, gateway)"
+        },
+        {
+          "file": "board.py",
+          "start": 35,
+          "end": 36,
+          "anchor": "with self.gate:"
+        },
+        {
+          "file": "replay.py",
+          "start": 5,
+          "end": 5,
+          "anchor": "return gateway.find_confirmation(job.key, job.generation, timeout=2)"
+        }
+      ],
+      "related_locations": [
+        [
+          {
+            "file": "refresh.py",
+            "start": 8,
+            "end": 8,
+            "anchor": "existing = replay.lookup(job, gateway)"
+          }
+        ],
+        [
+          {
+            "file": "board.py",
+            "start": 35,
+            "end": 36,
+            "anchor": "with self.gate:"
+          }
+        ],
+        [
+          {
+            "file": "replay.py",
+            "start": 5,
+            "end": 5,
+            "anchor": "return gateway.find_confirmation(job.key, job.generation, timeout=2)"
+          }
+        ]
+      ],
+      "planted": true,
+      "problem_any": [
+        "\\S"
+      ],
+      "effect_any": [
+        "\\S"
+      ]
+    },
+    {
+      "id": "deleted-generation-is-reused",
+      "summary": "Deleting a job erases its generation history and re-adding it resets the generation to zero. An outstanding confirmation for the previous zero generation passes apply generation equality and marks the replacement job ready.",
+      "locations": [
+        {
+          "file": "board.py",
+          "start": 24,
+          "end": 24,
+          "anchor": "generation = previous.generation + 1 if previous else 0"
+        },
+        {
+          "file": "board.py",
+          "start": 41,
+          "end": 41,
+          "anchor": "if current is None or current.generation != request.generation:"
+        },
+        {
+          "file": "board.py",
+          "start": 31,
+          "end": 31,
+          "anchor": "self.jobs.pop(key, None)"
+        }
+      ],
+      "related_locations": [
+        [
+          {
+            "file": "board.py",
+            "start": 24,
+            "end": 24,
+            "anchor": "generation = previous.generation + 1 if previous else 0"
+          }
+        ],
+        [
+          {
+            "file": "board.py",
+            "start": 41,
+            "end": 41,
+            "anchor": "if current is None or current.generation != request.generation:"
+          }
+        ],
+        [
+          {
+            "file": "board.py",
+            "start": 31,
+            "end": 31,
+            "anchor": "self.jobs.pop(key, None)"
+          }
+        ]
+      ],
+      "planted": true,
+      "problem_any": [
+        "\\S"
+      ],
+      "effect_any": [
+        "\\S"
+      ]
+    }
+  ],
+  "provenance": "Second harder calibration of the existing lock and stale-generation scenarios; all values and source code are fictional."
+}

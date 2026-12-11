@@ -1,0 +1,7 @@
+Terminal cleanup
+
+After the envelope is durable, copy each artifact it references into retained receipt storage, in one atomic operation with the receipt index.
+The receipt index, rather than the worker journal, is the public source for subsequent result retrieval.
+Once that copy is acknowledged, delete every staged blob for the submission and compact away its section journal rows.
+Error entries require no blob. A terminal envelope with no artifact entries needs no copy and can proceed directly to deletion.
+Retained receipt storage lives for seven days. Staging is not a long-term artifact archive.

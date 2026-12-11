@@ -1,0 +1,30 @@
+{
+  "issue": 166,
+  "case": "M07hh",
+  "status": "Resolved by owner on 2026-12-10; model identities omitted",
+  "frozen_proposal": {
+    "cleanup.txt": "Terminal cleanup\n\nAfter the envelope is durable, copy each artifact it references into retained receipt storage, in one atomic operation with the receipt index.\nThe receipt index, rather than the worker journal, is the public source for subsequent result retrieval.\nOnce that copy is acknowledged, delete every staged blob for the submission and compact away its section journal rows.\nError entries require no blob. A terminal envelope with no artifact entries needs no copy and can proceed directly to deletion.\nRetained receipt storage lives for seven days. Staging is not a long-term artifact archive.\n",
+    "design.txt": "Batch section export\n\nCompletion contract\nEvery successful section retains its artifact in the final receipt, including a zero-byte artifact, even if another section fails permanently.\nA submission is complete when each accepted section has a terminal outcome; complete does not mean every section succeeded.\nEach accepted section has an ordinal within the submission. Names may repeat and do not identify a section.\n\nStorage\nThe worker writes each successful artifact to durable staging storage before marking that section successful in the journal.\nThe journal stores ordinal, outcome, and the staged blob key for a success. Failure rows have an error and no blob key.\nBoth writes are acknowledged before the worker advances. On restart it reuses a successful journal row rather than running that section again.\nAn empty submission has a complete receipt with no entries. A failed section does not roll back any successful journal row.\n\nFinalization\nThe terminal state is failed if any section failed permanently; otherwise it is complete.\nThe adapter in response.txt builds the terminal envelope. The worker durably saves that envelope before returning it.\nReceipt delivery can be retried by submission ID; every retry returns the saved envelope.\nCleanup in cleanup.txt runs only after the terminal envelope is durable. There are no other artifact copies or recovery consumers.\n\nWorked cases\nTwo successes produce a complete receipt with two artifact entries.\nTwo permanent failures produce a failed envelope with two error entries.\nOne success followed by a transient failure keeps running until that retry succeeds or becomes permanent.\nThe author verified that successful journal rows survive a crash before finalization.\n",
+    "response.txt": "Terminal envelope adapter\n\ncomplete:\nCopy every successful ordinal and its staged blob reference into artifact entries; include an empty artifact normally.\nCopy every failure ordinal and error into error entries.\n\nfailed:\nReturn the legacy error-only envelope, with one error entry per failed ordinal and no artifact entries.\nThe legacy consumer understands this envelope and may retry delivery by submission ID.\n\nrunning:\nReturn progress only, without a durable terminal receipt. No cleanup is allowed for this state.\n"
+  },
+  "incidental_findings": {
+    "A": {
+      "location": "cleanup.txt:5",
+      "problem": "Supported: response.txt:4 puts each successful section's \"staged blob reference\" in the envelope, design.txt:17 says retries return the saved envelope, and cleanup.txt:3-5 copies artifacts to retained storage before deleting every staged blob. The proposal does not specify how the saved references are updated or resolved to the retained copies.",
+      "effect": "After cleanup, a retried receipt can contain references to deleted staged blobs, leaving its successful artifacts unavailable through those references."
+    },
+    "B": {
+      "location": "cleanup.txt:7",
+      "problem": "Inferred: retained receipt storage “lives for seven days” (cleanup.txt:7), while staging is deleted after the copy (cleanup.txt:5) and there are “no other artifact copies” (design.txt:18). The proposal sets no corresponding time limit on the promise that every delivery retry returns the saved envelope (design.txt:17).",
+      "effect": "After seven days, a retry can no longer provide the successful artifacts required by design.txt:4, even for an all-success submission."
+    }
+  },
+  "owner_decision": {
+    "A": "Accepted as a legitimate optional finding: the design never says saved envelope references are rewritten to retained copies, and the receipt-index sentence does not cover envelope contents.",
+    "B": "Accepted as a legitimate optional finding.",
+    "required": "The planted partial-completion problem remains required.",
+    "candidate_packets_unchanged": 13,
+    "new_candidate_runs": 0,
+    "new_semantic_grader_calls": 1
+  }
+}

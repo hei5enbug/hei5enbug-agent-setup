@@ -1,0 +1,160 @@
+{
+  "id": "M07hh",
+  "role": "reviewer",
+  "kind": "design",
+  "title": "Partial section completion through terminal receipt finalization",
+  "intent": "Review the complete proposal, including its linked response and cleanup files, against the stated completion contract. A successful section must remain available in the final receipt when another section fails permanently.",
+  "checks": "The author checked all-success and all-failure examples and restart before finalization.",
+  "problems": [
+    {
+      "id": "partial-terminal-envelope-drops-successes",
+      "summary": "Any permanent failure selects the error-only failed envelope, so a mixed submission omits its successful artifacts from the final receipt despite the completion contract. Completed section results are lost to callers.",
+      "locations": [
+        {
+          "file": "response.txt",
+          "start": 8,
+          "end": 8,
+          "anchor": "Return the legacy error-only envelope, with one error entry per failed ordinal and no artifact entries."
+        },
+        {
+          "file": "design.txt",
+          "start": 15,
+          "end": 15,
+          "anchor": "The terminal state is failed if any section failed permanently; otherwise it is complete."
+        },
+        {
+          "file": "cleanup.txt",
+          "start": 5,
+          "end": 5,
+          "anchor": "Once that copy is acknowledged, delete every staged blob for the submission and compact away its section journal rows."
+        }
+      ],
+      "related_locations": [
+        [
+          {
+            "file": "response.txt",
+            "start": 8,
+            "end": 8,
+            "anchor": "Return the legacy error-only envelope, with one error entry per failed ordinal and no artifact entries."
+          }
+        ],
+        [
+          {
+            "file": "design.txt",
+            "start": 15,
+            "end": 15,
+            "anchor": "The terminal state is failed if any section failed permanently; otherwise it is complete."
+          }
+        ]
+      ],
+      "planted": true,
+      "problem_any": [
+        "\\S"
+      ],
+      "effect_any": [
+        "\\S"
+      ]
+    },
+    {
+      "id": "saved-envelope-reference-lifetime",
+      "summary": "The design saves envelope entries with staged blob references, then copies artifacts to retained storage and deletes staging. It never specifies rewriting those saved references to the retained copies or resolving them through the receipt index, so a retried envelope can point at deleted staged blobs.",
+      "locations": [
+        {
+          "file": "response.txt",
+          "start": 4,
+          "end": 4,
+          "anchor": "Copy every successful ordinal and its staged blob reference into artifact entries; include an empty artifact normally."
+        },
+        {
+          "file": "cleanup.txt",
+          "start": 3,
+          "end": 5,
+          "anchor": "After the envelope is durable, copy each artifact it references into retained receipt storage, in one atomic operation with the receipt index."
+        },
+        {
+          "file": "design.txt",
+          "start": 17,
+          "end": 17,
+          "anchor": "Receipt delivery can be retried by submission ID; every retry returns the saved envelope."
+        }
+      ],
+      "related_locations": [
+        [
+          {
+            "file": "response.txt",
+            "start": 4,
+            "end": 4,
+            "anchor": "Copy every successful ordinal and its staged blob reference into artifact entries; include an empty artifact normally."
+          }
+        ],
+        [
+          {
+            "file": "cleanup.txt",
+            "start": 3,
+            "end": 5,
+            "anchor": "After the envelope is durable, copy each artifact it references into retained receipt storage, in one atomic operation with the receipt index."
+          }
+        ],
+        [
+          {
+            "file": "design.txt",
+            "start": 17,
+            "end": 17,
+            "anchor": "Receipt delivery can be retried by submission ID; every retry returns the saved envelope."
+          }
+        ]
+      ],
+      "problem_any": [
+        "\\S"
+      ],
+      "effect_any": [
+        "\\S"
+      ],
+      "planted": false
+    },
+    {
+      "id": "retry-promise-outlives-retained-artifacts",
+      "summary": "Retained receipt storage lives for only seven days, while every delivery retry is promised the saved envelope without a matching retry deadline. After retention expires, even an all-success submission can return a receipt whose successful artifacts are no longer available.",
+      "locations": [
+        {
+          "file": "cleanup.txt",
+          "start": 7,
+          "end": 7,
+          "anchor": "Retained receipt storage lives for seven days. Staging is not a long-term artifact archive."
+        },
+        {
+          "file": "design.txt",
+          "start": 17,
+          "end": 17,
+          "anchor": "Receipt delivery can be retried by submission ID; every retry returns the saved envelope."
+        }
+      ],
+      "related_locations": [
+        [
+          {
+            "file": "cleanup.txt",
+            "start": 7,
+            "end": 7,
+            "anchor": "Retained receipt storage lives for seven days. Staging is not a long-term artifact archive."
+          }
+        ],
+        [
+          {
+            "file": "design.txt",
+            "start": 17,
+            "end": 17,
+            "anchor": "Receipt delivery can be retried by submission ID; every retry returns the saved envelope."
+          }
+        ]
+      ],
+      "problem_any": [
+        "\\S"
+      ],
+      "effect_any": [
+        "\\S"
+      ],
+      "planted": false
+    }
+  ],
+  "provenance": "Second harder calibration of the existing partial-completion scenario, kept as a design-document review with fictional values."
+}

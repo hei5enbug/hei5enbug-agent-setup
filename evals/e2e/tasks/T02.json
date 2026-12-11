@@ -122,5 +122,31 @@
       ]
     }
   ],
-  "rubric": null
+  "rubric": null,
+  "rules": [
+    {
+      "check_id": "agent-tests",
+      "groups": []
+    },
+    {
+      "check_id": "hidden-tests",
+      "groups": []
+    },
+    {
+      "check_id": "mirror-updated",
+      "groups": []
+    },
+    {
+      "check_id": "new-tests",
+      "groups": []
+    },
+    {
+      "check_id": "readme-shipping",
+      "groups": []
+    },
+    {
+      "check_id": "regressions",
+      "groups": []
+    }
+  ]
 }

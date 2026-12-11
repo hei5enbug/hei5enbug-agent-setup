@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -11,7 +12,7 @@ if __package__ in (None, ""):
     sys.path[0] = str(Path(__file__).resolve().parents[1])
 
 from harness import (  # noqa: E402
-    campaign, combined_build, command, loop_record, measure_lock, plugin_export, records, rules_cli, summarize,
+    campaign, combined_build, command, loop_record, measure_lock, plugin_export, records, role_records, rules_cli, summarize,
 )
 from harness.config import (  # noqa: E402
     DEFAULT_PARALLEL, DEFAULT_RUN_ROOT, EXIT_FAILURE, EXIT_LOCK_HELD, HOST_CLAUDE, MEASURE_LOCK, HarnessConfig,
@@ -77,16 +78,20 @@ def build_parser() -> argparse.ArgumentParser:
     rules_cli.add_arguments(rules)
     record = sub.add_parser("record", help="judge a before and an after variant on applicable hosts and write its record")
     add_common(record)
-    record.add_argument("--campaign", required=True)
+    record_source = record.add_mutually_exclusive_group(required=True)
+    record_source.add_argument("--campaign")
+    record_source.add_argument("--role-results", type=Path, help="import verified GPT role result files")
+    record.add_argument("--revision", help="exported revision of imported role measurements")
     record.add_argument("--issue", type=int, required=True, help="issue number; the record is records/<issue>.json")
-    record.add_argument("--before", required=True, help="variant name of the before side")
-    record.add_argument("--after", required=True, help="variant name of the after side")
+    record.add_argument("--before", help="variant name of the before side")
+    record.add_argument("--after", help="variant name of the after side")
     record.add_argument("--claim", help="comma-separated measures the change claims to lower: wall_seconds, cost_usd")
     record.add_argument("--claim-cases", help="comma-separated cases the claim applies to; every case without it")
     record.add_argument("--tasks", help="comma-separated task ids; default every task with a finished run")
     record.add_argument("--hook-facts", action="store_true",
                         help="add the informational hook time and denials of each run, replayed from its recorded tool calls")
     record.add_argument("--records-dir", type=Path, default=records.RECORDS_DIR)
+    record.add_argument("--comparison-metadata", type=Path, help="attach a validated rule-study comparison object")
     loop = sub.add_parser("loop-record", help="judge the loop-shape candidates against the baseline and write their record")
     add_common(loop)
     loop.add_argument("--campaign", required=True)
@@ -155,10 +160,24 @@ def do_summarize(args: argparse.Namespace, cfg: HarnessConfig) -> int:
 def do_record(args: argparse.Namespace, cfg: HarnessConfig) -> int:
     if args.issue < 1:
         raise command.ConfigError("--issue takes a positive issue number")
+    if args.role_results:
+        if not args.revision or args.before or args.after or args.claim or args.hook_facts or args.comparison_metadata:
+            raise command.ConfigError("--role-results needs --revision and cannot use campaign comparison options")
+        record = role_records.record_results(absolute(args.role_results), args.issue, args.revision, split(args.tasks) or None)
+        path = records.write_record(record, absolute(args.records_dir))
+        sys.stdout.write(f"record written: {path.name}; {len(record['runs'])} verified role runs\n")
+        return 0
+    if not args.before or not args.after:
+        raise command.ConfigError("--campaign needs --before and --after")
     result = records.record_campaign(
         cfg.run_root, args.campaign, args.issue, args.before, args.after, split(args.claim), split(args.tasks) or None,
         args.hook_facts, split(args.claim_cases) or None, variants_root=cfg.variants_root,
     )
+    if args.comparison_metadata:
+        metadata = json.loads(absolute(args.comparison_metadata).read_text(encoding="utf-8"))
+        if not isinstance(metadata, dict) or metadata.get("kind") != "codex-rule-study":
+            raise command.ConfigError("--comparison-metadata needs a codex-rule-study object")
+        result["record"]["comparison"] = metadata
     path = records.write_record(result["record"], absolute(args.records_dir))
     sys.stdout.write("".join(f"{line}\n" for line in records.report_lines(result)))
     sys.stdout.write(f"record written: {path.name}\n")

@@ -67,7 +67,7 @@ def command_run(args: argparse.Namespace) -> int:
     except (gr_run.CaseError, gr_judge.JudgeError) as error:
         print(json.dumps({"case": args.case, "model": args.model,
                           "effort": args.effort or gr_cases.CASES[args.case].effort, "error": str(error)}))
-        return EXIT_UNGRADED
+        return 75 if isinstance(error, gr_run.UsageLimit) else EXIT_UNGRADED
     print(json.dumps(result, ensure_ascii=False))
     return 0
 

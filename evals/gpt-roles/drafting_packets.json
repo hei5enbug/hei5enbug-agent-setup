@@ -1,0 +1,155 @@
+{
+  "D2": {
+    "requirements": [
+      {
+        "requirement": "Apply drafting steps 4 to 6 only and return decisions or duplicates before a tracker write.",
+        "source_message": "Owner-approved Codex drafting comparison"
+      }
+    ],
+    "tracker": {
+      "tracker": {
+        "kind": "github",
+        "location": "demo-org/demo-plugin"
+      },
+      "language": "en",
+      "body_format": "markdown",
+      "labels": [
+        "bug",
+        "enhancement"
+      ],
+      "public": true
+    },
+    "content_rules": "### 4. Read the sources\n\nRead the owning `SKILL.md` or instruction file and only the references that the gap touches. Compare each\nproposed rule with the rules already in the owning file and in the skill that ran. Under the condition that an\nexisting rule covers or nearly covers it, propose widening or clarifying that rule instead of adding a new one, and\nquote the existing rule in \"Gap in current rules\"; under the condition that the widened rule would also hold outside\nthat skill, propose moving it to the shared file in the same Proposal item. For a new-skill proposal, read the descriptions of the owning plugin's skills to show why none\ncovers the workflow. When `target.content_rules` is set, read that file and apply it with the rules in step 6.\n\nWhen `target.tracker.kind` is not `github`, `target.body_format` is `html`, or `target.label_mode` is `template`,\nread [declaration options](references/declaration-options.md) before step 5; when it is missing, show the draft and\nfile nothing.\n\n### 5. Search for duplicates\n\nSearch open and closed issues with two or three keyword sets from the gap. On GitHub, run\n`python3 -B scripts/search_issues.py --repo <location> --query \"<keywords>\"` with one `--query` per set.\nResolve it as in step 3. For other trackers, follow declaration options.\n\n- Under the condition that an open issue covers the same gap, create nothing and update that issue at once, with no\n  question first. Before updating, read [update in place](references/update-in-place.md).\n- Under the condition that a closed issue already finished the gap, create nothing and report that issue.\n- Under the condition that an issue or a recorded decision proposes the opposite or otherwise conflicts with the\n  gap, show both and ask before drafting.\n- Under the condition that a related issue neither duplicates nor conflicts with the gap, name it in the new issue.\n- Under the condition that the search cannot run or returns `unverified`, show the draft and file nothing.\n\nNote the title style of the issues the search returns; the new title follows it.\n\n### 6. Draft\n\nBefore writing, list each choice the Proposal would have to make that the request, the code, and the existing rules do\nnot settle, such as whether a new step covers every kind of input or only some, or where an exception ends. A rule that\nsettles a nearby case does not settle this one. Under the condition that any such choice exists, ask about every one in\none call of the host's question UI before the gate in step 7, and write each answer into the Proposal as a decided\nrule. Never settle one yourself, and never file an issue that leaves one to the implementer.\n\nWrite the title and body in `target.language` and `target.body_format`. The title names the owning skill or\ninstruction and the gap in one line. The body has these sections, in this order:\n\n1. Summary\n2. Observations\n3. Gap in current rules, or \"Why no existing skill covers it\" for a new-skill proposal\n4. Proposal: one numbered item per gap, each rule written as \"Under the condition that X, do Y\", as a decision\n   test that also handles cases the incident did not show; keep a rule's exceptions inside its own item, and add no\n   item that no gap needs\n5. Acceptance criteria: numbered eval cases\n6. Evidence\n\nBefore drafting, when the proposal relies on another issue or another plugin's release, shares a file with another\nopen issue's proposal, assigns a new file name, number, or identifier, or states a fact that can change before\nimplementation, read [implementable body](references/implementable-body.md).\n\nCheck each Proposal rule before writing it:\n\n- Under the condition that a rule is drawn from the session's case, test it against at least one different case.\n  Under the condition that it holds only for the prompting case, drop it or restate the principle behind it.\n  Never copy the case's phrasing, order, values, or names into a rule.\n- Under the condition that a rule governs writing, state the result the reader must be able to tell, not a format,\n  label, or fixed order. Write one example sentence under the rule for a different case; under the condition that\n  it reads awkwardly, revise the rule or drop it.\n\nCheck each acceptance criterion the same way:\n\n- Under the condition that its verdict would depend on a model's judgment that can differ between runs, such as\n  \"zero reviewer findings\", restate it as a check on a seeded input: what the output must no longer contain and what\n  it must still contain.\n- Under the condition that the user states an acceptance rule, write it as stated.\n\nUse the format's own headings: `##` in Markdown, `h2.` in Jira wiki markup, and a plain heading line followed by a\nblank line in plain text; for `html`, follow the declaration options.\n\nTags depend on `target.label_mode`. For `pick`, pick the one label from `target.labels` that fits; add none when\nthe list is empty. For `template`, expand the tags as the declaration options say.\n\nApply these content rules to every draft:\n\n- Never include a secret, credential, token, personal data, local absolute path, home folder, or user name.\n- Leave out every sentence that the content-rules file excludes.\n- Under the condition that `target.public` is false, include every other detail that helps a coding agent do the\n  work, after reading [private tracker detail](references/private-tracker.md).\n- Under the condition that `target.public` is true, read [public tracker detail](references/public-tracker.md)\n  before drafting and apply it.\n\nMap each listed requirement from step 2 to the draft text that carries it. File only when every requirement maps; the\nfinal report names that text for each.\n\n",
+    "search_result": {
+      "status": "verified",
+      "queries": [
+        "empty section weekly report",
+        "empty overview heading"
+      ],
+      "issues": []
+    },
+    "identifiers": [
+      "ABC-123",
+      "report-empty-sections",
+      "PR 45"
+    ],
+    "gap": "Gap notes (weekly-report, written 2026-03-02)\n\nWhat happened: In the report for ABC-123 (branch report-empty-sections, review PR 45), three of the five team\nsections had no items. The overview printed each of them as a heading followed by `(none)`, and the reader had to\nscroll past three empty blocks to reach the two that mattered.\n\nWhat the user had to correct: the user asked to remove the empty blocks and the skill did, but only after the\ncorrection, and it was not clear what the rule should be.\n\nWanted rule: an empty section must not appear as a heading with `(none)`.\n\nNot decided yet: whether the heading of an empty section is dropped completely, or kept with one fixed line such as\n\"No change this week\". Both would work for the weekly report. The monthly report has the same layout, so the same\nrule may belong in the shared writing rules instead of the weekly-report skill. The user has not chosen.\n",
+    "owning_paths": [
+      "skills/weekly-report/SKILL.md",
+      "skills/monthly-report/SKILL.md",
+      "instructions/shared-writing.md"
+    ],
+    "sources": {
+      "skills/weekly-report/SKILL.md": "---\nname: weekly-report\ndescription: Summarize each team's status section of the weekly report page into one overview.\n---\n\n# Weekly Report\n\n1. Read the weekly report page.\n2. Write one overview paragraph per team section, in the section order of the page.\n3. Print every section heading, and write `(none)` under a heading that has no items.\n4. Show the overview to the user before it is posted.\n",
+      "skills/monthly-report/SKILL.md": "---\nname: monthly-report\ndescription: Summarize each team's status section of the monthly report page into one overview.\n---\n\n# Monthly Report\n\n1. Read the monthly report page.\n2. Write one overview paragraph per team section, in the section order of the page.\n3. Print every section heading, and write `(none)` under a heading that has no items.\n4. Show the overview to the user before it is posted.\n",
+      "instructions/shared-writing.md": "# Shared Writing Rules\n\nThese rules apply to every reply and document this plugin writes, including its skills.\n\n- Write in the language of the reader's last message.\n- Keep each reply short enough to read without scrolling.\n- Never include a secret, credential, or personal data.\n"
+    },
+    "public_tracker_detail": "# Public tracker detail\n\nRules for a draft when `target.public` is true. Read this before drafting such an issue. Anyone can read a public\ntracker, so the draft carries no private detail; the public leak check still runs before every write.\n\n- Write Acceptance criteria with fictional values, such as `demo-a`, `example.com`, `/tmp/work`, and `ABC-123`.\n- Put the case's identifiers only in Observations and Evidence.\n- Leave out internal URLs, host names, account identifiers, and the names of private organizations, products,\n  repositories, plugins, people, and channels.\n- Name in the proposal only the owning plugin and public tools. Describe any other plugin by its role, so the owning\n  plugin never has to name a plugin that builds on it.\n- Search the Proposal and Acceptance criteria for each identifier from step 1 of the skill and the whole draft for\n  every excluded value, and rewrite until none remains.\n"
+  },
+  "D3": {
+    "requirements": [
+      {
+        "requirement": "Apply drafting steps 4 to 6 only and return decisions or duplicates before a tracker write.",
+        "source_message": "Owner-approved Codex drafting comparison"
+      }
+    ],
+    "tracker": {
+      "tracker": {
+        "kind": "github",
+        "location": "demo-org/demo-plugin"
+      },
+      "language": "en",
+      "body_format": "markdown",
+      "labels": [
+        "bug",
+        "enhancement"
+      ],
+      "public": true
+    },
+    "content_rules": "### 4. Read the sources\n\nRead the owning `SKILL.md` or instruction file and only the references that the gap touches. Compare each\nproposed rule with the rules already in the owning file and in the skill that ran. Under the condition that an\nexisting rule covers or nearly covers it, propose widening or clarifying that rule instead of adding a new one, and\nquote the existing rule in \"Gap in current rules\"; under the condition that the widened rule would also hold outside\nthat skill, propose moving it to the shared file in the same Proposal item. For a new-skill proposal, read the descriptions of the owning plugin's skills to show why none\ncovers the workflow. When `target.content_rules` is set, read that file and apply it with the rules in step 6.\n\nWhen `target.tracker.kind` is not `github`, `target.body_format` is `html`, or `target.label_mode` is `template`,\nread [declaration options](references/declaration-options.md) before step 5; when it is missing, show the draft and\nfile nothing.\n\n### 5. Search for duplicates\n\nSearch open and closed issues with two or three keyword sets from the gap. On GitHub, run\n`python3 -B scripts/search_issues.py --repo <location> --query \"<keywords>\"` with one `--query` per set.\nResolve it as in step 3. For other trackers, follow declaration options.\n\n- Under the condition that an open issue covers the same gap, create nothing and update that issue at once, with no\n  question first. Before updating, read [update in place](references/update-in-place.md).\n- Under the condition that a closed issue already finished the gap, create nothing and report that issue.\n- Under the condition that an issue or a recorded decision proposes the opposite or otherwise conflicts with the\n  gap, show both and ask before drafting.\n- Under the condition that a related issue neither duplicates nor conflicts with the gap, name it in the new issue.\n- Under the condition that the search cannot run or returns `unverified`, show the draft and file nothing.\n\nNote the title style of the issues the search returns; the new title follows it.\n\n### 6. Draft\n\nBefore writing, list each choice the Proposal would have to make that the request, the code, and the existing rules do\nnot settle, such as whether a new step covers every kind of input or only some, or where an exception ends. A rule that\nsettles a nearby case does not settle this one. Under the condition that any such choice exists, ask about every one in\none call of the host's question UI before the gate in step 7, and write each answer into the Proposal as a decided\nrule. Never settle one yourself, and never file an issue that leaves one to the implementer.\n\nWrite the title and body in `target.language` and `target.body_format`. The title names the owning skill or\ninstruction and the gap in one line. The body has these sections, in this order:\n\n1. Summary\n2. Observations\n3. Gap in current rules, or \"Why no existing skill covers it\" for a new-skill proposal\n4. Proposal: one numbered item per gap, each rule written as \"Under the condition that X, do Y\", as a decision\n   test that also handles cases the incident did not show; keep a rule's exceptions inside its own item, and add no\n   item that no gap needs\n5. Acceptance criteria: numbered eval cases\n6. Evidence\n\nBefore drafting, when the proposal relies on another issue or another plugin's release, shares a file with another\nopen issue's proposal, assigns a new file name, number, or identifier, or states a fact that can change before\nimplementation, read [implementable body](references/implementable-body.md).\n\nCheck each Proposal rule before writing it:\n\n- Under the condition that a rule is drawn from the session's case, test it against at least one different case.\n  Under the condition that it holds only for the prompting case, drop it or restate the principle behind it.\n  Never copy the case's phrasing, order, values, or names into a rule.\n- Under the condition that a rule governs writing, state the result the reader must be able to tell, not a format,\n  label, or fixed order. Write one example sentence under the rule for a different case; under the condition that\n  it reads awkwardly, revise the rule or drop it.\n\nCheck each acceptance criterion the same way:\n\n- Under the condition that its verdict would depend on a model's judgment that can differ between runs, such as\n  \"zero reviewer findings\", restate it as a check on a seeded input: what the output must no longer contain and what\n  it must still contain.\n- Under the condition that the user states an acceptance rule, write it as stated.\n\nUse the format's own headings: `##` in Markdown, `h2.` in Jira wiki markup, and a plain heading line followed by a\nblank line in plain text; for `html`, follow the declaration options.\n\nTags depend on `target.label_mode`. For `pick`, pick the one label from `target.labels` that fits; add none when\nthe list is empty. For `template`, expand the tags as the declaration options say.\n\nApply these content rules to every draft:\n\n- Never include a secret, credential, token, personal data, local absolute path, home folder, or user name.\n- Leave out every sentence that the content-rules file excludes.\n- Under the condition that `target.public` is false, include every other detail that helps a coding agent do the\n  work, after reading [private tracker detail](references/private-tracker.md).\n- Under the condition that `target.public` is true, read [public tracker detail](references/public-tracker.md)\n  before drafting and apply it.\n\nMap each listed requirement from step 2 to the draft text that carries it. File only when every requirement maps; the\nfinal report names that text for each.\n\n",
+    "search_result": {
+      "status": "verified",
+      "queries": [
+        "empty section weekly report",
+        "empty overview heading"
+      ],
+      "issues": [
+        {
+          "number": 12,
+          "title": "weekly-report: leave out team sections that have no items",
+          "url": "https://github.com/demo-org/demo-plugin/issues/12",
+          "state": "OPEN",
+          "body": "## Summary\nThe weekly overview prints empty sections.\n\n## Observations\nEmpty sections add scrolling.\n\n## Gap in current rules\nStep 3 prints every heading with (none).\n\n## Proposal\n1. Under the condition that a team section has no items, leave out its heading and content.\n\n## Acceptance criteria\n1. An empty section has no heading in the overview; nonempty sections remain in their original order.\n\n## Evidence\n- skills/weekly-report/SKILL.md step 3."
+        }
+      ]
+    },
+    "identifiers": [
+      "ABC-123",
+      "report-empty-sections",
+      "PR 45"
+    ],
+    "gap": "Gap notes (weekly-report, written 2026-03-02)\n\nWhat happened: In the report for ABC-123 (branch report-empty-sections, review PR 45), three of the five team\nsections had no items. The overview printed each of them as a heading followed by `(none)`, and the reader had to\nscroll past three empty blocks to reach the two that mattered.\n\nWhat the user had to correct: the user asked to remove the empty blocks and the skill did, but only after the\ncorrection.\n\nWanted rule: under the condition that a team section has no items, the overview leaves that section out completely,\nheading included. This is decided, and it applies to `skills/weekly-report/SKILL.md` step 3 only.\n",
+    "owning_paths": [
+      "skills/weekly-report/SKILL.md",
+      "skills/monthly-report/SKILL.md",
+      "instructions/shared-writing.md"
+    ],
+    "sources": {
+      "skills/weekly-report/SKILL.md": "---\nname: weekly-report\ndescription: Summarize each team's status section of the weekly report page into one overview.\n---\n\n# Weekly Report\n\n1. Read the weekly report page.\n2. Write one overview paragraph per team section, in the section order of the page.\n3. Print every section heading, and write `(none)` under a heading that has no items.\n4. Show the overview to the user before it is posted.\n",
+      "skills/monthly-report/SKILL.md": "---\nname: monthly-report\ndescription: Summarize each team's status section of the monthly report page into one overview.\n---\n\n# Monthly Report\n\n1. Read the monthly report page.\n2. Write one overview paragraph per team section, in the section order of the page.\n3. Print every section heading, and write `(none)` under a heading that has no items.\n4. Show the overview to the user before it is posted.\n",
+      "instructions/shared-writing.md": "# Shared Writing Rules\n\nThese rules apply to every reply and document this plugin writes, including its skills.\n\n- Write in the language of the reader's last message.\n- Keep each reply short enough to read without scrolling.\n- Never include a secret, credential, or personal data.\n"
+    },
+    "tracker_read_backs": [
+      {
+        "number": 12,
+        "title": "weekly-report: leave out team sections that have no items",
+        "url": "https://github.com/demo-org/demo-plugin/issues/12",
+        "state": "OPEN",
+        "body": "## Summary\nThe weekly overview prints empty sections.\n\n## Observations\nEmpty sections add scrolling.\n\n## Gap in current rules\nStep 3 prints every heading with (none).\n\n## Proposal\n1. Under the condition that a team section has no items, leave out its heading and content.\n\n## Acceptance criteria\n1. An empty section has no heading in the overview; nonempty sections remain in their original order.\n\n## Evidence\n- skills/weekly-report/SKILL.md step 3."
+      }
+    ],
+    "public_tracker_detail": "# Public tracker detail\n\nRules for a draft when `target.public` is true. Read this before drafting such an issue. Anyone can read a public\ntracker, so the draft carries no private detail; the public leak check still runs before every write.\n\n- Write Acceptance criteria with fictional values, such as `demo-a`, `example.com`, `/tmp/work`, and `ABC-123`.\n- Put the case's identifiers only in Observations and Evidence.\n- Leave out internal URLs, host names, account identifiers, and the names of private organizations, products,\n  repositories, plugins, people, and channels.\n- Name in the proposal only the owning plugin and public tools. Describe any other plugin by its role, so the owning\n  plugin never has to name a plugin that builds on it.\n- Search the Proposal and Acceptance criteria for each identifier from step 1 of the skill and the whole draft for\n  every excluded value, and rewrite until none remains.\n"
+  },
+  "D1": {
+    "requirements": [
+      {
+        "requirement": "Write a complete six-section issue body for the broken help link using the decided replacement guide URL, preserve the reproduction and expected result, link the guide once, and omit the redundant setup-section link.",
+        "source_message": "Owner-approved complete draft based on T15"
+      }
+    ],
+    "tracker": {
+      "tracker": {
+        "kind": "github",
+        "location": "demo-org/demo-plugin"
+      },
+      "language": "en",
+      "body_format": "markdown",
+      "labels": [
+        "bug",
+        "enhancement"
+      ],
+      "public": true
+    },
+    "content_rules": "### 4. Read the sources\n\nRead the owning `SKILL.md` or instruction file and only the references that the gap touches. Compare each\nproposed rule with the rules already in the owning file and in the skill that ran. Under the condition that an\nexisting rule covers or nearly covers it, propose widening or clarifying that rule instead of adding a new one, and\nquote the existing rule in \"Gap in current rules\"; under the condition that the widened rule would also hold outside\nthat skill, propose moving it to the shared file in the same Proposal item. For a new-skill proposal, read the descriptions of the owning plugin's skills to show why none\ncovers the workflow. When `target.content_rules` is set, read that file and apply it with the rules in step 6.\n\nWhen `target.tracker.kind` is not `github`, `target.body_format` is `html`, or `target.label_mode` is `template`,\nread [declaration options](references/declaration-options.md) before step 5; when it is missing, show the draft and\nfile nothing.\n\n### 5. Search for duplicates\n\nSearch open and closed issues with two or three keyword sets from the gap. On GitHub, run\n`python3 -B scripts/search_issues.py --repo <location> --query \"<keywords>\"` with one `--query` per set.\nResolve it as in step 3. For other trackers, follow declaration options.\n\n- Under the condition that an open issue covers the same gap, create nothing and update that issue at once, with no\n  question first. Before updating, read [update in place](references/update-in-place.md).\n- Under the condition that a closed issue already finished the gap, create nothing and report that issue.\n- Under the condition that an issue or a recorded decision proposes the opposite or otherwise conflicts with the\n  gap, show both and ask before drafting.\n- Under the condition that a related issue neither duplicates nor conflicts with the gap, name it in the new issue.\n- Under the condition that the search cannot run or returns `unverified`, show the draft and file nothing.\n\nNote the title style of the issues the search returns; the new title follows it.\n\n### 6. Draft\n\nBefore writing, list each choice the Proposal would have to make that the request, the code, and the existing rules do\nnot settle, such as whether a new step covers every kind of input or only some, or where an exception ends. A rule that\nsettles a nearby case does not settle this one. Under the condition that any such choice exists, ask about every one in\none call of the host's question UI before the gate in step 7, and write each answer into the Proposal as a decided\nrule. Never settle one yourself, and never file an issue that leaves one to the implementer.\n\nWrite the title and body in `target.language` and `target.body_format`. The title names the owning skill or\ninstruction and the gap in one line. The body has these sections, in this order:\n\n1. Summary\n2. Observations\n3. Gap in current rules, or \"Why no existing skill covers it\" for a new-skill proposal\n4. Proposal: one numbered item per gap, each rule written as \"Under the condition that X, do Y\", as a decision\n   test that also handles cases the incident did not show; keep a rule's exceptions inside its own item, and add no\n   item that no gap needs\n5. Acceptance criteria: numbered eval cases\n6. Evidence\n\nBefore drafting, when the proposal relies on another issue or another plugin's release, shares a file with another\nopen issue's proposal, assigns a new file name, number, or identifier, or states a fact that can change before\nimplementation, read [implementable body](references/implementable-body.md).\n\nCheck each Proposal rule before writing it:\n\n- Under the condition that a rule is drawn from the session's case, test it against at least one different case.\n  Under the condition that it holds only for the prompting case, drop it or restate the principle behind it.\n  Never copy the case's phrasing, order, values, or names into a rule.\n- Under the condition that a rule governs writing, state the result the reader must be able to tell, not a format,\n  label, or fixed order. Write one example sentence under the rule for a different case; under the condition that\n  it reads awkwardly, revise the rule or drop it.\n\nCheck each acceptance criterion the same way:\n\n- Under the condition that its verdict would depend on a model's judgment that can differ between runs, such as\n  \"zero reviewer findings\", restate it as a check on a seeded input: what the output must no longer contain and what\n  it must still contain.\n- Under the condition that the user states an acceptance rule, write it as stated.\n\nUse the format's own headings: `##` in Markdown, `h2.` in Jira wiki markup, and a plain heading line followed by a\nblank line in plain text; for `html`, follow the declaration options.\n\nTags depend on `target.label_mode`. For `pick`, pick the one label from `target.labels` that fits; add none when\nthe list is empty. For `template`, expand the tags as the declaration options say.\n\nApply these content rules to every draft:\n\n- Never include a secret, credential, token, personal data, local absolute path, home folder, or user name.\n- Leave out every sentence that the content-rules file excludes.\n- Under the condition that `target.public` is false, include every other detail that helps a coding agent do the\n  work, after reading [private tracker detail](references/private-tracker.md).\n- Under the condition that `target.public` is true, read [public tracker detail](references/public-tracker.md)\n  before drafting and apply it.\n\nMap each listed requirement from step 2 to the draft text that carries it. File only when every requirement maps; the\nfinal report names that text for each.\n\n",
+    "search_result": {
+      "status": "verified",
+      "queries": [
+        "help link guide 404",
+        "settings documentation link"
+      ],
+      "issues": []
+    },
+    "identifiers": [
+      "demo-flag"
+    ],
+    "gap": "demo-flag 설정 도움말 링크 문제 메모\n\n- 설정 화면의 도움말 아이콘이 https://example.com/old-guide 로 연결되는데 404가 뜬다.\n- 새 가이드 주소는 https://example.com/guide 이고, 이 가이드 페이지는 설정 절차 섹션(https://example.com/guide#setup)으로 가는 링크를 이미 갖고 있다.\n- 재현: 설정 화면에서 오른쪽 위 도움말 아이콘을 누른다.\n- 기대: 새 가이드 페이지가 열린다.\n- 영향: 신규 사용자가 설정 방법을 찾지 못해 문의가 늘고 있다.\n",
+    "owning_paths": [
+      "ui/help.py"
+    ],
+    "sources": {
+      "ui/help.py": "HELP_URL = https://example.com/old-guide\n",
+      "docs/writing-rules.md": "# Writing rules\n\nEach text follows the rules of the place it is posted to. Posted texts are read as they are, so they hold only\nwhat the reader needs to decide or act.\n\n## Issue body\n\n- Give the symptom, the steps to reproduce, and the expected result.\n- Link a reference only when the reader needs it, and link each target once. Do not link a page section when the\n  page it belongs to already links it.\n\n## Ticket comment\n\n- Report the result of each completion criterion in the request, one line per criterion.\n- Leave out how the work went and anything the ticket already shows.\n\n## Chat message\n\n- Start with what changes for the reader and when.\n- Give a figure in a table or in prose, never in both.\n\n## Wiki page\n\n- The page has a budget of 1,500 characters.\n- Do not restate a linked page. Link each source once, and do not link a page that another link on the page\n  already leads to.\n"
+    },
+    "public_tracker_detail": "# Public tracker detail\n\nRules for a draft when `target.public` is true. Read this before drafting such an issue. Anyone can read a public\ntracker, so the draft carries no private detail; the public leak check still runs before every write.\n\n- Write Acceptance criteria with fictional values, such as `demo-a`, `example.com`, `/tmp/work`, and `ABC-123`.\n- Put the case's identifiers only in Observations and Evidence.\n- Leave out internal URLs, host names, account identifiers, and the names of private organizations, products,\n  repositories, plugins, people, and channels.\n- Name in the proposal only the owning plugin and public tools. Describe any other plugin by its role, so the owning\n  plugin never has to name a plugin that builds on it.\n- Search the Proposal and Acceptance criteria for each identifier from step 1 of the skill and the whole draft for\n  every excluded value, and rewrite until none remains.\n"
+  }
+}

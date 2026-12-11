@@ -15,6 +15,7 @@ from typing import Any, Mapping, Sequence
 from . import codex_host, collect, command, hook_facts, plugin_export, summarize, transcript
 from .caps import MODEL_CAP as ALLOWED_MODELS
 from .caps import normalize
+from .pricing import CODEX_PRICES
 from .command import ConfigError
 from .config import FINISHED_STATUSES, HOST_CODEX, REPO_ROOT, RUBRIC_EFFORT, RUBRIC_FALLBACK_EFFORT, VARIANTS_ROOT
 from .matrix import campaign_dir, make_spec, parse_run_id, read_json
@@ -32,7 +33,7 @@ VERDICT_SUBJECTS = frozenset({"quality", "wall_seconds", "cost_usd", "claim"})
 TOP_FIELDS = ("issue", "cases", "variants", "runs", "verdicts")
 RUN_REQUIRED = ("case", "variant", "host", "models", "checks", "wall_seconds", "cost_usd")
 RUN_OPTIONAL = ("rep", "reviews", "review_stand_in", "hooks", "passed", "loop", "main_peak_input_tokens", "revision", "grading_mode")
-TOP_OPTIONAL = ("candidates",)
+TOP_OPTIONAL = ("candidates", "comparison")
 LOOP_COUNTS = ("reviewer_runs", "main_turns")
 LOOP_TOKENS = ("main_tokens", "main_tokens_loop")
 LOOP_FIELDS = LOOP_COUNTS + LOOP_TOKENS + ("check_stops",)
@@ -68,7 +69,8 @@ def is_number(value: Any, allow_zero: bool = False) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and (value >= 0 if allow_zero else value > 0)
 
 
-def run_problems(position: str, run: Any, cases: Sequence[str], variants: Mapping[str, Any]) -> list[str]:
+def run_problems(position: str, run: Any, cases: Sequence[str], variants: Mapping[str, Any],
+                 allowed_models: frozenset[str] = ALLOWED_MODELS) -> list[str]:
     if not isinstance(run, Mapping):
         return [f"{position} is not an object"]
     problems = [f"{position} lacks {field}" for field in RUN_REQUIRED if field not in run]
@@ -91,7 +93,7 @@ def run_problems(position: str, run: Any, cases: Sequence[str], variants: Mappin
             problems.append(f"{position} models names no role")
         else:
             for role, entry in models.items():
-                if not isinstance(entry, Mapping) or entry.get("model") not in ALLOWED_MODELS:
+                if not isinstance(entry, Mapping) or entry.get("model") not in allowed_models:
                     problems.append(f"{position} role {role} uses a model outside the allowed models")
                 elif entry.get("effort") not in EFFORTS and entry.get("effort") != UNKNOWN_EFFORT:
                     problems.append(f"{position} role {role} has an unknown effort")
@@ -178,6 +180,26 @@ def validate_record(record: Any) -> list[str]:
     problems = [f"the record lacks {field}" for field in TOP_FIELDS if field not in record]
     problems += [f"the record has unknown field {field}" for field in record if field not in TOP_FIELDS + TOP_OPTIONAL]
     issue = record.get("issue")
+    allowed_models = ALLOWED_MODELS
+    if "comparison" in record:
+        comparison = record["comparison"]
+        models = comparison.get("models") if isinstance(comparison, Mapping) else None
+        if isinstance(comparison, Mapping) and comparison.get("kind") == "codex-rule-study":
+            groups = comparison.get("groups")
+            if not isinstance(groups, list) or not groups:
+                problems.append("a rule study must list its rule groups")
+            else:
+                for group in groups:
+                    if (not isinstance(group, Mapping) or not isinstance(group.get("slug"), str)
+                            or not count_ok(group.get("bytes")) or not isinstance(group.get("mapped_checks"), list)
+                            or group.get("verdict") not in ("kept as needed", "kept as unmeasured", "not yet measured", "removed")):
+                        problems.append("a rule study group lacks its identity, size, mapped checks, or verdict")
+        elif (not isinstance(comparison, Mapping) or comparison.get("kind") != "codex-model-choice"
+                or not isinstance(models, list) or not models
+                or any(not isinstance(model, str) or model not in CODEX_PRICES for model in models)):
+            problems.append("comparison must name a Codex model choice with known list-price models")
+        else:
+            allowed_models = ALLOWED_MODELS | frozenset(models)
     if "issue" in record and not (isinstance(issue, int) and not isinstance(issue, bool) and issue > 0):
         problems.append("issue is not a positive integer")
     cases = record.get("cases")
@@ -208,7 +230,7 @@ def validate_record(record: Any) -> list[str]:
             problems.append(f"{key} is not a non-empty list")
             continue
         for index, item in enumerate(items):
-            extra = (variants or {},) if key == "runs" else ()
+            extra = (variants or {}, allowed_models) if key == "runs" else ()
             problems += check(f"{key}[{index}]", item, cases or [], *extra)
     if "candidates" in record:
         items = record["candidates"]
@@ -229,7 +251,8 @@ def check_record(record: Any) -> None:
 
 
 def build_record(issue: int, cases: Sequence[str], variants: Mapping[str, str | Mapping[str, Any]], runs: Sequence[Mapping[str, Any]],
-                 verdicts: Sequence[Mapping[str, Any]], candidates: Sequence[Mapping[str, Any]] | None = None) -> dict[str, Any]:
+                 verdicts: Sequence[Mapping[str, Any]], candidates: Sequence[Mapping[str, Any]] | None = None,
+                 comparison: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The record dict for one comparison; `variants` maps each variant name to its revision or revision entry."""
     record = {
         "issue": issue,
@@ -239,6 +262,7 @@ def build_record(issue: int, cases: Sequence[str], variants: Mapping[str, str | 
         "verdicts": [{field: item[field] for field in (*VERDICT_REQUIRED, *VERDICT_OPTIONAL) if field in item}
                      for item in verdicts],
         **({"candidates": [dict(item) for item in candidates]} if candidates else {}),
+        **({"comparison": dict(comparison)} if comparison else {}),
     }
     check_record(record)
     return record

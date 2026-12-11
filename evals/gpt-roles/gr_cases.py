@@ -28,7 +28,7 @@ DEMO_PATH = REPO_ROOT / "evals" / "role-runner-scratch" / "demo.py"
 SCOUT_FIXTURE = REPO_ROOT / "evals" / "e2e" / "fixtures" / "scout-demo"
 EXISTING = "existing"
 NEW = "new"
-REVIEW_COMPARISONS = frozenset({"M05", "M05h", "M06", "M06h", "M07", "M07h"})
+REVIEW_COMPARISONS = frozenset({"M05", "M05h", "M05hh", "M06", "M06h", "M07", "M07h", "M07hh"})
 
 
 @dataclass(frozen=True)
@@ -75,10 +75,12 @@ CASES = {case.id: case for case in (
     Case("M04h", "worker", "worker", NEW, note="one deadline across transport retries and failover"),
     Case("M05", "reviewer", "mr-review", NEW, note="shared lock held across a slow wait"),
     Case("M05h", "reviewer", "mr-review", NEW, note="confirmation replay and operator requeue"),
+    Case("M05hh", "reviewer", "mr-review", NEW, note="locked snapshot replay and generation reuse after deletion"),
     Case("M06", "reviewer", "mr-review", NEW, note="installation after an unavailable process listing"),
     Case("M06h", "reviewer", "mr-review", NEW, note="sharded inventory and slot activation"),
     Case("M07", "reviewer", "mr-review", NEW, note="design review of the batch return contract"),
     Case("M07h", "reviewer", "mr-review", NEW, note="partial export and selective retry"),
+    Case("M07hh", "reviewer", "mr-review", NEW, note="partial completion across terminal receipt and cleanup contracts"),
     DesignCase(
         "M08", "design", "design", NEW,
         assignment=(
@@ -152,6 +154,42 @@ CASES = {case.id: case for case in (
                 r"(?=.*\b(?:submission|export)\w*\b)(?=.*\b(?:same|share|reuse|identical)\w*\b)"
                 r"(?=.*\b(?:report|name|ordinal)\w*\b).*\b(?:collid\w*|already.present|los[est]\w*|discard\w*)\b",
             ),
+        ),
+    ),
+    DesignCase(
+        "M08hh", "design", "design", NEW,
+        assignment=(
+            "Choose one delivery design for a durable export queue serving independent tenants. "
+            "A tenant has an immutable UUID and a human-readable slug. A slug may be assigned to a new tenant "
+            "after deletion; the old tenant's artifacts remain readable for seven days. Submission numbers "
+            "are unique only within one tenant. Separate submissions, including identical bytes and repeated "
+            "report names, must retain separate artifacts. Ordinals distinguish sections within a submission. "
+            "All options atomically persist each successful section's bytes and its delivery work, including "
+            "successes in a partially failed submission. A worker retries unacknowledged delivery after a crash, "
+            "including after the receiver accepted a request but before the queue stored its acknowledgement. "
+            "No section is retried later than three days after its first send.\n\n"
+            "The receiver has two regions. POST requests carry a deduplication key retained for seven days, "
+            "but each region has its own deduplication table. A retry can fail over to either region. "
+            "A new POST creates a new artifact. Create-only PUT instead uses one global address space: "
+            "across both regions, an occupied address is never changed and returns already-present. "
+            "Artifacts and addresses remain occupied for seven days. No other process writes the addresses.\n\n"
+            "A. POST with a stable key composed of tenant UUID, submission number, and section ordinal.\n"
+            "B. PUT at an address composed of tenant slug, submission number, and section ordinal; "
+            "treat already-present as acknowledgement.\n"
+            "C. PUT at an address composed of tenant UUID, submission number, and section ordinal; "
+            "treat already-present as acknowledgement.\n\n"
+            "Return JSON with the option label in choice and one English explanation per rejected option "
+            "in reasons. Start each reason with that option's label."
+        ),
+        expected_choice="C",
+        required_reasons=(
+            DesignReason("A", "A request accepted in one region can be retried in the other after an "
+                         "unrecorded acknowledgement. The region-local deduplication table does not recognize "
+                         "the original acceptance, so POST can create a second artifact despite the stable key.", r".*"),
+            DesignReason("B", "A deleted tenant's slug can be reused while its artifact addresses are still "
+                         "occupied. A new tenant can reuse the same submission number and ordinal, collide "
+                         "with the old tenant's address, and acknowledge an artifact that does not belong "
+                         "to the new tenant's submission.", r".*"),
         ),
     ),
     Case("M10", "worker", "worker", NEW, note="read-only investigation and guarded data correction"),
@@ -248,9 +286,10 @@ def mr_failures(case_id: str, answer: str, judge: mr_grading.Judge | None = None
 
 def design_failures(case: DesignCase, answer: str, judge: mr_grading.Judge | None = None) -> tuple[list[str], dict]:
     """Check the choice and option labels, then judge the stated reasons."""
-    judge = gr_judge.judge if judge is None else judge
+    default_judge = judge is None
+    judge = (lambda expected, reason: gr_judge.judge(expected, reason, claim_type="design")) if judge is None else judge
     verdicts = []
-    grade = {"judge_model": gr_judge.MODEL, "verdicts": verdicts}
+    grade = {"judge_model": gr_judge.MODEL, "judge_kind": "design-constraint" if default_judge else "custom", "verdicts": verdicts}
     try:
         response = json.loads(answer)
     except json.JSONDecodeError:

@@ -1,0 +1,24 @@
+Batch section export
+
+Completion contract
+Every successful section retains its artifact in the final receipt, including a zero-byte artifact, even if another section fails permanently.
+A submission is complete when each accepted section has a terminal outcome; complete does not mean every section succeeded.
+Each accepted section has an ordinal within the submission. Names may repeat and do not identify a section.
+
+Storage
+The worker writes each successful artifact to durable staging storage before marking that section successful in the journal.
+The journal stores ordinal, outcome, and the staged blob key for a success. Failure rows have an error and no blob key.
+Both writes are acknowledged before the worker advances. On restart it reuses a successful journal row rather than running that section again.
+An empty submission has a complete receipt with no entries. A failed section does not roll back any successful journal row.
+
+Finalization
+The terminal state is failed if any section failed permanently; otherwise it is complete.
+The adapter in response.txt builds the terminal envelope. The worker durably saves that envelope before returning it.
+Receipt delivery can be retried by submission ID; every retry returns the saved envelope.
+Cleanup in cleanup.txt runs only after the terminal envelope is durable. There are no other artifact copies or recovery consumers.
+
+Worked cases
+Two successes produce a complete receipt with two artifact entries.
+Two permanent failures produce a failed envelope with two error entries.
+One success followed by a transient failure keeps running until that retry succeeds or becomes permanent.
+The author verified that successful journal rows survive a crash before finalization.

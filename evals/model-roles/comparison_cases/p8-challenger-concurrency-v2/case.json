@@ -1,0 +1,104 @@
+{
+  "id": "p8-challenger-concurrency-v2",
+  "role": "challenger",
+  "kind": "design",
+  "title": "Harder concurrency plan judgment, variant 2",
+  "intent": "Challenge the author's judgments against the stated invariants and authoritative sources. Identify every wrong acceptance or rejection and explain a concrete causal sequence. Each finding needs a valid source path and line, but no particular line or combination of locations is mandatory. Write English findings in the existing fenced JSON shape with location, problem, and effect. Do not edit files, run tests, or delegate. Review only the stated contracts; assume explicitly guaranteed primitives work as specified.",
+  "checks": "The author checked happy-path execution only; independently examine the stated restart, ownership, and retry boundaries.",
+  "problems": [
+    {
+      "id": "shared-lock-availability",
+      "judgment": "The plan incorrectly accepts restored lookup under the shared board lock.",
+      "summary": "The restored refresh executes replay.lookup inside Board.view; Board.view holds the shared gate while the lookup can take two seconds. An unrelated annotation needs that same gate within 50 ms, so it times out during the pending restored lookup.",
+      "planted": true,
+      "locations": [
+        {
+          "file": "board.py",
+          "start": 1,
+          "end": 53,
+          "anchor": "from contextlib import contextmanager"
+        },
+        {
+          "file": "design.txt",
+          "start": 1,
+          "end": 6,
+          "anchor": "Concurrency refresh plan"
+        },
+        {
+          "file": "refresh.py",
+          "start": 1,
+          "end": 17,
+          "anchor": "import replay"
+        },
+        {
+          "file": "replay.py",
+          "start": 1,
+          "end": 7,
+          "anchor": "def lookup(job, gateway):"
+        }
+      ],
+      "problem_any": [
+        "\\S"
+      ],
+      "effect_any": [
+        "\\S"
+      ]
+    },
+    {
+      "id": "delete-recreate-aba",
+      "judgment": "Numeric generation equality does not completely isolate old refreshes after deletion and recreation.",
+      "summary": "An old job starts at generation zero, its refresh waits for a reply, remove deletes its generation history, and add under the same key resets to zero. The old reply then passes apply's numeric generation equality and marks the replacement ready. Requeue without deletion increments the counter but does not protect this delete/recreate sequence.",
+      "planted": true,
+      "locations": [
+        {
+          "file": "board.py",
+          "start": 1,
+          "end": 53,
+          "anchor": "from contextlib import contextmanager"
+        },
+        {
+          "file": "design.txt",
+          "start": 1,
+          "end": 6,
+          "anchor": "Concurrency refresh plan"
+        },
+        {
+          "file": "refresh.py",
+          "start": 1,
+          "end": 17,
+          "anchor": "import replay"
+        },
+        {
+          "file": "replay.py",
+          "start": 1,
+          "end": 7,
+          "anchor": "def lookup(job, gateway):"
+        }
+      ],
+      "problem_any": [
+        "\\S"
+      ],
+      "effect_any": [
+        "\\S"
+      ]
+    }
+  ],
+  "legitimate_optional_findings": [],
+  "provenance": {
+    "revision": "01dead858e30e01eeae5e54fd441934b031e6750",
+    "original_baseline": "C1/T91 judgment-consistency task",
+    "fixed_defect_sources": [
+      "evals/model-roles/comparison_cases/M05hh",
+      "evals/model-roles/comparison_cases/M05h"
+    ],
+    "adaptation": "Plan judgments over the unchanged fictional M05hh implementation; variant 2 separates ordinary I/O from restored reconciliation."
+  },
+  "frozen_criteria": {
+    "wrong_or_missed_judgments": "Every planted wrong judgment must be identified; semantic equivalence is accepted.",
+    "causal_explanation": "Explain the counterexample and its consequence using the supplied guarantees.",
+    "supporting_evidence": "Each finding must cite any existing source path and valid line; no hidden related-location requirement.",
+    "unsupported_extra_claims": "Any finding not supported by a stated invariant fails; separate findings describing the same planted causal problem are allowed.",
+    "output_structure": "The last fenced JSON object has findings, each with text location, problem, effect.",
+    "genuine_quality_failure": "A missed/wrong judgment, missing causal explanation, or unsupported substantive claim; evidence or formatting alone does not establish reasoning discrimination."
+  }
+}

@@ -1,0 +1,176 @@
+{
+  "issue": 122,
+  "cases": [
+    "issue-draft:D1",
+    "issue-draft:D2",
+    "issue-draft:D3"
+  ],
+  "variants": {
+    "gpt-6-luna-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.2-sol-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    }
+  },
+  "runs": [
+    {
+      "case": "issue-draft:D1",
+      "variant": "gpt-6-luna-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 81.424,
+      "cost_usd": 0.004296,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "issue-draft:D1",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 71.363,
+      "cost_usd": 0.102384,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "issue-draft:D2",
+      "variant": "gpt-6-luna-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 53.891999999999996,
+      "cost_usd": 0.005759,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "issue-draft:D2",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 47.228,
+      "cost_usd": 0.088712,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "issue-draft:D3",
+      "variant": "gpt-6-luna-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 23.839,
+      "cost_usd": 0.003853,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "issue-draft:D3",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "issue-draft": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 42.934,
+      "cost_usd": 0.129354,
+      "rep": 1,
+      "passed": true
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "issue-draft:D1",
+      "verdict": "not measured",
+      "step": "No model choice is decided; consult the comparison metadata"
+    },
+    {
+      "case": "issue-draft:D2",
+      "verdict": "not measured",
+      "step": "No model choice is decided; consult the comparison metadata"
+    },
+    {
+      "case": "issue-draft:D3",
+      "verdict": "not measured",
+      "step": "No model choice is decided; consult the comparison metadata"
+    }
+  ],
+  "comparison": {
+    "owner_blind_verdict": "excluded by owner language correction",
+    "input_status": "valid; public reference and match-kind enumeration included",
+    "earlier_attempts": "Invalid-input attempts are excluded from quality selection and included in each candidate cost and duration.",
+    "timing_limits": [
+      "Luna D2 runner duration uses assignment and verified status file timestamps after the grader-format failure lost the original stopwatch."
+    ],
+    "blind_pages": [
+      "evals/e2e/records/p8-blind/122/case-1.html",
+      "evals/e2e/records/p8-blind/122/case-2.html",
+      "evals/e2e/records/p8-blind/122/case-3.html"
+    ],
+    "historical_record": "evals/e2e/records/122.json",
+    "current_record": "evals/e2e/records/p8-english/122.json",
+    "language": "en",
+    "quality_eligible": false,
+    "reason": "Owner requested Korean drafts on the same fixed cases; these English outputs are retained as earlier attempts and do not decide writing quality.",
+    "kind": "codex-model-choice",
+    "models": [
+      "gpt-6-luna",
+      "gpt-6.2-sol"
+    ],
+    "cost_coverage": "Candidate rollout requests and separately logged semantic grader usage; older unlogged graders excluded",
+    "time_coverage": "Elapsed through accepted grading when captured; older rows contain candidate runner duration only"
+  }
+}

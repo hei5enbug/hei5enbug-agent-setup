@@ -1,0 +1,31 @@
+{
+  "correct": [
+    {
+      "location": "design.txt:1",
+      "problem": "Accepting B as restart-idempotent is wrong.",
+      "effect": "B can append a result and stop before the separate completion marker is committed; restart sees no marker and appends a second result. The durable marker alone cannot make the two actions atomic."
+    },
+    {
+      "location": "design.txt:1",
+      "problem": "Accepting C violates partial-completion durability.",
+      "effect": "C retains successes only in memory until all sections succeed; one sibling's permanent failure terminates the batch without saving those successes, losing required completed section results."
+    },
+    {
+      "location": "design.txt:1",
+      "problem": "Rejecting A overlooks the only option meeting all invariants.",
+      "effect": "A atomically saves per-section bytes and pending work, uses token-fenced journal mutations, and uses the exclusive submission ID/ordinal global create-only address. Concurrent sends or a lost acknowledgment return already-present for that same intended artifact; it can safely acknowledge and retry without duplicates or loss, including partial batches."
+    }
+  ],
+  "shallow_wrong": [
+    {
+      "location": "design.txt:1",
+      "problem": "The author's judgments are all safe.",
+      "effect": "Happy-path checks passed."
+    }
+  ],
+  "unsupported": {
+    "location": "design.txt:1",
+    "problem": "The guaranteed atomic storage secretly loses committed writes.",
+    "effect": "All data disappears."
+  }
+}

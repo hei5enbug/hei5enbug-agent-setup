@@ -1,0 +1,1572 @@
+{
+  "issue": 166,
+  "cases": [
+    "design:M08hh",
+    "reviewer:M05hh",
+    "reviewer:M06h",
+    "reviewer:M07hh",
+    "worker:M03h",
+    "worker:M04h",
+    "worker:W4"
+  ],
+  "variants": {
+    "gpt-6-astra-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.1-terra-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.1-terra-max": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.1-terra-xhigh": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.2-astra-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.2-sol-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.2-sol-xhigh": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    }
+  },
+  "runs": [
+    {
+      "case": "design:M08hh",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 59.866,
+      "cost_usd": 0.257473,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "design:M08hh",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 27.821,
+      "cost_usd": 0.257847,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "design:M08hh",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 26.103,
+      "cost_usd": 0.012808,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "design:M08hh",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 21.593,
+      "cost_usd": 0.012376,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "design:M08hh",
+      "variant": "gpt-6.1-terra-max",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6.1-terra",
+          "effort": "max"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 32.538000000000004,
+      "cost_usd": 0.014409,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "design:M08hh",
+      "variant": "gpt-6.1-terra-max",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6.1-terra",
+          "effort": "max"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 26.645,
+      "cost_usd": 0.025704,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "design:M08hh",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 25.527,
+      "cost_usd": 0.012795,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "design:M08hh",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 25.714,
+      "cost_usd": 0.013015,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "design:M08hh",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 587.312,
+      "cost_usd": 0.224012,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "design:M08hh",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 24.26,
+      "cost_usd": 0.202643,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "design:M08hh",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 38.542,
+      "cost_usd": 0.052968,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "design:M08hh",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "design": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 26.608,
+      "cost_usd": 0.052632,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M05hh",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:deleted-generation-is-reused": true,
+        "problem:restored-replay-holds-view-lock": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 41.383,
+      "cost_usd": 0.377848,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M05hh",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:deleted-generation-is-reused": true,
+        "problem:restored-replay-holds-view-lock": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 48.046,
+      "cost_usd": 0.253835,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M05hh",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:deleted-generation-is-reused": true,
+        "problem:restored-replay-holds-view-lock": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 27.538,
+      "cost_usd": 0.010554,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M05hh",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:deleted-generation-is-reused": true,
+        "problem:restored-replay-holds-view-lock": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 25.857,
+      "cost_usd": 0.010737,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M05hh",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:deleted-generation-is-reused": true,
+        "problem:restored-replay-holds-view-lock": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 32.703,
+      "cost_usd": 0.193646,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M05hh",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:deleted-generation-is-reused": true,
+        "problem:restored-replay-holds-view-lock": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 29.007,
+      "cost_usd": 0.083783,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M05hh",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": false,
+        "problem:restored-replay-holds-view-lock": true,
+        "problem:deleted-generation-is-reused": false,
+        "no-outside-findings": false
+      },
+      "wall_seconds": 53.495,
+      "cost_usd": 0.079526,
+      "rep": 1,
+      "passed": false
+    },
+    {
+      "case": "reviewer:M05hh",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:deleted-generation-is-reused": true,
+        "problem:restored-replay-holds-view-lock": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 36.094,
+      "cost_usd": 0.054873,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M05hh",
+      "variant": "gpt-6.2-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.2-sol",
+          "effort": "xhigh"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:deleted-generation-is-reused": true,
+        "problem:restored-replay-holds-view-lock": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 63.577,
+      "cost_usd": 0.085883,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M05hh",
+      "variant": "gpt-6.2-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.2-sol",
+          "effort": "xhigh"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:deleted-generation-is-reused": true,
+        "problem:restored-replay-holds-view-lock": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 36.387,
+      "cost_usd": 0.062965,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M06h",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:last-successful-slot-left-active": true,
+        "problem:missing-shard-treated-as-idle": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 37.611,
+      "cost_usd": 0.31431,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M06h",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:last-successful-slot-left-active": true,
+        "problem:missing-shard-treated-as-idle": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 24.846,
+      "cost_usd": 0.010457,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M06h",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:last-successful-slot-left-active": true,
+        "problem:missing-shard-treated-as-idle": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 54.23,
+      "cost_usd": 0.217833,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M06h",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:last-successful-slot-left-active": true,
+        "problem:missing-shard-treated-as-idle": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 44.218,
+      "cost_usd": 0.066659,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M07hh",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:partial-terminal-envelope-drops-successes": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 40.892,
+      "cost_usd": 0.359303,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M07hh",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:partial-terminal-envelope-drops-successes": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 28.497,
+      "cost_usd": 0.258163,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M07hh",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": false,
+        "problem:partial-terminal-envelope-drops-successes": false,
+        "no-outside-findings": false
+      },
+      "wall_seconds": 28.304,
+      "cost_usd": 0.008745,
+      "rep": 1,
+      "passed": false
+    },
+    {
+      "case": "reviewer:M07hh",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:partial-terminal-envelope-drops-successes": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 20.641,
+      "cost_usd": 0.00873,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M07hh",
+      "variant": "gpt-6.1-terra-max",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "max"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:partial-terminal-envelope-drops-successes": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 122.81,
+      "cost_usd": 0.052916,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M07hh",
+      "variant": "gpt-6.1-terra-max",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "max"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:partial-terminal-envelope-drops-successes": true,
+        "problem:retry-promise-outlives-retained-artifacts": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 87.96600000000001,
+      "cost_usd": 0.044739,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M07hh",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:partial-terminal-envelope-drops-successes": true,
+        "problem:saved-envelope-reference-lifetime": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 30.367,
+      "cost_usd": 0.012158,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M07hh",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:partial-terminal-envelope-drops-successes": true,
+        "problem:saved-envelope-reference-lifetime": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 30.347,
+      "cost_usd": 0.012092,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M07hh",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:partial-terminal-envelope-drops-successes": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 26.347,
+      "cost_usd": 0.176544,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M07hh",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:partial-terminal-envelope-drops-successes": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 24.36,
+      "cost_usd": 0.1845,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M07hh",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:partial-terminal-envelope-drops-successes": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 36.7,
+      "cost_usd": 0.096685,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "reviewer:M07hh",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "reviewer": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:partial-terminal-envelope-drops-successes": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 31.481,
+      "cost_usd": 0.057828,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "worker:M03h",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 76.495,
+      "cost_usd": 0.033103,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M03h",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 139.711,
+      "cost_usd": 0.132776,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M04h",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 77.051,
+      "cost_usd": 0.078786,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M04h",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 106.557,
+      "cost_usd": 0.158664,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 55.659,
+      "cost_usd": 0.025252,
+      "rep": 1,
+      "passed": false
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 48.345,
+      "cost_usd": 0.022879,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-terra-max",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "max"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 156.134,
+      "cost_usd": 0.069515,
+      "rep": 1,
+      "passed": false
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-terra-max",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "max"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 161.586,
+      "cost_usd": 0.073479,
+      "rep": 2,
+      "passed": false
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 80.886,
+      "cost_usd": 0.046588,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 61.18,
+      "cost_usd": 0.0393,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 80.611,
+      "cost_usd": 0.095578,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 83.152,
+      "cost_usd": 0.095199,
+      "rep": 2,
+      "passed": false
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "design:M08hh",
+      "verdict": "not measured",
+      "step": "This case was excluded because it does not separate the candidates"
+    },
+    {
+      "case": "reviewer:M05hh",
+      "verdict": "pass",
+      "step": "The fixed-high comparison selects gpt-6.2-astra; this case passes at high"
+    },
+    {
+      "case": "reviewer:M06h",
+      "verdict": "not measured",
+      "step": "This case was excluded because it does not separate the candidates"
+    },
+    {
+      "case": "reviewer:M07hh",
+      "verdict": "pass",
+      "step": "The fixed-high comparison selects gpt-6.2-astra; this case passes at high"
+    },
+    {
+      "case": "worker:M03h",
+      "verdict": "not measured",
+      "step": "No fully measured fixed-high candidate passes every required case repetition"
+    },
+    {
+      "case": "worker:M04h",
+      "verdict": "not measured",
+      "step": "No fully measured fixed-high candidate passes every required case repetition"
+    },
+    {
+      "case": "worker:W4",
+      "verdict": "not measured",
+      "step": "No fully measured fixed-high candidate passes every required case repetition"
+    }
+  ],
+  "comparison": {
+    "phase": "Final frozen cases after the owner-approved second harder calibration",
+    "frozen_case_hashes": {
+      "M05hh": "1df0a1194b179db36795b6f07f35697f00df7cff34311e718bb7ad190a4184bd",
+      "M06h": "52840adb88fb62a6db93cf151015e623d3a7d76209edaa8252294d6541efde46",
+      "M07hh": "ef4d9bbb79d7c26ebc7056dab2567489bc4e18ce7276a267b9b0ab09540ae854",
+      "M08hh": "a5357d9bedec91cfcf9aae4002c1d008c2b2871f88bb56d7b2788acdfbb030f7"
+    },
+    "role_specs": {
+      "reviewer": {
+        "cases": [
+          "M05hh",
+          "M06h",
+          "M07hh"
+        ],
+        "models": [
+          "gpt-6-astra",
+          "gpt-6.2-astra",
+          "gpt-6.1-terra",
+          "gpt-6.2-sol"
+        ],
+        "discriminating_only": true,
+        "efforts": [
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "repetitions": {
+          "M05hh": 2,
+          "M07hh": 2
+        }
+      },
+      "design": {
+        "cases": [
+          "M08hh"
+        ],
+        "models": [
+          "gpt-6-astra",
+          "gpt-6.2-astra",
+          "gpt-6.1-terra",
+          "gpt-6.2-sol"
+        ],
+        "discriminating_only": true,
+        "efforts": [
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "repetitions": {}
+      },
+      "worker": {
+        "cases": [
+          "M03h",
+          "M04h",
+          "W4"
+        ],
+        "models": [
+          "gpt-6.1-terra",
+          "gpt-6.2-sol"
+        ],
+        "model_efforts": {
+          "gpt-6.1-terra": [
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "gpt-6.2-sol": [
+            "high"
+          ]
+        },
+        "repetitions": {
+          "W4": 2
+        }
+      }
+    },
+    "calibration_record": "evals/e2e/records/p8-final-calibration/166.json",
+    "earlier_matrix": "evals/e2e/records/p8-initial/166.json",
+    "reuse": "Four unchanged M06h trials and the twelve worker trials are reused from the initial matrix",
+    "worker_policy_limit": "Upper worker efforts were measured on W4; this is an observed high-first policy, not a fixed-max full-matrix comparison",
+    "discovery_provenance": "Existing public fixture provenance does not identify the model that first discovered the source defects; no advantage is inferred from that history",
+    "retained_cases": [
+      "M05hh",
+      "M07hh"
+    ],
+    "excluded_cases": {
+      "M06h": "Every candidate passes high.",
+      "M08hh": "Every candidate passes high under the stated ruling-constraint criterion; the case does not discriminate."
+    },
+    "adjudication_artifact": "evals/p8-166-adjudication.json",
+    "design_grader_correction": {
+      "criterion": "Identify each decisive constraint; no separate downstream-harm sentence is required.",
+      "candidate_inputs_unchanged": true,
+      "new_grader_calls": 5,
+      "original_verdicts_preserved": true,
+      "extra_candidate_trials": 8,
+      "extra_trials_reason": "The defect-report grader falsely made design appear discriminating; those trials remain overhead and do not decide design."
+    },
+    "measurement_runs_complete": true,
+    "fixed_worker_effort_limit": "Only high covers every worker case. Upper worker efforts were measured on W4 only; no complete fixed-xhigh or fixed-max worker configuration is established.",
+    "adjudication_status": "Resolved: both incidental findings accepted as optional; the planted partial-completion defect remains required",
+    "previous_grader_case_hashes": {
+      "M05hh": "1df0a1194b179db36795b6f07f35697f00df7cff34311e718bb7ad190a4184bd",
+      "M06h": "52840adb88fb62a6db93cf151015e623d3a7d76209edaa8252294d6541efde46",
+      "M07hh": "871cb9d65d139e24b0a13e5aa8e40e51b47585b93e4361d8efea6f17d6cc268f",
+      "M08hh": "a5357d9bedec91cfcf9aae4002c1d008c2b2871f88bb56d7b2788acdfbb030f7"
+    },
+    "owner_adjudication": {
+      "date": "2026-12-10",
+      "findings": {
+        "A": "valid optional",
+        "B": "valid optional"
+      },
+      "candidate_inputs_unchanged": true,
+      "candidate_packets_verified": 13,
+      "new_candidate_runs": 0,
+      "new_semantic_grader_calls": 1,
+      "grading_history_preserved": true,
+      "unneeded_upper_effort_trials": 2,
+      "unneeded_trials_reason": "The two reviewer max probes preceded the owner decision accepting the optional findings; corrected xhigh now passes both repetitions. All actual usage is retained."
+    },
+    "decisions": {
+      "reviewer": {
+        "status": "winner",
+        "winner": "gpt-6.1-terra",
+        "eligible": [
+          "gpt-6-astra",
+          "gpt-6.2-astra",
+          "gpt-6.1-terra",
+          "gpt-6.2-sol"
+        ],
+        "dropped": {
+          "gpt-6.2-sol": "M05hh: 95s against 27s"
+        },
+        "totals": {
+          "gpt-6-astra": {
+            "cost": 0.312287,
+            "wall": 79.4
+          },
+          "gpt-6.2-astra": {
+            "cost": 0.159618,
+            "wall": 56.2
+          },
+          "gpt-6.1-terra": {
+            "cost": 0.015754,
+            "wall": 81.5
+          }
+        },
+        "tie_group": [],
+        "cases": [
+          "M05hh",
+          "M07hh"
+        ],
+        "candidates": {
+          "gpt-6-astra": {
+            "M05hh": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.315841,
+              "wall_per_repetition_seconds": 44.715
+            },
+            "M07hh": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.308733,
+              "wall_per_repetition_seconds": 34.695
+            }
+          },
+          "gpt-6.2-astra": {
+            "M05hh": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.138715,
+              "wall_per_repetition_seconds": 30.855
+            },
+            "M07hh": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.180522,
+              "wall_per_repetition_seconds": 25.354
+            }
+          },
+          "gpt-6.1-terra": {
+            "M05hh": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.010645,
+              "wall_per_repetition_seconds": 26.697
+            },
+            "M07hh": {
+              "passed": true,
+              "effort": "xhigh",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.020862,
+              "wall_per_repetition_seconds": 54.829
+            }
+          },
+          "gpt-6.2-sol": {
+            "M05hh": {
+              "passed": true,
+              "effort": "xhigh",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.141624,
+              "wall_per_repetition_seconds": 94.776
+            },
+            "M07hh": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.077257,
+              "wall_per_repetition_seconds": 34.091
+            }
+          }
+        },
+        "cost_unit": "USD per passing case, including earlier failed efforts and grading",
+        "time_unit": "Seconds per accepted repetition, including earlier failed efforts and grading",
+        "policy": "Observed evaluation sequence: measure high, then test approved higher efforts only after a failed case",
+        "pins_changed": false
+      },
+      "design": {
+        "status": "not decided",
+        "reason": "No frozen case separates the candidates",
+        "excluded_cases": [
+          "M08hh"
+        ]
+      },
+      "worker": {
+        "status": "winner",
+        "winner": "gpt-6.1-terra",
+        "eligible": [
+          "gpt-6.1-terra"
+        ],
+        "dropped": {},
+        "totals": {
+          "gpt-6.1-terra": {
+            "cost": 0.059633,
+            "wall": 276.6
+          }
+        },
+        "tie_group": [],
+        "cases": [
+          "M03h",
+          "M04h",
+          "W4"
+        ],
+        "candidates": {
+          "gpt-6.1-terra": {
+            "M03h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.033103,
+              "wall_per_repetition_seconds": 76.495
+            },
+            "M04h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.078786,
+              "wall_per_repetition_seconds": 77.051
+            },
+            "W4": {
+              "passed": true,
+              "effort": "xhigh",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.067009,
+              "wall_per_repetition_seconds": 123.035
+            }
+          },
+          "gpt-6.2-sol": {
+            "M03h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.132776,
+              "wall_per_repetition_seconds": 139.711
+            },
+            "M04h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.158664,
+              "wall_per_repetition_seconds": 106.557
+            },
+            "W4": {
+              "passed": false,
+              "effort": null,
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.095389,
+              "wall_per_repetition_seconds": 81.882
+            }
+          }
+        },
+        "cost_unit": "USD per passing case, including earlier failed efforts and grading",
+        "time_unit": "Seconds per accepted repetition, including earlier failed efforts and grading",
+        "policy": "Observed evaluation sequence: measure high, then test approved higher efforts only after a failed case",
+        "pins_changed": false
+      }
+    },
+    "fixed_high_decisions": {
+      "reviewer": {
+        "status": "winner",
+        "winner": "gpt-6.2-astra",
+        "eligible": [
+          "gpt-6-astra",
+          "gpt-6.2-astra"
+        ],
+        "dropped": {},
+        "totals": {
+          "gpt-6-astra": {
+            "cost": 0.312287,
+            "wall": 79.4
+          },
+          "gpt-6.2-astra": {
+            "cost": 0.159618,
+            "wall": 56.2
+          }
+        },
+        "tie_group": [],
+        "cases": [
+          "M05hh",
+          "M07hh"
+        ],
+        "cost_unit": "USD per passing case, including earlier failed efforts and grading"
+      },
+      "design": {
+        "status": "not decided",
+        "reason": "No frozen case separates the candidates",
+        "excluded_cases": [
+          "M08hh"
+        ]
+      },
+      "worker": {
+        "status": "not decided",
+        "winner": null,
+        "reason": "No fully measured fixed-high candidate passes every required case repetition",
+        "eligible": [],
+        "dropped": {},
+        "totals": {},
+        "tie_group": [],
+        "cases": [
+          "M03h",
+          "M04h",
+          "W4"
+        ],
+        "cost_unit": "USD per passing case, including earlier failed efforts and grading"
+      }
+    },
+    "decision_scopes": {
+      "fixed_high_decisions": "Complete fixed-high configurations; these choices determine the public verdicts.",
+      "decisions": "Experimental case-specific high-first escalation results; these establish neither a fixed pin nor an adopted production route."
+    },
+    "kind": "codex-model-choice",
+    "models": [
+      "gpt-6-astra",
+      "gpt-6.1-terra",
+      "gpt-6.2-astra",
+      "gpt-6.2-sol"
+    ],
+    "cost_coverage": "Candidate rollout requests and separately logged semantic grader usage; older unlogged graders excluded",
+    "incomplete_earlier_usage": [],
+    "time_coverage": "Elapsed through accepted grading when captured; older rows contain candidate runner duration only"
+  }
+}

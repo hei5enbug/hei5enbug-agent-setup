@@ -83,12 +83,16 @@ def wording_precheck(finding: Mapping[str, str], problem: Mapping[str, Any]) -> 
 def cites_related(location: str, text: str, groups: Sequence[Sequence[Mapping[str, Any]]]) -> bool:
     if not groups:
         return True
-    covered = set()
+    covered = {0}
+    seen = set()
     for reference in (location, *CITATION.findall(text)):
+        parsed = parse_location(reference)
+        if parsed is None or parsed in seen:
+            continue
+        seen.add(parsed)
         matches = [index for index, places in enumerate(groups) if cites(reference, places)]
-        if len(matches) == 1:
-            covered.add(matches[0])
-    return len(covered) == len(groups)
+        covered |= {mask | (1 << index) for mask in tuple(covered) for index in matches if not mask & (1 << index)}
+    return (1 << len(groups)) - 1 in covered
 
 
 def grade(case: Mapping[str, Any], answer: str, judge: Judge | None = None) -> dict[str, Any]:
