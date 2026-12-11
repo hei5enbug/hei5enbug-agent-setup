@@ -208,6 +208,8 @@ def wake_records(tmp_path, monkeypatch):
     pytest.param({"draft": "please check the build"}, "queue", id="3 알림 문구가 아닌 글은 초안과 같아도 막는다"),
     pytest.param({"draft": WAKE_NOTICE.replace("demo-a", "demo-b")}, "queue", id="4 다른 터미널에 온 알림은 막는다"),
     pytest.param({"draft": WAKE_NOTICE.replace(" --terminal", " --all --terminal")}, "queue", id="5 알림에 추가 옵션이 있으면 막는다"),
+    pytest.param({"send_flags": " --json"}, None, id="5 결과를 JSON으로 받는 옵션은 허용한다"),
+    pytest.param({"send_flags": " --json --json"}, "queue", id="5 같은 옵션을 두 번 붙이면 막는다"),
     pytest.param({"send_flags": " --interrupt"}, "queue", id="5 전송에 인터럽트 옵션을 붙이면 막는다"),
     pytest.param({"expand_body": True}, "queue", id="5 알림 안의 백틱이 셸 명령으로 실행되면 막는다"),
     pytest.param({"enter": False}, "queue", id="6 엔터 없이 알림만 보내면 막는다"),

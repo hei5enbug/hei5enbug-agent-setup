@@ -17,6 +17,7 @@ REFRESH_SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "orca-plugin-
 HOST_COMMAND = re.compile(r"/[A-Za-z0-9:-]+(?: [^\r\n]*)?")
 SEND_VALUES = frozenset({"--terminal", "--environment", "--text", "--pairing-code"})
 WAKE_FLAGS = {"--terminal", "--text", "--enter"}
+WAKE_OPTIONAL_FLAGS = {"--json"}
 WAKE_NOTICE = re.compile(
     r"You have [1-9][0-9]* orchestration messages?\. Run `orca orchestration check"
     r"(?: --run [A-Za-z0-9_][A-Za-z0-9_-]*)? --terminal (?P<handle>[A-Za-z0-9._:-]+)`\."
@@ -98,7 +99,8 @@ def denial(arguments: list[str], cwd: str, source_text: str) -> str | None:
         reason = f"The Orca terminal runs an agent. Send messages with `orca orchestration send --to {shlex.quote(handle)}`."
         notice = WAKE_NOTICE.fullmatch(body) if local_claude else None
         if (notice is None or notice["handle"] != handle or options.get("--terminal") != handle
-                or options.keys() != WAKE_FLAGS or len(flags) != len(WAKE_FLAGS) or positionals
+                or not WAKE_FLAGS <= options.keys() <= WAKE_FLAGS | WAKE_OPTIONAL_FLAGS or len(flags) != len(options)
+                or positionals
                 or "--enter" not in arguments[2:] or "--" in arguments[2:] or substitutions(source_text)):
             return reason
         try:
