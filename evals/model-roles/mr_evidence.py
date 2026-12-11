@@ -82,7 +82,7 @@ def run_evidence(session: str, home: Path | None = None) -> dict[str, Any]:
     }
 
 
-def status_session(status_line: str) -> dict[str, str]:
+def status_session(status_line: str, expected_agent: str | None = None) -> dict[str, str]:
     """Read the session of a verified role runner status line: its last JSON line must show exit 0 and verified."""
     lines = [line for line in status_line.splitlines() if line.strip().startswith("{")]
     if not lines:
@@ -90,6 +90,8 @@ def status_session(status_line: str) -> dict[str, str]:
     status = json.loads(lines[-1])
     if status.get("exit") != 0 or status.get("verified") is not True or status.get("runner") != "claude":
         raise EvidenceError("the status line shows no verified Claude run with exit 0")
+    if expected_agent is not None and status.get("agent") != expected_agent:
+        raise EvidenceError(f"the status line does not name the {expected_agent} agent")
     session = (status.get("evidence") or {}).get("session")
     if not isinstance(session, str):
         raise EvidenceError("the status line names no session")

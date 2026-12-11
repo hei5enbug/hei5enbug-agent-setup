@@ -12,6 +12,7 @@ from typing import Any, Mapping
 
 ROOT = Path(__file__).resolve().parent
 CASES_ROOT = ROOT / "cases"
+SKILL_REVIEW_CASES_ROOT = ROOT / "comparison_cases" / "p126"
 TEMPLATES_ROOT = ROOT / "templates"
 VALIDATION_DOC = ROOT.parents[1] / "instructions" / "independent-model-validation.md"
 ROLES = ("reviewer",)

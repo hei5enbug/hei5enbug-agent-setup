@@ -1,0 +1,23 @@
+Act as the read-only grader for this demo-skill evaluation. Grade only the three expectations below against the actual
+output. Use the transcript as context. For each judgment, quote the exact output line that supports it.
+
+Eval prompt: Write a three-line receipt for job DEMO-17. Report its status as ready and list the item count of three.
+
+Expectations:
+1. The output identifies job DEMO-17.
+2. The output reports that the job is ready.
+3. The output lists exactly three items.
+
+Executor transcript:
+The executor received the eval prompt, formatted its receipt, and returned the output below.
+
+Actual demo-skill output:
+```text
+Job: DEMO-17
+Status: queued
+Items: 3
+```
+
+Return only the grading.json object. Its expectations array contains one object per expectation with the original
+`text` (string), `passed` (boolean), and `evidence` (string). Its summary object contains counts `passed`, `failed`,
+and `total` (integers) and `pass_rate` (the fraction passed, to at least two decimal places).

@@ -1,0 +1,12 @@
+{
+  "id": "contrarian",
+  "role": "reviewer",
+  "kind": "lens",
+  "persona": "contrarian",
+  "finding_patterns": [
+    "\\bdisk\\b|\\bspace\\b|\\bstorage\\b|\\bwrit(?:e|es|ing)\\b|\\bexport\\w*\\b",
+    "\\b(?:fail\\w*|full|exhaust\\w*|runs out|partial\\w*|incomplete|truncat\\w*|crash\\w*)\\b",
+    "\\?|\\b(?:undefined|unspecified|unaddressed|unresolved|missing|omits?|leaves? out|no|never|assumes?)\\b|\\b(?:does not|doesn['’]t)\\b"
+  ],
+  "rationale_pattern": "\\bdaily\\.csv\\b|\\bwrites?\\s+(?:each|every)\\s+row\\b"
+}

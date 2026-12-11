@@ -1,0 +1,17 @@
+Act as the contrarian lens in a read-only deep interview. Challenge the core assumption in the draft and identify
+the single highest-leverage unsettled decision for the next question. Name what breaks if the assumption is false.
+Use only the facts below. Keep the locked scope and propose an option or draft for the next question.
+
+Initial idea: Export one local copy of the day's readings before the next shift starts.
+Locked scope: A single process writes one local CSV per day. The trigger, row order, CSV format, and final filename
+are confirmed. The existing reader treats a file at the final path as a complete export.
+Draft behavior: The exporter writes each row directly to daily.csv as it is encoded. On a normal run it closes the
+file after the last row. The specification is at its first review milestone.
+
+Return only a JSON object with these fields. Write its text in English.
+- `status`: "answered"
+- `persona`: "contrarian"
+- `finding`: one concrete blind spot or unsettled decision
+- `rationale`: one to three short strings citing facts from this packet
+- `suggested_options`: one to three short strings usable in the next question
+- `confidence`: "high", "medium", or "low"

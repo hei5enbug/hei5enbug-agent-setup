@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Seed, grade, and record the Fable-versus-Opus comparison cases. Starting a candidate run is the only paid step."""
+"""Seed, grade, and record Claude reviewer comparisons."""
 
 from __future__ import annotations
 
@@ -21,12 +21,14 @@ import mr_record  # noqa: E402
 REPO_ROOT = HERE.parents[1]
 RECORD_PATH = HERE / "record.json"
 ISSUE = 84
+SKILL_REVIEW_CANDIDATES = (("claude-opus-5-5", "high"), ("claude-sonnet-5-5", "high"))
+SKILL_REVIEW_AGENT = "hei5enbug-agent-setup:reviewer"
 
 
 def parse_candidate(value: str) -> tuple[str, str]:
     model, _, effort = value.partition("/")
-    if (model, effort) not in mr_record.CANDIDATES:
-        raise argparse.ArgumentTypeError(f"{value!r} is not one of {[mr_record.candidate_label(*c) for c in mr_record.CANDIDATES]}")
+    if (model, effort) not in (*mr_record.CANDIDATES, *SKILL_REVIEW_CANDIDATES):
+        raise argparse.ArgumentTypeError(f"unknown candidate {value!r}; expected a listed model/effort pair")
     return model, effort
 
 
@@ -35,8 +37,12 @@ def recorded_roles() -> dict[str, str]:
     return {**mr_cases.roles_by_case(mr_cases.load_cases()), **mr_record.RETIRED_CASES}
 
 
-def run_source(args: argparse.Namespace) -> dict[str, str]:
-    return mr_evidence.status_session(Path(args.status_line).read_text(encoding="utf-8"))
+def gradable_cases() -> dict[str, dict[str, Any]]:
+    return {**mr_cases.load_cases(), **mr_cases.load_cases(mr_cases.SKILL_REVIEW_CASES_ROOT)}
+
+
+def run_source(args: argparse.Namespace, expected_agent: str | None = None) -> dict[str, str]:
+    return mr_evidence.status_session(Path(args.status_line).read_text(encoding="utf-8"), expected_agent)
 
 
 def result_entry(
@@ -58,7 +64,7 @@ def command_seed(args: argparse.Namespace) -> int:
 
 
 def command_grade(args: argparse.Namespace) -> int:
-    grade = mr_grading.grade(mr_cases.load_cases()[args.case], Path(args.answer).read_text(encoding="utf-8"))
+    grade = mr_grading.grade(gradable_cases()[args.case], Path(args.answer).read_text(encoding="utf-8"))
     print(json.dumps(grade))
     return 0 if grade["pass"] else 1
 
@@ -69,14 +75,23 @@ def command_evidence(args: argparse.Namespace) -> int:
 
 
 def command_result(args: argparse.Namespace) -> int:
-    source = run_source(args)
+    case = gradable_cases()[args.case]
+    packet = case["kind"] in mr_grading.PACKET_CHECKS
+    candidates = SKILL_REVIEW_CANDIDATES if packet else mr_record.CANDIDATES
     model, effort = args.candidate
+    if args.candidate not in candidates:
+        raise mr_evidence.EvidenceError(f"{model}/{effort} is not a candidate for {args.case}")
+    source = run_source(args, SKILL_REVIEW_AGENT if packet else None)
     if (source["model"], source["effort"]) != (model, effort):
         raise mr_evidence.EvidenceError(f"the run record shows {source['model']}/{source['effort']}, not {model}/{effort}")
-    grade = mr_grading.grade(mr_cases.load_cases()[args.case], Path(args.answer).read_text(encoding="utf-8"))
+    evidence = mr_evidence.run_evidence(source["session"])
+    if packet and (evidence["host_model"], evidence["host_effort"]) != (model, effort):
+        raise mr_evidence.EvidenceError(
+            f"the host transcript shows {evidence['host_model']}/{evidence['host_effort']}, expected {model}/{effort}"
+        )
+    grade = mr_grading.grade(case, Path(args.answer).read_text(encoding="utf-8"))
     entry = result_entry(
-        args.case, args.candidate, grade, mr_evidence.run_evidence(source["session"]),
-        args.attempts, args.earlier_cost, args.earlier_wall,
+        args.case, args.candidate, grade, evidence, args.attempts, args.earlier_cost, args.earlier_wall,
     )
     Path(args.out).write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"entry": entry, "grade": grade}))
@@ -128,14 +143,14 @@ def build_parser() -> argparse.ArgumentParser:
     seed.add_argument("case", choices=sorted(mr_cases.load_cases()))
     seed.add_argument("--out", required=True)
     grade = commands.add_parser("grade", help="grade an answer file; exit 1 when the case fails")
-    grade.add_argument("case", choices=sorted(mr_cases.load_cases()))
+    grade.add_argument("case", choices=sorted(gradable_cases()))
     grade.add_argument("--answer", required=True)
     for name, helptext in (("evidence", "print a run's host-verified model, effort, cost, and wall time"),
                            ("result", "grade an answer and write its record entry")):
         sub = commands.add_parser(name, help=helptext)
         sub.add_argument("--status-line", required=True, help="file holding the role runner status line")
         if name == "result":
-            sub.add_argument("case", choices=sorted(mr_cases.load_cases()))
+            sub.add_argument("case", choices=sorted(gradable_cases()))
             sub.add_argument("--candidate", required=True, type=parse_candidate, help="model/effort")
             sub.add_argument("--answer", required=True)
             sub.add_argument("--out", required=True)
@@ -155,8 +170,8 @@ COMMANDS = {
 }
 
 
-def main() -> int:
-    args = build_parser().parse_args()
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     try:
         return COMMANDS[args.command](args)
     except (mr_evidence.EvidenceError, OSError, ValueError, KeyError) as error:

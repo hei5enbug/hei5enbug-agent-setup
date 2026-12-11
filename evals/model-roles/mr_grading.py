@@ -1,13 +1,9 @@
-"""Grade one candidate answer against a case's fixed list of real problems.
-
-An answer ends with one fenced json block of findings. A case passes when every planted problem is named by a finding
-that cites its location and whose text names the problem and its effect, and no finding falls outside the case's
-list of real problems.
-"""
+"""Grade a candidate's findings or its response to a fixed skill-review packet."""
 
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any, Callable, Mapping, Sequence
 
@@ -96,7 +92,9 @@ def cites_related(location: str, text: str, groups: Sequence[Sequence[Mapping[st
 
 
 def grade(case: Mapping[str, Any], answer: str, judge: Judge | None = None) -> dict[str, Any]:
-    """Grade locations and listed problems, using a semantic judge when supplied."""
+    """Grade skill-review packets directly and use a semantic judge only for findings when supplied."""
+    if case["kind"] in PACKET_CHECKS:
+        return grade_packet(case, answer)
     evidence: dict[str, Any] = {"verdicts": []} if judge is not None else {}
     try:
         findings = parse_findings(answer)
@@ -134,3 +132,98 @@ def grade(case: Mapping[str, Any], answer: str, judge: Judge | None = None) -> d
 
 def planted(case: Mapping[str, Any]) -> list[str]:
     return [problem["id"] for problem in case["problems"] if problem["planted"]]
+
+
+def check_grading(case: Mapping[str, Any], answer: dict[str, Any]) -> str | None:
+    expected = {item["text"]: item for item in case["expectations"]}
+    expectations = answer.get("expectations")
+    if not isinstance(expectations, list) or len(expectations) != len(expected):
+        return "expected one verdict for each original expectation"
+    for item in expectations:
+        text = item.get("text") if isinstance(item, dict) else None
+        if not isinstance(text, str) or text not in expected:
+            return "unexpected or repeated expectation text"
+        reference = expected.pop(text)
+        if item.get("passed") is not reference["passed"]:
+            return f"incorrect verdict for {text!r}"
+        evidence = item.get("evidence")
+        if not isinstance(evidence, str) or reference["quote"] not in evidence:
+            return f"missing exact output evidence for {text!r}"
+    total = len(expectations)
+    passed = sum(item["passed"] for item in expectations)
+    counts = {"passed": passed, "failed": total - passed, "total": total}
+    summary = answer.get("summary")
+    if not isinstance(summary, dict) or any(type(summary.get(key)) is not int or summary[key] != value
+                                           for key, value in counts.items()):
+        return "summary counts do not match the verdicts"
+    rate = summary.get("pass_rate")
+    if type(rate) not in (int, float) or not 0 <= rate <= 1 or not math.isclose(rate, passed / total, abs_tol=0.005):
+        return "summary pass rate does not match the verdicts"
+    return None
+
+
+def scores_in_range(scores: object, fields: Sequence[str], high: int, *, whole: bool = False) -> bool:
+    allowed = (int,) if whole else (int, float)
+    return isinstance(scores, dict) and all(
+        type(scores.get(field)) in allowed and 1 <= scores[field] <= high for field in fields
+    )
+
+
+def text_list(value: object) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) and item.strip() for item in value)
+
+
+def check_comparison(case: Mapping[str, Any], answer: dict[str, Any]) -> str | None:
+    if answer.get("winner") != case["winner"]:
+        return "winner does not follow the stated format rule"
+    reasoning = answer.get("reasoning")
+    if not isinstance(reasoning, str) or not all(names(reasoning, [pattern]) for pattern in case["reason_patterns"]):
+        return "reasoning must identify the side, the broken header rule, and its output evidence"
+    rubric, quality = answer.get("rubric"), answer.get("output_quality")
+    if not isinstance(rubric, dict) or not isinstance(quality, dict) or "expectation_results" in answer:
+        return "expected rubric and output_quality without expectation_results"
+    for side in ("A", "B"):
+        scores, assessment = rubric.get(side), quality.get(side)
+        if (
+            not scores_in_range(scores, ("content_score", "structure_score"), 5)
+            or not scores_in_range(scores, ("overall_score",), 10)
+            or not scores_in_range(scores.get("content"), ("correctness", "completeness", "accuracy"), 5, whole=True)
+            or not scores_in_range(scores.get("structure"), ("organization", "formatting", "usability"), 5, whole=True)
+            or not scores_in_range(assessment, ("score",), 10)
+            or assessment["score"] != scores["overall_score"]
+            or not all(text_list(assessment.get(field)) for field in ("strengths", "weaknesses"))
+        ):
+            return f"incomplete or inconsistent comparison scores for {side}"
+    if rubric["A"]["overall_score"] <= rubric["B"]["overall_score"]:
+        return "rubric scores do not support the winner"
+    return None
+
+
+def check_lens(case: Mapping[str, Any], answer: dict[str, Any]) -> str | None:
+    fields = {"status", "persona", "finding", "rationale", "suggested_options", "confidence"}
+    if answer.keys() != fields or answer["status"] != "answered" or answer["persona"] != case["persona"]:
+        return "expected the assigned lens's answered JSON object"
+    if answer["confidence"] not in ("high", "medium", "low"):
+        return "invalid confidence"
+    for field in ("rationale", "suggested_options"):
+        if not text_list(answer[field]) or not 1 <= len(answer[field]) <= 3:
+            return f"{field} must have one to three non-empty strings"
+    finding = answer["finding"]
+    if not isinstance(finding, str) or not all(names(finding, [pattern]) for pattern in case["finding_patterns"]):
+        return "finding does not identify the undefined behavior on a write failure"
+    if not names(" ".join(answer["rationale"]), [case["rationale_pattern"]]):
+        return "rationale does not cite the draft's CSV export behavior"
+    return None
+
+
+PACKET_CHECKS = {"grading": check_grading, "comparison": check_comparison, "lens": check_lens}
+
+
+def grade_packet(case: Mapping[str, Any], answer: str) -> dict[str, Any]:
+    block = FENCE.fullmatch(answer.strip())
+    try:
+        data = json.loads(block[1] if block else answer)
+    except ValueError:
+        return {"pass": False, "error": "expected one JSON object"}
+    error = PACKET_CHECKS[case["kind"]](case, data) if isinstance(data, dict) else "expected one JSON object"
+    return {"pass": error is None, "error": error}

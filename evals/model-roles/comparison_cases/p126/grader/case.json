@@ -1,0 +1,10 @@
+{
+  "id": "grader",
+  "role": "reviewer",
+  "kind": "grading",
+  "expectations": [
+    {"text": "The output identifies job DEMO-17.", "passed": true, "quote": "Job: DEMO-17"},
+    {"text": "The output reports that the job is ready.", "passed": false, "quote": "Status: queued"},
+    {"text": "The output lists exactly three items.", "passed": true, "quote": "Items: 3"}
+  ]
+}

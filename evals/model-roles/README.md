@@ -171,9 +171,55 @@ An `xhigh` follow-up ran on 2026-11-30 as `xhigh_followup`, with the same cases 
 easy worker cases (`gpt-5.6-luna` 0.097 USD, `gpt-6-luna` 0.047 USD), but `gpt-6-luna` at `high` already passes them
 for 0.036 USD, so no decision changes.
 
+## Claude skill review comparison (#126)
+
+Each candidate receives the same `head/packet.txt` for a case in [comparison_cases/p126](comparison_cases/p126).
+Each case's `case.json` holds the grading criteria.
+
+| Case | Packet | Pass condition |
+|---|---|---|
+| `grader` | A `demo-skill` receipt and three expectations | Mark exactly the wrong status expectation failed and quote the corresponding output for each judgment |
+| `comparator` | Two anonymous CSV outputs for a data-only format | Prefer the compliant output and quote the extra header that breaks the rule |
+| `contrarian` | A draft for a local CSV export | Identify the undefined behavior on a write failure in the deep-interview lens JSON |
+
+Run this block from the repository root in a shell. It invokes the named Claude reviewer agent once per candidate and
+packet, for six paid runs at `high`. Each invocation has a 120-second timeout.
+
+```sh
+(
+  set -e
+  review_root=$(pwd)
+  review_work=$(mktemp -d)
+  printf '%s\n' "$review_work"
+  for review_case in grader comparator contrarian; do
+    packet="$review_root/evals/model-roles/comparison_cases/p126/$review_case/head/packet.txt"
+    for review_model in claude-opus-5-5 claude-sonnet-5-5; do
+      trial="$review_work/$review_case-$review_model"
+      mkdir -p "$trial/repo"
+      (
+        cd "$trial/repo"
+        python3 "$review_root/scripts/role_runner.py" agent --host claude --fallback \
+          --name hei5enbug-agent-setup:reviewer --model "$review_model" --effort high --user-requested \
+          --assignment "$packet" --result "$trial/answer.json" --timeout 120 > "$trial/status.json"
+      )
+      python3 "$review_root/evals/model-roles/mr_cli.py" result "$review_case" \
+        --candidate "$review_model/high" --answer "$trial/answer.json" \
+        --status-line "$trial/status.json" --out "$trial/result.json" > "$trial/grade.json"
+    done
+  done
+)
+```
+
+`result` requires the named agent, a verified Claude status, and the requested model and effort in both the status and
+the Claude transcript. It records a valid run's verdict, cost, and wall time in `result.json` and the reason for a
+grading failure in `grade.json`. The shell block stops on a run or evidence error. A verified answer that fails its
+grading still produces a result, so the comparison can finish. Sonnet qualifies for the Claude skill-review row if
+it passes all three cases. Use these results for the issue's adoption record.
+
 ## Checks without model calls
 
 ```text
 python3 -m pytest -q tests/test_model_roles_cases.py tests/test_model_roles_record.py
+python3 -m pytest -q evals/model-roles/test_skill_review_126.py
 python3 evals/model-roles/mr_cli.py check
 ```

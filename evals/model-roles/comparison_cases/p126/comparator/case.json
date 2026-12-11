@@ -1,0 +1,11 @@
+{
+  "id": "comparator",
+  "role": "reviewer",
+  "kind": "comparison",
+  "winner": "A",
+  "reason_patterns": [
+    "\\bB\\b[^.!?]*(?:\\bheader\\b|sku,count)|(?:\\bheader\\b|sku,count)[^.!?]*\\bB\\b",
+    "\\b(?:no|without|omit(?:s|ted)?|prohibits?|forbids?|disallows?)\\b.{0,50}\\bheader\\b|\\bheader(?:less|-free)\\b|\\b(?:data rows only|only data rows)\\b",
+    "sku,count"
+  ]
+}

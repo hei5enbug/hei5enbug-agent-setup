@@ -1,0 +1,29 @@
+Act as a read-only blind comparator. Compare outputs A and B on content and structure for the same task. Base the winner
+on the overall rubric scores. In the reasoning, name the side, state the rule, and quote the relevant output if an
+output breaks a requirement. No separate expectations were provided.
+
+Original task: Return the stock counts for DEMO-08 (4) and DEMO-12 (1) in CSV. Use one sku,count row per stock item
+in that order. The CSV must contain data rows only. Omit the header row.
+
+Output A:
+```csv
+DEMO-08,4
+DEMO-12,1
+```
+
+Output B:
+```csv
+sku,count
+DEMO-08,4
+DEMO-12,1
+```
+
+Return only the comparison.json object with the following fields. Write its text in English.
+
+- `winner` is "A", "B", or "TIE". `reasoning` is a string.
+- `rubric` has keys A and B. Each has `content` (integer correctness, completeness, and accuracy) and `structure`
+  (integer organization, formatting, and usability). Each criterion is scored from 1 to 5. Each side also has numeric
+  `content_score` and `structure_score` (dimension averages from 1 to 5) and `overall_score` (from 1 to 10).
+- `output_quality` has keys A and B. Each has numeric `score` matching its overall_score, and strings in its
+  `strengths` and `weaknesses` arrays.
+- Omit `expectation_results`.
