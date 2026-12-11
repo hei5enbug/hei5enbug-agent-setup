@@ -65,11 +65,13 @@ GPT Luna는 `gpt-6-luna`와 `high` 또는 `xhigh`로만 명시적으로 고정�
   실행은 매번 Claude Code의 `AskUserQuestion`이나 Codex의 자유 입력 `request_user_input`으로 승인받는다.
   advisor를 제안할 때는 Fable 고정값을 알린다. [사용자에게 묻기](asking-the-user.ko.md)를 따르고
   역할 실행기에 `--user-requested`를 넘긴다.
+  이 승인 규칙은 `claude`와 `codex` CLI를 직접 실행할 때도 적용된다.
 
 ## Advisor
 
 - [advisor 실행 제안 규칙](asking-the-user.ko.md#advisor)을 따른다. 열린 문제와 확정된 요구사항, 읽어도 되는
   근거, 플러그인 소스 디렉터리를 전달한다. [역할 정의](../agents/advisor.ko.md)에 결과 형식과 읽기 전용 범위가 있다.
+  advisor는 열린 문제에만 쓰고, 근거 수집이나 확정된 규칙에 따른 기록 분류는 researcher나 scout에 맡긴다.
 - 두 호스트 모두 `claude-fable-5-2`, `high`로 시작한다. Claude Code에서는
   `hei5enbug-agent-setup:advisor`를 시작한다. Fable을 쓸 수 없으면
   `role_runner.py advisor --host claude --fallback --assignment <file> --result <file>`을 실행한다.
