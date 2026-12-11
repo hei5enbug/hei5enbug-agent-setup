@@ -145,6 +145,25 @@ class CommonRulesTest(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertIn(rule, asking)
 
+    def test_실수를_발견하면_두_호스트에서_같은_복구_지침을_필요할_때만_읽는다(self):
+        """실수를 발견했을 때 두 호스트는 같은 복구 지침을 읽고 시작 문맥에는 복구 절차를 싣지 않는다."""
+        # Given
+        reference = REPO_ROOT / "instructions/failure-and-maintenance.md"
+        entry = ("Before command retries, repeated failure diagnosis, plugin maintenance, or handling your own mistake, read "
+                 "[failure and maintenance rules]($I/failure-and-maintenance.md).")
+        start = "When you detect a mistake in your own action or output"
+        recovery = reference.read_text(encoding="utf-8")
+
+        # When
+        loaded = contexts()
+
+        # Then
+        self.assertEqual(1, recovery.count(start))
+        for host, context in loaded.items():
+            with self.subTest(host=host):
+                self.assertEqual(1, context.count(entry))
+                self.assertNotIn(start, context)
+
     def test_대화에서_이미_승인하거나_답한_결정은_다시_묻지_않는다(self):
         """이미 진행 의사가 확인되면 다시 묻지 않고, 의견이나 설명만 요청했다면 변경을 승인한 것으로 여기지 않는다."""
         # Given

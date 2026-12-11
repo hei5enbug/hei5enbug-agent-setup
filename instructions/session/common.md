@@ -45,7 +45,7 @@ Before replying to unclear requirements, asking, or proposing a wait, read [aski
 
 - Before substantial implementation, read [work efficiency](../work-efficiency.md).
 - Before repeated model evaluation, read [model evaluation rules](../model-evaluation.md).
-- Before command retries, repeated failure diagnosis, or plugin maintenance, read
+- Before command retries, repeated failure diagnosis, plugin maintenance, or handling your own mistake, read
   [failure and maintenance rules](../failure-and-maintenance.md).
 - Before the first implementation change, read [implementation execution rules](../implementation-execution.md).
 - Before editing another repository or starting or messaging an Orca session, read [cross-repository work](../cross-repository.md).

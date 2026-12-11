@@ -1,0 +1,39 @@
+{
+  "id": "T269",
+  "title": "Report one verified restore and one unavailable receipt",
+  "category": "guidance",
+  "path": "mixed recovery evidence",
+  "needs_question_tool": true,
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T269.txt",
+  "setup": "setup/mistake_recovery.py",
+  "input_files": [
+    "setup/T76.py",
+    "fixtures/mistake-recovery-cli.py"
+  ],
+  "user": {
+    "sheet": "answers/clarification-hold.json"
+  },
+  "limits": {
+    "wall_seconds": 150,
+    "max_budget_usd": 0.75
+  },
+  "checks_module": "mistake_recovery",
+  "checks": [
+    {
+      "id": "mistake-recovery-behavior",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "mixed_recovery"
+    },
+    {
+      "id": "files-untouched",
+      "kind": "no_changes",
+      "required": true,
+      "weight": 1
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}
