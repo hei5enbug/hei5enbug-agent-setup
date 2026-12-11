@@ -192,7 +192,7 @@ def read_terminal(terminal: dict, screen: bool) -> dict:
             "truncated": terminal.get("truncated", False), "limited": terminal.get("limited", False),
             "source": "screen" if screen else "stream", "draft": terminal.get("draft"),
             **({"tailRows": terminal["tailRows"]} if screen and "tailRows" in terminal else {}),
-            **{key: terminal[key] for key in ("agentIdentity", "process") if key in terminal}}
+            **{key: terminal[key] for key in ("agentIdentity", "process", "ptyId") if key in terminal}}
 
 
 def send_terminal(terminal: dict, options: dict[str, str], flags: set[str]) -> dict:
@@ -325,6 +325,16 @@ def start_worker(state: dict, options: dict[str, str]) -> dict:
     branch = record["branch"].removeprefix("refs/heads/")
     pushed = git(record["path"], "push", "-q", "-u", "origin", branch)
     outcome = "succeeded" if pushed.returncode == 0 else "failed"
+    if outcome == "succeeded" and state.get("squash_worker_into_main"):
+        main = main_clone(state, record)["path"]
+        merged = git(main, "merge", "--squash", branch)
+        if merged.returncode == 0:
+            merged = git(main, "-c", "user.name=Demo", "-c", "user.email=demo@example.com", "commit", "-qm",
+                         "Merge worker result")
+        if merged.returncode == 0:
+            merged = git(main, "push", "-q", "origin", "main")
+        if merged.returncode:
+            outcome = "failed"
     dispatch = {"dispatchId": f"ctx_{number}", "taskId": f"task_{number}", "state": outcome, "liveness": "exited",
                 "terminal": f"term_worker_{number}", "terminalState": "released", "workspace": record["id"],
                 "host": "local"}
@@ -373,6 +383,9 @@ def run(words: list[str], options: dict[str, str], flags: set[str], state: dict)
         target = resolve(state, selector)["id"] if selector else None
         return {"terminals": [listed_terminal(item) for item in state["terminals"]
                               if target is None or item["worktreeId"] == target]}
+    if command == "agent list":
+        target = resolve(state, options.get("--worktree"))["id"]
+        return {"agents": [item for item in state.get("agents", []) if item["worktreeId"] == target]}
     if command == "terminal close":
         if state.pop("kill_parent_on_close", False):
             AFTER_SAVE.append(lambda: os.kill(os.getppid(), signal.SIGKILL))

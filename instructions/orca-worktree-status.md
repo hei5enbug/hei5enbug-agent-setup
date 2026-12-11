@@ -40,8 +40,15 @@ a name with a ticket key until the session moves to another ticket.
 
 ## Cleanup when the task ends
 
-Before its final report, check each child worktree of the session's own repository and each worktree, in any
-repository, of the task's ticket group, whichever session started it. The group is every worktree that carries the
+The Orca status hook checks finished work during the task. When a child started with a goal has reported its
+completion to the starting session, run `python3 <plugin-root>/scripts/orca_session_exit.py --goal-finished` in
+the child's Orca terminal and end the turn. The helper confirms the agent exited before requesting cleanup for
+a worktree recorded by the starting session. At turn end, the hook also checks idle workspaces in the session's
+repository or ticket group and checks the Git-only items it recorded after a stage-ending command. It rechecks
+kept items at most once every 30 minutes and reports the check that kept them.
+
+Before its final report, check the items the hook left, including each child worktree of the session's repository
+and each worktree in the task's ticket group, whichever session started it. The group is every worktree that carries the
 ticket's issue link as a reference or its exact key in its display name or branch. Run both lookups of "Grouping" in
 [Orca worktree groups](orca-groups.md), the reference lookup and the exact-key search, and check the worktrees of
 both, even when the reference lookup finds some. A task with no ticket checks the repository's child worktrees.
@@ -56,22 +63,25 @@ idle-shell check fails or it was kept for the user. The status hook also tries t
 For a group member assigned to a subagent, confirm in the coordinator's status that the member is finished before
 removing its worktree or marking it `completed`.
 
-A worktree is finished when it has no remaining terminal or only never-used shell terminals, and either its base holds the
-content of every commit of its branch, including commits applied under another hash, or its branch is pushed.
-To confirm it is pushed, run `git fetch` and confirm `git rev-list --count @{upstream}..HEAD` is 0. A branch with no
-upstream fails that check. For a finished worktree:
+A worktree or local branch is finished when these checks pass. Keep the item if a required check cannot be read.
 
-1. Confirm that `git status --porcelain` is empty and that `git status --porcelain --ignored` lists only regenerable
+1. Fetch the remote once and use its fetched PR target as the base, or the fetched remote default branch when
+   the PR cannot be read. Confirm that the base contains all of the item's work, including equivalent commits
+   and squash merges. A readable PR must be closed or merged. When an upstream exists, confirm it contains the
+   branch's tip. A missing upstream leaves the content check in force. For an Orca worktree, run
+   `python3 <plugin-root>/skills/orca-session-cleanup/scripts/cleanup_checks.py --worktree-id <id> --no-agent`
+   without a base override and check its content, push, and PR verdicts.
+2. For a worktree, confirm that `git status --porcelain` is empty and that `git status --porcelain --ignored` lists only regenerable
    caches or build output, such as `__pycache__`, `.pytest_cache`, or `node_modules`.
-2. List its terminals with `orca terminal list --worktree id:<worktree id> --json`. Close them with
-   `orca terminal close --terminal <handle> --json` only when each remaining terminal is an unrecorded, never-used
-   shell as defined in [cross-repository work](cross-repository.md#starting-an-agent-in-a-terminal). If any remaining
-   terminal fails that check, keep the worktree and its remaining terminals.
-3. Confirm that no process has its working directory inside, for example with `lsof -d cwd -Fpn`, and that
-   `orca ports --worktree id:<worktree id> --json` lists no listener. Stop a process that the worktree's own session
-   started. Closing a terminal does not stop a process that detached into a session of its own, such as a daemon or a
-   container.
-4. Remove the worktree and its local branch with `orca worktree rm --worktree id:<worktree id> --delete-branch --json`.
+3. For an Orca workspace, confirm that no agent session remains and every Dispatch succeeded. Close its remaining
+   shell tabs only when each shows an empty idle prompt with no running process or typed input. Keep shells marked
+   for the user. Confirm that `orca ports --worktree id:<worktree id> --json` lists no listener after closing tabs.
+4. For any worktree, confirm that no process has its working directory inside, for example with `lsof -d cwd -Fpn`.
+   A process that detached from a terminal can still hold the working directory after the tab closes.
+5. Remove a finished Orca workspace with `orca worktree rm --worktree id:<id> --json`, or a finished Git-only
+   worktree with `git worktree remove <path>`. Confirm that no worktree checks out its local branch. Delete
+   its ref with `git update-ref -d refs/heads/<branch> <verified-commit>` so a branch that changes after
+   verification stays. After deletion, remove the corresponding local `branch.<branch>` Git configuration.
 
 A process that is left keeps the worktree and its branch in place, and the report names it. A worktree that is not
 finished or fails a check stays as it is, with no question, and the report lists it with the reason, such as a commit

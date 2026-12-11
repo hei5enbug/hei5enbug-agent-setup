@@ -200,7 +200,7 @@ def test_합친_등록은_40초를_유지하고_검사_예산의_합은_그_안�
     assert [handler["timeout"] for handler in entry] == [40]
     assert hook_runtime.DECLARED_TIMEOUTS[("bash_pretool_checks.py", BASH_EVENT)] == 40
     assert sum(check.budget() for check in dispatcher.CHECKS) < 40
-    assert [check.script for check in dispatcher.CHECKS] == [*ORDER, "reserved_cli_model.py"]
+    assert [check.script for check in dispatcher.CHECKS] == [*ORDER, "reserved_cli_model.py", "orca_status_hook.py"]
 
 
 class Sandbox:

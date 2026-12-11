@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
+import shlex
 import shutil
 import signal
 import subprocess
@@ -17,6 +19,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = REPO_ROOT / "scripts"
 HOOK = SCRIPTS / "orca_status_hook.py"
+CLEANUP = SCRIPTS / "orca_cleanup_run.py"
 SETUP = REPO_ROOT / "evals" / "e2e" / "tasks" / "setup"
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SETUP))
@@ -58,6 +61,10 @@ class World:
             "ORCA_USER_DATA_PATH": str(base / "orca-user-data"),
             "FAKE_ORCA_STATE": str(self.work / "orca-state" / "state.json"), "HEI5ENBUG_CLEANUP_STEP_SECONDS": "3",
         }
+        path = self.hook_state_path().with_suffix(".retry.lock")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.retry_lock = path.open("a", encoding="utf-8")
+        fcntl.flock(self.retry_lock, fcntl.LOCK_EX)
 
     def orca(self, *arguments, cwd=None, env=None):
         done = subprocess.run([str(self.work / "fake-bin" / "orca"), *arguments, "--json"], cwd=cwd or self.repo,
@@ -81,14 +88,20 @@ class World:
         return orca_cleanup_state.read_results(orca_cleanup_state.result_path(self.hook_state_path()))
 
     def fire(self, event: str, command: str | None = None, cwd=None, env=None, timeout: float = 30,
-             response: object = "", **fields):
+             response: object = "", registered=False, **fields):
         payload = {"hook_event_name": event, "session_id": SESSION, "cwd": str(cwd or self.repo)}
         if event == "PostToolUse":
             payload.update({"tool_name": "Bash", "tool_input": {"command": command},
                             "tool_response": {"stdout": response if isinstance(response, str) else json.dumps(response)}})
         payload.update(fields)
         start = time.monotonic()
-        done = subprocess.run([sys.executable, "-B", str(HOOK)], input=json.dumps(payload), capture_output=True,
+        argv = [sys.executable, "-B", str(HOOK)]
+        if registered:
+            script = "bash_pretool_checks.py" if event == "PreToolUse" else HOOK.name
+            groups = json.loads((REPO_ROOT / "hooks/hooks.json").read_text())["hooks"][event]
+            handler = next(item for group in groups for item in group["hooks"] if script in item["command"])
+            argv = shlex.split(handler["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(REPO_ROOT)))
+        done = subprocess.run(argv, input=json.dumps(payload), capture_output=True,
                               text=True, env={**os.environ, **self.env, **(env or {})}, timeout=timeout)
         output = json.loads(done.stdout) if done.stdout.strip() else {}
         return SimpleNamespace(output=output, seconds=time.monotonic() - start, code=done.returncode,
@@ -126,19 +139,59 @@ class World:
         (Path(wt["path"]) / "node_modules" / "m.js").write_text("x", encoding="utf-8")
 
     def r1(self, **options) -> dict:
+        merged = options.pop("merged", True)
         wt = self.create(**options)
         self.work_in(wt)
+        if merged:
+            self.squash(wt)
         return wt
+
+    def squash(self, wt, base="main"):
+        clone = self.work / wt["repoId"]
+        if wt["repoId"] == "demo-a":
+            clone = self.repo
+        branch = wt["branch"].removeprefix("refs/heads/")
+        git(clone, "fetch", "-q", "origin")
+        git(clone, "switch", "-q", base)
+        git(clone, "merge", "--squash", f"origin/{branch}")
+        git(clone, "-c", "user.name=Demo", "-c", "user.email=demo@example.com", "commit", "-qm", "Squash")
+        git(clone, "push", "-q", "origin", base)
+        assert git(clone, "rev-parse", base) == git(clone, "rev-parse", f"origin/{base}")
+
+    def git_tool(self, *arguments, cwd=None, registered=False):
+        cwd = cwd or self.repo
+        command = shlex.join(["git", *arguments])
+        tool = {"tool_name": "Bash", "tool_input": {"command": command}, "tool_use_id": f"git-{command}"}
+        pre = self.fire("PreToolUse", cwd=cwd, registered=registered, **tool)
+        assert pre.code == 0 and pre.output.get("hookSpecificOutput", {}).get("permissionDecision") != "deny", pre
+        done = subprocess.run(["git", *arguments], cwd=cwd, capture_output=True, text=True)
+        self.fire("PostToolUse", cwd=cwd, registered=registered, **tool, tool_response={
+            "output": f"Chunk ID: demo\nProcess exited with code {done.returncode}\nOutput:\n{done.stdout}"})
+        return done
 
     def present(self, wt: dict) -> bool:
         return Path(wt["path"]).exists() and any(item["id"] == wt["id"] for item in self.state()["worktrees"])
 
     def local_branch(self, wt: dict) -> str:
-        main = Path(wt["path"]).parent / Path(wt["path"]).name.split("-")[0]
-        return git(main, "branch", "--list", BRANCH)
+        main = self.repo if wt["repoId"] == "demo-a" else self.work / wt["repoId"]
+        return git(main, "branch", "--list", wt["branch"].removeprefix("refs/heads/"))
 
     def remote_branch(self) -> str:
         return git(self.work / "demo-b-origin.git", "branch", "--list", BRANCH)
+
+    def goal_exit(self, wt):
+        handle = self.shell_handles(wt)[0]
+        state = self.state()
+        terminal = next(row for row in state["terminals"] if row["handle"] == handle)
+        terminal.pop("typed", None)
+        terminal.update(agentIdentity="claude", idle=True, screen=["──────────", "❯ ", "──────────"],
+                        exit_screen=["demo % "], stream=["demo % "])
+        self.save_state(state)
+        result = subprocess.run([sys.executable, "-B", str(SCRIPTS / "orca_session_exit.py"), "--run", "--goal-finished"],
+                                env={**os.environ, **self.env, "ORCA_TERMINAL_HANDLE": handle},
+                                capture_output=True, text=True, timeout=20)
+        self.wait_run()
+        return result, handle
 
     def terminals(self) -> set[str]:
         return {item["handle"] for item in self.state()["terminals"]}
@@ -175,6 +228,7 @@ class World:
         return {key: entry.get("check") for key, entry in self.result()["entries"].items()}
 
     def close(self) -> None:
+        self.retry_lock.close()
         for process in self.processes:
             process.kill()
             process.wait()
@@ -187,7 +241,7 @@ def world(tmp_path):
     instance.close()
 
 
-def test_종료된_워커가_푸시한_작업은_턴이_끝나면_셸_터미널과_워크트리와_로컬_브랜치가_사라지고_원격_브랜치는_남는다(world):
+def test_종료된_워커의_병합된_작업은_턴이_끝나면_셸과_워크트리와_로컬_브랜치가_사라지고_원격_브랜치는_남는다(world):
     # given
     wt = world.r1()
     shell = world.shell_handles(wt)
@@ -198,6 +252,7 @@ def test_종료된_워커가_푸시한_작업은_턴이_끝나면_셸_터미널�
     assert shell and not set(shell) & world.terminals()
     assert not world.present(wt) and world.local_branch(wt) == ""
     assert BRANCH in world.remote_branch()
+    assert not git(world.work / "demo-b", "config", "--get", f"branch.{BRANCH}.remote")
     assert (world.repo.parent / "demo-b").is_dir() and world.repo.is_dir()
 
 
@@ -211,10 +266,10 @@ def test_제거하면_사용자에게_한_줄을_먼저_보이고_다음_프롬�
     again = world.fire("UserPromptSubmit")
     # then
     line = first.output["systemMessage"]
-    assert BRANCH in line and "demo-b" in line and f"origin/{BRANCH}" in line and "deleted the local branch" in line
+    assert BRANCH in line and "demo-b" in line and "origin/main" in line and "Deleted the local branch" in line
     assert "additionalContext" not in json.dumps(first.output)
     context = prompt.output["hookSpecificOutput"]["additionalContext"]
-    assert BRANCH in context and f"origin/{BRANCH}" in context and "systemMessage" not in prompt.output
+    assert BRANCH in context and "origin/main" in context and "systemMessage" not in prompt.output
     assert "Orca cleanup" not in json.dumps(again.output)
 
 
@@ -245,11 +300,11 @@ def test_Dispatch가_실패했거나_읽을_수_없으면_워크트리를_지키
 
 
 @pytest.mark.parametrize(("setup", "check"), [
-    ("unpushed", "unpushed"), ("dirty", "uncommitted"), ("no_upstream", "no-upstream"),
+    ("unpushed", "unpushed"), ("dirty", "uncommitted"), ("no_upstream", "content"),
 ])
 def test_푸시하지_않은_커밋과_커밋하지_않은_변경과_업스트림_없는_브랜치는_각각_그_검사_이름으로_지켜진다(world, setup, check):
     # given
-    wt = world.r1()
+    wt = world.r1(merged=setup != "no_upstream")
     path = Path(wt["path"])
     if setup == "unpushed":
         (path / "more.txt").write_text("m", encoding="utf-8")
@@ -400,6 +455,7 @@ def test_주_클론과_세션이_일하는_워크트리와_자식이_있는_워�
     parent = world.create(name="ABC-130", branch="feature/ABC-130", record=False)
     child = world.create(name="ABC-131", branch="feature/ABC-131", record=False,
                          extra=f" --parent-worktree id:{parent['id']}")
+    world.edit_terminal(world.shell_handles(child)[0], draft="keep child open")
     state = world.state()
     main = next(item for item in state["worktrees"] if item["repoId"] == "demo-b" and item["isMainWorktree"])
     for item in state["worktrees"]:
@@ -474,6 +530,7 @@ def test_출력을_다른_프로그램으로_넘긴_명령도_같은_방식으�
     wt = world.orca(*command.split("|")[0].split()[1:])["result"]["worktree"]
     world.fire("PostToolUse", command)
     world.work_in(wt)
+    world.squash(wt)
     # when
     world.end_turn()
     # then
@@ -769,3 +826,247 @@ def test_작업이_끝난_워크트리에서_기록한_셸의_이전_출력이_�
     # then
     assert handle not in world.terminals()
     assert not world.present(wt)
+
+
+def test_푸시했어도_병합되지_않은_작업트리는_내용_검사_사유와_함께_남긴다(world):
+    # given
+    wt = world.r1(merged=False)
+    before = world.shell_handles(wt)
+    # when
+    world.end_turn()
+    # then
+    assert world.present(wt) and world.shell_handles(wt) == before
+    assert world.reasons()["1"] == "content"
+
+
+def test_병합을_기다리던_작업트리는_다음_만료_시점에_사라진다(world):
+    # given
+    wt = world.r1(merged=False)
+    fake_pull_request(world, state="OPEN", target="main")
+    world.end_turn()
+    assert world.present(wt)
+    world.squash(wt)
+    fake_pull_request(world, state="MERGED", target="main")
+    results_path = orca_cleanup_state.result_path(world.hook_state_path())
+    results = world.result()
+    results["entries"]["1"]["retry_at"] = time.time() - 1
+    orca_cleanup_state.write_results(results_path, results)
+    # when
+    result = subprocess.run([sys.executable, "-B", str(CLEANUP), str(world.hook_state_path()), "--recheck"],
+                            env={**os.environ, **world.env}, capture_output=True, text=True, timeout=20)
+    # then
+    assert result.returncode == 0
+    assert not world.present(wt) and BRANCH in world.remote_branch()
+
+
+def test_같은_저장소의_유휴_작업공간은_원격_브랜치를_지운_뒤에도_정리한다(world):
+    # given
+    wt = world.create(repo="demo-a", record=False)
+    git(wt["path"], "push", "-qu", "origin", BRANCH)
+    git(wt["path"], "push", "-q", "origin", "--delete", BRANCH)
+    shell = world.shell_handles(wt)[0]
+    # when
+    world.end_turn()
+    # then
+    assert not world.present(wt) and shell not in world.terminals()
+    assert not git(world.repo, "branch", "--list", BRANCH)
+
+
+@pytest.mark.parametrize("obstacle", [
+    pytest.param("typed", id="입력_중인_셸을_지킨다"),
+    pytest.param("process", id="셸을_닫아도_별도_프로세스가_있으면_작업공간을_지킨다"),
+    pytest.param("dispatch", id="실패한_Dispatch가_있는_작업공간을_지킨다"),
+    pytest.param("chat", id="터미널_없는_채팅이_열린_작업공간을_지킨다"),
+])
+def test_유휴_후보도_실행_중인_작업이나_실패한_Dispatch가_있으면_정리하지_않는다(world, obstacle):
+    # given
+    wt = world.create(repo="demo-a", record=False)
+    shell = world.shell_handles(wt)[0]
+    if obstacle == "typed":
+        world.edit_terminal(shell, draft="git sta")
+    elif obstacle == "process":
+        world.processes.append(subprocess.Popen(["sleep", "60"], cwd=wt["path"]))
+    else:
+        state = world.state()
+        if obstacle == "chat":
+            state["agents"] = [{"kind": "chat", "state": "done", "worktreeId": wt["id"]}]
+        else:
+            state["dispatches"] = [{"workspace": wt["id"], "state": "failed"}]
+        world.save_state(state)
+    # when
+    world.end_turn()
+    # then
+    assert world.present(wt)
+    assert (shell not in world.terminals()) == (obstacle == "process")
+    assert world.reasons()[f"idle:{wt['id']}"] == {
+        "typed": "terminal", "process": "process", "dispatch": "dispatch", "chat": "agent-open",
+    }[obstacle]
+
+
+def test_새_깃_작업트리만_기록하며_병합된_작업트리와_로컬_브랜치를_함께_지운다(world):
+    # given
+    merged = world.work / "demo-d"
+    existing = world.work / "demo-e"
+    existing.mkdir()
+    (existing / "keep").touch()
+    assert world.git_tool("worktree", "add", str(merged), "-b", "feature/demo-d").returncode == 0
+    assert world.git_tool("worktree", "add", str(existing), "-b", "feature/demo-e").returncode != 0
+    assert world.git_tool("push", "origin", "main").returncode == 0
+    # when
+    world.end_turn()
+    # then
+    assert not merged.exists() and not git(world.repo, "branch", "--list", "feature/demo-d")
+    assert (existing / "keep").exists()
+    assert all("demo-e" not in str(entry) for entry in world.result()["entries"].values())
+
+
+def test_등록된_배시_훅은_분리된_작업트리를_기록하고_기존_배치_차단을_지킨다(world):
+    # given
+    detached, denied = world.work / "detached", world.work / "denied"
+    assert world.git_tool("worktree", "add", "--detach", str(detached), registered=True).returncode == 0
+    command = shlex.join(["git", "worktree", "add", str(denied), "-b", "feature/denied"])
+    denial = world.fire("PreToolUse", registered=True, tool_name="Bash", tool_input={"command": command},
+                        tool_use_id="denied")
+    assert denial.output["hookSpecificOutput"]["permissionDecision"] == "deny"
+    state = orca_status_hook.State.read(world.hook_state_path())
+    assert len(state.git_items) == 1 and state.git_items[0]["path"] == str(detached)
+    assert "denied" not in state.git_pre
+    assert world.git_tool("merge", "--ff-only", "HEAD", registered=True).returncode == 0
+    # when
+    world.end_turn(registered=True)
+    # then
+    assert not detached.exists() and not denied.exists()
+    assert not git(world.repo, "branch", "--list", "feature/denied")
+
+
+def test_git이_기존_빈_경로를_재사용해도_훅은_새_작업트리로_기록하지_않는다(world):
+    # given
+    existing = world.work / "demo-e"
+    existing.mkdir()
+    assert world.git_tool("worktree", "add", "--detach", str(existing), registered=True).returncode == 0
+    assert world.git_tool("merge", "--ff-only", "HEAD", registered=True).returncode == 0
+    # when
+    world.end_turn(registered=True)
+    # then
+    assert existing.exists()
+    assert not orca_status_hook.State.read(world.hook_state_path()).git_items
+
+
+def test_새_로컬_브랜치는_남은_커밋이_있으면_내용_검사_사유와_함께_지킨다(world):
+    # given
+    git(world.repo, "switch", "-qc", "scratch")
+    (world.repo / "local.txt").write_text("local", encoding="utf-8")
+    git(world.repo, "add", "local.txt")
+    git(world.repo, "-c", "user.name=Demo", "-c", "user.email=demo@example.com", "commit", "-qm", "Local")
+    assert world.git_tool("branch", "feature/demo-f").returncode == 0
+    git(world.repo, "switch", "-q", "main")
+    assert world.git_tool("push", "origin", "main").returncode == 0
+    # when
+    world.end_turn()
+    # then
+    assert git(world.repo, "branch", "--list", "feature/demo-f")
+    assert any("feature/demo-f" in n["text"] and "content" in n["text"] for n in world.result()["notices"])
+
+
+def test_검증과_삭제_사이에_커밋이_바뀌면_로컬_브랜치를_지킨다(world):
+    # given
+    branch = "feature/race"
+    assert world.git_tool("branch", branch).returncode == 0
+    git(world.repo, "switch", "-qc", "scratch")
+    (world.repo / "new.txt").write_text("new work", encoding="utf-8")
+    git(world.repo, "add", "new.txt")
+    git(world.repo, "-c", "user.name=Demo", "-c", "user.email=demo@example.com", "commit", "-qm", "New work")
+    new = git(world.repo, "rev-parse", "HEAD")
+    git(world.repo, "switch", "-q", "main")
+    assert world.git_tool("merge", "--ff-only", "HEAD").returncode == 0
+    real_git = shlex.quote(shutil.which("git"))
+    script = world.work / "fake-bin" / "git"
+    script.write_text(
+        f'#!/bin/sh\ncase " $* " in *" update-ref -d refs/heads/{branch} "*)\n'
+        f'  {real_git} -C {shlex.quote(str(world.repo))} update-ref refs/heads/{branch} {new};;\n'
+        f'esac\nexec {real_git} "$@"\n', encoding="utf-8")
+    script.chmod(0o755)
+    # when
+    world.end_turn()
+    # then
+    assert git(world.repo, "rev-parse", branch) == new
+    assert "changed" in world.reasons().values()
+
+
+def test_새_후보나_기다리는_작업이_없는_턴에서는_git을_실행하지_않는다(world, tmp_path):
+    # given
+    log = tmp_path / "git-calls"
+    script = world.work / "fake-bin" / "git"
+    script.write_text(f"#!/bin/sh\necho called >> {shlex.quote(str(log))}\nexit 1\n", encoding="utf-8")
+    script.chmod(0o755)
+    # when
+    world.end_turn()
+    # then
+    assert not log.exists()
+
+
+def fake_pull_request(world, *, state, target):
+    binary = world.work / "fake-bin"
+    real_git = shutil.which("git")
+    proxy = binary / "git"
+    proxy.write_text(
+        f'#!/bin/sh\ncase " $* " in *" remote get-url -- origin "*) echo https://example.com/demo/repo.git; exit 0;; esac\n'
+        f'exec {shlex.quote(real_git)} "$@"\n', encoding="utf-8")
+    gh = binary / "gh"
+    gh.write_text(f"#!/bin/sh\nprintf '%s\\n' '{json.dumps({'baseRefName': target, 'state': state})}'\n", encoding="utf-8")
+    proxy.chmod(0o755)
+    gh.chmod(0o755)
+
+
+def test_열린_PR의_푸시된_작업은_내용_검사에서_실패해_워크트리를_지킨다(world):
+    # given
+    wt = world.r1(merged=False)
+    fake_pull_request(world, state="OPEN", target="main")
+    # when
+    result, shell = world.goal_exit(wt)
+    # then
+    assert result.returncode == 0, result.stderr
+    assert world.present(wt) and world.shell_handles(wt) == [shell]
+    assert world.reasons()["1"] == "content"
+
+
+def test_기본_브랜치에_같은_내용이_있어도_PR이_열려_있으면_정리하지_않는다(world):
+    # given
+    wt = world.r1()
+    shell = world.shell_handles(wt)
+    fake_pull_request(world, state="OPEN", target="main")
+    # when
+    world.end_turn()
+    # then
+    assert world.present(wt) and world.shell_handles(wt) == shell
+    assert world.reasons()["1"] == "pull-request"
+
+
+def test_PR의_develop에만_병합된_작업트리와_로컬_브랜치를_지운다(world):
+    # given
+    clone = world.work / "demo-b"
+    git(clone, "branch", "develop", "main")
+    wt = world.r1(merged=False)
+    world.squash(wt, "develop")
+    fake_pull_request(world, state="MERGED", target="develop")
+    # when
+    world.end_turn()
+    # then
+    assert not world.present(wt) and not world.local_branch(wt)
+    assert any("origin/develop" in item["text"] for item in world.result()["notices"])
+
+
+@pytest.mark.parametrize("owned", [True, False])
+def test_목표를_보고한_자식은_시작_세션의_다음_턴_없이_종료하고_소유한_작업트리만_정리한다(world, owned):
+    # given
+    wt = world.create(agent=True, record=owned)
+    world.work_in(wt, record=owned)
+    world.squash(wt)
+    # when
+    result, handle = world.goal_exit(wt)
+    # then
+    assert result.returncode == 0, result.stderr
+    assert world.present(wt) is not owned
+    assert (handle in world.terminals()) is not owned
+    assert bool(world.local_branch(wt)) is not owned
+    assert BRANCH in world.remote_branch()

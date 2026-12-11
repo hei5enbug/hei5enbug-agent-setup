@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
 import sys
 import time
 from collections.abc import Callable
@@ -50,6 +51,11 @@ def names_reserved_model(raw: str) -> bool:
     return reserved_family(raw) is not None
 
 
+def could_create_git_item(raw: str) -> bool:
+    return bool(os.environ.get("ORCA_USER_DATA_PATH") and os.environ.get("ORCA_TERMINAL_HANDLE")
+                and any(word in raw for word in ("worktree", "branch", "checkout", "switch")))
+
+
 CHECKS = (
     Check("public_boundary_hook.py", "public_boundary_hook"),
     Check("required_checks_hook.py", "required_checks_hook"),
@@ -57,6 +63,7 @@ CHECKS = (
     Check("orca_send_guard.py", "orca_send_guard", needs=("orca",)),
     Check("reserved_cli_model.py", "reserved_cli_model", needs=("claude", "codex"), limit=2.5,
           prefilter=names_reserved_model),
+    Check("orca_status_hook.py", "orca_status_hook", needs=("git ",), limit=2.0, prefilter=could_create_git_item),
 )
 
 

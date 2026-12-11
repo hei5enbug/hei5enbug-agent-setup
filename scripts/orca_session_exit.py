@@ -71,19 +71,71 @@ def exit_agent(handle: str, handoff_owned: bool) -> bool:
     return False
 
 
+def clean_finished_goal(handle: str) -> None:
+    import orca_cleanup_run as cleanup
+    import orca_cleanup_state as shared
+    import orca_status_hook as hook
+
+    shown = hook.orca_run("terminal", "show", "--terminal", handle)
+    try:
+        target = shown["result"]["terminal"]["worktreeId"]
+    except (KeyError, TypeError):
+        return
+    if not isinstance(target, str) or not target:
+        return
+    sample = hook.status_path("cleanup")
+    if sample is None:
+        return
+    rows = cleanup.worktrees_of("--limit", "1000")
+    record = next((row for row in rows or () if row["id"] == target), None)
+    if record is None:
+        return
+    owners = []
+    for path in sample.parent.glob("*.json"):
+        if path.name.endswith(".cleanup.json"):
+            continue
+        state = hook.State.read(path)
+        results = shared.read_results(shared.result_path(path))
+        for created in state.creates:
+            entry = results["entries"].get(str(created.get("seq")), {})
+            if entry.get("state") in shared.DONE_STATES or entry.get("done"):
+                continue
+            owned = entry.get("worktree_id")
+            if not owned and shared.created_during(record, created):
+                owned, _ = cleanup.resolve(created, set())
+            if owned == target:
+                owners.append(path)
+                break
+    if len(owners) != 1:
+        return
+    parent = owners[0]
+    deadline = time.monotonic() + shared.run_seconds()
+    while time.monotonic() < deadline:
+        if shared.start_run(parent, target=target):
+            return
+        if not shared.run_active(parent):
+            return
+        time.sleep(1)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="End the agent in the current Orca terminal after its turn.")
     parser.add_argument("--handoff-owned", action="store_true")
+    parser.add_argument("--goal-finished", action="store_true")
     parser.add_argument("--run", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     handle = os.environ.get("ORCA_TERMINAL_HANDLE")
     if handle and args.run:
-        if exit_agent(handle, args.handoff_owned):
+        if exit_agent(handle, args.handoff_owned and not args.goal_finished):
+            if args.goal_finished:
+                clean_finished_goal(handle)
             return 0
     elif handle:
         command = [sys.executable, "-B", str(Path(__file__).resolve()), "--run"]
         if args.handoff_owned:
             command.append("--handoff-owned")
+        if args.goal_finished:
+            command.append("--goal-finished")
         try:
             subprocess.Popen(command, cwd=os.path.sep, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, close_fds=True, start_new_session=True)

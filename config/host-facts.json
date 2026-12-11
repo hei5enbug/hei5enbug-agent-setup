@@ -2,6 +2,31 @@
   "comment": "Registry of host-capability statements. Add a line here after verifying the statement against the official page; tests/test_host_facts.py fails on an unregistered limitation phrase and on a verified_on older than 30 days.",
   "claims": [
     {
+      "id": "claude-bash-cleanup-pre-post-id",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code exposes the tool-use ID across Bash PreToolUse and PostToolUse.",
+      "doc_url": "https://code.claude.com/docs/en/hooks",
+      "quote": "Runs after Claude creates tool parameters and before processing the tool call. Both event input examples include tool_use_id.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {"file": "docs/guards.md", "contains": "Both hosts provide pre- and post-execution Bash hook events with a shared tool-use ID."}
+      ]
+    },
+    {
+      "id": "codex-bash-cleanup-pre-post-id",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "Codex exposes the tool-use ID across Bash PreToolUse and PostToolUse, and Bash PostToolUse includes failed commands.",
+      "doc_url": "https://developers.openai.com/codex/hooks",
+      "quote": "Tool-call id for this invocation. For Bash, it also runs after commands that exit with a non-zero status.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {"file": "docs/guards.md", "contains": "Both hosts provide pre- and post-execution Bash hook events with a shared tool-use ID."},
+        {"file": "scripts/orca_cleanup_state.py", "contains": "def successful_git_tool("}
+      ]
+    },
+    {
       "id": "codex-resume-marker-timing",
       "host": "codex",
       "kind": "host-fact",

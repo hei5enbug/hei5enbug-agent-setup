@@ -212,7 +212,7 @@ def read_turns(path: str) -> list[Turn]:
     return turns
 
 
-def orca_run(*arguments: str, timeout: float = READ_TIMEOUT_SECONDS) -> dict | None:
+def orca_run(*arguments: str, timeout: float = READ_TIMEOUT_SECONDS, env: dict | None = None) -> dict | None:
     """Run an `orca` command with `--json`; return its parsed result, or None when it failed or took too long."""
     try:
         result = subprocess.run(
@@ -221,6 +221,7 @@ def orca_run(*arguments: str, timeout: float = READ_TIMEOUT_SECONDS) -> dict | N
             text=True,
             timeout=timeout,
             check=False,
+            **({"env": env} if env is not None else {}),
         )
         payload = json.loads(result.stdout)
     except (OSError, subprocess.SubprocessError, ValueError):
@@ -257,6 +258,9 @@ class State:
     fired: set[str] = field(default_factory=set)
     tab_title: str | None = None
     creates: list[dict] = field(default_factory=list)
+    git_pre: dict = field(default_factory=dict)
+    git_items: list[dict] = field(default_factory=list)
+    git_stage: int = 0
     agents: list[dict] = field(default_factory=list)
     terminals: list[dict] = field(default_factory=list)
     cwd: str | None = None
@@ -286,7 +290,7 @@ class State:
         state.fired = {item for item in fired if isinstance(item, str)} if isinstance(fired, list) else set()
         if isinstance(data.get("tab_title"), str):
             state.tab_title = data["tab_title"]
-        for name in ("creates", "agents", "terminals"):
+        for name in ("creates", "agents", "terminals", "git_items"):
             if isinstance(data.get(name), list):
                 setattr(state, name, [item for item in data[name] if isinstance(item, dict)])
         if isinstance(data.get("cwd"), str):
@@ -299,7 +303,9 @@ class State:
         named = data.get("named_creations")
         if isinstance(named, list):
             state.named_creations = [item for item in named if isinstance(item, str)]
-        for name in ("seq", "shown_user", "shown_context"):
+        if isinstance(data.get("git_pre"), dict):
+            state.git_pre = data["git_pre"]
+        for name in ("seq", "shown_user", "shown_context", "git_stage"):
             value = data.get(name)
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 setattr(state, name, int(value))
@@ -313,6 +319,9 @@ class State:
             "fired": sorted(self.fired),
             "tab_title": self.tab_title,
             "creates": self.creates,
+            "git_pre": self.git_pre,
+            "git_items": self.git_items,
+            "git_stage": self.git_stage,
             "agents": self.agents,
             "terminals": self.terminals,
             "cwd": self.cwd,
@@ -569,6 +578,35 @@ def record_creations(event: dict, state: State) -> tuple[str, list[dict]] | None
     return command, creates
 
 
+def record_git(name: str, event: dict, state: State) -> None:
+    command = orca_cleanup_state.git_command(event)
+    cwd, use = event.get("cwd"), event.get("tool_use_id")
+    if not command or not isinstance(cwd, str) or not os.path.isabs(cwd) or not isinstance(use, str):
+        return
+    if name == "PreToolUse":
+        snapshot = orca_cleanup_state.git_snapshot(command, cwd)
+        if snapshot:
+            state.git_pre[use] = snapshot
+            state.git_pre = dict(list(state.git_pre.items())[-orca_cleanup_state.MAX_RECORDS:])
+            state.save()
+        return
+    snapshot = state.git_pre.pop(use, None)
+    if not orca_cleanup_state.successful_git_tool(event, claude=language_guard.detect_host() == "claude"):
+        if snapshot:
+            state.save()
+        return
+    if snapshot and snapshot["cwd"] == cwd and snapshot["command"] == command:
+        item = orca_cleanup_state.confirm_git_creation(snapshot)
+        if item:
+            state.seq += 1
+            state.git_items.append({**item, "seq": state.seq})
+    stage = state.git_items and orca_cleanup_state.ends_stage(command)
+    if stage:
+        state.git_stage = state.seq
+    if snapshot or stage:
+        state.save()
+
+
 def name_created_worktree(event: dict, state: State, recorded: tuple[str, list[dict]] | None) -> str | None:
     if not recorded:
         return None
@@ -631,21 +669,21 @@ def name_created_worktree(event: dict, state: State, recorded: tuple[str, list[d
 def cleanup_step(name: str, event: dict, state: State) -> tuple[str | None, str | None]:
     """Start due worktree or shell cleanup and return the worktree notices for the user and the next prompt."""
     close_terminals = name == "Stop" and any(not row.get("keep") for row in state.terminals)
-    if state.path is None or not (state.creates or close_terminals):
+    discover_idle = name == "Stop" and bool(event.get("session_id"))
+    if state.path is None or not (state.creates or state.git_items or discover_idle or close_terminals):
         return None, None
     cwd = event.get("cwd")
     if isinstance(cwd, str) and cwd != state.cwd:
         state.cwd = cwd
         state.save()
     results = orca_cleanup_state.read_results(orca_cleanup_state.result_path(state.path))
+    items = state.creates + [item for item in state.git_items if item["seq"] <= state.git_stage]
     if (
         name in ("Stop", "UserPromptSubmit")
         and os.environ.get(ORCA_TERMINAL_MARKER)
-        and (close_terminals or orca_cleanup_state.needs_run(state.creates, len(state.agents), results))
+        and (discover_idle or close_terminals or orca_cleanup_state.needs_run(items, len(state.agents), results))
     ):
-        orca_cleanup_state.start_run(state.path, close_terminals=close_terminals)
-    if orca_cleanup_state.run_active(state.path):
-        return None, None
+        orca_cleanup_state.start_run(state.path, close_terminals=close_terminals, discover_idle=discover_idle)
     user = orca_cleanup_state.unseen_notices(results, state.shown_user)
     context = orca_cleanup_state.unseen_notices(results, state.shown_context) if name == "UserPromptSubmit" else []
     if user:
@@ -706,7 +744,7 @@ def handle(event: object) -> dict | None:
     if not applies(event):
         return None
     name = event.get("hook_event_name")
-    if name not in ("Stop", "PostToolUse", "UserPromptSubmit"):
+    if name not in ("Stop", "PreToolUse", "PostToolUse", "UserPromptSubmit"):
         return None
     path = status_path(event.get("session_id"))
     if path is None:
@@ -717,10 +755,16 @@ def handle(event: object) -> dict | None:
 
 def handle_event(name: str, event: dict, state: State) -> dict | None:
     command = None
+    if name == "PreToolUse":
+        if os.environ.get(ORCA_TERMINAL_MARKER):
+            record_git(name, event, state)
+        return None
     if name == "Stop":
         keep_mentioned_terminals(event, state)
         output = handle_stop(event, state)
     elif name == "PostToolUse":
+        if os.environ.get(ORCA_TERMINAL_MARKER):
+            record_git(name, event, state)
         record_terminal(event, state, naming_runner)
         record_own_rename(event, state)
         command = name_created_worktree(event, state, record_creations(event, state))

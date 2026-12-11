@@ -191,3 +191,31 @@ class Repository:
             patches = self.read("patch-id", "--stable", input_text=history)
             self.base_patches[key] = dict(line.split() for line in patches.splitlines())
         return self.base_patches[key]
+
+    def worktrees(self):
+        rows = []
+        for block in self.read("worktree", "list", "--porcelain", "-z").split("\0\0"):
+            if not block:
+                continue
+            row = dict(field.partition(" ")[::2] for field in block.split("\0"))
+            if not Path(row.get("worktree", "")).is_absolute():
+                raise GitError("git worktree list gave an invalid path")
+            rows.append(row)
+        if not rows:
+            raise GitError("git worktree list gave no main clone")
+        return rows
+
+    def branch_ref(self, branch):
+        ref = f"refs/heads/{branch}"
+        out = self.read("for-each-ref", "--format=%(refname)%00%(upstream)", "--", ref)
+        for line in out.splitlines():
+            name, separator, upstream = line.partition("\0")
+            if not separator:
+                raise GitError("git for-each-ref gave an invalid row")
+            if name == ref:
+                return ref, upstream
+        return None
+
+    def branch_birth(self, ref):
+        records = self.read("reflog", "show", "--date=raw", "--format=%H %gD %gs", ref).splitlines()
+        return records[-1] if records else None

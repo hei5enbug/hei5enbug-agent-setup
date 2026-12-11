@@ -188,11 +188,6 @@ protected value into it; the session that needs the file reports it to the user.
   `git status --porcelain --ignored` lists only regenerable caches such as `__pycache__`, `.pytest_cache`, or
   `node_modules`. When a check fails, offer once instead and list the ignored files; remove only what the user
   approves, and otherwise remove a worktree or branch only when the user asks.
-- The plugin's Orca status hook removes a child worktree that this session created, with its eligible shell terminals
-  and local branch, once an agent session ran there and none is open any more, its work is on the remote with
-  nothing uncommitted, only regenerable build output is ignored, and no process or listener is left. It never removes
-  the pull request or the remote branch, and it keeps a worktree it cannot confirm. When later work needs a removed
-  worktree, recreate it from the remote branch with steps 3 and 4: create the worktree, then `git switch <branch>`
-  because the branch exists on `origin`; the hook never removes that worktree again, so "Cleanup when the task ends"
-  covers it. The final report names each worktree the hook removed or kept, from the hook's line, with the remote branch
-  that holds the work or the check that kept it.
+- Follow [Cleanup when the task ends](orca-worktree-status.md#cleanup-when-the-task-ends) for the Orca status
+  hook's removal checks and what remains to check. The final report names each worktree the hook removed or kept,
+  with the base or commit that holds its work or the check that kept it.
