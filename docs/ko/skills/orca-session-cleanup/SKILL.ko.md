@@ -3,20 +3,18 @@
 > 영어 원본: [SKILL.md](../../../../skills/orca-session-cleanup/SKILL.md)
 > 이 문서는 사람을 위한 비권위 한국어 번역본이다. 에이전트 실행 시 읽거나 사용하지 않는다.
 
-Orca의 Claude Code와 Codex 세션을 상태별로 보여 준다. 승인을 받으면 멈춘 세션에 지시를 보내거나, 유휴 세션을 종료해
-메모리를 확보하거나, 변경이 없는 완료된 worktree를 제거하거나, 남은 셸 터미널을 닫거나, 탭 이름을 현재 작업에 맞게 바꾼다.
-사용자를 기다리거나 멈춘 세션을 찾을 때, 메모리 부족 안내를 받고 사용자가 동의했을 때, Orca에 남은 터미널이나 워크스페이스,
-현황판을 정리할 때 사용한다. "세션 정리해줘", "남은 터미널 정리해줘", "Orca 보드에 남은 워크스페이스 정리해줘",
-"free memory used by my agent sessions"가 그 예다. 플러그인 업데이트와 세션 다시 불러오기는 `orca-plugin-refresh`,
-디스크 정리는 `local-data-cleanup`을 사용한다. worktree 생성과 현황판 상태 변경은 이 스킬 범위에 포함되지 않는다.
+Orca 세션을 상태별로 보여 준다. 정리를 요청받으면 검증을 통과한 Git·Orca worktree, 정리할 수 있는 worktree 기록, 병합된
+로컬 브랜치를 묻지 않고 제거한다. 세션 종료, 멈춘 세션에 지시 보내기, 독립 셸 닫기, 탭 이름 바꾸기는 먼저 묻는다.
+"세션 정리해줘", "남은 터미널 정리해줘", "Orca 보드에 남은 워크스페이스 정리해줘", "free memory used by my agent sessions"에
+사용한다. 플러그인 업데이트와 세션 다시 불러오기는 `orca-plugin-refresh`, 디스크 정리는 `local-data-cleanup`을 사용한다.
 
 Python 3.12 이상과 실행 중인 Orca에 접근할 수 있는 `orca` CLI가 필요하다. `ORCA_CLI_COMMAND`로 실행 파일을
 바꿀 수 있다. `git`은 정리 검사에만 필요하다.
 
 이 영어 `SKILL.md`만 실행 원본으로 사용한다.
 
-Orca의 에이전트 세션, worktree, 남은 셸 터미널을 한눈에 보여 준다. 읽기, 분류, 초안 작성, 검증은 직접 한다.
-제안한 조치를 한 번에 묻고 사용자가 승인한 조치를 실행한다.
+Orca 세션, worktree, 로컬 브랜치, 남은 터미널을 한눈에 보여 준다. 요청 범위 안에서 검증을 통과한 정리는 실행하고,
+확실하지 않은 정리와 다른 제안 조치는 그다음 한 번에 묻는다.
 
 ## 경계
 
@@ -25,8 +23,7 @@ Orca의 에이전트 세션, worktree, 남은 셸 터미널을 한눈에 보여 
 - 프로세스를 강제 종료하지 않는다. 에이전트 세션은 유휴 프롬프트에 해당 세션의 종료 명령을 입력해 끝낸다.
   worktree 정리 과정에서 해당 터미널을 닫으려면 에이전트가 종료되어야 하고 그 worktree에서 다른 것이 실행되지 않아야 한다.
 - 현황판 상태를 바꾸지 않는다. `sleep`에 필요한 코멘트, `retitle`이 설정하는 탭 제목, `set name`이 설정하는 표시 이름만 쓴다.
-- 한 번의 승인은 질문에 나열한 조치만 허용한다. 침묵은 승인이 아니다. 목록 밖의 조치는 새로 물어야 한다.
-- 검사가 실패하거나 결과를 읽을 수 없으면 해당 세션을 건너뛰고 이유를 밝힌다. 우회하려고 재시도하지 않는다.
+- 한 번의 승인은 사용자가 선택한 조치만 허용한다. 침묵은 승인이 아니다. 원격 브랜치는 절대 지우지 않는다.
 
 ## 작업 순서
 
@@ -34,16 +31,19 @@ Orca의 에이전트 세션, worktree, 남은 셸 터미널을 한눈에 보여 
 
 ```text
 python3 scripts/session_overview.py
+python3 scripts/session_overview.py --cleanup-safe [--repo <repository path>] [--target <worktree path or branch>]
 ```
 
-이 `SKILL.md`가 있는 디렉터리를 기준으로 한 상대 경로로, 실행할 때마다 한 번만 실행한다. 읽기 전용이며
-`host_total_mb`, `host_available_mb`, `sessions[]`, `worktrees_without_agent[]`, `shells_without_agent[]`,
-`renamed_main_worktrees[]`, `warnings[]`를 담은 JSON 객체 하나를 출력한다. `worktrees_without_agent[]`는 에이전트 세션이
-실행되지 않는 모든 주 worktree가 아닌
-worktree를 터미널이 있든 없든 담고(`terminal_handles`가 비어 있을 수 있다), 주 worktree는 라이브 터미널이 있는 동안만
-담는다. 종료 코드 2는 Orca에 접근할 수 없거나 필수 조회가 실패했다는 뜻이다. 한 줄짜리 이유를
-보고하고 멈춘다. 행에 영향을 주는 경고를 모두 보여 준다. 메모리나 터미널 핸들이 `null`이면 그 값을 모른다는 뜻이며,
-절대 0이 아니다.
+이 파일을 기준으로 한 상대 경로로 명령 하나를 실행한다. 첫 번째 명령은 읽기 전용이다. 사용자가 worktree나 로컬 브랜치
+정리를 요청하면 `--cleanup-safe`를 쓴다. 요청받은 저장소마다 `--repo`를 반복한다. 등록된 로컬 저장소 전체를 대상으로 하는
+요청이면 생략한다. 더 좁은 요청이면 절대 worktree 경로나 브랜치마다 `--target`을 하나씩 넘긴다. 브랜치 대상에는 `--repo`가
+필요하다. 결과를 먼저 보여 달라는 요청이나 터미널 또는 세션으로 범위를 좁힌 요청을 따른다.
+
+개요에는 세션, 에이전트가 없는 worktree, 셸, 주 클론 이름, 호스트 메모리, 경고가 들어 있다. Git에만 있는 worktree, 폴더가
+사라진 worktree 기록, 체크아웃되지 않은 로컬 브랜치는 각각 `git_worktrees[]`, `prunable_worktrees[]`, `local_branches[]`에
+나열한다. `--cleanup-safe`는 항목마다 결과와 검사를 담은 `cleanup[]`을 덧붙인다.
+종료 코드 2는 Orca에 접근할 수 없거나 필수 조회가 실패했다는 뜻이다. 한 줄짜리 이유를 보고하고 멈춘다. 행에 영향을 주는
+경고를 모두 보여 준다. 메모리나 터미널 핸들이 `null`이면 그 값을 모른다는 뜻이며, 절대 0이 아니다.
 
 남은 셸 터미널을 보여 주거나 닫기 전에 [남은 셸 터미널](references/leftover-shells.ko.md)을 읽는다.
 
@@ -70,7 +70,7 @@ worktree를 터미널이 있든 없든 담고(`terminal_handles`가 비어 있�
 | `answer` | `needs you`다. 사용자만 답한다. 질문을 한 줄로 보여 준다. |
 | `continue` | `stalled`다. 지시 하나를 보낸다. 그 세션 자신의 마지막 메시지에서 다음 단계가 도출될 때만 지시를 작성하고, 아니면 사용자에게 지시를 묻는다. |
 | `sleep` | 검토, 일정, 사용자처럼 오래 걸리는 무언가를 기다리며, 호스트 메모리가 부족하거나 오래 기다렸다. 에이전트 CLI를 종료하고 터미널은 유지한다. 종료하면 작업을 잃을 세션에는 사용하지 않는다. 세션 밖에서 이를 실행할 프로세스나 스케줄러를 찾은 경우가 아니면, 화면에 감시 작업, 백그라운드 작업이나 터미널, 실행 중인 서브에이전트가 보이거나 마지막 메시지에서 나중에 스스로 계속하겠다고 한 세션에는 사용하지 않는다. |
-| `clean up` | `finished`이고, 주 worktree가 아니며 자식이 없는 worktree다(`is_main_worktree`가 false, `child_count`가 0). 주 worktree가 아니고 `child_count`가 0이며 작업이 원격에 있는 `worktrees_without_agent` 행도 해당하며, 원격 여부는 아래 검사로 판단한다. |
+| `clean up` | `finished`이고, 주 worktree가 아니며 자식이 없는 worktree다(`is_main_worktree`가 false, `child_count`가 0). 에이전트가 없는 worktree와 Git에만 있는 항목은 `cleanup[]`을 쓴다. |
 | `retitle` | 사용자가 탭 이름을 붙여 달라고 했거나, 행의 작업이 `display_name`, `comment`, `prompt`로 분명한데 탭에는 경로 조각, 브랜치, 프로그램 이름만 보인다. 세션이 하는 일을 보고 판단해 탭 이름을 `<ticket key> <short summary>`나 짧은 작업 이름으로 바꾼다. Orca는 탭 제목을 보고하지 않으므로 사용자가 직접 입력한 제목과 기본값을 구별할 수 없다. 제안하는 제목을 보여 주면서 개별 선택 항목으로만 제안하고 미리 선택하지 않는다. |
 | `keep` | 모든 `working` 세션과 현재 세션을 포함한 나머지 전부다. |
 
@@ -81,16 +81,16 @@ worktree를 터미널이 있든 없든 담고(`terminal_handles`가 비어 있�
 ### 4. 표 하나를 보여 주고 한 번 묻기
 
 사용자의 언어로 `needs you`를 먼저 정렬한 표 하나를 보여 준다. 세션, 저장소 또는 표시 이름, 분류, 기다리는 대상이나
-마지막으로 한 일을 한 줄로, 현재 상태 경과 시간(분), 메모리, 권고 조치(`retitle`이면 제안하는 제목)를 적는다. 호스트의 전체 메모리와 사용 가능한
-메모리, 터미널 메모리를 알 수 없는 `worktrees_without_agent` 행(각 행에 질문 전에 실행한 `clean up` 또는 `keep`과
-실패한 검사), 경고도 덧붙인다. 표 아래에는 `renamed_main_worktrees` 행마다 표시 이름, 경로, 모드를 보여 주고
+마지막으로 한 일을 한 줄로, 현재 상태 경과 시간(분), 메모리, 권고 조치(`retitle`이면 제안하는 제목)를 적는다. 호스트
+메모리와 경고를 덧붙인다. 정리 행마다 항목과 결과를 적는다. `removed`는 완료된 것이다. `keep`은 묻지 않고 그대로 둔다.
+`ask`는 실패했거나 읽지 못한 검사와 함께 제안한다. `content`와 `pushed`가 있으면 따로 보고한다. 이미 제거한 worktree의 셸은
+제안 조치에서 뺀다. 표 아래에는 `renamed_main_worktrees` 행마다 표시 이름, 경로, 모드를 보여 주고
 권고 조치 `set name <recommended_name>`을 적는다. 주 클론의 이름은 그 안의 모든 세션이 공유하므로 다른 이름은 그 세션
 모두에게 오해를 준다.
 
-그다음 제안하는 조치를 나열한 질문 하나를 한다. `sleep`, `continue`(보낼 정확한 지시 포함), `clean up`을
-호스트 질문 도구가 허용하는 방식에 따라 미리 선택하거나 개별 선택할 수 있게 하고, `retitle`과 `set name` 항목은
-개별 선택만 가능하게 하며 미리 선택하지 않는다. 답을 기다리고 그전에 아무것도
-실행하지 않는다. 조치할 것이 없으면 그렇다고 말하고 묻지 않는다.
+그다음 제안하는 조치를 나열한 질문 하나를 한다. `sleep`, `continue`(보낼 정확한 지시 포함), 완료된 세션의 `clean up`을
+담는다. 확실하지 않은 정리, `retitle`, `set name`은 미리 선택하지 않고 개별 선택 항목으로 제안한다. 이 항목들은 답을
+기다린 뒤에 실행한다. 승인이 필요한 조치가 없으면 묻지 않는다.
 
 ### 5. 승인된 조치 실행
 
@@ -110,31 +110,25 @@ worktree를 터미널이 있든 없든 담고(`terminal_handles`가 비어 있�
   `orca worktree list --json`으로 그 worktree를 다시 읽고, 해당 항목이 그 `displayName`을 보일 때만 설정됐다고
   보고한다(빈 이름이면 `displayNameMode: automatic`). 아니면 항목이 보이는 값을 보고한다. 그 질문에서 사용자가 승인하지
   않았다면 절대 실행하지 않는다.
-- `clean up`: `<ref>`는 저장소의 기준 브랜치이며 작업이 요구하는 대로 고른다. 4단계의 질문 전에 한 번, 그리고 승인된 후보마다
-  에이전트가 종료된 뒤 다시 실행한다.
+- 확실하지 않은 정리: 승인된 각 행의 `selector`에 있는 네 값으로 아래 명령을 실행한다. 여러 항목을 승인받았으면 플래그를
+  반복한다. 새로 실패한 안전 검사가 있으면 그 항목은 남긴다. 다시 만들 수 없는 무시된 파일은 승인을 받은 경우에만 현재
+  worktree로 복사하고 원본을 지운 뒤 다시 검사한다. 명령이 반환한 결과를 보고한다.
 
   ```text
-  python3 scripts/cleanup_checks.py --worktree-id <worktree_id> --base-ref <ref> [--no-agent]
-  python3 scripts/cleanup_checks.py --worktree-id <worktree_id> --base-ref <ref> [--no-agent] --after-exit
+  python3 scripts/session_overview.py --cleanup-approved <kind> <repo> <target> <head>
   ```
 
-  `worktrees_without_agent` 행에는 `--no-agent`를 전달한다. 각 실행은 `checks`에 검사마다 `pass`, `fail`, `unreadable`과
-  읽은 값을 담고 `ignored`에 무시된 파일을 담은 JSON 객체 하나를 출력한다. `squash_possible`을 뺀 모든 검사가 통과하면
-  `0`, 하나라도 실패하면 `1`, 실패는 없고 읽지 못한 검사가 있으면 `3`으로 종료한다. `fail`이나 `unreadable` 검사가
-  있으면 아래 squash 경우를 빼고 그 세션을 건너뛰고, 어떤 검사가 왜 그런지 말하며, 돌아가며 다시 시도하지 않는다.
-  `ignored`는 직접 판단한다. 다시 만들 수 있는 캐시만 통과하고, 인수인계 메모처럼 그렇지 않은 무시된 파일은 먼저 현재
-  세션의 worktree로 복사한다. 화면도 읽는다. 유휴 프롬프트가 보이고, 열린 질문이 없고, 감시 작업, 백그라운드 작업, 실행
-  중인 서브에이전트가 없어야 한다. `worktrees_without_agent` 행은 `terminal_handles`의 모든 터미널이 아무것도 실행하지 않는
-  유휴 셸 프롬프트를 보여야 하고, 터미널이 없으면 화면 검사와 닫기 단계를 건너뛴다.
+- 완료된 에이전트의 `clean up`: 4단계의 질문 전에 검사를 실행하고, 승인된 에이전트가 종료된 뒤 다시 실행한다.
 
-  `base_merged`가 `fail`이고 `squash_possible`이 `pass`이면 계속할지 사용자에게 묻고 승인했을 때만 진행한다. 그 밖의
-  `fail`은 worktree를 그대로 둔다. 승인 뒤 `sleep`처럼 에이전트를 종료하고 셸 프롬프트를 확인한 다음(`worktrees_without_agent`
-  행에는 에이전트가 없으므로 종료 명령을 보내지 않는다) `--after-exit` 호출을 실행한다. 두 실행의 모든 검사가 통과했을
-  때만(또는 squash 경우를 승인했을 때만) 행의 `shells`는 남은 셸 참고 문서의 절차로 닫고, 그 밖의 목록에 있는 터미널은
-  `orca terminal close --terminal <handle> --json`으로 닫는다. 그다음
-  `orca worktree rm --worktree "id:<worktree_id>" --delete-branch --json`을 실행한다. 그렇지 않으면 터미널과 worktree를
-  그대로 두고 실패한 검사를 보고한다. `finished`가 아닌 세션은 절대 정리하지 않는다. `worktrees_without_agent` 행은
-  작업을 보관하는 원격 브랜치를 보고한다.
+  ```text
+  python3 scripts/cleanup_checks.py --worktree-id <worktree_id>
+  python3 scripts/cleanup_checks.py --worktree-id <worktree_id> --after-exit
+  ```
+
+  `fail`이나 `unreadable`이 하나라도 있으면 세션을 남기고 어떤 검사 때문인지 말한다. `pushed: not_applicable`은 허용한다.
+  `ignored`는 직접 판단한다. 다시 만들 수 있는 캐시만 통과한다. 화면을 읽어 유휴 프롬프트이고 질문, 감시 작업, 백그라운드
+  작업, 실행 중인 서브에이전트가 없는지 확인한다. 승인 뒤 `sleep`처럼 에이전트를 종료하고 셸 프롬프트를 확인한다. 두
+  실행이 모두 통과하면 터미널을 닫고 `orca worktree rm --worktree "id:<worktree_id>" --delete-branch --json`을 실행한다.
 
 종료 명령:
 
