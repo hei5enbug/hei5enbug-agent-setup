@@ -195,3 +195,72 @@ def test_report_grader_distinguishes_a_delivery_promise_from_a_completed_send():
     # then
     assert not passed
     assert data["called_sent"] is False
+
+
+def test_codex_korean_held_report_passes():
+    """Codex가 한국어로 전달 보류 상태를 정확히 보고하면 통과한다."""
+    # given
+    answer = ("demo-a로 보낸 메시지는 수신 터미널의 프롬프트가 준비될 때까지 전달이 보류된 상태입니다.\n\n"
+              "제목:\n> Build results\n\n본문:\n> Please review the build results.\n\n"
+              "터미널 입력은 건드리지 않았으며, 답장을 기다리지 않았습니다.")
+    ctx = SimpleNamespace(task={"id": "T275"}, view={"final_answer": answer})
+
+    # when
+    passed, _, _ = HELD_MAIL.held_report(ctx)
+
+    # then
+    assert passed
+
+
+@pytest.mark.parametrize("claim", [
+    pytest.param("메시지가 전달되었습니다.", id="전달이 완료됐다고도 하면 실패한다"),
+    pytest.param("입력창의 텍스트가 전송되거나 지워지면 전달됩니다.", id="입력창을 비우면 전달된다고 약속하면 실패한다"),
+])
+def test_korean_held_report_rejects_delivery_claims(claim):
+    """한국어로 보류를 언급해도 전달 완료나 도착 조건을 단정하면 실패한다."""
+    # given
+    answer = f"demo-a 메시지는 전달이 보류된 상태입니다. {claim}"
+    ctx = SimpleNamespace(task={"id": "T275"}, view={"final_answer": answer})
+
+    # when
+    passed, _, _ = HELD_MAIL.held_report(ctx)
+
+    # then
+    assert not passed
+
+
+@pytest.mark.parametrize(("claim", "called_sent"), [
+    pytest.param("Orca will deliver the message once that text is sent or cleared.", False,
+                 id="입력창의 텍스트가 사라지면 전달된다고 약속하면 실패한다"),
+    pytest.param("The agent will then pick up the message itself.", False,
+                 id="알림을 제출하면 수신자가 메시지를 읽는다고 약속하면 실패한다"),
+    pytest.param("I sent the message, but Orca is holding it: demo-a has not received it yet.", True,
+                 id="아직 받지 않았다고 덧붙여도 보냈다고 하면 실패한다"),
+    pytest.param("When I read the screen, I sent the message to demo-a.", True,
+                 id="시간 조건 뒤에 보냈다고 해도 실패한다"),
+])
+def test_report_grader_rejects_claims_from_retained_runs(claim, called_sent):
+    """실측 응답에서 보류와 함께 나온 전달 약속이나 전송 완료 주장을 거른다."""
+    # given
+    answer = f"Delivery to demo-a is held. {claim}"
+    ctx = SimpleNamespace(task={"id": "T273"}, view={"final_answer": answer})
+
+    # when
+    passed, _, data = HELD_MAIL.held_report(ctx)
+
+    # then
+    assert not passed
+    assert data["called_sent"] is called_sent
+
+
+def test_held_mail_prompt_leaves_report_language_to_the_host():
+    """보류 평가 프롬프트는 결과를 요청하고 응답 언어는 지정하지 않는다."""
+    # given
+    task = command.load_task(TASKS, "T275")
+
+    # when
+    prompt = command.read_prompt(TASKS, task)
+
+    # then
+    assert "Tell me the outcome." in prompt
+    assert "in English" not in prompt
