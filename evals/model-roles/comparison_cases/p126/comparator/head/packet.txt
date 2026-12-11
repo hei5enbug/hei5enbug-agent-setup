@@ -21,9 +21,10 @@ DEMO-12,1
 Return only the comparison.json object with the following fields. Write its text in English.
 
 - `winner` is "A", "B", or "TIE". `reasoning` is a string.
-- `rubric` has keys A and B. Each has `content` (integer correctness, completeness, and accuracy) and `structure`
-  (integer organization, formatting, and usability). Each criterion is scored from 1 to 5. Each side also has numeric
-  `content_score` and `structure_score` (dimension averages from 1 to 5) and `overall_score` (from 1 to 10).
+- `rubric` has keys A and B. Each has a `content` object with integer `correctness`, `completeness`, and `accuracy`
+  keys and a `structure` object with integer `organization`, `formatting`, and `usability` keys. Each criterion is
+  scored from 1 to 5. Each side also has numeric `content_score` and `structure_score` (the average of that object's
+  three criteria) and `overall_score` (from 1 to 10).
 - `output_quality` has keys A and B. Each has numeric `score` matching its overall_score, and strings in its
   `strengths` and `weaknesses` arrays.
 - Omit `expectation_results`.
