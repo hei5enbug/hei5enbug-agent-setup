@@ -149,7 +149,8 @@ repository's worktree, also in a task that changes several repositories; the tic
   is answering a prompt or has unsent input. The recipient reads mail with
   `orca orchestration check --terminal "$ORCA_TERMINAL_HANDLE" --json` when notified.
 - If the send reports that delivery is held or waits, report the message as held. Make no claim that it was sent
-  or when it will arrive. Unless the stop rule below already applies, run
+  or when it will arrive: say Orca queued it and delivery is held, never call it sent, and promise no action that
+  will deliver it. Unless the stop rule below already applies, run
   `orca terminal read --terminal <handle> --screen --json` once, with the send's `--environment` for a paired server.
   Take the first matching action.
 
@@ -161,7 +162,8 @@ repository's worktree, also in a task that changes several repositories; the tic
   | Local Claude Code, idle, empty rendered input line, exact Orca wake notice addressed to that terminal in `draft` | Wake once with `orca terminal send --terminal <handle> --text '<draft>' --enter`. Take the notice verbatim from the JSON as one literal argument, using single quotes to preserve its backticks. Let the send guard recheck the state, then read the rendered screen again. |
   | Any other recipient, including an idle Codex terminal or a paired server | Leave the terminal untouched and tell the user the message is held. |
 
-  Determine turn state from the recipient's own host record using
+  Determine turn state from the recipient's own host record: read its terminal marker with `read_marker(<handle>)` in
+  `skills/orca-plugin-refresh/scripts/refresh_core.py` and pass the marker's `transcript_path` to
   [`record_state`](../skills/orca-plugin-refresh/scripts/refresh_host_record.py), which uses `claude_turn` for Claude Code.
   An empty rendered input line alone gives no turn state. The wake exception is for the local terminal that the
   unqualified command targets. Leave other routes untouched.
