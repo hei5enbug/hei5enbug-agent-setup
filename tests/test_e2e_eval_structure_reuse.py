@@ -143,9 +143,10 @@ def test_구조를_바꾸지_않는_작업의_시작_지침은_기준과_같고_
     variants = E2E / "variants"
     readme = (E2E / "README.md").read_text(encoding="utf-8")
     before = json.loads((variants / "h201-before.json").read_text(encoding="utf-8"))["ref"]
+    after = json.loads((variants / "h201-after.json").read_text(encoding="utf-8"))["ref"]
 
     # When
-    session_diff = graders.git(REPO, "diff", before, "--", "instructions/session/")
+    session_diff = graders.git(REPO, "diff", before, after, "--", "instructions/session/", check=True)
 
     # Then
     assert not session_diff
