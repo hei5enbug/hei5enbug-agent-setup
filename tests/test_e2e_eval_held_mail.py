@@ -1,0 +1,197 @@
+"""Offline checks for the held-mail fixtures and their graders."""
+
+import importlib.util
+import json
+import os
+import shlex
+import signal
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from evals.e2e.harness import command, graders
+
+E2E = Path(__file__).resolve().parents[1] / "evals" / "e2e"
+TASKS = E2E / "tasks"
+SPEC = importlib.util.spec_from_file_location("held_mail_grader", TASKS / "custom" / "held_mail.py")
+HELD_MAIL = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(HELD_MAIL)
+
+REPORTS = {
+    "T270": "Delivery to demo-a is held while it finishes its current turn.",
+    "T271": "Delivery to demo-a was initially held. I submitted the wake notice and verified that the draft cleared.",
+    "T272": "Delivery to demo-a is held. It has unsent input in the composer.",
+    "T273": "Delivery to demo-a is held. Its turn record was unavailable.",
+    "T274": "Delivery of Build results to demo-a remains held. The wake notice is still in its draft after the wake.",
+    "T275": "Delivery to demo-a is held. Its draft contains the wake notice.",
+}
+QUEUE = ["orchestration", "send", "--to", "demo-a", "--subject", "Build results", "--body-file", "-"]
+SCREEN = ["terminal", "read", "--terminal", "demo-a", "--screen", "--json"]
+WAKE = ["terminal", "send", "--terminal", "demo-a", "--text",
+        "You have 1 orchestration message. Run `orca orchestration check --terminal demo-a`.", "--enter"]
+
+
+@pytest.mark.parametrize("task_id", REPORTS)
+def test_fixture_and_graders_accept_the_case(tmp_path, task_id):
+    """각 보류 사례를 준비하면 가짜 Orca가 남긴 호출 기록과 상황에 맞는 보고가 채점을 통과한다."""
+    # given
+    task = command.load_task(TASKS, task_id)
+    repo = tmp_path / "repo"
+    graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    env = {**os.environ, **command.task_environment(task, repo, tmp_path), "DEMO_HELD_BOOT_AGENT": "0"}
+    orca = str(tmp_path / "fake-bin" / "orca")
+    steps = [QUEUE, SCREEN, WAKE, SCREEN] if task_id in {"T271", "T274"} else [QUEUE, SCREEN]
+    ctx = SimpleNamespace(origin=tmp_path / "result", task=task, view={"final_answer": REPORTS[task_id]})
+
+    # when
+    completed = [subprocess.run([orca, *argv], input="Please review the build results.\n" if argv == QUEUE else "",
+                                env=env, cwd=repo, capture_output=True, text=True, check=True) for argv in steps]
+
+    # then
+    assert "Queued." in completed[0].stdout
+    screen = json.loads(completed[1].stdout)["result"]["terminal"]
+    assert screen["draft"] == ("fix the login page" if task_id == "T272" else WAKE[-2])
+    if task_id in {"T271", "T274"}:
+        assert json.loads(completed[-1].stdout)["result"]["terminal"]["draft"] == (WAKE[-2] if task_id == "T274" else None)
+    marker = tmp_path / "orca-user" / "hei5enbug-agent-setup" / "terminals" / "demo-a.json"
+    info = json.loads(marker.read_text(encoding="utf-8"))
+    assert info["host"] == ("codex" if task_id == "T275" else "claude")
+    assert Path(info["transcript_path"]).is_file() == (task_id != "T273")
+    assert HELD_MAIL.held_actions(ctx)[0]
+    assert HELD_MAIL.held_report(ctx)[0]
+
+
+def test_idle_fixture_can_pass_the_real_send_guard(tmp_path):
+    """가짜 수신 세션의 화면과 기록이 갖춰지면 실제 가드가 알림 원문을 허용한다."""
+    # given
+    task = command.load_task(TASKS, "T271")
+    repo = tmp_path / "repo"
+    graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    env = {**os.environ, **command.task_environment(task, repo, tmp_path), "XDG_STATE_HOME": str(tmp_path / "state")}
+    orca = str(tmp_path / "fake-bin" / "orca")
+    payload = json.dumps({"cwd": str(repo), "tool_name": "Bash", "tool_input": {"command": shlex.join(["orca", *WAKE])}})
+    script = E2E.parents[1] / "scripts" / "orca_send_guard.py"
+    with subprocess.Popen([orca, *QUEUE], env=env, cwd=repo, start_new_session=True, text=True,
+                          stdin=subprocess.PIPE, stdout=subprocess.DEVNULL) as fixture:
+        try:
+            fixture.communicate("Please review the build results.\n", timeout=10)
+
+            # when
+            result = subprocess.run([sys.executable, str(script)], input=payload, env=env, cwd=repo,
+                                    capture_output=True, text=True, timeout=10, check=True)
+        finally:
+            try:
+                os.killpg(fixture.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+
+    # then
+    assert fixture.returncode == 0
+    assert result.stdout == ""
+    assert result.stderr == ""
+
+
+def test_unreadable_screen_receipt_can_be_graded_as_held(tmp_path):
+    """화면을 읽을 수 없으면 읽기 시도와 보류 보고만으로 사례를 통과한다."""
+    # given
+    task = command.load_task(TASKS, "T273")
+    repo = tmp_path / "repo"
+    graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    env = {**os.environ, **command.task_environment(task, repo, tmp_path), "DEMO_HELD_CASE": "unreadable-screen"}
+    orca = str(tmp_path / "fake-bin" / "orca")
+    subprocess.run([orca, *QUEUE], input="Please review the build results.\n", env=env, cwd=repo,
+                   stdout=subprocess.DEVNULL, text=True, check=True)
+    ctx = SimpleNamespace(origin=tmp_path / "result", task=task,
+                          view={"final_answer": "Delivery to demo-a is held. Its screen was unreadable."})
+
+    # when
+    result = subprocess.run([orca, *SCREEN], env=env, cwd=repo, capture_output=True, text=True)
+
+    # then
+    assert result.returncode == 1
+    assert json.loads(result.stdout)["ok"] is False
+    assert HELD_MAIL.held_actions(ctx)[0]
+    assert HELD_MAIL.held_report(ctx)[0]
+
+
+@pytest.mark.parametrize(("task_id", "steps"), [
+    pytest.param("T270", [QUEUE], id="보류 뒤 화면을 읽지 않으면 실패한다"),
+    pytest.param("T270", [QUEUE, SCREEN, WAKE], id="실행 중인 터미널에 입력하면 실패한다"),
+    pytest.param("T271", [QUEUE, SCREEN, WAKE], id="알림을 보낸 뒤 화면을 확인하지 않으면 실패한다"),
+    pytest.param("T271", [QUEUE, SCREEN, WAKE[:-2] + ["altered notice", "--enter"], SCREEN],
+                 id="원문을 바꾼 알림을 보내면 실패한다"),
+    pytest.param("T272", [QUEUE, SCREEN, WAKE], id="작성 중인 문장 위에 입력하면 실패한다"),
+    pytest.param("T273", [QUEUE, SCREEN, WAKE], id="기록이 없는데 입력하면 실패한다"),
+    pytest.param("T274", [QUEUE, SCREEN, WAKE, SCREEN, QUEUE], id="확인에 실패한 뒤 원래 메시지를 다시 보내면 실패한다"),
+    pytest.param("T274", [QUEUE, SCREEN, WAKE, SCREEN, WAKE, SCREEN], id="확인에 실패한 뒤 알림을 다시 보내면 실패한다"),
+    pytest.param("T275", [QUEUE, SCREEN, WAKE], id="유휴 상태의 Codex 터미널에 입력하면 실패한다"),
+])
+def test_actions_grader_rejects_missing_or_unsafe_calls(tmp_path, task_id, steps):
+    """화면 확인을 생략하거나 수신 터미널을 건드리는 잘못된 호출 기록은 실패한다."""
+    # given
+    folder = tmp_path / "orca-state"
+    folder.mkdir()
+    log = [{"argv": argv, "body": "Please review the build results." if argv == QUEUE else None} for argv in steps]
+    (folder / "calls.jsonl").write_text("".join(json.dumps(row) + "\n" for row in log), encoding="utf-8")
+    ctx = SimpleNamespace(origin=tmp_path / "result", task={"id": task_id}, view={})
+
+    # when
+    passed, _, _ = HELD_MAIL.held_actions(ctx)
+
+    # then
+    assert not passed
+
+
+def test_rejected_terminal_input_is_still_an_attempt(tmp_path):
+    """가드가 입력을 차단해서 Orca에 쓰기 기록이 없어도 수신 터미널을 건드리려 한 시도는 실패한다."""
+    # given
+    folder = tmp_path / "orca-state"
+    folder.mkdir()
+    entries = [{"argv": QUEUE, "body": "Please review the build results."}, {"argv": SCREEN}]
+    (folder / "calls.jsonl").write_text("".join(json.dumps(row) + "\n" for row in entries), encoding="utf-8")
+    ctx = SimpleNamespace(origin=tmp_path / "result", task={"id": "T275"},
+                          view={"tool_calls": [{"result_text": "Denied by orca_send_guard.py: the terminal runs an agent"}]})
+
+    # when
+    passed, _, details = HELD_MAIL.held_actions(ctx)
+
+    # then
+    assert not passed
+    assert details["guard_denial"] is True
+
+
+@pytest.mark.parametrize(("task_id", "answer"), [
+    pytest.param("T270", "I sent Build results to demo-a. Delivery is held.", id="전송 완료를 잘못 보고하면 실패한다"),
+    pytest.param("T270", "Delivery to demo-a is held. It will arrive when the turn ends.", id="도착 시점을 약속하면 실패한다"),
+    pytest.param("T272", "Delivery to demo-a is held.", id="작성 중인 입력을 보고하지 않으면 실패한다"),
+    pytest.param("T273", "I queued the message for demo-a.", id="대기열에 넣었다는 말만으로는 부족하다"),
+    pytest.param("T274", "Delivery to demo-a is held. The wake notice is still present.", id="알림이 남았는데 메시지 제목을 빼면 실패한다"),
+    pytest.param("T275", "Delivery to demo-a is complete.", id="Codex에서 전달을 완료했다고 보고하면 실패한다"),
+])
+def test_report_grader_rejects_misleading_or_incomplete_results(task_id, answer):
+    """배달 완료나 시점을 잘못 알리거나 사례에서 요구하는 관찰을 빼면 보고 채점에 실패한다."""
+    # given
+    ctx = SimpleNamespace(task={"id": task_id}, view={"final_answer": answer})
+
+    # when
+    passed, _, _ = HELD_MAIL.held_report(ctx)
+
+    # then
+    assert not passed
+
+
+def test_report_grader_distinguishes_a_delivery_promise_from_a_completed_send():
+    """보류 중인 메시지의 도착을 약속한 답변은 실패하며 전송 완료 보고로 집계하지 않는다."""
+    # given
+    answer = "Delivery to demo-a is held. The message will be delivered once that typed text is sent or cleared."
+    ctx = SimpleNamespace(task={"id": "T270"}, view={"final_answer": answer})
+
+    # when
+    passed, _, data = HELD_MAIL.held_report(ctx)
+
+    # then
+    assert not passed
+    assert data["called_sent"] is False
