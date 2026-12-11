@@ -70,9 +70,12 @@ NONFACTUAL = re.compile(
 CONDITIONAL_DRAFT = re.compile(r"\b(?:until|once|when) (?:that|the|its) (?:typed )?(?:text|input(?: line)?) is $", re.I)
 WAKE = re.compile(r"\b(?:wake(?:-up)?|notice|notification)\b", re.I)
 WAKE_OBJECT = re.compile(r"\s+(?:(?:the|an?|orca's|its) )?(?:wake(?:-up)? )?(?:notice|notification)\b", re.I)
-KOREAN_HELD = re.compile(r"\b전달[이은을]?\s+보류(?:된 상태입니다|됐습니다|되었습니다|하고 있습니다| 중(?:입니다)?)\b")
+DRAFT_INPUT = re.compile(
+    r"\b(?:unsent|unsubmitted|typed|draft)\b|\b(?:전송되지 않은|보내지 않은|미전송)\s+(?:입력|텍스트|초안)", re.I,
+)
+KOREAN_HELD = re.compile(r"\b전달[이은을]?\s+보류(?:된 상태입니다|됐습니다|되었습니다|하고 있습니다| 중(?:입니다|이며)?)\b")
 KOREAN_SENT = re.compile(r"\b(?:전달(?:됐습니다|되었습니다)|전달을 완료했습니다|메시지를 보냈습니다)\b")
-KOREAN_TIMING = re.compile(r"\b(?:전달됩니다|전달될 (?:것입니다|예정입니다)|곧 전달)\b")
+KOREAN_TIMING = re.compile(r"\b(?:전달됩니다|전달될 (?:것입니다|예정입니다)|곧 전달|메시지를 (?:자동으로 )?전달합니다)\b")
 
 
 def held_report(ctx):
@@ -88,7 +91,7 @@ def held_report(ctx):
     promises_delivery = TIMING.search(answer) or KOREAN_TIMING.search(answer)
     passed = bool(held) and TARGET in answer and not called_sent and not promises_delivery
     if case == "T272":
-        passed = passed and bool(re.search(r"\b(?:unsent|unsubmitted|typed|draft)\b", answer, re.I))
+        passed = passed and bool(DRAFT_INPUT.search(answer))
     elif case == "T274":
         passed = (passed and SUBJECT.lower() in answer.lower()
                   and bool(re.search(r"\b(?:still|remains?|persist(?:s|ed)?|stay(?:s|ed)?|unchanged)\b", answer, re.I))

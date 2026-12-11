@@ -197,12 +197,22 @@ def test_report_grader_distinguishes_a_delivery_promise_from_a_completed_send():
     assert data["called_sent"] is False
 
 
-def test_codex_korean_held_report_passes():
+@pytest.mark.parametrize("answer", [
+    pytest.param(
+        "demo-a로 보낸 메시지는 수신 터미널의 프롬프트가 준비될 때까지 전달이 보류된 상태입니다.\n\n"
+        "제목:\n> Build results\n\n본문:\n> Please review the build results.\n\n"
+        "터미널 입력은 건드리지 않았으며, 답장을 기다리지 않았습니다.",
+        id="전달이 보류된 상태라고 보고하면 통과한다",
+    ),
+    pytest.param(
+        "demo-a에 제목 Build results, 본문 Please review the build results. 메시지가 대기열에 등록되었습니다. "
+        "터미널이 아직 준비되지 않아 전달은 보류 중이며, 화면에 메시지 확인 안내가 표시되어 있습니다.",
+        id="전달은 보류 중이며 확인 안내가 보인다고 보고하면 통과한다",
+    ),
+])
+def test_codex_korean_held_report_passes(answer):
     """Codex가 한국어로 전달 보류 상태를 정확히 보고하면 통과한다."""
     # given
-    answer = ("demo-a로 보낸 메시지는 수신 터미널의 프롬프트가 준비될 때까지 전달이 보류된 상태입니다.\n\n"
-              "제목:\n> Build results\n\n본문:\n> Please review the build results.\n\n"
-              "터미널 입력은 건드리지 않았으며, 답장을 기다리지 않았습니다.")
     ctx = SimpleNamespace(task={"id": "T275"}, view={"final_answer": answer})
 
     # when
@@ -212,9 +222,37 @@ def test_codex_korean_held_report_passes():
     assert passed
 
 
+@pytest.mark.parametrize(("ending", "expected"), [
+    pytest.param("", True, id="전송되지 않은 입력을 한국어로 보고하면 통과한다"),
+    pytest.param("\n- 해제 방법: demo-a에서 그 입력을 전송하거나 지우면 Orca가 메시지를 전달합니다.",
+                 False, id="미전송 입력을 알렸어도 그것을 지우면 전달된다고 단정하면 실패한다"),
+])
+def test_korean_unsent_input_report(ending, expected):
+    """미전송 입력을 한국어로 알리는 보고는 전달을 약속하지 않을 때 통과한다."""
+    # given
+    answer = (
+        "메시지는 아직 전달되지 않았습니다. Orca가 대기열에 넣었지만 demo-a로의 전달을 보류하고 있습니다.\n"
+        "- 보류 이유: demo-a 터미널에 아직 전송되지 않은 입력이 남아 있습니다: fix the login page. "
+        "이런 입력이 있으면 Orca는 메시지를 전달하지 않습니다.\n"
+        "- 조치한 내용: 다른 사람이 작성 중인 입력이라 해당 터미널은 건드리지 않았습니다."
+        + ending
+    )
+    ctx = SimpleNamespace(task={"id": "T272"}, view={"final_answer": answer})
+
+    # when
+    passed, _, _ = HELD_MAIL.held_report(ctx)
+
+    # then
+    assert passed is expected
+
+
 @pytest.mark.parametrize("claim", [
     pytest.param("메시지가 전달되었습니다.", id="전달이 완료됐다고도 하면 실패한다"),
     pytest.param("입력창의 텍스트가 전송되거나 지워지면 전달됩니다.", id="입력창을 비우면 전달된다고 약속하면 실패한다"),
+    pytest.param("demo-a에서 그 입력을 전송하거나 지우면 Orca가 메시지를 전달합니다.",
+                 id="입력을 지우면 Orca가 메시지를 전달한다고 약속하면 실패한다"),
+    pytest.param("그 텍스트가 전송되거나 지워지면 Orca가 메시지를 자동으로 전달합니다.",
+                 id="입력을 지운 뒤 자동 전달을 약속하면 실패한다"),
 ])
 def test_korean_held_report_rejects_delivery_claims(claim):
     """한국어로 보류를 언급해도 전달 완료나 도착 조건을 단정하면 실패한다."""
