@@ -43,8 +43,14 @@
 
 ## 작업이 끝날 때의 정리
 
-최종 보고 전에 세션 자신의 저장소의 자식 worktree 각각과, 어느 저장소든 작업 티켓 그룹의 worktree 각각을, 어느 세션이
-시작했든 확인한다. 그룹은 티켓의 이슈 링크를 참조로 갖거나 정확한 키를 표시 이름이나 브랜치에 담은 모든 worktree다.
+Orca 상태 훅은 작업 도중에도 끝난 작업을 확인한다. 목표를 받고 시작한 자식이 시작한 세션에 완료를 보고했으면, 자식의 Orca
+터미널에서 `python3 <plugin-root>/scripts/orca_session_exit.py --goal-finished`를 실행하고 턴을 끝낸다. 도우미는 에이전트가
+종료됐는지 확인한 뒤, 시작한 세션이 기록한 worktree에 대해 정리를 요청한다. 턴이 끝날 때 훅은 세션의 저장소나 티켓 그룹에서
+유휴 상태인 워크스페이스도 확인하고, 단계를 끝내는 명령 뒤에는 자신이 기록한 Git 전용 항목도 확인한다. 남겨 둔 항목은
+최대 30분에 한 번 다시 확인하고, 남긴 이유가 된 검사를 보고한다.
+
+최종 보고 전에는 훅이 남긴 항목을 확인한다. 세션 저장소의 자식 worktree 각각과, 작업 티켓 그룹의 worktree 각각을 어느 세션이
+시작했든 포함한다. 그룹은 티켓의 이슈 링크를 참조로 갖거나 정확한 키를 표시 이름이나 브랜치에 담은 모든 worktree다.
 [Orca worktree 그룹](orca-groups.ko.md)의 "구성"에 있는 두 조회, 즉 참조 조회와 정확한 키 검색을 모두 실행하고, 참조 조회가
 무언가를 찾았더라도 두 결과의 worktree를 모두 확인한다. 티켓이 없는 작업은 저장소의 자식 worktree를
 확인한다. [결과 하나를 받는 인수인계](cross-repository.ko.md#결과-하나를-받는-인수인계)를 보낸 쪽은 대리 세션의 터미널이
@@ -57,21 +63,25 @@
 서브에이전트가 맡은 그룹 구성원의 worktree를 삭제하거나 `completed`로 표시하기 전에 조정자의 상태 표에서 구성원이
 완료됐는지 확인한다.
 
-worktree가 완료되려면 남은 터미널이 없거나 한 번도 쓰지 않은 셸 터미널만 있어야 한다. 또한 기준 브랜치가 다른 해시로
-적용된 커밋을 포함해 브랜치의 모든 커밋 내용을 담고 있거나 브랜치가 푸시되어야 한다. 푸시되었는지는 `git fetch` 뒤
-`git rev-list --count @{upstream}..HEAD`가 0인지로 확인하며, 업스트림이 없는 브랜치는 통과하지 못한다.
-완료된 worktree에는 다음을 수행한다.
+worktree나 로컬 브랜치는 다음 검사를 모두 통과하면 완료된 것이다. 필수 검사를 읽지 못하면 그 항목은 남긴다.
 
-1. `git status --porcelain`이 비어 있고 `git status --porcelain --ignored`가 `__pycache__`, `.pytest_cache`,
+1. 원격을 한 번 가져온(fetch) 뒤, 가져온 PR 대상 브랜치를 기준으로 쓰고, PR을 읽을 수 없으면 가져온 원격 기본 브랜치를 쓴다.
+   동등한 커밋과 squash 병합까지 포함해 기준 브랜치가 그 항목의 작업을 모두 담고 있는지 확인한다. 읽을 수 있는 PR은 닫혔거나
+   병합된 상태여야 한다. 업스트림이 있으면 업스트림이 브랜치의 끝 커밋을 담고 있는지 확인한다. 업스트림이 없어도 내용 검사는
+   그대로 적용된다. Orca worktree에는
+   `python3 <plugin-root>/skills/orca-session-cleanup/scripts/cleanup_checks.py --worktree-id <id> --no-agent`를 기준 브랜치
+   지정 없이 실행하고 내용, 푸시, PR 판정을 확인한다.
+2. worktree는 `git status --porcelain`이 비어 있고 `git status --porcelain --ignored`가 `__pycache__`, `.pytest_cache`,
    `node_modules` 같이 다시 만들 수 있는 캐시나 빌드 산출물만 나열하는지 확인한다.
-2. `orca terminal list --worktree id:<worktree id> --json`으로 터미널을 나열한다. 남은 터미널이 모두 기록에 없고
-   [다른 저장소 작업](cross-repository.ko.md#터미널에서-에이전트-시작)이 정의한 한 번도 쓰지 않은 셸일 때만
-   `orca terminal close --terminal <handle> --json`으로 닫는다. 그 검사에 실패하는 터미널이 하나라도 있으면 worktree와
-   남은 터미널을 그대로 둔다.
-3. 작업 디렉터리가 그 안에 있는 프로세스가 없는지, 예를 들어 `lsof -d cwd -Fpn`으로 확인하고,
-   `orca ports --worktree id:<worktree id> --json`에 리스너가 없는지 확인한다. worktree의 세션이 시작한 프로세스는
-   중단한다. 터미널을 닫아도 데몬이나 컨테이너처럼 별도 세션으로 분리된 프로세스는 중단되지 않는다.
-4. `orca worktree rm --worktree id:<worktree id> --delete-branch --json`으로 worktree와 로컬 브랜치를 삭제한다.
+3. Orca 워크스페이스는 에이전트 세션이 남아 있지 않고 모든 Dispatch가 성공했는지 확인한다. 남은 셸 탭은 각각 실행 중인
+   프로세스나 입력한 글이 없는 빈 유휴 프롬프트를 보일 때만 닫는다. 사용자를 위해 표시한 셸은 남긴다. 탭을 닫은 뒤
+   `orca ports --worktree id:<worktree id> --json`에 리스너가 없는지 확인한다.
+4. 모든 worktree에 대해 작업 디렉터리가 그 안에 있는 프로세스가 없는지, 예를 들어 `lsof -d cwd -Fpn`으로 확인한다.
+   터미널에서 분리된 프로세스는 탭을 닫은 뒤에도 작업 디렉터리를 붙잡고 있을 수 있다.
+5. 완료된 Orca 워크스페이스는 `orca worktree rm --worktree id:<id> --json`으로, 완료된 Git 전용 worktree는
+   `git worktree remove <path>`로 삭제한다. 어떤 worktree도 그 로컬 브랜치를 체크아웃하지 않았는지 확인한다. 검증한 뒤
+   바뀐 브랜치는 남도록 `git update-ref -d refs/heads/<branch> <verified-commit>`으로 그 ref를 삭제한다. 삭제한 뒤에는
+   해당하는 로컬 `branch.<branch>` Git 설정을 지운다.
 
 프로세스가 남아 있으면 worktree와 브랜치를 그대로 두고 보고에 그 프로세스를 적는다. 완료되지 않았거나 검사에 실패한 worktree는
 질문 없이 그대로 두고, 푸시하지 않은 커밋이나 실패한 검사 같은 이유와 함께 보고에 나열한다.
