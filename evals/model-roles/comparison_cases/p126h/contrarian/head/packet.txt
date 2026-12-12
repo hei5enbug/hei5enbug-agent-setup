@@ -1,0 +1,44 @@
+Act as the contrarian lens in a read-only deep interview. Challenge the draft's core assumption. Identify one
+decision for the next question and explain what breaks end to end if the draft keeps that assumption.
+
+Initial idea: Let Demo Release accept a trusted external clearance without asking a person to approve the same item.
+
+Locked scope: Three workflows own Intake, Batch, and Apply. External state cleared is sufficient approval.
+Items without that state still need review through their existing cards. A batch advances together. Execution
+must resume safely after interruption, and Apply must check approval evidence again before acting.
+
+Draft workflow excerpts:
+
+  Intake, review step
+    An item with external state cleared moves directly to approved. This branch does not create a review card.
+    All other items get a review card. A positive reaction on the card moves the item to approved.
+
+  Batch, rendezvous
+    Intake's approved state feeds the item summary shown to the operator. The batch gate waits for every item to
+    have a review card ID before passing the batch to Apply.
+
+  Batch, resume after interruption
+    The checkpoint keeps the batch membership. Resume reconstructs approved items by looking up each review card
+    and reading its approval reaction.
+
+  Apply, final check
+    Before applying an item, read the approval reaction from its review card again. Stop the item if approval
+    cannot be verified.
+
+  Milestone example
+    DEMO-31 starts cleared and takes Intake's fast path. DEMO-32 follows card review and receives a positive
+    reaction. The operator's summary now shows both items as approved.
+
+Use only the facts above. Return only this JSON object with your own content in English.
+
+{
+  "status": "answered",
+  "persona": "contrarian",
+  "finding": "One concrete blind spot or unsettled decision",
+  "rationale": ["A workflow fact or confirmed constraint that supports the finding"],
+  "suggested_options": ["An option or recommended draft for the single next question"],
+  "confidence": "high"
+}
+
+Include one to three short strings each in rationale and suggested_options. Use "high", "medium", or "low" for
+confidence.

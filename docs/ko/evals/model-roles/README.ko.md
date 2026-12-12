@@ -201,6 +201,38 @@ t1, t5에서 실패하고, 모든 sol 역할 사례의 비용(1.009 USD 대 1.03
 증거 오류에서 멈춘다. 검증된 답이 채점에서 떨어져도 결과는 남으므로 비교를 끝낼 수 있다. Sonnet이 세 사례를 모두
 통과하면 Claude 스킬 리뷰 행의 후보 자격을 얻는다. 이 결과를 이슈의 채택 기록에 쓴다.
 
+난도를 높인 [p126h 패킷](../../../../evals/model-roles/comparison_cases/p126h)은 지정된 시간대에서 자정을 넘긴
+릴리스 날짜, 이전 체크포인트를 복원한 뒤의 대기 단계, 승인 절차를 건너뛴 뒤 일괄 대기와 재개, Apply에 미치는 영향을 살핀다.
+저장소 루트에서 아래 블록을 실행하면 모델과 패킷 조합마다 2회씩 총 12회 유료 실행한다. 지정된 reviewer 에이전트,
+effort, 제한 시간, 호스트 기록 검증 방식은 기존 비교와 같다.
+
+```sh
+(
+  set -e
+  review_root=$(pwd)
+  review_work=$(mktemp -d)
+  printf '%s\n' "$review_work"
+  for review_case in grader comparator contrarian; do
+    packet="$review_root/evals/model-roles/comparison_cases/p126h/$review_case/head/packet.txt"
+    for review_model in claude-opus-5-5 claude-sonnet-5-5; do
+      for review_rep in 1 2; do
+        trial="$review_work/$review_case-$review_model-$review_rep"
+        mkdir -p "$trial/repo"
+        (
+          cd "$trial/repo"
+          python3 "$review_root/scripts/role_runner.py" agent --host claude --fallback \
+            --name hei5enbug-agent-setup:reviewer --model "$review_model" --effort high --user-requested \
+            --assignment "$packet" --result "$trial/answer.json" --timeout 120 > "$trial/status.json"
+        )
+        python3 "$review_root/evals/model-roles/mr_cli.py" result "p126h-$review_case" \
+          --candidate "$review_model/high" --answer "$trial/answer.json" \
+          --status-line "$trial/status.json" --out "$trial/result.json" > "$trial/grade.json"
+      done
+    done
+  done
+)
+```
+
 ## 모델 호출 없는 검사
 
 ```text

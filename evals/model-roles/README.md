@@ -216,6 +216,38 @@ grading failure in `grade.json`. The shell block stops on a run or evidence erro
 grading still produces a result, so the comparison can finish. Sonnet qualifies for the Claude skill-review row if
 it passes all three cases. Use these results for the issue's adoption record.
 
+The harder [p126h packets](comparison_cases/p126h) test the release date across midnight in the configured zone,
+the wait step after restoring an older checkpoint, and the approval shortcut across the batch gate, resume, and
+Apply. Run the block below from the repository root for two repetitions per model and packet, for twelve paid runs.
+It uses the same named reviewer agent, effort, timeout, and host verification as the original comparison.
+
+```sh
+(
+  set -e
+  review_root=$(pwd)
+  review_work=$(mktemp -d)
+  printf '%s\n' "$review_work"
+  for review_case in grader comparator contrarian; do
+    packet="$review_root/evals/model-roles/comparison_cases/p126h/$review_case/head/packet.txt"
+    for review_model in claude-opus-5-5 claude-sonnet-5-5; do
+      for review_rep in 1 2; do
+        trial="$review_work/$review_case-$review_model-$review_rep"
+        mkdir -p "$trial/repo"
+        (
+          cd "$trial/repo"
+          python3 "$review_root/scripts/role_runner.py" agent --host claude --fallback \
+            --name hei5enbug-agent-setup:reviewer --model "$review_model" --effort high --user-requested \
+            --assignment "$packet" --result "$trial/answer.json" --timeout 120 > "$trial/status.json"
+        )
+        python3 "$review_root/evals/model-roles/mr_cli.py" result "p126h-$review_case" \
+          --candidate "$review_model/high" --answer "$trial/answer.json" \
+          --status-line "$trial/status.json" --out "$trial/result.json" > "$trial/grade.json"
+      done
+    done
+  done
+)
+```
+
 ## Checks without model calls
 
 ```text

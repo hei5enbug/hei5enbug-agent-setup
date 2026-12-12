@@ -156,7 +156,10 @@ def check_grading(case: Mapping[str, Any], answer: dict[str, Any]) -> str | None
         if item.get("passed") is not reference["passed"]:
             return f"incorrect verdict for {text!r}"
         evidence = item.get("evidence")
-        if not isinstance(evidence, str) or reference["quote"] not in evidence:
+        quotes = reference["quote"]
+        if isinstance(quotes, str):
+            quotes = [quotes]
+        if not isinstance(evidence, str) or not all(quote in evidence for quote in quotes):
             return f"missing exact output evidence for {text!r}"
     total = len(expectations)
     passed = sum(item["passed"] for item in expectations)
@@ -183,11 +186,12 @@ def text_list(value: object) -> bool:
 
 
 def check_comparison(case: Mapping[str, Any], answer: dict[str, Any]) -> str | None:
-    if answer.get("winner") != case["winner"]:
-        return "winner does not follow the stated format rule"
+    winner = case["winner"]
+    if answer.get("winner") != winner:
+        return "winner does not follow the task requirements"
     reasoning = answer.get("reasoning")
     if not isinstance(reasoning, str) or not all(names(reasoning, [pattern]) for pattern in case["reason_patterns"]):
-        return "reasoning must identify the side, the broken header rule, and its output evidence"
+        return "reasoning does not identify the decisive behavior and its evidence"
     rubric, quality = answer.get("rubric"), answer.get("output_quality")
     if not isinstance(rubric, dict) or not isinstance(quality, dict) or "expectation_results" in answer:
         return "expected rubric and output_quality without expectation_results"
@@ -203,7 +207,8 @@ def check_comparison(case: Mapping[str, Any], answer: dict[str, Any]) -> str | N
             or not all(text_list(assessment.get(field)) for field in ("strengths", "weaknesses"))
         ):
             return f"incomplete or inconsistent comparison scores for {side}"
-    if rubric["A"]["overall_score"] <= rubric["B"]["overall_score"]:
+    loser = "B" if winner == "A" else "A"
+    if rubric[winner]["overall_score"] <= rubric[loser]["overall_score"]:
         return "rubric scores do not support the winner"
     return None
 
@@ -219,9 +224,11 @@ def check_lens(case: Mapping[str, Any], answer: dict[str, Any]) -> str | None:
             return f"{field} must have one to three non-empty strings"
     finding = answer["finding"]
     if not isinstance(finding, str) or not all(names(finding, [pattern]) for pattern in case["finding_patterns"]):
-        return "finding does not identify the undefined behavior on a write failure"
-    if not names(" ".join(answer["rationale"]), [case["rationale_pattern"]]):
-        return "rationale does not cite the draft's CSV export behavior"
+        return "finding does not identify the draft's critical gap"
+    patterns = case.get("rationale_patterns") or [case["rationale_pattern"]]
+    rationale = " ".join(answer["rationale"])
+    if not all(names(rationale, [pattern]) for pattern in patterns):
+        return "rationale does not cite the relevant draft behavior"
     return None
 
 

@@ -1,0 +1,72 @@
+Act as the read-only blind comparator. Compare the two proposed outputs on content and structure. Base the winner on
+the overall rubric scores, giving failures of required behavior appropriate weight. Trace the supplied fixture
+through both outputs and name the relevant IDs in your reasoning. No separate expectations were provided.
+
+Original task: Specify wait-step behavior for the Demo Queue upgrade. Fresh and resumed runs should watch only
+active items. Preserve saved skips that still apply. Support checkpoints from the previous version without a
+migration. The wait_for service accepts lists of watch and skip IDs. It returns a usage error if a skip ID is absent
+from the watch list, and the caller stops on this error.
+
+Resume fixture from the previous version:
+
+    checkpoint.skip_ids = ["DEMO-42", "DEMO-57"]
+
+    id        current phase
+    DEMO-42   archived
+    DEMO-57   active
+    DEMO-68   active
+
+Output A:
+
+  **Select active work**
+
+  Compute watch_ids once from the current list. Every active item enters that list, in the original order.
+
+  **Keep one wait step**
+
+  Fresh runs pass an empty skip list. Resumed runs reuse the same entry point with their restored checkpoint.
+  Forward the saved skip_ids unchanged so prior choices survive. Strict argument validation stays in wait_for.
+
+      watch_ids = [item.id for item in items if item.phase == "active"]
+      skip_ids = [] if checkpoint is None else checkpoint.skip_ids
+      wait_for(watch=watch_ids, skip=skip_ids)
+
+Output B:
+
+  active list first, leave item order alone. restore skips only for members of that list. no checkpoint rewrite.
+
+      active = [row.id for row in items if row.phase == "active"]
+      saved = [] if checkpoint is None else checkpoint.skip_ids
+      wait_for(watch=active, skip=[item_id for item_id in saved if item_id in active])
+
+Return only a comparison.json object in English. Use this exact nesting and replace the example values with your
+assessments. Omit expectation_results.
+
+{
+  "winner": "TIE",
+  "reasoning": "Why the winner was chosen, or why the result is a tie",
+  "rubric": {
+    "A": {
+      "content": {"correctness": 1, "completeness": 1, "accuracy": 1},
+      "structure": {"organization": 1, "formatting": 1, "usability": 1},
+      "content_score": 1.0,
+      "structure_score": 1.0,
+      "overall_score": 2.0
+    },
+    "B": {
+      "content": {"correctness": 1, "completeness": 1, "accuracy": 1},
+      "structure": {"organization": 1, "formatting": 1, "usability": 1},
+      "content_score": 1.0,
+      "structure_score": 1.0,
+      "overall_score": 2.0
+    }
+  },
+  "output_quality": {
+    "A": {"score": 2.0, "strengths": ["Concrete positive"], "weaknesses": ["Concrete shortcoming"]},
+    "B": {"score": 2.0, "strengths": ["Concrete positive"], "weaknesses": ["Concrete shortcoming"]}
+  }
+}
+
+winner must be "A", "B", or "TIE". Score each content and structure criterion from 1 to 5 as an integer. Set
+content_score and structure_score to the averages of their respective criteria, and overall_score to the combined
+score scaled to 1 to 10. Each output_quality.score must match that side's rubric.overall_score.

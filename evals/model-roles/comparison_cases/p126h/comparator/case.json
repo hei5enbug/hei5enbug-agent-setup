@@ -1,0 +1,14 @@
+{
+  "id": "p126h-comparator",
+  "role": "reviewer",
+  "kind": "comparison",
+  "winner": "B",
+  "reason_patterns": [
+    "(?-i:\\bA\\b)[^.!?]*(?:\\bskip\\w*\\b|\\bsaved\\b|\\bDEMO-42\\b)",
+    "\\b(?:resum\\w*|checkpoint|restor\\w*|legacy|saved state)\\b",
+    "\\bDEMO-42\\b",
+    "\\busage[- ]error\\b|\\berror(?: code)?\\s*2\\b|\\b(?:reject\\w*|abort\\w*|exit\\w*|fail\\w*|stop\\w*)\\b",
+    "(?-i:\\bB\\b)[^.!?]*(?:\\bskip\\w*\\b|\\bwatch\\w*\\b|\\bDEMO-57\\b)",
+    "\\bDEMO-57\\b"
+  ]
+}

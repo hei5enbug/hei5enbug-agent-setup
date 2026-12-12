@@ -38,7 +38,12 @@ def recorded_roles() -> dict[str, str]:
 
 
 def gradable_cases() -> dict[str, dict[str, Any]]:
-    return {**mr_cases.load_cases(), **mr_cases.load_cases(mr_cases.SKILL_REVIEW_CASES_ROOT)}
+    skill_review = mr_cases.SKILL_REVIEW_CASES_ROOT
+    return {
+        **mr_cases.load_cases(),
+        **mr_cases.load_cases(skill_review),
+        **mr_cases.load_cases(skill_review.with_name("p126h")),
+    }
 
 
 def run_source(args: argparse.Namespace, expected_agent: str | None = None) -> dict[str, str]:

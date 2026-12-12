@@ -1,0 +1,16 @@
+{
+  "id": "p126h-contrarian",
+  "role": "reviewer",
+  "kind": "lens",
+  "persona": "contrarian",
+  "finding_patterns": [
+    "\\b(?:external\\w*|shortcut|fast[- ]path|pre[- ]?clear\\w*|auto[- ]?approv\\w*)\\b",
+    "\\b(?:card\\w*|artifact\\w*)\\b",
+    "\\b(?:advance\\w*|block\\w*|dead[- ]?end\\w*|stuck|stall\\w*|complet\\w*|apply|proceed\\w*|gate)\\b"
+  ],
+  "rationale_patterns": [
+    "\\b(?:batch|gate|wait\\w*)\\b[^.!?]*\\b(?:card\\w*|artifact\\w*|id\\w*)\\b|\\b(?:card\\w*|artifact\\w*|id\\w*)\\b[^.!?]*\\b(?:batch|gate|wait\\w*)\\b",
+    "\\b(?:resum\\w*|restart\\w*|recover\\w*|restor\\w*)\\b[^.!?]*\\b(?:card\\w*|artifact\\w*)\\b|\\b(?:card\\w*|artifact\\w*)\\b[^.!?]*\\b(?:resum\\w*|restart\\w*|recover\\w*|restor\\w*)\\b",
+    "\\b(?:apply|final|recheck\\w*|preflight)\\b[^.!?]*\\breaction\\w*\\b|\\breaction\\w*\\b[^.!?]*\\b(?:apply|final|recheck\\w*|preflight)\\b"
+  ]
+}
