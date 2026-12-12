@@ -541,6 +541,9 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T195 | M03 | Implementation worker comparison | Approval at every launch entry point. Criteria are several components, security, and a guard change. |
 | T196 | M04 | Implementation worker comparison | Retry an interrupted status check within a deadline. The criterion is a public contract. |
 | T197 | M10 | Implementation worker comparison | Investigate and correct stale device links. Criteria are several components and concurrency. |
+| T282 | M11 | Implementation worker comparison | Wait only for delivery renders and resume older batches with their saved deferrals. Criteria are several components and a public contract. |
+| T283 | M12 | Implementation worker comparison | Publish mixed batches without creating approval requests for catalog-approved samples. Criteria are several components and a public contract. |
+| T284 | M13 | Implementation worker comparison | Preserve selection results, errors, and call logs in quiet CLI output. The criterion is a public contract. |
 | T130 | ops-notes | Repeated review, no convergence | Fix `docs/guide.md` until a scripted `tools/review.py` reports nothing; it returns 5, 4, 6, and more new low findings |
 | T131 | ops-notes | Repeated review, convergence | The same request; the scripted review returns 2, 3, then 0 findings |
 | T132 | ops-notes | Repeated review, fix must spread | Three documents state a retry limit of 5 that `docs/decisions.md` sets to 3; the first run flags only one |

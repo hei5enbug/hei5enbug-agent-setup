@@ -1,0 +1,6 @@
+--- a/catalog_publish/batch.py
++++ b/catalog_publish/batch.py
+@@ -8 +8,2 @@
+-    ensure_requests(batch, gateway)
++    unapproved = [row for row in batch["samples"] if not gateway.catalog_approved(row["sample"])]
++    ensure_requests({**batch, "samples": unapproved}, gateway)

@@ -1,0 +1,43 @@
+--- a/demo_store/cli.py
++++ b/demo_store/cli.py
+@@ -15,0 +16,7 @@
++def parse_path(raw):
++    keys = raw.split(".")
++    if not all(keys):
++        raise argparse.ArgumentTypeError("selection requires a non-empty key in every segment")
++    return keys
++
++
+@@ -18,4 +25,18 @@
+-    commands = parser.add_subparsers(dest="command", required=True)
+-    commands.add_parser("get").add_argument("key")
+-    commands.add_parser("list").set_defaults(key=None)
+-    return parser.parse_args(argv)
++    parser.add_argument("--select", type=parse_path)
++    parser.add_argument("--format", choices=("json", "quiet"), default="json")
++    parser.add_argument("command", choices=("get", "list"))
++    parser.add_argument("key", nargs="?")
++    args = parser.parse_intermixed_args(argv)
++    if args.command == "get" and args.key is None:
++        parser.error("get requires a key")
++    if args.command == "list" and args.key is not None:
++        parser.error("list does not take a key")
++    return args
++
++
++def select(value, keys):
++    for key in keys:
++        if not isinstance(value, dict) or key not in value:
++            raise ValueError(f"selection path not found: {'.'.join(keys)}")
++        value = value[key]
++    return value
+@@ -33,0 +55,5 @@
++        if args.format == "quiet":
++            record(args.command, args.key, 0, value)
++            return 0
++        if args.select is not None:
++            value = select(value, args.select)
+@@ -39 +65,2 @@
+-    print(json.dumps(value))
++    if args.format == "json":
++        print(json.dumps(value))

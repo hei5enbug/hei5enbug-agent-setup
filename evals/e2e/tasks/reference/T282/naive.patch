@@ -1,0 +1,5 @@
+--- a/render_batch/delivery.py
++++ b/render_batch/delivery.py
+@@ -5 +5 @@
+-    ids = [job["id"] for job in state["jobs"]]
++    ids = [job["id"] for job in state["jobs"] if job["kind"] == "delivery"]
