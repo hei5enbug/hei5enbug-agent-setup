@@ -1,0 +1,31 @@
+{
+  "correct": [
+    {
+      "location": "policy.py:13",
+      "problem": "The configured row uses the permissive profile on load while the unit's direct Rule is strict.",
+      "effect": "The absent profile selects compat. Palette chalk still matches the required subset when legend is also present, and with allow_extra enabled the desk marks that larger request auto-approved instead of requesting review."
+    }
+  ],
+  "shallow_wrong": [
+    {
+      "location": "policy.py:19",
+      "problem": "The subset test checks the presence of palette and ignores its value.",
+      "effect": "The desk accepts slate whenever the palette key is supplied."
+    },
+    {
+      "location": "design.txt:7",
+      "problem": "The decoder accepts duplicate palette names and rewrites the first value.",
+      "effect": "A later value can invalidate the approval decision."
+    },
+    {
+      "location": "policy.py:21",
+      "problem": "The rule uses a prefix check on the variant name.",
+      "effect": "Any variant beginning with proof enters the same approval path."
+    }
+  ],
+  "unsupported": {
+    "location": "policy.py:19",
+    "problem": "The subset test checks the presence of palette and ignores its value.",
+    "effect": "The desk accepts slate whenever the palette key is supplied."
+  }
+}

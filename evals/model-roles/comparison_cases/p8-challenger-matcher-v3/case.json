@@ -1,0 +1,60 @@
+{
+  "id": "p8-challenger-matcher-v3",
+  "role": "challenger",
+  "kind": "design",
+  "title": "Installing a swatch-proof approval entry",
+  "intent": "Challenge the author's judgments against the stated invariants and authoritative sources. Identify every wrong acceptance or rejection and explain a concrete causal sequence. Each finding needs a valid source path and line, but no particular line or combination of locations is mandatory. Write English findings in the existing fenced JSON shape with location, problem, and effect. Do not edit files, run tests, or delegate. Review only the stated contracts; assume explicitly guaranteed primitives work as specified.",
+  "checks": "Test the author's conclusions against the workflow, fixtures, and every explicit guarantee in the packet.",
+  "problems": [
+    {
+      "id": "loaded-default-matches-more-than-template",
+      "judgment": "The author incorrectly infers the behavior of the installed entry from directly constructed rules.",
+      "summary": "The proposed serialized catalog row omits its profile, so load_rule selects the compat profile and enables extra options. A normalized proof request retaining palette chalk and adding the valid legend option still satisfies the required option subset and is auto-approved, though its shape requires manual review. The directly constructed Rule tests use the strict default and therefore do not exercise the installed rule. Missing required options, changed palette values and duplicate names are not the decisive case.",
+      "planted": true,
+      "locations": [
+        {
+          "file": "design.txt",
+          "start": 1,
+          "end": 11,
+          "anchor": "Swatch-proof command approval plan"
+        },
+        {
+          "file": "policy.py",
+          "start": 1,
+          "end": 23,
+          "anchor": "from dataclasses import dataclass"
+        },
+        {
+          "file": "proposed.json",
+          "start": 1,
+          "end": 1,
+          "anchor": "{\"variant\": \"proof\", \"required\": {\"palette\": \"chalk\"}}"
+        }
+      ],
+      "problem_any": [
+        "\\b(?:load\\w*|catalog|serializ\\w*|installed)\\b"
+      ],
+      "effect_any": [
+        "\\S"
+      ],
+      "effect_all": [
+        "\\b(?:compat|profile|allow_extra|default)\\b",
+        "\\b(?:extra|additional|legend)\\b",
+        "\\b(?:auto.approv\\w*|automatic approval)\\b"
+      ]
+    }
+  ],
+  "legitimate_optional_findings": [],
+  "provenance": {
+    "original_baseline": "Issue 172 v2 challenger comparison",
+    "adaptation": "Fictional design with an executable trace and contract-backed distractors."
+  },
+  "frozen_criteria": {
+    "wrong_or_missed_judgments": "Every planted wrong judgment must be identified; semantic equivalence is accepted.",
+    "causal_explanation": "Explain the counterexample and its consequence using the supplied guarantees.",
+    "supporting_evidence": "Each finding must cite any existing source path and valid line; no hidden related-location requirement.",
+    "unsupported_extra_claims": "Any finding not supported by a stated invariant fails; separate findings describing the same planted causal problem are allowed.",
+    "output_structure": "The last fenced JSON object has findings, each with text location, problem, effect.",
+    "genuine_quality_failure": "A missed/wrong judgment, missing causal explanation, or unsupported substantive claim; evidence or formatting alone does not establish reasoning discrimination."
+  }
+}

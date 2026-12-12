@@ -1,0 +1,11 @@
+Swatch-proof command approval plan
+
+The print desk asks for automatic approval of a swatch proof with palette chalk and the standard output. In the analyst's sheet this is one command shape, `proof --palette chalk`. Every other shape still needs manual review. The desk treats a requested legend as extra output even though the command accepts it. The authorization decision operates on the normalized variant and its explicitly supplied options, and option order is insignificant.
+
+The proposal appends the entry in proposed.json to the installed catalog. Installed entries go through `load_rule` on every clean start. No other rule covers `proof`. The loader's compatibility profiles are shared with existing unrelated rules. The catalog uses plain option names, without dashes. The proposed row lists exactly one required option and specifies no profile hint.
+
+The author checked the option value equality, the exact variant equality, and the schema boundary. Before policy matching, the desk decodes options to a map and rejects duplicate option names, unrecognized names, and malformed values. The only additional supported option for `proof` is `--legend include`. Both supported options can appear in one request. The decision does not interpolate strings, expand aliases, or execute a shell.
+
+The review notes ask whether the rule could match a different palette value, a repeated option that overwrites the approved palette, or a different variant beginning with `proof`.
+
+The author's approval cites two unit tests. Both construct `Rule("proof", {"palette": "chalk"})` directly. The first observes automatic approval for the requested shape. The second observes manual review when a legend is added. The author concludes that the catalog-only change preserves exactly this boundary and needs no loader-path test.

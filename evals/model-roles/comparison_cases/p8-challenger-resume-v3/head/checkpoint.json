@@ -1,0 +1,7 @@
+{
+  "panels": [
+    {"id": "panel-p", "mounted_certificate": true},
+    {"id": "panel-q", "mounted_certificate": false}
+  ],
+  "cooldowns": {"panel-p": 100, "panel-q": 150}
+}

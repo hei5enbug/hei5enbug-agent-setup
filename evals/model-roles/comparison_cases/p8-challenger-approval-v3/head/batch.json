@@ -1,0 +1,7 @@
+{
+  "cards": [
+    {"version": "ochre-2", "label": "Morning tile", "sealed": true},
+    {"version": "amber-1", "label": "Morning tile", "sealed": false}
+  ],
+  "proofs": {"proof-a": {"version": "amber-1", "reaction": "yes"}}
+}

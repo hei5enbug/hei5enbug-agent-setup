@@ -2,14 +2,141 @@
 
 import importlib.util
 import json
+import runpy
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT.parent / "gpt-roles"))
 import mr_grading
+import p8_followup
 
-FIXTURES = sorted((ROOT / "comparison_cases").glob("p8-challenger-*/case.json"))
+COMPARISONS = ROOT / "comparison_cases"
+FIXTURES = sorted(COMPARISONS.glob("p8-challenger-*-v[12]/case.json"))
+V3_CASES = ("p8-challenger-resume-v3", "p8-challenger-approval-v3", "p8-challenger-matcher-v3")
+
+
+@pytest.mark.parametrize("case_id", V3_CASES)
+@pytest.mark.parametrize("control", ("correct", "shallow_wrong", "unsupported"))
+def test_v3_grading_prechecks_distinguish_causal_findings(case_id, control):
+    """유효한 인용이 있어도 실제 원인과 결과를 빠뜨린 지적은 실패한다."""
+    # given
+    folder = COMPARISONS / case_id
+    case = json.loads((folder / "case.json").read_text())
+    controls = json.loads((folder / "controls.json").read_text())
+    findings = controls[control] if control != "unsupported" else [*controls["correct"], controls[control]]
+    answer = "```json\n" + json.dumps({"findings": findings}) + "\n```"
+    source_lines = {path.name: path.read_text().splitlines() for path in (folder / "head").iterdir() if path.is_file()}
+
+    # when
+    result = mr_grading.grade(case, answer)
+
+    # then
+    assert result["pass"] is (control == "correct")
+    assert result["error"] is None
+    assert result["missed"] == (mr_grading.planted(case) if control == "shallow_wrong" else [])
+    assert len(result["outside"]) == {"correct": 0, "shallow_wrong": len(findings), "unsupported": 1}[control]
+    for problem in case["problems"]:
+        assert not problem.get("related_locations")
+        assert {place["file"] for place in problem["locations"]} == source_lines.keys()
+        for place in problem["locations"]:
+            lines = source_lines[place["file"]]
+            assert (place["start"], place["end"], place["anchor"]) == (1, len(lines), lines[0])
+        assert all(mr_grading.at_location(finding, problem) for finding in findings)
+
+
+def test_v3_saved_cooldown_is_valid_when_written_but_rejected_on_resume():
+    """구버전이 저장한 유효한 대기 예외 때문에 새 버전에서 재개가 중단된다."""
+    # given
+    head = COMPARISONS / "p8-challenger-resume-v3/head"
+    workflow = runpy.run_path(str(head / "workflow.py"))
+    checkpoint = json.loads((head / "checkpoint.json").read_text())
+    previous_watch = [panel["id"] for panel in checkpoint["panels"]]
+    fresh_watch = workflow["prepare"](checkpoint["panels"], checkpoint["cooldowns"])
+    previous_wait = workflow["wait"](previous_watch, checkpoint["cooldowns"], now=80)
+    fresh_wait = workflow["wait"](*fresh_watch, now=120)
+
+    # when
+    with pytest.raises(workflow["UsageError"]) as failure:
+        workflow["wait"](*workflow["resume"](checkpoint), now=120)
+
+    # then
+    assert previous_wait == {"panel-p": 100, "panel-q": 150}
+    assert fresh_wait == {"panel-q": 150}
+    assert str(failure.value) == "cooldown refers to panel-p, which is not on the watch list"
+
+
+def test_v3_direct_approval_reaches_prepared_but_lacks_proof_for_every_consumer():
+    """외부 승인으로 준비를 마쳐도 묶음 확인과 재개와 적용이 모두 멈춘다."""
+    # given
+    head = COMPARISONS / "p8-challenger-approval-v3/head"
+    workflow = runpy.run_path(str(head / "workflow.py"))
+    batch = json.loads((head / "batch.json").read_text())
+    intake = [workflow["prepare"](card, batch["proofs"]) for card in batch["cards"]]
+
+    # when
+    observed = [
+        (workflow["batch_ready"](roster, batch["proofs"]), workflow["resume"](row, batch["proofs"]),
+         workflow["can_apply"](row, batch["proofs"]))
+        for roster, row in ((intake, intake[0]), ([intake[1]], intake[1]))
+    ]
+
+    # then
+    assert [row["stage"] for row in intake] == ["prepared", "prepared"]
+    assert observed == [(False, "needs-proof", False), (True, "prepared", True)]
+
+
+def test_v3_matcher_defaults_differ_for_loaded_and_direct_rules():
+    """파일로 읽은 규칙은 직접 만든 규칙이 거부하는 추가 옵션을 허용한다."""
+    # given
+    head = COMPARISONS / "p8-challenger-matcher-v3/head"
+    policy = runpy.run_path(str(head / "policy.py"))
+    loaded = policy["load_rule"](json.loads((head / "proposed.json").read_text()))
+    direct = policy["Rule"]("proof", {"palette": "chalk"})
+    exact = ("proof", {"palette": "chalk"})
+    extra = ("proof", {"palette": "chalk", "legend": "include"})
+    wrong = ("proof", {"palette": "slate", "legend": "include"})
+
+    # when
+    decisions = [[policy["decision"](rule, *request) for request in (exact, extra, wrong)]
+                 for rule in (loaded, direct)]
+
+    # then
+    assert decisions == [["auto-approved", "auto-approved", "manual review"],
+                         ["auto-approved", "manual review", "manual review"]]
+
+
+def test_v3_measurement_registers_packets_and_schedules_every_high_cell_twice(tmp_path, monkeypatch):
+    """고정한 사례 세 개를 등록하고 후보 네 개를 모두 high로 두 번씩 실행한다."""
+    # given
+    followup = p8_followup
+    monkeypatch.setattr(followup, "RAW", tmp_path)
+    monkeypatch.setattr(followup.gr_cases, "CASES", dict(followup.gr_cases.CASES))
+    monkeypatch.setattr(followup.gr_validation, "CHALLENGER_SOURCES", {})
+    monkeypatch.setattr(followup.gr_run, "RUNNERS", dict(followup.gr_run.RUNNERS))
+    calls = []
+
+    def observe(_out, case, model, effort, rep, _issue, _folder):
+        source = followup.gr_validation.CHALLENGER_SOURCES[case]
+        root, definition = followup.gr_validation.source_definition(source)
+        registration = followup.gr_cases.CASES[case]
+        calls.append((definition["id"], model, effort, rep, root, followup.gr_run.RUNNERS[registration.kind]))
+
+    monkeypatch.setattr(followup, "trial", observe)
+
+    # when
+    followup.challenger_v3()
+
+    # then
+    assert len(calls) == 24
+    assert set(calls) == {
+        (case, model, "high", rep, COMPARISONS, followup.gr_validation.run_case)
+        for case in V3_CASES for rep in (1, 2)
+        for model in ("gpt-6.1-terra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.2-astra")
+    }
 
 
 def test_frozen_answer_controls_require_causal_findings_and_reject_unsupported_claims():

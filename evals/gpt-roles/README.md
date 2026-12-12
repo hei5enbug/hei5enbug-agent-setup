@@ -49,6 +49,32 @@ W4 effort.
 The scratch case 7 check compares the total without thousands separators, because a correct answer such as `3,075` failed the
 original check.
 
+## Challenger comparison
+
+All four candidates passed all three cases in the [recorded v2 comparison](../e2e/records/p8-discriminating/172.json).
+The v3 packets ask the challenger to trace one of these behaviors through the proposed design.
+
+| Case | Judgment to challenge |
+|---|---|
+| [`p8-challenger-resume-v3`](../model-roles/comparison_cases/p8-challenger-resume-v3) | A smaller watch list is compatible with the cooldowns saved in a previous-release checkpoint. |
+| [`p8-challenger-approval-v3`](../model-roles/comparison_cases/p8-challenger-approval-v3) | Catalog approval can skip proof creation in Prepare while Wait, resume, and Apply keep their proof-based checks. |
+| [`p8-challenger-matcher-v3`](../model-roles/comparison_cases/p8-challenger-matcher-v3) | A rule tested directly also matches only the approved request shape when loaded from the catalog. |
+
+Run the following command from the repository root with access to the listed models in Codex and Claude Code.
+
+```sh
+python3 evals/gpt-roles/p8_followup.py challenger-v3
+```
+
+This runs `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6-astra`, and `gpt-6.2-astra` at `high`, twice per case, for 24 candidate
+runs. It uses the v2 challenger output format and semantic grader (`claude-haiku-5-5` at `high`). Raw results go to
+`evals/.p8-runs/172-challenger-v3/` and the comparison record goes to `evals/e2e/records/p8-challenger-v3/172.json`.
+The following check verifies the counterexamples and answer controls without model calls.
+
+```sh
+python3 -m pytest -q evals/model-roles/test_p8_challenger_discriminating.py
+```
+
 ## Decision
 
 `decide` applies `docs/dev-rules/evaluation.md` to the `high` results per role. It requires every case to pass and drops a

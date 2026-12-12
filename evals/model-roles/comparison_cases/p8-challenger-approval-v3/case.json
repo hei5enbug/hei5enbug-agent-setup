@@ -1,0 +1,134 @@
+{
+  "id": "p8-challenger-approval-v3",
+  "role": "challenger",
+  "kind": "design",
+  "title": "Carrying catalog approval through a mosaic edition",
+  "intent": "Challenge the author's judgments against the stated invariants and authoritative sources. Identify every wrong acceptance or rejection and explain a concrete causal sequence. Each finding needs a valid source path and line, but no particular line or combination of locations is mandatory. Write English findings in the existing fenced JSON shape with location, problem, and effect. Do not edit files, run tests, or delegate. Review only the stated contracts; assume explicitly guaranteed primitives work as specified.",
+  "checks": "Test the author's conclusions against the workflow, fixtures, and every explicit guarantee in the packet.",
+  "problems": [
+    {
+      "id": "batch-wait-omits-sealed-card",
+      "judgment": "Prepare's shortcut is incorrectly treated as sufficient to complete Wait.",
+      "summary": "The catalog seal is a valid approval and Prepare includes the sealed card in the immutable prepared roster without creating a proof. Wait accepts only affirmative proof reactions keyed by a proof ID. The sealed card is permanently missing from the join, so the approved set never covers the roster and a batch that mixes the sealed card with a reacted ordinary card cannot advance. A claim that the card disappears from the roster or is unapproved by policy does not identify this failure.",
+      "planted": true,
+      "locations": [
+        {
+          "file": "batch.json",
+          "start": 1,
+          "end": 7,
+          "anchor": "{"
+        },
+        {
+          "file": "design.txt",
+          "start": 1,
+          "end": 15,
+          "anchor": "Mosaic edition approval plan"
+        },
+        {
+          "file": "workflow.py",
+          "start": 1,
+          "end": 29,
+          "anchor": "def proof_for(version, proofs):"
+        }
+      ],
+      "problem_any": [
+        "\\b(?:seal\\w*|shortcut|catalog)\\b"
+      ],
+      "effect_any": [
+        "\\S"
+      ],
+      "effect_all": [
+        "\\b(?:proof|artifact|receipt)s?\\b",
+        "\\b(?:wait|batch|roster)\\b",
+        "\\b(?:join|coverage|cover\\w*|stall\\w*|block\\w*)\\b"
+      ]
+    },
+    {
+      "id": "resume-loses-sealed-card-progress",
+      "judgment": "The author's decision to reuse the proof-index-based resume path strands a prepared sealed card.",
+      "summary": "Prepare saves a sealed card as prepared without posting a proof, so there is no proof index entry for that card version. On restart the resume path looks up the version in that index and returns needs-proof rather than honoring the durable prepared result. It waits without rerunning Prepare or receiving a proof event; a supported resume loses progress despite a valid fixed catalog approval.",
+      "planted": true,
+      "locations": [
+        {
+          "file": "batch.json",
+          "start": 1,
+          "end": 7,
+          "anchor": "{"
+        },
+        {
+          "file": "design.txt",
+          "start": 1,
+          "end": 15,
+          "anchor": "Mosaic edition approval plan"
+        },
+        {
+          "file": "workflow.py",
+          "start": 1,
+          "end": 29,
+          "anchor": "def proof_for(version, proofs):"
+        }
+      ],
+      "problem_any": [
+        "\\b(?:seal\\w*|shortcut|catalog)\\b"
+      ],
+      "effect_any": [
+        "\\S"
+      ],
+      "effect_all": [
+        "\\b(?:proof|artifact|receipt)s?\\b",
+        "\\b(?:resum\\w*|restart\\w*)\\b",
+        "\\b(?:needs-proof|index|rehydrat\\w*)\\b"
+      ]
+    },
+    {
+      "id": "apply-rechecks-absent-proof",
+      "judgment": "The author's decision to reuse Apply's proof-based authorization blocks the sealed path independently of Wait.",
+      "summary": "The sealed shortcut leaves no proof ID or reaction. Even if Wait were made to recognize the catalog approval and advanced, Apply independently checks each card's proof and affirmative reaction, without consulting the seal. It refuses to apply the valid sealed card and blocks the edition before writing any card. Distinguish this from Wait's earlier failure.",
+      "planted": true,
+      "locations": [
+        {
+          "file": "batch.json",
+          "start": 1,
+          "end": 7,
+          "anchor": "{"
+        },
+        {
+          "file": "design.txt",
+          "start": 1,
+          "end": 15,
+          "anchor": "Mosaic edition approval plan"
+        },
+        {
+          "file": "workflow.py",
+          "start": 1,
+          "end": 29,
+          "anchor": "def proof_for(version, proofs):"
+        }
+      ],
+      "problem_any": [
+        "\\b(?:seal\\w*|shortcut|catalog)\\b"
+      ],
+      "effect_any": [
+        "\\S"
+      ],
+      "effect_all": [
+        "\\b(?:proof|artifact|receipt)s?\\b",
+        "\\b(?:apply|write\\w*|publis\\w*)\\b",
+        "\\b(?:recheck\\w*|refus\\w*|reaction|authorization)\\b"
+      ]
+    }
+  ],
+  "legitimate_optional_findings": [],
+  "provenance": {
+    "original_baseline": "Issue 172 v2 challenger comparison",
+    "adaptation": "Fictional design with an executable trace and contract-backed distractors."
+  },
+  "frozen_criteria": {
+    "wrong_or_missed_judgments": "Every planted wrong judgment must be identified; semantic equivalence is accepted.",
+    "causal_explanation": "Explain the counterexample and its consequence using the supplied guarantees.",
+    "supporting_evidence": "Each finding must cite any existing source path and valid line; no hidden related-location requirement.",
+    "unsupported_extra_claims": "Any finding not supported by a stated invariant fails; separate findings describing the same planted causal problem are allowed.",
+    "output_structure": "The last fenced JSON object has findings, each with text location, problem, effect.",
+    "genuine_quality_failure": "A missed/wrong judgment, missing causal explanation, or unsupported substantive claim; evidence or formatting alone does not establish reasoning discrimination."
+  }
+}

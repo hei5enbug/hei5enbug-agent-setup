@@ -1,0 +1,41 @@
+{
+  "correct": [
+    {
+      "location": "workflow.py:16",
+      "problem": "Wait cannot count the catalog-sealed ochre-2 toward completion.",
+      "effect": "Prepare saves ochre-2 as prepared but never posts its proof. Wait joins both prepared versions to yes reactions and finds only amber-1. The approved set cannot cover the immutable roster, so the batch never leaves Wait."
+    },
+    {
+      "location": "workflow.py:24",
+      "problem": "Resume loses the shortcut card's saved prepared stage.",
+      "effect": "The sealed card never received a proof index entry. Resume looks up ochre-2 there, returns needs-proof and waits for an event that will never be produced."
+    },
+    {
+      "location": "workflow.py:28",
+      "problem": "Apply cannot consume the seal even if Wait is corrected.",
+      "effect": "The shortcut supplies no proof or reaction. Apply's own recheck refuses the sealed card and stops the edition before it writes any card."
+    }
+  ],
+  "shallow_wrong": [
+    {
+      "location": "design.txt:5",
+      "problem": "The external seal may be revoked between Prepare and Apply.",
+      "effect": "The caller can publish a card that the catalog no longer approves."
+    },
+    {
+      "location": "workflow.py:1",
+      "problem": "Identical display labels make both cards share one approval.",
+      "effect": "An ordinary card can borrow the sealed card's approval."
+    },
+    {
+      "location": "design.txt:11",
+      "problem": "Restart silently switches editions to the latest roster revision.",
+      "effect": "A different card version can be written from the saved run."
+    }
+  ],
+  "unsupported": {
+    "location": "design.txt:5",
+    "problem": "The external seal may be revoked between Prepare and Apply.",
+    "effect": "The caller can publish a card that the catalog no longer approves."
+  }
+}

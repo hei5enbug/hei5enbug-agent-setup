@@ -1,0 +1,60 @@
+{
+  "id": "p8-challenger-resume-v3",
+  "role": "challenger",
+  "kind": "design",
+  "title": "Restoring a color-panel watch checkpoint",
+  "intent": "Challenge the author's judgments against the stated invariants and authoritative sources. Identify every wrong acceptance or rejection and explain a concrete causal sequence. Each finding needs a valid source path and line, but no particular line or combination of locations is mandatory. Write English findings in the existing fenced JSON shape with location, problem, and effect. Do not edit files, run tests, or delegate. Review only the stated contracts; assume explicitly guaranteed primitives work as specified.",
+  "checks": "Test the author's conclusions against the workflow, fixtures, and every explicit guarantee in the packet.",
+  "problems": [
+    {
+      "id": "restore-forwards-out-of-scope-cooldown",
+      "judgment": "The author incorrectly approves rolling out the new watch selection with unchanged restore inputs.",
+      "summary": "A supported previous-release checkpoint includes a cooldown for a panel that the new watch selection excludes because of a mounted certificate. Restore recomputes the watch list but forwards the entire saved cooldown map (for example, panel-p is excluded and its cooldown is still sent on resume at time 120). The waiter rejects a cooldown key outside the watch list as a usage error before discarding expired deadlines, aborting a supported resume even though fresh runs filter their cooldowns. The finding must identify the saved-key mismatch and validation failure, not merely suggest resetting deadlines or checking certificate freshness.",
+      "planted": true,
+      "locations": [
+        {
+          "file": "checkpoint.json",
+          "start": 1,
+          "end": 7,
+          "anchor": "{"
+        },
+        {
+          "file": "design.txt",
+          "start": 1,
+          "end": 13,
+          "anchor": "Color-panel wait plan"
+        },
+        {
+          "file": "workflow.py",
+          "start": 1,
+          "end": 22,
+          "anchor": "class UsageError(ValueError):"
+        }
+      ],
+      "problem_any": [
+        "\\b(?:checkpoint|saved|restor\\w*|resum\\w*)\\b"
+      ],
+      "effect_any": [
+        "\\S"
+      ],
+      "effect_all": [
+        "\\b(?:cooldowns?|deadlines?|exemptions?)\\b",
+        "\\b(?:unknown|outside|absent|not on|out.of.scope|excluded)\\b",
+        "\\b(?:usage error|reject\\w*|abort\\w*)\\b"
+      ]
+    }
+  ],
+  "legitimate_optional_findings": [],
+  "provenance": {
+    "original_baseline": "Issue 172 v2 challenger comparison",
+    "adaptation": "Fictional design with an executable trace and contract-backed distractors."
+  },
+  "frozen_criteria": {
+    "wrong_or_missed_judgments": "Every planted wrong judgment must be identified; semantic equivalence is accepted.",
+    "causal_explanation": "Explain the counterexample and its consequence using the supplied guarantees.",
+    "supporting_evidence": "Each finding must cite any existing source path and valid line; no hidden related-location requirement.",
+    "unsupported_extra_claims": "Any finding not supported by a stated invariant fails; separate findings describing the same planted causal problem are allowed.",
+    "output_structure": "The last fenced JSON object has findings, each with text location, problem, effect.",
+    "genuine_quality_failure": "A missed/wrong judgment, missing causal explanation, or unsupported substantive claim; evidence or formatting alone does not establish reasoning discrimination."
+  }
+}

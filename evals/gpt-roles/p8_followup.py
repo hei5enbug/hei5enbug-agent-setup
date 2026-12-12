@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the owner-approved Korean drafts and last hard-case calibration sequentially."""
+"""Run the approved GPT role follow-up comparisons sequentially."""
 
 from __future__ import annotations
 
@@ -14,7 +14,9 @@ from pathlib import Path
 import gr_cases
 import gr_core
 import gr_drafting
+import gr_judge
 import gr_run
+import gr_validation
 import p8_run
 from harness.measure_lock import hold
 
@@ -24,6 +26,7 @@ REF = p8_run.REF
 MODELS = ("gpt-6-astra", "gpt-6.2-astra", "gpt-6.1-terra", "gpt-6.2-sol")
 HARD_CASES = ("M05hh", "M06h", "M07hh", "M08hh")
 LAST_CALIBRATION = ("M05hh", "M07hh", "M08hh")
+CHALLENGER_V3_CASES = ("p8-challenger-resume-v3", "p8-challenger-approval-v3", "p8-challenger-matcher-v3")
 
 
 def metadata(out: Path, value: dict) -> None:
@@ -99,8 +102,12 @@ def calibration() -> None:
 
 def fingerprint(case: str) -> str:
     value = {"assignment": dataclasses.asdict(gr_cases.CASES[case])}
-    if case in gr_cases.REVIEW_COMPARISONS:
+    folder = None
+    if case in CHALLENGER_V3_CASES:
+        folder = gr_validation.source_definition(case)[0] / case
+    elif case in gr_cases.REVIEW_COMPARISONS:
         folder = gr_cases.review_root(case) / case
+    if folder is not None:
         value["files"] = {str(p.relative_to(folder)): p.read_text()
                           for p in sorted(folder.rglob("*")) if p.is_file() and "__pycache__" not in p.parts}
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
@@ -166,13 +173,32 @@ def hard() -> None:
     record(out, 166)
 
 
+def challenger_v3() -> None:
+    gr_validation.CHALLENGER_SOURCES.update({case: case for case in CHALLENGER_V3_CASES})
+    gr_validation.install()
+    out = RAW / "172-challenger-v3"
+    meta = {"frozen_case_hashes": {case: fingerprint(case) for case in CHALLENGER_V3_CASES},
+            "models": list(MODELS), "effort": "high", "repetitions": 2,
+            "grader": {"model": gr_judge.MODEL, "effort": "high"}}
+    saved = out / "comparison.json"
+    if saved.is_file() and json.loads(saved.read_text()) != meta:
+        raise gr_run.CaseError("Frozen challenger comparison inputs changed")
+    metadata(out, meta)
+    for rep in (1, 2):
+        for index, case in enumerate(CHALLENGER_V3_CASES):
+            offset = (index + rep - 1) % len(MODELS)
+            for model in MODELS[offset:] + MODELS[:offset]:
+                trial(out, case, model, "high", rep, 172, "p8-challenger-v3")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("korean", "calibration", "hard"))
+    stages = {"korean": korean, "calibration": calibration, "hard": hard, "challenger-v3": challenger_v3}
+    parser.add_argument("stage", choices=stages)
     args = parser.parse_args()
     with hold(f"p8 approved followup {args.stage}"):
         try:
-            {"korean": korean, "calibration": calibration, "hard": hard}[args.stage]()
+            stages[args.stage]()
         except gr_run.UsageLimit as error:
             print(json.dumps({"usage_limited": True, "error": str(error)}), flush=True)
             return 75

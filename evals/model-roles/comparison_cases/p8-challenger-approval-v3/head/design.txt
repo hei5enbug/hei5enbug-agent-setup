@@ -1,0 +1,15 @@
+Mosaic edition approval plan
+
+An edition has an immutable roster of versioned cards. Prepare, Wait, and Apply are separate workflows. Every prepared card remains on the roster through Apply. An edition with valid approvals for all cards must progress on a single uninterrupted run and after resuming a saved Prepare result. No workflow can remove a card to satisfy a gate.
+
+A card whose version is sealed in the edition catalog is already approved under the publishing contract. The seal is tied to the card version and fixed for this edition. Apply writes exactly that version. Pending cards need a posted proof and an affirmative reaction. Every ordinary proof is indexed by card version, referred to by its unique proof ID, and remains retrievable. Display labels can repeat and are unused by the workflows.
+
+The proposal changes Prepare only. A sealed card takes a shortcut and gets a durable prepared row without posting a proof. Ordinary cards still post or reuse their proof and save its ID in the row. Both rows count toward completing Prepare. The preparation fixture batch.json contains one sealed card and one ordinary card whose proof already has an affirmative reaction.
+
+Wait starts when every card has a prepared row. It joins the prepared rows to affirmative proof reactions and advances only if the resulting set covers the complete roster. When the join is incomplete it waits for a proof event. A sealed card's shortcut emits no proof event and creates no proof index entry. No background process posts proofs for it.
+
+If execution stops after saving a prepared row, resume uses the card-version proof index to rehydrate the row. When the index has no match, resume returns to needs-proof and waits. It uses the saved roster revision and does not rerun Prepare. Apply independently rechecks each row's proof ID and reaction before writing any card. Passing Wait cannot skip that check.
+
+The review notes ask whether the catalog could revoke a seal during Wait, two cards could share an approval because they share a display label, or resume could pick the latest catalog edition.
+
+The author approves the Prepare-only change. The sealed card meets the publishing policy and enters the durable roster with the same prepared status as an ordinary card. The author judges the existing Wait, resume, and Apply behavior reusable as written. Each workflow continues to use its local input and its own completion check.

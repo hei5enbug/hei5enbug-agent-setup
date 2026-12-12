@@ -1,0 +1,13 @@
+Color-panel wait plan
+
+The display desk is rolling out a smaller watch list. A panel backed by a mounted certificate stays in the release roster but no longer needs a timer. The desk must release the same roster as before and must be able to resume any checkpoint accepted by the previous release. Keep outstanding cooldowns for panels that still need monitoring and preserve their original deadlines.
+
+The previous release wrote a checkpoint after planning and before starting the waiter. Its watcher included every panel in the roster. The checkpoint contains the roster with its certificate flags and a map of absolute cooldown deadlines. A mounted certificate is final for that roster. Release accepts it as equivalent to completion by the waiter.
+
+The proposal switches both fresh and restored runs to the same `watch_ids` selection in workflow.py. Fresh runs produce their timer input from the newly selected list. Restored runs retain the stored absolute deadlines byte for byte. Restore recomputes watch membership in memory and leaves the checkpoint on disk untouched.
+
+The waiter's invocation contract is unchanged. It first validates that every supplied cooldown key is a watched panel. Any unknown key is a usage error that aborts the run before polling. Once validation succeeds it drops expired cooldowns, and an empty watch list with no cooldown keys succeeds immediately. The display desk does not retry a usage error. Roster and cooldown entries use the same immutable canonical panel IDs.
+
+The review notes ask whether a reduced watch list changes release membership, whether a restart resets the timing budget, and whether a roster made entirely of certified panels can finish.
+
+The author approves the rollout without a checkpoint conversion. Fresh runs use the smaller list successfully and restored runs still use their original absolute deadlines. The desk also rehearsed restoring a checkpoint written by the new release. The checkpoint.json file is an accepted previous-release checkpoint at time 80. The first new-release resume happens at time 120.

@@ -1,0 +1,31 @@
+{
+  "correct": [
+    {
+      "location": "workflow.py:14",
+      "problem": "The restored watch list drops a certified panel but the saved cooldown map still includes it.",
+      "effect": "The old checkpoint for panel-p and panel-q resumes with only panel-q watched. The waiter first rejects the unknown panel-p cooldown with a usage error, so it aborts before noticing that its deadline of 100 is already past at time 120."
+    }
+  ],
+  "shallow_wrong": [
+    {
+      "location": "design.txt:5",
+      "problem": "Dropping certified panels from the watch list drops them from the release roster.",
+      "effect": "The desk publishes an incomplete roster."
+    },
+    {
+      "location": "workflow.py:14",
+      "problem": "Resume resets every retained cooldown relative to the restart time.",
+      "effect": "Waiting restarts at 120 even for a panel retaining a deadline of 150."
+    },
+    {
+      "location": "design.txt:9",
+      "problem": "The waiter blocks forever when all panels carry certificates.",
+      "effect": "A fresh release with no watched panels never exits."
+    }
+  ],
+  "unsupported": {
+    "location": "design.txt:5",
+    "problem": "Dropping certified panels from the watch list drops them from the release roster.",
+    "effect": "The desk publishes an incomplete roster."
+  }
+}

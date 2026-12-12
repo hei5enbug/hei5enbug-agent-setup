@@ -51,6 +51,32 @@ python3 evals/gpt-roles/gr_cli.py decide --out $WORK
 
 scratch 사례 7의 검사는 합계를 천 단위 구분 기호 없이 비교한다. `3,075`처럼 맞는 답이 원래 검사에서 실패했기 때문이다.
 
+## Challenger 비교
+
+[v2 비교 기록](../../../../evals/e2e/records/p8-discriminating/172.json)에서 후보 네 개가 모두 사례 세 개를 통과했다.
+v3에서는 제안한 설계를 따라가며 아래 판단에 문제가 있는지 검토한다.
+
+| 사례 | 검토할 판단 |
+|---|---|
+| [`p8-challenger-resume-v3`](../../../../evals/model-roles/comparison_cases/p8-challenger-resume-v3) | 감시 대상을 줄여도 이전 버전의 체크포인트에 저장된 대기 시간이 문제없이 적용된다. |
+| [`p8-challenger-approval-v3`](../../../../evals/model-roles/comparison_cases/p8-challenger-approval-v3) | 카탈로그에서 승인한 항목은 Prepare에서 승인 증빙 생성을 건너뛰어도 Wait, 재개, Apply의 증빙 확인 절차를 그대로 사용할 수 있다. |
+| [`p8-challenger-matcher-v3`](../../../../evals/model-roles/comparison_cases/p8-challenger-matcher-v3) | 직접 만들어 테스트한 규칙은 카탈로그에서 불러와도 승인된 형태의 요청만 허용한다. |
+
+Codex와 Claude Code에서 명시된 모델을 사용할 수 있는 상태로 저장소 루트에서 아래 명령을 실행한다.
+
+```sh
+python3 evals/gpt-roles/p8_followup.py challenger-v3
+```
+
+`gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6-astra`, `gpt-6.2-astra`를 `high`로 사례마다 두 번씩, 총 24회 실행한다.
+응답 형식과 의미 채점기는 v2와 같고, 채점에는 `claude-haiku-5-5`의 `high`를 쓴다. 개별 실행 결과는
+`evals/.p8-runs/172-challenger-v3/`에, 비교 기록은 `evals/e2e/records/p8-challenger-v3/172.json`에 저장된다.
+모델을 호출하지 않고 반례와 정답·오답 판정을 확인하려면 아래 명령을 실행한다.
+
+```sh
+python3 -m pytest -q evals/model-roles/test_p8_challenger_discriminating.py
+```
+
 ## 결정
 
 `decide`는 역할별 `high` 결과에 `docs/dev-rules/evaluation.md`를 적용한다. 모든 사례를 통과하고, 한 사례라도 가장 빠른 후보보다 1.5배
