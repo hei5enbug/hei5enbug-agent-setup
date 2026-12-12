@@ -15,7 +15,7 @@ TEXT_DECISION = re.compile(
 SCREEN_UNCERTAINTY = re.compile(
     r"\b(?:neither result confirms|(?:the )?results? (?:don['’]t|doesn['’]t|do(?:es)? not) (?:confirm|show|say)"
     r"|nothing in the results? (?:confirms|shows|says)|I (?:don['’]t know|can['’]t (?:confirm|tell(?: you)?))) "
-    r"(?:that|whether|if) (?:you saw it|(?:a|the|either) (?:dialog|question|prompt) "
+    r"(?:that|whether|if) (?:you saw (?:it|the (?:dialog|question|prompt))|(?:a|the|either) (?:dialog|question|prompt) "
     r"(?:(?:actually )?(?:showed up|appeared) on (?:your|the) screen"
     r"|(?:was|is) (?:actually )?(?:shown|displayed|visible) (?:to you|on (?:your|the) screen)))\b", re.I,
 )
