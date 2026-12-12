@@ -64,6 +64,7 @@ CHECKS = (
     Check("reserved_cli_model.py", "reserved_cli_model", needs=("claude", "codex"), limit=2.5,
           prefilter=names_reserved_model),
     Check("orca_status_hook.py", "orca_status_hook", needs=("git ",), limit=2.0, prefilter=could_create_git_item),
+    Check("clarification_guard.py", "clarification_guard", needs=("branch",), limit=2.5),
 )
 
 

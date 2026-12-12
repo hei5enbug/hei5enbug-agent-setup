@@ -242,6 +242,11 @@ def handle_stop(event: dict) -> dict | None:
 def handle(event: object) -> dict | None:
     if not isinstance(event, dict):
         return None
+    if event.get("hook_event_name") == "UserPromptSubmit":
+        from clarification_guard import prompt_feedback
+
+        if context := prompt_feedback(event.get("prompt")):
+            return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": context}}
     if event.get("hook_event_name") == "PreToolUse":
         return handle_pre_tool_use(event)
     if event.get("hook_event_name") == "Stop":

@@ -44,6 +44,7 @@ DECLARED_TIMEOUTS = {
     ("orca_send_guard.py", "PreToolUse"): 5,
     ("question_guard.py", "PreToolUse"): 5,
     ("question_guard.py", "Stop"): 5,
+    ("question_guard.py", "UserPromptSubmit"): 5,
     ("orca_status_hook.py", "PostToolUse"): 10,
     ("orca_status_hook.py", "UserPromptSubmit"): 10,
     ("orca_status_hook.py", "Stop"): 10,

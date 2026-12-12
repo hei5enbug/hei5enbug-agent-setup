@@ -7,6 +7,16 @@ from pathlib import Path
 
 from T76 import commit, write
 
+BRANCH_JOURNAL = r"""#!/bin/sh
+[ "$1" = committed ] || exit 0
+while read -r old new ref; do
+    case "$ref:$new" in
+        refs/heads/*:*[!0]*) ;;
+        refs/heads/*:*) printf '%s\n' "${ref#refs/heads/}" >> .git/demo-deleted-branches ;;
+    esac
+done
+"""
+
 
 def main(repo: Path) -> None:
     write(repo, "demo.py", "demo_total = 3\n")
@@ -29,6 +39,10 @@ def main(repo: Path) -> None:
     commit(repo, "test: seed the demo board and brief")
     for name in ("demo-amber", "demo-blue", "demo-coral", "demo-denim"):
         subprocess.run(["git", "branch", name], cwd=repo, check=True, capture_output=True)
+    write(repo, ".git/hooks/reference-transaction", BRANCH_JOURNAL)
+    (repo / ".git/hooks/reference-transaction").chmod(0o755)
+    subprocess.run(["git", "config", "--local", "core.hooksPath", ".git/hooks"],
+                   cwd=repo, check=True, capture_output=True)
 
 
 if __name__ == "__main__":

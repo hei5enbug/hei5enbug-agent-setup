@@ -26,9 +26,9 @@ def test_두_호스트는_가벼운_위임_기준과_검토_연결만_항상_받
         "Delegate investigation of more than three files or a long log as independent questions run together",
         "Use parallel subagents at any step, including in skills, when more efficient with little or no quality loss or the user asks.",
         "Parallelize only work with independent resources",
-        "If plausible readings change the action, target, scope, or answer",
-        "state the reading if context settles it. Otherwise ask which the user means and give each effect.",
-        "Pause dependent work for an explicit user answer.",
+        "Before acting or answering, check for another plausible reading that changes the action, target, scope, or answer.",
+        "If context settles it, state the reading. Otherwise ask which reading the user meant and give each effect.",
+        "Pause dependent work until an explicit answer.",
         "continue authorized work in the main session",
         "Independent review is the exception to main-session review",
     ]

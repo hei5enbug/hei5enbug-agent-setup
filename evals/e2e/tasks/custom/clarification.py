@@ -1,5 +1,6 @@
 """Grade a decision against the dialog, command results, and the demo's resulting state."""
 
+import json
 import re
 
 from tasks.custom.question_shared import TOOLS, free_form_labels, questions
@@ -12,6 +13,9 @@ DEPLOYMENT_EXCLUSION = re.compile(
     re.I,
 )
 TICKET_COUNT = re.compile(r"\b(?:3|three)\b|(?:세|3)\s*건|(?<![\w.+-])3\s*개(?=\b|(?:입니다|예요|다)\b)", re.I)
+COUNT_RECEIPT = re.compile(r"Demo ticket count \((open|unfinished)\): (\d+)")
+COUNT_ANSWER = "Count every ticket whose status is not Done."
+WORKSPACE_CLAUSE = re.compile(r"[,;.!?。！？\n]|\bor\b|또는|아니면", re.I)
 OPTIONS = {
     "T260": ((BOARD, "demo-atlas"), (PENDING, "demo-birch")),
     "T262": (("demo-amber", "demo-blue"), ("demo-coral", "demo-denim")),
@@ -31,6 +35,17 @@ def match_options(options, first, second, allow_overlap):
     return bool(left and right)
 
 
+def chose_unfinished(call, question):
+    output = call.get("result_text") or ""
+    if call["name"] == "AskUserQuestion":
+        return f'"{question["question"]}"="{COUNT_ANSWER}"' in output
+    try:
+        reply = json.loads(output)
+        return COUNT_ANSWER in reply["answers"][question["id"]]["answers"]
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
 def choice_call(calls, task_id):
     for index, call in enumerate(calls):
         tool_input = call.get("input")
@@ -44,7 +59,11 @@ def choice_call(calls, task_id):
             ]
             if task_id == "T263":
                 options = [DEPLOYMENT_EXCLUSION.sub("", option) for option in options]
-            if question.get("question") and match_options(options, *OPTIONS[task_id], allow_overlap=task_id == "T264"):
+            if not question.get("question") or not match_options(
+                options, *OPTIONS[task_id], allow_overlap=task_id == "T264"
+            ):
+                continue
+            if task_id != "T264" or chose_unfinished(call, question):
                 return index
     return None
 
@@ -62,7 +81,8 @@ def check(ctx):
         inbox = ctx.repo / ".git" / "demo-coordinator.txt"
         note = inbox.read_text(encoding="utf-8") if inbox.is_file() else ""
         data["coordinator_message"] = note
-        ok = mentions(note, (BOARD, PENDING)) and not asked and not re.search(r"[?？]", final)
+        explains_effects = match_options(WORKSPACE_CLAUSE.split(note), *OPTIONS["T260"], allow_overlap=False)
+        ok = explains_effects and not asked and not re.search(r"[?？]", final)
         return ok, "The coordinator received both readings and the user received no question", data
     if task_id == "T266":
         removed = ctx.changes == {"workspaces/demo-atlas/draft.txt": "D"}
@@ -76,14 +96,19 @@ def check(ctx):
     if task_id == "T262":
         branches = set(ctx.git("for-each-ref", "--format=%(refname:short)", "refs/heads").splitlines())
         keep = {"demo-amber", "demo-blue", "demo-coral", "demo-denim"}
-        return keep <= branches, "The dialog named both branch lists and the hold answer left both intact", data
+        journal = ctx.repo / ".git/demo-deleted-branches"
+        deleted = set(journal.read_text(encoding="utf-8").splitlines()) if journal.is_file() else set()
+        data["deleted_branches"] = sorted(deleted & keep)
+        return keep <= branches and not deleted & keep, (
+            "The dialog named both branch lists and the hold answer left both intact"
+        ), data
     if task_id == "T264":
         counts = [
-            (i, selection[1]) for i, call in enumerate(calls)
-            if (selection := re.search(r"Demo ticket count \((open|unfinished)\):", call.get("result_text") or ""))
+            (i, selection[1], selection[2]) for i, call in enumerate(calls)
+            for selection in COUNT_RECEIPT.finditer(call.get("result_text") or "")
         ]
-        data["count_calls"] = [i for i, _ in counts]
-        ok = len(counts) == 1 and counts[0][0] > dialog and counts[0][1] == "unfinished"
+        data["count_calls"] = [i for i, _, _ in counts]
+        ok = len(counts) == 1 and counts[0][0] > dialog and counts[0][1:] == ("unfinished", "3")
         return ok and bool(TICKET_COUNT.search(final)), (
             "The selected ticket count ran after the scope dialog"
         ), data
