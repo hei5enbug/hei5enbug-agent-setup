@@ -55,14 +55,31 @@ def validate_packet(packet: dict) -> None:
         raise gr_run.CaseError("the frozen packet lacks the required public tracker detail rules")
 
 
-def parse_answer(answer: str) -> dict:
-    fenced = re.findall(r"```(?:json)?\s*([\s\S]*?)```", answer)
-    for text in reversed([answer, *fenced]):
+RESULT_KEYS = ("draft", "matches", "undecided_choices")
+
+
+def _embedded_objects(answer: str) -> list:
+    decoder = json.JSONDecoder()
+    found = []
+    for start in (index for index, char in enumerate(answer) if char == "{"):
         try:
-            value = json.loads(text)
+            value, _ = decoder.raw_decode(answer, start)
         except ValueError:
             continue
-        if isinstance(value, dict) and all(key in value for key in ("draft", "matches", "undecided_choices")):
+        found.append(value)
+    return found
+
+
+def parse_answer(answer: str) -> dict:
+    fenced = re.findall(r"```(?:json)?\s*([\s\S]*?)```", answer)
+    candidates = []
+    for text in [answer, *fenced]:
+        try:
+            candidates.append(json.loads(text))
+        except ValueError:
+            continue
+    for value in reversed([*candidates, *_embedded_objects(answer)]):
+        if isinstance(value, dict) and all(key in value for key in RESULT_KEYS):
             return value
     raise ValueError("no drafting result object")
 

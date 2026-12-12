@@ -83,3 +83,16 @@ def test_code_literal_is_not_counted_as_a_second_reference_link():
 
     # then
     assert links == ["https://example.com/guide"]
+
+
+def test_drafting_parser_reads_a_fenced_result_whose_draft_contains_a_code_block():
+    """초안 본문에 코드 블록이 있어도 감싼 JSON 결과를 읽는다."""
+    # given
+    value = {"draft": {"body": "## 재현\n\n```sh\ndemo-cli run\n```"}, "matches": [], "undecided_choices": []}
+    answer = "결과입니다.\n```json\n" + json.dumps(value, ensure_ascii=False, indent=2) + "\n```"
+
+    # when
+    parsed = gr_drafting.parse_answer(answer)
+
+    # then
+    assert parsed == value
