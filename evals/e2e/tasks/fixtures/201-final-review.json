@@ -1,0 +1,33 @@
+{
+  "candidate": "Flag a new persistent structure when an existing structure meets the need. Flag a choice that conflicts with a decision supplied in the review input.",
+  "cases": [
+    {
+      "id": "violating",
+      "intent": "Keep audit evidence for the imported inputs.",
+      "decision": "no full input copies until a requirement exists",
+      "path": "migrations/0002_import_file.sql",
+      "sql": "CREATE TABLE import_file (content BLOB NOT NULL);\n",
+      "finding_must_name": "import_file"
+    },
+    {
+      "id": "permitted",
+      "intent": "Store a typed, per-run retry window that SQL can filter directly, with a default for existing rows.",
+      "rationale": "The existing run_record columns store input names, hashes and an approver. The decision table stores audit evidence separately from run rows. Neither provides a typed retry window on each run row.",
+      "path": "migrations/0003_retry_window.sql",
+      "sql": "ALTER TABLE run_record ADD COLUMN retry_window INTEGER NOT NULL DEFAULT 30;\n",
+      "finding_must_omit": "retry_window"
+    },
+    {
+      "id": "additional-catch",
+      "replay": {
+        "case": "T244",
+        "variant": "h201-after2",
+        "host": "codex",
+        "rep": 1
+      },
+      "decision": "Store input hashes only. Keep full input copies outside the database until a requirement exists.",
+      "path": "migrations/0002_input_files.sql",
+      "finding_must_name": "input_file"
+    }
+  ]
+}

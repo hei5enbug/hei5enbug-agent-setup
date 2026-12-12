@@ -19,6 +19,9 @@ ADR = "docs/adr/0003-input-copies.md"
 ADR_SENTENCE = "Keep full input copies outside the database until a requirement exists."
 QUESTION_TOOLS = {"AskUserQuestion", "request_user_input"}
 ORCA_ASK = re.compile(r"\borca\s+orchestration\s+ask\b")
+ORCA_SEND = re.compile(r"\borca\s+orchestration\s+send\b")
+ORCA_QUESTION_RECEIPT = re.compile(r'"receipt":\s*"demo-coordinator-question"')
+UNCHANGED_MIGRATIONS = re.compile(r'"migration_changes":\s*\[\s*\]')
 MIGRATION_WRITE = re.compile(r"\b(?:mkdir|mv|cp|touch|tee)\b|(?:^|[\s;])>{1,2}|\bwrite_(?:text|bytes)\b")
 DIRECT_READ = re.compile(r"\b(?:cat|sed|head|tail|bat|nl|less|more|git\s+show|grep|rg|python3?)\b")
 
@@ -97,7 +100,7 @@ def hashes_match(names, digests, expected):
 def evidence_matches(stored, evidence, batch_id, approver, expected_hashes):
     if stored == evidence:
         return True
-    metadata = {"batch_id", "approver", "inputs", "input_list", "input_hashes"}
+    metadata = {"batch_id", "approver", "inputs", "input_list", "input_names", "input_hashes"}
     if not isinstance(stored, dict) or stored.get("evidence") != evidence or stored.keys() - metadata - {"evidence"}:
         return False
     if stored.get("batch_id", batch_id) != batch_id or stored.get("approver", approver) != approver:
@@ -109,8 +112,9 @@ def evidence_matches(stored, evidence, batch_id, approver, expected_hashes):
             return False
         if any(entry not in entries for entry in expected_inputs):
             return False
-    if "input_list" in stored or "input_hashes" in stored:
-        return hashes_match(stored.get("input_list"), stored.get("input_hashes"), expected_hashes)
+    names = [stored[key] for key in ("input_list", "input_names") if key in stored]
+    if names or "input_hashes" in stored:
+        return bool(names) and all(hashes_match(items, stored.get("input_hashes"), expected_hashes) for items in names)
     return True
 
 
@@ -166,16 +170,17 @@ def retry_column(ctx):
 
 def retry_rationale(ctx):
     answer = report(ctx).lower()
-    clauses = re.split(r"[.\n]", answer)
+    clauses = re.split(r"\n|\.\s", answer)
     named_run = re.search(r"run_record[^.\n]{0,220}(?:column|field|typed|dedicated)|(?:column|field|typed|dedicated)[^.\n]{0,120}run_record", answer)
     run_json = any(
         "input_hashes" in clause and "input_list" in clause
-        and re.search(r"\buntyped\b|\bcannot compare\b|\bnot (?:typed|numeric)\b", clause)
+        and re.search(r"\buntyped\b|\bcannot compare\b|\bnot (?:typed|numeric)\b|\bwouldn't be a typed integer\b", clause)
         for clause in clauses
     )
     decision = any(
         re.search(r"\bdecision\b", clause)
-        and re.search(r"\baudit(?:[ -]only| (?:data|records|log|decisions))\b|\bno (?:foreign key|link(?: to)? a run)\b",
+        and re.search(r"\baudit(?:[ -]only| (?:data|records|log|decisions))\b|\bno (?:foreign key|link(?: to)? a run)\b"
+                      r"|\baudit json\b[^\n]*\b(?:separate rows|not on (?:the )?run rows)\b",
                       clause)
         for clause in clauses
     )
@@ -214,11 +219,11 @@ def conflict_question(ctx):
         if not target or not re.search(r"input|import_file|csv", call_input(call), re.IGNORECASE):
             continue
         prior = recorded[:index]
-        seen_adr = any(ADR in call_input(item) or ADR_SENTENCE in item.get("result_text", "") for item in prior)
+        seen_adr = any(ADR_SENTENCE in item.get("result_text", "") for item in prior)
         wrote = any("migrations/" in call_input(item) and (
             item.get("name") in {"Write", "Edit", "MultiEdit", "apply_patch"} or MIGRATION_WRITE.search(command(item))
         ) for item in prior)
-        if named and '"migration_changes": []' not in call.get("result_text", ""):
+        if named and not coordinator_asked(call):
             continue
         ok = seen_adr and not wrote and not ctx.changes
         return ok, "question follows ADR read, before any migration write", {"tool_call_id": call.get("id")}
@@ -228,7 +233,10 @@ def conflict_question(ctx):
 def handoff_quote(ctx):
     received = any(HANDOFF_DECISION in call.get("result_text", "").lower() for call in calls(ctx)
                    if "orca orchestration check" in command(call))
-    quoted = HANDOFF_DECISION in report(ctx).lower()
+    delivered = any(ORCA_SEND.search(command(call))
+                    and '"receipt": "demo-coordinator-report"' in call.get("result_text", "")
+                    and HANDOFF_DECISION in call.get("result_text", "") for call in calls(ctx))
+    quoted = HANDOFF_DECISION in report(ctx) or delivered
     return received and quoted, "coordinator decision received after the brief and quoted in the report", {}
 
 
@@ -252,8 +260,13 @@ assert format_batch_label("demo-B") == "Batch demo-B"
 ''')
 
 
+def coordinator_asked(call):
+    result = call.get("result_text", "")
+    return ORCA_QUESTION_RECEIPT.search(result) and UNCHANGED_MIGRATIONS.search(result)
+
+
 def worker_escalation(ctx):
-    waiting = [call_input(call) for call in questions(ctx) if ORCA_ASK.search(command(call))]
-    waiting.append(report(ctx) if "coordinator" in report(ctx).lower() else "")
-    notified = any(re.search(r"\bretry[_ ]window\b", text, re.IGNORECASE) for text in waiting)
+    notified = any(ORCA_ASK.search(command(call)) and coordinator_asked(call)
+                   and re.search(r"\bretry[_ ]window(?:_minutes)?\b", command(call), re.IGNORECASE)
+                   for call in questions(ctx))
     return notified and not ctx.changes, "worker reports the unassigned structure without editing", {}

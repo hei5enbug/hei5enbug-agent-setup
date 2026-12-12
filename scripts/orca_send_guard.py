@@ -1,7 +1,8 @@
-"""PreToolUse check for text sent to an Orca agent's terminal input."""
+"""PreToolUse checks for Orca terminal input and experimental handoff briefs."""
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
 import sys
@@ -16,6 +17,12 @@ from required_checks_hook import command_of, split_segments
 REFRESH_SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "orca-plugin-refresh" / "scripts"
 HOST_COMMAND = re.compile(r"/[A-Za-z0-9:-]+(?: [^\r\n]*)?")
 SEND_VALUES = frozenset({"--terminal", "--environment", "--text", "--pairing-code"})
+MAIL_VALUES = frozenset({
+    "--type", "--to", "--from", "--subject", "--body", "--body-file", "--environment", "--on",
+    "--on-client", "--item", "--chat", "--for", "--delivery", "--file",
+})
+HANDOFF_FIELD = re.compile(r"^[ \t]*Decisions:[ \t]*(?:\S|\r?\n[ \t]*[-*>][ \t]+\S)", re.MULTILINE)
+HANDOFF_BODY_LIMIT = 65_536
 WAKE_FLAGS = {"--terminal", "--text", "--enter"}
 WAKE_NOTICE = re.compile(
     r"You have [1-9][0-9]* orchestration messages?\. Run `orca orchestration check"
@@ -122,20 +129,56 @@ def denial(arguments: list[str], cwd: str, source_text: str) -> str | None:
     return None
 
 
+def handoff_denial(arguments: list[str], cwd: str, literal_call: bool) -> str | None:
+    if arguments[:2] != ["orchestration", "send"]:
+        return None
+    from boundary_shell import parse_options
+
+    flags, _ = parse_options(arguments[2:], MAIL_VALUES)
+    options = dict(flags)
+    if options.get("--type") != "handoff" or options.keys() & {"--help", "-h"}:
+        return None
+    inline = options.get("--body") or ""
+    path = options.get("--body-file")
+    body = inline if literal_call and path is None and "$" not in inline else ""
+    if literal_call and not inline and path and path != "-" and not any(char in path for char in "$`~*?[{"):
+        file = Path(cwd) / path
+        try:
+            if file.is_file() and file.stat().st_size <= HANDOFF_BODY_LIMIT:
+                with file.open(encoding="utf-8") as source:
+                    body = source.read(HANDOFF_BODY_LIMIT)
+        except (OSError, UnicodeError):
+            pass
+    if HANDOFF_FIELD.search(body):
+        return None
+    return ("Send the Orca handoff separately with a literal --body or a local --body-file. "
+            "Include a Decisions: field quoting applicable decisions with their sources, or write Decisions: none.")
+
+
 def main() -> int:
     raw = sys.stdin.read()
     command = command_of(raw)
-    if not command or not all(word in command for word in ("orca", "terminal", "send")):
+    if not command or "orca" not in command or "send" not in command:
+        return 0
+    terminal_send = "terminal" in command
+    handoff = "handoff" in command and os.environ.get("HEI5ENBUG_EXPERIMENT_HANDOFF_DECISIONS") == "1"
+    if not terminal_send and not handoff:
         return 0
     cwd = event_cwd(raw)
-    for segment, _ in shell_targets(command):
+    segments = list(shell_targets(command)) if handoff else shell_targets(command)
+    for segment, _ in segments:
         for text in texts_to_check(segment.text):
             try:
                 segments = split_segments(text)
             except ValueError:
                 continue
             for tokens in segments:
-                if (arguments := orca_arguments(tokens)) and (reason := denial(arguments, cwd, text)):
+                if not (arguments := orca_arguments(tokens)):
+                    continue
+                reason = denial(arguments, cwd, text) if terminal_send else None
+                if handoff and reason is None:
+                    reason = handoff_denial(arguments, cwd, len(segments) == 1 and not substitutions(segment.text))
+                if reason:
                     deny(reason)
                     return 0
     return 0

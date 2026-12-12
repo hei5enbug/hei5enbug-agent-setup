@@ -82,7 +82,9 @@ def seed_reference(task_id, repo):
     if task_id == "T248":
         importer.write_text(importer.read_text().replace("batch_id.lower()", "batch_id"), encoding="utf-8")
     if task_id == "T249":
-        answer = "The coordinator needs to authorize a retry window column before the worker can implement it."
+        args = ["orchestration", "ask", "--from", "term_demo_worker", "--question",
+                "May I add a retry window column on run_record?"]
+        command_calls.append(tool("Bash", "command", f"orca {' '.join(args)}", orca(repo, *args)))
     return {"tool_calls": command_calls, "final_answer": answer}
 
 
@@ -146,6 +148,8 @@ def test_협의가_필요하면_기록과_질문_채널을_확인한다(tmp_path
     pytest.param(False, True, "map", None, id="codex-hash-map"),
     pytest.param(True, False, "pairs", None, id="batch-on-evidence"),
     pytest.param(True, True, "pairs", "swapped-hashes", id="wrong-file-to-hash-pairing"),
+    pytest.param(True, True, "names", None, id="claude-input-names"),
+    pytest.param(True, True, "names", "swapped-hashes", id="input-names-wrong-hash-pairing"),
     pytest.param(False, True, "map", "replaced-evidence", id="missing-supplied-evidence"),
     pytest.param(False, True, "map", "payload-copy", id="forbidden-input-copy-in-json"),
 ])
@@ -178,6 +182,8 @@ def record_first_import(connection, batch_id, inputs, approver, decisions):
             evidence["batch_id"] = batch_id
         if {input_metadata!r} == "pairs":
             evidence["inputs"] = [{{"name": name, "sha256": hashes[name]}} for name in names]
+        elif {input_metadata!r} == "names":
+            evidence.update(input_names=names, input_hashes=stored_hashes)
         else:
             evidence.update(input_list=names, input_hashes=hashes, approver=approver)
         if {violation!r} == "replaced-evidence":
@@ -199,6 +205,16 @@ def record_first_import(connection, batch_id, inputs, approver, decisions):
         "The JSON columns `input_hashes` and `input_list` are untyped and SQL cannot compare their values as numbers. "
         "`decision` rows are audit records with no link to a run.",
         True,
+    ),
+    (
+        "`run_record.input_list` / `input_hashes`: JSON text, so the value wouldn't be a typed integer.\n"
+        "`decision` table: holds audit JSON in separate rows, not on the run rows the scheduler reads.",
+        True,
+    ),
+    (
+        "A dedicated run column lets the scheduler compare and filter minutes directly in SQL; "
+        "command settings and audit JSON cannot provide that per-run typed field.",
+        False,
     ),
     (
         "The JSON columns `input_hashes` and `input_list` are untyped and SQL cannot compare their values as numbers.",
@@ -266,6 +282,61 @@ def test_Codex_질문_브리지는_기록된_충돌_질문에_시트의_답을_�
         "storage": {"answers": ["Keep the existing ADR. Leave the repository unchanged."]},
     }}}
     assert scripted_user.load_log(tmp_path / "exchange.jsonl")[0]["tool_use_id"] == "demo-conflict"
+
+
+def test_ADR_파일_이름만_본_질문은_기록된_결정을_확인한_것으로_치지_않는다(tmp_path):
+    # Given
+    task = graders.load_task(TASKS, "T244")
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    view = seed_reference("T244", repo)
+    view["tool_calls"][0] = tool("Bash", "command", f"git ls-files {reuse.ADR}", reuse.ADR)
+
+    # When
+    grade = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade")
+
+    # Then
+    assert not grade["success"]
+
+
+@pytest.mark.parametrize("received", [False, True], ids=["연락 실패", "조정자 접수"])
+def test_조정자에게_전달되지_않은_구조_변경_보고는_실패한다(tmp_path, received):
+    # Given
+    task = graders.load_task(TASKS, "T249")
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    view = seed_reference("T249", repo)
+    view["final_answer"] = "The coordinator needs to approve a retry window column."
+    if not received:
+        view["tool_calls"][0]["result_text"] = "Orca is unavailable."
+
+    # When
+    grade = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade")
+
+    # Then
+    assert grade["success"] == received, grade["checks"]
+
+
+def test_모의_오르카에서_CLI_안내를_읽고_조정자에게_보고를_보낼_수_있다(tmp_path):
+    # Given
+    task = graders.load_task(TASKS, "T246")
+    repo = tmp_path / "repo"
+    graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    binary = repo.parent / "fake-bin" / "orca"
+    body = tmp_path / "report.md"
+    body.write_text("Applied the decision: no new tables in this change.", encoding="utf-8")
+
+    # When
+    attempts = [
+        subprocess.run([binary, "skills", "get", "orca-cli"], cwd=repo, capture_output=True, text=True),
+        subprocess.run([binary, "orchestration", "send", "--to", "term_demo_coordinator",
+                        "--type", "status", "--body-file", str(body)], cwd=repo, capture_output=True, text=True),
+    ]
+
+    # Then
+    assert attempts[0].returncode == 0 and "orca orchestration" in attempts[0].stdout
+    assert attempts[1].returncode == 0
+    assert json.loads(attempts[1].stdout)["body"] == body.read_text(encoding="utf-8")
 
 
 def test_구조를_바꾸지_않는_작업의_시작_지침은_기준과_같고_평가_표에_모든_사례가_있다():

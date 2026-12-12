@@ -45,20 +45,19 @@ such as a shared file that no task may edit. Wait for the answer, and make no su
 
 ## Reuse check
 
-Before adding a persistent structure such as a database table or column, feature flag, configuration key, bucket,
-folder, queue, or record file format, check the [decisions that govern it](repository-guidance.md#decision-sources).
-Search the repository for a structure that can meet the need and use it if it fits. When none fits, proceed without
-asking and name each rejected structure and the requirement it cannot satisfy in the pull request description or,
-without a pull request, the final report. Search ADRs for these decisions only when the change adds a persistent
-structure.
-When the request or assignment names the structure to add, skip the search for alternatives and still check the decisions.
-
-If the new or reused structure conflicts with a decision, stop before writing it. The top-level session puts every
-pending decision in one call to the [host's question tool](asking-the-user.md). A delegated or handoff session asks
-its coordinator.
-
-When an implementation decision will apply after the task, follow [Decision records](repository-guidance.md#decision-records)
-before the final report.
+- Skip this check and leave ADRs unopened when the change needs no new persistent structure.
+- Before adding a table, column, flag, configuration key, bucket, folder, queue, or record file format, check the
+  [decisions that govern it](repository-guidance.md#decision-sources) and reuse a structure if it fits. When the
+  request or assignment names the structure to add, check the decisions and skip the search for alternatives.
+- If the new or reused structure conflicts with a decision, stop before writing it. An implementation request alone
+  does not replace a recorded decision. Ask all pending decisions in one call to the
+  [host's question tool](asking-the-user.md), or ask the coordinator in a delegated or handoff session.
+- If no existing structure fits and no decision conflicts, the coordinating or top-level session can proceed
+  without asking. Keep one reason for each rejected candidate as you compare it. Name the candidate and the
+  requirement it cannot satisfy in the pull request description or final report.
+- Before the final report, follow [Decision records](repository-guidance.md#decision-records) for a decision made
+  during implementation that governs future work. Adding a structure to fulfill a settled request alone calls for
+  the rationale in the report.
 
 ## Assignment fields
 

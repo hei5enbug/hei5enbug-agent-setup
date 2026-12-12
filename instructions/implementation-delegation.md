@@ -104,13 +104,14 @@ calls before every edit.
 
 An assigned worker executes its task directly and never acts as a coordinator.
 
+- Adding a persistent structure the assignment does not name is a new design. Before editing, tell the coordinator
+  which persistent structure is needed and wait for its decision. In Orca dispatches, use `orca orchestration ask`.
+  Before a named addition, read [Reuse check in implementation execution](implementation-execution.md).
 - Never prepare a plan, start a planning or design workflow, request plan review or independent validation, or
   start another agent.
 - Edit only the allowed paths, leave protected paths untouched, and preserve changes made by other workers.
-- Never widen scope, choose a new design, or change model or effort. Adding a persistent structure the assignment
-  does not name is a new design. Before editing, tell the coordinator which persistent structure is needed and wait
-  for its decision, as with a missing decision or conflicting change. Before a named addition, read
-  [Reuse check in implementation execution](implementation-execution.md).
+- Never widen scope, choose a new design, or change model or effort. Report missing or conflicting decisions to the
+  coordinator.
 - Run only the assigned checks, with the isolation flags the assignment gives.
 - For a readiness-only assignment, make no edit and report readiness.
 - When the assignment names a skill, load it first with the host's skill mechanism, follow it instead of doing its

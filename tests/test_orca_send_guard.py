@@ -48,11 +48,54 @@ def orca(monkeypatch):
     return install
 
 
-def run(command, checks=dispatcher.CHECKS):
-    event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}}
+def run(command, checks=dispatcher.CHECKS, **input_fields):
+    event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}, **input_fields}
     stdout, stderr, code = dispatcher.run_checks(json.dumps(event).encode(), checks=checks, start=time.time())
     assert (stderr, code) == ("", 0)
     return json.loads(stdout).get("hookSpecificOutput", {}) if stdout else {}
+
+
+@pytest.mark.parametrize("host_input", [{}, {"turn_id": "demo-turn", "tool_use_id": "demo-call"}],
+                         ids=["claude", "codex"])
+@pytest.mark.parametrize(("body", "blocked"), [
+    ("Keep the hashes only.", True),
+    ("Goal: import\nDecisions:\n- Keep the hashes only. (Coordinator's brief)", False),
+    ("Goal: import\nDecisions: none", False),
+    ("Goal: import\nDecisions:\nReport:", True),
+    ("Goal: import\nNotes: the Decisions: field exists", True),
+])
+def test_실험_훅은_결정_필드가_빠진_인계를_보내기_전에_막는다(monkeypatch, host_input, body, blocked):
+    # given
+    monkeypatch.setenv("HEI5ENBUG_EXPERIMENT_HANDOFF_DECISIONS", "1")
+    command = f"orca orchestration send --type handoff --to term_demo-a --body {shlex.quote(body)}"
+
+    # when
+    decision = run(command, **host_input)
+
+    # then
+    assert (decision.get("permissionDecision") == "deny") == blocked
+    if blocked:
+        assert "Decisions:" in decision["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize(("body_source", "enabled", "blocked"), [
+    ("--body-file brief.md", True, False),
+    ("--body-file missing.md", True, True),
+    ("--body-file -", True, True),
+    ('--body "$HANDOFF_BODY"', True, True),
+    ("--body 'No decisions field'", False, False),
+])
+def test_실험_훅은_인계_본문을_확인할_수_있을_때만_보낸다(tmp_path, monkeypatch, body_source, enabled, blocked):
+    # given
+    (tmp_path / "brief.md").write_text("Decisions: none\n", encoding="utf-8")
+    monkeypatch.setenv("HEI5ENBUG_EXPERIMENT_HANDOFF_DECISIONS", str(int(enabled)))
+    command = f"orca orchestration send --type=handoff --to term_demo-a {body_source}"
+
+    # when
+    decision = run(command, cwd=str(tmp_path))
+
+    # then
+    assert (decision.get("permissionDecision") == "deny") == blocked
 
 
 @pytest.mark.parametrize(("identity", "body", "blocked"), [

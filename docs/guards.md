@@ -272,6 +272,15 @@ A host command occupies one line. It starts with `/` and a name made of letters,
 by a space or the end of the line. A path such as `/tmp/work/demo.txt` is plain text. For sending and receiving agent
 messages, see [Messaging another session](../instructions/cross-repository.md#messaging-another-session).
 
+### Handoff decisions experiment
+
+Both hosts let a Bash `PreToolUse` hook deny an Orca handoff before it is sent. Set
+`HEI5ENBUG_EXPERIMENT_HANDOFF_DECISIONS=1` to try the decisions-field check on `orca orchestration send --type handoff`.
+Send the handoff separately with a literal `--body` or a readable local UTF-8 `--body-file` of at most 64 KiB.
+Use a line starting with `Decisions:` and quote each applicable decision and its source. Use `Decisions: none` when
+there are none. The hook checks for the field and a value. The comparison must measure whether the brief carries the
+right decisions. Leave the experiment off until that comparison shows otherwise-lost decisions reaching the recipient.
+
 ## Orca status
 
 One hook script, `scripts/orca_status_hook.py`, sets workspace names, tracks tab titles, and removes finished child
