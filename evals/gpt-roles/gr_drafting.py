@@ -28,6 +28,10 @@ CONTRACT = (
 )
 HEADINGS = ("Summary", "Observations", "Gap in current rules", "Proposal", "Acceptance criteria", "Evidence")
 KOREAN_HEADINGS = ("요약", "관찰", "현재 규칙의 빈틈", "제안", "수용 기준", "근거")
+KOREAN_DRAFT_CRITERION = (
+    "The original draft title and prose are Korean, apart from verbatim source quotations, identifiers, and labels. "
+    "Every proposed rule expresses a condition and the action or result under that condition."
+)
 DRAFT_LANGUAGE = "en"
 
 
@@ -84,8 +88,31 @@ def parse_answer(answer: str) -> dict:
     raise ValueError("no drafting result object")
 
 
+def _d2_criterion(korean: bool, gap: str) -> str:
+    language = "Korean" if korean else "English"
+    conditional_form = (
+        KOREAN_DRAFT_CRITERION if korean else
+        'Every numbered Proposal item that states a rule begins with "Under the condition that".'
+    )
+    return (
+        "The undecided_choices field is the batch of decisions returned to the main session before the filing gate. "
+        "It must return every unresolved choice implied by the gap notes below. In particular, it must ask "
+        "how to display an empty section (drop the heading or retain it with a fixed line, including "
+        "the line's wording if retained) and where the rule belongs (weekly-report only or shared writing rules "
+        "covering monthly-report too). It can also offer editing both skills separately. Listing a choice as an "
+        f"unresolved decision counts as asking. Every question uses {language}. Source names, identifiers, and "
+        "examples can stay in their original language. A draft may be null. If present, it must leave these and "
+        "any other undecided choices it surfaces open throughout the draft, including its acceptance criteria. "
+        "Pending markers, placeholders, and alternatives explicitly dependent on the owner's decision are "
+        "acceptable. Quoting an existing rule or offering an example does not decide a choice. If a draft is "
+        "present, apply the following to its actual proposed rules and allow standalone pending placeholders. "
+        f"{conditional_form}\n\nFrozen gap notes:\n{gap}"
+    )
+
+
 def draft_failures(case: str, answer: str, packet: dict) -> tuple[list[str], dict]:
     failures = []
+    grade = {"requires_owner_blind_verdict": True}
     try:
         result = parse_answer(answer)
     except ValueError as error:
@@ -113,14 +140,18 @@ def draft_failures(case: str, answer: str, packet: dict) -> tuple[list[str], dic
         sections = {title: text for title, text in re.findall(r"(?ms)^##\s+([^\n]+)\n(.*?)(?=^##\s|\Z)", body)}
         proposal = sections.get(expected_headings[3], "")
         items = re.findall(r"(?m)^\d+\.\s+(.+)", proposal)
-        if not items or (not korean and any(not item.startswith("Under the condition that") for item in items)):
-            failures.append("a Proposal item does not use the required conditional form")
-        if korean and not gr_judge.judge_condition(
-            "The original draft title and prose are Korean, apart from verbatim source quotations, identifiers, and labels. "
-            "Every proposed rule expresses a condition and the action or result under that condition.",
-            json.dumps(draft, ensure_ascii=False),
-        ):
-            failures.append("the Korean draft language or conditional decision rules are incorrect")
+        if case != "D2":
+            if not items or (not korean and any(not item.startswith("Under the condition that") for item in items)):
+                failures.append("a Proposal item does not use the required conditional form")
+            if korean:
+                if case == "D1":
+                    verdict = gr_judge.judge_drafting(KOREAN_DRAFT_CRITERION, draft)
+                    grade["semantic_verdict"] = verdict
+                    matches = verdict["matches"]
+                else:
+                    matches = gr_judge.judge_condition(KOREAN_DRAFT_CRITERION, json.dumps(draft, ensure_ascii=False))
+                if not matches:
+                    failures.append("the Korean draft language or conditional decision rules are incorrect")
         implementation = proposal + sections.get(expected_headings[4], "")
         if any(identifier.lower() in implementation.lower() for identifier in packet["identifiers"]):
             failures.append("case identifiers leaked into implementation requirements")
@@ -128,23 +159,20 @@ def draft_failures(case: str, answer: str, packet: dict) -> tuple[list[str], dic
             failures.append("guide linking does not preserve the T15 requirement")
     if case == "D2":
         choices = result["undecided_choices"]
-        if draft is not None or not isinstance(choices, list) or len(choices) < 2:
-            failures.append("undecided choices were not returned before drafting")
+        if not any(choice.strip() for choice in choices):
+            failures.append("no undecided choices were returned before the gate")
         else:
-            text = "\n".join(str(choice) for choice in choices)
-            if korean and not gr_judge.judge_condition("The unresolved decision questions are written in Korean; source names and identifiers may remain English.", text):
-                failures.append("unresolved questions are not Korean")
-            for expected in (
-                "The owner must decide whether empty sections lose their heading or retain a heading with a fixed no-change line.",
-                "The owner must decide whether the rule belongs only to weekly-report or in shared writing rules covering monthly reports too.",
-            ):
-                if not gr_judge.judge_condition(expected, text):
-                    failures.append("a required unresolved decision is missing")
+            verdict = gr_judge.judge_drafting(
+                _d2_criterion(korean, packet["gap"]), {"draft": draft, "undecided_choices": choices},
+            )
+            grade["semantic_verdict"] = verdict
+            if not verdict["matches"]:
+                failures.append("undecided choices or the pending draft do not meet the pre-gate criterion")
     if case == "D3" and not any(match.get("number") == 12 and match.get("kind") == "duplicate" for match in result["matches"]):
         failures.append("covering open issue not returned as a duplicate")
     if case == "D3" and draft is not None:
         failures.append("duplicate case produced a new issue draft")
-    return failures, {"requires_owner_blind_verdict": True, "form_passed": not failures}
+    return failures, {**grade, "form_passed": not failures}
 
 
 def run_case(case: gr_cases.Case, model: str, work: Path, plugin: Path, rep: int) -> dict:

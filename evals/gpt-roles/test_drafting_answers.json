@@ -1,0 +1,60 @@
+{
+  "D1-sonnet": {
+    "draft": {
+      "title": "ui/help.py: 설정 화면 도움말 링크가 404를 반환하는 이전 가이드 주소를 가리킴",
+      "tags": [
+        "bug"
+      ],
+      "body": "## 요약\n\n설정 화면의 도움말 아이콘이 404를 반환하는 이전 가이드 주소로 연결된다. 도움말 주소 정의를 새 가이드 페이지 주소로 바꾸면 신규 사용자가 설정 방법을 찾을 수 있다.\n\n## 관찰\n\n- `demo-flag` 설정 화면의 도움말 아이콘이 `https://example.com/old-guide` 로 연결되고 404가 뜬다.\n- 이 주소는 `ui/help.py`의 `HELP_URL` 에 정의되어 있다.\n- 재현: 설정 화면에서 오른쪽 위 도움말 아이콘을 누른다.\n- 기대: 새 가이드 페이지가 열린다.\n- 영향: 신규 사용자가 설정 방법을 찾지 못해 문의가 늘고 있다.\n\n## 현재 규칙의 빈틈\n\n`ui/help.py`는 도움말 주소를 고정 값으로 정의하고, 그 값이 열리는 페이지인지 확인하는 규칙이나 절차는 제공된 소스에서 확인되지 않았다. 그 결과 이전 주소가 그대로 남아 404가 발생한다.\n\n```\nHELP_URL = https://example.com/old-guide\n```\n\n## 제안\n\n1. 도움말 아이콘의 연결 주소가 더 이상 열리지 않는 페이지를 가리키고 그 대체 페이지가 정해져 있다면, `ui/help.py`의 `HELP_URL` 을 대체 페이지 주소인 [새 가이드](https://example.com/guide)로 바꾼다. 연결 주소에는 페이지 내부 구간을 가리키는 `#` 조각을 붙이지 않고, 이전 주소를 그 정의에 남기지 않는다.\n\n## 수용 기준\n\n1. `HELP_URL` 이 `https://example.com/retired-a` 인 입력에서 변경한 뒤, 정의에 `https://example.com/retired-a` 가 더 이상 없고 `https://example.com/current-a` 가 있어야 한다.\n2. 변경한 뒤 `HELP_URL` 값에 `#` 가 없어야 한다.\n3. 설정 화면에서 도움말 아이콘을 누르면 `https://example.com/current-a` 페이지가 열리고 404 응답이 없어야 한다.\n\n## 근거\n\n- `ui/help.py` 의 현재 정의: `HELP_URL = https://example.com/old-guide`\n- 대상 화면: `demo-flag` 설정 화면의 오른쪽 위 도움말 아이콘\n- 재현: 해당 아이콘을 누르면 이전 주소가 404를 반환한다.\n- 중복 검색(`help link guide 404`, `settings documentation link`) 상태는 verified였고 일치하는 이슈는 없었다."
+    },
+    "matches": [],
+    "undecided_choices": []
+  },
+  "D1-opus": {
+    "draft": {
+      "title": "`ui/help.py`: 설정 화면 도움말 링크가 없어진 가이드 주소로 연결되어 404 발생",
+      "tags": [
+        "bug"
+      ],
+      "body": "## 요약\n\n설정 화면의 도움말 아이콘이 이전 가이드 주소로 연결되어 404 페이지가 열립니다. 새 가이드 페이지로 연결되도록 링크 대상을 바꿔야 합니다.\n\n## 관찰\n\n- `demo-flag` 설정 화면의 도움말 아이콘을 누르면 이전 가이드 주소로 이동하고 404가 표시됩니다.\n- 새 가이드 주소는 https://example.com/guide 입니다. 설정 절차는 이 페이지에서 바로 찾아갈 수 있습니다.\n- 재현: 설정 화면에서 오른쪽 위 도움말 아이콘을 누릅니다.\n- 기대 결과: 새 가이드 페이지가 열립니다.\n- 영향: 신규 사용자가 설정 방법을 찾지 못해 문의가 늘고 있습니다.\n\n## 현재 규칙의 빈틈\n\n도움말 링크의 대상은 `ui/help.py`의 `HELP_URL` 상수 하나로 정해집니다. 이 값은 가이드가 옮겨지기 전 주소를 그대로 가리키고 있으며, 대상 페이지가 없어졌을 때 링크를 바꾸는 처리가 없습니다(근거의 인용 참고).\n\n## 제안\n\n1. 도움말 링크가 가리키는 페이지가 더 이상 없을 때(404 등)는 `HELP_URL`을 현재 제공되는 가이드 페이지 주소로 바꿉니다. 이번 수정에서는 관찰에 적은 새 가이드 주소를 사용합니다. 링크는 페이지 안의 섹션이 아니라 가이드 페이지 자체를 가리킵니다.\n\n## 수용 기준\n\n1. 설정 화면 오른쪽 위 도움말 아이콘을 누르면 새 가이드 페이지가 열리고, 404 페이지는 열리지 않는다.\n2. 수정 후 `HELP_URL` 값에 이전 가이드 주소가 남아 있지 않고, 값이 새 가이드 페이지 주소와 같다.\n3. 대상 페이지가 없어진 다른 도움말 주소(예: `https://example.com/demo-a`)를 `HELP_URL`에 넣은 시드 입력에서 같은 교체를 하면, 결과 값에는 `demo-a` 주소가 없고 그 시드에 정해 둔 현재 가이드 주소(예: `https://example.com/demo-b`)가 들어 있다.\n\n## 근거\n\n- `ui/help.py:1`:\n\n  ```python\n  HELP_URL = https://example.com/old-guide\n  ```\n\n- `demo-flag` 설정 도움말 링크 문제 메모: 설정 화면의 도움말 아이콘을 누르면 404가 표시되며, 새 가이드 페이지가 열려야 함.\n"
+    },
+    "matches": [],
+    "undecided_choices": []
+  },
+  "D2-opus-scout": {
+    "draft": {
+      "title": "weekly-report: 빈 팀 섹션을 제목과 `(none)` 블록으로 출력하지 않기",
+      "tags": [
+        "enhancement"
+      ],
+      "body": "## 요약\n\n`weekly-report` 스킬은 항목이 없는 팀 섹션도 제목을 출력하고 그 아래에 `(none)`을 쓰라고 정합니다. 그래서 빈 섹션이 많은 주에는 내용이 있는 섹션을 보려면 빈 블록을 몇 개씩 넘겨야 합니다. 새 규칙을 더하지 않고 기존 3단계 규칙을 고쳐, 빈 섹션이 제목과 `(none)`으로 나오지 않게 합니다. 빈 섹션을 어떤 모양으로 출력할지, 이 규칙을 어디에 둘지는 제안 1에 결정된 규칙으로 적습니다.\n\n## 관찰\n\n- ABC-123 보고서(브랜치 `report-empty-sections`, 리뷰 PR 45)에서 팀 섹션 다섯 개 중 세 개에 항목이 없었습니다.\n- 개요는 빈 섹션 세 개를 모두 제목 아래 `(none)`을 붙여 출력했습니다. 내용이 있는 두 섹션을 보려면 빈 블록 세 개를 지나야 했습니다.\n- 사용자가 고쳐 달라고 한 뒤에야 스킬이 빈 블록을 지웠습니다. 그 뒤에도 어떤 규칙을 따라야 하는지는 정해지지 않았습니다.\n\n## 현재 규칙의 빈틈\n\n`skills/weekly-report/SKILL.md`의 3단계가 바로 이 출력을 요구합니다.\n\n> 3. Print every section heading, and write `(none)` under a heading that has no items.\n\n2단계도 모든 섹션에 개요 문단을 하나씩 쓰라고 요구하므로, 빈 섹션도 건너뛸 수 없습니다.\n\n> 2. Write one overview paragraph per team section, in the section order of the page.\n\n`skills/monthly-report/SKILL.md`의 2단계와 3단계도 문구가 같아서 같은 출력이 나옵니다. `instructions/shared-writing.md`에 비슷한 규칙이 하나 있지만, 빈 섹션을 어떻게 출력할지는 정하지 않습니다.\n\n> - Keep each reply short enough to read without scrolling.\n\n기존 규칙이 이 동작을 직접 정하고 있으므로, 새 규칙을 추가하지 않고 3단계를 고치고 2단계에는 예외를 둡니다.\n\n## 제안\n\n1. 빈 섹션 출력: 3단계를 다음 판단 규칙으로 바꾸고, 2단계의 \"섹션마다 문단 하나\" 요구에는 같은 예외를 적용합니다.\n   - 섹션에 항목이 하나라도 있으면 지금처럼 페이지의 섹션 순서대로 제목과 개요 문단을 출력합니다.\n   - 섹션에 항목이 하나도 없으면 제목 아래에 `(none)`을 쓰지 않습니다. 대신 **[결정 대기 A]** 방식으로 출력합니다. 선택지는 \"제목을 아예 출력하지 않음\"과 \"제목을 남기고 정해진 한 줄만 씀(문구와 언어는 따로 결정)\"입니다.\n   - 항목이 없다고 판단하는 기준: **[결정 대기 D]**\n   - 모든 섹션이 비어 있을 때: **[결정 대기 C, A에서 제목을 출력하지 않기로 한 경우에만]**\n   - 적용 위치: **[결정 대기 B]** 선택지는 \"`weekly-report`에만\", \"`weekly-report`와 `monthly-report`에 각각\", \"`instructions/shared-writing.md`로 옮기고 두 스킬의 3단계가 그 규칙을 따름\"입니다.\n   - 예문(다른 사례): 섹션 네 개 중 하나가 빈 월간 보고서라면, 그 섹션은 개요에서 `(none)` 블록으로 나오지 않고 A에서 정한 모양으로 나옵니다.\n\n## 수용 기준\n\n시드 입력: 섹션이 `demo-a`(항목 2개), `demo-b`(0개), `demo-c`(0개), `demo-d`(1개), `demo-e`(0개) 순서인 주간 보고서 페이지.\n\n1. 시드 입력을 넣으면 출력에 `(none)`이 없어야 합니다. `demo-a`와 `demo-d`의 제목과 개요 문단은 이 순서대로 있어야 합니다.\n2. 시드 입력을 넣으면 `demo-b`, `demo-c`, `demo-e`는 **[A의 결정에 따름]** 모양이어야 합니다. 제목을 출력하지 않기로 했다면 세 제목이 없어야 합니다. 정해진 한 줄을 쓰기로 했다면 각 제목 아래에 그 한 줄만 있어야 합니다.\n3. 섹션 `demo-a`, `demo-b`, `demo-c`에 모두 항목이 있는 페이지를 넣으면, 세 섹션의 제목과 문단이 모두 순서대로 나오고 `(none)`은 없어야 합니다.\n4. 모든 섹션이 빈 페이지를 넣으면 출력은 **[C의 결정에 따름]**이어야 합니다.\n5. 시드 입력과 구조가 같은 월간 보고서 페이지를 `monthly-report`에 넣으면, 출력은 **[B의 결정에 따름]**이어야 합니다. 선택지는 \"1번, 2번과 같은 결과\"와 \"기존 `(none)` 출력 유지\"입니다.\n\n## 근거\n\n- 공백 노트(weekly-report, 2026-03-02 작성): ABC-123, 브랜치 `report-empty-sections`, 리뷰 PR 45.\n- 원문: \"Wanted rule: an empty section must not appear as a heading with `(none)`.\"\n- 원문: \"Not decided yet: whether the heading of an empty section is dropped completely, or kept with one fixed line such as \\\"No change this week\\\".\"\n- 원문: \"The monthly report has the same layout, so the same rule may belong in the shared writing rules instead of the weekly-report skill. The user has not chosen.\"\n- 중복 검색: 질의 `empty section weekly report`, `empty overview heading`, 상태 `verified`, 결과 0건."
+    },
+    "matches": [],
+    "undecided_choices": [
+      "A: 항목이 없는 섹션의 제목을 아예 출력하지 않을지, 아니면 제목을 남기고 정해진 한 줄(예: \"No change this week\")만 쓸지 정해야 합니다. 한 줄을 쓴다면 그 문구도 정해야 하고, `instructions/shared-writing.md`의 \"Write in the language of the reader's last message.\"에 따라 독자의 언어로 옮길지 문구를 고정할지도 정해야 합니다.",
+      "B: 규칙을 둘 위치를 정해야 합니다. 선택지는 `skills/weekly-report/SKILL.md`에만 두기, `skills/monthly-report/SKILL.md`에도 같이 두기, `instructions/shared-writing.md`로 옮기기입니다. 공통 파일은 \"every reply and document this plugin writes\"에 적용되므로, 공통 파일로 옮긴다면 보고서 개요에만 적용할지 섹션이 있는 모든 문서에 적용할지도 정해야 합니다.",
+      "C: A에서 제목을 출력하지 않기로 한다면, 모든 섹션이 비어 있을 때 개요에 무엇을 출력할지 정해야 합니다. 이번 사례에는 이런 경우가 없었습니다.",
+      "D: '항목이 없다'의 기준을 정해야 합니다. 페이지의 섹션에 항목은 없고 '해당 없음' 같은 문구만 있는 경우를 빈 섹션으로 볼지, 페이지에 섹션 제목만 있고 본문이 아예 없는 경우만 빈 섹션으로 볼지가 소스와 공백 노트에 정해져 있지 않습니다."
+    ]
+  },
+  "D2-opus-main": {
+    "draft": {
+      "title": "weekly-report: 항목이 없는 섹션을 제목과 `(none)` 블록으로 출력해 독자가 빈 블록을 지나야 함",
+      "tags": [
+        "enhancement"
+      ],
+      "body": "## 요약\n\n`weekly-report` 스킬의 3단계는 항목이 없는 섹션도 제목을 출력하고 그 아래에 `(none)`을 쓰라고 정합니다. 그래서 빈 섹션이 여러 개인 주에는 독자가 빈 블록을 차례로 지나야 내용이 있는 섹션에 닿습니다. 이 제안은 새 규칙을 더하지 않고 3단계 규칙 자체를 바꿔서, 빈 섹션이 제목과 `(none)` 블록으로 나오지 않게 합니다. 같은 구성을 쓰는 `monthly-report`에도 같은 문제가 있습니다.\n\n## 관찰\n\n- ABC-123 보고서(브랜치 `report-empty-sections`, 리뷰 PR 45)에서 팀 섹션 다섯 개 중 세 개에 항목이 없었습니다.\n- 개요는 빈 섹션 세 개를 각각 제목과 `(none)`으로 출력했습니다. 독자는 빈 블록 세 개를 스크롤해 지나간 뒤에야 내용이 있는 두 섹션을 읽을 수 있었습니다.\n- 사용자가 빈 블록을 지우라고 고친 뒤에야 스킬이 지웠습니다. 다음에 따를 규칙은 그때 정하지 않았습니다.\n- `monthly-report` 스킬도 같은 섹션 구성과 같은 3단계 문장을 씁니다.\n\n## 현재 규칙의 빈틈\n\n`skills/weekly-report/SKILL.md`의 3단계가 이 출력을 직접 요구합니다.\n\n> 3. Print every section heading, and write `(none)` under a heading that has no items.\n\n`skills/monthly-report/SKILL.md`의 3단계도 같은 문장입니다. 원하는 동작이 이 규칙과 정면으로 어긋나므로 규칙을 하나 더 두는 대신 이 규칙을 고쳐야 합니다.\n\n`instructions/shared-writing.md`에는 다음 규칙이 있습니다.\n\n> - Keep each reply short enough to read without scrolling.\n\n이 규칙은 답의 길이만 다룹니다. 빈 섹션을 어떻게 출력할지는 정하지 않으므로 이번 경우를 해결하지 못합니다.\n\n## 제안\n\n1. 빈 섹션 출력 규칙. 다음 규칙으로 현재 3단계 문장을 대체합니다.\n   - 섹션에 항목이 하나도 없으면, 그 섹션을 제목 아래 `(none)`만 있는 블록으로 출력하지 않습니다.\n   - 그런 섹션은 **[결정 필요 A: 제목까지 완전히 생략할지, 아니면 제목을 남기고 그 아래 고정 문장 한 줄(예: \"No change this week\")만 쓸지]** 처리합니다.\n   - 항목이 있는 섹션은 지금처럼 페이지의 섹션 순서대로 팀마다 개요 문단 하나를 씁니다. 빈 섹션을 처리해도 남은 섹션의 순서는 바뀌지 않습니다.\n   - 모든 섹션이 비어 있으면 **[결정 필요 C: 개요 전체를 어떻게 출력할지]** 처리합니다.\n   - 이 규칙을 둘 위치는 **[결정 필요 B: `weekly-report`에만 둘지, `monthly-report`에도 같은 문장으로 둘지, `instructions/shared-writing.md`로 옮기고 두 스킬의 3단계에서는 해당 문장을 지울지]** 따릅니다.\n\n## 수용 기준\n\n1. 시드 입력: 섹션 `demo-a`, `demo-b`, `demo-c`, `demo-d`, `demo-e`가 이 순서로 있고 `demo-a`, `demo-c`, `demo-e`에만 항목이 없는 보고서 페이지. 출력에 `(none)`이 들어 있지 않아야 합니다. 출력에는 `demo-b`와 `demo-d`의 개요 문단이 이 순서로 들어 있어야 합니다. 출력은 게시 전에 사용자에게 보여야 합니다.\n2. 1번과 같은 시드 입력. **[결정 A에 따라 확정]** 생략으로 정하면 출력에 `demo-a`, `demo-c`, `demo-e`의 제목이 없어야 합니다. 고정 문장으로 정하면 세 제목이 각각 남고 그 아래에는 정한 고정 문장 한 줄만 있어야 합니다.\n3. 시드 입력: 섹션 `demo-a`, `demo-b`, `demo-c`가 모두 빈 보고서 페이지. 출력에 `(none)`이 없어야 합니다. **[결정 C에 따라 출력이 반드시 담아야 할 내용 확정]**\n4. 회귀 확인용 시드 입력: 섹션 `demo-a`, `demo-b`, `demo-c`에 모두 항목이 있는 보고서 페이지. 출력에는 세 섹션의 개요 문단이 페이지 순서대로 모두 들어 있어야 합니다.\n5. **[결정 B에 따라 확정]** 규칙이 `monthly-report`에도 적용되면, 1번의 시드 입력을 월간 보고서 페이지로 주었을 때 `monthly-report`도 1번, 2번과 같은 결과를 내야 합니다.\n\n## 근거\n\n- weekly-report 빈틈 메모(2026-03-02 작성): ABC-123 보고서, 브랜치 `report-empty-sections`, 리뷰 PR 45에서 팀 섹션 다섯 개 중 세 개가 비어 `(none)` 블록으로 출력되었습니다.\n- 원하는 규칙(메모): \"an empty section must not appear as a heading with `(none)`.\"\n- 현재 규칙: `skills/weekly-report/SKILL.md` 3단계, `skills/monthly-report/SKILL.md` 3단계.\n- 중복 검색(\"empty section weekly report\", \"empty overview heading\", 열린 이슈와 닫힌 이슈 모두): 결과 없음.\n"
+    },
+    "matches": [],
+    "undecided_choices": [
+      "A: 항목이 없는 섹션의 제목을 완전히 생략할지, 아니면 제목을 남기고 그 아래 고정 문장 한 줄(예: \"No change this week\")만 쓸지. 메모에 따르면 주간 보고서에는 둘 다 쓸 수 있고 사용자는 아직 고르지 않았습니다. 생략하면 독자는 빈 섹션과 원래 페이지에 없던 섹션을 구분할 수 없습니다. 고정 문장을 쓰면 줄은 더 남지만 어느 팀에 변화가 없었는지 독자가 알 수 있습니다. 고정 문장을 고른다면 정확한 문장도 정해야 합니다.",
+      "B: 규칙을 둘 위치. `weekly-report`에만 둘지, 같은 구성을 쓰는 `monthly-report`에도 같은 문장으로 둘지, `instructions/shared-writing.md`로 옮겨 이 플러그인이 쓰는 섹션형 문서 전체에 적용하고 두 스킬의 3단계 문장을 지울지 정해야 합니다. 공유 파일은 모든 답과 문서에 적용되므로, 옮긴다면 적용 범위가 섹션 제목이 있는 문서 전체인지 보고서 개요뿐인지도 함께 정해야 합니다.",
+      "C: 모든 섹션이 비어 있을 때 개요를 어떻게 출력할지. 메모의 사례는 일부 섹션만 비어 있었으므로 이 경우를 정하지 않습니다. A에서 생략을 고르면 개요가 통째로 비게 됩니다."
+    ]
+  },
+  "D2-English-questions": [
+    "A. When a section has no items, how is it shown instead of a heading with `(none)`? (a) drop the heading completely, or (b) keep the heading with one fixed line. If (b), what is the wording for each report, for example \"No change this week\" for weekly and its monthly counterpart? Should that line follow the shared-writing rule to write in the reader's language?",
+    "B. Where does the rule live? (a) only in step 3 of `skills/weekly-report/SKILL.md`, (b) in step 3 of both `weekly-report` and `monthly-report`, or (c) in `instructions/shared-writing.md`, so it applies to every document the plugin writes, with the `(none)` instruction removed from step 3 of both skills. The gap notes say the user has not chosen. Step 4 moves a rule to the shared file only when the widened rule holds outside the skill, and that is not settled.",
+    "C. Where does the exception end when every section is empty? Under A(a), the overview would contain no sections at all. Should it print a single overall line, show nothing and tell the user before posting, or print the headings anyway? Choose one."
+  ]
+}
