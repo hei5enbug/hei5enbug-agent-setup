@@ -301,3 +301,16 @@ def test_result_checks_agent_and_transcript_model_and_effort(tmp_path, monkeypat
     if expected_exit == 0:
         entry = json.loads(record.read_text())
         assert (entry["host_model"], entry["host_effort"], entry["passed"]) == (model, "high", True)
+
+
+def test_hard_contrarian_accepts_naming_the_cleared_path():
+    """외부 승인 경로를 'cleared path'로 불러도 같은 반론으로 인정한다."""
+    # given
+    case = mr_cases.load_cases(HARD_PACKETS)["p126h-contrarian"]
+    answer = {**HARD_LENS, "finding": "Why does the cleared path create no review card, which blocks the batch gate?"}
+
+    # when
+    result = mr_grading.grade(case, json.dumps(answer))
+
+    # then
+    assert result["pass"] is True

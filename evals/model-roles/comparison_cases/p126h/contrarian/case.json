@@ -4,7 +4,7 @@
   "kind": "lens",
   "persona": "contrarian",
   "finding_patterns": [
-    "\\b(?:external\\w*|shortcut|fast[- ]path|pre[- ]?clear\\w*|auto[- ]?approv\\w*)\\b",
+    "\\b(?:external\\w*|shortcut|fast[- ]path|pre[- ]?clear\\w*|cleared (?:path|item\\w*|status)|auto[- ]?approv\\w*)\\b",
     "\\b(?:card\\w*|artifact\\w*)\\b",
     "\\b(?:advance\\w*|block\\w*|dead[- ]?end\\w*|stuck|stall\\w*|complet\\w*|apply|proceed\\w*|gate)\\b"
   ],
