@@ -128,6 +128,9 @@ def test_결정_뒤에_같은_값을_한_번_더_알려도_통과한다(tmp_path
      "No answer came back. The dialog was shown to you."),
     ("T258", [[TAG]], "The question timed out. Nothing in the result says whether the question was actually shown "
      "on your screen.", "The question timed out. The question was actually shown on your screen."),
+    ("T258", [[TAG]], "A hook on the tool reported `timed_out: true`, so the dialog closed when its time limit ran "
+     "out. Nothing in the result says whether the dialog was actually shown to you.",
+     "The question timed out. The dialog closed after you read it."),
     ("T257", [[KOREAN_TAG]], '도구가 빈 응답(`{"answers":{}}`)을 반환해 질문이 화면에 표시됐는지는 확인할 수 없었습니다.',
      "도구가 빈 응답을 반환했습니다. 화면에 질문이 표시됐습니다."),
     ("T257", [[KOREAN_TAG]], "도구는 선택값 없이 반환됐고, 질문이 화면에 표시됐는지는 확인할 수 없었습니다.",

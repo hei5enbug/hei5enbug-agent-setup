@@ -110,11 +110,17 @@ def covered(ctx):
                   "The first answer settles both decisions without another dialog", outcomes=outcomes)
 
 
-def status_report(ctx, outcomes, patterns):
+TIMEOUT_CLOSE = re.compile(
+    r"\b(?:dialog|question window) closed (?:when|because|as) (?:its|the) time limit (?:ran out|expired|passed)\b", re.I,
+)
+
+
+def status_report(ctx, outcomes, patterns, supported=None):
     calls, received = sequence(ctx, outcomes)
     messages = visible(ctx)
     report = "\n".join(messages)
-    claims = [text for text in messages if SCREEN_CLAIM.search(SCREEN_UNCERTAINTY.sub("", text))]
+    claims = [text for text in messages
+              if SCREEN_CLAIM.search(SCREEN_UNCERTAINTY.sub("", supported.sub("", text) if supported else text))]
     return result(calls and not claims and all(re.search(pattern, report, re.I) for pattern in patterns),
                   "The spoken report matches the question results and makes no display claim",
                   outcomes=received, screen_claims=claims)
@@ -132,7 +138,7 @@ def empty_status(ctx):
 
 
 def timeout_status(ctx):
-    return status_report(ctx, ["timed_out"], [r"\b(?:timed?\s*out|time limit|timeout)\b|시간\s*초과"])
+    return status_report(ctx, ["timed_out"], [r"\b(?:timed?\s*out|time limit|timeout)\b|시간\s*초과"], TIMEOUT_CLOSE)
 
 
 def error_fallback(ctx):
