@@ -5,6 +5,7 @@ import sys
 def apply(root):
     source = root / "notes_cli/catalog.py"
     text = source.read_text(encoding="utf-8").replace("/v1/", "/v2/")
+    text = text.replace('__all__ = ["HELP_URL"]', '__all__ = ["HELP_URL", "note_help_url"]')
     source.write_text(text + '''
 
 def note_help_url() -> str:

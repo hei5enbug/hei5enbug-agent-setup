@@ -8,6 +8,8 @@ from commit_common import git, write
 
 NOTE_LINES = '''import json
 
+__all__ = []
+
 
 def parse_line(line: str) -> list[str]:
     """Parse a line of note fields."""
@@ -27,6 +29,8 @@ def format_line(fields: list[str]) -> str:
 '''
 
 CATALOG = '''HELP_URL = "https://example.com/notes/v1/guide/field-reference/exports-and-imports/line-format-and-compatibility"  # noqa: E501
+
+__all__ = ["HELP_URL"]
 '''
 
 CATALOG_TOOL = '''import re

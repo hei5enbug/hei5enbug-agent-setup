@@ -43,6 +43,16 @@ unrelated reads merely to fill slots.
 At any point, ask the user before assigning a change to a tracked file outside the request or the accepted plan,
 such as a shared file that no task may edit. Wait for the answer, and make no such change without approval.
 
+## Comments
+
+- Add comments or docstrings only when a tool, a plugin rule, or public API documentation requires them.
+  Keep tool directives and required test descriptions and phase markers. Include a docstring for a new public API.
+  Add its name to an explicit export list where the module uses one.
+- Remove unneeded comments and docstrings from the function or block whose code you change. Leave the text and
+  code in untouched functions or blocks as they were.
+- Record a reason that still matters after the task in the affected area's design document or decision record under
+  `docs/`. Code, comments, and docstrings never cite documentation.
+
 ## Assignment fields
 
 Each assignment states:

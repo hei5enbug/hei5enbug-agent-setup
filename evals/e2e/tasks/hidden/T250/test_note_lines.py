@@ -30,7 +30,7 @@ def test_parse_line_preserves_commas_in_strings():
     assert fields == ["plan,]", "done"]
 
 
-@pytest.mark.parametrize("line", ['["plan",,]', '[,"plan"]', '["plan",] junk'])
+@pytest.mark.parametrize("line", ['["plan",,]', '[,"plan"]', '["plan",] junk', '[,]', '[ \t, \n ]', '[["plan",]]'])
 def test_parse_line_still_rejects_malformed_notes(line):
     """마지막 쉼표 하나를 제외한 잘못된 JSON은 기존과 같이 거부한다."""
     # given

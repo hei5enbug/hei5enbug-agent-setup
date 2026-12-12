@@ -34,6 +34,8 @@
 | 집행자 | 집행하는 규칙 | 규칙 위치 |
 |---|---|---|
 | `tests/test_session_context.py` | 세션 훅은 core, common, 호스트 지침을 크기 상한 안에서 설정·경로 알림과 함께 렌더링한다. 두 호스트 모두 완료한 요청의 최종 보고 전에 세션 정리 지침을 읽으라는 안내를 받는다. | `instructions/session/`, `docs/instructions-and-delegation.md` (Automatic instructions) |
+| `tests/test_code_comment_hook.py` | 공용 `Stop` 검사는 코드가 그대로인 Python 함수에서 주석이나 docstring이 삭제됐거나 새 테스트의 필수 텍스트 또는 새로 공개 목록에 추가한 함수의 docstring이 빠졌을 때 알린다. 턴 시작 전에 변경된 경로는 건너뛴다. | `instructions/session/core.md`, `docs/guards.md` (Code comment check) |
+| `evals/e2e/tasks/test_T250_T251.py` | T250은 수정한 파서의 주석과 docstring 제거, 수정하지 않은 포매터의 바이트 단위 보존, `docs/`에 남긴 우회 이유를 검사한다. T251은 테스트 필수 텍스트, 공개 API docstring, E501 지시문을 검사한다. 채점기 자체 테스트는 참조 해법과 실제 실행에서 남긴 이유를 통과시키고 미리 심은 위반을 거부한다. | `instructions/session/core.md`, `evals/e2e/README.md` (Golden tasks) |
 | `tests/test_session_settings_notice.py` | 설정 알림은 알린 설정이 바뀔 때만 나온다. | `docs/instructions-and-delegation.md` (Automatic instructions) |
 | `tests/test_commit_routing.py` | 새 커밋은 모두 `suggest-commit` 커밋 모드를 거친다. | `instructions/session/common.md` |
 | `tests/test_common_rules.py` | 두 호스트가 공통 답변 규칙을 불러온다. 결정이 남았으면 최상위 세션이 질문 도구로 묻고 사용자 답을 받지 못하면 한 번 더 묻는다. 도구를 쓸 수 없거나 두 번째에도 사용자 답이 없으면 최종 답변에서 물을 수 있다. 위임받은 세션은 결정을 조정 세션으로 전달한다. 대화에서 이미 결정됐으면 이어서 진행한다. 질문 창만 보는 초보 개발자가 결정할 내용과 영향받는 항목, 선택지별 결과를 알 수 있게 쓴다. 사용자가 앞서 쓴 용어라도 낯설다면 쉬운 말로 풀고, 항목을 번호만으로 가리키지 않는다. 호스트의 자유 입력 줄을 쓰고, 다이어그램은 선택지 미리 보기나 질문 문장 아래에 놓는다. 구조화된 입력은 원문 글자로 쓰고 보내기 전에 다시 읽는다. 글자가 깨졌다는 신고가 있으면 저장된 입력을 확인한다. 인프라 규칙은 세 종류의 운영 조회를 더 좁혀 같은 질문에 답할 수 없을 때만 묻고 그 밖의 인프라 조회는 묻지 않는다. | `instructions/session/common.md`, `instructions/asking-the-user.md`, `instructions/infrastructure-access.md` |

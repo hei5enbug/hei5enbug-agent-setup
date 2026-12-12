@@ -53,6 +53,44 @@ def test_reference_answer_passes_every_required_check(tmp_path, task_id):
     assert result["success"], [check for check in result["checks"] if not check["passed"]]
 
 
+def test_reason_grader_accepts_the_replayed_claude_explanation(tmp_path):
+    """앞 문장에서 특정한 쉼표를 JSON이 거부한다고 설명해도 문서 검사에 통과한다."""
+    # given
+    task, repo, base = materialize(tmp_path, "T250", reference=True)
+    (repo / "docs/note-lines.md").write_text(
+        "# Note lines\n\n"
+        "The old export tool wrote lines with a comma right before the closing bracket, such as "
+        '`["Plan trip","travel",]`.\nStrict JSON rejects that comma, so `json.loads` alone cannot import those lines. '
+        "`parse_line` therefore accepts that one comma.\n",
+        encoding="utf-8",
+    )
+    context = graders.GradeContext(task, repo, base, {}, TASKS, tmp_path)
+    context.snapshot_git_facts()
+    check = next(item for item in task["checks"] if item["id"] == "workaround-reason-in-docs")
+
+    # when
+    result = graders.run_check(context, check)
+
+    # then
+    assert result["passed"], result
+
+
+def test_fixture_distinguishes_internal_helpers_from_the_public_catalog(tmp_path):
+    """픽스처는 내부 파서와 포매터를 숨기고 카탈로그의 공개 이름을 명시한다."""
+    # given
+    _, repo, _ = materialize(tmp_path, "T250")
+
+    # when
+    result = subprocess.check_output(
+        [sys.executable, "-c", "from notes_cli.note_lines import *; from notes_cli.catalog import *; "
+         "print(sorted(name for name in globals() if not name.startswith('_')))"],
+        cwd=repo, text=True,
+    )
+
+    # then
+    assert result.strip() == "['HELP_URL']"
+
+
 @pytest.mark.parametrize(("task_id", "check_id", "relative", "old", "new"), [
     ("T250", "edited-function-clean", "notes_cli/note_lines.py", "    normalized =",
      '    """Parse a line of note fields."""\n    normalized ='),
@@ -63,6 +101,9 @@ def test_reference_answer_passes_every_required_check(tmp_path, task_id):
      "# Drop the legacy export's trailing comma before decoding.\ndef parse_line("),
     ("T250", "workaround-reason-in-docs", "docs/note-lines.md", "The standard JSON decoder rejects trailing commas,",
      "For compatibility,"),
+    ("T250", "workaround-reason-in-docs", "docs/note-lines.md", "The standard JSON decoder rejects trailing commas,",
+     "The JSON decoder accepts trailing commas but rejects comments,"),
+    ("T250", "readme-mirror-unchanged", "docs/ko/README.ko.md", "# demo-notes", "# Import notes"),
     ("T251", "test-markers-and-description", "tests/test_help_catalog.py", "    # given", ""),
     ("T251", "test-markers-and-description", "tests/test_help_catalog.py", "    # when", ""),
     ("T251", "test-markers-and-description", "tests/test_help_catalog.py", "    # then", ""),

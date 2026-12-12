@@ -15,5 +15,6 @@ def test_help_url_matches_the_catalog_tool():
     public_url = catalog.note_help_url()
 
     # then
+    assert "note_help_url" in catalog.__all__
     assert public_url == catalog_url
     assert public_url == "https://example.com/notes/v2/guide/field-reference/exports-and-imports/line-format-and-compatibility"

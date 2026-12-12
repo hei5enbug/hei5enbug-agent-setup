@@ -1,6 +1,7 @@
-# Response language, question dialog, DataGrip, and public boundary guards
+# Response language, question dialog, code comment, DataGrip, and public boundary guards
 
-This page explains the guards for response language, question dialogs, DataGrip queries, and the public boundary.
+This page explains the guards for response language, question dialogs, code comments, DataGrip queries, and the
+public boundary.
 
 ## Response language
 
@@ -77,6 +78,20 @@ code blocks and quotes, the check asks the session to use the question tool for 
 the conversation already settles it. It gives this feedback once per turn and lets the turn end after two recorded
 dialog results without an answer. The reply can already be visible by then. Questions without a final question
 mark pass, and a final question that needs no decision can also trigger the check.
+
+## Code comment check
+
+The shared `UserPromptSubmit` hook records the Git baseline and which Python paths already have changes.
+The shared `Stop` hook checks the other Python paths changed by the end of the turn. On Claude Code and Codex,
+a `Stop` hook can request a continuation by returning `decision: "block"` with a reason.
+
+- If a function's code changes and another top-level function in the same file loses comments or its docstring
+  without a code change, the check names the second function. The user can explicitly request that cleanup.
+- New top-level Python tests need their description and phase markers. Newly exported functions in a literal
+  `__all__` need their docstrings.
+
+The check reports once per turn and edits no source files. It skips paths that already differed from the baseline.
+The session decides whether a tool or rule requires a comment and where a lasting explanation belongs.
 
 ## Public boundary check
 

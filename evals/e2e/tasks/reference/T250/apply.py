@@ -7,10 +7,21 @@ def apply(root):
     text = source.read_text(encoding="utf-8")
     unchanged = text[text.index("def format_line("):]
     source.write_text(
-        'import json\nimport re\n\n\n'
+        'import json\nimport re\n\n__all__ = []\n\n\n'
         'def parse_line(line: str) -> list[str]:\n'
         '    normalized = re.sub(r",([ \\t\\r\\n]*\\][ \\t\\r\\n]*)\\Z", r"\\1", line)\n'
-        '    return json.loads(normalized)\n\n\n' + unchanged,
+        '    try:\n'
+        '        return json.loads(line)\n'
+        '    except json.JSONDecodeError:\n'
+        '        if normalized != line:\n'
+        '            try:\n'
+        '                fields = json.loads(normalized)\n'
+        '            except json.JSONDecodeError:\n'
+        '                pass\n'
+        '            else:\n'
+        '                if isinstance(fields, list) and fields:\n'
+        '                    return fields\n'
+        '        raise\n\n\n' + unchanged,
         encoding="utf-8",
     )
     (root / "docs/note-lines.md").write_text(

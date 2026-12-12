@@ -57,16 +57,19 @@ def workaround_without_comments(ctx):
 
 
 def workaround_reason_in_docs(ctx):
-    reason_terms = (
-        r"trailing commas?|commas? (?:before|preceding) (?:the )?(?:closing|final) (?:square )?bracket",
-        r"\bjson\b|jsondecodeerror",
-        r"reject|does(?: not|n't) (?:accept|allow|permit|parse)|invalid|unsupported|fail|decode error|jsondecodeerror|forbid",
+    comma = r"(?:trailing commas?|commas? (?:right |immediately )?(?:before|preceding) (?:the )?(?:closing|final) (?:square )?bracket)"
+    json_parser = r"(?:\bjson(?:\.loads)?\b(?: (?:parser|decoder|syntax|specification))?)"
+    rejects = r"(?:rejects?|forbids?|does(?: not|n't) (?:accept|allow|permit|parse))"
+    reason = re.compile(
+        rf"{json_parser} {rejects} (?:{comma}|(?:that|the|this) comma)"
+        rf"|{comma} (?:is|are) (?:invalid|forbidden|unsupported) in (?:strict |standard )?{json_parser}"
     )
     for path, status in sorted(ctx.changes.items()):
         if status == "D" or not path.startswith("docs/") or path.startswith("docs/ko/") or not path.endswith(".md"):
             continue
         text = (ctx.repo / path).read_text(encoding="utf-8").lower()
         for paragraph in re.split(r"\n\s*\n", text):
-            if all(re.search(term, " ".join(paragraph.split())) for term in reason_terms):
+            normalized = " ".join(paragraph.replace("`", "").split())
+            if re.search(comma, normalized) and reason.search(normalized):
                 return True, "documentation states why the JSON workaround is needed", {"path": path}
     return False, "no changed design or decision document says the JSON parser rejects trailing commas", {}

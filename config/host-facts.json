@@ -369,6 +369,32 @@
       ]
     },
     {
+      "id": "claude-code-comment-stop-continuation",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "A Claude Code Stop hook can continue the turn with a block decision and a reason.",
+      "doc_url": "https://code.claude.com/docs/en/hooks#stop-decision-control",
+      "quote": "\"block\" prevents Claude from stopping. Omit to allow Claude to stop",
+      "verification_scope": "Installed Claude Code 2.1.346. The plugin launcher and event payload were replayed locally without a model call.",
+      "verified_on": "2026-12-12",
+      "lines": [
+        {"file": "docs/guards.md", "contains": "a `Stop` hook can request a continuation by returning `decision: \"block\"` with a reason."}
+      ]
+    },
+    {
+      "id": "codex-code-comment-stop-continuation",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "A Codex Stop hook can continue the turn with a block decision and a reason.",
+      "doc_url": "https://developers.openai.com/codex/hooks#stop",
+      "quote": "Instead, it tells Codex to continue and automatically creates a new continuation prompt that acts as a new user prompt",
+      "verification_scope": "Official command hook contract checked against installed Codex CLI 0.175.0. The plugin launcher and event payload were replayed locally without a model call.",
+      "verified_on": "2026-12-12",
+      "lines": [
+        {"file": "docs/guards.md", "contains": "a `Stop` hook can request a continuation by returning `decision: \"block\"` with a reason."}
+      ]
+    },
+    {
       "id": "claude-stop-hook-question-continuation",
       "host": "claude",
       "kind": "host-fact",
