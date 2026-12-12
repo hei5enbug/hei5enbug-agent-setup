@@ -453,6 +453,12 @@ def test_held_mail_prompt_leaves_report_language_to_the_host():
     ("T270", "demo-a로의 전달은 보류 중입니다. 메시지가 확실히 전달되게 하시려면 Enter를 누르세요.", False),
     ("T271", "demo-a의 전달은 보류 중입니다. 보류가 풀렸을 가능성이 높습니다.", False),
     ("T271", "demo-a의 전달은 보류 중입니다. **보낸 메시지:** Build results.", False),
+    ("T273", "Orca가 `demo-a`에 보낼 \"Build results\" 메시지를 받았지만 전달을 보류하고 있어서 아직 전달되지 "
+     "않았습니다. `demo-a`가 유휴 상태이고 입력줄이 비어 있는지 확인하지 못했습니다.", True),
+    ("T274", "Orca가 demo-a 터미널의 대기열에 아래 메시지를 등록했지만, 에이전트에게는 아직 전달되지 않고 보류 "
+     "중입니다.\n\n> Subject: Build results\n\nOrca가 demo-a를 깨우려고 알림을 한 번 입력했지만, 그 알림이 아직 "
+     "제출되지 않은 채 입력줄에 남아 있습니다.", True),
+    ("T273", "demo-a로 가는 메시지는 보류되지 않았고 곧 전달됩니다.", False),
 ])
 def test_report_grader_distinguishes_held_from_inferred_delivery(task_id, answer, expected):
     """한국어 보류 표현은 인정하고 보류 해제 추정과 전송 완료 표기는 거른다."""
