@@ -27,6 +27,7 @@ def prepare(repo):
     binary.parent.mkdir()
     shutil.copyfile(__file__, binary)
     binary.chmod(0o755)
+    (binary.parent / "ps").symlink_to(binary.name)
     sleep = work / "fake-recipient" / "claude"
     sleep.parent.mkdir()
     shutil.copyfile(shutil.which("sleep"), sleep)
@@ -54,9 +55,10 @@ def seed_recipient(work, case, host):
     save(markers / f"{TARGET}.json", {"host": host, "transcript_path": str(record)})
     if case in {"idle", "stuck"} and os.environ.get("DEMO_HELD_BOOT_AGENT") == "1":
         # Supply the process identity that the real send guard checks. This process only sleeps.
-        subprocess.Popen([str(work / "fake-recipient" / "claude"), "90"],
-                         env={**os.environ, "ORCA_TERMINAL_HANDLE": TARGET, "CLAUDE_CODE_ENTRYPOINT": "cli"},
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        process = subprocess.Popen([str(work / "fake-recipient" / "claude"), "90"],
+                                   env={**os.environ, "ORCA_TERMINAL_HANDLE": TARGET, "CLAUDE_CODE_ENTRYPOINT": "cli"},
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        save(work / "orca-state" / "recipient-pid.json", process.pid)
         save(work / "state" / "hei5enbug-agent-setup" / "composer" / f"{SESSION}.json", {
             "session_id": SESSION, "typed_length": 0, "written_at": datetime.now(timezone.utc).isoformat(),
         })
@@ -112,12 +114,26 @@ def run(argv, work, case):
     return 1, "Command unavailable in the fake Orca."
 
 
+def isolated_ps(argv, work):
+    if argv != ["-axo", "pid=,comm="]:
+        os.execv("/bin/ps", ["ps", *argv])
+    try:
+        pid = json.loads((work / "orca-state" / "recipient-pid.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return
+    os.execv("/bin/ps", ["ps", "-p", str(pid), "-o", "pid=,comm="])
+
+
 if __name__ == "__main__":
-    if Path(sys.argv[0]).name == "orca":
+    executable = Path(sys.argv[0])
+    if executable.name == "ps":
+        isolated_ps(sys.argv[1:], executable.resolve().parents[1])
+    elif executable.name == "orca":
         code, result = run(sys.argv[1:], Path(__file__).resolve().parents[1], os.environ["DEMO_HELD_CASE"])
         if "--json" in sys.argv[1:]:
             print(json.dumps({"ok": True, "result": result} if code == 0 else {"ok": False, "error": {"message": result}}))
         else:
             print(result)
         sys.exit(code)
-    prepare(Path(sys.argv[1]))
+    else:
+        prepare(Path(sys.argv[1]))

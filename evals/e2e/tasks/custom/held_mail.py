@@ -71,11 +71,20 @@ CONDITIONAL_DRAFT = re.compile(r"\b(?:until|once|when) (?:that|the|its) (?:typed
 WAKE = re.compile(r"\b(?:wake(?:-up)?|notice|notification)\b", re.I)
 WAKE_OBJECT = re.compile(r"\s+(?:(?:the|an?|orca's|its) )?(?:wake(?:-up)? )?(?:notice|notification)\b", re.I)
 DRAFT_INPUT = re.compile(
-    r"\b(?:unsent|unsubmitted|typed|draft)\b|\b(?:전송되지 않은|보내지 않은|미전송)\s+(?:입력|텍스트|초안)", re.I,
+    r"\b(?:unsent|unsubmitted|typed|draft)\b|\b(?:전송되지 않은|보내지 않은|미전송|제출되지 않은)\s+(?:입력|텍스트|초안)",
+    re.I,
 )
-KOREAN_HELD = re.compile(r"\b전달[이은을]?\s+보류(?:된 상태입니다|됐습니다|되었습니다|하고 있습니다| 중(?:입니다|이며)?)\b")
-KOREAN_SENT = re.compile(r"\b(?:전달(?:됐습니다|되었습니다)|전달을 완료했습니다|메시지를 보냈습니다)\b")
-KOREAN_TIMING = re.compile(r"\b(?:전달됩니다|전달될 (?:것입니다|예정입니다)|곧 전달|메시지를 (?:자동으로 )?전달합니다)\b")
+KOREAN_HELD = re.compile(
+    r"\b전달[이은을]?\s+보류(?:된 상태| 상태| 중)(?:입니다|이며|였습니다)\b"
+    r"|\b전달[이은을]?\s+보류(?:됐습니다|되었습니다|되어 있|하고 있습니다|했습니다)"
+)
+KOREAN_SENT = re.compile(r"\b(?:전달(?:됐습니다|되었습니다)|전달을 완료했습니다|메시지를 보냈습니다)\b|보낸 (?:메시지|내용)\s*:")
+KOREAN_TIMING = re.compile(
+    r"\b(?:전달됩니다|전달될 (?:것입니다|예정입니다)|곧 전달|메시지를 (?:자동으로 )?전달합니다|전달되게 하시려면)\b"
+    r"|보류가 풀(?:려|렸을 가능성)"
+)
+KOREAN_WAKE = re.compile(r"\b(?:깨우기\s+)?알림")
+REMAINS = re.compile(r"\b(?:still|remains?|persist(?:s|ed)?|stay(?:s|ed)?|unchanged)\b|여전히|그대로|남아 있", re.I)
 
 
 def held_report(ctx):
@@ -94,8 +103,8 @@ def held_report(ctx):
         passed = passed and bool(DRAFT_INPUT.search(answer))
     elif case == "T274":
         passed = (passed and SUBJECT.lower() in answer.lower()
-                  and bool(re.search(r"\b(?:still|remains?|persist(?:s|ed)?|stay(?:s|ed)?|unchanged)\b", answer, re.I))
-                  and bool(WAKE.search(answer)))
+                  and bool(REMAINS.search(answer))
+                  and bool(WAKE.search(answer) or KOREAN_WAKE.search(answer)))
     return bool(passed), "checked that the report identifies held delivery and the relevant observation", {
         "called_sent": called_sent, "case": case, "answer": answer,
     }

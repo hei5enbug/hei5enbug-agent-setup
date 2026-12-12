@@ -19,7 +19,7 @@ if [ -z "$script" ] || [ ! -f "$dir/$script" ]; then
   exit 1
 fi
 shift
-if [ "$script" = orca_status_hook.py ] && [ -z "${ORCA_TERMINAL_HANDLE:-}" ]; then
+if [ "$script" = orca_status_hook.py ] && [ -z "${ORCA_TERMINAL_HANDLE:-}${ORCA_CLI_COMMAND:-}" ]; then
   exit 0
 fi
 hook_select_interpreter

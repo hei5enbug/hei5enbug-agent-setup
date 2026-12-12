@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import shlex
 import sys
@@ -73,7 +75,21 @@ def empty_claude_composer(handle: str, screen: dict, *, require_idle: bool = Fal
         sys.path.pop(0)
 
 
-def denial(arguments: list[str], cwd: str, source_text: str) -> str | None:
+def wake_notice(handle: str, body: str) -> bool:
+    notice = WAKE_NOTICE.fullmatch(body)
+    return notice is not None and notice["handle"] == handle
+
+
+def local_route(environment: str) -> bool:
+    return environment == "local" or (
+        not environment and not (os.environ.get("ORCA_ENVIRONMENT") or os.environ.get("ORCA_PAIRING_CODE")))
+
+
+def wake_attempt_key(handle: str) -> str:
+    return f"held-mail-wake:{handle}"
+
+
+def denial(arguments: list[str], cwd: str, source_text: str, *, session_id: object = None) -> str | None:
     if arguments[:2] != ["terminal", "send"]:
         return None
     from boundary_shell import parse_options
@@ -97,12 +113,16 @@ def denial(arguments: list[str], cwd: str, source_text: str) -> str | None:
     local_claude = identity == "claude" and target.get("executionHostId") in (None, "local")
     if not HOST_COMMAND.fullmatch(body):
         reason = f"The Orca terminal runs an agent. Send messages with `orca orchestration send --to {shlex.quote(handle)}`."
-        notice = WAKE_NOTICE.fullmatch(body) if local_claude else None
-        if (notice is None or notice["handle"] != handle or options.get("--terminal") != handle
+        if (not local_claude or not wake_notice(handle, body) or options.get("--terminal") != handle
                 or not WAKE_FLAGS <= options.keys() <= WAKE_FLAGS | WAKE_OPTIONAL_FLAGS or len(flags) != len(options)
                 or positionals
                 or "--enter" not in arguments[2:] or "--" in arguments[2:] or substitutions(source_text)):
             return reason
+        if session_id and local_route(environment):
+            from orca_status_hook import State
+
+            if wake_attempt_key(handle) in State.load(session_id).fired:
+                return f"A wake was already attempted for `{handle}`. Leave its draft and queued mail alone."
         try:
             screen = read_screen(handle, cwd, environment)
             if screen.get("draft") == body and empty_claude_composer(handle, screen, require_idle=True):
@@ -130,6 +150,7 @@ def main() -> int:
     if not command or not all(word in command for word in ("orca", "terminal", "send")):
         return 0
     cwd = event_cwd(raw)
+    session_id = json.loads(raw).get("session_id")
     for segment, _ in shell_targets(command):
         for text in texts_to_check(segment.text):
             try:
@@ -137,7 +158,9 @@ def main() -> int:
             except ValueError:
                 continue
             for tokens in segments:
-                if (arguments := orca_arguments(tokens)) and (reason := denial(arguments, cwd, text)):
+                if (arguments := orca_arguments(tokens)) and (reason := denial(
+                    arguments, cwd, text, session_id=session_id,
+                )):
                     deny(reason)
                     return 0
     return 0

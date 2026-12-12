@@ -1303,6 +1303,32 @@
       ]
     },
     {
+      "id": "claude-held-mail-bash-result-replacement",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "A synchronous Claude Code PostToolUse command hook can replace the Bash result before it reaches the model and add context alongside it.",
+      "doc_url": "https://code.claude.com/docs/en/hooks#posttooluse-decision-control",
+      "quote": "The example below replaces the output of a Bash call. The replacement value matches the Bash tool’s output shape.",
+      "verification_scope": "Checked against installed Claude Code 2.1.346 and the documented Bash event shape. The held-mail offline test verifies the hook response; host rendering awaits the live comparison.",
+      "verified_on": "2026-12-12",
+      "lines": [
+        {"file": "scripts/orca_held_mail.py", "contains": "\"updatedToolOutput\": {\"stdout\": report"}
+      ]
+    },
+    {
+      "id": "codex-held-mail-bash-result-replacement",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "A synchronous Codex PostToolUse command hook can replace the original Bash output with follow-up context without rejecting the code-mode tool promise.",
+      "doc_url": "https://developers.openai.com/codex/hooks#posttooluse",
+      "quote": "Codex will replace the tool result with your feedback or stop text and continue from there.",
+      "verification_scope": "Checked against installed Codex CLI 0.175.0 and rust-v0.175.0 codex-rs/hooks/src/events/post_tool_use.rs. The held-mail offline test verifies the hook response; host rendering awaits the live comparison.",
+      "verified_on": "2026-12-12",
+      "lines": [
+        {"file": "scripts/orca_held_mail.py", "contains": "return {\"continue\": False, \"stopReason\": report"}
+      ]
+    },
+    {
       "id": "orca-claude-mail-holds-for-prompt-and-draft",
       "host": "claude",
       "kind": "host-fact",

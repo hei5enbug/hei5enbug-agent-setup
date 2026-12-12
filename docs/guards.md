@@ -272,9 +272,15 @@ A host command occupies one line. It starts with `/` and a name made of letters,
 by a space or the end of the line. A path such as `/tmp/work/demo.txt` is plain text. For sending and receiving agent
 messages, see [Messaging another session](../instructions/cross-repository.md#messaging-another-session).
 
+After a direct Orca send with a literal terminal and subject returns a held receipt, the status hook reads the
+recipient's screen. It applies the same wake checks as the send guard and records one local wake attempt per
+sender session and recipient. The send guard denies a manual wake after that attempt. A second screen read
+records whether the draft persisted. On both hosts, the hook replaces the tool result with the terminal, subject,
+and observed held status. The report gives no delivery guarantee.
+
 ## Orca status
 
-One hook script, `scripts/orca_status_hook.py`, sets workspace names, tracks tab titles, and removes finished child
+For workspace and terminal management, `scripts/orca_status_hook.py` sets workspace names, tracks tab titles, and removes finished child
 worktrees the session created. Board status, worktree comments, and unread flags stay under user control. Orca
 notifies the user when a session asks a question. The hook
 runs only when `ORCA_TERMINAL_HANDLE` is set, never in a subagent or an assigned worker, and any failed read of Orca, Git, or the
