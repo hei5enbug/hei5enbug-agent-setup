@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from collections.abc import Callable
@@ -18,6 +19,7 @@ UNRESOLVED = re.compile(r"[$`]")
 TAG_KEYWORD = "tag"
 BRANCH_FLAGS = ("--all", "--branches")
 SINGLE_BRANCH_DEFAULTS = frozenset({"simple", "current", "upstream", "tracking", "nothing"})
+PRE_PUSH_DEFER_BYTES = 1_000_000
 
 
 @dataclass(frozen=True)
@@ -117,6 +119,22 @@ def _runtime_call(name: str, *args: int | tuple[str, ...]) -> None:
         call(*args)
 
 
+def pre_push_scans(top: Path, where: Path | str, target: Target) -> bool:
+    """Whether Git will run this scanner's pre-push mode for the push, which has no time limit."""
+    if target.has_option("--no-verify"):
+        return False
+    found = boundary_git.git_lines(where, "rev-parse", "--git-path", "hooks", config=target.git_config)
+    if not found:
+        return False
+    hook = Path(found[-1]) if Path(found[-1]).is_absolute() else top / found[-1]
+    hook = hook / "pre-push"
+    try:
+        text = hook.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    return os.access(hook, os.X_OK) and "public_boundary.py" in text and "pre-push" in text
+
+
 def push_findings(target: Target, top: Path, where: Path | str, words, context: PushContext) -> list[str]:
     findings: list[str] = []
     other_branches = sends_other_branches(where, context.destination, target.git_config)
@@ -127,13 +145,14 @@ def push_findings(target: Target, top: Path, where: Path | str, words, context: 
         ))
         scanned = revisions + already_pushed(where, context, target)
         scope = boundary_git.range_scope(top, scanned)
-        _runtime_call("push_scan_started", len(scope.shas), scope.size, missing_refs)
-        try:
-            findings.extend(boundary_git.range_findings(top, scanned, words, scope))
-        except Exception:
+        if scope.size <= PRE_PUSH_DEFER_BYTES or not pre_push_scans(top, where, target):
+            _runtime_call("push_scan_started", len(scope.shas), scope.size, missing_refs)
+            try:
+                findings.extend(boundary_git.range_findings(top, scanned, words, scope))
+            except Exception:
+                _runtime_call("push_scan_ended")
+                raise
             _runtime_call("push_scan_ended")
-            raise
-        _runtime_call("push_scan_ended")
     tags = boundary_git.local_tags(top)
     if target.has_option("--tags", "--follow-tags"):
         names = list(tags)

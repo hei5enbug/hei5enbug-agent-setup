@@ -518,6 +518,9 @@ and answers on its own:
   guard, and the question dialog guard return a denial. The reason names the plugin and the hook and tells the agent
   to retry after the load drops or check which sessions are using the machine. The public boundary hooks block with
   exit status 2 and the same text on stderr.
+- When a push's changed files hold more than 1 MB and Git will run the scanner's own `pre-push` mode for it, the
+  agent hook leaves the commit scan to that `pre-push` run, which has no time limit, and still checks the pushed
+  tags. A push with `--no-verify`, or a repository whose hooks path has no such `pre-push` hook, is scanned as before.
 - A public boundary timeout while scanning commits for a push reports the commit count and the total size of the
   whole changed files in the scan. The range excludes history already published to the protected remote. A public
   boundary timeout before the scan keeps the machine-busy message.

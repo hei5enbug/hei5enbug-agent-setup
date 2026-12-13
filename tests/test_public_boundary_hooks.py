@@ -21,6 +21,7 @@ HOOKS_DIR = REPO_ROOT / ".githooks"
 sys.path.insert(0, str(HOOKS_DIR))
 
 import boundary_agent  # noqa: E402
+import boundary_push  # noqa: E402
 import boundary_shell  # noqa: E402
 import public_boundary  # noqa: E402
 
@@ -652,6 +653,63 @@ class PrePushTests(SandboxCase):
         # then
         self.assertEqual(2, result.returncode)
         self.assertIn("tag v1 message:1: github-token", result.stderr)
+
+
+class LargePushTests(SandboxCase):
+    def large_commit_with_secret(self) -> None:
+        self.stage("big.txt", "clean line\n" * (boundary_push.PRE_PUSH_DEFER_BYTES // 11 + 1))
+        self.commit(f"fix: {SECRET}")
+
+    def test_pre_push_훅이_검사하는_큰_push는_에이전트_훅이_pre_push에_맡긴다(self) -> None:
+        """core.hooksPath의 pre-push가 같은 검사를 하면 에이전트 훅은 큰 push 내용을 직접 검사하지 않아야 한다."""
+        # given
+        self.git(self.repo, "config", "core.hooksPath", ".githooks")
+        self.large_commit_with_secret()
+
+        # when
+        result = self.hook("git push origin main")
+
+        # then
+        self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_pre_push_훅이_없으면_큰_push도_에이전트_훅이_검사한다(self) -> None:
+        """pre-push 검사가 켜지지 않은 저장소에서는 큰 push라도 에이전트 훅이 막아야 한다."""
+        # given
+        self.large_commit_with_secret()
+
+        # when
+        result = self.hook("git push origin main")
+
+        # then
+        self.assertEqual(2, result.returncode)
+        self.assertIn("message:1: github-token", result.stderr)
+
+    def test_no_verify_push는_pre_push가_있어도_에이전트_훅이_검사한다(self) -> None:
+        """pre-push를 건너뛰는 --no-verify push는 크기와 상관없이 에이전트 훅이 막아야 한다."""
+        # given
+        self.git(self.repo, "config", "core.hooksPath", ".githooks")
+        self.large_commit_with_secret()
+
+        # when
+        result = self.hook("git push --no-verify origin main")
+
+        # then
+        self.assertEqual(2, result.returncode)
+        self.assertIn("message:1: github-token", result.stderr)
+
+    def test_작은_push는_pre_push가_있어도_에이전트_훅이_검사한다(self) -> None:
+        """기준보다 작은 push는 지금처럼 에이전트 훅이 직접 막아야 한다."""
+        # given
+        self.git(self.repo, "config", "core.hooksPath", ".githooks")
+        self.stage("a.txt", "clean\n")
+        self.commit(f"fix: {SECRET}")
+
+        # when
+        result = self.hook("git push origin main")
+
+        # then
+        self.assertEqual(2, result.returncode)
+        self.assertIn("message:1: github-token", result.stderr)
 
 
 class HookWrapperTests(SandboxCase):
