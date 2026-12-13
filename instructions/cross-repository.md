@@ -148,12 +148,38 @@ repository's worktree, also in a task that changes several repositories; the tic
 
 ## Messaging another session
 
-- Send every message to another agent with `orca orchestration send --to <handle> --subject "<subject>" --body-file -`,
-  with the message on stdin. For a paired server, include its `--environment`. Orca can hold delivery while the recipient
-  is answering a prompt or has unsent input. The recipient reads mail with
-  `orca orchestration check --terminal "$ORCA_TERMINAL_HANDLE" --json` when notified. Leave its prompts to the user.
-- Use `orca terminal send` only for a shell or a host command such as `/exit` or `/reload-plugins`. Read the target
-  screen first. Type only at the expected prompt with no dialog and no draft beyond a host suggestion.
+- Send every message to another agent with `orca orchestration send --to <handle> --subject "<subject>" --body-file - --json`,
+  with the message on stdin. Add `--on <server>` for a paired server. Orca can hold delivery while the recipient
+  is answering a prompt or has unsent input. The recipient reads its own mail with
+  `orca orchestration check --terminal "$ORCA_TERMINAL_HANDLE" --json` when notified.
+- If the send reports held delivery, use the status and observation from the hook when present.
+  Report the subject, recipient, and what the hook or screen showed. Say that Orca queued the message and delivery is
+  held. If you show the content, label it `Message:` (`메시지:` in Korean). Omit delivery claims and conditions for
+  arrival. Leave the queued message and terminal input alone.
+  If the hook gives no observation, read the screen with
+  `orca terminal read --terminal <handle> --screen --json`. For a paired server, route this lookup with
+  `--environment <server>`, using the server named in the send's `--on`. Take the first matching action.
+
+  | Recipient state | Sender action |
+  |---|---|
+  | Unsent text other than Orca's exact wake notice for that terminal | Leave the input untouched and tell the user which terminal has unsent input. |
+  | Claude Code is watching its own Orca inbox | Let the recipient's hook handle the wake. |
+  | Paired-server recipient whose turn state you still need | Follow the paired-server check below. |
+  | A dialog is open, or the draft, rendered screen, or turn record is unreadable or inconclusive | Leave the terminal to the user. Report the held message, the terminal, and what you could establish. |
+  | The recipient is running a turn | Send no terminal input. If still waiting for a reply at your next check, read the screen again and apply this table. |
+  | Local Codex, idle, with an empty composer, an exact Orca wake notice in `draft`, and a current thread record | The held-mail hook queues a mailbox check notice with `codex queue`. Leave terminal input untouched. |
+  | Any other recipient | Leave the terminal untouched and tell the user the message is held. |
+
+  For the paired-server check, first rely on the recipient's mailbox hook when it is active. If you still need turn state,
+  create a model-free shell on that server with `orca terminal create --environment <server> --worktree <selector> --json`.
+  Run `python3 <plugin-root>/scripts/orca_held_mail.py inspect <handle>` there, using the plugin path on that server.
+  The script reads the same local terminal marker and turn record it uses on this machine.
+  Read its output and close the shell you created. Leave all existing sessions untouched.
+  If the script leaves the needed state unresolved, use a separate read-only session you create on that server with
+  `claude-haiku-5-5` or `gpt-6-luna`. Close that session once checked.
+- Use `orca terminal send` only for a shell or a host command such as `/exit` or
+  `/reload-plugins`. Read the target screen first. Type only at the expected prompt with no dialog and no draft
+  beyond a host suggestion.
 - Judge a reply by its last message and status line, never by its task list, which can stay stale.
 
 ## Without Orca

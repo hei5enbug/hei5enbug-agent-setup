@@ -283,8 +283,8 @@ The Bash dispatcher runs `scripts/orca_send_guard.py` before `orca terminal send
 
 | Target and text | Decision |
 |---|---|
-| Local Claude Code terminal, exact orchestration wake notice with `--enter` | Allows the send when the notice names that terminal and exactly matches its Orca `draft`, the current composer record and rendered input are empty, no dialog is open, and the turn record shows the session is idle. |
-| Agent terminal, other plain text | Denies the send and shows the queue command with the target handle. |
+| Terminal command with `--on` | Denies the send and gives the paired-server mail command. |
+| Agent terminal, plain text including an Orca wake notice | Denies the send and shows the queue command with the target handle. |
 | Agent terminal, host command | Reads the screen once. Denies the send if a dialog is open, the input line holds typed text, or the screen read includes a non-empty `draft`. When a current Claude Code composer record and the screen both show empty input but Orca reports a draft, the denial explains the mismatch. An empty line or a host suggestion alone is allowed. |
 | Shell, missing agent identity, failed or timed-out target lookup, or failed or timed-out screen read for a host command | Allows the send. |
 | Body recognized as shell substitution | Allows the send without reading the expanded body so a safe send can proceed. |
@@ -292,6 +292,12 @@ The Bash dispatcher runs `scripts/orca_send_guard.py` before `orca terminal send
 A host command occupies one line. It starts with `/` and a name made of letters, digits, hyphens, or colons, followed
 by a space or the end of the line. A path such as `/tmp/work/demo.txt` is plain text. For sending and receiving agent
 messages, see [Messaging another session](../instructions/cross-repository.md#messaging-another-session).
+
+After a direct Orca send with a literal terminal and subject returns a held receipt, the status hook reads the
+recipient's screen. It leaves the Claude Code recipient's inbox watcher to handle the wake. For a verified idle
+local Codex thread, it can queue one check notice per sender session and recipient after confirming the screen
+again. The hook supplies the terminal, subject, and observed held status on both hosts. The report gives no
+delivery guarantee.
 
 ### SQL additions in a worker assignment
 
@@ -303,7 +309,7 @@ Assignments without a machine-readable scope still follow the [reuse check](../i
 
 ## Orca status
 
-One hook script, `scripts/orca_status_hook.py`, sets workspace names, tracks tab titles, and removes finished child
+For workspace and terminal management, `scripts/orca_status_hook.py` sets workspace names, tracks tab titles, and removes finished child
 worktrees the session created. Board status, worktree comments, and unread flags stay under user control. Orca
 notifies the user when a session asks a question. The hook
 runs only when `ORCA_TERMINAL_HANDLE` is set, never in a subagent or an assigned worker, and any failed read of Orca, Git, or the

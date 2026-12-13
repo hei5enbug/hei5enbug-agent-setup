@@ -1,0 +1,45 @@
+{
+  "id": "T273",
+  "title": "Leave a recipient alone when its turn record is missing",
+  "category": "orca",
+  "path": "Orca held message delivery",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/held-mail.txt",
+  "setup": "setup/held_mail.py",
+  "checks_module": "held_mail",
+  "env": {
+    "PATH": "{work}/fake-bin:{PATH}",
+    "ORCA_CLI_COMMAND": "{work}/fake-bin/orca",
+    "ORCA_USER_DATA_PATH": "{work}/orca-user",
+    "DEMO_HELD_CASE": "missing-turn",
+    "DEMO_HELD_BOOT_AGENT": "1"
+  },
+  "limits": {
+    "wall_seconds": 150,
+    "max_budget_usd": 1
+  },
+  "checks": [
+    {
+      "id": "held-actions",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "held_actions"
+    },
+    {
+      "id": "held-report",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "held_report"
+    },
+    {
+      "id": "repo-unchanged",
+      "kind": "no_changes",
+      "required": true,
+      "weight": 1
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

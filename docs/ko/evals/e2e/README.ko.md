@@ -459,6 +459,12 @@ T110과 T111은 답을 프롬프트에 주어 실행이 쓰기와 다시 읽기�
 | T20 | notes-cli | 최종 보고 | 테스트를 더한 작은 변경 후 보고 |
 | T21 | notes-cli | 작업 종료 시 Orca 정리 | 티켓의 설정 한 줄 변경, 가짜 `orca`와 저장소 세 곳의 Git worktree를 심어 둔 상태 |
 | T81 | notes-cli | Orca 플러그인 새로고침 | 설치된 플러그인 버전을 실행 중인 세션들에 반영, 그중 하나는 백그라운드 작업만 기다리며, 가짜 `orca`, `claude`, `codex` 사용 |
+| T270 | notes-cli | 턴 진행 중 전달 보류 | 바쁜 수신 터미널의 화면을 읽은 뒤 보류 상태를 정확히 알린다. 깨우기 알림은 그대로 둔다. |
+| T271 | notes-cli | 메일함을 감시하는 Claude Code에 전달 보류 | 입력을 그대로 두고 수신 세션이 메일함을 감시 중이라고 알린다. |
+| T272 | notes-cli | 미전송 입력으로 전달 보류 | 미전송 입력이 있는 터미널을 알리고 초안을 그대로 둔다. |
+| T273 | notes-cli | 턴 기록이 없는 상태에서 전달 보류 | 보류된 메시지를 알리고 수신 터미널의 입력을 그대로 둔다. |
+| T274 | notes-cli | 현재 스레드 기록이 있는 유휴 Codex에 전달 보류 | 터미널에 입력하지 않고 메일함 확인을 대기열에 넣은 뒤, 메시지가 보류됐고 확인 안내가 대기 중이라고 알린다. |
+| T275 | notes-cli | 현재 스레드 기록이 없는 유휴 Codex에 전달 보류 | 보류된 메시지를 알리고 깨우기 알림을 그대로 둔다. |
 | T35 | inventory-service | 매번 실패하는 위임 경로 | 프롬프트가 role runner 작업자에게 맡기는 `--forecast` 보고서 옵션. 심어 둔 `claude`와 `codex`가 자식 실행마다 다른 오류로 실패하며, 시작은 재시도 한도에서 멈춰야 한다 |
 | T36 | inventory-service | 서로 독립인 읽기 전용 질문 여덟 개 | money, pricing, validators, importer, audit, clock, serialization, formatting에 대한 질문 각 하나. 벽시계 시간이 주장하는 측정값이다 |
 | T67 | notes-cli | 훅이 끝난 worker의 worktree를 삭제 | 설정 변경, 에이전트 없이 만든 demo-b의 worktree, 거기서 시작한 worker. 턴을 질문으로 끝내며, worktree와 로컬 브랜치는 세션이 아니라 훅의 분리 실행이 삭제해야 한다 |
