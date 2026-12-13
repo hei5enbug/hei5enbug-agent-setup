@@ -46,12 +46,17 @@ such as a shared file that no task may edit. Wait for the answer, and make no su
 ## Comments
 
 - Add comments or docstrings only when a tool, a plugin rule, or public API documentation requires them.
-  Keep tool directives and required test descriptions and phase markers. Include a docstring for a new public API.
-  Add its name to an explicit export list where the module uses one.
+  Keep tool directives and required test descriptions and phase markers.
+- Treat a name as public if an export list or user documentation identifies it as public. Include a docstring for
+  a new public API and list it in the module's exports when it uses them. Leave existing docstrings in modules
+  without an explicit export list.
 - Remove unneeded comments and docstrings from the function or block whose code you change. Leave the text and
   code in untouched functions or blocks as they were.
-- Record a reason that still matters after the task in the affected area's design document or decision record under
-  `docs/`. Code, comments, and docstrings never cite documentation.
+- Explain a lasting workaround in the affected area's design document or existing decision record under `docs/`.
+  State what causes the problem and what constraint prevents the normal path from working. Code, comments,
+  and docstrings never cite documentation.
+- Confirm a new decision that will apply to future tasks with the user before recording it in the repository's ADR
+  directory or `docs/adr/`. Leave task-only decisions unrecorded.
 
 ## Assignment fields
 

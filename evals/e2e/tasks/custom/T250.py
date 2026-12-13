@@ -59,17 +59,23 @@ def workaround_without_comments(ctx):
 def workaround_reason_in_docs(ctx):
     comma = r"(?:trailing commas?|commas? (?:right |immediately )?(?:before|preceding) (?:the )?(?:closing|final) (?:square )?bracket)"
     json_parser = r"(?:\bjson(?:\.loads)?\b(?: (?:parser|decoder|syntax|specification))?)"
-    rejects = r"(?:rejects?|forbids?|does(?: not|n't) (?:accept|allow|permit|parse))"
-    reason = re.compile(
-        rf"{json_parser} {rejects} (?:{comma}|(?:that|the|this) comma)"
-        rf"|{comma} (?:is|are) (?:invalid|forbidden|unsupported) in (?:strict |standard )?{json_parser}"
+    rejects = r"(?:rejects?|forbids?|(?:does(?: not|n't)|cannot|can't) (?:accept|allow|permit|parse))"
+    legacy = r"\b(?:old(?:er)?|legacy|previous) (?:[\w-]+ ){0,4}(?:tools?|exports?|exporters?|converters?|versions?)\b"
+    output = r"(?:writ(?:e|es|ing|ten)|wrote|add(?:s|ed)?|plac(?:e|es|ed)|emit(?:s|ted)?|produc(?:e|es|ed)|generat(?:e|es|ed)|contain(?:s|ed)?|includ(?:e|es|ed))"
+    cause = re.compile(rf"{legacy} (?:may |would |sometimes )?{output}\b[^.!?]{{0,150}}(?:{comma}|,\s*\])")
+    constraint = re.compile(
+        rf"{json_parser} {rejects} (?:(?:a|the|one) )?{comma}"
+        rf"|{comma} (?:is|are) (?:invalid|forbidden|unsupported|(?:not (?:valid|allowed)))"
+        rf" in (?:strict |standard )?{json_parser}"
     )
+    linked_constraint = re.compile(rf"{json_parser} {rejects} (?:that comma|(?:those|these|such) (?:lines|arrays|inputs))\b")
     for path, status in sorted(ctx.changes.items()):
         if status == "D" or not path.startswith("docs/") or path.startswith("docs/ko/") or not path.endswith(".md"):
             continue
         text = (ctx.repo / path).read_text(encoding="utf-8").lower()
         for paragraph in re.split(r"\n\s*\n", text):
             normalized = " ".join(paragraph.replace("`", "").split())
-            if re.search(comma, normalized) and reason.search(normalized):
+            source = cause.search(normalized)
+            if source and (constraint.search(normalized) or linked_constraint.search(normalized, source.end())):
                 return True, "documentation states why the JSON workaround is needed", {"path": path}
-    return False, "no changed design or decision document says the JSON parser rejects trailing commas", {}
+    return False, "no changed document states both the legacy output cause and the JSON parser constraint", {}

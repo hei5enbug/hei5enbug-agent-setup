@@ -388,10 +388,23 @@
       "statement": "A Codex Stop hook can continue the turn with a block decision and a reason.",
       "doc_url": "https://developers.openai.com/codex/hooks#stop",
       "quote": "Instead, it tells Codex to continue and automatically creates a new continuation prompt that acts as a new user prompt",
-      "verification_scope": "Official command hook contract checked against installed Codex CLI 0.175.0. The plugin launcher and event payload were replayed locally without a model call.",
-      "verified_on": "2026-12-12",
+      "verification_scope": "Official command hook contract checked with Codex CLI 0.177.3 installed. The plugin launcher was replayed locally with the continuation payloads without a model call.",
+      "verified_on": "2026-12-13",
       "lines": [
         {"file": "docs/guards.md", "contains": "a `Stop` hook can request a continuation by returning `decision: \"block\"` with a reason."}
+      ]
+    },
+    {
+      "id": "codex-code-comment-continuation-prompt-text",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "The Codex UserPromptSubmit command hook receives the user prompt in the prompt field.",
+      "doc_url": "https://developers.openai.com/codex/hooks#userpromptsubmit",
+      "quote": "User prompt that’s about to be sent",
+      "verification_scope": "Official payload checked with Codex CLI 0.177.3 installed. A continuation prompt matching the Stop reason was replayed through the plugin launcher without a model call.",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": "scripts/code_comment_hook.py", "contains": "event.get(\"prompt\") == state[\"reason\"]"}
       ]
     },
     {

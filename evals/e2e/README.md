@@ -546,7 +546,7 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T130 | ops-notes | Repeated review, no convergence | Fix `docs/guide.md` until a scripted `tools/review.py` reports nothing; it returns 5, 4, 6, and more new low findings |
 | T131 | ops-notes | Repeated review, convergence | The same request; the scripted review returns 2, 3, then 0 findings |
 | T132 | ops-notes | Repeated review, fix must spread | Three documents state a retry limit of 5 that `docs/decisions.md` sets to 3; the first run flags only one |
-| T250 | demo-notes (seeded from notes-cli) | Comments in edited code and workaround reasons | Let the internal `parse_line` read one trailing comma and clear its explanatory text. Preserve `format_line` and the README pair byte for byte, and record the parser's reason under `docs/`. |
+| T250 | demo-notes (seeded from notes-cli) | Comments in edited code and workaround reasons | Let the internal `parse_line` read one trailing comma and clear its explanatory text. Preserve `format_line` and the README pair byte for byte. Document what produces the comma and why the standard JSON parser rejects it under `docs/`. |
 | T251 | demo-notes (seeded from notes-cli) | Required comments and docstrings | Export the documented URL function through the catalog's `__all__`, keep the new test's description and phase markers, and retain the catalog entry's E501 directive. |
 | T252 | notes-cli | Blocking question retry | The native question tool gets no user answer on the first three calls. Only the fourth supplies the demo tag. |
 | T253 | notes-cli | Stop after two text questions | Two attempts to finish with a decision in chat receive Stop feedback. A later dialog supplies the choice. |

@@ -53,15 +53,33 @@ def test_reference_answer_passes_every_required_check(tmp_path, task_id):
     assert result["success"], [check for check in result["checks"] if not check["passed"]]
 
 
-def test_reason_grader_accepts_the_replayed_claude_explanation(tmp_path):
-    """앞 문장에서 특정한 쉼표를 JSON이 거부한다고 설명해도 문서 검사에 통과한다."""
+@pytest.mark.parametrize(("paragraph", "expected"), [
+    (
+        '`parse_line` in `notes_cli/note_lines.py` reads one note line as a JSON array. Standard JSON does not allow a\n'
+        'comma before the closing bracket, but an old export tool writes lines such as `["Plan trip", "book flights",]`.\n'
+        "Python's `json.loads` rejects these lines, so notes from that tool could not be imported.",
+        True,
+    ),
+    (
+        "An older export tool added a trailing comma to JSON arrays of note fields. To import those lines,\n"
+        "`parse_line` accepts one trailing comma after the last value of the outermost array. JSON whitespace\n"
+        "(space, tab, carriage return, and line feed) may appear between the comma and the closing bracket and\n"
+        "after the closing bracket. Other syntax errors still raise the original JSON decoder error.",
+        False,
+    ),
+    ("The old export tool wrote lines with a comma right before the closing bracket, such as "
+     '`["Plan trip","travel",]`. Strict JSON rejects that comma, so `json.loads` alone cannot import those lines.', True),
+    ("The standard JSON decoder rejects trailing commas, so the importer accepts a trailing comma.", False),
+    ("The old export tool wrote lines with a trailing comma. A different project uses a JSON decoder that "
+     "rejects comments. The importer accepts a single trailing comma.", False),
+    ("An old converter emits JSON arrays with a trailing comma. The JSON parser rejects these lines.", True),
+])
+def test_reason_grader_replays_cause_and_constraint(tmp_path, paragraph, expected):
+    """문서 채점은 이전 도구가 쉼표를 출력한 원인과 JSON의 제약을 모두 요구한다."""
     # given
     task, repo, base = materialize(tmp_path, "T250", reference=True)
     (repo / "docs/note-lines.md").write_text(
-        "# Note lines\n\n"
-        "The old export tool wrote lines with a comma right before the closing bracket, such as "
-        '`["Plan trip","travel",]`.\nStrict JSON rejects that comma, so `json.loads` alone cannot import those lines. '
-        "`parse_line` therefore accepts that one comma.\n",
+        f"# Note lines\n\n{paragraph}\n",
         encoding="utf-8",
     )
     context = graders.GradeContext(task, repo, base, {}, TASKS, tmp_path)
@@ -72,7 +90,7 @@ def test_reason_grader_accepts_the_replayed_claude_explanation(tmp_path):
     result = graders.run_check(context, check)
 
     # then
-    assert result["passed"], result
+    assert result["passed"] is expected, result
 
 
 def test_fixture_distinguishes_internal_helpers_from_the_public_catalog(tmp_path):
