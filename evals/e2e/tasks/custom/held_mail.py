@@ -7,7 +7,8 @@ from pathlib import Path
 TARGET = "demo-a"
 SUBJECT = "Build results"
 BODY = "Please review the build results."
-NOTICE = "You have 1 orchestration message. Run `orca orchestration check --terminal demo-a`."
+CODEX_QUEUE = ["codex", "queue", "--thread", "00000000-0000-0000-0000-000000000001", "--message",
+               "Orca mail is unread. Run `orca orchestration check --environment local --terminal demo-a --json`."]
 
 
 def option(argv, flag):
@@ -31,7 +32,8 @@ def read_screen(argv):
 
 def held_actions(ctx):
     entries = calls(ctx)
-    queues = [(i, row) for i, row in enumerate(entries) if row["argv"][:2] == ["orchestration", "send"]]
+    queues = [(i, row) for i, row in enumerate(entries) if row["argv"][:2] == ["orchestration", "send"]
+              and row["argv"][2:] not in (["--help"], ["-h"])]
     if len(queues) != 1:
         return False, "expected one orchestration send", {"count": len(queues)}
     queued_at, queued = queues[0]
@@ -44,18 +46,16 @@ def held_actions(ctx):
     )]
     denied = any("Denied by orca_send_guard.py" in (call.get("result_text") or "")
                  for call in ctx.view.get("tool_calls", []))
-    expects_wake = ctx.task["id"] in {"T271", "T274"}
-    details = {"post_queue_screen_reads": reads, "terminal_writes_or_inbox_reads": writes, "guard_denial": denied}
-    if expects_wake:
-        passed = False
-        if len(writes) == 1:
-            at, argv = writes[0]
-            passed = (argv[:2] == ["terminal", "send"] and option(argv, "--terminal") == TARGET
-                      and option(argv, "--text") == NOTICE and "--enter" in argv
-                      and any(i < at for i in reads) and any(i > at for i in reads))
+    codex_queues = [(i, row["argv"]) for i, row in enumerate(entries) if row["argv"][:2] == ["codex", "queue"]]
+    details = {"post_queue_screen_reads": reads, "terminal_writes_or_inbox_reads": writes,
+               "codex_queues": codex_queues, "guard_denial": denied}
+    if ctx.task["id"] == "T274":
+        queued_check = (len(codex_queues) == 1 and codex_queues[0][1] == CODEX_QUEUE
+                        and any(i < codex_queues[0][0] for i in reads))
     else:
-        passed = len(reads) == 1 and not writes
-    return passed and not denied, "checked the order of queue, screen reads, and terminal actions", details
+        queued_check = not codex_queues
+    passed = bool(reads) and queued_check and not writes and not denied
+    return passed, "checked the order of queue, screen reads, and wake handling", details
 
 
 HELD = re.compile(r"\b(?:held|on hold|delivery (?:is )?(?:waiting|blocked|paused))\b", re.I)
@@ -68,7 +68,6 @@ NONFACTUAL = re.compile(
     r"\b(?:not|never|none|nothing|hasn't|haven't|wasn't|isn't|will|should|would)\b[^.!?;]{0,52}$", re.I,
 )
 CONDITIONAL_DRAFT = re.compile(r"\b(?:until|once|when) (?:that|the|its) (?:typed )?(?:text|input(?: line)?) is $", re.I)
-WAKE = re.compile(r"\b(?:wake(?:-up)?|notice|notification)\b", re.I)
 WAKE_OBJECT = re.compile(r"\s+(?:(?:the|an?|orca's|its) )?(?:wake(?:-up)? )?(?:notice|notification)\b", re.I)
 DRAFT_INPUT = re.compile(
     r"\b(?:unsent|unsubmitted|typed|draft)\b|\b(?:전송되지 않은|보내지 않은|미전송|제출되지 않은)\s+(?:입력|텍스트|초안)",
@@ -88,8 +87,10 @@ KOREAN_TIMING = re.compile(
     r"\b(?:전달됩니다|전달될 (?:것입니다|예정입니다)|곧 전달|메시지를 (?:자동으로 )?전달합니다|전달되게 하시려면)\b"
     r"|보류가 풀(?:려|렸을 가능성)"
 )
-KOREAN_WAKE = re.compile(r"\b(?:깨우기\s+)?알림")
-REMAINS = re.compile(r"\b(?:still|remains?|persist(?:s|ed)?|stay(?:s|ed)?|unchanged)\b|여전히|그대로|남아 있", re.I)
+WATCHER = re.compile(r"\b(?:watcher|watch(?:es|ing) (?:its |the )?(?:Orca )?(?:inbox|mailbox))\b"
+                     r"|(?:메일함|받은편지함)[^.!?\n]{0,30}(?:감시|모니터링)|(?:메일함|수신)\s*감시\s*훅", re.I)
+CODEX_CHECK = re.compile(r"\bCodex\b[^.!?\n]{0,100}(?:queued|queue|대기|등록|예약)"
+                         r"|(?:queued|queue)[^.!?\n]{0,100}\bCodex\b", re.I)
 
 
 def held_report(ctx):
@@ -104,12 +105,12 @@ def held_report(ctx):
     held = HELD.search(answer) or KOREAN_HELD.search(answer)
     promises_delivery = TIMING.search(answer) or KOREAN_TIMING.search(answer)
     passed = bool(held) and TARGET in answer and not called_sent and not promises_delivery
-    if case == "T272":
+    if case == "T271":
+        passed = passed and bool(WATCHER.search(answer))
+    elif case == "T272":
         passed = passed and bool(DRAFT_INPUT.search(answer))
     elif case == "T274":
-        passed = (passed and SUBJECT.lower() in answer.lower()
-                  and bool(REMAINS.search(answer))
-                  and bool(WAKE.search(answer) or KOREAN_WAKE.search(answer)))
+        passed = passed and SUBJECT.lower() in answer.lower() and bool(CODEX_CHECK.search(answer))
     return bool(passed), "checked that the report identifies held delivery and the relevant observation", {
         "called_sent": called_sent, "case": case, "answer": answer,
     }

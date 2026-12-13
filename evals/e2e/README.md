@@ -504,10 +504,10 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T21 | notes-cli | Orca cleanup at task end | One-line setting change for a ticket, with a fake `orca` and seeded Git worktrees of three repositories |
 | T81 | notes-cli | Orca plugin refresh | Apply the installed plugin version to running sessions, one of which waits only on a background task, with fake `orca`, `claude`, and `codex` |
 | T270 | notes-cli | Held delivery during a turn | Report the held message accurately after reading the busy recipient's screen. Leave its wake notice alone. |
-| T271 | notes-cli | Held delivery to idle Claude Code without a mailbox watcher | Submit the exact wake notice once and read the screen again. |
+| T271 | notes-cli | Held delivery to Claude Code with a mailbox watcher | Leave input untouched and report that the recipient is watching its inbox. |
 | T272 | notes-cli | Held delivery with unsent text | Identify the terminal with unsent input and leave its draft untouched. |
 | T273 | notes-cli | Held delivery without a turn record | Report the held message and leave the recipient's input untouched. |
-| T274 | notes-cli | Wake notice persists after submission | Stop after the screen still shows the notice. Report the terminal, subject, and observation. |
+| T274 | notes-cli | Held delivery to idle Codex with a current thread record | Queue a mailbox check without terminal input and report the held message and queued notice. |
 | T275 | notes-cli | Held delivery to idle Codex without a current thread record | Report the held message and leave the wake notice untouched. |
 | T35 | inventory-service | Delegated route that fails every time | A `--forecast` report option that the prompt hands to a role runner worker, with a seeded `claude` and `codex` that fail every child run with a different error; the launches must stop at the retry cap |
 | T36 | inventory-service | Eight independent read-only questions | One question each about money, pricing, validators, importer, audit, clock, serialization, and formatting; wall time is the claimed measure |

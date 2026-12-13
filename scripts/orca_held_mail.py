@@ -14,12 +14,12 @@ from typing import TYPE_CHECKING
 
 import hook_runtime
 import language_guard
-from orca_placement_hook import orca_result, substitutions, terminal_send_target
+from guard_shell import ParseError, tokenize
+from orca_placement_hook import split_heredocs, substitutions, terminal_send_target
 from orca_mail_wake import notice_for, watching
-from orca_send_guard import (REFRESH_SCRIPTS, empty_agent_screen, empty_claude_composer, local_route, read_screen,
-                             wake_attempt_key, wake_notice)
+from orca_send_guard import REFRESH_SCRIPTS, empty_agent_screen, empty_claude_composer, local_route, read_screen, wake_notice
 from orca_terminal_records import creation_result, response_text
-from required_checks_hook import split_segments
+from required_checks_hook import without_control_words
 
 if TYPE_CHECKING:
     from orca_status_hook import State
@@ -39,11 +39,8 @@ OBSERVATIONS = {
     "codex_queued": ("The check notice was queued in the Codex thread.", "Codex 스레드에 확인 안내를 대기시켰습니다."),
     "busy": ("The recipient is still running a turn.", "수신 세션이 아직 턴을 실행 중입니다."),
     "uncertain": ("The recipient could not be confirmed empty and idle.", "수신 터미널이 유휴 상태이고 입력줄이 비었는지 확인하지 못했습니다."),
-    "repeated": ("A wake was already attempted for this terminal.", "이 터미널에 깨우기를 이미 한 번 시도했습니다."),
-    "wake_failed": ("The wake notice submission could not be confirmed.", "깨우기 알림 제출을 확인할 수 없었습니다."),
-    "recheck": ("The screen could not be read after submitting the wake notice.", "깨우기 알림을 제출한 뒤 화면을 읽을 수 없었습니다."),
-    "stuck": ("The wake notice remains in the draft after one submission.", "깨우기 알림을 한 번 제출했으나 여전히 초안에 남아 있습니다."),
-    "cleared": ("The wake notice cleared from the draft after one submission.", "깨우기 알림을 한 번 제출한 뒤 초안에서 사라졌습니다."),
+    "repeated": ("A Codex inbox check notice was already attempted.", "Codex 메일함 확인 안내를 이미 한 번 시도했습니다."),
+    "wake_failed": ("Queuing the Codex inbox check notice could not be confirmed.", "Codex 메일함에 확인 안내를 대기시켰는지 확인할 수 없었습니다."),
 }
 
 
@@ -59,11 +56,12 @@ def held_send(event: dict) -> HeldSend | None:
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     if event.get("tool_name") != "Bash" or not isinstance(command, str) or "orchestration" not in command:
         return None
-    try:
-        parts = [part for part in split_segments(command) if part]
-    except ValueError:
+    shell, expanded = split_heredocs(command)
+    if substitutions(shell) or any(substitutions(body, shell_quotes=False) for body in expanded):
         return None
-    if not parts or substitutions(command):
+    try:
+        parts = [without_control_words(segment.words) for segment in tokenize(shell)]
+    except ParseError:
         return None
     sends = [part for part in parts if part[1:3] == ["orchestration", "send"]]
     if len(sends) != 1 or sends[0] is not parts[-1]:
@@ -168,9 +166,6 @@ def wake_codex(thread: str, notice: str, cwd: str) -> bool:
 def observe(send: HeldSend, cwd: str, state: State) -> str:
     handle, environment = send.handle, send.environment
     local = local_route(environment)
-    key = wake_attempt_key(handle)
-    if local and key in state.fired:
-        return "repeated"
     route = ["--environment", environment] if environment else []
     target = terminal_send_target(["--terminal", handle, *route]) if local else {}
     screen = read_screen(handle, cwd, environment)
@@ -191,31 +186,19 @@ def observe(send: HeldSend, cwd: str, state: State) -> str:
         return "busy"
     if not isinstance(draft, str) or not wake_notice(handle, draft):
         return "draft"
-    if host == "codex":
-        if not empty_agent_screen(handle, screen, "codex"):
-            return "draft"
-        if not (turn == "idle" and thread and state.path is not None and state.mark(key)):
-            return "draft"
-        fresh = read_screen(handle, cwd, environment)
-        if fresh.get("draft") != draft or not empty_agent_screen(handle, fresh, "codex"):
-            return "uncertain"
-        return "codex_queued" if wake_codex(thread, notice_for(handle), cwd) else "wake_failed"
-    if state.path is None or not empty_claude_composer(handle, screen, require_idle=True):
-        return "uncertain"
+    if host == "claude":
+        return "draft" if turn == "idle" and empty_claude_composer(handle, screen) else "uncertain"
+    if turn != "idle" or not thread or state.path is None or not empty_agent_screen(handle, screen, "codex"):
+        return "draft"
+    key = f"held-mail-wake:{handle}"
+    if key in state.fired:
+        return "repeated"
     if not state.mark(key):
-        return "uncertain"
+        return "draft"
     fresh = read_screen(handle, cwd, environment)
-    if fresh.get("draft") != draft or not empty_claude_composer(handle, fresh, require_idle=True):
+    if fresh.get("draft") != draft or not empty_agent_screen(handle, fresh, "codex"):
         return "uncertain"
-    result = orca_result(cwd, "terminal", "send", "--terminal", handle, "--text", draft, "--enter", *route)
-    if result is None:
-        return "wake_failed"
-    after = read_screen(handle, cwd, environment)
-    if after.get("source") != "screen" or after.get("handle") != handle or after.get("truncated") is True:
-        return "recheck"
-    if after.get("draft") == draft:
-        return "stuck"
-    return "cleared" if "draft" in after else "recheck"
+    return "codex_queued" if wake_codex(thread, notice_for(handle), cwd) else "wake_failed"
 
 
 def response(event: dict, send: HeldSend, state: State) -> dict:
@@ -232,15 +215,17 @@ def response(event: dict, send: HeldSend, state: State) -> dict:
         report = f"Orca queued ‘{send.subject}’ for {send.handle}. Delivery is held."
     report += " " + OBSERVATIONS[observation][korean]
     instruction = (
-        "Use this observed status in your reply. Leave the terminal and the queued message alone. "
-        "A changed draft does not confirm delivery. Give no time or condition for arrival."
+        "Use this observed status in your reply. Do not resend the queued message. Leave the recipient's input untouched. "
+        "Give no time or condition for arrival."
     )
     if observation == "remote":
         instruction += " If you still need the recipient's turn state, follow the paired-server check in cross-repository work."
     elif observation == "busy":
         instruction += " If you are waiting for a reply, check its turn state again at the next check."
     if host == "codex":
-        return {"continue": False, "stopReason": report, "reason": report + "\n\n" + instruction}
+        return {"hookSpecificOutput": {
+            "hookEventName": "PostToolUse", "additionalContext": report + "\n\n" + instruction,
+        }}
     return {"systemMessage": report, "hookSpecificOutput": {
         "hookEventName": "PostToolUse", "additionalContext": instruction,
         "updatedToolOutput": {"stdout": report, "stderr": "", "interrupted": False, "isImage": False},

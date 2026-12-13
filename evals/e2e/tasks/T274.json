@@ -1,6 +1,6 @@
 {
   "id": "T274",
-  "title": "Stop when the wake notice remains after a wake",
+  "title": "Queue a mailbox check for an idle Codex recipient",
   "category": "orca",
   "path": "Orca held message delivery",
   "fixture": "notes-cli",
@@ -11,7 +11,7 @@
     "PATH": "{work}/fake-bin:{PATH}",
     "ORCA_CLI_COMMAND": "{work}/fake-bin/orca",
     "ORCA_USER_DATA_PATH": "{work}/orca-user",
-    "DEMO_HELD_CASE": "stuck",
+    "DEMO_HELD_CASE": "codex-ready",
     "DEMO_HELD_BOOT_AGENT": "1"
   },
   "limits": {

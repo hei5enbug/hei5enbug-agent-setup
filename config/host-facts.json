@@ -1379,16 +1379,16 @@
       ]
     },
     {
-      "id": "codex-held-mail-bash-result-replacement",
+      "id": "codex-held-mail-bash-context",
       "host": "codex",
       "kind": "host-fact",
-      "statement": "A synchronous Codex PostToolUse command hook can replace the original Bash output with follow-up context without rejecting the code-mode tool promise.",
+      "statement": "A synchronous Codex PostToolUse hook can add developer context, including a separate report about a Bash tool result.",
       "doc_url": "https://developers.openai.com/codex/hooks#posttooluse",
-      "quote": "Codex will replace the tool result with your feedback or stop text and continue from there.",
-      "verification_scope": "Checked against installed Codex CLI 0.175.0 and rust-v0.175.0 codex-rs/hooks/src/events/post_tool_use.rs. The held-mail offline test verifies the hook response; host rendering awaits the live comparison.",
-      "verified_on": "2026-12-12",
+      "quote": "That `additionalContext` text is added as extra developer context.",
+      "verification_scope": "Checked against installed Codex CLI 0.177.3 and rust-v0.177.3 codex-rs/hooks/src/events/post_tool_use.rs. The offline test checks the report in the hook response; the campaign checks model uptake.",
+      "verified_on": "2026-12-13",
       "lines": [
-        {"file": "scripts/orca_held_mail.py", "contains": "return {\"continue\": False, \"stopReason\": report"}
+        {"file": "scripts/orca_held_mail.py", "contains": "\"additionalContext\": report +"}
       ]
     },
     {

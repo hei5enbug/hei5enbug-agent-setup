@@ -214,15 +214,15 @@ def wake_records(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(("overrides", "reason"), [
-    pytest.param({}, None, id="1 조건이 모두 맞으면 같은 알림을 보내고 엔터를 누를 수 있다"),
-    pytest.param({"draft": RUN_WAKE_NOTICE}, None, id="1 여러 메시지를 알리는 문구에 실행 ID가 있어도 허용한다"),
+    pytest.param({}, "queue", id="빈 입력창이 확인되어도 알림은 다시 입력할 수 없다"),
+    pytest.param({"draft": RUN_WAKE_NOTICE}, "queue", id="실행 ID가 있는 알림도 다시 입력할 수 없다"),
     pytest.param({"body": WAKE_NOTICE[:-1] + "!"}, "queue", id="2 보낼 글이 한 글자라도 다르면 막는다"),
     pytest.param({"draft": RUN_WAKE_NOTICE, "body": RUN_WAKE_NOTICE.replace("run_demo", "run_demb")}, "queue",
                  id="2 두 문구 모두 알림이어도 실행 ID가 다르면 막는다"),
     pytest.param({"draft": "please check the build"}, "queue", id="3 알림 문구가 아닌 글은 초안과 같아도 막는다"),
     pytest.param({"draft": WAKE_NOTICE.replace("demo-a", "demo-b")}, "queue", id="4 다른 터미널에 온 알림은 막는다"),
     pytest.param({"draft": WAKE_NOTICE.replace(" --terminal", " --all --terminal")}, "queue", id="5 알림에 추가 옵션이 있으면 막는다"),
-    pytest.param({"send_flags": " --json"}, None, id="5 결과를 JSON으로 받는 옵션은 허용한다"),
+    pytest.param({"send_flags": " --json"}, "queue", id="JSON 응답을 요청해도 알림은 다시 입력할 수 없다"),
     pytest.param({"send_flags": " --json --json"}, "queue", id="5 같은 옵션을 두 번 붙이면 막는다"),
     pytest.param({"send_flags": " --interrupt"}, "queue", id="5 전송에 인터럽트 옵션을 붙이면 막는다"),
     pytest.param({"expand_body": True}, "queue", id="5 알림 안의 백틱이 셸 명령으로 실행되면 막는다"),
@@ -242,7 +242,7 @@ def wake_records(tmp_path, monkeypatch):
                   "lines": ["› Ask Codex to do anything", CODEX_FOOTER]}, "occupied",
                  id="10 코덱스의 알림 초안이 있으면 슬래시 명령의 기존 거부 이유를 표시한다"),
 ])
-def test_알림이_남은_터미널에는_모든_조건을_확인한_경우에만_같은_알림을_보낼_수_있다(orca, wake_records, overrides, reason):
+def test_알림을_입력하는_전송을_막고_호스트_명령은_작성창을_확인한다(orca, wake_records, overrides, reason):
     # given
     draft = overrides.get("draft", WAKE_NOTICE)
     body = overrides.get("body", draft)
@@ -263,34 +263,13 @@ def test_알림이_남은_터미널에는_모든_조건을_확인한_경우에�
     decision = run(command)
 
     # then
-    if reason is None:
-        assert decision == {}
-        assert [call[2] for call in calls] == ["show", "read"]
-    else:
-        assert decision["permissionDecision"] == "deny"
-        if reason == "mismatch":
-            assert "Orca's draft disagrees with the empty composer" in decision["permissionDecisionReason"]
-        elif reason == "occupied":
-            assert decision["permissionDecisionReason"].endswith(
-                "Resend the host command to `demo-a` after the dialog closes or the input line is empty."
-            )
-        else:
-            assert f"orca orchestration send --to {WAKE_TERMINAL}" in decision["permissionDecisionReason"]
-
-
-def test_manual_wake_defers_to_the_running_inbox_watcher(orca, wake_records, monkeypatch):
-    """수신 세션의 메일함 감시가 동작 중이면 유휴 상태여도 터미널 알림을 다시 입력하지 않는다."""
-    # given
-    import orca_held_mail as mail
-
-    wake_records(composer=("2026-12-04T00:00:02+00:00", ""), turn="idle")
-    monkeypatch.setattr(mail, "watching", lambda handle, session: (handle, session) == (WAKE_TERMINAL, "demo-session"))
-    calls = orca(record=result({"handle": WAKE_TERMINAL, "agentIdentity": "claude"}))
-
-    # when
-    decision = run(f"orca terminal send --terminal {WAKE_TERMINAL} --text {shlex.quote(WAKE_NOTICE)} --enter")
-
-    # then
     assert decision["permissionDecision"] == "deny"
-    assert "watching its Orca inbox" in decision["permissionDecisionReason"]
-    assert [call[2] for call in calls] == ["show"]
+    if reason == "mismatch":
+        assert "Orca's draft disagrees with the empty composer" in decision["permissionDecisionReason"]
+    elif reason == "occupied":
+        assert decision["permissionDecisionReason"].endswith(
+            "Resend the host command to `demo-a` after the dialog closes or the input line is empty."
+        )
+    else:
+        assert f"orca orchestration send --to {WAKE_TERMINAL}" in decision["permissionDecisionReason"]
+        assert [call[2] for call in calls] == ["show"]

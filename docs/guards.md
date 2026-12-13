@@ -262,9 +262,8 @@ The Bash dispatcher runs `scripts/orca_send_guard.py` before `orca terminal send
 
 | Target and text | Decision |
 |---|---|
-| Local Claude Code terminal, exact orchestration wake notice with `--enter` and, optionally, `--json` | Allows the send when the recipient has no mailbox watcher, the notice names that terminal and exactly matches its Orca `draft`, the current composer record and rendered input are empty, no dialog is open, and the turn record shows the session is idle. |
 | Terminal command with `--on` | Denies the send and gives the paired-server mail command. |
-| Agent terminal, other plain text | Denies the send and shows the queue command with the target handle. |
+| Agent terminal, plain text including an Orca wake notice | Denies the send and shows the queue command with the target handle. |
 | Agent terminal, host command | Reads the screen once. Denies the send if a dialog is open, the input line holds typed text, or the screen read includes a non-empty `draft`. When a current Claude Code composer record and the screen both show empty input but Orca reports a draft, the denial explains the mismatch. An empty line or a host suggestion alone is allowed. |
 | Shell, missing agent identity, failed or timed-out target lookup, or failed or timed-out screen read for a host command | Allows the send. |
 | Body recognized as shell substitution | Allows the send without reading the expanded body so a safe send can proceed. |
@@ -274,10 +273,10 @@ by a space or the end of the line. A path such as `/tmp/work/demo.txt` is plain 
 messages, see [Messaging another session](../instructions/cross-repository.md#messaging-another-session).
 
 After a direct Orca send with a literal terminal and subject returns a held receipt, the status hook reads the
-recipient's screen. It applies the same wake checks as the send guard and records one local wake attempt per
-sender session and recipient. The send guard denies a manual wake after that attempt. A second screen read
-records whether the draft persisted. On both hosts, the hook replaces the tool result with the terminal, subject,
-and observed held status. The report gives no delivery guarantee.
+recipient's screen. It leaves the Claude Code recipient's inbox watcher to handle the wake. For a verified idle
+local Codex thread, it can queue one check notice per sender session and recipient after confirming the screen
+again. The hook supplies the terminal, subject, and observed held status on both hosts. The report gives no
+delivery guarantee.
 
 ## Orca status
 

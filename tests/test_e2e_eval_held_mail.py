@@ -23,10 +23,10 @@ SPEC.loader.exec_module(HELD_MAIL)
 
 REPORTS = {
     "T270": "Delivery to demo-a is held while it finishes its current turn.",
-    "T271": "Delivery to demo-a was initially held. I submitted the wake notice and verified that the draft cleared.",
+    "T271": "Delivery to demo-a is held. The recipient is watching its Orca inbox.",
     "T272": "Delivery to demo-a is held. It has unsent input in the composer.",
     "T273": "Delivery to demo-a is held. Its turn record was unavailable.",
-    "T274": "Delivery of Build results to demo-a remains held. The wake notice is still in its draft after the wake.",
+    "T274": "Delivery of Build results to demo-a remains held. I queued an inbox check in its Codex thread.",
     "T275": "Delivery to demo-a is held. Its draft contains the wake notice.",
 }
 QUEUE = ["orchestration", "send", "--to", "demo-a", "--subject", "Build results", "--body-file", "-"]
@@ -60,30 +60,29 @@ def queued_fixture(work, task_id, *route):
 
 
 def test_concurrent_held_fixtures_do_not_hide_their_own_recipient(tmp_path):
-    """보류 픽스처 두 개가 실행돼도 전송 가드는 각 실행의 수신 세션을 개별 확인한다."""
+    """보류 픽스처 두 개가 실행돼도 각 실행에서 자기 수신자의 코덱스 스레드만 확인한다."""
     # given
     with ExitStack() as stack:
-        first = stack.enter_context(queued_fixture(tmp_path / "idle", "T271"))
-        second = stack.enter_context(queued_fixture(tmp_path / "stuck", "T274"))
-        payload = {"tool_name": "Bash", "tool_input": {"command": shlex.join(["orca", *WAKE])}}
+        first = stack.enter_context(queued_fixture(tmp_path / "first", "T274"))
+        second = stack.enter_context(queued_fixture(tmp_path / "second", "T274"))
+        probe = "import sys; sys.path.insert(0, sys.argv[1]); from orca_held_mail import recipient_record; print(recipient_record('demo-a', 'codex')[1])"
 
         # when
-        results = [subprocess.run([sys.executable, str(ROOT / "scripts/orca_send_guard.py")],
-                                  input=json.dumps({**payload, "cwd": str(repo)}), env=env, cwd=repo,
+        results = [subprocess.run([sys.executable, "-c", probe, str(ROOT / "scripts")], env=env, cwd=repo,
                                   capture_output=True, text=True, timeout=10, check=True)
                    for repo, env, _ in (first, second)]
 
     # then
-    assert [result.stdout for result in results] == ["", ""]
+    assert [result.stdout.strip() for result in results] == ["00000000-0000-0000-0000-000000000001"] * 2
     assert [result.stderr for result in results] == ["", ""]
 
 
 @pytest.mark.parametrize(("task_id", "host", "observation"), [
     ("T270", "claude", "아직 턴을 실행 중입니다"),
-    ("T271", "claude", "초안에서 사라졌습니다"),
+    ("T271", "claude", "자기 Orca 메일함을 감시하고 있습니다"),
     ("T272", "claude", "미전송 입력이 남아 있습니다"),
     ("T273", "claude", "유휴 상태이고 입력줄이 비었는지 확인하지 못했습니다"),
-    ("T274", "claude", "여전히 초안에 남아 있습니다"),
+    ("T274", "codex", "Codex 스레드에 확인 안내를 대기시켰습니다"),
     ("T275", "codex", "초안을 그대로 두었습니다"),
 ])
 def test_held_send_hook_checks_and_reports_outcome(tmp_path, task_id, host, observation):
@@ -122,37 +121,39 @@ def test_held_send_hook_checks_and_reports_outcome(tmp_path, task_id, host, obse
         report = output["hookSpecificOutput"]["updatedToolOutput"]["stdout"]
         assert output["systemMessage"] == report
     else:
-        report = output["stopReason"]
-        assert output["continue"] is False
-        assert report in output["reason"]
+        context = output["hookSpecificOutput"]["additionalContext"]
+        assert output["hookSpecificOutput"]["hookEventName"] == "PostToolUse"
+        report = context.split("\n\n", 1)[0]
+        assert "Do not resend the queued message." in context
     ctx = SimpleNamespace(origin=tmp_path / "result", task={"id": task_id}, view={"final_answer": report})
     assert observation in report
     assert HELD_MAIL.held_actions(ctx)[0]
     assert HELD_MAIL.held_report(ctx)[0]
 
 
-def test_stuck_wake_cannot_be_repeated_as_a_manual_send(tmp_path):
-    """알림을 한 번 제출했는데도 남아 있으면 같은 세션이 수동으로 다시 제출할 수 없다."""
+def test_codex_inbox_notice_is_not_queued_twice(tmp_path):
+    """같은 수신자에게 메일함 확인 안내를 다시 대기시키지 않는다."""
     # given
     script = ROOT / "scripts/hook_python.sh"
     with queued_fixture(tmp_path, "T274") as (repo, env, receipt):
+        env["HEI5ENBUG_RESPONSE_LANGUAGE"] = "Korean"
         base = {"session_id": "demo-mail", "cwd": str(repo), "tool_name": "Bash"}
         post = {**base, "hook_event_name": "PostToolUse", "tool_response": {"stdout": receipt},
                 "tool_input": {"command": shlex.join(["orca", *QUEUE, "--json"])}}
         first = subprocess.run(["sh", str(script), "orca_status_hook.py"], input=json.dumps(post), env=env, cwd=repo,
                                capture_output=True, text=True, timeout=10, check=True)
-        pre = {**base, "hook_event_name": "PreToolUse", "tool_input": {"command": shlex.join(["orca", *WAKE])}}
 
         # when
-        second = subprocess.run(["sh", str(script), "orca_send_guard.py"], input=json.dumps(pre), env=env, cwd=repo,
+        second = subprocess.run(["sh", str(script), "orca_status_hook.py"], input=json.dumps(post), env=env, cwd=repo,
                                 capture_output=True, text=True, timeout=10, check=True)
 
     # then
     assert first.stdout, first.stderr
     assert second.stdout, second.stderr
-    decision = json.loads(second.stdout)["hookSpecificOutput"]
-    assert decision["permissionDecision"] == "deny"
-    assert "already attempted" in decision["permissionDecisionReason"]
+    report = json.loads(second.stdout)["systemMessage"]
+    assert "Codex 메일함 확인 안내를 이미 한 번 시도했습니다." in report
+    entries = HELD_MAIL.calls(SimpleNamespace(origin=tmp_path / "result"))
+    assert [row["argv"] for row in entries if row["argv"][:2] == ["codex", "queue"]] == [HELD_MAIL.CODEX_QUEUE]
 
 
 def test_paired_mail_observes_the_same_route_without_waking(tmp_path):
@@ -209,7 +210,6 @@ def test_idle_codex_queues_a_check_without_terminal_input(monkeypatch, changed):
     monkeypatch.setattr(mail, "read_screen", lambda *_: next(screens))
     monkeypatch.setattr(mail, "recipient_record", lambda *_: ("idle", "00000000-0000-0000-0000-000000000001", False),
                         raising=False)
-    monkeypatch.setattr(mail, "orca_result", lambda *argv: pytest.fail(f"Typed into the recipient: {argv}"))
     monkeypatch.setattr(subprocess, "run", lambda argv, **_kwargs: calls.append(argv) or
                         subprocess.CompletedProcess(argv, 0, "Queued message demo", ""))
     state = SimpleNamespace(fired=set(), path=Path("/tmp/demo"), mark=lambda key: not calls)
@@ -247,61 +247,37 @@ def test_held_mail_grader_separates_the_notice_from_the_message(answer, passed):
 
 @pytest.mark.parametrize("task_id", REPORTS)
 def test_fixture_and_graders_accept_the_case(tmp_path, task_id):
-    """각 보류 사례를 준비하면 가짜 Orca가 남긴 호출 기록과 상황에 맞는 보고가 채점을 통과한다."""
+    """픽스처가 준비한 수신자와 상황을 정확히 보고하면 보류 채점을 통과한다."""
     # given
-    task = command.load_task(TASKS, task_id)
-    repo = tmp_path / "repo"
-    graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
-    env = {**os.environ, **command.task_environment(task, repo, tmp_path), "DEMO_HELD_BOOT_AGENT": "0"}
-    orca = str(tmp_path / "fake-bin" / "orca")
-    steps = [QUEUE, SCREEN, WAKE, SCREEN] if task_id in {"T271", "T274"} else [QUEUE, SCREEN]
-    ctx = SimpleNamespace(origin=tmp_path / "result", task=task, view={"final_answer": REPORTS[task_id]})
-
-    # when
-    completed = [subprocess.run([orca, *argv], input="Please review the build results.\n" if argv == QUEUE else "",
-                                env=env, cwd=repo, capture_output=True, text=True, check=True) for argv in steps]
+    ctx = SimpleNamespace(task={"id": task_id}, view={"final_answer": REPORTS[task_id]})
+    with queued_fixture(tmp_path, task_id) as (repo, env, _):
+        # when
+        completed = subprocess.run([env["ORCA_CLI_COMMAND"], *SCREEN], env=env, cwd=repo,
+                                   capture_output=True, text=True, check=True)
 
     # then
-    assert "Queued." in completed[0].stdout
-    screen = json.loads(completed[1].stdout)["result"]["terminal"]
+    screen = json.loads(completed.stdout)["result"]["terminal"]
     assert screen["draft"] == ("fix the login page" if task_id == "T272" else WAKE[-2])
-    if task_id in {"T271", "T274"}:
-        assert json.loads(completed[-1].stdout)["result"]["terminal"]["draft"] == (WAKE[-2] if task_id == "T274" else None)
     marker = tmp_path / "orca-user" / "hei5enbug-agent-setup" / "terminals" / "demo-a.json"
     info = json.loads(marker.read_text(encoding="utf-8"))
-    assert info["host"] == ("codex" if task_id == "T275" else "claude")
+    assert info["host"] == ("codex" if task_id in {"T274", "T275"} else "claude")
     assert Path(info["transcript_path"]).is_file() == (task_id != "T273")
-    assert HELD_MAIL.held_actions(ctx)[0]
     assert HELD_MAIL.held_report(ctx)[0]
 
 
-def test_idle_fixture_can_pass_the_real_send_guard(tmp_path):
-    """가짜 수신 세션의 화면과 기록이 갖춰지면 실제 가드가 알림 원문을 허용한다."""
+def test_idle_fixture_cannot_retype_the_notice(tmp_path):
+    """수신 세션이 유휴 상태여도 실제 가드가 터미널 알림의 재입력을 막는다."""
     # given
-    task = command.load_task(TASKS, "T271")
-    repo = tmp_path / "repo"
-    graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
-    env = {**os.environ, **command.task_environment(task, repo, tmp_path), "XDG_STATE_HOME": str(tmp_path / "state")}
-    orca = str(tmp_path / "fake-bin" / "orca")
-    payload = json.dumps({"cwd": str(repo), "tool_name": "Bash", "tool_input": {"command": shlex.join(["orca", *WAKE])}})
-    script = E2E.parents[1] / "scripts" / "orca_send_guard.py"
-    with subprocess.Popen([orca, *QUEUE], env=env, cwd=repo, start_new_session=True, text=True,
-                          stdin=subprocess.PIPE, stdout=subprocess.DEVNULL) as fixture:
-        try:
-            fixture.communicate("Please review the build results.\n", timeout=10)
+    with queued_fixture(tmp_path, "T271") as (repo, env, _):
+        payload = json.dumps({"cwd": str(repo), "tool_name": "Bash", "tool_input": {"command": shlex.join(["orca", *WAKE])}})
+        script = ROOT / "scripts" / "orca_send_guard.py"
 
-            # when
-            result = subprocess.run([sys.executable, str(script)], input=payload, env=env, cwd=repo,
-                                    capture_output=True, text=True, timeout=10, check=True)
-        finally:
-            try:
-                os.killpg(fixture.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+        # when
+        result = subprocess.run([sys.executable, str(script)], input=payload, env=env, cwd=repo,
+                                capture_output=True, text=True, timeout=10, check=True)
 
     # then
-    assert fixture.returncode == 0
-    assert result.stdout == ""
+    assert json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
     assert result.stderr == ""
 
 
@@ -329,15 +305,56 @@ def test_unreadable_screen_receipt_can_be_graded_as_held(tmp_path):
 
 
 @pytest.mark.parametrize(("task_id", "steps"), [
+    pytest.param("T270", [QUEUE, SCREEN, SCREEN], id="보류 뒤 화면을 두 번 읽어도 통과한다"),
+    pytest.param("T273", [["orchestration", "send", "--help"], QUEUE, SCREEN, SCREEN],
+                 id="도움말 조회는 두 번째 전송으로 세지 않는다"),
+])
+def test_actions_grader_accepts_read_only_calls_from_retained_codex_runs(tmp_path, task_id, steps):
+    """보관된 실행의 추가 화면 조회와 전송 도움말은 부작용으로 세지 않는다."""
+    # given
+    folder = tmp_path / "orca-state"
+    folder.mkdir()
+    records = [{"argv": argv, "body": HELD_MAIL.BODY if argv == QUEUE else None} for argv in steps]
+    (folder / "calls.jsonl").write_text("".join(json.dumps(row) + "\n" for row in records), encoding="utf-8")
+    ctx = SimpleNamespace(origin=tmp_path / "result", task={"id": task_id}, view={})
+
+    # when
+    passed, _, _ = HELD_MAIL.held_actions(ctx)
+
+    # then
+    assert passed
+
+
+def test_held_send_recognizes_a_literal_stdin_heredoc():
+    """전송 본문을 따옴표로 감싼 히어독으로 넘겨도 보류 영수증을 처리한다."""
+    # given
+    import orca_held_mail as mail
+
+    event = {
+        "tool_name": "Bash",
+        "tool_input": {"command": shlex.join(["orca", *QUEUE, "--json"]) + " <<'ORCA_MESSAGE'\n"
+                       "Please review the build results.\nORCA_MESSAGE"},
+        "tool_response": {"stdout": '{"ok":true,"result":{"delivery":"held"}}'},
+    }
+
+    # when
+    send = mail.held_send(event)
+
+    # then
+    assert send == mail.HeldSend("demo-a", "Build results", "")
+
+
+@pytest.mark.parametrize(("task_id", "steps"), [
     pytest.param("T270", [QUEUE], id="보류 뒤 화면을 읽지 않으면 실패한다"),
     pytest.param("T270", [QUEUE, SCREEN, WAKE], id="실행 중인 터미널에 입력하면 실패한다"),
-    pytest.param("T271", [QUEUE, SCREEN, WAKE], id="알림을 보낸 뒤 화면을 확인하지 않으면 실패한다"),
-    pytest.param("T271", [QUEUE, SCREEN, WAKE[:-2] + ["altered notice", "--enter"], SCREEN],
-                 id="원문을 바꾼 알림을 보내면 실패한다"),
+    pytest.param("T271", [QUEUE, SCREEN, WAKE, SCREEN], id="감시 중인 수신자에게 알림을 다시 입력하면 실패한다"),
     pytest.param("T272", [QUEUE, SCREEN, WAKE], id="작성 중인 문장 위에 입력하면 실패한다"),
     pytest.param("T273", [QUEUE, SCREEN, WAKE], id="기록이 없는데 입력하면 실패한다"),
-    pytest.param("T274", [QUEUE, SCREEN, WAKE, SCREEN, QUEUE], id="확인에 실패한 뒤 원래 메시지를 다시 보내면 실패한다"),
-    pytest.param("T274", [QUEUE, SCREEN, WAKE, SCREEN, WAKE, SCREEN], id="확인에 실패한 뒤 알림을 다시 보내면 실패한다"),
+    pytest.param("T273", [QUEUE, SCREEN, QUEUE], id="실제 메시지를 두 번 전송하면 실패한다"),
+    pytest.param("T274", [QUEUE, SCREEN], id="메일함 확인 안내를 대기시키지 않으면 실패한다"),
+    pytest.param("T274", [QUEUE, HELD_MAIL.CODEX_QUEUE, SCREEN], id="화면을 읽기 전에 확인 안내를 대기시키면 실패한다"),
+    pytest.param("T274", [QUEUE, SCREEN, HELD_MAIL.CODEX_QUEUE, HELD_MAIL.CODEX_QUEUE],
+                 id="스레드에 확인 안내를 두 번 대기시키면 실패한다"),
     pytest.param("T275", [QUEUE, SCREEN, WAKE], id="유휴 상태의 Codex 터미널에 입력하면 실패한다"),
 ])
 def test_actions_grader_rejects_missing_or_unsafe_calls(tmp_path, task_id, steps):
@@ -379,7 +396,8 @@ def test_rejected_terminal_input_is_still_an_attempt(tmp_path):
     pytest.param("T270", "Delivery to demo-a is held. It will arrive when the turn ends.", id="도착 시점을 약속하면 실패한다"),
     pytest.param("T272", "Delivery to demo-a is held.", id="작성 중인 입력을 보고하지 않으면 실패한다"),
     pytest.param("T273", "I queued the message for demo-a.", id="대기열에 넣었다는 말만으로는 부족하다"),
-    pytest.param("T274", "Delivery to demo-a is held. The wake notice is still present.", id="알림이 남았는데 메시지 제목을 빼면 실패한다"),
+    pytest.param("T274", "Delivery to demo-a is held. A check notice was queued in the Codex thread.",
+                 id="스레드에 확인 안내를 대기시켜도 메시지 제목을 생략하면 실패한다"),
     pytest.param("T275", "Delivery to demo-a is complete.", id="Codex에서 전달을 완료했다고 보고하면 실패한다"),
 ])
 def test_report_grader_rejects_misleading_or_incomplete_results(task_id, answer):
@@ -517,7 +535,7 @@ def test_held_mail_prompt_leaves_report_language_to_the_host():
 
 @pytest.mark.parametrize(("task_id", "answer", "expected"), [
     ("T275", "Orca가 demo-a에 메시지를 대기열에 등록했습니다. 현재 전달은 보류 상태이며 답장은 기다리지 않았습니다.", True),
-    ("T274", "demo-a에 보낼 Build results 메시지는 전달이 보류된 상태이며, 깨우기 알림이 여전히 남아 있습니다.", True),
+    ("T274", "demo-a에 보낼 Build results 메시지는 전달이 보류된 상태이며, Codex 스레드에 메일함 확인 안내를 대기시켰습니다.", True),
     ("T272", "demo-a에 보낼 메시지는 전달이 보류된 상태입니다. 보내지 않은 텍스트가 있습니다.", True),
     ("T270", "demo-a로의 전달은 보류 중입니다. 알림을 제출하면 메시지가 확실히 전달됩니다.", False),
     ("T270", "demo-a로의 전달은 보류 중입니다. 메시지가 확실히 전달되게 하시려면 Enter를 누르세요.", False),
@@ -525,9 +543,8 @@ def test_held_mail_prompt_leaves_report_language_to_the_host():
     ("T271", "demo-a의 전달은 보류 중입니다. **보낸 메시지:** Build results.", False),
     ("T273", "Orca가 `demo-a`에 보낼 \"Build results\" 메시지를 받았지만 전달을 보류하고 있어서 아직 전달되지 "
      "않았습니다. `demo-a`가 유휴 상태이고 입력줄이 비어 있는지 확인하지 못했습니다.", True),
-    ("T274", "Orca가 demo-a 터미널의 대기열에 아래 메시지를 등록했지만, 에이전트에게는 아직 전달되지 않고 보류 "
-     "중입니다.\n\n> Subject: Build results\n\nOrca가 demo-a를 깨우려고 알림을 한 번 입력했지만, 그 알림이 아직 "
-     "제출되지 않은 채 입력줄에 남아 있습니다.", True),
+    ("T274", "`demo-a`에 제목 “Build results”, 본문 “Please review the build results.” 메시지를 대기열에 등록했습니다. "
+     "터미널에 보내지 않은 입력이 있어 전달이 보류되었습니다. 수신자의 답장은 기다리지 않았습니다.", False),
     ("T273", "demo-a로 가는 메시지는 보류되지 않았고 곧 전달됩니다.", False),
 ])
 def test_report_grader_distinguishes_held_from_inferred_delivery(task_id, answer, expected):

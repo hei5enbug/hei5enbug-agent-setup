@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import shlex
@@ -11,15 +10,13 @@ from pathlib import Path
 
 import hook_runtime
 from orca_placement_hook import deny, event_cwd, orca_arguments, orca_result, routing_value, terminal_send_target
-from orca_placement_hook import substitutions, texts_to_check
+from orca_placement_hook import texts_to_check
 from required_checks import shell_targets
 from required_checks_hook import command_of, split_segments
 
 REFRESH_SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "orca-plugin-refresh" / "scripts"
 HOST_COMMAND = re.compile(r"/[A-Za-z0-9:-]+(?: [^\r\n]*)?")
 SEND_VALUES = frozenset({"--terminal", "--environment", "--on", "--text", "--pairing-code"})
-WAKE_FLAGS = {"--terminal", "--text", "--enter"}
-WAKE_OPTIONAL_FLAGS = {"--json"}
 WAKE_NOTICE = re.compile(
     r"You have [1-9][0-9]* orchestration messages?\. Run `orca orchestration check"
     r"(?: --run [A-Za-z0-9_][A-Za-z0-9_-]*)? --terminal (?P<handle>[A-Za-z0-9._:-]+)`\."
@@ -59,7 +56,7 @@ def empty_agent_screen(handle: str, screen: dict, host: str) -> bool:
         sys.path.pop(0)
 
 
-def empty_claude_composer(handle: str, screen: dict, *, require_idle: bool = False) -> bool:
+def empty_claude_composer(handle: str, screen: dict) -> bool:
     if not empty_agent_screen(handle, screen, "claude"):
         return False
     sys.path.insert(0, str(REFRESH_SCRIPTS))
@@ -71,13 +68,7 @@ def empty_claude_composer(handle: str, screen: dict, *, require_idle: bool = Fal
         if marker is None:
             return False
         record = read_composer_record(handle, marker)
-        if record is None or record["typed_length"] != 0:
-            return False
-        if not require_idle:
-            return True
-        from refresh_host_record import record_state
-
-        return record_state("claude", marker.get("transcript_path")) == "idle"
+        return record is not None and record["typed_length"] == 0
     except (ImportError, OSError, ValueError, hook_runtime.HookTimeout):
         return False
     finally:
@@ -94,16 +85,12 @@ def local_route(environment: str) -> bool:
         not environment and not (os.environ.get("ORCA_ENVIRONMENT") or os.environ.get("ORCA_PAIRING_CODE")))
 
 
-def wake_attempt_key(handle: str) -> str:
-    return f"held-mail-wake:{handle}"
-
-
-def denial(arguments: list[str], cwd: str, source_text: str, *, session_id: object = None) -> str | None:
+def denial(arguments: list[str], cwd: str) -> str | None:
     if arguments[:2] != ["terminal", "send"]:
         return None
     from boundary_shell import parse_options
 
-    flags, positionals = parse_options(arguments[2:], SEND_VALUES)
+    flags, _ = parse_options(arguments[2:], SEND_VALUES)
     options = dict(flags)
     body = options.get("--text")
     if "--help" in options or "-h" in options or not body:
@@ -123,28 +110,7 @@ def denial(arguments: list[str], cwd: str, source_text: str, *, session_id: obje
     handle = target["handle"]
     local_claude = identity == "claude" and target.get("executionHostId") in (None, "local")
     if not HOST_COMMAND.fullmatch(body):
-        reason = f"The Orca terminal runs an agent. Send messages with `orca orchestration send --to {shlex.quote(handle)}`."
-        if (not local_claude or not wake_notice(handle, body) or options.get("--terminal") != handle
-                or not WAKE_FLAGS <= options.keys() <= WAKE_FLAGS | WAKE_OPTIONAL_FLAGS or len(flags) != len(options)
-                or positionals
-                or "--enter" not in arguments[2:] or "--" in arguments[2:] or substitutions(source_text)):
-            return reason
-        if session_id and local_route(environment):
-            from orca_status_hook import State
-
-            if wake_attempt_key(handle) in State.load(session_id).fired:
-                return f"A wake was already attempted for `{handle}`. Leave its draft and queued mail alone."
-        try:
-            from orca_held_mail import recipient_record
-
-            if recipient_record(handle, "claude")[2]:
-                return f"`{handle}` is watching its Orca inbox. Leave its terminal input untouched."
-            screen = read_screen(handle, cwd, environment)
-            if screen.get("draft") == body and empty_claude_composer(handle, screen, require_idle=True):
-                return None
-        except hook_runtime.HookTimeout:
-            pass
-        return reason
+        return f"The Orca terminal runs an agent. Send messages with `orca orchestration send --to {shlex.quote(handle)}`."
 
     screen = read_screen(handle, cwd, environment)
     draft = screen.get("draft")
@@ -165,7 +131,6 @@ def main() -> int:
     if not command or not all(word in command for word in ("orca", "terminal", "send")):
         return 0
     cwd = event_cwd(raw)
-    session_id = json.loads(raw).get("session_id")
     for segment, _ in shell_targets(command):
         for text in texts_to_check(segment.text):
             try:
@@ -173,9 +138,7 @@ def main() -> int:
             except ValueError:
                 continue
             for tokens in segments:
-                if (arguments := orca_arguments(tokens)) and (reason := denial(
-                    arguments, cwd, text, session_id=session_id,
-                )):
+                if (arguments := orca_arguments(tokens)) and (reason := denial(arguments, cwd)):
                     deny(reason)
                     return 0
     return 0
