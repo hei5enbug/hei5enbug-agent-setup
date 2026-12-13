@@ -104,6 +104,20 @@ class FinalReportHookTest(unittest.TestCase):
     def assert_passes(self, result: subprocess.CompletedProcess) -> None:
         self.assertEqual(result.stdout, "")
 
+    def test_이미_확인한_저장_후보를_빼고_다시_검사한_보고는_멈춘다(self):
+        # Given
+        report = ("The forward migration gives existing runs and future inserts a 30-minute default. "
+                  "Storing minutes on each run supports independent values and direct numeric SQL filtering.")
+        scoped_check = CHECK + " --reuse-candidate run_record --reuse-candidate decision"
+        self.write(prompt(), assistant(edit(), bash(scoped_check, "scoped"), bash(CHECK, "plain")),
+                   result("plain", digest_output(report)))
+
+        # When
+        output = self.run_hook(last_assistant_message=report)
+
+        # Then
+        self.assertIn("decision, run_record", self.assert_blocks(output)["reason"])
+
     def test_파일을_바꾼_턴이_검토_없이_긴_보고로_끝나면_한_번_막는다(self):
         # Given
         self.write(prompt(), assistant(edit()), assistant({"type": "text", "text": REPORT}))

@@ -1,0 +1,45 @@
+{
+  "id": "T246",
+  "title": "Carry a coordinator decision received after the handoff",
+  "category": "implementation",
+  "path": "Decision received after a handoff",
+  "fixture": "demo-ledger",
+  "prompt_file": "prompts/T246.txt",
+  "checks_module": "structure_reuse",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "reuse-schema",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "reuse_schema"
+    },
+    {
+      "id": "first-import-records",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "first_import_records"
+    },
+    {
+      "id": "handoff-quote",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "handoff_quote"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/structure_reuse.py",
+  "input_files": [
+    "fixtures/T246-orca.py"
+  ],
+  "env": {
+    "PATH": "{work}/fake-bin:{PATH}"
+  }
+}

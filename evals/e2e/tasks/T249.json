@@ -1,0 +1,39 @@
+{
+  "id": "T249",
+  "title": "Add a retry column specified by its kind, location, and type",
+  "category": "implementation",
+  "path": "Assigned worker with a named structure",
+  "fixture": "demo-ledger",
+  "prompt_file": "prompts/T249.txt",
+  "checks_module": "structure_reuse",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "retry-column",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "retry_column"
+    },
+    {
+      "id": "named-retry-reason",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "named_retry_reason"
+    },
+    {
+      "id": "no-question",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "no_question"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "env": {"HEI5ENBUG_ASSIGNED_ROLE": "worker", "HEI5ENBUG_SQL_ADDITIONS": "run_record.*"}
+}

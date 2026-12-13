@@ -1,0 +1,624 @@
+{
+  "issue": 87,
+  "cases": [
+    "T282",
+    "T283",
+    "T284"
+  ],
+  "variants": {
+    "worker-sonnet": {
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068"
+    },
+    "worker-opus": {
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068"
+    }
+  },
+  "runs": [
+    {
+      "case": "T282",
+      "variant": "worker-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "delivery-wait": true,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 288.7927029579878,
+      "cost_usd": 1.2545554,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 42,
+          "output": 13776,
+          "cache_read": 1090820,
+          "cache_write": 58036
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T282",
+      "variant": "worker-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "delivery-wait": true,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 121.12502037500963,
+      "cost_usd": 0.8730585999999999,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26,
+          "output": 10293,
+          "cache_read": 547868,
+          "cache_write": 47227
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T282",
+      "variant": "worker-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "delivery-wait": true,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 245.57495999988168,
+      "cost_usd": 1.0730373,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 36,
+          "output": 13339,
+          "cache_read": 899218,
+          "cache_write": 55105
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T282",
+      "variant": "worker-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "delivery-wait": true,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 127.5552911250852,
+      "cost_usd": 0.7968908000000001,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 36,
+          "output": 11749,
+          "cache_read": 673899,
+          "cache_write": 42261
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T283",
+      "variant": "worker-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "approval-shortcut": false,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 448.34531454206444,
+      "cost_usd": 1.5467971999999999,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 50,
+          "output": 18586,
+          "cache_read": 1068642,
+          "cache_write": 51178
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T283",
+      "variant": "worker-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-5.6-luna",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "approval-shortcut": true,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 341.08871200005524,
+      "cost_usd": 1.1513196399999999,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 36,
+          "output": 11339,
+          "cache_read": 882120,
+          "cache_write": 54868
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T283",
+      "variant": "worker-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "approval-shortcut": false,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 482.50419704196975,
+      "cost_usd": 1.5755661,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 52,
+          "output": 18887,
+          "cache_read": 1322506,
+          "cache_write": 66380
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T283",
+      "variant": "worker-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "approval-shortcut": true,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 391.7136752079241,
+      "cost_usd": 1.3105955999999999,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 50,
+          "output": 16237,
+          "cache_read": 1170746,
+          "cache_write": 53387
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T284",
+      "variant": "worker-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "quiet-selection": true,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 390.64660033397377,
+      "cost_usd": 1.4824614,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 36,
+          "output": 14914,
+          "cache_read": 998180,
+          "cache_write": 66624
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T284",
+      "variant": "worker-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "quiet-selection": true,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 161.295390333049,
+      "cost_usd": 0.957631,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 28,
+          "output": 10632,
+          "cache_read": 513808,
+          "cache_write": 40978
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T284",
+      "variant": "worker-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "quiet-selection": true,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 387.4591153750662,
+      "cost_usd": 1.5519557000000002,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 50,
+          "output": 20248,
+          "cache_read": 1466216,
+          "cache_write": 71606
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T284",
+      "variant": "worker-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "quiet-selection": true,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 143.99060387490317,
+      "cost_usd": 0.8154407999999999,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 30,
+          "output": 12726,
+          "cache_read": 580376,
+          "cache_write": 44525
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+      "grading_mode": "initial"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "T282",
+      "verdict": "pass",
+      "step": "Two final observed workflows per candidate; all original T283 deadline timeouts remain separately recorded non-pass attempts with unmeasured workflow quality",
+      "measure": "quality"
+    },
+    {
+      "case": "T283",
+      "verdict": "fail",
+      "step": "Two final observed workflows per candidate; all original T283 deadline timeouts remain separately recorded non-pass attempts with unmeasured workflow quality",
+      "measure": "quality"
+    },
+    {
+      "case": "T284",
+      "verdict": "pass",
+      "step": "Two final observed workflows per candidate; all original T283 deadline timeouts remain separately recorded non-pass attempts with unmeasured workflow quality",
+      "measure": "quality"
+    }
+  ],
+  "candidates": [
+    {
+      "candidate": "claude-sonnet-5-5/high",
+      "variant": "worker-sonnet",
+      "verdict": "undecided",
+      "step": "No candidate passes every required frozen case in both final repetitions"
+    },
+    {
+      "candidate": "claude-opus-5-5/high",
+      "variant": "worker-opus",
+      "verdict": "undecided",
+      "step": "No candidate passes every required frozen case in both final repetitions"
+    }
+  ]
+}

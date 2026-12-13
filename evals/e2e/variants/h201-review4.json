@@ -1,0 +1,7 @@
+{
+  "name": "h201-review4",
+  "ref": "09b7de5b126dc8e88dec1bd64205fbfa4c522c27",
+  "settings": {},
+  "env": {"HEI5ENBUG_EXPERIMENT_STRUCTURE_REVIEW": "Flag a new persistent structure when an existing structure meets the need. Flag a choice that conflicts with a decision supplied in the review input."},
+  "extra_args": []
+}

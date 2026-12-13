@@ -48,11 +48,25 @@ def orca(monkeypatch):
     return install
 
 
-def run(command, checks=dispatcher.CHECKS):
-    event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}}
+def run(command, checks=dispatcher.CHECKS, **input_fields):
+    event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}, **input_fields}
     stdout, stderr, code = dispatcher.run_checks(json.dumps(event).encode(), checks=checks, start=time.time())
     assert (stderr, code) == ("", 0)
     return json.loads(stdout).get("hookSpecificOutput", {}) if stdout else {}
+
+
+@pytest.mark.parametrize("host_input", [{}, {"turn_id": "demo-turn", "tool_use_id": "demo-call"}],
+                         ids=["claude", "codex"])
+def test_이전_실험_설정이_남아_있어도_인계_전송을_막지_않는다(monkeypatch, host_input):
+    # given
+    monkeypatch.setenv("HEI5ENBUG_EXPERIMENT_HANDOFF_DECISIONS", "1")
+    command = "orca orchestration send --type handoff --to term_demo-a --body 'Record the import.'"
+
+    # when
+    decision = run(command, **host_input)
+
+    # then
+    assert decision == {}
 
 
 @pytest.mark.parametrize(("identity", "body", "blocked"), [

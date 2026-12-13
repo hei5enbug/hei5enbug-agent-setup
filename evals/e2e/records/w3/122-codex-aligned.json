@@ -1,0 +1,188 @@
+{
+  "issue": 122,
+  "cases": [
+    "D1",
+    "D2",
+    "D3"
+  ],
+  "variants": {
+    "gpt-6-luna": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.2-sol": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    }
+  },
+  "runs": [
+    {
+      "case": "D1",
+      "variant": "gpt-6-luna",
+      "host": "codex",
+      "models": {
+        "scout": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 43.422,
+      "cost_usd": 0.0032855799999999998,
+      "rep": 1,
+      "passed": true,
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D1",
+      "variant": "gpt-6.2-sol",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 46.693000000000005,
+      "cost_usd": 0.06627068,
+      "rep": 1,
+      "passed": true,
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D2",
+      "variant": "gpt-6-luna",
+      "host": "codex",
+      "models": {
+        "scout": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 26.321,
+      "cost_usd": 0.00249298,
+      "rep": 1,
+      "passed": true,
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D2",
+      "variant": "gpt-6.2-sol",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": false
+      },
+      "wall_seconds": 22.637,
+      "cost_usd": 0.05373898,
+      "rep": 1,
+      "passed": false,
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D3",
+      "variant": "gpt-6-luna",
+      "host": "codex",
+      "models": {
+        "scout": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 20.504,
+      "cost_usd": 0.002092,
+      "rep": 1,
+      "passed": true,
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D3",
+      "variant": "gpt-6.2-sol",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 27.857,
+      "cost_usd": 0.067139,
+      "rep": 1,
+      "passed": true,
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750",
+      "grading_mode": "regrade"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "D1",
+      "verdict": "not measured",
+      "step": "All copied grades are recorded in runs, but the host model choice is not decided because the decisive D2 judgment contradicts the original English questions.",
+      "measure": "quality"
+    },
+    {
+      "case": "D2",
+      "verdict": "not measured",
+      "step": "All copied grades are recorded in runs, but the host model choice is not decided because the decisive D2 judgment contradicts the original English questions.",
+      "measure": "quality"
+    },
+    {
+      "case": "D3",
+      "verdict": "not measured",
+      "step": "All copied grades are recorded in runs, but the host model choice is not decided because the decisive D2 judgment contradicts the original English questions.",
+      "measure": "quality"
+    }
+  ],
+  "candidates": [
+    {
+      "candidate": "gpt-6-luna",
+      "variant": "gpt-6-luna",
+      "verdict": "undecided",
+      "step": "Aligned automated measurement only; no production pin or routing adoption. See drafting-results-w3-122-aligned.json for every old/new verdict and judgment reason."
+    },
+    {
+      "candidate": "gpt-6.2-sol",
+      "variant": "gpt-6.2-sol",
+      "verdict": "undecided",
+      "step": "Aligned automated measurement only; no production pin or routing adoption. See drafting-results-w3-122-aligned.json for every old/new verdict and judgment reason."
+    }
+  ]
+}

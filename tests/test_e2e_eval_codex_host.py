@@ -207,9 +207,12 @@ class DryRunHostsTest(unittest.TestCase):
 
         # then
         lines = out.splitlines()
-        claude = next(line for line in lines if line.startswith(f"{self.bin}/claude -p"))
+        claude = next(line for line in lines if f" {self.bin}/claude -p " in line)
         codex = next(line for line in lines if f" {self.bin}/codex exec " in line or line.startswith(f"{self.bin}/codex exec "))
         self.assertIn("--model claude-opus-5-5 --effort high", claude)
+        for line in (claude, codex):
+            self.assertIn("CODEX_HOME=", line)
+            self.assertIn("CLAUDE_CONFIG_DIR=", line)
         self.assertIn("-m gpt-6.1-sol", codex)
         self.assertIn("model_reasoning_effort=\"high\"", codex)
         plugin = claude.split("--plugin-dir ")[1].split(" ")[0]
@@ -222,7 +225,8 @@ class DryRunHostsTest(unittest.TestCase):
 
         # then
         self.assertIn("T08-baseline-r1", out)
-        self.assertNotIn("codex", out)
+        self.assertNotIn("host=codex", out)
+        self.assertIn("codex plugin marketplace add", out)
         self.assertIn("results/T08/baseline/rep1/settings.json", out)
 
     def test_알_수_없는_호스트는_거부한다(self):
@@ -282,7 +286,7 @@ class ModelCapTest(unittest.TestCase):
         # then
         self.assertIn("main session (Claude Code)", message)
         self.assertIn("claude-fable-5-2", message)
-        self.assertIn("model cap (claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-5.6-luna, gpt-6-luna, gpt-6.1-sol, gpt-6.2-sol)", message)
+        self.assertIn("model cap (claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-5.6-luna, gpt-6-luna, gpt-6.1-sol, gpt-6.1-terra, gpt-6.2-sol)", message)
 
     def test_Codex_메인_모델이_상한_밖이면_역할과_상한을_알리고_거부한다(self):
         """gpt-6.2-astra를 Codex 메인으로 한 변형은 거부된다."""
@@ -294,8 +298,25 @@ class ModelCapTest(unittest.TestCase):
         self.assertIn("gpt-6.2-astra", message)
         self.assertIn("model cap", message)
 
+    def test_기본_변형의_검토는_두_호스트에서_Terra로_실행된다(self):
+        """기본 평가 변형을 내보내도 Claude Code와 Codex의 검토 모델은 Terra로 유지된다."""
+        # Given
+        from harness import plugin_export
+        registry = self.root / "config/model-registry.json"
+        registry.parent.mkdir(exist_ok=True)
+        shutil.copyfile(REPO_ROOT / "config/model-registry.json", registry)
+
+        # When
+        plugin_export.apply_cap_transform(self.root)
+        review = json.loads(registry.read_text())["capabilities"]["review"]
+
+        # Then
+        for host in ("claude", "codex"):
+            self.assertEqual("gpt-6.1-terra", review[host]["primary"]["model"])
+            self.assertEqual("high", review[host]["primary"]["effort"])
+
     def test_review_model을_기본값으로_두면_review_역할은_상한_안이라_거부되지_않는다(self):
-        """매니페스트 기본값 gpt-6.2-sol은 상한 안이므로, 기본값을 그대로 둔 변형은 review 역할로 거부되지 않는다."""
+        """매니페스트 기본값 gpt-6.1-terra는 상한 안이므로, 기본값을 그대로 둔 변형은 review 역할로 거부되지 않는다."""
         # given
         variants = write_variants(self.root, {"probe": {}})
 
@@ -371,6 +392,8 @@ class FakeCodexRunTest(unittest.TestCase):
         plugin = self.root / "export" / "hei5enbug-agent-setup"
         (plugin / ".agents/plugins").mkdir(parents=True)
         (plugin / ".agents/plugins/marketplace.json").write_text('{"name": "hei5enbug"}', encoding="utf-8")
+        (plugin / ".claude-plugin").mkdir()
+        (plugin / ".claude-plugin/plugin.json").write_text('{"name": "hei5enbug-agent-setup"}', encoding="utf-8")
         self.plugin = {"ref": "HEAD", "sha": "abc", "path": str(plugin)}
         tasks = self.root / "tasks"
         (tasks / "prompts").mkdir(parents=True)
@@ -380,7 +403,8 @@ class FakeCodexRunTest(unittest.TestCase):
         self.cfg = HarnessConfig(run_root=self.root / "runs", tasks_root=tasks, codex_bin=str(self.fake),
                                  extra_env={"FAKE_CODEX_LOG": str(self.log), "FAKE_ROLLOUT": str(self.rollout)})
         self.spec = matrix.make_spec(self.cfg.run_root, "c", "T08", "baseline", 1, "codex")
-        env = {"CODEX_HOME": str(self.user_home), "ORCA_TERMINAL_HANDLE": "term-1", "ZDOTDIR": "/home/test/zsh"}
+        env = {"CODEX_HOME": str(self.user_home), "CLAUDE_CONFIG_DIR": str(self.root / "user-claude"),
+               "ORCA_TERMINAL_HANDLE": "term-1", "ZDOTDIR": "/home/test/zsh"}
         patch_env = mock.patch.dict(os.environ, env)
         patch_env.start()
         self.addCleanup(patch_env.stop)

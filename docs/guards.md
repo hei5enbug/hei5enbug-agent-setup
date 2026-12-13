@@ -1,6 +1,7 @@
-# Response language, question dialog, DataGrip, and public boundary guards
+# Response language, question dialog, code comment, DataGrip, and public boundary guards
 
-This page explains the guards for response language, question dialogs, DataGrip queries, and the public boundary.
+This page explains the guards for response language, question dialogs, code comments, DataGrip queries, and the
+public boundary.
 
 ## Response language
 
@@ -77,6 +78,26 @@ code blocks and quotes, the check asks the session to use the question tool for 
 the conversation already settles it. It gives this feedback once per turn and lets the turn end after two recorded
 dialog results without an answer. The reply can already be visible by then. Questions without a final question
 mark pass, and a final question that needs no decision can also trigger the check.
+
+## Code comment check
+
+The shared `UserPromptSubmit` hook records the Git baseline and which Python paths already have changes.
+The shared `Stop` hook checks the other Python paths changed by the end of the turn. On Claude Code and Codex,
+a `Stop` hook can request a continuation by returning `decision: "block"` with a reason.
+
+- In modules with an explicit `__all__`, the check uses that list to identify public names. It flags explanatory
+  comments in edited functions and changed blocks, and docstrings in edited functions outside the export list.
+  It preserves recognized tool directives.
+- For modules without a known export list, the check uses user-facing API references in the README or `docs/`
+  from the Git commit at turn start. It skips design and decision sections and leaves docstrings alone when
+  the public status is unknown.
+- If a function's code changes and another function in the same file loses comments or its docstring without a
+  code change, the check names the second function. The user can explicitly request that cleanup.
+- New Python tests need their description and phase markers. New public functions need their docstrings.
+
+The check keeps the initial baseline while the agent addresses findings. It can report a partially corrected state
+and issues each finding for the same detected state only once. It skips paths already dirty at turn start and
+edits no source files. The session checks other tool and rule exceptions and records lasting workaround reasons.
 
 ## Public boundary check
 
@@ -235,7 +256,7 @@ here-document body checks only such substitutions. On Codex, trust the hook in `
   which a written rule already forbade, and because on 2026-11-26 workspaces of different repositories on one branch
   looked alike.
 - **Model of the session.** The same four starts are denied when they name no model, or name `claude-fable-5-2`,
-  `fable`, or `gpt-6.2-astra` while the user's latest prompt in the session does not name that model. The denial gives
+  `fable`, or `gpt-6.3-astra` while the user's latest prompt in the session does not name that model. The denial gives
   the model and effort for each role, as "Session placement" in `instructions/cross-repository.md` sets them, and the
   flags that carry them: `--model` and `--effort` for the three Orca commands and inside a `claude` command, and `-m`
   and `-c model_reasoning_effort="<level>"` inside a `codex` command. The hook reads the latest prompt from the
@@ -277,6 +298,14 @@ recipient's screen. It leaves the Claude Code recipient's inbox watcher to handl
 local Codex thread, it can queue one check notice per sender session and recipient after confirming the screen
 again. The hook supplies the terminal, subject, and observed held status on both hosts. The report gives no
 delivery guarantee.
+
+### SQL additions in a worker assignment
+
+For a worker whose assignment supplies `SQL additions:`, the role runner forwards the allowed tables and columns
+to the write hook. Claude Code provides `file_path` and edit content in the `Write` and `Edit` inputs.
+Codex provides the patch in `tool_input.command` for `apply_patch`. The same check recognizes literal SQL in Bash
+redirects to SQL files. It denies additions outside the supplied scope and names them for the coordinator.
+Assignments without a machine-readable scope still follow the [reuse check](../instructions/implementation-execution.md#reuse-check).
 
 ## Orca status
 
@@ -375,7 +404,7 @@ carries both commands. The tab title context line and reminders are the model-fa
 `scripts/final_report_hook.py`, a `Stop` hook that only `hooks/claude-hooks.json` registers, keeps the turn going once when a final report that
 follows a change was never checked by the text check that `instructions/shared-text.md` requires for a final report. It returns its
 reason as `hookSpecificOutput.additionalContext`, which Claude Code shows as `Stop hook feedback`, not as a hook error.
-It gives each of its two reasons at most once per turn: it finds its own earlier feedback in the current turn of the
+It gives each reason at most once per turn: it finds its own earlier feedback in the current turn of the
 transcript instead of skipping every stop where `stop_hook_active` is true. A stop that this hook or another hook
 continued is therefore still checked, and a report sent after the requested review is still compared with the reviewed
 draft. It continues the turn only when all of these hold:
@@ -426,6 +455,9 @@ evaluation run for issue #69, the agent added lines to its final report after th
 problems in them. The interpreter-script detection and the any-length mismatch rule exist because two later evaluation
 runs for issue #69 edited files only through `python3` heredoc scripts and sent an unreviewed 711-character report, and
 sent a 296-character report that differed from the passing draft.
+
+When a final-report check lists existing storage candidates with `--reuse-candidate`, the hook keeps that list
+for the turn. It asks for missing reasons even if a later check ran without those arguments.
 
 ## Request caps and parallel limit
 

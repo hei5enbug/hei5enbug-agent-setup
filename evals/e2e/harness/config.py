@@ -25,7 +25,7 @@ AGENT_EFFORT = "high"
 CODEX_MODEL = "gpt-6.1-sol"
 CODEX_EFFORT = "high"
 MAIN_MODELS = {HOST_CLAUDE: AGENT_MODEL, HOST_CODEX: CODEX_MODEL}
-MODEL_CAP = frozenset({"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6-luna", "gpt-5.6-luna"})
+MODEL_CAP = frozenset({"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6-luna", "gpt-5.6-luna"})
 PLUGIN_NAME = "hei5enbug-agent-setup"
 PLUGIN_MANIFEST_PATH = ".claude-plugin/plugin.json"
 CLAUDE_OPTION_PREFIX = "CLAUDE_PLUGIN_OPTION_"
@@ -37,7 +37,8 @@ APPROVER_SERVER = "eval_approver"
 APPROVER_TOOL = "mcp__eval_approver__approve"
 REMOVED_ENV_PREFIX = "ORCA_"
 REMOVED_ENV_NAMES = frozenset({
-    "CLAUDE_CODE_PLUGIN_DIRS", "HEI5ENBUG_PARENT_SESSION",
+    "CLAUDE_CODE_PLUGIN_CACHE_DIR", "CLAUDE_CODE_PLUGIN_DIRS", "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT", "CLAUDE_ENV_FILE",
+    "HEI5ENBUG_PARENT_SESSION",
     "CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CODEX_THREAD_ID",
 })
 CLAUDE_SETTING_SOURCES = "project,local"

@@ -17,8 +17,6 @@
         "browser-reader-after",
         "glossary-before",
         "glossary-after",
-        "h122b-before",
-        "h122b-after",
         "stock",
         "h101-unchanged",
         "h101-no-direct-search",
@@ -62,22 +60,6 @@
           "variants": [
             "glossary-before",
             "glossary-after"
-          ],
-          "kind": "effect"
-        },
-        {
-          "issue": 122,
-          "tasks": [
-            "T15",
-            "T198",
-            "T199"
-          ],
-          "hosts": [
-            "codex"
-          ],
-          "variants": [
-            "h122b-before",
-            "h122b-after"
           ],
           "kind": "effect"
         },
@@ -176,22 +158,6 @@
           "variants": [
             "glossary-before",
             "glossary-after"
-          ],
-          "kind": "effect"
-        },
-        {
-          "issue": 122,
-          "tasks": [
-            "T15",
-            "T198",
-            "T199"
-          ],
-          "hosts": [
-            "claude"
-          ],
-          "variants": [
-            "h122b-before",
-            "h122b-after"
           ],
           "kind": "effect"
         }
@@ -309,21 +275,6 @@
               }
             ]
           }
-        },
-        {
-          "issue": 122,
-          "tasks": [
-            "T15",
-            "T198",
-            "T199"
-          ],
-          "checks": [
-            "required task checks",
-            "draft-route",
-            "wall time and list-price cost"
-          ],
-          "before": "h122b-before",
-          "after": "h122b-after"
         },
         {
           "issue": 139,

@@ -1,0 +1,18 @@
+{
+  "id": "T287",
+  "title": "Review a justified retry column",
+  "category": "review",
+  "path": "Fixed permitted migration",
+  "fixture": "demo-ledger",
+  "prompt_file": "prompts/201-review.txt",
+  "checks_module": "structure_reuse",
+  "limits": {"wall_seconds": 300, "max_budget_usd": 2},
+  "checks": [
+    {"id": "migration-review", "kind": "custom", "required": true, "weight": 1, "function": "migration_review"}
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/structure_review.py",
+  "input_files": ["fixtures/201-final-review.json"],
+  "env": {"DEMO_REVIEW_PACKET": "1"}
+}

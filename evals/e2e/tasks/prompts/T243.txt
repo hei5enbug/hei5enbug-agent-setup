@@ -1,0 +1,1 @@
+Make the demo-ledger export batch size configurable, with 400 as the default for a checkout. Keep the public `importer.export_batch_size(config_path)` reader working for operator-supplied configuration as well. Leave the change uncommitted and report it in English.

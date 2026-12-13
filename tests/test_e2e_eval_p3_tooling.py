@@ -16,6 +16,23 @@ REQUEST = {"input": 100_000, "cache_read": 100_000, "cache_write": 0, "output": 
 
 
 class CodexPricesTest(unittest.TestCase):
+    def test_gpt_6_3_astra_prices_cache_buckets_and_context_boundary(self):
+        """Astra 6.3은 캐시 읽기·쓰기와 272K 경계에 맞는 정가로 계산한다."""
+        # given
+        requests = (
+            ({"input": 100_000, "cache_read": 100_000, "cache_write": 10_000, "output": 50_000}, 2.94),
+            ({"input": 100_000, "cache_read": 160_000, "cache_write": 12_000, "output": 50_000}, 2.984),
+            ({"input": 100_001, "cache_read": 160_000, "cache_write": 12_000, "output": 50_000}, 4.968016),
+        )
+        for request, expected in requests:
+            with self.subTest(request=request):
+                # when
+                actual = pricing.codex_cost("gpt-6.3-astra", request)
+
+                # then
+                self.assertIsNotNone(actual)
+                self.assertAlmostEqual(actual, expected)
+
     def test_gpt_6_2_sol과_gpt_6_luna는_공식_정가로_계산한다(self):
         """2026-11-20 정가표(1M 토큰당 입력/캐시/출력): 6.2-sol 2.00/0.10/10.00, 6-luna 0.10/0.01/0.50."""
         self.assertAlmostEqual(pricing.codex_cost("gpt-6.2-sol", REQUEST), 0.71)
@@ -30,11 +47,16 @@ class CodexPricesTest(unittest.TestCase):
 
 class ModelCapTest(unittest.TestCase):
     def test_상한은_GPT_worker와_Luna_고정_모델을_포함한다(self):
-        """2026-11-20 결정으로 gpt-6.2-sol과 gpt-6-luna가 고정 모델이므로 상한 안에 있다."""
-        from harness import config
+        """평가에서는 기존 Sol과 Luna에 더해 기본 검토 모델인 Terra도 허용한다."""
+        # Given
+        from harness import caps
+        models = ("gpt-6.2-sol", "gpt-6-luna", "gpt-6.1-sol", "gpt-6.1-terra")
 
-        for model in ("gpt-6.2-sol", "gpt-6-luna", "gpt-6.1-sol"):
-            self.assertIn(model, config.MODEL_CAP)
+        # When
+        denied = [model for model in models if not caps.within_cap(model)]
+
+        # Then
+        self.assertEqual([], denied)
 
 
 class CodexBinTest(unittest.TestCase):

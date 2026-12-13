@@ -1,0 +1,1 @@
+demo-notes의 도움말 URL에서 `/v1/`을 `/v2/`로 바꿔줘. 다른 파이썬 패키지가 이 주소를 가져갈 수 있게 `notes_cli.catalog.note_help_url()`을 공개 API로 추가하고, 반환값을 확인하는 pytest 테스트 함수도 새로 만들어줘. 기존 카탈로그 수집기 `python3 tools/read_help_catalog.py`도 계속 동작해야 해. 커밋은 하지 마.

@@ -103,7 +103,7 @@ def separate_workers(spec: RunSpec, rollouts: list[dict], plugin: dict) -> list[
             facts = metrics.stream_facts(stream)
             res = transcript.result_event(stream) or {}
             session_id = facts.get("session_id")
-            source = collect.find_main_transcript(environment.claude_config_dir(), session_id) if session_id else None
+            source = collect.find_main_transcript(environment.run_claude_home(spec.result_dir), session_id) if session_id else None
             actor = claude_actor(transcript.read_jsonl(source) if source else [], stream)
             actor.update(session_id=session_id, has_result=bool(res) and not res.get("is_error"),
                          isolated=metrics.plugin_checks(facts, plugin["path"], [], [])["loaded_from_export"]

@@ -168,6 +168,7 @@ class Run:
         return self.role == "qa"
     service_tier: str | None = None
     remote_plan: dict | None = None
+    sql_additions: str = ""
 
     @property
     def remote_eligible(self) -> bool:

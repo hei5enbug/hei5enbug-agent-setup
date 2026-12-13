@@ -15,6 +15,41 @@ sys.path.insert(0, str(REPO / "scripts"))
 import session_context as context
 
 
+@pytest.mark.parametrize(("path", "start", "end", "required"), [
+    pytest.param("cross-repository.md", "6. Queue the brief", "### Starting an agent in a terminal",
+                 ("decisions field", "where it was made", "`--type handoff`", "Label a decision",
+                  "part of the brief for the rest of the task"), id="인계 전후의 결정을 출처와 함께 적용한다"),
+    pytest.param("implementation-execution.md", "## Assignment fields", "## Acceptance",
+                 ("Decisions field", "where it was made"), id="할당에 결정과 출처를 적는다"),
+    pytest.param("implementation-delegation.md", "## Assigned workers", "\n## ",
+                 ("Reuse persistent structures that fit", "generic tables and JSON fields", "or record links",
+                  "If none fits and the assignment names no addition, ask the coordinator before editing",
+                  "candidate falls short", "propose a new design", "await the decision", "kind, location, and type"),
+                 id="범용 구조를 재사용하고 맞는 구조가 없으며 추가할 구조도 정해지지 않았을 때 조정자에게 묻는다"),
+    pytest.param("implementation-execution.md", "## Reuse check", "## Assignment fields",
+                 ("kind, location, and type", "even when the decision is conditional", "confirm",
+                  "Record the approved replacement before implementing", "one call"),
+                 id="조건부 결정도 명시적으로 변경한 뒤 기록부터 한다"),
+    pytest.param("repository-guidance.md", "## Decision records", "## Repeated correction",
+                 ("after approval", "before implementing", "root instruction file", "nested `AGENTS.md`",
+                  "only to this task needs no repository record", "out of code comments"),
+                 id="승인한 장기 결정은 진입 문구 없이 기록한다"),
+    pytest.param("repository-guidance.md", "## Decision sources", "## Decision records",
+                 ("brief", "assignment", "messages received during the task", "user messages",
+                  "ADRs", "design documents", "README files", "agent instruction files", "Exclude agent memory"),
+                 id="작업이 받은 결정과 저장소의 기록을 조회한다"),
+])
+def test_작업_위임은_기존_결정을_전달하고_할당에_없는_영속_구조를_보고한다(path, start, end, required):
+    # Given
+    instructions = (REPO / "instructions" / path).read_text(encoding="utf-8")
+
+    # When
+    section = " ".join(instructions.split(start, 1)[1].split(end, 1)[0].split())
+
+    # Then
+    assert all(fragment in section for fragment in required), section
+
+
 @pytest.mark.parametrize("host", ["codex", "claude"])
 def test_두_호스트는_가벼운_위임_기준과_검토_연결만_항상_받는다(host):
     """두 호스트의 시작 문맥은 상황별 위임·대체 처리·검토 연결을 포함하고 상세 절차는 지연 로딩한다."""
@@ -215,14 +250,14 @@ def test_중요_변경의_독립_검토는_개별_승인과_실제_설정_확인
     assert "exactly one role for the final deliverable" in text
     assert "exactly once per request, in its final stage after all other work is finished" in text
     assert "also when parallel subagents did the work" in text
-    assert "| Claude, hard | `gpt-6-astra` | `gpt-6.2-astra` | `high` |" in text
-    assert "| GPT, any difficulty | `claude-opus-5-5` | `claude-opus-5-5` | `high` |" in text
+    assert "| Claude, hard | `gpt-6.3-astra` / `high` | `gpt-6.3-astra` / `high` |" in text
+    assert "| GPT, any difficulty | `claude-opus-5-5` / `high` | `claude-opus-5-5` / `high` |" in text
     assert "the `review_model` setting" not in text
     assert "Code that a delegated worker wrote belongs to that worker's model family." in text
     assert "A role runner exit code 3 or 4 means the same." in text
     assert "do not substitute" in text
     assert ".ko.md" not in text
-    assert text.index("| Authoring family and difficulty | Challenger | QA | Effort |") > 0
+    assert text.index("| Authoring family and difficulty | Challenger | QA |") > 0
     assert "verifies the actual model and effort from host records" in text
     assert "Include necessary untracked files" in text
     assert "Do not enable extra billing or change authentication" in text

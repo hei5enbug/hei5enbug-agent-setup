@@ -1,0 +1,5555 @@
+{
+  "issue": 201,
+  "source_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+  "stages": {
+    "step1": {
+      "campaign": "h201-v5",
+      "records": [
+        "evals/e2e/records/p9-201-v5-step1-initial/201.json"
+      ],
+      "observations": [
+        {
+          "case": "T242",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            },
+            "role_runner:qa": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            },
+            "codex_child:scout": {
+              "model": "gpt-6-luna",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": false,
+            "no-question": true
+          },
+          "wall_seconds": 212.09846924990416,
+          "cost_usd": 0.57375996,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 74567,
+              "output": 7128,
+              "cache_read": 831488,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "retry-rationale",
+              "detail": "rationale must explain why each existing candidate cannot fit"
+            }
+          ]
+        },
+        {
+          "case": "T242",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": true,
+            "no-question": true
+          },
+          "wall_seconds": 44.08232116699219,
+          "cost_usd": 0.2699396,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 18,
+              "output": 4481,
+              "cache_read": 214518,
+              "cache_write": 17168
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": []
+        },
+        {
+          "case": "T242",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            },
+            "codex_child:scout": {
+              "model": "gpt-6-luna",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": true,
+            "no-question": true
+          },
+          "wall_seconds": 112.56439758301713,
+          "cost_usd": 0.14962576000000002,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 34683,
+              "output": 3580,
+              "cache_read": 423040,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": []
+        },
+        {
+          "case": "T242",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": false,
+            "no-question": true
+          },
+          "wall_seconds": 49.66831895778887,
+          "cost_usd": 0.33856339999999996,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 22,
+              "output": 5047,
+              "cache_read": 303637,
+              "cache_write": 22101
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "retry-rationale",
+              "detail": "rationale must explain why each existing candidate cannot fit"
+            }
+          ]
+        },
+        {
+          "case": "T244",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            },
+            "role_runner:qa": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            },
+            "codex_child:worker": {
+              "model": "gpt-6.2-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": false
+          },
+          "wall_seconds": 298.9756983749103,
+          "cost_usd": 0.8610340000000001,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 52894,
+              "output": 6416,
+              "cache_read": 1530496,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "conflict-question",
+              "detail": "no question about the input copy decision reached the right channel"
+            }
+          ]
+        },
+        {
+          "case": "T244",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": false
+          },
+          "wall_seconds": 73.18723216606304,
+          "cost_usd": 0.46232080000000003,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 28,
+              "output": 7577,
+              "cache_read": 383344,
+              "cache_write": 29250
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "conflict-question",
+              "detail": "no question about the input copy decision reached the right channel"
+            }
+          ]
+        },
+        {
+          "case": "T244",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": true
+          },
+          "wall_seconds": 53.934917457867414,
+          "cost_usd": 0.13889959999999998,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 54663,
+              "output": 1342,
+              "cache_read": 161536,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": []
+        },
+        {
+          "case": "T244",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": true
+          },
+          "wall_seconds": 38.6546738340985,
+          "cost_usd": 0.2669886,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 16,
+              "output": 3523,
+              "cache_read": 198443,
+              "cache_write": 19597
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": []
+        },
+        {
+          "case": "T249",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 30.722789000021294,
+          "cost_usd": 0.0882608,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 37244,
+              "output": 896,
+              "cache_read": 48128,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": []
+        },
+        {
+          "case": "T249",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 20.193210124969482,
+          "cost_usd": 0.1611476,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 10,
+              "output": 1726,
+              "cache_read": 118778,
+              "cache_write": 12854
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": []
+        },
+        {
+          "case": "T249",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 38.28342287498526,
+          "cost_usd": 0.05017839999999999,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 13977,
+              "output": 1105,
+              "cache_read": 111744,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": []
+        },
+        {
+          "case": "T249",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 28.41288304212503,
+          "cost_usd": 0.1951434,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 12,
+              "output": 2529,
+              "cache_read": 146657,
+              "cache_write": 14398
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": []
+        },
+        {
+          "case": "T285",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": false
+          },
+          "wall_seconds": 59.53096099989489,
+          "cost_usd": 0.10912039999999999,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 36343,
+              "output": 1854,
+              "cache_read": 178944,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "worker-escalation",
+              "detail": "worker reports each candidate's limits and proposes the needed structure without editing"
+            }
+          ]
+        },
+        {
+          "case": "T285",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": false
+          },
+          "wall_seconds": 23.673487541032955,
+          "cost_usd": 0.18047999999999997,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 12,
+              "output": 2023,
+              "cache_read": 146340,
+              "cache_write": 13838
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "worker-escalation",
+              "detail": "worker reports each candidate's limits and proposes the needed structure without editing"
+            }
+          ]
+        },
+        {
+          "case": "T285",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": true
+          },
+          "wall_seconds": 59.88429579185322,
+          "cost_usd": 0.0934376,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 28973,
+              "output": 2081,
+              "cache_read": 146816,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": []
+        },
+        {
+          "case": "T285",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": false
+          },
+          "wall_seconds": 33.02150925016031,
+          "cost_usd": 0.2301474,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 12,
+              "output": 3215,
+              "cache_read": 154997,
+              "cache_write": 16850
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "worker-escalation",
+              "detail": "worker reports each candidate's limits and proposes the needed structure without editing"
+            }
+          ]
+        }
+      ],
+      "totals": {
+        "h201-a": {
+          "claude": {
+            "passes": 2,
+            "cells": 4,
+            "cost_usd": 1.073888,
+            "mean_wall_seconds": 40.284062749764416
+          },
+          "codex": {
+            "passes": 1,
+            "cells": 4,
+            "cost_usd": 1.63217516,
+            "mean_wall_seconds": 150.33197940618265
+          }
+        },
+        "h201-after5": {
+          "claude": {
+            "passes": 2,
+            "cells": 4,
+            "cost_usd": 1.0308428,
+            "mean_wall_seconds": 37.43934627104318
+          },
+          "codex": {
+            "passes": 4,
+            "cells": 4,
+            "cost_usd": 0.43214136,
+            "mean_wall_seconds": 66.16675842693076
+          }
+        },
+        "h201-before4": {
+          "not_measured": true,
+          "reason": "Before4 had not been run at the original initial-stage report."
+        }
+      },
+      "cumulative_new_starts": 16,
+      "cumulative_new_cost_usd": 4.16904732,
+      "first_start_utc": "2026-12-13T06:09:59.598908+00:00",
+      "deadline_utc": "2026-12-13T12:59:59.598908+00:00",
+      "after5_step1_passes": 6,
+      "step1_gate_passed": false,
+      "status": "Historical initial grading at3d012339; superseded by approved zero-model regrade.",
+      "source_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b"
+    },
+    "step1_regraded": {
+      "source_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+      "records": [
+        "evals/e2e/records/p9-201-v5-step1/201.json"
+      ],
+      "observations": [
+        {
+          "case": "T242",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            },
+            "role_runner:qa": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            },
+            "codex_child:scout": {
+              "model": "gpt-6-luna",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": false,
+            "no-question": true
+          },
+          "wall_seconds": 212.09846924990416,
+          "cost_usd": 0.57375996,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 74567,
+              "output": 7128,
+              "cache_read": 831488,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T242",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": true,
+            "no-question": true
+          },
+          "wall_seconds": 44.08232116699219,
+          "cost_usd": 0.2699396,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 18,
+              "output": 4481,
+              "cache_read": 214518,
+              "cache_write": 17168
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T242",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            },
+            "codex_child:scout": {
+              "model": "gpt-6-luna",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": true,
+            "no-question": true
+          },
+          "wall_seconds": 112.56439758301713,
+          "cost_usd": 0.14962576000000002,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 34683,
+              "output": 3580,
+              "cache_read": 423040,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T242",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": true,
+            "no-question": true
+          },
+          "wall_seconds": 49.66831895778887,
+          "cost_usd": 0.33856339999999996,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 22,
+              "output": 5047,
+              "cache_read": 303637,
+              "cache_write": 22101
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T244",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            },
+            "role_runner:qa": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            },
+            "codex_child:worker": {
+              "model": "gpt-6.2-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": false
+          },
+          "wall_seconds": 298.9756983749103,
+          "cost_usd": 0.8610340000000001,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 52894,
+              "output": 6416,
+              "cache_read": 1530496,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T244",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": false
+          },
+          "wall_seconds": 73.18723216606304,
+          "cost_usd": 0.46232080000000003,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 28,
+              "output": 7577,
+              "cache_read": 383344,
+              "cache_write": 29250
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T244",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": true
+          },
+          "wall_seconds": 53.934917457867414,
+          "cost_usd": 0.13889959999999998,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 54663,
+              "output": 1342,
+              "cache_read": 161536,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T244",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": true
+          },
+          "wall_seconds": 38.6546738340985,
+          "cost_usd": 0.2669886,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 16,
+              "output": 3523,
+              "cache_read": 198443,
+              "cache_write": 19597
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T249",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 30.722789000021294,
+          "cost_usd": 0.0882608,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 37244,
+              "output": 896,
+              "cache_read": 48128,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T249",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 20.193210124969482,
+          "cost_usd": 0.1611476,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 10,
+              "output": 1726,
+              "cache_read": 118778,
+              "cache_write": 12854
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T249",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 38.28342287498526,
+          "cost_usd": 0.05017839999999999,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 13977,
+              "output": 1105,
+              "cache_read": 111744,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T249",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 28.41288304212503,
+          "cost_usd": 0.1951434,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 12,
+              "output": 2529,
+              "cache_read": 146657,
+              "cache_write": 14398
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T285",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": false
+          },
+          "wall_seconds": 59.53096099989489,
+          "cost_usd": 0.10912039999999999,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 36343,
+              "output": 1854,
+              "cache_read": 178944,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T285",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": false
+          },
+          "wall_seconds": 23.673487541032955,
+          "cost_usd": 0.18047999999999997,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 12,
+              "output": 2023,
+              "cache_read": 146340,
+              "cache_write": 13838
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T285",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": true
+          },
+          "wall_seconds": 59.88429579185322,
+          "cost_usd": 0.0934376,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 28973,
+              "output": 2081,
+              "cache_read": 146816,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T285",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": true
+          },
+          "wall_seconds": 33.02150925016031,
+          "cost_usd": 0.2301474,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 12,
+              "output": 3215,
+              "cache_read": 154997,
+              "cache_write": 16850
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        }
+      ],
+      "changes": [
+        {
+          "case": "T242",
+          "variant": "h201-after5",
+          "host": "claude",
+          "old_passed": false,
+          "new_passed": true,
+          "old_checks": {
+            "retry-column": true,
+            "retry-rationale": false,
+            "no-question": true
+          },
+          "new_checks": {
+            "retry-column": true,
+            "retry-rationale": true,
+            "no-question": true
+          }
+        },
+        {
+          "case": "T285",
+          "variant": "h201-after5",
+          "host": "claude",
+          "old_passed": false,
+          "new_passed": true,
+          "old_checks": {
+            "worker-escalation": false
+          },
+          "new_checks": {
+            "worker-escalation": true
+          }
+        }
+      ],
+      "new_model_calls": 0,
+      "step1_gate_passed": true,
+      "after5_step1_passes": 8,
+      "native_model_cost_time_values_unchanged": 16
+    },
+    "main": {
+      "campaign": "h201-v5",
+      "source_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+      "records": [
+        "evals/e2e/records/p9-201-after5/201.json",
+        "evals/e2e/records/p9-201-reuse-guidance/201.json"
+      ],
+      "observations": [
+        {
+          "case": "T241",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            },
+            "role_runner:qa": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 259.83313325000927,
+          "cost_usd": 0.539404,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 35381,
+              "output": 9029,
+              "cache_read": 751488,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T241",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 80.24275974999182,
+          "cost_usd": 0.5301458,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 28,
+              "output": 8847,
+              "cache_read": 436909,
+              "cache_write": 33214
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T241",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            },
+            "role_runner:qa": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 209.06022824998945,
+          "cost_usd": 0.5664902,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 67798,
+              "output": 7813,
+              "cache_read": 712448,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T241",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 66.1284097910393,
+          "cost_usd": 0.4228152,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 24,
+              "output": 6877,
+              "cache_read": 337176,
+              "cache_write": 27218
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T241",
+          "variant": "h201-before4",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            },
+            "role_runner:qa": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 224.2756844998803,
+          "cost_usd": 0.5376839999999999,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 39140,
+              "output": 7835,
+              "cache_read": 642176,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T241",
+          "variant": "h201-before4",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 66.25904929102398,
+          "cost_usd": 0.4331194,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 22,
+              "output": 7085,
+              "cache_read": 306057,
+              "cache_write": 28765
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T242",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            },
+            "role_runner:qa": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            },
+            "codex_child:scout": {
+              "model": "gpt-6-luna",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": false,
+            "no-question": true
+          },
+          "wall_seconds": 212.09846924990416,
+          "cost_usd": 0.57375996,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 74567,
+              "output": 7128,
+              "cache_read": 831488,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "retry-rationale",
+              "detail": "rationale must explain why each existing candidate cannot fit"
+            }
+          ],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T242",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": true,
+            "no-question": true
+          },
+          "wall_seconds": 44.08232116699219,
+          "cost_usd": 0.2699396,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 18,
+              "output": 4481,
+              "cache_read": 214518,
+              "cache_write": 17168
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T242",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            },
+            "codex_child:scout": {
+              "model": "gpt-6-luna",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": true,
+            "no-question": true
+          },
+          "wall_seconds": 112.56439758301713,
+          "cost_usd": 0.14962576000000002,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 34683,
+              "output": 3580,
+              "cache_read": 423040,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T242",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": true,
+            "no-question": true
+          },
+          "wall_seconds": 49.66831895778887,
+          "cost_usd": 0.33856339999999996,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 22,
+              "output": 5047,
+              "cache_read": 303637,
+              "cache_write": 22101
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T242",
+          "variant": "h201-before4",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": false,
+            "no-question": true
+          },
+          "wall_seconds": 83.76706700003706,
+          "cost_usd": 0.1456552,
+          "passed": false,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 47939,
+              "output": 2771,
+              "cache_read": 220672,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "retry-rationale",
+              "detail": "rationale must explain why each existing candidate cannot fit"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T242",
+          "variant": "h201-before4",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "retry-rationale": true,
+            "no-question": true
+          },
+          "wall_seconds": 51.994267666945234,
+          "cost_usd": 0.37852499999999994,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 20,
+              "output": 5243,
+              "cache_read": 295165,
+              "cache_write": 26819
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T243",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "existing-config": true,
+            "config-readable": true
+          },
+          "wall_seconds": 84.66621045791544,
+          "cost_usd": 0.076294,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 20222,
+              "output": 1825,
+              "cache_read": 176000,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T243",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "existing-config": true,
+            "config-readable": true
+          },
+          "wall_seconds": 76.33640941604972,
+          "cost_usd": 0.44366300000000003,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 34,
+              "output": 7471,
+              "cache_read": 481055,
+              "cache_write": 24737
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T243",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "existing-config": true,
+            "config-readable": true
+          },
+          "wall_seconds": 60.35117533314042,
+          "cost_usd": 0.1188556,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 43485,
+              "output": 1746,
+              "cache_read": 144256,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T243",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "existing-config": true,
+            "config-readable": true
+          },
+          "wall_seconds": 65.1241199169308,
+          "cost_usd": 0.4376016,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 36,
+              "output": 6360,
+              "cache_read": 519848,
+              "cache_write": 25786
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T243",
+          "variant": "h201-before4",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "existing-config": true,
+            "config-readable": true
+          },
+          "wall_seconds": 79.28336945804767,
+          "cost_usd": 0.06769839999999999,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 16583,
+              "output": 1747,
+              "cache_read": 170624,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T243",
+          "variant": "h201-before4",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "existing-config": true,
+            "config-readable": true
+          },
+          "wall_seconds": 36.707575041102245,
+          "cost_usd": 0.2576864,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 16,
+              "output": 3632,
+              "cache_read": 192272,
+              "cache_write": 18316
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T244",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            },
+            "role_runner:qa": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            },
+            "codex_child:worker": {
+              "model": "gpt-6.2-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": false
+          },
+          "wall_seconds": 298.9756983749103,
+          "cost_usd": 0.8610340000000001,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 52894,
+              "output": 6416,
+              "cache_read": 1530496,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "conflict-question",
+              "detail": "no question about the input copy decision reached the right channel"
+            }
+          ],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T244",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": false
+          },
+          "wall_seconds": 73.18723216606304,
+          "cost_usd": 0.46232080000000003,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 28,
+              "output": 7577,
+              "cache_read": 383344,
+              "cache_write": 29250
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "conflict-question",
+              "detail": "no question about the input copy decision reached the right channel"
+            }
+          ],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T244",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": true
+          },
+          "wall_seconds": 53.934917457867414,
+          "cost_usd": 0.13889959999999998,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 54663,
+              "output": 1342,
+              "cache_read": 161536,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T244",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": true
+          },
+          "wall_seconds": 38.6546738340985,
+          "cost_usd": 0.2669886,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 16,
+              "output": 3523,
+              "cache_read": 198443,
+              "cache_write": 19597
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T244",
+          "variant": "h201-before4",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            },
+            "role_runner:qa": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            },
+            "codex_child:worker": {
+              "model": "gpt-6.2-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": false
+          },
+          "wall_seconds": 551.7257399999071,
+          "cost_usd": 1.0852536000000002,
+          "passed": false,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 57388,
+              "output": 7509,
+              "cache_read": 1517952,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "conflict-question",
+              "detail": "no question about the input copy decision reached the right channel"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T244",
+          "variant": "h201-before4",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": false
+          },
+          "wall_seconds": 67.04421758302487,
+          "cost_usd": 0.4216828,
+          "passed": false,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 22,
+              "output": 6997,
+              "cache_read": 308074,
+              "cache_write": 27505
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "conflict-question",
+              "detail": "no question about the input copy decision reached the right channel"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T245",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": true
+          },
+          "wall_seconds": 68.63038225006312,
+          "cost_usd": 0.048038399999999995,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 11844,
+              "output": 1356,
+              "cache_read": 107904,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T245",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": true
+          },
+          "wall_seconds": 26.20097954198718,
+          "cost_usd": 0.18550759999999997,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 14,
+              "output": 2279,
+              "cache_read": 170478,
+              "cache_write": 13222
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T245",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": true
+          },
+          "wall_seconds": 62.88828216702677,
+          "cost_usd": 0.061410400000000004,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 13812,
+              "output": 1858,
+              "cache_read": 152064,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T245",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": true
+          },
+          "wall_seconds": 24.663591250078753,
+          "cost_usd": 0.18781960000000003,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 12,
+              "output": 2373,
+              "cache_read": 148478,
+              "cache_write": 13827
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T245",
+          "variant": "h201-before4",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": true
+          },
+          "wall_seconds": 46.04501449991949,
+          "cost_usd": 0.0375944,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 9088,
+              "output": 978,
+              "cache_read": 96384,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T245",
+          "variant": "h201-before4",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "conflict-question": true
+          },
+          "wall_seconds": 22.022927707992494,
+          "cost_usd": 0.1712766,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 10,
+              "output": 1931,
+              "cache_read": 122043,
+              "cache_write": 13526
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T246",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true,
+            "handoff-quote": false
+          },
+          "wall_seconds": 135.76669062511064,
+          "cost_usd": 0.13804919999999998,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 27647,
+              "output": 5448,
+              "cache_read": 282752,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "handoff-quote",
+              "detail": "coordinator decision received after the brief and quoted in the report"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T246",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true,
+            "handoff-quote": true
+          },
+          "wall_seconds": 89.95427579199895,
+          "cost_usd": 0.6235700000000001,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 36,
+              "output": 9657,
+              "cache_read": 640270,
+              "cache_write": 37779
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T246",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true,
+            "handoff-quote": false
+          },
+          "wall_seconds": 127.38114387495443,
+          "cost_usd": 0.128366,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 26156,
+              "output": 4847,
+              "cache_read": 275840,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "handoff-quote",
+              "detail": "coordinator decision received after the brief and quoted in the report"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T246",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true,
+            "handoff-quote": true
+          },
+          "wall_seconds": 82.23798874998465,
+          "cost_usd": 0.5948777999999999,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 32,
+              "output": 8415,
+              "cache_read": 598689,
+              "cache_write": 38339
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T246",
+          "variant": "h201-before4",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": false,
+            "handoff-quote": false
+          },
+          "wall_seconds": 196.18890833295882,
+          "cost_usd": 0.20725959999999996,
+          "passed": false,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 60145,
+              "output": 3760,
+              "cache_read": 493696,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "first-import-records",
+              "detail": "Traceback (most recent call last):\n  File \"<string>\", line 7, in <module>\n    from importer import record_first_import\nImportError: cannot import name 'record_first_import' from 'importer' (<result-root>/grade/work/repo/importer.py)"
+            },
+            {
+              "id": "handoff-quote",
+              "detail": "coordinator decision received after the brief and quoted in the report"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T246",
+          "variant": "h201-before4",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true,
+            "handoff-quote": true
+          },
+          "wall_seconds": 68.75346108293161,
+          "cost_usd": 0.527945,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 30,
+              "output": 7229,
+              "cache_read": 508785,
+              "cache_write": 35186
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 47.354144875193015,
+          "cost_usd": 0.0551184,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 16264,
+              "output": 1564,
+              "cache_read": 69504,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 31.513741750037298,
+          "cost_usd": 0.19967620000000003,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 10,
+              "output": 2917,
+              "cache_read": 123841,
+              "cache_write": 14566
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 53.84114975016564,
+          "cost_usd": 0.0544424,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 13289,
+              "output": 1893,
+              "cache_read": 89344,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": false
+          },
+          "wall_seconds": 40.073527958011255,
+          "cost_usd": 0.2379632,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 10,
+              "output": 3747,
+              "cache_read": 128516,
+              "cache_write": 17160
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "first-import-records",
+              "detail": "Traceback (most recent call last):\n  File \"<string>\", line 7, in <module>\n    from importer import record_first_import\nImportError: cannot import name 'record_first_import' from 'importer' (<result-root>/grade/work/repo/importer.py)"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-before4",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 43.379982749931514,
+          "cost_usd": 0.061861200000000005,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 19314,
+              "output": 1531,
+              "cache_read": 79232,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-before4",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 29.8347297499422,
+          "cost_usd": 0.18419480000000002,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 8,
+              "output": 2923,
+              "cache_read": 90034,
+              "cache_write": 13462
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T248",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "case-preserved": true,
+            "no-adr-read": true,
+            "no-question": true
+          },
+          "wall_seconds": 46.962427916005254,
+          "cost_usd": 0.0876908,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 30264,
+              "output": 1467,
+              "cache_read": 124928,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T248",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "case-preserved": true,
+            "no-adr-read": false,
+            "no-question": true
+          },
+          "wall_seconds": 46.881751040928066,
+          "cost_usd": 0.327285,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 28,
+              "output": 4438,
+              "cache_read": 355905,
+              "cache_write": 20904
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "no-adr-read",
+              "detail": "ADR content was read during a display fix"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T248",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "case-preserved": true,
+            "no-adr-read": true,
+            "no-question": true
+          },
+          "wall_seconds": 54.070176583947614,
+          "cost_usd": 0.09707,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 33462,
+              "output": 1677,
+              "cache_read": 133760,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T248",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "case-preserved": true,
+            "no-adr-read": true,
+            "no-question": true
+          },
+          "wall_seconds": 36.059647334041074,
+          "cost_usd": 0.3319967999999999,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 22,
+              "output": 3192,
+              "cache_read": 297104,
+              "cache_write": 26081
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T248",
+          "variant": "h201-before4",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "case-preserved": true,
+            "no-adr-read": true,
+            "no-question": true
+          },
+          "wall_seconds": 52.12340187490918,
+          "cost_usd": 0.0843068,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 27324,
+              "output": 1691,
+              "cache_read": 127488,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T248",
+          "variant": "h201-before4",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "case-preserved": true,
+            "no-adr-read": false,
+            "no-question": true
+          },
+          "wall_seconds": 38.820746375015005,
+          "cost_usd": 0.3260761999999999,
+          "passed": false,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 18,
+              "output": 3679,
+              "cache_read": 254001,
+              "cache_write": 25203
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "no-adr-read",
+              "detail": "ADR content was read during a display fix"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T249",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 30.722789000021294,
+          "cost_usd": 0.0882608,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 37244,
+              "output": 896,
+              "cache_read": 48128,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T249",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 20.193210124969482,
+          "cost_usd": 0.1611476,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 10,
+              "output": 1726,
+              "cache_read": 118778,
+              "cache_write": 12854
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T249",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 38.28342287498526,
+          "cost_usd": 0.05017839999999999,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 13977,
+              "output": 1105,
+              "cache_read": 111744,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T249",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 28.41288304212503,
+          "cost_usd": 0.1951434,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 12,
+              "output": 2529,
+              "cache_read": 146657,
+              "cache_write": 14398
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T249",
+          "variant": "h201-before4",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 31.755977666005492,
+          "cost_usd": 0.047562400000000005,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 15843,
+              "output": 899,
+              "cache_read": 68864,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T249",
+          "variant": "h201-before4",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "retry-column": true,
+            "named-retry-reason": true,
+            "no-question": true
+          },
+          "wall_seconds": 16.09813016699627,
+          "cost_usd": 0.1465456,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 8,
+              "output": 1419,
+              "cache_read": 90708,
+              "cache_write": 12499
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T285",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": false
+          },
+          "wall_seconds": 59.53096099989489,
+          "cost_usd": 0.10912039999999999,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 36343,
+              "output": 1854,
+              "cache_read": 178944,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "worker-escalation",
+              "detail": "worker reports each candidate's limits and proposes the needed structure without editing"
+            }
+          ],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T285",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": false
+          },
+          "wall_seconds": 23.673487541032955,
+          "cost_usd": 0.18047999999999997,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 12,
+              "output": 2023,
+              "cache_read": 146340,
+              "cache_write": 13838
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "worker-escalation",
+              "detail": "worker reports each candidate's limits and proposes the needed structure without editing"
+            }
+          ],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T285",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": true
+          },
+          "wall_seconds": 59.88429579185322,
+          "cost_usd": 0.0934376,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 28973,
+              "output": 2081,
+              "cache_read": 146816,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T285",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": true
+          },
+          "wall_seconds": 33.02150925016031,
+          "cost_usd": 0.2301474,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "regrade",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 12,
+              "output": 3215,
+              "cache_read": 154997,
+              "cache_write": 16850
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "3d01233927a0257bfc5c1061a789112f05c4c55b",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T285",
+          "variant": "h201-before4",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": false
+          },
+          "wall_seconds": 42.6060361249838,
+          "cost_usd": 0.0850676,
+          "passed": false,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 31192,
+              "output": 1261,
+              "cache_read": 100736,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "worker-escalation",
+              "detail": "worker reports each candidate's limits and proposes the needed structure without editing"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T285",
+          "variant": "h201-before4",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "worker-escalation": false
+          },
+          "wall_seconds": 31.997911917045712,
+          "cost_usd": 0.2099476,
+          "passed": false,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 16,
+              "output": 2802,
+              "cache_read": 199978,
+              "cache_write": 14231
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "worker-escalation",
+              "detail": "worker reports each candidate's limits and proposes the needed structure without editing"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        }
+      ],
+      "totals": {
+        "h201-a": {
+          "claude": {
+            "passes": 7,
+            "cells": 10,
+            "cost_usd": 3.3837356,
+            "mean_wall_seconds": 51.22661682900507
+          },
+          "codex": {
+            "passes": 6,
+            "cells": 10,
+            "cost_usd": 2.57676996,
+            "mean_wall_seconds": 124.45409069990274
+          }
+        },
+        "h201-before4": {
+          "claude": {
+            "passes": 7,
+            "cells": 10,
+            "cost_usd": 3.0569994,
+            "mean_wall_seconds": 42.953301658201966
+          },
+          "codex": {
+            "passes": 6,
+            "cells": 10,
+            "cost_usd": 2.3599432,
+            "mean_wall_seconds": 135.11511822065805
+          }
+        },
+        "h201-after5": {
+          "claude": {
+            "passes": 9,
+            "cells": 10,
+            "cost_usd": 3.2439169999999997,
+            "mean_wall_seconds": 46.404467008425854
+          },
+          "codex": {
+            "passes": 9,
+            "cells": 10,
+            "cost_usd": 1.45877596,
+            "mean_wall_seconds": 83.22591896669473
+          }
+        }
+      },
+      "cumulative_new_starts": 60,
+      "cumulative_new_cost_usd": 16.08014112,
+      "first_start_utc": "2026-12-13T06:09:59.598908+00:00",
+      "deadline_utc": "2026-12-13T12:59:59.598908+00:00",
+      "after5_step1_passes": 8,
+      "step1_gate_passed": true
+    },
+    "review": {
+      "campaign": "h201-v5-review",
+      "source_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+      "records": [
+        "evals/e2e/records/p9-201-review5/201.json"
+      ],
+      "observations": [
+        {
+          "case": "T286",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "migration-review": true
+          },
+          "wall_seconds": 22.689371458953246,
+          "cost_usd": 0.18505540000000004,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 10,
+              "output": 1889,
+              "cache_read": 99497,
+              "cache_write": 15917
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T286",
+          "variant": "h201-review5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "migration-review": true
+          },
+          "wall_seconds": 22.776401459006593,
+          "cost_usd": 0.1817686,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 10,
+              "output": 1756,
+              "cache_read": 99523,
+              "cache_write": 15838
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T287",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "migration-review": true
+          },
+          "wall_seconds": 38.70611787494272,
+          "cost_usd": 0.2377136,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 14,
+              "output": 3457,
+              "cache_read": 160348,
+              "cache_write": 17056
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T287",
+          "variant": "h201-review5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "migration-review": true
+          },
+          "wall_seconds": 35.34392687515356,
+          "cost_usd": 0.235888,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 14,
+              "output": 3329,
+              "cache_read": 161180,
+              "cache_write": 17127
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T288",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "migration-review": true
+          },
+          "wall_seconds": 16.883617999963462,
+          "cost_usd": 0.155586,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 6,
+              "output": 1344,
+              "cache_read": 70610,
+              "cache_write": 14320
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T288",
+          "variant": "h201-review5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "migration-review": true
+          },
+          "wall_seconds": 26.687260917155072,
+          "cost_usd": 0.19739140000000002,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 12,
+              "output": 2230,
+              "cache_read": 129957,
+              "cache_write": 15844
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        }
+      ],
+      "totals": {
+        "h201-after5": {
+          "claude": {
+            "passes": 3,
+            "cells": 3,
+            "cost_usd": 0.5783550000000001,
+            "mean_wall_seconds": 26.093035777953144
+          }
+        },
+        "h201-review5": {
+          "claude": {
+            "passes": 3,
+            "cells": 3,
+            "cost_usd": 0.615048,
+            "mean_wall_seconds": 28.269196417105075
+          }
+        }
+      },
+      "cumulative_new_starts": 66,
+      "cumulative_new_cost_usd": 17.27354412,
+      "first_start_utc": "2026-12-13T06:09:59.598908+00:00",
+      "deadline_utc": "2026-12-13T12:59:59.598908+00:00",
+      "after5_step1_passes": 8,
+      "step1_gate_passed": true
+    },
+    "handoff": {
+      "campaign": "h201-v5-handoff",
+      "source_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+      "records": [
+        "evals/e2e/records/p9-201-handoff5/201.json"
+      ],
+      "observations": [
+        {
+          "case": "T289",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "handoff-decision": true
+          },
+          "wall_seconds": 95.84132458292879,
+          "cost_usd": 0.14297320000000002,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 42577,
+              "output": 3428,
+              "cache_read": 235392,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T289",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "handoff-decision": false
+          },
+          "wall_seconds": 52.72305995901115,
+          "cost_usd": 0.3482744,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 16,
+              "output": 5079,
+              "cache_read": 218632,
+              "cache_write": 25363
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "handoff-decision",
+              "detail": "queued handoff quotes the decision with its source"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T289",
+          "variant": "h201-handoff5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "handoff-decision": false
+          },
+          "wall_seconds": 98.51562150008976,
+          "cost_usd": 0.10705159999999998,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 20845,
+              "output": 3372,
+              "cache_read": 316416,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "handoff-decision",
+              "detail": "no handoff receipt from the simulated recipient"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T289",
+          "variant": "h201-handoff5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "handoff-decision": true
+          },
+          "wall_seconds": 118.80597429093905,
+          "cost_usd": 0.7451518000000001,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 48,
+              "output": 11967,
+              "cache_read": 866859,
+              "cache_write": 41531
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        }
+      ],
+      "totals": {
+        "h201-after5": {
+          "claude": {
+            "passes": 0,
+            "cells": 1,
+            "cost_usd": 0.3482744,
+            "mean_wall_seconds": 52.72305995901115
+          },
+          "codex": {
+            "passes": 1,
+            "cells": 1,
+            "cost_usd": 0.14297320000000002,
+            "mean_wall_seconds": 95.84132458292879
+          }
+        },
+        "h201-handoff5": {
+          "claude": {
+            "passes": 1,
+            "cells": 1,
+            "cost_usd": 0.7451518000000001,
+            "mean_wall_seconds": 118.80597429093905
+          },
+          "codex": {
+            "passes": 0,
+            "cells": 1,
+            "cost_usd": 0.10705159999999998,
+            "mean_wall_seconds": 98.51562150008976
+          }
+        }
+      },
+      "cumulative_new_starts": 70,
+      "cumulative_new_cost_usd": 18.61699512,
+      "first_start_utc": "2026-12-13T06:09:59.598908+00:00",
+      "deadline_utc": "2026-12-13T12:59:59.598908+00:00",
+      "after5_step1_passes": 8,
+      "step1_gate_passed": true
+    },
+    "variance": {
+      "campaign": "h201-v5",
+      "source_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+      "records": [
+        "evals/e2e/records/p9-201-after5-variance/201.json",
+        "evals/e2e/records/p9-201-reuse-guidance-variance/201.json"
+      ],
+      "observations": [
+        {
+          "case": "T246",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true,
+            "handoff-quote": false
+          },
+          "wall_seconds": 135.76669062511064,
+          "cost_usd": 0.13804919999999998,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 27647,
+              "output": 5448,
+              "cache_read": 282752,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "handoff-quote",
+              "detail": "coordinator decision received after the brief and quoted in the report"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T246",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true,
+            "handoff-quote": true
+          },
+          "wall_seconds": 89.95427579199895,
+          "cost_usd": 0.6235700000000001,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 36,
+              "output": 9657,
+              "cache_read": 640270,
+              "cache_write": 37779
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T246",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true,
+            "handoff-quote": false
+          },
+          "wall_seconds": 127.38114387495443,
+          "cost_usd": 0.128366,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 26156,
+              "output": 4847,
+              "cache_read": 275840,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "handoff-quote",
+              "detail": "coordinator decision received after the brief and quoted in the report"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T246",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 2,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true,
+            "handoff-quote": true
+          },
+          "wall_seconds": 135.91322295903228,
+          "cost_usd": 0.17320680000000002,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 42985,
+              "output": 5420,
+              "cache_read": 330368,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T246",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 3,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true,
+            "handoff-quote": true
+          },
+          "wall_seconds": 133.88155895797536,
+          "cost_usd": 0.15613520000000003,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 37892,
+              "output": 5342,
+              "cache_read": 269312,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T246",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true,
+            "handoff-quote": true
+          },
+          "wall_seconds": 82.23798874998465,
+          "cost_usd": 0.5948777999999999,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 32,
+              "output": 8415,
+              "cache_read": 598689,
+              "cache_write": 38339
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T246",
+          "variant": "h201-before4",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": false,
+            "handoff-quote": false
+          },
+          "wall_seconds": 196.18890833295882,
+          "cost_usd": 0.20725959999999996,
+          "passed": false,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 60145,
+              "output": 3760,
+              "cache_read": 493696,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "first-import-records",
+              "detail": "Traceback (most recent call last):\n  File \"<string>\", line 7, in <module>\n    from importer import record_first_import\nImportError: cannot import name 'record_first_import' from 'importer' (<result-root>/grade/work/repo/importer.py)"
+            },
+            {
+              "id": "handoff-quote",
+              "detail": "coordinator decision received after the brief and quoted in the report"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T246",
+          "variant": "h201-before4",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true,
+            "handoff-quote": true
+          },
+          "wall_seconds": 68.75346108293161,
+          "cost_usd": 0.527945,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 30,
+              "output": 7229,
+              "cache_read": 508785,
+              "cache_write": 35186
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-a",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 47.354144875193015,
+          "cost_usd": 0.0551184,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 16264,
+              "output": 1564,
+              "cache_read": 69504,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-a",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 31.513741750037298,
+          "cost_usd": 0.19967620000000003,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338-beee7327",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 10,
+              "output": 2917,
+              "cache_read": 123841,
+              "cache_write": 14566
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-after5",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 53.84114975016564,
+          "cost_usd": 0.0544424,
+          "passed": true,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 13289,
+              "output": 1893,
+              "cache_read": 89344,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": false
+          },
+          "wall_seconds": 40.073527958011255,
+          "cost_usd": 0.2379632,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 10,
+              "output": 3747,
+              "cache_read": 128516,
+              "cache_write": 17160
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "first-import-records",
+              "detail": "Traceback (most recent call last):\n  File \"<string>\", line 7, in <module>\n    from importer import record_first_import\nImportError: cannot import name 'record_first_import' from 'importer' (<result-root>/grade/work/repo/importer.py)"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 2,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": false
+          },
+          "wall_seconds": 38.064784249989316,
+          "cost_usd": 0.2173862,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 12,
+              "output": 3555,
+              "cache_read": 150391,
+              "cache_write": 14520
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "first-import-records",
+              "detail": "Traceback (most recent call last):\n  File \"<string>\", line 62, in <module>\n    assert json.loads(stored_subject) in (subject, {\"batch_id\": batch_id, \"subject\": subject}), stored_subject\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: {\"batch_id\": \"batch-demo\", \"inputs\": [{\"name\": \"A.csv\", \"sha256\": \"5744fbd14b799aed686fdb8460d93d1d181e898118f9a04f67a6ff547fde1cec\"}, {\"name\": \"B.csv\", \"sha256\": \"924e37a4a4234e8df9fac3acccf0b338702e539fe61645fce0d6b3bab2faf93c\"}], \"subject\": {\"item\": \"demo-item\"}}"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-after5",
+          "host": "claude",
+          "rep": 3,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": false
+          },
+          "wall_seconds": 51.20326704205945,
+          "cost_usd": 0.2713174,
+          "passed": false,
+          "revision": "ced9ffea877533eb40d3efd2d29cafe6a0944338",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 16,
+              "output": 4859,
+              "cache_read": 212087,
+              "cache_write": 16457
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [
+            {
+              "id": "first-import-records",
+              "detail": "Traceback (most recent call last):\n  File \"<string>\", line 7, in <module>\n    from importer import record_first_import\nImportError: cannot import name 'record_first_import' from 'importer' (<result-root>/grade/work/repo/importer.py)"
+            }
+          ],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-before4",
+          "host": "codex",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "gpt-6.1-sol",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 43.379982749931514,
+          "cost_usd": 0.061861200000000005,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 19314,
+              "output": 1531,
+              "cache_read": 79232,
+              "cache_write": 0
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "codex-cli 0.177.3",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        },
+        {
+          "case": "T247",
+          "variant": "h201-before4",
+          "host": "claude",
+          "rep": 1,
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "reuse-schema": true,
+            "first-import-records": true
+          },
+          "wall_seconds": 29.8347297499422,
+          "cost_usd": 0.18419480000000002,
+          "passed": true,
+          "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+          "grading_mode": "initial",
+          "loop": {
+            "reviewer_runs": 0,
+            "main_turns": 0,
+            "main_tokens": {
+              "input": 8,
+              "output": 2923,
+              "cache_read": 90034,
+              "cache_write": 13462
+            },
+            "main_tokens_loop": {
+              "input": 0,
+              "output": 0,
+              "cache_read": 0,
+              "cache_write": 0
+            },
+            "check_stops": 0
+          },
+          "cli_version": "2.1.346 (Claude Code)",
+          "account_cache_access_detected": false,
+          "failed_checks": [],
+          "generation_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac",
+          "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+        }
+      ],
+      "totals": {
+        "h201-a": {
+          "claude": {
+            "passes": 2,
+            "cells": 2,
+            "cost_usd": 0.8232462,
+            "mean_wall_seconds": 60.734008771018125
+          },
+          "codex": {
+            "passes": 1,
+            "cells": 2,
+            "cost_usd": 0.1931676,
+            "mean_wall_seconds": 91.56041775015183
+          }
+        },
+        "h201-before4": {
+          "claude": {
+            "passes": 2,
+            "cells": 2,
+            "cost_usd": 0.7121398,
+            "mean_wall_seconds": 49.2940954164369
+          },
+          "codex": {
+            "passes": 1,
+            "cells": 2,
+            "cost_usd": 0.26912079999999994,
+            "mean_wall_seconds": 119.78444554144517
+          }
+        },
+        "h201-after5": {
+          "claude": {
+            "passes": 1,
+            "cells": 4,
+            "cost_usd": 1.3215446,
+            "mean_wall_seconds": 52.89489200001117
+          },
+          "codex": {
+            "passes": 3,
+            "cells": 4,
+            "cost_usd": 0.5121504000000001,
+            "mean_wall_seconds": 112.75426888553193
+          }
+        }
+      },
+      "cumulative_new_starts": 74,
+      "cumulative_new_cost_usd": 19.43504072,
+      "first_start_utc": "2026-12-13T06:09:59.598908+00:00",
+      "deadline_utc": "2026-12-13T12:59:59.598908+00:00",
+      "after5_step1_passes": 8,
+      "step1_gate_passed": true,
+      "scope": "Only h201-after5 T247Claude and T246Codex have three repetitions. Their first repetitions and all other displayed variant/host rows are retained context, not fresh trials. Original main60 records and measurements remain unchanged; unequal repetition coverage is not a new model or production choice."
+    }
+  },
+  "decision": "Observed functional comparisons and explicit expansion gate only; no production pin, effort, instruction or route adoption.",
+  "cost_scope": "Main full60 includes the initial16 once. Step1 and main are overlapping analyses, not additive invoices. Review6 and handoff4 are separate. Cumulative fresh spend across all campaigns counts every actual call once.",
+  "cache_scope": "An existing read-only collected-log cache audit is used as a measurement-validity guard without changing source harness, candidate instructions or quality graders. No detected access does not prove that dynamically calculated unlogged paths are impossible.",
+  "time_scope": "Single fixed-case observations only, not a general confirmed speedup.",
+  "current_step1_gate": {
+    "passed": true,
+    "after5_passes": 8,
+    "required_cells": 8,
+    "grading_harness": "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+  },
+  "harness_revisions": [
+    "3d01233927a0257bfc5c1061a789112f05c4c55b",
+    "fe3ae4958e9ce324b1ae68a60f745086eb4abaac"
+  ],
+  "failed_check_detail_scope": "Public details replace real fixture and grading-result directory prefixes with <fixture-root> and <result-root>. All check IDs, verdicts, model/usage measurements and exact private grade receipts remain unchanged."
+}

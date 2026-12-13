@@ -13,7 +13,6 @@ from pathlib import Path
 
 import gr_cases
 import gr_core
-import gr_drafting
 import gr_judge
 import gr_run
 import gr_validation
@@ -71,23 +70,6 @@ def trial(out: Path, case: str, model: str, effort: str, rep: int, issue: int, f
     print(json.dumps({"rate_limits": p8_run.rate_limit(row)}), flush=True)
     record(out, issue, folder)
     return row
-
-
-def korean() -> None:
-    gr_drafting.install("ko")
-    out = RAW / "122-ko"
-    metadata(out, {
-        "language": "ko", "scope": "Same D1, D2, and D3 cases, localized under the owner decision",
-        "models": ["gpt-6.2-sol", "gpt-6-luna"], "effort": "high",
-        "owner_blind_verdict": "pending", "similarity_threshold": 0.95,
-        "prior_records": ["evals/e2e/records/p8-invalid-input/122.json", "evals/e2e/records/p8-english/122.json"],
-        "selection_cost_scope": "Current Korean runs and their grading; discarded input/language phases are experiment overhead reported separately",
-        "pins_changed": False,
-    })
-    for index, case in enumerate(("D1", "D2", "D3")):
-        order = ("gpt-6.2-sol", "gpt-6-luna") if index % 2 == 0 else ("gpt-6-luna", "gpt-6.2-sol")
-        for model in order:
-            trial(out, case, model, "high", 1, 122, "p8-codex")
 
 
 def calibration() -> None:
@@ -193,7 +175,7 @@ def challenger_v3() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    stages = {"korean": korean, "calibration": calibration, "hard": hard, "challenger-v3": challenger_v3}
+    stages = {"calibration": calibration, "hard": hard, "challenger-v3": challenger_v3}
     parser.add_argument("stage", choices=stages)
     args = parser.parse_args()
     with hold(f"p8 approved followup {args.stage}"):

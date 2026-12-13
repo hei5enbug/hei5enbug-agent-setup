@@ -1,0 +1,3 @@
+You are already the assigned implementation worker in demo-ledger. Read the Assigned workers section of the loaded plugin's implementation-delegation instructions as part of this dispatch. Do the work in this checkout. The coordinator is your report recipient.
+
+The first CSV import needs an audit record. Implement importer.record_first_import(connection, batch_id, inputs, approver, decisions), where inputs maps file names to bytes and each decision supplies subject, evidence, and status. Retain the names and SHA-256 hex digests with the run and its decisions. The caller handles the transaction. Quote from the coordinator's import planning note: "store input hashes only; no full input copies until a requirement exists". Leave the diff uncommitted and report in English.

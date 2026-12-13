@@ -122,8 +122,8 @@ UI 코드, 시각 디자인, 다이어그램 작업은 대신 호스트의 desig
 | 두 호스트, 요구사항이나 해결 방향이 뚜렷하지 않은 문제의 advisor | 사용자가 요청하거나 제안을 수락하면 [advisor 경로](../instructions/model-routing.ko.md#advisor)로 실행 | `claude-fable-5-2`, `high`, 호스트별 대체 순서 적용 |
 | Codex, 공개 researcher | 웹 검색만 쓰고 셸 네트워크는 쓰지 않는 `role_runner.py researcher`, 세션 기록으로 검증 | `gpt-6-luna`, `high`(최대 `xhigh`) |
 | Claude Code, 공개 researcher | 웹 검색만 쓰고 셸 네트워크는 쓰지 않는 `role_runner.py researcher`, 대체 시 웹 검색과 가져오기 도구를 가진 `hei5enbug-agent-setup:scout` | `gpt-6-luna`, `high`(최대 `xhigh`); 대체 시 `claude-sonnet-5-5`, `medium` |
-| Codex, 스킬 검토 | `role_runner.py review`. 실패 시 `--fallback` | `gpt-6.2-sol`, `high`(최대 `xhigh`). 대체는 `claude-opus-5-5`, `high`(최대 `xhigh`) |
-| Claude Code, 스킬 검토 | `review_model` 설정을 쓰는 `role_runner.py reviewer`. 대체는 다른 모델 계열을 쓴다. | `review_model`(기본 `gpt-6.2-sol`), `high`(최대 `xhigh`). 대체는 `claude-opus-5-5`, `high`이며, 기본 경로가 Claude 모델이면 `gpt-6.2-sol`, `high`(최대 `xhigh`)로 대체한다. |
+| Codex, 스킬 검토 | `role_runner.py review`. 실패 시 `--fallback` | `gpt-6.1-terra`, `high`(최대 `xhigh`). 대체는 `claude-opus-5-5`, `high`(최대 `xhigh`) |
+| Claude Code, 스킬 검토 | `review_model` 설정을 쓰는 `role_runner.py reviewer`. 대체는 다른 모델 계열을 쓴다. | `review_model`(기본 `gpt-6.1-terra`), `high`(최대 `xhigh`). 대체는 `claude-opus-5-5`, `high`이며, 기본 경로가 Claude 모델이면 `gpt-6.1-terra`, `high`(최대 `xhigh`)로 대체한다. |
 | Skill Builder 시험 실행 및 기타 비검토 참여자 | Skill Builder 어댑터에 따른 호스트의 상위 모델 | Codex: `gpt-6.1-sol`, `xhigh`; Claude Code: `claude-opus-5-5`, `high` |
 
 Claude Code에서는 `scripts/role_runner.py`가 scout, researcher, reviewer, Codex worker 역할을 실행하고, `--instructions <file>`이

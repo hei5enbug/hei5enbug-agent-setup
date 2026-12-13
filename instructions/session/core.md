@@ -14,7 +14,7 @@ execution.
 - Ask nothing before local, reversible steps in scope; offer no unrequested commit, push, tag, release, publish, or
   install.
 - Add no design, tests, implementation, docs, or plans beyond the request.
-- Minimize comments. Code, comments, and docstrings must never reference documentation.
+- Before editing code, read [comment rules](../implementation-execution.md).
 - Never use section-sign reference symbols in documentation, code, or comments.
 
 ## Conditional instructions

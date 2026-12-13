@@ -46,10 +46,12 @@ EXPECTED_HOOKS = [
     ("UserPromptSubmit", None, "approval_guard.py", 5, False),
     ("UserPromptSubmit", None, "orca_status_hook.py", 10, False),
     ("UserPromptSubmit", None, "request_budget_hook.py", 5, False),
+    ("UserPromptSubmit", None, "code_comment_hook.py", 5, False),
     ("Stop", None, "request_budget_hook.py", 5, False),
     ("Stop", None, "language_guard.py", 5, False),
     ("Stop", None, "orca_status_hook.py", 10, False),
     ("Stop", None, "question_guard.py", 5, False),
+    ("Stop", None, "code_comment_hook.py", 5, False),
     ("SubagentStop", None, "request_budget_hook.py", 5, False),
 ]
 

@@ -46,7 +46,7 @@ repository's worktree, also in a task that changes several repositories; the tic
   | Implementation worker: a bounded change it is told to make and report back | `claude-sonnet-5-5`, `high` | the `codex_worker_model` and `codex_worker_effort` settings; with `auto` or `claude-sonnet-5-5`, the model that [Worker model by difficulty](model-routing.md#worker-model-by-difficulty) gives |
   | Any other session: one that takes over or coordinates work, files an issue, reviews, or whose role is unclear | `claude-opus-5-5`, `high` | the registry `gpt-sol` pin, `high` |
 
-  A session an agent starts never uses `claude-fable-5-2`, `fable`, or `gpt-6.2-astra` unless the user names that
+  A session an agent starts never uses `claude-fable-5-2`, `fable`, or `gpt-6.3-astra` unless the user names that
   model. `--model <id> --effort <level>` carries the pair on the three Orca commands and on a `claude` command. On a
   `codex` command the pair is `-m <id> -c model_reasoning_effort="<level>"`. A plugin hook denies a start that names no
   model or a reserved model without that request. For plugin roles, apply [Astra use](model-routing.md#astra-use).
@@ -84,9 +84,13 @@ repository's worktree, also in a task that changes several repositories; the tic
    `orca worktree show` can still report the old one.
 5. Use the handle of the terminal that you used or created. After `orca worktree create`, find the agent terminal with
    `orca terminal list --worktree id:<worktree id> --json`.
-6. Queue the brief as "Messaging another session" says. The brief states the
-   goal, the evidence found so far with file paths, the branch and base, and the acceptance checks. A brief for one
-   result also follows "Handoff for one result". Once Orca queues it, continue without waiting for the work.
+6. Queue the brief with `--type handoff` as "Messaging another session" says. The brief states the
+   goal, the evidence found so far with file paths, the branch and base, and the acceptance checks. Its decisions field
+   quotes each decision the user or coordinator already made that constrains the task, with where it was made. Write
+   `Decisions: none` when there are none. Label a decision made after the handoff as a decision when sending it.
+   The recipient treats it as part of the brief for the rest of the task and copies the full decision verbatim into
+   the report when it constrains the result. A brief for one result also follows "Handoff for one result". Continue
+   once Orca queues the brief.
 
 ### Starting an agent in a terminal
 

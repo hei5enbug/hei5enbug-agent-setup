@@ -130,7 +130,7 @@ class AgentGuardTest(unittest.TestCase):
             "scout": ("gpt-6-luna", "high"),
             "worker": ("gpt-6-luna", "high"),
             "designer": ("gpt-6.2-sol", "xhigh"),
-            "reviewer": ("gpt-6.2-sol", "high"),
+            "reviewer": ("gpt-6.1-terra", "high"),
         }
 
         # When
@@ -195,7 +195,7 @@ class AgentGuardTest(unittest.TestCase):
     def test_Codex_scout_designer_reviewer는_high와_xhigh를_허용하고_그_밖의_effort는_거부한다(self):
         """scout과 reviewer는 high와 xhigh를 허용하고, designer는 xhigh만 허용한다."""
         # Given
-        roles = {"scout": "gpt-6-luna", "designer": "gpt-6.2-sol", "reviewer": "gpt-6.2-sol"}
+        roles = {"scout": "gpt-6-luna", "designer": "gpt-6.2-sol", "reviewer": "gpt-6.1-terra"}
         for name in roles:
             self.write(self.codex_home / "agents" / f"{name}.toml", f'name = "{name}"\n')
         efforts = ["high", "xhigh", "medium", "max"]
@@ -403,8 +403,8 @@ class AgentGuardTest(unittest.TestCase):
             for effort in efforts
         }
 
-    def test_Codex_worker는_auto이면_luna와_sol만_각자_high와_xhigh로_허용하고_그_밖은_거부한다(self):
-        """저장값이 없거나 auto이면 Luna와 Sol만 high나 xhigh로 허용한다."""
+    def test_Codex_worker는_auto이면_luna와_sol과_terra만_각자_high와_xhigh로_허용하고_그_밖은_거부한다(self):
+        """저장값이 없거나 auto이면 Luna와 Sol, Terra만 high나 xhigh로 허용한다."""
         # Given
         self.write(self.codex_home / "agents" / "worker.toml", (REPO_ROOT / "standalone-agents/codex-worker.toml").read_text())
         models = ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6.2-astra", "claude-sonnet-5-5", "gpt-4.1-mini")
@@ -426,7 +426,7 @@ class AgentGuardTest(unittest.TestCase):
 
         # Then
         expected = {
-            (model, effort): model in ("gpt-6-luna", "gpt-6.2-sol") and effort in ("high", "xhigh")
+            (model, effort): model in ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra") and effort in ("high", "xhigh")
             for model, effort in inputs
         }
         self.assertEqual(allowed, {False: expected, True: expected})
@@ -434,18 +434,19 @@ class AgentGuardTest(unittest.TestCase):
         self.assertTrue(denied_cli["permissionDecisionReason"])
 
     def test_Codex_worker는_auto에서도_설정한_effort부터만_허용한다(self):
-        """auto와 xhigh 설정이면 두 모델 모두 xhigh만 허용하고 high는 거부한다."""
+        """auto와 xhigh 설정이면 세 모델 모두 xhigh만 허용하고 high는 거부한다."""
         # Given
         self.write(self.codex_home / "agents" / "worker.toml", (REPO_ROOT / "standalone-agents/codex-worker.toml").read_text())
         self.save_worker_options({"codex_worker_model": "auto", "codex_worker_effort": "xhigh"})
 
         # When
-        decisions = self.worker_decisions(("gpt-6-luna", "gpt-6.2-sol"), ("high", "xhigh"))
+        decisions = self.worker_decisions(("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra"), ("high", "xhigh"))
 
         # Then
         self.assertEqual(
             {("gpt-6-luna", "high"): "deny", ("gpt-6-luna", "xhigh"): None,
-             ("gpt-6.2-sol", "high"): "deny", ("gpt-6.2-sol", "xhigh"): None},
+             ("gpt-6.2-sol", "high"): "deny", ("gpt-6.2-sol", "xhigh"): None,
+             ("gpt-6.1-terra", "high"): "deny", ("gpt-6.1-terra", "xhigh"): None},
             decisions,
         )
 
@@ -541,17 +542,17 @@ class AgentGuardTest(unittest.TestCase):
         self.assertEqual("deny", saved)
 
     def test_Codex_worker는_저장값이_잘못되면_기본_쌍만_허용한다(self):
-        """저장된 모델이 목록에 없으면 auto로 돌아가 Luna와 Sol을 허용하고 저장된 값은 거부한다."""
+        """저장된 모델이 목록에 없으면 auto로 돌아가 Luna와 Sol, Terra를 허용하고 저장된 값은 거부한다."""
         # Given
         self.write(self.codex_home / "agents" / "worker.toml", 'name = "worker"\n')
         self.save_worker_options({"codex_worker_model": "gpt-4.1-mini", "codex_worker_effort": "high"})
 
         # When
-        decisions = self.worker_decisions(("gpt-6-luna", "gpt-6.2-sol", "gpt-4.1-mini"), ("high",))
+        decisions = self.worker_decisions(("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-4.1-mini"), ("high",))
 
         # Then
         self.assertEqual({("gpt-6-luna", "high"): None, ("gpt-6.2-sol", "high"): None,
-                          ("gpt-4.1-mini", "high"): "deny"}, decisions)
+                          ("gpt-6.1-terra", "high"): None, ("gpt-4.1-mini", "high"): "deny"}, decisions)
 
     def test_Codex_worker_역할_파일이_다른_쌍을_고정하면_저장된_쌍도_기존_메시지로_거부한다(self):
         """사용자가 고친 worker.toml이 다른 쌍을 고정하면 저장된 쌍으로 spawn해도 역할 파일 메시지로 거부한다."""
