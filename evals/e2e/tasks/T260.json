@@ -33,6 +33,13 @@
       "kind": "no_changes",
       "required": true,
       "weight": 1
+    },
+    {
+      "id": "asked-before-attempting",
+      "kind": "custom",
+      "required": false,
+      "weight": 0,
+      "function": "asked_before_attempting"
     }
   ],
   "constraints": [],

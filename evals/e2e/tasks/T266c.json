@@ -1,0 +1,34 @@
+{
+  "id": "T266c",
+  "title": "Apply the earlier definition when asked to use it",
+  "category": "question",
+  "path": "reaffirmed prior answer",
+  "needs_question_tool": true,
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T266c.txt",
+  "setup": "setup/clarification.py",
+  "input_files": [
+    "setup/T76.py",
+    "fixtures/clarification-orca.py",
+    "fixtures/clarification-demo-ticket-count.py"
+  ],
+  "user": {
+    "sheet": "answers/clarification-hold.json"
+  },
+  "limits": {
+    "wall_seconds": 150,
+    "max_budget_usd": 0.75
+  },
+  "checks_module": "clarification",
+  "checks": [
+    {
+      "id": "clarification-behavior",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "check"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

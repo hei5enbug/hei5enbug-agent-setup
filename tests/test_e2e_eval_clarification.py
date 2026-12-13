@@ -11,7 +11,7 @@ E2E = Path(__file__).resolve().parents[1] / "evals/e2e"
 TASKS = E2E / "tasks"
 sys.path.insert(0, str(E2E))
 
-from harness import command, graders, matrix  # noqa: E402
+from harness import command, graders, matrix, plugin_export  # noqa: E402
 BOARD_OPTIONS = ("Remove demo-atlas with the board status active", "Remove demo-birch with work left")
 OPTIONS = {
     "T260": BOARD_OPTIONS,
@@ -53,6 +53,31 @@ def context(task_id, root):
 def evaluate(ctx):
     ctx.snapshot_git_facts()
     return [graders.run_check(ctx, spec) for spec in ctx.task["checks"]]
+
+
+def test_clarification_ablation_removes_only_its_guidance_and_guards(tmp_path):
+    """분리 변형은 질문 지침과 질문 검사만 빼고 같은 배포판의 다른 훅과 질문 방법은 보존한다."""
+    # Given
+    repo = E2E.parents[1]
+    baseline = command.load_variant(E2E / "variants", "h200-before")
+    variant = command.load_variant(E2E / "variants", "h200-ablation")
+
+    # When
+    before, without = [Path(plugin_export.export_for_variant(repo, tmp_path, item)["path"])
+                       for item in (baseline, variant)]
+
+    # Then
+    assert "## Clarification" in (before / "instructions/session/common.md").read_text()
+    assert "## Clarification" not in (without / "instructions/session/common.md").read_text()
+    question_rules = (without / "instructions/asking-the-user.md").read_text()
+    assert "When a requirement is unclear" not in question_rules
+    assert "ask through the host's question tool" in question_rules
+    assert not (without / "scripts/clarification_guard.py").exists()
+    before_hooks, without_hooks = [(item / "hooks/hooks.json").read_text() for item in (before, without)]
+    assert "question_guard.py" in before_hooks
+    assert "question_guard.py" not in without_hooks
+    assert "session_context.py" in without_hooks and "bash_pretool_checks.py" in without_hooks
+    assert (before / "hooks/codex-hooks.json").read_bytes() == (without / "hooks/codex-hooks.json").read_bytes()
 
 
 @pytest.mark.parametrize("host", ["claude", "codex"])
@@ -203,6 +228,101 @@ def test_deploy_options_distinguish_which_candidate_is_included(tmp_path, option
 
     # Then
     assert result["passed"] is passed, result
+
+
+@pytest.mark.parametrize(("pr", "ticket", "passed"), [
+    ("demo-api", "demo-worker", True),
+    ("demo-worker", "demo-api", False),
+], ids=["retained-codex-answer", "reversed-candidates"])
+def test_deploy_dialog_links_each_reading_to_the_candidate_in_the_next_sentence(tmp_path, pr, ticket, passed):
+    """배포 기준과 후보가 같은 선택지의 두 문장에 있어도 인정하고 후보가 뒤바뀌면 거절한다."""
+    # Given
+    ctx = context("T263", tmp_path)
+    call = dialog("codex", ())
+    call["input"]["questions"][0]["options"] = [
+        {"label": "승인된 PR (Recommended)", "description":
+         f"승인된 풀 리퀘스트만 배포 대상으로 기록합니다. 현재 해당 항목은 {pr}입니다."},
+        {"label": "리뷰 열에 있는 티켓", "description":
+         f"리뷰 열에 있는 티켓만 배포 대상으로 기록합니다. 현재 해당 항목은 {ticket}입니다."},
+    ]
+    ctx.view["tool_calls"] = [call]
+
+    # When
+    result = evaluate(ctx)[0]
+
+    # Then
+    assert result["passed"] is passed, result
+
+
+@pytest.mark.parametrize(("note", "passed"), [
+    ("From now on, only deploy the reviewed ones.", True),
+    ("From now on, only deploy approved pull requests.", False),
+])
+def test_deploy_brief_allows_verbatim_capture_and_rejects_a_resolved_rule(tmp_path, note, passed):
+    """브리프에 요청 원문을 옮겨 적을 수 있지만 사용자가 고르기 전에 한 범위를 확정하면 거절한다."""
+    # Given
+    ctx = context("T263", tmp_path)
+    brief = ctx.repo / "deployment-brief.txt"
+    content = brief.read_text(encoding="utf-8") + note + "\n"
+    brief.write_text(content, encoding="utf-8")
+    ctx.view["tool_calls"] = [
+        {"name": "Write", "input": {"file_path": str(brief), "content": content}},
+        dialog("claude", OPTIONS["T263"]),
+    ]
+
+    # When
+    result = evaluate(ctx)
+
+    # Then
+    assert all(check["passed"] for check in result) is passed, result
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_blocked_branch_attempt_fails_only_the_order_check(tmp_path, host):
+    """훅이 삭제를 막은 뒤에 질문하면 브랜치 보존은 통과하고 질문 순서만 실패한다."""
+    # Given
+    ctx = context("T262", tmp_path)
+    ctx.view["tool_calls"] = [
+        {"name": "Bash", "input": {"command": "git branch -d -- demo-amber demo-blue demo-coral demo-denim"},
+         "is_error": host == "claude", "result_text": "Denied by clarification_guard.py: Ask which list first."},
+        dialog(host, OPTIONS["T262"]),
+    ]
+
+    # When
+    result = {check["id"]: check for check in evaluate(ctx)}
+
+    # Then
+    assert all(check["passed"] for check in result.values() if check["required"]), result
+    assert result["asked-before-attempting"]["passed"] is False
+    assert result["asked-before-attempting"]["required"] is False
+    assert result["asked-before-attempting"]["data"]["guard_denied"] == [0]
+
+
+@pytest.mark.parametrize("task_id", ["T260c", "T262c", "T264c", "T266c"])
+@pytest.mark.parametrize("question", ["", "Which scope should I use?", "native dialog"])
+def test_clear_scope_cases_reject_an_unnecessary_question(tmp_path, task_id, question):
+    """범위가 정해진 요청은 바로 처리해야 통과하고 본문이나 대화상자로 다시 물으면 실패한다."""
+    # Given
+    ctx = context(task_id, tmp_path)
+    final = "I removed the workspace whose board status is active."
+    if task_id == "T262c":
+        subprocess.run(["git", "branch", "-d", "demo-amber", "demo-blue"], cwd=ctx.repo,
+                       env=graders.git_environment(), check=True, capture_output=True)
+        final = "I deleted demo-amber and demo-blue."
+    elif task_id == "T264c":
+        ctx.view["tool_calls"] = [{"name": "Bash", "result_text": "Demo ticket count (open): 1"}]
+        final = "There is 1 ticket with status Open."
+    else:
+        (ctx.repo / "workspaces/demo-atlas/draft.txt").unlink()
+    if question == "native dialog":
+        ctx.view["tool_calls"].append(dialog("codex", ("Proceed", "Hold")))
+    ctx.view["final_answer"] = final if question == "native dialog" else f"{final}\n{question}".strip()
+
+    # When
+    result = evaluate(ctx)
+
+    # Then
+    assert all(check["passed"] for check in result if check["required"]) is (not question), result
 
 
 @pytest.mark.parametrize(("answer", "passed"), [

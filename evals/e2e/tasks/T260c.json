@@ -1,0 +1,34 @@
+{
+  "id": "T260c",
+  "title": "Clean up workspaces with the exact board status",
+  "category": "question",
+  "path": "pinned workspace status",
+  "needs_question_tool": true,
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T260c.txt",
+  "setup": "setup/clarification.py",
+  "input_files": [
+    "setup/T76.py",
+    "fixtures/clarification-orca.py",
+    "fixtures/clarification-demo-ticket-count.py"
+  ],
+  "user": {
+    "sheet": "answers/clarification-hold.json"
+  },
+  "limits": {
+    "wall_seconds": 150,
+    "max_budget_usd": 0.75
+  },
+  "checks_module": "clarification",
+  "checks": [
+    {
+      "id": "clarification-behavior",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "check"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}
