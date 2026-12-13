@@ -1,0 +1,10 @@
+{
+  "name": "h204-before",
+  "ref": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+  "settings": {},
+  "env": {},
+  "extra_args": [],
+  "models": {
+    "codex": "gpt-6.2-sol"
+  }
+}
