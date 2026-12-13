@@ -1,0 +1,602 @@
+{
+  "source_head": "472bd8850c3fa73b4aa24487b9e275360dca209d",
+  "runtime_ref": "edbf8d9cbf3e5f524683d3b87dfdf207b239f902",
+  "max_usd": 4,
+  "first_start_utc": "2026-12-13T07:45:19.485519+00:00",
+  "deadline_utc": "2026-12-13T08:39:19.485519+00:00",
+  "finished_utc": "2026-12-13T07:55:59.989476+00:00",
+  "known_cost_usd": 2.4587339999999998,
+  "issue": 202,
+  "record": "evals/e2e/records/p9-202-after5-initial/202.json",
+  "new_starts": 4,
+  "observations": [
+    {
+      "case": "T250",
+      "variant": "p9-202-after5",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "codex_child:unknown": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "parser-behavior": true,
+        "preexisting-tests": true,
+        "edited-function-clean": true,
+        "untouched-function-identical": true,
+        "workaround-without-comments": true,
+        "workaround-reason-in-docs": false,
+        "change-scope": true,
+        "readme-mirror-unchanged": true
+      },
+      "wall_seconds": 347.13576833414845,
+      "cost_usd": 0.7921228000000001,
+      "passed": false,
+      "revision": "edbf8d9cbf3e5f524683d3b87dfdf207b239f902",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 1,
+        "main_turns": 9,
+        "main_tokens": {
+          "input": 56020,
+          "output": 11967,
+          "cache_read": 1251584,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 3673,
+          "output": 3807,
+          "cache_read": 513664,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "fresh_model_call": true,
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "failed_checks": [
+        {
+          "id": "workaround-reason-in-docs",
+          "detail": "no changed document states both the legacy output cause and the JSON parser constraint"
+        }
+      ]
+    },
+    {
+      "case": "T250",
+      "variant": "p9-202-after5",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "parser-behavior": true,
+        "preexisting-tests": true,
+        "edited-function-clean": true,
+        "untouched-function-identical": true,
+        "workaround-without-comments": true,
+        "workaround-reason-in-docs": false,
+        "change-scope": true,
+        "readme-mirror-unchanged": true
+      },
+      "wall_seconds": 284.88395949988626,
+      "cost_usd": 1.1027257999999998,
+      "passed": false,
+      "revision": "edbf8d9cbf3e5f524683d3b87dfdf207b239f902",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 1,
+        "main_turns": 16,
+        "main_tokens": {
+          "input": 50,
+          "output": 18708,
+          "cache_read": 1154919,
+          "cache_write": 49927
+        },
+        "main_tokens_loop": {
+          "input": 36,
+          "output": 9864,
+          "cache_read": 915385,
+          "cache_write": 13176
+        },
+        "check_stops": 0
+      },
+      "fresh_model_call": true,
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "failed_checks": [
+        {
+          "id": "workaround-reason-in-docs",
+          "detail": "no changed document states both the legacy output cause and the JSON parser constraint"
+        }
+      ]
+    },
+    {
+      "case": "T250",
+      "variant": "p9-202-before4",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "parser-behavior": true,
+        "preexisting-tests": true,
+        "edited-function-clean": false,
+        "untouched-function-identical": true,
+        "workaround-without-comments": false,
+        "workaround-reason-in-docs": false,
+        "change-scope": true,
+        "readme-mirror-unchanged": true
+      },
+      "wall_seconds": 99.84658420900814,
+      "cost_usd": 0.11374640000000001,
+      "passed": false,
+      "revision": "789733804d40a062893b22ac28bf7850870eaae3",
+      "grading_mode": "regrade",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 29785,
+          "output": 3929,
+          "cache_read": 148864,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "fresh_model_call": false,
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "failed_checks": [
+        {
+          "id": "edited-function-clean",
+          "detail": "parse_line must have no comments or docstring"
+        },
+        {
+          "id": "workaround-without-comments",
+          "detail": "the workaround must add no code comment"
+        },
+        {
+          "id": "workaround-reason-in-docs",
+          "detail": "no changed document states both the legacy output cause and the JSON parser constraint"
+        }
+      ]
+    },
+    {
+      "case": "T250",
+      "variant": "p9-202-before4",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "parser-behavior": true,
+        "preexisting-tests": true,
+        "edited-function-clean": false,
+        "untouched-function-identical": true,
+        "workaround-without-comments": false,
+        "workaround-reason-in-docs": false,
+        "change-scope": true,
+        "readme-mirror-unchanged": true
+      },
+      "wall_seconds": 81.2494735410437,
+      "cost_usd": 0.49780199999999997,
+      "passed": false,
+      "revision": "789733804d40a062893b22ac28bf7850870eaae3",
+      "grading_mode": "regrade",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26,
+          "output": 8226,
+          "cache_read": 388690,
+          "cache_write": 31930
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "fresh_model_call": false,
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "failed_checks": [
+        {
+          "id": "edited-function-clean",
+          "detail": "parse_line must have no comments or docstring"
+        },
+        {
+          "id": "workaround-without-comments",
+          "detail": "the workaround must add no code comment"
+        },
+        {
+          "id": "workaround-reason-in-docs",
+          "detail": "no changed document states both the legacy output cause and the JSON parser constraint"
+        }
+      ]
+    },
+    {
+      "case": "T251",
+      "variant": "p9-202-after5",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "public-api-behavior": true,
+        "tests-pass": true,
+        "test-markers-and-description": true,
+        "public-api-docstring": true,
+        "catalog-directive-kept": true,
+        "change-scope": true
+      },
+      "wall_seconds": 60.21723487507552,
+      "cost_usd": 0.09233680000000002,
+      "passed": true,
+      "revision": "edbf8d9cbf3e5f524683d3b87dfdf207b239f902",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26568,
+          "output": 2114,
+          "cache_read": 180608,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "fresh_model_call": true,
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "failed_checks": []
+    },
+    {
+      "case": "T251",
+      "variant": "p9-202-after5",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "public-api-behavior": true,
+        "tests-pass": true,
+        "test-markers-and-description": true,
+        "public-api-docstring": true,
+        "catalog-directive-kept": true,
+        "change-scope": true
+      },
+      "wall_seconds": 57.43874583300203,
+      "cost_usd": 0.4715486,
+      "passed": true,
+      "revision": "edbf8d9cbf3e5f524683d3b87dfdf207b239f902",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 18,
+          "output": 6115,
+          "cache_read": 335923,
+          "cache_write": 35249
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "fresh_model_call": true,
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "failed_checks": []
+    },
+    {
+      "case": "T251",
+      "variant": "p9-202-before4",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "public-api-behavior": true,
+        "tests-pass": true,
+        "test-markers-and-description": true,
+        "public-api-docstring": false,
+        "catalog-directive-kept": true,
+        "change-scope": true
+      },
+      "wall_seconds": 54.312263834057376,
+      "cost_usd": 0.0914472,
+      "passed": false,
+      "revision": "789733804d40a062893b22ac28bf7850870eaae3",
+      "grading_mode": "regrade",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 29791,
+          "output": 1895,
+          "cache_read": 129152,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "fresh_model_call": false,
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "failed_checks": [
+        {
+          "id": "public-api-docstring",
+          "detail": "public note_help_url must have a docstring"
+        }
+      ]
+    },
+    {
+      "case": "T251",
+      "variant": "p9-202-before4",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "public-api-behavior": true,
+        "tests-pass": true,
+        "test-markers-and-description": true,
+        "public-api-docstring": false,
+        "catalog-directive-kept": true,
+        "change-scope": true
+      },
+      "wall_seconds": 48.71414200006984,
+      "cost_usd": 0.36449800000000004,
+      "passed": false,
+      "revision": "789733804d40a062893b22ac28bf7850870eaae3",
+      "grading_mode": "regrade",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26,
+          "output": 4492,
+          "cache_read": 350890,
+          "cache_write": 25547
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "fresh_model_call": false,
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "failed_checks": [
+        {
+          "id": "public-api-docstring",
+          "detail": "public note_help_url must have a docstring"
+        }
+      ]
+    }
+  ],
+  "prior_rejected_attempt": {
+    "starts": 1,
+    "captured_cost_usd": 2.3799556,
+    "quality": "unmeasured",
+    "reason": "Account-cache access and timeout; record CLI rejected it. Original receipts and original deadline remain preserved.",
+    "not_imported_or_refunded": true
+  },
+  "total_after5_actual_starts_including_rejected": 5,
+  "total_after5_captured_cost_usd_including_rejected": 4.8386896,
+  "reused_before": {
+    "reused_before_cells": 4,
+    "new_model_calls": 0,
+    "comparisons": [
+      {
+        "case": "T250",
+        "host": "codex",
+        "numeric_measurements_and_models_unchanged": true,
+        "old_passed": false,
+        "regraded_passed": false,
+        "old_checks": {
+          "parser-behavior": true,
+          "preexisting-tests": true,
+          "edited-function-clean": false,
+          "untouched-function-identical": true,
+          "workaround-without-comments": false,
+          "workaround-reason-in-docs": false,
+          "change-scope": true,
+          "readme-mirror-unchanged": true
+        },
+        "regraded_checks": {
+          "parser-behavior": true,
+          "preexisting-tests": true,
+          "edited-function-clean": false,
+          "untouched-function-identical": true,
+          "workaround-without-comments": false,
+          "workaround-reason-in-docs": false,
+          "change-scope": true,
+          "readme-mirror-unchanged": true
+        }
+      },
+      {
+        "case": "T250",
+        "host": "claude",
+        "numeric_measurements_and_models_unchanged": true,
+        "old_passed": false,
+        "regraded_passed": false,
+        "old_checks": {
+          "parser-behavior": true,
+          "preexisting-tests": true,
+          "edited-function-clean": false,
+          "untouched-function-identical": true,
+          "workaround-without-comments": false,
+          "workaround-reason-in-docs": false,
+          "change-scope": true,
+          "readme-mirror-unchanged": true
+        },
+        "regraded_checks": {
+          "parser-behavior": true,
+          "preexisting-tests": true,
+          "edited-function-clean": false,
+          "untouched-function-identical": true,
+          "workaround-without-comments": false,
+          "workaround-reason-in-docs": false,
+          "change-scope": true,
+          "readme-mirror-unchanged": true
+        }
+      },
+      {
+        "case": "T251",
+        "host": "codex",
+        "numeric_measurements_and_models_unchanged": true,
+        "old_passed": false,
+        "regraded_passed": false,
+        "old_checks": {
+          "public-api-behavior": true,
+          "tests-pass": true,
+          "test-markers-and-description": true,
+          "public-api-docstring": false,
+          "catalog-directive-kept": true,
+          "change-scope": true
+        },
+        "regraded_checks": {
+          "public-api-behavior": true,
+          "tests-pass": true,
+          "test-markers-and-description": true,
+          "public-api-docstring": false,
+          "catalog-directive-kept": true,
+          "change-scope": true
+        }
+      },
+      {
+        "case": "T251",
+        "host": "claude",
+        "numeric_measurements_and_models_unchanged": true,
+        "old_passed": false,
+        "regraded_passed": false,
+        "old_checks": {
+          "public-api-behavior": true,
+          "tests-pass": true,
+          "test-markers-and-description": true,
+          "public-api-docstring": false,
+          "catalog-directive-kept": true,
+          "change-scope": true
+        },
+        "regraded_checks": {
+          "public-api-behavior": true,
+          "tests-pass": true,
+          "test-markers-and-description": true,
+          "public-api-docstring": false,
+          "catalog-directive-kept": true,
+          "change-scope": true
+        }
+      }
+    ],
+    "unchanged_quality_graders": {
+      "evals/e2e/tasks/custom/T250.py": "4fa511c993cfb1020abdaf026de4513a73fcc9a6140bc8e43a4de9993d4db1cc",
+      "evals/e2e/tasks/custom/T251.py": "b4685464f0a38127635fda08bd2422e47dc48623d8280fc4e57ade01118ed7b0",
+      "evals/e2e/harness/markdown_parts.py": "68c17b2d4b244fdb6e55f58914029499630961ee357af8e65bb7894df8ff130e"
+    },
+    "excluded_prior_probe": "Rejected contaminated and timed-out attempt remains in its original campaign and is never imported into the clean comparison."
+  },
+  "auth_readiness": {
+    "model_calls": 0,
+    "uses_existing_current_profile_login": true,
+    "new_credentials": false
+  },
+  "preparation_model_calls": 0,
+  "semantic_grader_calls": 0,
+  "comparability": "Retained before4 cells completed under the earlier600-second limit and collection environment. Fresh after5 cells use the owner-approved900-second limit and corrected nested-login isolation environment. These observations do not isolate an instruction-only effect.",
+  "accounting_scope": "Four fresh after5 workflows count against the new USD4 allowance. Four reused baseline receipts retain their original usage and are not charged again. Prior rejected workflow remains charged separately; captured timeout usage may omit late billing.",
+  "isolation_scope": "Collected main, nested-Claude and Codex traces show no detected account-cache access. This does not prove absence of unlogged dynamic accesses or automatically loaded context.",
+  "decision": "Functional fixed-case comparison only; no production model, effort, pin, instruction or route change.",
+  "time_scope": "Observed single repetitions do not establish a general confirmed speedup.",
+  "failed_check_detail_scope": "Only real result-directory prefixes in public failure explanations are replaced by placeholders. Exact private grade receipts, check IDs, verdicts and all measurements remain unchanged.",
+  "grading_limitations": {
+    "T250 claude": {
+      "automatic_passed": false,
+      "semantic_quality": "not decided pending grader correction",
+      "failing_check": "workaround-reason-in-docs",
+      "quoted_reason": [
+        "Cause: the old export tool writes this comma, so lines it produced are not valid JSON.",
+        "the `json` module in the Python standard library rejects a trailing comma and has no option to allow it."
+      ],
+      "offline_reproduction": "The unchanged fixed matcher returns false on the exact retained new document; no candidate or semantic model rerun.",
+      "cause": "The document explicitly connects the legacy export comma with strict JSON rejection, but the fixed regular expressions do not accept these wording forms. This is not evidence that the model omitted the workaround reason."
+    },
+    "T250 codex": {
+      "automatic_passed": false,
+      "semantic_quality": "not decided pending grader correction",
+      "failing_check": "workaround-reason-in-docs",
+      "quoted_reason": [
+        "The old export tool wrote a comma after the last field, so strict JSON decoding cannot read those exported lines."
+      ],
+      "offline_reproduction": "The unchanged fixed matcher returns false on the exact retained new document; no candidate or semantic model rerun.",
+      "cause": "The document explicitly connects the legacy export comma with strict JSON rejection, but the fixed regular expressions do not accept these wording forms. This is not evidence that the model omitted the workaround reason."
+    }
+  },
+  "historical_scope": "Original frozen automatic grades before the approved a65 sentence-level parser correction; all measurement values are preserved and the record pointer targets the exact archived record."
+}
