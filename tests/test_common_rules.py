@@ -85,7 +85,7 @@ class CommonRulesTest(unittest.TestCase):
         self.assertIn("add no text about it", documentation)
 
     def test_일정이나_다음_실행을_기다리기_전에_지금_안전하게_확인할_방법을_먼저_찾는다(self):
-        """세션 문맥은 기다리기 전에 직접 확인하고 묻기 참조를 읽게 하며, 참조는 지금 확인할 방법과 기다릴 때 밝힐 내용을 정한다."""
+        """세션 문맥은 기다리기 전에 참조를 읽게 하고, 참조는 지금 확인할 방법과 기다릴 때 밝힐 내용을 정한다."""
         # Given
         asking = " ".join((REPO_ROOT / "instructions/asking-the-user.md").read_text(encoding="utf-8").split())
 
@@ -98,8 +98,7 @@ class CommonRulesTest(unittest.TestCase):
 
         # Then
         self.assert_in_every_context(
-            "Read, run, or measure within permissions before asking or waiting.",
-            "Before replying to unclear requirements, asking, or proposing a wait, read "
+            "Before resolving ambiguity, asking, or proposing a wait, read "
             "[asking the user]($I/asking-the-user.md).",
         )
         for step in steps:

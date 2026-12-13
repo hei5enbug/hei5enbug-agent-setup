@@ -57,8 +57,10 @@ instructions decides when to ask.
 
 ## Signs of multiple readings
 
-Inspect available evidence within permissions. A matching status label or identical branch commits do not settle
-intent. For an ambiguous count, ask which set to count before counting either.
+Inspect evidence that could settle the reading before asking. A matching status label or identical branch commits
+do not settle intent. While the reading is open, hold any dependent action, answer, or standing instruction.
+For a read-only count with two readings, you may compute both values first if you show both counts with their
+scopes when asking. Give the requested count only after the user chooses.
 
 - A word can name a tool value or describe ordinary work. "Clean up only the active workspaces" can mean
   the workspaces with board status `active` or the ones with work left. Name which workspaces each reading

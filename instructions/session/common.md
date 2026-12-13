@@ -36,11 +36,10 @@ Independent review is the exception to main-session review. Before finishing a s
 
 ## Clarification
 
-Read, run, or measure within permissions before asking or waiting.
 Before acting or answering, check for another plausible reading that changes the action, target, scope, or answer.
-If context settles it, state the reading. Otherwise ask which reading the user meant and give each effect.
+If context settles it, state the reading in one line. Otherwise ask which reading the user meant and give each effect.
 Pause dependent work until an explicit answer. Ask about other gaps or propose an improvement if you disagree.
-Before replying to unclear requirements, asking, or proposing a wait, read [asking the user](../asking-the-user.md).
+Before resolving ambiguity, asking, or proposing a wait, read [asking the user](../asking-the-user.md).
 
 ## Conditional instructions
 

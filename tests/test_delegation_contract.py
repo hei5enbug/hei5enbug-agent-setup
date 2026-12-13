@@ -27,8 +27,10 @@ def test_두_호스트는_가벼운_위임_기준과_검토_연결만_항상_받
         "Use parallel subagents at any step, including in skills, when more efficient with little or no quality loss or the user asks.",
         "Parallelize only work with independent resources",
         "Before acting or answering, check for another plausible reading that changes the action, target, scope, or answer.",
-        "If context settles it, state the reading. Otherwise ask which reading the user meant and give each effect.",
+        "If context settles it, state the reading in one line.",
+        "Otherwise ask which reading the user meant and give each effect.",
         "Pause dependent work until an explicit answer.",
+        "Before resolving ambiguity, asking, or proposing a wait, read",
         "continue authorized work in the main session",
         "Independent review is the exception to main-session review",
     ]
@@ -43,6 +45,21 @@ def test_두_호스트는_가벼운_위임_기준과_검토_연결만_항상_받
     assert "## Scheduling" not in rendered
     assert "## Reviewer selection" not in rendered
     assert "($I/independent-model-validation.md)" in rendered
+
+
+def test_count_exception_keeps_evidence_and_answer_separate():
+    """읽기 전용 집계는 질문에 두 값을 함께 보여 줄 수 있고 사용자가 선택한 뒤에 답을 확정한다."""
+    # Given
+    asking = REPO / "instructions/asking-the-user.md"
+
+    # When
+    text = " ".join(asking.read_text(encoding="utf-8").split())
+
+    # Then
+    assert "Inspect evidence that could settle the reading before asking" in text
+    assert "read-only count with two readings" in text
+    assert "show both counts with their scopes when asking" in text
+    assert "Give the requested count only after the user chooses" in text
 
 
 @pytest.mark.parametrize("host", ["codex", "claude"])

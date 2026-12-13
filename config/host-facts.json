@@ -2,37 +2,13 @@
   "comment": "Registry of host-capability statements. Add a line here after verifying the statement against the official page; tests/test_host_facts.py fails on an unregistered limitation phrase and on a verified_on older than 30 days.",
   "claims": [
     {
-      "id": "claude-clarification-prompt-guidance",
-      "host": "claude",
-      "kind": "host-fact",
-      "statement": "Claude Code 2.1.346 can add model-visible UserPromptSubmit context before processing a prompt.",
-      "doc_url": "https://code.claude.com/docs/en/hooks#userpromptsubmit",
-      "quote": "Runs when a prompt is submitted, before Claude processes it.",
-      "verified_on": "2026-12-12",
-      "lines": [
-        {"file": "docs/guards.md", "contains": "On both hosts, `UserPromptSubmit` adds clarification guidance"}
-      ]
-    },
-    {
-      "id": "codex-clarification-prompt-guidance",
-      "host": "codex",
-      "kind": "host-fact",
-      "statement": "Codex CLI 0.175.0 adds UserPromptSubmit additionalContext as developer context.",
-      "doc_url": "https://developers.openai.com/codex/hooks#userpromptsubmit",
-      "quote": "That additionalContext text is added as extra developer context.",
-      "verified_on": "2026-12-12",
-      "lines": [
-        {"file": "docs/guards.md", "contains": "On both hosts, `UserPromptSubmit` adds clarification guidance"}
-      ]
-    },
-    {
       "id": "claude-clarification-bash-denial",
       "host": "claude",
       "kind": "host-fact",
       "statement": "A Bash PreToolUse denial prevents the command on Claude Code 2.1.346.",
       "doc_url": "https://code.claude.com/docs/en/hooks#pretooluse-decision-control",
       "quote": "prevents the tool call.",
-      "verified_on": "2026-12-12",
+      "verified_on": "2026-12-13",
       "lines": [
         {"file": "docs/guards.md", "contains": "The shared Bash `PreToolUse` check can deny a branch deletion before it runs."}
       ]
@@ -41,10 +17,10 @@
       "id": "codex-clarification-bash-denial",
       "host": "codex",
       "kind": "host-fact",
-      "statement": "A Bash PreToolUse denial prevents the command on Codex CLI 0.175.0.",
+      "statement": "A Bash PreToolUse denial prevents the command on Codex CLI 0.177.3.",
       "doc_url": "https://developers.openai.com/codex/hooks#pretooluse",
       "quote": "To deny a supported tool call, return this hook-specific shape:",
-      "verified_on": "2026-12-12",
+      "verified_on": "2026-12-13",
       "lines": [
         {"file": "docs/guards.md", "contains": "The shared Bash `PreToolUse` check can deny a branch deletion before it runs."}
       ]

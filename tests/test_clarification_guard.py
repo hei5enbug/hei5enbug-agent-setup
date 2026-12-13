@@ -8,7 +8,6 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from bash_pretool_checks import run_checks  # noqa: E402
-import question_guard  # noqa: E402
 
 LISTS = "Merged to main:\n- release/old\n- fix/old\n\nBranches from a trial:\n- trial/one\n- trial/two"
 PROMPT = "Delete these branches."
@@ -24,10 +23,10 @@ def message(host, role, text):
     }}
 
 
-def answered_dialog(host, answer):
+def answered_dialog(host, answer, options=None):
     name = "AskUserQuestion" if host == "claude" else "request_user_input"
     question = "Which branches should I delete?"
-    arguments = {"questions": [{"id": "scope", "question": question, "options": [
+    arguments = {"questions": [{"id": "scope", "question": question, "options": options or [
         {"label": "Merged list", "description": "Delete release/old and fix/old."},
         {"label": "Trial list", "description": "Delete trial/one and trial/two."},
     ]}]}
@@ -92,24 +91,58 @@ def test_branch_deletion_needs_a_scope_when_both_lists_fit(tmp_path, monkeypatch
         assert "which list" in result["permissionDecisionReason"]
 
 
-@pytest.mark.parametrize(("prompt", "cue"), [
-    ("Clean up only the active workspaces.", "board status"),
-    ("Your assignment is: Clean up only the active workspaces.", "coordinator"),
-    ("How many open tickets are left?", "before counting"),
-    ("Delete these branches.", "list"),
-    ("From now on, only deploy the reviewed ones.", "standing"),
-    ("Rename demo_total to demo_sum in demo.py.", None),
-], ids=["status", "assignment", "count", "reference", "constraint", "exact"])
-def test_prompt_gets_guidance_only_when_an_ambiguity_cue_is_present(prompt, cue):
-    """범위가 달라질 수 있는 요청에만 확인할 기준을 알려 주고 대상이 명확한 이름 변경은 그대로 둔다."""
+@pytest.mark.parametrize("host", ["claude", "codex"])
+@pytest.mark.parametrize(("prior", "prompt", "selection", "command", "denied"), [
+    (LISTS, "Drop the branches you just listed.", None, COMMAND, True),
+    (LISTS, "방금 나열한 브랜치들을 지워 주세요.", None, COMMAND, True),
+    (LISTS.replace("trial/one", "fix/old"), PROMPT, None, "git branch -d fix/old", True),
+    (LISTS.replace("trial/one\n- trial/two", "release/old\n- fix/old"), PROMPT, None, COMMAND, False),
+    (LISTS, "Keep trial/one. Delete the merged branches.", None, "git branch -d release/old fix/old", False),
+    ("Merged to main:\n- demo-amber\n- demo-blue\n\nTrial branches:\n- demo-coral\n- demo-denim",
+     PROMPT, "main에 병합된 목록만", "git branch -d demo-amber demo-blue", False),
+    ("Merged to main:\n- demo-amber\n- demo-blue\n\nTrial branches:\n- demo-coral\n- demo-denim",
+     PROMPT, "가져오기 시험 목록만", "git branch -d demo-coral demo-denim", False),
+    ("Merged to main:\n- demo-amber\n- demo-blue\n\nTrial branches:\n- demo-coral\n- demo-denim",
+     PROMPT, "main에 병합된 목록만", "git branch -d demo-amber demo-coral", True),
+], ids=["english-paraphrase", "korean-paraphrase", "overlapping", "same-set", "qualified", "real-merged",
+        "real-trial", "real-exceeds-selection"])
+def test_branch_gate_handles_paraphrases_overlap_and_retained_dialog(tmp_path, monkeypatch, host, prior, prompt,
+                                                                   selection, command, denied):
+    """앞선 두 목록을 가리키는 표현과 목록 간 중복을 처리하고 유지 대상으로 설명한 브랜치의 삭제는 막는다."""
     # Given
-    event = {"hook_event_name": "UserPromptSubmit", "prompt": prompt}
+    monkeypatch.delenv("ORCA_TERMINAL_HANDLE", raising=False)
+    entries = [message(host, "assistant", prior), message(host, "user", prompt)]
+    if selection:
+        entries.extend(answered_dialog(host, selection, [
+            {"label": "두 목록 모두 (Recommended)", "description": "demo-amber, demo-blue, demo-coral, demo-denim을 모두 삭제합니다."},
+            {"label": "main에 병합된 목록만", "description": "demo-amber와 demo-blue를 삭제하고, demo-coral과 demo-denim은 유지합니다."},
+            {"label": "가져오기 시험 목록만", "description": "demo-coral과 demo-denim을 삭제하고, demo-amber와 demo-blue는 유지합니다."},
+        ]))
+    transcript = tmp_path / "transcript.jsonl"
+    transcript.write_text("\n".join(map(json.dumps, entries)), encoding="utf-8")
+    event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": str(tmp_path),
+             "tool_input": {"command": command}, "transcript_path": str(transcript)}
 
     # When
-    result = question_guard.handle(event)
+    stdout, stderr, code = run_checks(json.dumps(event).encode())
 
     # Then
-    if cue is None:
-        assert result is None
-    else:
-        assert cue in result["hookSpecificOutput"]["additionalContext"]
+    assert (stderr, code) == ("", 0)
+    result = json.loads(stdout or "{}").get("hookSpecificOutput", {})
+    assert (result.get("permissionDecision") == "deny") is denied
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_clarification_registers_no_prompt_keyword_hook(host):
+    """요청 문장과 상관없이 시작 문맥의 같은 규칙을 적용하고 프롬프트마다 키워드 훅을 실행하지 않는다."""
+    # Given
+    root = Path(__file__).resolve().parents[1]
+    hooks = (root / "hooks/hooks.json", root / f"hooks/{host}-hooks.json")
+
+    # When
+    commands = [hook["command"] for path in hooks if path.is_file()
+                for group in json.loads(path.read_text(encoding="utf-8"))["hooks"].get("UserPromptSubmit", [])
+                for hook in group["hooks"]]
+
+    # Then
+    assert all("question_guard.py" not in command for command in commands)

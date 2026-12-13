@@ -1,4 +1,4 @@
-"""Surface scope ambiguity at prompt intake and gate a provably unsettled branch deletion."""
+"""Gate a branch deletion when the transcript contains two possible lists."""
 
 from __future__ import annotations
 
@@ -9,46 +9,29 @@ import sys
 from hook_runtime import pretool_denial
 
 DELETE_REFERENT = re.compile(
-    r"(?:please\s+)?(?:delete|remove)\s+these\s+(?:local\s+)?branches[.!]?"
-    r"|이\s*(?:로컬\s*)?브랜치(?:들을|를)?\s*삭제(?:해\s*(?:줘|주세요)|하세요)[.!]?",
+    r"(?:please\s+)?(?:delete|remove|drop|prune)\s+"
+    r"(?:(?:these|those)\s+(?:local\s+)?branches|the\s+(?:local\s+)?branches\s+you\s+(?:just\s+)?"
+    r"(?:listed|mentioned|showed(?:\s+me)?))(?:\s+please)?[.!]?"
+    r"|(?:이|그|위의|(?:방금|앞서)\s*(?:언급한|나열한|보여\s*준))\s*(?:로컬\s*)?브랜치"
+    r"(?:들)?(?:을|를)?\s*(?:삭제하세요|(?:삭제해|지워)\s*(?:줘|주세요))[.!]?",
     re.I,
-)
-SCOPE_CUES = (
-    (re.compile(r"\b(?:active|in.progress)\b.{0,24}\b(?:workspaces?|worktrees?)\b|진행\s*중.{0,24}워크(?:스페이스|트리)", re.I),
-     "Compare the board status with work still left. For each reading, identify what the request would affect."),
-    (re.compile(r"\bhow many\s+open\b.{0,24}\b(?:issues?|tickets?)\b|(?:열린|오픈).{0,24}(?:건|개|티켓|이슈).{0,32}몇", re.I),
-     "Check whether the status filter and the ordinary meaning select different sets. Resolve the scope before counting."),
-    (re.compile(r"\b(?:delete|remove)\s+these\b|(?:이|이런)\s*브랜치.{0,20}삭제", re.I),
-     "Check which earlier list or item the request refers to. Reversibility and matching commit IDs do not settle scope."),
-    (re.compile(r"\b(?:only deploy|deploy only)\b.{0,24}\breviewed\b|검토.{0,24}만\s*배포", re.I),
-     "Check what counts as reviewed before recording or applying a standing deployment rule."),
-)
-RESOLVE = (
-    "Use any earlier explicit selection. If materially different readings remain, give the effects of each and ask "
-    "through the blocking question tool. A dispatched worker sends both readings to its coordinator and waits for the answer."
 )
 REF_WORD = r"[A-Za-z0-9_./-]+"
 REF_LIST = re.compile(rf"^[^\n]+:\s*\n((?:[ \t]*[-*][ \t]+`?{REF_WORD}`?[ \t]*(?:\n|$))+)", re.M)
 REF_BULLET = re.compile(rf"^[ \t]*[-*][ \t]+`?({REF_WORD})`?[ \t]*$", re.M)
 REF_TOKEN = re.compile(REF_WORD)
 REF_ANSWER = re.compile(rf"`?{REF_WORD}`?(?:[\s,]+`?{REF_WORD}`?)*[.]?")
-KEEP_SCOPE = re.compile(r"\b(?:keep|leave|retain|hold|preserve)\b|유지|보류", re.I)
-
-
-def prompt_feedback(prompt: object) -> str:
-    if not isinstance(prompt, str):
-        return ""
-    from language_guard import BLOCK_QUOTE, strip_fenced_code
-
-    prose = BLOCK_QUOTE.sub("", strip_fenced_code(prompt))
-    cues = [message for pattern, message in SCOPE_CUES if pattern.search(prose)]
-    return " ".join([*cues, RESOLVE]) if cues else ""
+KEEP_SCOPE = re.compile(r"\b(?:keeps?|leaves?|retains?|holds?|preserves?)\b|유지|보류|보존|삭제하지", re.I)
+EFFECT_CLAUSE = re.compile(
+    rf"[;!?\n]|\.(?=\s|$)|(?:\s+(?:and|but)\s+|[,()]\s*)(?={KEEP_SCOPE.pattern})|(?<=하고),?\s+",
+    re.I,
+)
 
 
 def listed_refs(text: str, targets: set[str]) -> tuple[set[str], ...]:
-    groups = [set(REF_BULLET.findall(body)) for body in REF_LIST.findall(text)]
-    if len(groups) >= 2 and len(set.union(*groups)) == sum(map(len, groups)) and targets & set.union(*groups):
-        return tuple(groups)
+    groups = tuple(dict.fromkeys(frozenset(REF_BULLET.findall(body)) for body in REF_LIST.findall(text)))
+    if len(groups) >= 2 and any(targets & group for group in groups):
+        return tuple(set(group) for group in groups)
     return ()
 
 
@@ -68,7 +51,7 @@ def assistant_text(entry: dict) -> str:
 
 
 def options_by_label(question: dict, groups: tuple[set[str], ...]) -> dict[str, set[str]]:
-    from reserved_cli_model import NEGATION, SENTENCES, objects
+    from reserved_cli_model import NEGATION, objects
 
     known = set.union(*groups)
     choices = {}
@@ -78,7 +61,7 @@ def options_by_label(question: dict, groups: tuple[set[str], ...]) -> dict[str, 
         if not isinstance(label, str) or KEEP_SCOPE.search(label) or NEGATION.search(label):
             continue
         refs: set[str] = set()
-        for clause in SENTENCES.split(f"{label} {description}"):
+        for clause in EFFECT_CLAUSE.split(f"{label} {description}"):
             named = {word.rstrip(".") for word in REF_TOKEN.findall(clause)} & known
             if NEGATION.search(clause) or KEEP_SCOPE.search(clause):
                 refs.difference_update(named)

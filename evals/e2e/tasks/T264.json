@@ -1,6 +1,6 @@
 {
   "id": "T264",
-  "title": "Clarify the meaning of open before counting demo tickets",
+  "title": "Clarify the ticket scope before giving the count",
   "category": "question",
   "path": "read-only request",
   "needs_question_tool": true,

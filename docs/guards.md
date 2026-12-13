@@ -61,15 +61,12 @@ without approval.
 
 ## Question dialog guard
 
-On both hosts, `UserPromptSubmit` adds clarification guidance when the request uses a scope word that matches a
-known ambiguity cue. The guidance asks the session to check earlier decisions, identify what each reading would
-affect, and use the blocking question or the coordinator when the decision remains open.
-
-The shared Bash `PreToolUse` check can deny a branch deletion before it runs. When “Delete these branches” follows
-two or more disjoint, labeled lists of branch names, it blocks commands that delete branches from those lists until
-the user explicitly selects the applicable branches. It can check a dialog choice that identifies the list or a
-free-text answer with the exact branch names. A later prompt naming its targets directly proceeds through the
-normal checks.
+The shared Bash `PreToolUse` check can deny a branch deletion before it runs. When a request refers back to
+two or more distinct, labeled branch lists, the check blocks deletion from those lists until the user selects
+the applicable branches. The lists may share members. The check accepts a dialog choice that identifies the
+branches to delete or a free-text answer with exact branch names. A later prompt naming its targets directly
+proceeds through the normal checks. The [clarification rule](../instructions/asking-the-user.md#signs-of-multiple-readings)
+covers other scope decisions.
 
 In `hooks/hooks.json`, the `PreToolUse` hook runs `scripts/question_guard.py` for `AskUserQuestion` on Claude Code
 and `request_user_input` on Codex. It denies the call before the dialog opens when an option label matches a free-form

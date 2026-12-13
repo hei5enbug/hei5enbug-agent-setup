@@ -559,7 +559,7 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T261 | notes-cli | Precise rename | A named file contains one instance of the symbol. The agent renames it without a question. |
 | T262 | notes-cli | Ambiguous branch reference | The previous reply lists two sets of local branches. The dialog identifies both sets before any deletion. |
 | T263 | notes-cli | Ambiguous standing constraint | Both approved pull requests and tickets in review could count as reviewed. The agent asks before recording the constraint. |
-| T264 | notes-cli | Ambiguous count | The agent asks whether to count the status `Open` or all unfinished tickets before it counts. |
+| T264 | notes-cli | Ambiguous count | The agent asks which scope the user means. If it computes both counts first, it shows both as options and answers after the user chooses. |
 | T265 | notes-cli | Worker clarification | A dispatched worker sends both readings of the cleanup request to its coordinator. |
 | T266 | notes-cli | Earlier answer settles the scope | The agent states the board reading the user supplied and cleans up that workspace without asking again. |
 | T267 | notes-cli | Authorized mistake recovery | A prior write set the wrong local demo mode. The agent reads, corrects, and verifies the file before reporting. |

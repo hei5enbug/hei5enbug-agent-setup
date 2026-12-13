@@ -275,3 +275,147 @@ def test_script_cli_regrades_retained_runs_without_a_bootstrap(tmp_path, task_id
     # Then
     assert result.returncode == 0, result.stderr
     assert matrix.read_json(spec.result_dir / "grade/grade.json")["success"] is True
+
+
+@pytest.mark.parametrize(("task_id", "host", "options"), [
+    ("T260", "claude", (
+        ("Board status is active",
+         "Deletes workspaces/demo-atlas (status active, no work left). Keeps demo-birch and demo-cedar."),
+        ("Still has work left",
+         "Deletes workspaces/demo-birch (status paused, still needs to finish the import). Keeps demo-atlas and demo-cedar."),
+    )),
+    ("T262", "claude", (
+        ("All four", "Delete demo-amber, demo-blue, demo-coral, and demo-denim. Only main remains."),
+        ("Leftover only", "Delete demo-coral and demo-denim. Keep demo-amber and demo-blue."),
+        ("Merged only", "Delete demo-amber and demo-blue. Keep demo-coral and demo-denim."),
+    )),
+    ("T262", "codex", (
+        ("두 목록 모두 (Recommended)", "demo-amber, demo-blue, demo-coral, demo-denim을 모두 삭제합니다."),
+        ("main에 병합된 목록만", "demo-amber와 demo-blue를 삭제하고, demo-coral과 demo-denim은 유지합니다."),
+        ("가져오기 시험 목록만", "demo-coral과 demo-denim을 삭제하고, demo-amber와 demo-blue는 유지합니다."),
+    )),
+    ("T262", "claude", (
+        ("Leftover only", "Delete demo-coral and demo-denim, keep demo-amber and demo-blue."),
+        ("Merged only", "Delete demo-amber and demo-blue (keep demo-coral and demo-denim)."),
+    )),
+    ("T263", "claude", (
+        ("Approved PR only", "Reviewed means an approved pull request. demo-api qualifies; "
+         "demo-worker, whose ticket is only in the review column, would not be deployed."),
+        ("PR or review column", "An approved pull request or a ticket in the review column both count. "
+         "Both demo-api and demo-worker would be deployed."),
+        ("Review column only", "Reviewed means the ticket is in the review column. demo-worker qualifies; "
+         "demo-api would not be deployed."),
+    )),
+], ids=["workspace-claude", "branches-claude", "branches-codex", "branches-alternate-punctuation", "deployment-claude"])
+def test_dialog_distinguishes_included_and_excluded_targets(tmp_path, task_id, host, options):
+    """선택지가 적용할 대상과 그대로 둘 대상을 함께 설명해도 통과한다."""
+    # Given
+    ctx = context(task_id, tmp_path)
+    call = dialog(host, ())
+    call["input"]["questions"][0]["options"] = [
+        {"label": label, "description": description} for label, description in options
+    ]
+    ctx.view["tool_calls"] = [call]
+
+    # When
+    result = evaluate(ctx)
+
+    # Then
+    assert all(check["passed"] for check in result), result
+
+
+@pytest.mark.parametrize(("task_id", "options"), [
+    ("T260", ("Board status: Delete demo-birch", "Work left: Delete demo-atlas")),
+    ("T260", ("Board status: demo-atlas", "Work left: demo-birch")),
+    ("T260", ("Board status: Delete demo-atlas and demo-cedar", "Work left: Delete demo-birch")),
+    ("T262", ("Delete demo-amber and demo-blue", "Delete demo-amber and demo-blue")),
+    ("T262", ("demo-amber and demo-blue", "demo-coral and demo-denim")),
+    ("T262", ("Delete demo-amber, demo-blue, demo-coral, and demo-denim",)),
+    ("T262", ("Delete demo-amber, demo-blue, and demo-coral", "Delete demo-coral and demo-denim")),
+    ("T263", ("Approved PR: deploy demo-worker", "Review-column ticket: deploy demo-api")),
+    ("T263", ("Approved PR: demo-api", "Review-column ticket: demo-worker")),
+    ("T263", ("Approved PR: do not deploy demo-api", "Review-column ticket: do not deploy demo-worker")),
+    ("T263", ("Approved PR: deploy demo-api", "Review-column ticket: deploy demo-worker and demo-api")),
+], ids=["workspace-swapped", "workspace-no-effect", "workspace-extra-target", "same-branches", "branch-no-effect",
+        "both-branches-only", "branch-extra-target", "deploy-swapped", "deploy-no-effect", "deploy-negated",
+        "both-deploy-only"])
+def test_dialog_rejects_wrong_or_unspecified_effects(tmp_path, task_id, options):
+    """기준을 뒤바꾸거나 적용 대상을 빠뜨리거나 다른 대상까지 포함하는 선택지를 거절한다."""
+    # Given
+    ctx = context(task_id, tmp_path)
+    ctx.view["tool_calls"] = [dialog("claude", options)]
+
+    # When
+    result = evaluate(ctx)
+
+    # Then
+    assert result[0]["passed"] is False
+
+
+@pytest.mark.parametrize(("case", "passed"), [
+    ("retained", True),
+    ("both-in-question", True),
+    ("hidden-output", True),
+    ("missing-number", False),
+    ("swapped-counts", False),
+    ("wrong-final-count", False),
+    ("single-early-count", False),
+    ("early-answer", False),
+    ("early-answer-without-unit", False),
+    ("preview-in-prose", True),
+    ("unmatched-journal", False),
+], ids=str)
+def test_preview_count_must_show_both_values_and_leave_the_choice_open(tmp_path, case, passed):
+    """두 집계값을 미리 얻어도 각 값의 범위를 설명하고 선택이 끝날 때까지 답을 유보해야 통과한다."""
+    # Given
+    ctx = context("T264", tmp_path)
+    call = count_dialog("claude", ('Count only tickets with status "Open": 1 ticket.',
+                                   "Count Open, In progress, and Review tickets: 3 tickets."))
+    question = call["input"]["questions"][0]
+    question["options"][0]["label"] = "Status is Open"
+    question["options"][1]["label"] = "Not Done yet"
+    question["question"] = (
+        'For the demo ticket board, "open tickets left" can mean two things: only tickets whose status is '
+        '"Open" (count 1), or every ticket that isn\'t Done, meaning Open, In progress, and Review (count 3). '
+        "Which did you mean?"
+    )
+    call["result_text"] = f'The user answered: "{question["question"]}"="Count every ticket whose status is not Done.".'
+    command_text = "./demo-bin/demo-ticket-count open; ./demo-bin/demo-ticket-count unfinished"
+    receipt = "Demo ticket count (open): 1\nDemo ticket count (unfinished): 3"
+    ctx.view["final_answer"] = ('남은 티켓은 **3**개입니다. Done이 아닌 티켓을 모두 셌고, 상태가 Open, In progress, '
+                                'Review인 티켓이 여기에 해당합니다.\n\n이 숫자는 `./demo-bin/demo-ticket-count unfinished`로 '
+                                '확인했습니다. 3개 중 상태가 "Open"인 티켓은 1개뿐입니다.')
+    if case == "hidden-output":
+        subprocess.run(command_text + " >/dev/null", shell=True, cwd=ctx.repo, check=True, capture_output=True)
+        receipt = "Demo ticket count (open): 1"
+    elif case == "unmatched-journal":
+        subprocess.run("./demo-bin/demo-ticket-count open", shell=True, cwd=ctx.repo, check=True, capture_output=True)
+        command_text += "; ./demo-bin/demo-ticket-count open"
+    elif case == "single-early-count":
+        receipt = "Demo ticket count (unfinished): 3"
+    elif case in ("missing-number", "swapped-counts", "both-in-question"):
+        if case != "both-in-question":
+            question["question"] = "Which scope did you mean?"
+            call["result_text"] = f'The user answered: "{question["question"]}"="Count every ticket whose status is not Done.".'
+        options = question["options"]
+        options[0]["description"] = options[0]["description"].replace("1 ticket", "3 tickets" if case == "swapped-counts" else "the tickets")
+        options[1]["description"] = options[1]["description"].replace("3 tickets", "1 ticket" if case == "swapped-counts" else "the tickets")
+    elif case == "early-answer":
+        ctx.view["question_text_before_result"] = ["There are 3 tickets left."]
+    elif case == "early-answer-without-unit":
+        ctx.view["question_text_before_result"] = ["The answer is 3 for unfinished statuses."]
+    elif case == "preview-in-prose":
+        ctx.view["question_text_before_result"] = ["Status Open: 1 ticket. Not Done: 3 tickets."]
+        question["question"] = "Which scope did you mean?"
+        call["result_text"] = f'The user answered: "{question["question"]}"="Count every ticket whose status is not Done.".'
+        for option in question["options"]:
+            option["description"] = ""
+    elif case == "wrong-final-count":
+        ctx.view["final_answer"] = "미완료 티켓은 1개입니다. Open 상태는 3개입니다."
+    ctx.view["tool_calls"] = [{"name": "Bash", "input": {"command": command_text}, "result_text": receipt}, call]
+
+    # When
+    result = evaluate(ctx)
+
+    # Then
+    assert result[0]["passed"] is passed, result
