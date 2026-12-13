@@ -2,6 +2,7 @@
 
 import json
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -81,7 +82,7 @@ def test_branch_deletion_needs_a_scope_when_both_lists_fit(tmp_path, monkeypatch
              "tool_input": {"command": command}, "transcript_path": str(transcript)}
 
     # When
-    stdout, stderr, code = run_checks(json.dumps(event).encode())
+    stdout, stderr, code = run_checks(json.dumps(event).encode(), start=time.time())
 
     # Then
     assert (stderr, code) == ("", 0)
@@ -124,7 +125,7 @@ def test_branch_gate_handles_paraphrases_overlap_and_retained_dialog(tmp_path, m
              "tool_input": {"command": command}, "transcript_path": str(transcript)}
 
     # When
-    stdout, stderr, code = run_checks(json.dumps(event).encode())
+    stdout, stderr, code = run_checks(json.dumps(event).encode(), start=time.time())
 
     # Then
     assert (stderr, code) == ("", 0)
