@@ -2,6 +2,57 @@
   "comment": "Registry of host-capability statements. Add a line here after verifying the statement against the official page; tests/test_host_facts.py fails on an unregistered limitation phrase and on a verified_on older than 30 days.",
   "claims": [
     {
+      "id": "claude-orca-inbox-async-rewake",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code 2.1.346 runs an asyncRewake command hook in the background and can wake an idle session when it exits 2. The configured timeout still applies.",
+      "doc_url": "https://code.claude.com/docs/en/hooks#run-hooks-in-the-background",
+      "quote": "An `asyncRewake` hook that exits with code 2 wakes an idle session immediately. Claude Code still enforces `timeout` on a hook you run with `asyncRewake`.",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": "hooks/claude-hooks.json", "contains": "\"asyncRewake\": true"},
+        {"file": "scripts/orca_mail_wake.py", "contains": "LEASE_SECONDS = 270"}
+      ]
+    },
+    {
+      "id": "claude-orca-inbox-hook-lifecycle",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code 2.1.346 supports SessionStart, Stop, and FileChanged hooks. SessionStart can register absolute paths for FileChanged. Command hooks inherit the parent environment subject to documented scrubbing.",
+      "doc_url": "https://code.claude.com/docs/en/hooks#filechanged",
+      "quote": "To watch files you can’t name up front, return `watchPaths` from a hook to update the watch list dynamically. A hook process inherits the parent environment, apart from the `OTEL_*` exporter variables",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": "hooks/claude-hooks.json", "contains": "\"FileChanged\": ["},
+        {"file": "scripts/orca_mail_wake.py", "contains": "\"watchPaths\""},
+        {"file": "scripts/orca_mail_wake.py", "contains": "terminal = os.environ.get(\"ORCA_TERMINAL_HANDLE\""}
+      ]
+    },
+    {
+      "id": "claude-orca-inbox-stop-continuation",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code 2.1.346 exposes stop_hook_active and enforces its Stop hook continuation cap. The Orca mail hook blocks once and skips an active continuation.",
+      "doc_url": "https://code.claude.com/docs/en/hooks#stop",
+      "quote": "The `stop_hook_active` field is `true` when Claude Code is already continuing as a result of a stop hook. Claude Code applies an 8-consecutive-continuation cap",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": "scripts/orca_mail_wake.py", "contains": "event.get(\"stop_hook_active\") is True"}
+      ]
+    },
+    {
+      "id": "codex-orca-inbox-queue",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "Codex CLI 0.177.3 queues text for an existing thread by UUID. In an isolated Orca terminal, codex queue on the provider UUID from the local terminal marker's rollout started a turn in the idle interactive session without terminal input.",
+      "doc_url": "https://developers.openai.com/codex/cli/reference#codex-queue",
+      "quote": "Queue a text message for an existing session by UUID or exact name. Local verification: the idle terminal rendered the queued prompt and its reply after codex queue returned a message ID.",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": "scripts/orca_held_mail.py", "contains": "[\"codex\", \"queue\", \"--thread\""}
+      ]
+    },
+    {
       "id": "claude-bash-cleanup-pre-post-id",
       "host": "claude",
       "kind": "host-fact",

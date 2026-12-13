@@ -110,6 +110,20 @@ def test_호스트_명령은_화면을_한_번_읽어_열린_대화상자나_입
         assert "orca orchestration send" not in reason
 
 
+def test_terminal_send_does_not_treat_the_mail_route_as_local(orca):
+    """터미널 입력의 메일 경로를 거부하고 로컬 터미널을 조회하지 않는다."""
+    # given
+    calls = orca()
+
+    # when
+    decision = run(f"{RELOAD} --on demo-peer")
+
+    # then
+    assert decision["permissionDecision"] == "deny"
+    assert "orca orchestration send" in decision["permissionDecisionReason"]
+    assert calls == []
+
+
 @pytest.mark.parametrize(("failure", "check_count"), [
     pytest.param({"record": OSError("unreadable record")}, 1, id="대상 기록을 읽을 수 없으면 허용한다"),
     pytest.param({"record": result({"handle": "term_demo-b", "agentIdentity": "claude"})}, 1,
@@ -262,3 +276,21 @@ def test_알림이_남은_터미널에는_모든_조건을_확인한_경우에�
             )
         else:
             assert f"orca orchestration send --to {WAKE_TERMINAL}" in decision["permissionDecisionReason"]
+
+
+def test_manual_wake_defers_to_the_running_inbox_watcher(orca, wake_records, monkeypatch):
+    """수신 세션의 메일함 감시가 동작 중이면 유휴 상태여도 터미널 알림을 다시 입력하지 않는다."""
+    # given
+    import orca_held_mail as mail
+
+    wake_records(composer=("2026-12-04T00:00:02+00:00", ""), turn="idle")
+    monkeypatch.setattr(mail, "watching", lambda handle, session: (handle, session) == (WAKE_TERMINAL, "demo-session"))
+    calls = orca(record=result({"handle": WAKE_TERMINAL, "agentIdentity": "claude"}))
+
+    # when
+    decision = run(f"orca terminal send --terminal {WAKE_TERMINAL} --text {shlex.quote(WAKE_NOTICE)} --enter")
+
+    # then
+    assert decision["permissionDecision"] == "deny"
+    assert "watching its Orca inbox" in decision["permissionDecisionReason"]
+    assert [call[2] for call in calls] == ["show"]

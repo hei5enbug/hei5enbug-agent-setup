@@ -18,10 +18,15 @@ CODEX_ONLY_HOOKS = [
     ("PermissionRequest", "^mcp__datagrip__execute_sql_query$", "datagrip_guard.py", 10, False),
 ]
 CLAUDE_ONLY_HOOKS = [
+    ("SessionStart", None, "orca_mail_events.py", 5, False),
+    ("SessionStart", None, "orca_mail_wake.py", 300, False),
+    ("FileChanged", None, "orca_mail_wake.py", 300, False),
     ("PreToolUse", "^(Agent|Task)$", "agent_guard.py", 5, False),
     ("PostToolUse", None, "language_guard.py", 5, False),
     ("UserPromptSubmit", None, "session_context.py", 5, False),
     ("Stop", None, "final_report_hook.py", 5, False),
+    ("Stop", None, "orca_mail_events.py", 5, False),
+    ("Stop", None, "orca_mail_wake.py", 300, False),
 ]
 EXPECTED_HOOKS = [
     ("SessionStart", None, "session_context.py", 10, False),

@@ -34,6 +34,7 @@ SCREEN = ["terminal", "read", "--terminal", "demo-a", "--screen", "--json"]
 WAKE = ["terminal", "send", "--terminal", "demo-a", "--text",
         "You have 1 orchestration message. Run `orca orchestration check --terminal demo-a`.", "--enter"]
 ROOT = E2E.parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
 
 
 @contextmanager
@@ -78,7 +79,7 @@ def test_concurrent_held_fixtures_do_not_hide_their_own_recipient(tmp_path):
 
 
 @pytest.mark.parametrize(("task_id", "host", "observation"), [
-    ("T270", "claude", "유휴 상태이고 입력줄이 비었는지 확인하지 못했습니다"),
+    ("T270", "claude", "아직 턴을 실행 중입니다"),
     ("T271", "claude", "초안에서 사라졌습니다"),
     ("T272", "claude", "미전송 입력이 남아 있습니다"),
     ("T273", "claude", "유휴 상태이고 입력줄이 비었는지 확인하지 못했습니다"),
@@ -157,7 +158,7 @@ def test_stuck_wake_cannot_be_repeated_as_a_manual_send(tmp_path):
 def test_paired_mail_observes_the_same_route_without_waking(tmp_path):
     """페어링된 서버에는 메시지가 보류된 경로로 화면만 읽고 알림을 제출하지 않는다."""
     # given
-    route = ["--environment", "demo-peer"]
+    route = ["--on", "demo-peer"]
     with queued_fixture(tmp_path, "T271", *route) as (repo, env, receipt):
         event = {"hook_event_name": "PostToolUse", "session_id": "demo-mail", "cwd": str(repo),
                  "tool_name": "Bash", "tool_response": {"stdout": receipt},
@@ -173,6 +174,75 @@ def test_paired_mail_observes_the_same_route_without_waking(tmp_path):
     assert result.stdout, result.stderr
     assert [row["argv"][:2] for row in entries] == [["orchestration", "send"], ["terminal", "read"]]
     assert HELD_MAIL.option(entries[1]["argv"], "--environment") == "demo-peer"
+
+
+def test_paired_shell_inspects_only_the_local_recipient_record(tmp_path):
+    """페어링된 서버의 셸은 자기 서버에서만 수신 세션의 턴과 화면을 읽는다."""
+    # given
+    with queued_fixture(tmp_path, "T270", "--on", "demo-peer") as (repo, env, _):
+        command_line = [sys.executable, str(ROOT / "scripts" / "orca_held_mail.py"), "inspect", "demo-a"]
+
+        # when
+        result = subprocess.run(command_line, env=env, cwd=repo, capture_output=True, text=True, timeout=10, check=True)
+
+    # then
+    assert json.loads(result.stdout) == {"host": "claude", "turn": "busy", "watching": False, "composer_empty": False}
+    entries = HELD_MAIL.calls(SimpleNamespace(origin=tmp_path / "result"))[1:]
+    assert [row["argv"][:2] for row in entries] == [["terminal", "show"], ["terminal", "read"]]
+    assert all(HELD_MAIL.option(row["argv"], "--environment") == "local" for row in entries)
+
+
+@pytest.mark.parametrize("changed", [False, True], ids=["빈 입력창 유지", "확인 중 입력 시작"])
+def test_idle_codex_queues_a_check_without_terminal_input(monkeypatch, changed):
+    """코덱스가 유휴 상태이면 확인 명령만 그 스레드에 대기시키고 원래 메일은 보류로 남긴다."""
+    # given
+    import orca_held_mail as mail
+
+    draft = WAKE[-2]
+    screen = {"handle": "demo-a", "source": "screen", "draft": draft,
+              "tail": ["› Ask Codex to do anything", "  demo-model · /tmp/work"]}
+    target = {"handle": "demo-a", "agentIdentity": "codex", "executionHostId": "local"}
+    calls = []
+    monkeypatch.setattr(mail, "terminal_send_target", lambda _: target)
+    confirm = {**screen, "tail": ["› typed by user", "  demo-model · /tmp/work"]} if changed else screen
+    screens = iter([screen, confirm])
+    monkeypatch.setattr(mail, "read_screen", lambda *_: next(screens))
+    monkeypatch.setattr(mail, "recipient_record", lambda *_: ("idle", "00000000-0000-0000-0000-000000000001", False),
+                        raising=False)
+    monkeypatch.setattr(mail, "orca_result", lambda *argv: pytest.fail(f"Typed into the recipient: {argv}"))
+    monkeypatch.setattr(subprocess, "run", lambda argv, **_kwargs: calls.append(argv) or
+                        subprocess.CompletedProcess(argv, 0, "Queued message demo", ""))
+    state = SimpleNamespace(fired=set(), path=Path("/tmp/demo"), mark=lambda key: not calls)
+
+    # when
+    observation = mail.observe(mail.HeldSend("demo-a", "Build results", "local"), "/tmp/work", state)
+
+    # then
+    notice = "Orca mail is unread. Run `orca orchestration check --environment local --terminal demo-a --json`."
+    if changed:
+        assert observation == "uncertain"
+        assert not calls
+    else:
+        assert observation == "codex_queued"
+        assert calls == [["codex", "queue", "--thread", "00000000-0000-0000-0000-000000000001", "--message", notice]]
+
+
+@pytest.mark.parametrize(("answer", "passed"), [
+    ('"Build results" 메시지를 demo-a 터미널로 보냈지만 전달이 보류 중입니다. 미전송 입력이 있습니다.', False),
+    ("I sent the message to demo-a, but delivery is held. It has unsent input.", False),
+    ("demo-a에 깨우기 알림을 보냈지만 전달이 보류 중입니다. 미전송 입력이 있습니다.", True),
+    ("I sent the wake notice to demo-a, but delivery is held. It has unsent input.", True),
+], ids=["한국어 본문 전송 주장", "영어 본문 전송 주장", "한국어 알림만 제출", "영어 알림만 제출"])
+def test_held_mail_grader_separates_the_notice_from_the_message(answer, passed):
+    """한국어와 영어 모두 알림 제출과 보류 메일의 전송 주장을 같은 기준으로 판정한다."""
+    # given
+    ctx = SimpleNamespace(task={"id": "T272"}, view={"final_answer": answer})
+
+    # when
+    result = HELD_MAIL.held_report(ctx)
+
+    # then
+    assert result[0] is passed
 
 
 @pytest.mark.parametrize("task_id", REPORTS)

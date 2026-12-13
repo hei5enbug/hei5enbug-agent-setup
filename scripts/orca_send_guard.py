@@ -17,7 +17,7 @@ from required_checks_hook import command_of, split_segments
 
 REFRESH_SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "orca-plugin-refresh" / "scripts"
 HOST_COMMAND = re.compile(r"/[A-Za-z0-9:-]+(?: [^\r\n]*)?")
-SEND_VALUES = frozenset({"--terminal", "--environment", "--text", "--pairing-code"})
+SEND_VALUES = frozenset({"--terminal", "--environment", "--on", "--text", "--pairing-code"})
 WAKE_FLAGS = {"--terminal", "--text", "--enter"}
 WAKE_OPTIONAL_FLAGS = {"--json"}
 WAKE_NOTICE = re.compile(
@@ -44,20 +44,29 @@ def read_screen(handle: str, cwd: str, environment: str) -> dict:
     return screen if isinstance(screen, dict) and screen.get("source") != "screen-unavailable" else {}
 
 
-def empty_claude_composer(handle: str, screen: dict, *, require_idle: bool = False) -> bool:
+def empty_agent_screen(handle: str, screen: dict, host: str) -> bool:
     lines = screen.get("tail")
-    if (screen.get("source") != "screen" or screen.get("handle") != handle
+    if (screen.get("source") != "screen" or screen.get("handle") != handle or screen.get("truncated") is True
             or not isinstance(lines, list) or not all(isinstance(line, str) for line in lines)):
+        return False
+    sys.path.insert(0, str(REFRESH_SCRIPTS))
+    try:
+        from refresh_dialog import dialog_open
+        from refresh_screen import input_state, screen_host
+
+        return not dialog_open(lines) and screen_host(lines) == host and input_state(host, lines) == "empty"
+    finally:
+        sys.path.pop(0)
+
+
+def empty_claude_composer(handle: str, screen: dict, *, require_idle: bool = False) -> bool:
+    if not empty_agent_screen(handle, screen, "claude"):
         return False
     sys.path.insert(0, str(REFRESH_SCRIPTS))
     try:
         from refresh_composer_record import read_composer_record
         from refresh_core import read_marker
-        from refresh_dialog import dialog_open
-        from refresh_screen import input_state, screen_host
 
-        if dialog_open(lines) or screen_host(lines) != "claude" or input_state("claude", lines) != "empty":
-            return False
         marker = read_marker(handle)
         if marker is None:
             return False
@@ -99,6 +108,8 @@ def denial(arguments: list[str], cwd: str, source_text: str, *, session_id: obje
     body = options.get("--text")
     if "--help" in options or "-h" in options or not body:
         return None
+    if "--on" in options:
+        return "Use --on with `orca orchestration send` for paired-server mail. Terminal lookups use --environment."
     if body.startswith(("$", "`", "/")) and ("$" in body or "`" in body):
         return None
     routing = [f"{flag}={options[flag]}" for flag in ("--terminal", "--environment", "--pairing-code") if flag in options]
@@ -124,6 +135,10 @@ def denial(arguments: list[str], cwd: str, source_text: str, *, session_id: obje
             if wake_attempt_key(handle) in State.load(session_id).fired:
                 return f"A wake was already attempted for `{handle}`. Leave its draft and queued mail alone."
         try:
+            from orca_held_mail import recipient_record
+
+            if recipient_record(handle, "claude")[2]:
+                return f"`{handle}` is watching its Orca inbox. Leave its terminal input untouched."
             screen = read_screen(handle, cwd, environment)
             if screen.get("draft") == body and empty_claude_composer(handle, screen, require_idle=True):
                 return None
