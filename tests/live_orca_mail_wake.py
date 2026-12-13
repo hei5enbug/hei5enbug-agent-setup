@@ -62,11 +62,16 @@ class Recipient:
             for record in self.records())
 
     def plugin_wakes(self):
-        return sum(record.get("type") == "queue-operation" and "Orca mail is unread." in str(record)
-                   for record in self.records())
+        return self.enqueued_notices("Orca mail is unread.")
+
+    def enqueued_notices(self, text):
+        return sum(record.get("type") == "queue-operation" and record.get("operation") == "enqueue"
+                   and text in str(record) for record in self.records())
 
 
 def experiment(cases):
+    if not os.environ.get("ORCA_USER_DATA_PATH"):
+        raise RuntimeError("Run this probe from an Orca terminal with ORCA_USER_DATA_PATH.")
     with tempfile.TemporaryDirectory(prefix="orca-mail-probe-") as directory:
         experiment_in(cases, Path(directory))
 
@@ -106,6 +111,7 @@ def experiment_in(cases, directory):
                 recipient.type("unsent user draft for mail probe")
                 wait_for(lambda: "unsent user draft for mail probe" in str(recipient.screen()), "unsent draft visible")
             prior_wakes = recipient.plugin_wakes()
+            prior_native = recipient.enqueued_notices("orchestration message. Run `orca orchestration check")
             start = time.monotonic()
             receipt_path = directory / f"{case}.json"
             send = shlex.join([ORCA, "orchestration", "send", "--to", f"run:{run}", "--type", "handoff",
@@ -123,9 +129,12 @@ def experiment_in(cases, directory):
                 assert "unsent user draft for mail probe" in str(recipient.screen()), "mail changed the user's text"
                 recipient.type("\x15")
             wait_for(lambda: recipient.read_mail(marker), f"mail read while {case}")
-            source = "plugin" if recipient.plugin_wakes() > prior_wakes else "native/unknown"
+            plugin = recipient.plugin_wakes() - prior_wakes
+            native = recipient.enqueued_notices("orchestration message. Run `orca orchestration check") - prior_native
+            assert plugin <= 1, "the plugin queued more than one notice for the same experiment mail"
             warnings = [warning.get("code") for warning in receipt.get("warnings", []) if isinstance(warning, dict)]
-            print(f"{case}: read after {time.monotonic() - start:.1f}s ({source}; receipt {warnings})", flush=True)
+            print(f"{case}: read after {time.monotonic() - start:.1f}s ({plugin} plugin, {native} Orca notices; "
+                  f"receipt {warnings})", flush=True)
     finally:
         try:
             if sender is not None:
