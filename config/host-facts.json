@@ -28,32 +28,6 @@
       ]
     },
     {
-      "id": "claude-handoff-pretooluse-denial",
-      "host": "claude",
-      "kind": "host-fact",
-      "statement": "A Claude Code Bash PreToolUse hook can deny an Orca handoff before the shell command runs.",
-      "doc_url": "https://code.claude.com/docs/en/hooks#pretooluse-decision-control",
-      "quote": "If both checks match, the hook command runs and returns permissionDecision deny, so the tool call is blocked",
-      "verification_scope": "Claude Code 2.1.346",
-      "verified_on": "2026-12-12",
-      "lines": [
-        {"file": "docs/guards.md", "contains": "Both hosts let a Bash `PreToolUse` hook deny an Orca handoff before it is sent."}
-      ]
-    },
-    {
-      "id": "codex-handoff-pretooluse-denial",
-      "host": "codex",
-      "kind": "host-fact",
-      "statement": "A Codex Bash PreToolUse hook can deny an Orca handoff before the shell command runs.",
-      "doc_url": "https://developers.openai.com/codex/hooks#pretooluse",
-      "quote": "To deny a supported tool call, return this hook-specific shape",
-      "verification_scope": "Codex CLI 0.177.3. The same section says PreToolUse can intercept Bash.",
-      "verified_on": "2026-12-13",
-      "lines": [
-        {"file": "docs/guards.md", "contains": "Both hosts let a Bash `PreToolUse` hook deny an Orca handoff before it is sent."}
-      ]
-    },
-    {
       "id": "claude-review-model-options",
       "host": "claude",
       "kind": "host-fact",

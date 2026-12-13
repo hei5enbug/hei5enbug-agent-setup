@@ -277,16 +277,6 @@ Bash 디스패처는 `orca terminal send`를 실행하기 전에 `scripts/orca_s
 `/tmp/work/demo.txt` 같은 경로는 일반 텍스트입니다. 에이전트끼리 메시지를 주고받는 방법은
 [다른 세션에 메시지 보내기](../instructions/cross-repository.ko.md#다른-세션에-메시지-보내기)를 참고하세요.
 
-### 인계 결정란 실험
-
-두 호스트의 Bash `PreToolUse` 훅은 Orca 인계를 보내기 전에 차단할 수 있습니다.
-`HEI5ENBUG_EXPERIMENT_HANDOFF_DECISIONS=1`을 설정하면 `orca orchestration send --type handoff`에서 결정란을 확인합니다.
-인계 명령을 따로 실행하고, `--body-file -`와 인용한 heredoc을 사용하거나, 본문을 `--body`에 직접 쓰거나, 읽을 수 있는
-로컬 UTF-8 파일을 `--body-file`로 전달합니다. 본문 크기 제한은 64 KiB입니다. `Decisions:`로 시작하는 줄을 만들고
-적용할 결정의 원문과 출처를 적습니다. 결정이 없으면 `Decisions: none`으로
-적습니다. 훅은 결정란과 값이 있는지 확인합니다. 필요한 결정이 수신자에게 전달되는지는 비교 실행으로 측정합니다.
-이 실험이 없을 때 누락된 결정이 전달되는 것이 확인될 때까지 실험을 끈 상태로 둡니다.
-
 ### 작업자 할당의 SQL 구조 추가
 
 작업자 할당에 `SQL additions:`가 있으면 역할 실행기가 허용된 테이블과 열을 쓰기 훅에 넘깁니다. Claude Code는

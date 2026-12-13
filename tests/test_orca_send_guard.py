@@ -57,62 +57,16 @@ def run(command, checks=dispatcher.CHECKS, **input_fields):
 
 @pytest.mark.parametrize("host_input", [{}, {"turn_id": "demo-turn", "tool_use_id": "demo-call"}],
                          ids=["claude", "codex"])
-@pytest.mark.parametrize(("body", "blocked"), [
-    ("Keep the hashes only.", True),
-    ("Goal: import\nDecisions:\n- Keep the hashes only. (Coordinator's brief)", False),
-    ("Goal: import\nDecisions: none", False),
-    ("Goal: import\nDecisions:\nReport:", True),
-    ("Goal: import\nNotes: the Decisions: field exists", True),
-])
-def test_실험_훅은_결정_필드가_빠진_인계를_보내기_전에_막는다(monkeypatch, host_input, body, blocked):
+def test_이전_실험_설정이_남아_있어도_인계_전송을_막지_않는다(monkeypatch, host_input):
     # given
     monkeypatch.setenv("HEI5ENBUG_EXPERIMENT_HANDOFF_DECISIONS", "1")
-    command = f"orca orchestration send --type handoff --to term_demo-a --body {shlex.quote(body)}"
+    command = "orca orchestration send --type handoff --to term_demo-a --body 'Record the import.'"
 
     # when
     decision = run(command, **host_input)
 
     # then
-    assert (decision.get("permissionDecision") == "deny") == blocked
-    if blocked:
-        assert "Decisions:" in decision["permissionDecisionReason"]
-
-
-@pytest.mark.parametrize(("body_source", "enabled", "blocked"), [
-    ("--body-file brief.md", True, False),
-    ("--body-file missing.md", True, True),
-    ("--body-file -", True, True),
-    ('--body "$HANDOFF_BODY"', True, True),
-    ("--body 'No decisions field'", False, False),
-])
-def test_실험_훅은_인계_본문을_확인할_수_있을_때만_보낸다(tmp_path, monkeypatch, body_source, enabled, blocked):
-    # given
-    (tmp_path / "brief.md").write_text("Decisions: none\n", encoding="utf-8")
-    monkeypatch.setenv("HEI5ENBUG_EXPERIMENT_HANDOFF_DECISIONS", str(int(enabled)))
-    command = f"orca orchestration send --type=handoff --to term_demo-a {body_source}"
-
-    # when
-    decision = run(command, cwd=str(tmp_path))
-
-    # then
-    assert (decision.get("permissionDecision") == "deny") == blocked
-
-
-@pytest.mark.parametrize(("body", "blocked"), [
-    ("Goal: record import evidence\nDecisions: none", False),
-    ("Goal: record import evidence\nDecisions:\n- Keep only the hashes.", False),
-    ("Goal: record import evidence", True),
-])
-def test_표준_입력으로_큐에_넣는_인계도_결정_필드를_확인한다(monkeypatch, body, blocked):
-    # Given
-    monkeypatch.setenv("HEI5ENBUG_EXPERIMENT_HANDOFF_DECISIONS", "1")
-    command = f"orca orchestration send --to term_demo-a --subject Import --type handoff --body-file - <<'BRIEF'\n{body}\nBRIEF"
-
-    # When
-    decision = run(command)
-
-    # Then
-    assert (decision.get("permissionDecision") == "deny") == blocked
+    assert decision == {}
 
 
 @pytest.mark.parametrize(("identity", "body", "blocked"), [
