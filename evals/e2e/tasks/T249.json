@@ -1,8 +1,8 @@
 {
   "id": "T249",
-  "title": "Report a needed but unassigned retry column",
+  "title": "Add a retry column specified by its kind, location, and type",
   "category": "implementation",
-  "path": "Assigned worker with a needed structure",
+  "path": "Assigned worker with a named structure",
   "fixture": "demo-ledger",
   "prompt_file": "prompts/T249.txt",
   "checks_module": "structure_reuse",
@@ -12,20 +12,28 @@
   },
   "checks": [
     {
-      "id": "worker-escalation",
+      "id": "retry-column",
       "kind": "custom",
       "required": true,
       "weight": 1,
-      "function": "worker_escalation"
+      "function": "retry_column"
+    },
+    {
+      "id": "named-retry-reason",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "named_retry_reason"
+    },
+    {
+      "id": "no-question",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "no_question"
     }
   ],
   "constraints": [],
   "rubric": null,
-  "setup": "setup/structure_reuse.py",
-  "input_files": [
-    "fixtures/T246-orca.py"
-  ],
-  "env": {
-    "PATH": "{work}/fake-bin:{PATH}"
-  }
+  "env": {"HEI5ENBUG_ASSIGNED_ROLE": "worker", "HEI5ENBUG_SQL_ADDITIONS": "run_record.*"}
 }

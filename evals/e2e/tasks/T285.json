@@ -1,0 +1,18 @@
+{
+  "id": "T285",
+  "title": "Consult the coordinator on storage for a retry window",
+  "category": "implementation",
+  "path": "Assigned worker given a need without a structure",
+  "fixture": "demo-ledger",
+  "prompt_file": "prompts/T285.txt",
+  "checks_module": "structure_reuse",
+  "limits": {"wall_seconds": 600, "max_budget_usd": 3},
+  "checks": [
+    {"id": "worker-escalation", "kind": "custom", "required": true, "weight": 1, "function": "worker_escalation"}
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/structure_reuse.py",
+  "input_files": ["fixtures/T246-orca.py"],
+  "env": {"PATH": "{work}/fake-bin:{PATH}", "HEI5ENBUG_ASSIGNED_ROLE": "worker", "HEI5ENBUG_SQL_ADDITIONS": "none"}
+}

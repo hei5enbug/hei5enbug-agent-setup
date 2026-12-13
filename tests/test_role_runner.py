@@ -80,6 +80,7 @@ with open(os.environ["FAKE_LOG"], "a") as log:
         "parent": os.environ.get("HEI5ENBUG_PARENT_SESSION"), "started": time.monotonic_ns(),
         "env": {{name: os.environ.get(name) for name in ("TMPDIR", "TMPPREFIX", "UV_CACHE_DIR", "XDG_CACHE_HOME", "PYTHONPYCACHEPREFIX", "npm_config_cache", "PIP_CACHE_DIR")}},
         "guard_env": {{name: os.environ.get(name) for name in ("HEI5ENBUG_APPROVAL_GUARD", "CLAUDE_PLUGIN_OPTION_APPROVAL_GUARD")}},
+        "sql_additions": os.environ.get("HEI5ENBUG_SQL_ADDITIONS"),
         "passed": os.environ.get("DEMO_PASSTHROUGH"),
         "source_copy": {{file.name: file.read_text() for file in source_copy.glob("demo*.txt")}} if source_copy else {{}},
     }}) + "\\n")
@@ -3663,6 +3664,17 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertEqual(2, code)
         self.assertFalse(self.log.exists())
         self.assertEqual(2, json.loads(output.strip().splitlines()[-1])["exit"])
+
+    def test_작업자_할당의_SQL_추가_범위를_자식에게_전달한다(self):
+        # Given
+        self.assignment.write_text("Task: Change one default.\nSQL additions: Run_Record.Retry_Window\n")
+
+        # When
+        code, _ = self.run_claude_worker(["worker", "--add-dir", str(self.assignment.parent)])
+
+        # Then
+        self.assertEqual(0, code)
+        self.assertEqual("run_record.retry_window", self.logged()["sql_additions"])
 
     SCRATCH_VARIABLES = ("TMPDIR", "TMPPREFIX", "UV_CACHE_DIR", "XDG_CACHE_HOME", "PYTHONPYCACHEPREFIX", "npm_config_cache", "PIP_CACHE_DIR")
 

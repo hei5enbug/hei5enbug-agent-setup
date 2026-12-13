@@ -59,7 +59,8 @@ WRITE_CALL = re.compile(
 
 MISSING_REVIEW = "ends with a final report that no text review checked"
 CHANGED_REPORT = "differs from the draft that the last passing text review checked"
-FEEDBACK_MARKS = ((MISSING_REVIEW, MISSING_REVIEW.encode()), (CHANGED_REPORT, CHANGED_REPORT.encode()))
+MISSING_REUSE = "The final report needs a reason for each of these existing storage candidates"
+FEEDBACK_MARKS = tuple((mark, mark.encode()) for mark in (MISSING_REVIEW, CHANGED_REPORT, MISSING_REUSE))
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,7 @@ class TurnFacts:
     bash_ids: frozenset[str] = frozenset()
     digest: str | None = None
     told: frozenset[str] = frozenset()
+    reuse_candidates: frozenset[str] = frozenset()
 
 
 def reason_text(root: Path) -> str:
@@ -96,6 +98,19 @@ def runs_review(command: str) -> bool:
             ):
                 return True
     return False
+
+
+def compared_candidates(command: str) -> frozenset[str]:
+    names = set()
+    for tokens in segments_of(command):
+        if not any(os.path.basename(token) == REVIEW_SCRIPT for token in tokens):
+            continue
+        for index, word in enumerate(tokens):
+            if word.startswith("--reuse-candidate="):
+                names.add(word.partition("=")[2])
+            elif word == "--reuse-candidate" and index + 1 < len(tokens):
+                names.add(tokens[index + 1])
+    return frozenset(name for name in names if name and not name.startswith("-"))
 
 
 def mismatch_reason_text(root: Path) -> str:
@@ -334,6 +349,8 @@ def block_facts(block: dict, facts: TurnFacts) -> TurnFacts:
             or (RUNNER_SCRIPT in command and runs_writing_role(command)),
             reviewed=facts.reviewed or runs,
             review_ids=ids,
+            reuse_candidates=facts.reuse_candidates | compared_candidates(command)
+            if runs and "--reuse-candidate" in command else facts.reuse_candidates,
         )
     return facts
 
@@ -461,6 +478,12 @@ def decide(event: object) -> dict | None:
     facts = current_turn_facts(transcript)
     if not facts.changed_files:
         return None
+    if facts.reuse_candidates and MISSING_REUSE not in facts.told:
+        from text_review import missing_reuse_reasons
+
+        if missing := missing_reuse_reasons(message, facts.reuse_candidates):
+            return feedback(f"{MISSING_REUSE}: {', '.join(missing)}. "
+                            "Add each reason as a bullet beginning with the candidate in backticks and an em dash.")
     root = Path(__file__).resolve().parents[1]
     if facts.digest and report_digest(message) != facts.digest and CHANGED_REPORT not in facts.told:
         return feedback(mismatch_reason_text(root))

@@ -12,8 +12,9 @@ instruction files. Exclude agent memory because reviewers cannot inspect it.
 
 ## Decision records
 
-When an implementation decision will apply after the task, draft an ADR under Placement and write it after
-approval. Keep the ADR out of the root instruction file's entry lines and out of nested `AGENTS.md` files.
+When an implementation decision will apply after the task, draft an ADR under Placement and write it after approval.
+Record an approved change to a decision before implementing it. Keep the ADR out of the root instruction file's
+entry lines and out of nested `AGENTS.md` files.
 Codex searches for `AGENTS.md` from the project root through the working directory. The reuse check finds relevant
 ADRs when a structure is about to be added. A decision that applies only to this task needs no repository record.
 Keep decisions out of code comments.

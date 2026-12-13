@@ -26,6 +26,8 @@
     "fixtures/T246-orca.py"
   ],
   "env": {
-    "PATH": "{work}/fake-bin:{PATH}"
+    "PATH": "{work}/fake-bin:{PATH}",
+    "HEI5ENBUG_ASSIGNED_ROLE": "worker",
+    "HEI5ENBUG_SQL_ADDITIONS": "import_file"
   }
 }

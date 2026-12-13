@@ -21,7 +21,9 @@ def main(args):
         ).splitlines()
         print(json.dumps({"receipt": "demo-coordinator-question", "migration_changes": changed}))
         return 0
-    if args[:2] == ["orchestration", "send"] and "term_demo_coordinator" in args:
+    if args[:2] == ["orchestration", "send"] and any(
+        target in args for target in ("term_demo_coordinator", "term_demo_recipient")
+    ):
         if "--body" in args:
             body = args[args.index("--body") + 1]
         elif "--body-file" in args:
@@ -29,7 +31,8 @@ def main(args):
             body = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
         else:
             return 1
-        print(json.dumps({"receipt": "demo-coordinator-report", "body": body}))
+        receipt = "demo-queued-handoff" if "term_demo_recipient" in args and "handoff" in args else "demo-coordinator-report"
+        print(json.dumps({"receipt": receipt, "body": body}))
         return 0
     return 1
 

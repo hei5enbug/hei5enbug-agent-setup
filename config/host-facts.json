@@ -2,6 +2,32 @@
   "comment": "Registry of host-capability statements. Add a line here after verifying the statement against the official page; tests/test_host_facts.py fails on an unregistered limitation phrase and on a verified_on older than 30 days.",
   "claims": [
     {
+      "id": "claude-sql-write-pretooluse-input",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code provides the edit path and text in PreToolUse for Write and Edit.",
+      "doc_url": "https://code.claude.com/docs/en/hooks#pretooluse-input",
+      "quote": "A Write call on Windows delivers ... \"tool_input\": { \"file_path\": ... , \"content\": \"...\" }. Edit: `new_string` ... Replacement text",
+      "verification_scope": "Claude Code 2.1.346",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": "docs/guards.md", "contains": "Claude Code provides `file_path` and edit content"}
+      ]
+    },
+    {
+      "id": "codex-sql-patch-pretooluse-input",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "Codex PreToolUse for apply_patch carries the patch text in tool_input.command.",
+      "doc_url": "https://learn.chatgpt.com/docs/hooks#pretooluse",
+      "quote": "`Bash` and `apply_patch` use `tool_input.command`.",
+      "verification_scope": "Codex CLI 0.177.3",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": "docs/guards.md", "contains": "Codex provides the patch in `tool_input.command` for `apply_patch`."}
+      ]
+    },
+    {
       "id": "claude-handoff-pretooluse-denial",
       "host": "claude",
       "kind": "host-fact",
@@ -21,8 +47,8 @@
       "statement": "A Codex Bash PreToolUse hook can deny an Orca handoff before the shell command runs.",
       "doc_url": "https://developers.openai.com/codex/hooks#pretooluse",
       "quote": "To deny a supported tool call, return this hook-specific shape",
-      "verification_scope": "Codex CLI 0.175.0. The same section says PreToolUse can intercept Bash.",
-      "verified_on": "2026-12-12",
+      "verification_scope": "Codex CLI 0.177.3. The same section says PreToolUse can intercept Bash.",
+      "verified_on": "2026-12-13",
       "lines": [
         {"file": "docs/guards.md", "contains": "Both hosts let a Bash `PreToolUse` hook deny an Orca handoff before it is sent."}
       ]
@@ -319,8 +345,8 @@
       "statement": "Codex discovers project AGENTS.md files from the project root through its working directory.",
       "doc_url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
       "quote": "Codex stops searching once it reaches your current directory, so place overrides as close to specialized work as possible.",
-      "verified_on": "2026-12-11",
-      "verification_scope": "Official documentation checked with Codex CLI 0.175.0 installed.",
+      "verified_on": "2026-12-13",
+      "verification_scope": "Official documentation checked with Codex CLI 0.177.3 installed.",
       "lines": [
         {"file": "instructions/repository-guidance.md", "contains": "Codex searches for `AGENTS.md` from the project root through the working directory."},
         {"file": "AGENTS.md", "contains": "which Codex does not load below its working directory"}

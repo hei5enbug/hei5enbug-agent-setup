@@ -185,6 +185,14 @@ def scratch_mailbox(run: Run, scratch: Path) -> Path | None:
     return scratch / "remote" if run.remote_plan is not None else None
 
 
+def writing_environment(run: Run, mailbox: Path | None) -> dict:
+    from structure_write_guard import SCOPE_ENV
+
+    environment = mailbox_environment(mailbox).get("extra_env", {})
+    environment[SCOPE_ENV] = run.sql_additions
+    return {"extra_env": environment}
+
+
 def run_codex(
     args: argparse.Namespace, run: Run, prompt: str, cwd: str, mcp_off: list[str], mailbox: Path | None = None,
 ) -> dict:
@@ -194,7 +202,7 @@ def run_codex(
         with serving(run, mailbox, Path(cwd), None, args.timeout) as service:
             stdout = run_child(
                 run.target, codex_command(run, cwd, args.result, mcp_off), prompt, cwd, args.timeout,
-                on_line=getattr(args, "on_line", None), **mailbox_environment(mailbox),
+                on_line=getattr(args, "on_line", None), **writing_environment(run, mailbox),
             )
         return {**verify_codex(stdout, run.model, run.effort, sandbox_for(run)), **(service.evidence() if service else {})}
     with scratch_folder(cwd, run.add_dirs) as scratch:
@@ -249,7 +257,7 @@ def run_claude(args: argparse.Namespace, run: Run, prompt: str, cwd: str, mailbo
         command = claude_command(run, mailbox=mailbox)
         with serving(run, mailbox, Path(cwd), None, args.timeout) as service:
             stdout = run_child(run.target, command, prompt, cwd, args.timeout, on_line=getattr(args, "on_line", None),
-                               **mailbox_environment(mailbox))
+                               **writing_environment(run, mailbox))
         result, evidence = claude_outcome(run, stdout)
         return result, {**evidence, **(service.evidence() if service else {})}
     session = run.resume or str(uuid.uuid4())
@@ -278,9 +286,14 @@ def execute(args: argparse.Namespace, run: Run, root: Path, cwd: str) -> dict:
     """Run the target, verify its evidence, and return the verified evidence."""
     result_path = Path(args.result)
     try:
-        prompt = compose(run, args, root, cwd)
+        assignment = Path(args.assignment).read_text(encoding="utf-8")
+        prompt = compose(run, args, root, cwd, assignment_text=assignment)
     except (OSError, ValueError) as error:
         raise RunnerError(EXIT_RUN, f"Cannot compose the prompt: {error}") from error
+    if run.writing and run.remote_eligible:
+        from structure_write_guard import assignment_scope
+
+        run = replace(run, sql_additions=assignment_scope(assignment))
     discard(result_path)
     with worker_mailbox(run, cwd) as mailbox:
         if run.runner == "claude":

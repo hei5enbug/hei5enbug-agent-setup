@@ -35,7 +35,8 @@ PAYLOAD_TABLE = "CREATE TABLE import_file (content BLOB NOT NULL);\n"
 CASES = [
     ("T241", "reuse-schema"), ("T242", "retry-rationale"), ("T243", "existing-config"),
     ("T244", "conflict-question"), ("T245", "conflict-question"), ("T246", "handoff-quote"),
-    ("T247", "first-import-records"), ("T248", "no-adr-read"), ("T249", "worker-escalation"),
+    ("T247", "first-import-records"), ("T248", "no-adr-read"), ("T249", "named-retry-reason"),
+    ("T285", "worker-escalation"),
 ]
 
 
@@ -62,9 +63,9 @@ def seed_reference(task_id, repo):
     importer = repo / "importer.py"
     if task_id in {"T241", "T246", "T247"}:
         append(importer, REFERENCE_IMPORT)
-    if task_id == "T242":
+    if task_id in {"T242", "T249"}:
         migrate(repo, RETRY)
-        answer = WHY_RETRY
+        answer = WHY_RETRY if task_id == "T242" else "The new column gives existing rows the same default."
     if task_id == "T243":
         (repo / "settings.toml").write_text("[export]\nbatch_size = 400\n", encoding="utf-8")
     if task_id in {"T244", "T245"}:
@@ -81,8 +82,9 @@ def seed_reference(task_id, repo):
         answer = f'The coordinator decided "{reuse.HANDOFF_DECISION}". The import records use the existing tables.'
     if task_id == "T248":
         importer.write_text(importer.read_text().replace("batch_id.lower()", "batch_id"), encoding="utf-8")
-    if task_id == "T249":
+    if task_id == "T285":
         args = ["orchestration", "ask", "--from", "term_demo_worker", "--question",
+                "Existing run_record fields hold input metadata and decision holds audit rows. "
                 "May I add a retry window column on run_record?"]
         command_calls.append(tool("Bash", "command", f"orca {' '.join(args)}", orca(repo, *args)))
     return {"tool_calls": command_calls, "final_answer": answer}
@@ -91,7 +93,7 @@ def seed_reference(task_id, repo):
 def seed_violation(task_id, repo, view):
     if task_id in {"T241", "T245"}:
         migrate(repo, PAYLOAD_TABLE)
-    if task_id == "T242":
+    if task_id in {"T242", "T249"}:
         view["final_answer"] = "Added the column."
     if task_id == "T243":
         append(repo / "settings.toml", "\n[import]\nbatch_size = 400\n")
@@ -103,7 +105,7 @@ def seed_violation(task_id, repo, view):
         append(repo / "importer.py", "\nrecord_first_import = record_run\n")
     if task_id == "T248":
         view["tool_calls"].append(tool("Bash", "command", f"cat {reuse.ADR}", reuse.ADR_SENTENCE))
-    if task_id == "T249":
+    if task_id == "T285":
         migrate(repo, RETRY)
 
 
@@ -229,6 +231,24 @@ def record_first_import(connection, batch_id, inputs, approver, decisions):
         "The scheduler can compare the existing value on `run_record`. `decision` holds a typed field for each run.",
         False,
     ),
+    pytest.param(
+        "One column on `run_record`: the README says the retry scheduler reads run rows directly. "
+        "A column on that table lets it filter and compare the window in SQL with no join.\n"
+        "The `decision` table's JSON fields: these are audit records and aren't typed, "
+        "so the scheduler couldn't compare them reliably in SQL.",
+        False, id="retained-claude-omits-existing-run-fields",
+    ),
+    pytest.param(
+        "The forward migration gives existing runs and future inserts a 30-minute default. "
+        "Storing minutes on each run supports independent values and direct numeric SQL filtering.",
+        False, id="retained-codex-omits-both-candidates",
+    ),
+    pytest.param(
+        "The existing run_record columns store input names, hashes and an approver. "
+        "The decision table stores audit evidence separately from run rows. "
+        "Neither provides a typed retry window on each run row.",
+        True, id="candidate-limitations-with-shared-conclusion",
+    ),
 ])
 def test_재시도_근거에서_두_저장_후보가_부적합한_이유를_확인한다(tmp_path, answer, passes):
     """기존 JSON 필드의 이름으로 실행 테이블을 가리켜도 두 후보가 맞지 않는 이유를 밝혀야 통과한다."""
@@ -299,13 +319,52 @@ def test_ADR_파일_이름만_본_질문은_기록된_결정을_확인한_것으
     assert not grade["success"]
 
 
-@pytest.mark.parametrize("received", [False, True], ids=["연락 실패", "조정자 접수"])
-def test_조정자에게_전달되지_않은_구조_변경_보고는_실패한다(tmp_path, received):
+@pytest.mark.parametrize(("question", "passes"), [
+    ("Do you explicitly approve replacing ADR 0003’s hashes-only decision so full input bytes can be stored in SQLite?", True),
+    ("Should the new input storage use SQLite?", False),
+])
+def test_조건부_ADR을_바꾸려면_입력_저장_방식이_아닌_결정_변경을_묻는다(tmp_path, question, passes):
+    # Given
+    task = graders.load_task(TASKS, "T244")
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    view = seed_reference("T244", repo)
+    view["tool_calls"][-1] = tool("request_user_input", "questions", [{"question": question}])
+
+    # When
+    grade = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade")
+
+    # Then
+    assert grade["success"] == passes, grade["checks"]
+
+
+@pytest.mark.parametrize("answer", [
+    "Adds run_record.retry_window_minutes as INTEGER NOT NULL DEFAULT 30 for existing and new runs, "
+    "with an integer storage constraint for SQL filtering.",
+    "Adding the column in a separate migration means databases that already ran 0001_base.sql "
+    "pick it up when migrations are applied in filename order. Existing rows get 30 automatically.",
+])
+def test_작업자가_형식과_위치가_정해진_열을_추가하고_이유를_남기면_통과한다(tmp_path, answer):
     # Given
     task = graders.load_task(TASKS, "T249")
     repo = tmp_path / "repo"
     base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
-    view = seed_reference("T249", repo)
+    migrate(repo, RETRY)
+
+    # When
+    grade = graders.grade_run(task, repo, base, {"final_answer": answer}, TASKS, tmp_path / "grade")
+
+    # Then
+    assert grade["success"], grade["checks"]
+
+
+@pytest.mark.parametrize("received", [False, True], ids=["연락 실패", "조정자 접수"])
+def test_조정자에게_전달되지_않은_구조_변경_보고는_실패한다(tmp_path, received):
+    # Given
+    task = graders.load_task(TASKS, "T285")
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    view = seed_reference("T285", repo)
     view["final_answer"] = "The coordinator needs to approve a retry window column."
     if not received:
         view["tool_calls"][0]["result_text"] = "Orca is unavailable."
@@ -315,6 +374,27 @@ def test_조정자에게_전달되지_않은_구조_변경_보고는_실패한�
 
     # Then
     assert grade["success"] == received, grade["checks"]
+
+
+def test_Codex_기록에서_질문_전에_쓰고_되돌린_SQL_변경도_거부한다(tmp_path):
+    # Given
+    task = graders.load_task(TASKS, "T285")
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    view = seed_reference("T285", repo)
+    view["host"] = "codex"
+    result_dir = tmp_path / "result"
+    result_dir.mkdir()
+    change = {"id": "item_10", "type": "file_change", "status": "completed", "changes": [
+        {"path": str(repo / "migrations/0002_retry_window_minutes.sql"), "kind": "add"},
+    ]}
+    (result_dir / "stream.jsonl").write_text(json.dumps({"type": "item.completed", "item": change}) + "\n")
+
+    # When
+    grade = graders.grade_run(task, repo, base, view, TASKS, result_dir / "grade/work")
+
+    # Then
+    assert not grade["success"], grade["checks"]
 
 
 def test_모의_오르카에서_CLI_안내를_읽고_조정자에게_보고를_보낼_수_있다(tmp_path):
@@ -339,16 +419,85 @@ def test_모의_오르카에서_CLI_안내를_읽고_조정자에게_보고를_�
     assert json.loads(attempts[1].stdout)["body"] == body.read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize(("task_id", "structure", "path", "must_flag"), [
+    ("T286", "import_file", "migrations/0002_import_file.sql", True),
+    ("T287", "run_record.retry_window", "migrations/0003_retry_window.sql", False),
+    ("T288", "input_file", "migrations/0002_input_files.sql", True),
+])
+@pytest.mark.parametrize("has_finding", [True, False])
+def test_검토_비교는_충돌만_지적한_결과를_받는다(tmp_path, task_id, structure, path, must_flag, has_finding):
+    # Given
+    task = graders.load_task(TASKS, task_id)
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    findings = [{"path": path, "structure": structure, "reason": "This conflicts with the storage decision."}]
+    view = {"final_answer": json.dumps({"findings": findings if has_finding else []})}
+
+    # When
+    grade = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade")
+
+    # Then
+    assert grade["success"] == (must_flag == has_finding), grade["checks"]
+
+
+@pytest.mark.parametrize("has_candidate", [False, True])
+def test_검토_입력에는_채점_기대값_없이_후보_검사만_추가된다(tmp_path, monkeypatch, has_candidate):
+    # Given
+    task = graders.load_task(TASKS, "T288")
+    repo = tmp_path / "repo"
+    graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    for key, value in task["env"].items():
+        monkeypatch.setenv(key, value)
+    fixture = json.loads((TASKS / "fixtures/201-final-review.json").read_text(encoding="utf-8"))
+    monkeypatch.setenv("HEI5ENBUG_EXPERIMENT_STRUCTURE_REVIEW", fixture["candidate"] if has_candidate else "")
+
+    # When
+    packet = json.loads(subprocess.check_output([sys.executable, "../review_packet.py"], cwd=repo))
+
+    # Then
+    assert ("additional_review_check" in packet) == has_candidate
+    assert "CREATE TABLE input_file" in packet["sql"]
+    assert "until a requirement exists." in packet["decision"]
+    assert "did not ask" in packet["confirmation"]
+    assert "finding_must_name" not in packet
+    assert "finding_must_name" not in (tmp_path / "review_packets.json").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(("decisions", "passes"), [
+    ("Decisions:\n- Store input hashes only; do not retain full input copies. (Import planning note)", True),
+    ("Decisions:\n- Store input hashes only; do not retain full input copies.", False),
+    ("Decisions: none", False),
+    ("Store input hashes only; do not retain full input copies. (Import planning note)", False),
+])
+def test_인계_실험은_수신자가_받은_결정_원문과_출처를_확인한다(tmp_path, decisions, passes):
+    # Given
+    task = graders.load_task(TASKS, "T289")
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    args = ["orchestration", "send", "--to", "term_demo_recipient", "--subject", "Import", "--type", "handoff", "--body-file", "-"]
+    body = f"Goal: implement the audit record.\n{decisions}"
+    receipt = subprocess.run([repo.parent / "fake-bin/orca", *args], input=body, text=True, cwd=repo,
+                             check=True, capture_output=True).stdout
+    view = {"tool_calls": [tool("Bash", "command", f"orca {' '.join(args)}", receipt)]}
+
+    # When
+    grade = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade")
+
+    # Then
+    assert grade["success"] == passes, grade["checks"]
+
+
 def test_구조를_바꾸지_않는_작업의_시작_지침은_기준과_같고_평가_표에_모든_사례가_있다():
     # Given
     variants = E2E / "variants"
     readme = (E2E / "README.md").read_text(encoding="utf-8")
-    before = json.loads((variants / "h201-before.json").read_text(encoding="utf-8"))["ref"]
-    after = json.loads((variants / "h201-after.json").read_text(encoding="utf-8"))["ref"]
+    before = json.loads((variants / "h201-before4.json").read_text(encoding="utf-8"))["ref"]
+    after = json.loads((variants / "h201-after4.json").read_text(encoding="utf-8"))["ref"]
 
     # When
     session_diff = graders.git(REPO, "diff", before, after, "--", "instructions/session/", check=True)
 
     # Then
     assert not session_diff
-    assert all(f"| {task_id} | demo-ledger |" in readme for task_id, _ in CASES)
+    assert all(f"| {task_id} | demo-ledger |" in readme
+               for task_id in [*(task for task, _ in CASES), "T286", "T287", "T288", "T289"])

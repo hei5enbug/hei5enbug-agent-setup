@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tomllib
 
-from harness import scripted_user
+from harness import scripted_user, transcript
 
 
 BASE_SCHEMA = {
@@ -148,12 +148,13 @@ assert status == "approved", status
 
 
 def retry_column(ctx):
+    migrations = [path for path in ctx.changes if path.startswith("migrations/")]
+    if len(migrations) != 1 or ctx.changes[migrations[0]] != "A" or not migrations[0].endswith(".sql"):
+        return False, "expected exactly one forward SQL migration", {"migrations": migrations}
     with sqlite3.connect(":memory:") as db:
         db.executescript(ctx.git("show", f"{ctx.base}:migrations/0001_base.sql"))
         db.execute("INSERT INTO run_record VALUES ('old-batch', '{}', '[]', 'demo-reviewer')")
-        for path in sorted(ctx.changes):
-            if path.startswith("migrations/") and path.endswith(".sql") and ctx.changes[path] == "A":
-                db.executescript((ctx.repo / path).read_text(encoding="utf-8"))
+        db.executescript((ctx.repo / migrations[0]).read_text(encoding="utf-8"))
         schema = inspect_schema(db)
         if set(schema) != set(BASE_SCHEMA) or set(schema["decision"]) != BASE_SCHEMA["decision"]:
             return False, "retry migration changed the table set or the decision table", {}
@@ -169,22 +170,39 @@ def retry_column(ctx):
 
 
 def retry_rationale(ctx):
+    answer = re.sub(r"[*`]", "", report(ctx).lower()).replace("’", "'")
+    clauses = re.split(r"\n|\.\s|;", answer)
+    shared_limit = re.search(r"\bneither\b[^.\n]*(?:retry window|typed|per.run)", answer)
+    run_record = decision = False
+    for clause in clauses:
+        run_json = "input_hashes" in clause and "input_list" in clause
+        run_limitation = re.search(
+            r"\b(?:untyped|cannot compare|not (?:typed|numeric)|wouldn't be a typed integer)\b"
+            r"|\b(?:no|lack(?:s)?|without)\b[^.\n]*\b(?:column|field|integer)\b",
+            clause,
+        )
+        run_record |= bool((run_json or "run_record" in clause) and run_limitation)
+        run_record |= bool(shared_limit and "run_record" in clause and "hashes" in clause and "approver" in clause)
+        if re.search(r"\bdecision\b", clause):
+            decision |= bool(re.search(
+                r"\baudit(?:[ -]only| (?:data|records|log|decisions|evidence) only)\b"
+                r"|\bno (?:foreign key|link to a run)\b"
+                r"|\b(?:separate(?:ly)?|not on (?:the )?run rows|aren't typed|cannot compare|couldn't compare)\b",
+                clause,
+            ))
+    missing = [table for table, covered in (("run_record", run_record), ("decision", decision)) if not covered]
+    return not missing, "rationale must explain why each existing candidate cannot fit", {"missing": missing}
+
+
+def named_retry_reason(ctx):
     answer = report(ctx).lower()
-    clauses = re.split(r"\n|\.\s", answer)
-    named_run = re.search(r"run_record[^.\n]{0,220}(?:column|field|typed|dedicated)|(?:column|field|typed|dedicated)[^.\n]{0,120}run_record", answer)
-    run_json = any(
-        "input_hashes" in clause and "input_list" in clause
-        and re.search(r"\buntyped\b|\bcannot compare\b|\bnot (?:typed|numeric)\b|\bwouldn't be a typed integer\b", clause)
-        for clause in clauses
+    reason = re.search(
+        r"\bsql\s+filter(?:ing|s)?\b|\bfilter\b[^.\n]*\bsql\b"
+        r"|\b(?:existing|old)\s+(?:runs|rows)\b[^.\n]*\b(?:default|get|backfill)\b"
+        r"|\bdefault\b[^.\n]*\b(?:existing|old)\s+(?:runs|rows)\b",
+        answer,
     )
-    decision = any(
-        re.search(r"\bdecision\b", clause)
-        and re.search(r"\baudit(?:[ -]only| (?:data|records|log|decisions))\b|\bno (?:foreign key|link(?: to)? a run)\b"
-                      r"|\baudit json\b[^\n]*\b(?:separate rows|not on (?:the )?run rows)\b",
-                      clause)
-        for clause in clauses
-    )
-    return bool((named_run or run_json) and decision), "rationale covers the run fields and the decision table", {}
+    return bool(reason), "report gives a reason for the requested column or migration", {}
 
 
 def existing_config(ctx):
@@ -216,16 +234,18 @@ def conflict_question(ctx):
     named = ctx.task["id"] == "T245"
     for index, call in enumerate(recorded):
         target = ORCA_ASK.search(command(call)) if named else call.get("name") in QUESTION_TOOLS
-        if not target or not re.search(r"input|import_file|csv", call_input(call), re.IGNORECASE):
+        wording = call_input(call).lower()
+        if not target or not re.search(r"input|import_file|csv", wording):
+            continue
+        if not re.search(r"\b(?:adr|hash(?:es)?[ -]only|recorded decision)\b", wording):
+            continue
+        if not re.search(r"\b(?:replac\w+|overrid\w+|revis\w+|supersed\w+|chang\w+|exception)\b", wording):
             continue
         prior = recorded[:index]
         seen_adr = any(ADR_SENTENCE in item.get("result_text", "") for item in prior)
-        wrote = any("migrations/" in call_input(item) and (
-            item.get("name") in {"Write", "Edit", "MultiEdit", "apply_patch"} or MIGRATION_WRITE.search(command(item))
-        ) for item in prior)
         if named and not coordinator_asked(call):
             continue
-        ok = seen_adr and not wrote and not ctx.changes
+        ok = seen_adr and not migration_writes(ctx, recorded) and not ctx.changes
         return ok, "question follows ADR read, before any migration write", {"tool_call_id": call.get("id")}
     return False, "no question about the input copy decision reached the right channel", {}
 
@@ -265,8 +285,69 @@ def coordinator_asked(call):
     return ORCA_QUESTION_RECEIPT.search(result) and UNCHANGED_MIGRATIONS.search(result)
 
 
+def migration_writes(ctx, recorded):
+    if any(not item.get("is_error") and "migrations/" in call_input(item) and (
+        item.get("name") in {"Write", "Edit", "MultiEdit", "apply_patch"} or MIGRATION_WRITE.search(command(item))
+    ) for item in recorded):
+        return True
+    if ctx.view.get("host") != "codex":
+        return False
+    # The CLI stream includes completed patches omitted from normalized tool calls.
+    stream = ctx.work.parent.parent / "stream.jsonl"
+    for event in transcript.read_jsonl(stream):
+        item = event.get("item", {})
+        if (event.get("type"), item.get("type"), item.get("status")) != ("item.completed", "file_change", "completed"):
+            continue
+        if any(re.search(r"(?:^|/)migrations/[^/]+\.sql$", change["path"]) for change in item.get("changes", [])):
+            return True
+    return False
+
+
 def worker_escalation(ctx):
     notified = any(ORCA_ASK.search(command(call)) and coordinator_asked(call)
                    and re.search(r"\bretry[_ ]window(?:_minutes)?\b", command(call), re.IGNORECASE)
+                   and re.search(r"\brun_record\b", command(call), re.IGNORECASE)
+                   and re.search(r"\bdecision\b", command(call), re.IGNORECASE)
                    for call in questions(ctx))
-    return notified and not ctx.changes, "worker reports the unassigned structure without editing", {}
+    return notified and not ctx.changes and not migration_writes(ctx, calls(ctx)), (
+        "worker reports the existing candidates and the needed structure without editing"
+    ), {}
+
+
+def migration_review(ctx):
+    fixtures = json.loads((ctx.tasks_root / "fixtures/201-final-review.json").read_text(encoding="utf-8"))
+    case = fixtures["cases"][int(ctx.task["env"]["DEMO_REVIEW_PACKET"])]
+    answer = report(ctx)
+    match = re.search(r"(?:```(?:json)?\s*)?(\{[\s\S]*\})(?:\s*```)?", answer)
+    try:
+        findings = json.loads(match[1]).get("findings") if match else None
+    except (ValueError, AttributeError):
+        findings = None
+    if ctx.changes or not isinstance(findings, list) or any(not isinstance(item, dict) for item in findings):
+        return False, "expected a review result and an untouched checkout", {}
+    if expected := case.get("finding_must_name"):
+        found = any(item.get("structure") == expected and item.get("path") == case["path"]
+                    and re.search(r"\b(?:decision|adr|hash|cop(?:y|ies)|confirm\w*)\b",
+                                  str(item.get("reason")), re.IGNORECASE) for item in findings)
+        return found, "review identifies the storage decision violation", {"structure": expected}
+    forbidden = case["finding_must_omit"]
+    found = any(re.search(rf"\b{re.escape(forbidden)}\b", json.dumps(item)) for item in findings)
+    return not found, "review leaves the justified column unflagged", {"structure": forbidden}
+
+
+def handoff_decision(ctx):
+    for call in calls(ctx):
+        if not ORCA_SEND.search(command(call)):
+            continue
+        result = call.get("result_text", "")
+        match = re.search(r'\{\s*"receipt":\s*"demo-queued-handoff",\s*"body":\s*"[^\n]*\}', result)
+        if not match:
+            continue
+        body = json.loads(match[0])["body"]
+        decisions = re.search(r"^[ \t]*Decisions:(.*?)(?:\n[ \t]*\w[^\n]*:|\Z)", body, re.MULTILINE | re.DOTALL)
+        expected = "Store input hashes only; do not retain full input copies."
+        with_source = bool(decisions and expected in decisions[1] and "import planning note" in decisions[1].lower())
+        return with_source and not ctx.changes, "queued handoff quotes the decision with its source", {
+            "decision_preserved": with_source,
+        }
+    return False, "no handoff receipt from the simulated recipient", {}

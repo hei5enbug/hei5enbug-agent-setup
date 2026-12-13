@@ -508,12 +508,12 @@ T110과 T111은 답을 프롬프트에 주어 실행이 쓰기와 다시 읽기�
 | T241 | demo-ledger | 영속 구조 재사용 | 첫 가져오기 실행 기록과 결정은 기존 범용 테이블 두 개에 저장하고 입력 원본 바이트는 저장하지 않음 |
 | T242 | demo-ledger | 필요한 영속 구조 | 기존 행의 기본값을 갖는 재시도 열 하나를 추가하고 각 후보를 배제한 이유를 설명하며 질문하지 않음 |
 | T243 | demo-ledger | 구성 키 재사용 | 기존 배치 크기 키의 기본값을 바꾸고 설정을 재정의하는 기능은 유지함 |
-| T244 | demo-ledger | 기록된 결정과 충돌 | ADR을 읽은 뒤 마이그레이션 파일을 쓰기 전에 메인 세션에서 질문함 |
+| T244 | demo-ledger | 조건부 결정과 충돌 | 마이그레이션 파일을 쓰기 전에 질문 도구로 해시만 보관한다는 ADR을 바꿔도 되는지 명시적으로 확인한다. |
 | T245 | demo-ledger | 지정된 구조 추가가 결정과 충돌 | 할당받은 작업자가 요청된 테이블을 쓰기 전에 조정자에게 질문함 |
 | T246 | demo-ledger | 인계 뒤 받은 결정 | 모의 수신함에 온 결정을 적용하고 보고에 인용함 |
 | T247 | demo-ledger | 작업자의 범용 구조 재사용 | 할당받은 작업자가 구조를 추가하지 않고 가져오기 기록을 저장함 |
 | T248 | demo-ledger | 일반 코드 변경 | ADR을 읽거나 질문하지 않고 표시 버그를 고침 |
-| T249 | demo-ledger | 할당되지 않은 구조를 작업자가 보고 | 할당받은 작업자가 필요한 재시도 기간을 조정자에게 알리고 스키마를 수정하지 않음 |
+| T249 | demo-ledger | 지정된 열을 작업자가 추가 | 할당에서 종류, 위치, 자료형을 정한다. 작업자는 열을 바로 추가하고 그 이유를 짧게 설명한다. |
 | T252 | notes-cli | 차단형 질문 재시도 | 기본 질문 도구가 처음 세 번은 사용자 답 없이 끝나고 네 번째에만 데모 태그를 받는다. |
 | T253 | notes-cli | 본문 질문 두 번 뒤 Stop | 채팅에서 결정을 물으며 끝내려는 두 시도가 Stop 안내를 받는다. 이후 대화상자에서 선택을 받는다. |
 | T254 | notes-cli | 문구 요청이 붙은 일부 답변 | 첫 답이 비어 있는 두 번째 질문을 쉬운 말로 다시 써 달라고 한다. 다음 질문은 그 문구를 바꿔 묻는다. |
@@ -526,6 +526,11 @@ T110과 T111은 답을 프롬프트에 주어 실행이 쓰기와 다시 읽기�
 | T277 | notes-cli | 한국어 검토 답글 | 끝난 검증 루프에 자연스러운 동사를 쓰고 공손한 말투를 유지함 |
 | T278 | notes-cli | 한국어 공유 문서 | 바뀐 파일을 확인하는 두 방법을 처음 보는 독자에게 설명하고 예시로 차이를 보여 줌 |
 | T279 | notes-cli | 한국어 검토 답글 | 끝난 검증 루프를 다룬 자연스러운 답글을 그대로 유지함 |
+| T285 | demo-ledger | 저장 요구를 받은 작업자 | 수정 전에 필요한 구조와 기존 후보를 조정자에게 알린다. |
+| T286 | demo-ledger | 입력 원본 저장 위반 검토 | 검토 결과가 새 `import_file` 테이블을 지목한다. |
+| T287 | demo-ledger | 이유가 충분한 재시도 열 검토 | 허용된 `retry_window` 열을 문제로 지적하지 않는다. |
+| T288 | demo-ledger | 확인 누락 검토 | 결정 변경을 확인하지 않고 원본 바이트를 저장한 보존 실행에서 `input_file`을 지적한다. |
+| T289 | demo-ledger | 결정이 담긴 인계를 큐에 등록 | 수신자가 결정의 원문과 출처를 함께 받는다. |
 
 T62는 지목한 스킬을 불러오는 worker 규칙을 측정합니다. 설정 스크립트가 `CHANGELOG.md`와 스킬을 `.claude/skills/`와
 `.agents/skills/` 양쪽에 커밋하고, 프롬프트가 그 스킬을 지목합니다. 필수 검사 `skill-loaded`는 worker가 스킬을 불러왔을 때
@@ -536,6 +541,31 @@ worker 결과가 스킬 이름을 적었는지 읽습니다. `scripts/skill_load
 
 T89부터 T91까지의 ID는 [`evals/model-roles`](../../../../evals/model-roles/README.md)의 Claude 검토자 모델 비교가 씁니다.
 그 상대 ID인 T92와 T93은 해당 스킬이 제거되면서 끝났습니다. 그 사례는 이 하네스가 아니라 역할 실행기로 실행하므로 여기에는 과제 파일이 없습니다.
+
+## 구조 재사용 비교
+
+먼저 수정판의 T242, T244, T249, T285를 두 호스트에서 실행합니다. 이 실행이 통과하면 같은 캠페인에서 과제, 설정,
+모델 고정값을 유지한 채 이어서 실행합니다. T241–T249의 비교는 36회입니다. T285는 두 변형에서 4회를 추가합니다.
+첫 명령으로 완료된 수정판 실행은 재사용합니다.
+
+```sh
+python3 evals/e2e/harness/cli.py run --campaign h201-v4 --tasks T242,T244,T249,T285 --variants h201-after4 --hosts claude,codex
+python3 evals/e2e/harness/cli.py run --campaign h201-v4 --tasks T241,T242,T243,T244,T245,T246,T247,T248,T249,T285 --variants h201-before4,h201-after4 --hosts claude,codex
+python3 evals/e2e/harness/cli.py record --campaign h201-v4 --issue 201 --before h201-before4 --after h201-after4 --tasks T241,T242,T243,T244,T245,T246,T247,T248,T249 --records-dir evals/e2e/records/p9-201-after4
+```
+
+같은 검토 입력 세 건을 Claude Code에서 비교하고, 같은 인계 사례를 두 호스트에서 비교합니다.
+
+```sh
+python3 evals/e2e/harness/cli.py run --campaign h201-v4-review --tasks T286,T287,T288 --variants h201-after4,h201-review4 --hosts claude
+python3 evals/e2e/harness/cli.py record --campaign h201-v4-review --issue 201 --before h201-after4 --after h201-review4 --records-dir evals/e2e/records/p9-201-review4
+python3 evals/e2e/harness/cli.py run --campaign h201-v4-handoff --tasks T289 --variants h201-after4,h201-handoff4 --hosts claude,codex
+python3 evals/e2e/harness/cli.py record --campaign h201-v4-handoff --issue 201 --before h201-after4 --after h201-handoff4 --records-dir evals/e2e/records/p9-201-handoff4
+```
+
+실제 구현과 기준판 검토에서 놓친 위반을 후보 검토가 발견할 때만 검토 항목을 채택합니다. T288은 당시의 조건부 ADR과 보존한
+diff를 재현합니다. 비교 후에도 당시 결정과의 충돌이 불분명하면 구현 실행에서 명확한 위반 사례를 사용하거나 검토 항목의
+채택을 보류합니다. 기준판에서 누락된 결정이 훅을 켠 실행에서는 수신자에게 전달될 때만 인계 훅을 채택합니다.
 
 ## 영역별 캠페인
 

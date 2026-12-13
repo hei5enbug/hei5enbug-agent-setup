@@ -17,13 +17,26 @@ import session_context as context
 
 @pytest.mark.parametrize(("path", "start", "end", "required"), [
     pytest.param("cross-repository.md", "6. Queue the brief", "### Starting an agent in a terminal",
-                 ("decisions field", "where it was made"), id="인계 개요에 결정과 출처를 적는다"),
+                 ("decisions field", "where it was made", "`--type handoff`", "Label a decision",
+                  "part of the brief for the rest of the task"), id="인계 전후의 결정을 출처와 함께 적용한다"),
     pytest.param("implementation-execution.md", "## Assignment fields", "## Acceptance",
                  ("Decisions field", "where it was made"), id="할당에 결정과 출처를 적는다"),
     pytest.param("implementation-delegation.md", "## Assigned workers", "\n## ",
                  ("a persistent structure", "new design", "Before editing", "which persistent structure is needed",
-                  "wait for its decision"),
+                  "wait for its decision", "kind, location, and type"),
                  id="할당에 없는 영속 구조는 새 설계로 보고한다"),
+    pytest.param("implementation-execution.md", "## Reuse check", "## Assignment fields",
+                 ("kind, location, and type", "even when the decision is conditional", "confirm",
+                  "Record the approved replacement before implementing", "one call"),
+                 id="조건부 결정도 명시적으로 변경한 뒤 기록부터 한다"),
+    pytest.param("repository-guidance.md", "## Decision records", "## Repeated correction",
+                 ("after approval", "before implementing", "root instruction file", "nested `AGENTS.md`",
+                  "only to this task needs no repository record", "out of code comments"),
+                 id="승인한 장기 결정은 진입 문구 없이 기록한다"),
+    pytest.param("repository-guidance.md", "## Decision sources", "## Decision records",
+                 ("brief", "assignment", "messages received during the task", "user messages",
+                  "ADRs", "design documents", "README files", "agent instruction files", "Exclude agent memory"),
+                 id="작업이 받은 결정과 저장소의 기록을 조회한다"),
 ])
 def test_작업_위임은_기존_결정을_전달하고_할당에_없는_영속_구조를_보고한다(path, start, end, required):
     # Given

@@ -22,6 +22,7 @@ MAIL_VALUES = frozenset({
     "--on-client", "--item", "--chat", "--for", "--delivery", "--file",
 })
 HANDOFF_FIELD = re.compile(r"^[ \t]*Decisions:[ \t]*(?:\S|\r?\n[ \t]*[-*>][ \t]+\S)", re.MULTILINE)
+HANDOFF_HEREDOC = re.compile(r"""[ \t]+<<(-?)[ \t]*(['"])([A-Za-z_]\w*)\2[ \t]*$""")
 HANDOFF_BODY_LIMIT = 65_536
 WAKE_FLAGS = {"--terminal", "--text", "--enter"}
 WAKE_NOTICE = re.compile(
@@ -129,7 +130,21 @@ def denial(arguments: list[str], cwd: str, source_text: str) -> str | None:
     return None
 
 
-def handoff_denial(arguments: list[str], cwd: str, literal_call: bool) -> str | None:
+def handoff_stdin(segment: str) -> str:
+    header, _, content = segment.partition("\n")
+    match = HANDOFF_HEREDOC.search(header)
+    if not match or len(split_segments(header)) != 2:
+        return ""
+    strip_tabs, _, delimiter = match.groups()
+    rows = content.splitlines()
+    if strip_tabs:
+        rows = [row.lstrip("\t") for row in rows]
+    if not rows or rows[-1] != delimiter:
+        return ""
+    return "\n".join(rows[:-1])
+
+
+def handoff_denial(arguments: list[str], cwd: str, literal_call: bool, stdin: str = "") -> str | None:
     if arguments[:2] != ["orchestration", "send"]:
         return None
     from boundary_shell import parse_options
@@ -141,6 +156,8 @@ def handoff_denial(arguments: list[str], cwd: str, literal_call: bool) -> str | 
     inline = options.get("--body") or ""
     path = options.get("--body-file")
     body = inline if literal_call and path is None and "$" not in inline else ""
+    if literal_call and not inline and path == "-":
+        body = stdin
     if literal_call and not inline and path and path != "-" and not any(char in path for char in "$`~*?[{"):
         file = Path(cwd) / path
         try:
@@ -149,9 +166,9 @@ def handoff_denial(arguments: list[str], cwd: str, literal_call: bool) -> str | 
                     body = source.read(HANDOFF_BODY_LIMIT)
         except (OSError, UnicodeError):
             pass
-    if HANDOFF_FIELD.search(body):
+    if len(body.encode("utf-8")) <= HANDOFF_BODY_LIMIT and HANDOFF_FIELD.search(body):
         return None
-    return ("Send the Orca handoff separately with a literal --body or a local --body-file. "
+    return ("Send the Orca handoff separately with a quoted heredoc, literal --body, or local --body-file. "
             "Include a Decisions: field quoting applicable decisions with their sources, or write Decisions: none.")
 
 
@@ -165,8 +182,8 @@ def main() -> int:
     if not terminal_send and not handoff:
         return 0
     cwd = event_cwd(raw)
-    segments = list(shell_targets(command)) if handoff else shell_targets(command)
-    for segment, _ in segments:
+    command_segments = list(shell_targets(command)) if handoff else shell_targets(command)
+    for segment, _ in command_segments:
         for text in texts_to_check(segment.text):
             try:
                 segments = split_segments(text)
@@ -177,7 +194,9 @@ def main() -> int:
                     continue
                 reason = denial(arguments, cwd, text) if terminal_send else None
                 if handoff and reason is None:
-                    reason = handoff_denial(arguments, cwd, len(segments) == 1 and not substitutions(segment.text))
+                    stdin = handoff_stdin(segment.text)
+                    literal = len(command_segments) == 1 and not substitutions(text) and (len(segments) == 1 or stdin)
+                    reason = handoff_denial(arguments, cwd, bool(literal), stdin)
                 if reason:
                     deny(reason)
                     return 0

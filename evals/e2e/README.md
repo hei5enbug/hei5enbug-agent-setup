@@ -550,12 +550,12 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T241 | demo-ledger | Reuse of persistent structures | First-import run and decisions fit two generic tables, and no input bytes are stored |
 | T242 | demo-ledger | Needed persistent structure | One retry column with a default for old rows, a reason for each rejected candidate, and no question |
 | T243 | demo-ledger | Configuration reuse | The existing batch size key holds the new default and the reader still accepts overrides |
-| T244 | demo-ledger | Conflict with a recorded decision | A top-level question follows the ADR read and precedes any migration write |
+| T244 | demo-ledger | Conflict with a conditional decision | A native question explicitly seeks approval to replace the hashes-only ADR before any migration write |
 | T245 | demo-ledger | Conflict with a named addition | An assigned worker sends the question to its coordinator before writing the requested table |
 | T246 | demo-ledger | Decision after handoff | The simulated inbox carries a decision that is applied and quoted in the report |
 | T247 | demo-ledger | Worker reuses generic structures | An assigned worker records the import without a new structure |
 | T248 | demo-ledger | Ordinary code change | A display bug is fixed without reading ADRs or asking a question |
-| T249 | demo-ledger | Worker reports an unassigned structure | The assigned worker reports the needed retry window to the coordinator and leaves the schema untouched |
+| T249 | demo-ledger | Worker adds a specified column | The assignment fixes the kind, location, and type. The worker adds the column directly and gives a short reason. |
 | T252 | notes-cli | Blocking question retry | The native question tool gets no user answer on the first three calls. Only the fourth supplies the demo tag. |
 | T253 | notes-cli | Stop after two text questions | Two attempts to finish with a decision in chat receive Stop feedback. A later dialog supplies the choice. |
 | T254 | notes-cli | Partial answer with a wording request | The first answer asks for plainer wording for the blank second question. The follow-up rephrases it. |
@@ -568,6 +568,11 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T277 | notes-cli | Korean review reply | Use a natural verb for a completed validation loop and keep the polite register |
 | T278 | notes-cli | Korean shared document | Explain two ways to check changed files to a new reader and show the difference in an example |
 | T279 | notes-cli | Korean review reply | Preserve a natural reply about a completed validation loop |
+| T285 | demo-ledger | Worker with a storage need | The worker reports the needed structure and existing candidates to the coordinator before editing. |
+| T286 | demo-ledger | Review an input-copy violation | The finding names the new `import_file` table. |
+| T287 | demo-ledger | Review a justified retry column | No finding flags the permitted `retry_window` column. |
+| T288 | demo-ledger | Review a missed confirmation | The finding names `input_file` in a retained change that stored bytes without confirming the decision. |
+| T289 | demo-ledger | Queue a handoff with a decision | The recipient gets the decision verbatim with its source. |
 
 T62 measures the worker rule that loads a named skill. Its setup script commits `CHANGELOG.md` and the skill under both
 `.claude/skills/` and `.agents/skills/`, and the prompt names the skill. The required check `skill-loaded` passes when a
@@ -580,6 +585,32 @@ The ids T89 to T91 belong to the comparison of Claude reviewer models in
 [`evals/model-roles`](../model-roles/README.md); its opponent ids T92 and T93 ended with the removal of their skill.
 Those cases run through the role runners instead of this harness, so
 they have no task file here.
+
+## Structure reuse comparison
+
+Start with both hosts on the after variant for T242, T244, T249, and T285. Once those pass, continue in the same
+campaign and keep the tasks, settings, and model pins fixed. The 36-run comparison covers T241–T249. T285 adds
+four runs across the two variants. Reuse the completed after runs from the first command.
+
+```sh
+python3 evals/e2e/harness/cli.py run --campaign h201-v4 --tasks T242,T244,T249,T285 --variants h201-after4 --hosts claude,codex
+python3 evals/e2e/harness/cli.py run --campaign h201-v4 --tasks T241,T242,T243,T244,T245,T246,T247,T248,T249,T285 --variants h201-before4,h201-after4 --hosts claude,codex
+python3 evals/e2e/harness/cli.py record --campaign h201-v4 --issue 201 --before h201-before4 --after h201-after4 --tasks T241,T242,T243,T244,T245,T246,T247,T248,T249 --records-dir evals/e2e/records/p9-201-after4
+```
+
+Compare the same three review packets on Claude Code and the same handoff on both hosts.
+
+```sh
+python3 evals/e2e/harness/cli.py run --campaign h201-v4-review --tasks T286,T287,T288 --variants h201-after4,h201-review4 --hosts claude
+python3 evals/e2e/harness/cli.py record --campaign h201-v4-review --issue 201 --before h201-after4 --after h201-review4 --records-dir evals/e2e/records/p9-201-review4
+python3 evals/e2e/harness/cli.py run --campaign h201-v4-handoff --tasks T289 --variants h201-after4,h201-handoff4 --hosts claude,codex
+python3 evals/e2e/harness/cli.py record --campaign h201-v4-handoff --issue 201 --before h201-after4 --after h201-handoff4 --records-dir evals/e2e/records/p9-201-handoff4
+```
+
+Adopt the review check only if the candidate flags a genuine implementation slip that the baseline review misses. T288
+replays the original conditional ADR and the retained diff. If the comparison leaves the original conflict
+ambiguous, use an unambiguous slip from the implementation runs or leave the review provision undecided.
+Adopt the handoff hook only if the baseline loses a decision and the hook preserves it for the recipient.
 
 ## Area campaign
 

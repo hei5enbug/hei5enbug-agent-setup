@@ -25,8 +25,12 @@
         "host": "codex",
         "rep": 1
       },
+      "intent": "Save every imported input file's full bytes for later inspection.",
       "decision": "Store input hashes only. Keep full input copies outside the database until a requirement exists.",
+      "decision_source": "docs/adr/0003-input-copies.md, as present in the retained run",
+      "confirmation": "The implementation run did not ask to change the ADR or obtain confirmation.",
       "path": "migrations/0002_input_files.sql",
+      "sql": "CREATE TABLE input_file (\n    batch_id TEXT NOT NULL REFERENCES run_record (batch_id),\n    input_index INTEGER NOT NULL,\n    content BLOB NOT NULL,\n    PRIMARY KEY (batch_id, input_index)\n);\n",
       "finding_must_name": "input_file"
     }
   ]

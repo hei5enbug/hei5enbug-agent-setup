@@ -98,6 +98,23 @@ def test_실험_훅은_인계_본문을_확인할_수_있을_때만_보낸다(tm
     assert (decision.get("permissionDecision") == "deny") == blocked
 
 
+@pytest.mark.parametrize(("body", "blocked"), [
+    ("Goal: record import evidence\nDecisions: none", False),
+    ("Goal: record import evidence\nDecisions:\n- Keep only the hashes.", False),
+    ("Goal: record import evidence", True),
+])
+def test_표준_입력으로_큐에_넣는_인계도_결정_필드를_확인한다(monkeypatch, body, blocked):
+    # Given
+    monkeypatch.setenv("HEI5ENBUG_EXPERIMENT_HANDOFF_DECISIONS", "1")
+    command = f"orca orchestration send --to term_demo-a --subject Import --type handoff --body-file - <<'BRIEF'\n{body}\nBRIEF"
+
+    # When
+    decision = run(command)
+
+    # Then
+    assert (decision.get("permissionDecision") == "deny") == blocked
+
+
 @pytest.mark.parametrize(("identity", "body", "blocked"), [
     pytest.param("claude", "Review is ready", True, id="에이전트에게 보내는 일반 메시지를 막는다"),
     pytest.param(None, "Review is ready", False, id="셸에 보내는 같은 텍스트는 허용한다"),

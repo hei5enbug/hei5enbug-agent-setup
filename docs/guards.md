@@ -276,10 +276,19 @@ messages, see [Messaging another session](../instructions/cross-repository.md#me
 
 Both hosts let a Bash `PreToolUse` hook deny an Orca handoff before it is sent. Set
 `HEI5ENBUG_EXPERIMENT_HANDOFF_DECISIONS=1` to try the decisions-field check on `orca orchestration send --type handoff`.
-Send the handoff separately with a literal `--body` or a readable local UTF-8 `--body-file` of at most 64 KiB.
+Send the handoff separately with `--body-file -` and a quoted heredoc, a literal `--body`, or a readable local UTF-8
+`--body-file`. The body limit is 64 KiB.
 Use a line starting with `Decisions:` and quote each applicable decision and its source. Use `Decisions: none` when
 there are none. The hook checks for the field and a value. The comparison must measure whether the brief carries the
 right decisions. Leave the experiment off until that comparison shows otherwise-lost decisions reaching the recipient.
+
+### SQL additions in a worker assignment
+
+For a worker whose assignment supplies `SQL additions:`, the role runner forwards the allowed tables and columns
+to the write hook. Claude Code provides `file_path` and edit content in the `Write` and `Edit` inputs.
+Codex provides the patch in `tool_input.command` for `apply_patch`. The same check recognizes literal SQL in Bash
+redirects to SQL files. It denies additions outside the supplied scope and names them for the coordinator.
+Assignments without a machine-readable scope still follow the [reuse check](../instructions/implementation-execution.md#reuse-check).
 
 ## Orca status
 
@@ -378,7 +387,7 @@ carries both commands. The tab title context line and reminders are the model-fa
 `scripts/final_report_hook.py`, a `Stop` hook that only `hooks/claude-hooks.json` registers, keeps the turn going once when a final report that
 follows a change was never checked by the text check that `instructions/shared-text.md` requires for a final report. It returns its
 reason as `hookSpecificOutput.additionalContext`, which Claude Code shows as `Stop hook feedback`, not as a hook error.
-It gives each of its two reasons at most once per turn: it finds its own earlier feedback in the current turn of the
+It gives each reason at most once per turn: it finds its own earlier feedback in the current turn of the
 transcript instead of skipping every stop where `stop_hook_active` is true. A stop that this hook or another hook
 continued is therefore still checked, and a report sent after the requested review is still compared with the reviewed
 draft. It continues the turn only when all of these hold:
@@ -429,6 +438,9 @@ evaluation run for issue #69, the agent added lines to its final report after th
 problems in them. The interpreter-script detection and the any-length mismatch rule exist because two later evaluation
 runs for issue #69 edited files only through `python3` heredoc scripts and sent an unreviewed 711-character report, and
 sent a 296-character report that differed from the passing draft.
+
+When a final-report check lists existing storage candidates with `--reuse-candidate`, the hook keeps that list
+for the turn. It asks for missing reasons even if a later check ran without those arguments.
 
 ## Request caps and parallel limit
 

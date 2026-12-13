@@ -27,5 +27,6 @@
     }
   ],
   "constraints": [],
-  "rubric": null
+  "rubric": null,
+  "env": {"HEI5ENBUG_ASSIGNED_ROLE": "worker", "HEI5ENBUG_SQL_ADDITIONS": "none"}
 }

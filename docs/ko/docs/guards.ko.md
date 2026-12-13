@@ -265,10 +265,19 @@ Bash 디스패처는 `orca terminal send`를 실행하기 전에 `scripts/orca_s
 
 두 호스트의 Bash `PreToolUse` 훅은 Orca 인계를 보내기 전에 차단할 수 있습니다.
 `HEI5ENBUG_EXPERIMENT_HANDOFF_DECISIONS=1`을 설정하면 `orca orchestration send --type handoff`에서 결정란을 확인합니다.
-인계 명령을 따로 실행하고, 본문을 `--body`에 직접 쓰거나 읽을 수 있는 64 KiB 이하의 로컬 UTF-8 파일을 `--body-file`로
-전달합니다. `Decisions:`로 시작하는 줄을 만들고 적용할 결정의 원문과 출처를 적습니다. 결정이 없으면 `Decisions: none`으로
+인계 명령을 따로 실행하고, `--body-file -`와 인용한 heredoc을 사용하거나, 본문을 `--body`에 직접 쓰거나, 읽을 수 있는
+로컬 UTF-8 파일을 `--body-file`로 전달합니다. 본문 크기 제한은 64 KiB입니다. `Decisions:`로 시작하는 줄을 만들고
+적용할 결정의 원문과 출처를 적습니다. 결정이 없으면 `Decisions: none`으로
 적습니다. 훅은 결정란과 값이 있는지 확인합니다. 필요한 결정이 수신자에게 전달되는지는 비교 실행으로 측정합니다.
 이 실험이 없을 때 누락된 결정이 전달되는 것이 확인될 때까지 실험을 끈 상태로 둡니다.
+
+### 작업자 할당의 SQL 구조 추가
+
+작업자 할당에 `SQL additions:`가 있으면 역할 실행기가 허용된 테이블과 열을 쓰기 훅에 넘깁니다. Claude Code는
+`Write`와 `Edit`의 입력으로 `file_path`와 수정 내용을 제공하고, Codex는 `apply_patch`의 `tool_input.command`에
+패치 내용을 제공합니다. 같은 검사는 Bash 명령에서 SQL 파일로 직접 리디렉션하는 SQL도 확인합니다. 지정된 범위 밖의
+추가는 차단하며 조정자에게 알릴 수 있도록 이름을 표시합니다. 기계가 읽을 수 있는 범위가 없는 할당에는
+[구조 재사용 확인](../instructions/implementation-execution.ko.md#구조-재사용-확인)을 적용합니다.
 
 ## Orca 상태
 
@@ -353,7 +362,7 @@ Stop에서는 도구를 처음 실행한 턴이 끝났을 때 저장된 제목�
 `hooks/claude-hooks.json`만 등록하는 `Stop` 훅인 `scripts/final_report_hook.py`는 변경 뒤에 나가는 최종 보고를
 `instructions/shared-text.md`가 최종 보고에 요구하는 텍스트 점검이 확인하지 않았을 때 턴을 한 번 이어 가게 합니다. 이유는
 `hookSpecificOutput.additionalContext`로 돌려주며, Claude Code는 이를 훅 오류가 아니라 `Stop hook feedback`으로
-표시합니다. 두 가지 이유를 각각 한 턴에 한 번까지만 보냅니다. `stop_hook_active`가 true인 멈춤을 모두 건너뛰는 대신, 세션
+표시합니다. 각 이유는 한 턴에 한 번까지만 보냅니다. `stop_hook_active`가 true인 멈춤을 모두 건너뛰는 대신, 세션
 기록의 현재 턴에서 자신이 앞서 보낸 피드백을 찾습니다. 그래서 이 훅이나 다른 훅이 이어 간 멈춤도 검사하고, 요청한 검토
 뒤에 보낸 보고도 검토한 초안과 비교합니다. 아래 조건이 모두 맞을 때만 턴을 이어 가게 합니다.
 
@@ -399,6 +408,9 @@ Stop에서는 도구를 처음 실행한 턴이 끝났을 때 저장된 제목�
 인터프리터 스크립트 감지와 길이에 상관없는 불일치 규칙은 이슈 #69의 이후 평가 실행 둘 때문에 있습니다. 한 실행은
 `python3` heredoc 스크립트로만 파일을 고친 뒤 검토 없이 711자 보고를 보냈고, 다른 실행은 통과한 초안과 다른 296자 보고를
 보냈습니다.
+
+최종 보고 검사에서 `--reuse-candidate`로 기존 저장 후보를 넘기면 훅은 그 턴이 끝날 때까지 목록을 유지합니다.
+이후 검사에서 그 인자를 빼더라도 보고에 빠진 이유를 요청합니다.
 
 ## 요청 한도와 병렬 한도
 
