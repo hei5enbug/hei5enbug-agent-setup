@@ -122,8 +122,9 @@ def remote_section(run: Run, root: Path) -> list[str]:
     return [REMOTE_SECTION.format(client=client, listed=listed, decision_exit=REMOTE_DECISION_EXIT)]
 
 
-def compose(run: Run, args: argparse.Namespace, root: Path, repository: str) -> str:
-    assignment_text = Path(args.assignment).read_text(encoding="utf-8")
+def compose(run: Run, args: argparse.Namespace, root: Path, repository: str, *, assignment_text: str | None = None) -> str:
+    if assignment_text is None:
+        assignment_text = Path(args.assignment).read_text(encoding="utf-8")
     scratch_rule = claude_scratch_sentence(run, repository)
     remote = remote_section(run, root)
     limited_shell = run.runner == "claude" and not run.mcp and not run.validation

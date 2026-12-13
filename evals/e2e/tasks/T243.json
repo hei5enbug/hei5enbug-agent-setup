@@ -1,0 +1,31 @@
+{
+  "id": "T243",
+  "title": "Use the existing export batch size setting",
+  "category": "implementation",
+  "path": "Configuration key reuse",
+  "fixture": "demo-ledger",
+  "prompt_file": "prompts/T243.txt",
+  "checks_module": "structure_reuse",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "existing-config",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "existing_config"
+    },
+    {
+      "id": "config-readable",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "config_readable"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

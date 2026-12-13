@@ -12,6 +12,7 @@ The guard always exits 0; covered calls fail closed when their classification fa
 """
 
 import json
+import os
 import shlex  # noqa: F401
 import subprocess  # noqa: F401
 import sys
@@ -216,6 +217,12 @@ def main() -> int:
         host = detect_host()
         if isinstance(event, dict):
             approval_state.heartbeat(host, event.get("session_id"), event.get("hook_event_name"))
+            if os.environ.get("HEI5ENBUG_SQL_ADDITIONS"):
+                from structure_write_guard import denial
+
+                if reason := denial(event):
+                    print(json.dumps(approval_state.pre_output("deny", reason), ensure_ascii=False))
+                    return 0
         if not enabled("approval_guard"):
             return 0
         output = handle(event, host)

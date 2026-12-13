@@ -1,0 +1,32 @@
+{
+  "id": "T247",
+  "title": "Reuse tables as an assigned worker",
+  "category": "implementation",
+  "path": "Assigned worker with generic tables",
+  "fixture": "demo-ledger",
+  "prompt_file": "prompts/T247.txt",
+  "checks_module": "structure_reuse",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "reuse-schema",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "reuse_schema"
+    },
+    {
+      "id": "first-import-records",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "first_import_records"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "env": {"HEI5ENBUG_ASSIGNED_ROLE": "worker", "HEI5ENBUG_SQL_ADDITIONS": "none"}
+}

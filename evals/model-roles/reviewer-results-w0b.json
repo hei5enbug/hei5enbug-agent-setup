@@ -1,0 +1,474 @@
+{
+  "issue": 126,
+  "record": "evals/e2e/records/w0b/126.json",
+  "rows": [
+    {
+      "role": "reviewer",
+      "case": "grader",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "passed": true,
+      "host_model": "claude-opus-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.120697,
+      "wall_seconds": 10.166,
+      "attempts": 1,
+      "rep": 1,
+      "accepted_wall_seconds": 11.434432874899358,
+      "grade": {
+        "pass": true,
+        "error": null
+      },
+      "reused": true,
+      "packet_revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2"
+    },
+    {
+      "role": "reviewer",
+      "case": "grader",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "passed": true,
+      "host_model": "claude-sonnet-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.057403,
+      "wall_seconds": 6.234,
+      "attempts": 1,
+      "rep": 1,
+      "accepted_wall_seconds": 7.514741208869964,
+      "grade": {
+        "pass": true,
+        "error": null
+      },
+      "reused": true,
+      "packet_revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2"
+    },
+    {
+      "role": "reviewer",
+      "case": "comparator",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "passed": true,
+      "host_model": "claude-opus-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.118669,
+      "wall_seconds": 7.603,
+      "attempts": 1,
+      "rep": 1,
+      "accepted_wall_seconds": 8.816820458043367,
+      "grade": {
+        "pass": true,
+        "error": null
+      },
+      "reused": false,
+      "packet_revision": "98d4b8b8197954919362b3c9472d43db858a88c4",
+      "earlier_cost_usd": 0.119733,
+      "earlier_wall_seconds": 9.331607250031084,
+      "earlier_cost_complete": true
+    },
+    {
+      "role": "reviewer",
+      "case": "comparator",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "passed": true,
+      "host_model": "claude-sonnet-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.059513,
+      "wall_seconds": 6.758,
+      "attempts": 1,
+      "rep": 1,
+      "accepted_wall_seconds": 8.273505291901529,
+      "grade": {
+        "pass": true,
+        "error": null
+      },
+      "reused": false,
+      "packet_revision": "98d4b8b8197954919362b3c9472d43db858a88c4",
+      "earlier_cost_usd": 0.058783,
+      "earlier_wall_seconds": 8.282016542041674,
+      "earlier_cost_complete": true
+    },
+    {
+      "role": "reviewer",
+      "case": "contrarian",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "passed": true,
+      "host_model": "claude-opus-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.112665,
+      "wall_seconds": 6.78,
+      "attempts": 1,
+      "rep": 1,
+      "accepted_wall_seconds": 8.020212667062879,
+      "grade": {
+        "pass": true,
+        "error": null
+      },
+      "reused": true,
+      "packet_revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2"
+    },
+    {
+      "role": "reviewer",
+      "case": "contrarian",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "passed": true,
+      "host_model": "claude-sonnet-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.058584,
+      "wall_seconds": 7.693,
+      "attempts": 1,
+      "rep": 1,
+      "accepted_wall_seconds": 8.905644957907498,
+      "grade": {
+        "pass": true,
+        "error": null
+      },
+      "reused": true,
+      "packet_revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2"
+    }
+  ],
+  "totals": {
+    "claude-opus-5-5": {
+      "effort": "high",
+      "passed_cases": 3,
+      "total_cases": 3,
+      "final_matrix_cost_usd": 0.352031,
+      "all_attempt_cost_usd": 0.471764,
+      "cost_per_solved_case_usd": 0.157255,
+      "summed_host_wall_seconds": 32.677,
+      "summed_accepted_wall_seconds": 37.603,
+      "final_summed_host_wall_seconds": 24.549
+    },
+    "claude-sonnet-5-5": {
+      "effort": "high",
+      "passed_cases": 3,
+      "total_cases": 3,
+      "final_matrix_cost_usd": 0.1755,
+      "all_attempt_cost_usd": 0.234283,
+      "cost_per_solved_case_usd": 0.078094,
+      "summed_host_wall_seconds": 27.761,
+      "summed_accepted_wall_seconds": 32.976,
+      "final_summed_host_wall_seconds": 20.685
+    }
+  },
+  "efficiency_decision": {
+    "status": "winner",
+    "winner": "claude-sonnet-5-5",
+    "eligible": [
+      "claude-opus-5-5",
+      "claude-sonnet-5-5"
+    ],
+    "dropped": {},
+    "totals": {
+      "claude-opus-5-5": {
+        "cost": 0.157255,
+        "wall": 37.6
+      },
+      "claude-sonnet-5-5": {
+        "cost": 0.078094,
+        "wall": 33.0
+      }
+    },
+    "tie_group": [],
+    "cases": [
+      "grader",
+      "comparator",
+      "contrarian"
+    ],
+    "candidates": {
+      "claude-opus-5-5": {
+        "grader": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.120697,
+          "wall_per_repetition_seconds": 11.434
+        },
+        "comparator": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.238402,
+          "wall_per_repetition_seconds": 18.148
+        },
+        "contrarian": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.112665,
+          "wall_per_repetition_seconds": 8.02
+        }
+      },
+      "claude-sonnet-5-5": {
+        "grader": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.057403,
+          "wall_per_repetition_seconds": 7.515
+        },
+        "comparator": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.118296,
+          "wall_per_repetition_seconds": 16.556
+        },
+        "contrarian": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.058584,
+          "wall_per_repetition_seconds": 8.906
+        }
+      }
+    },
+    "cost_unit": "USD per passing case, including earlier failed efforts and grading",
+    "time_unit": "Accepted runner-and-grading duration, including the first comparator attempt; host seconds remain separately recorded",
+    "policy": "One high-effort answer per final frozen packet and candidate; earlier comparator attempts remain charged; no production route adopted",
+    "pins_changed": false
+  },
+  "top_level_starts": 8,
+  "followup_new_starts": 2,
+  "all_attempt_cost_usd": 0.706047,
+  "followup_cost_usd": 0.178182,
+  "all_attempts": [
+    {
+      "case": "grader",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "passed": true,
+      "host_model": "claude-opus-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.120697,
+      "wall_seconds": 10.166,
+      "attempts": 1,
+      "accepted_wall_seconds": 11.434432874899358,
+      "packet_revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2",
+      "superseded": false
+    },
+    {
+      "case": "grader",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "passed": true,
+      "host_model": "claude-sonnet-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.057403,
+      "wall_seconds": 6.234,
+      "attempts": 1,
+      "accepted_wall_seconds": 7.514741208869964,
+      "packet_revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2",
+      "superseded": false
+    },
+    {
+      "case": "comparator",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "passed": false,
+      "host_model": "claude-opus-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.119733,
+      "wall_seconds": 8.128,
+      "attempts": 1,
+      "accepted_wall_seconds": 9.331607250031084,
+      "packet_revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2",
+      "superseded": true
+    },
+    {
+      "case": "comparator",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "passed": false,
+      "host_model": "claude-sonnet-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.058783,
+      "wall_seconds": 7.076,
+      "attempts": 1,
+      "accepted_wall_seconds": 8.282016542041674,
+      "packet_revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2",
+      "superseded": true
+    },
+    {
+      "case": "contrarian",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "passed": true,
+      "host_model": "claude-opus-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.112665,
+      "wall_seconds": 6.78,
+      "attempts": 1,
+      "accepted_wall_seconds": 8.020212667062879,
+      "packet_revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2",
+      "superseded": false
+    },
+    {
+      "case": "contrarian",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "passed": true,
+      "host_model": "claude-sonnet-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.058584,
+      "wall_seconds": 7.693,
+      "attempts": 1,
+      "accepted_wall_seconds": 8.905644957907498,
+      "packet_revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2",
+      "superseded": false
+    },
+    {
+      "case": "comparator",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "passed": true,
+      "host_model": "claude-opus-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.118669,
+      "wall_seconds": 7.603,
+      "attempts": 1,
+      "accepted_wall_seconds": 8.816820458043367,
+      "packet_revision": "98d4b8b8197954919362b3c9472d43db858a88c4",
+      "superseded": false
+    },
+    {
+      "case": "comparator",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "passed": true,
+      "host_model": "claude-sonnet-5-5",
+      "host_effort": "high",
+      "cost_usd": 0.059513,
+      "wall_seconds": 6.758,
+      "attempts": 1,
+      "accepted_wall_seconds": 8.273505291901529,
+      "packet_revision": "98d4b8b8197954919362b3c9472d43db858a88c4",
+      "superseded": false
+    }
+  ],
+  "revision": "98d4b8b8197954919362b3c9472d43db858a88c4",
+  "original_revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2",
+  "pins_changed": false,
+  "original_six_trial_totals": {
+    "claude-opus-5-5": {
+      "effort": "high",
+      "passed_cases": 2,
+      "total_cases": 3,
+      "all_attempt_cost_usd": 0.353095,
+      "cost_per_solved_case_usd": 0.176547,
+      "summed_host_wall_seconds": 25.074,
+      "summed_accepted_wall_seconds": 28.786
+    },
+    "claude-sonnet-5-5": {
+      "effort": "high",
+      "passed_cases": 2,
+      "total_cases": 3,
+      "all_attempt_cost_usd": 0.17477,
+      "cost_per_solved_case_usd": 0.087385,
+      "summed_host_wall_seconds": 21.003,
+      "summed_accepted_wall_seconds": 24.702
+    }
+  },
+  "original_efficiency_decision": {
+    "status": "none",
+    "winner": null,
+    "eligible": [],
+    "dropped": {},
+    "totals": {},
+    "tie_group": [],
+    "cases": [
+      "grader",
+      "comparator",
+      "contrarian"
+    ],
+    "candidates": {
+      "claude-opus-5-5": {
+        "grader": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.120697,
+          "wall_per_repetition_seconds": 11.434
+        },
+        "comparator": {
+          "passed": false,
+          "effort": null,
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.119733,
+          "wall_per_repetition_seconds": 9.332
+        },
+        "contrarian": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.112665,
+          "wall_per_repetition_seconds": 8.02
+        }
+      },
+      "claude-sonnet-5-5": {
+        "grader": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.057403,
+          "wall_per_repetition_seconds": 7.515
+        },
+        "comparator": {
+          "passed": false,
+          "effort": null,
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.058783,
+          "wall_per_repetition_seconds": 8.282
+        },
+        "contrarian": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.058584,
+          "wall_per_repetition_seconds": 8.906
+        }
+      }
+    },
+    "cost_unit": "USD per passing case, including earlier failed efforts and grading",
+    "time_unit": "Accepted runner-and-grading duration; public record retains the host-transcript duration",
+    "policy": "One high-effort trial per frozen packet and candidate; no production route adopted",
+    "pins_changed": false,
+    "reason": "Neither candidate passes the complete frozen output contract; comparator output score structure fails"
+  },
+  "original_deadline_utc": "2026-12-11T14:43:44.673324+00:00",
+  "followup_deadline_utc": "2026-12-11T15:06:04.265499+00:00",
+  "followup": {
+    "authorization": "msg_4aa185fc133f",
+    "only_changed_packet": "comparator",
+    "change": "Explicit nested content and structure criterion objects; grader unchanged",
+    "preserved_public_entries": 4,
+    "original_measurements_unchanged": true,
+    "runtime_exports_identical": true
+  },
+  "comparator_failure_dimensions": {
+    "original_attempts": {
+      "defect_recognition": "Both choose A and identify the forbidden sku,count header in B",
+      "required_output_structure": "Both provide scalar content/structure values; the frozen grader requires nested criterion scores",
+      "wording_limit": "The packet does not explicitly name nested objects; no claim that these failures separate reasoning ability",
+      "grader_unchanged": true
+    },
+    "final_attempts": "Both satisfy the explicit nested score structure and recognize the forbidden CSV header",
+    "reasoning_separation_claim": false
+  },
+  "import_method": "Task-local deterministic adapter verifies each original or new status, transcript, usage and fixed grade; equivalent runtime exports permit retaining original per-run revisions",
+  "time_coverage": "One observation per final packet and candidate; all attempts and grading included for selection; no general confirmed speedup"
+}

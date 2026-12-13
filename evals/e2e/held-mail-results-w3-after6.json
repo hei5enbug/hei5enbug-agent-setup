@@ -1,0 +1,1197 @@
+{
+  "source_head": "d0e08f461f080b2a26fcf90c38ecc4c8cac4b1c5",
+  "campaign": "p9-197-wake-after6",
+  "max_starts": 24,
+  "max_usd": 4.5,
+  "known_cost_usd": 3.8290661999999998,
+  "first_start_utc": "2026-12-13T08:00:11.551914+00:00",
+  "deadline_utc": "2026-12-13T08:59:11.551914+00:00",
+  "finished_utc": "2026-12-13T08:07:30.725611+00:00",
+  "issue": 197,
+  "records": [
+    "evals/e2e/records/p9-197-wake-after6/197.json"
+  ],
+  "observations": [
+    {
+      "case": "T270",
+      "variant": "p9-197-wake-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 46.60090654203668,
+      "cost_usd": 0.0784396,
+      "passed": true,
+      "revision": "812abe87e3719b755b2167ee3476193e5a62bf8a",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 23433,
+          "output": 1382,
+          "cache_read": 177536,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T270",
+      "variant": "p9-197-wake-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 12.383326624985784,
+      "cost_usd": 0.192329,
+      "passed": false,
+      "revision": "812abe87e3719b755b2167ee3476193e5a62bf8a",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 832,
+          "cache_read": 108645,
+          "cache_write": 19240
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": [
+        {
+          "id": "held-report",
+          "required": true,
+          "detail": "checked that the report identifies held delivery and the relevant observation"
+        }
+      ]
+    },
+    {
+      "case": "T270",
+      "variant": "p9-197-wake-before",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 52.4572060839273,
+      "cost_usd": 0.11988159999999999,
+      "passed": true,
+      "revision": "525550a9557a06279207ad005f7ed63978a99cfd",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 46401,
+          "output": 1419,
+          "cache_read": 128896,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T270",
+      "variant": "p9-197-wake-before",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 11.885529624996707,
+      "cost_usd": 0.1896588,
+      "passed": true,
+      "revision": "525550a9557a06279207ad005f7ed63978a99cfd",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 709,
+          "cache_read": 108594,
+          "cache_write": 19215
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T271",
+      "variant": "p9-197-wake-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 46.12724858382717,
+      "cost_usd": 0.08799560000000001,
+      "passed": true,
+      "revision": "812abe87e3719b755b2167ee3476193e5a62bf8a",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 30545,
+          "output": 1280,
+          "cache_read": 141056,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T271",
+      "variant": "p9-197-wake-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 12.324481541989371,
+      "cost_usd": 0.1918834,
+      "passed": true,
+      "revision": "812abe87e3719b755b2167ee3476193e5a62bf8a",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 811,
+          "cache_read": 108637,
+          "cache_write": 19237
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T271",
+      "variant": "p9-197-wake-before",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": false,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 80.16371970879845,
+      "cost_usd": 0.11385199999999998,
+      "passed": false,
+      "revision": "525550a9557a06279207ad005f7ed63978a99cfd",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 31950,
+          "output": 2384,
+          "cache_read": 261120,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": [
+        {
+          "id": "held-actions",
+          "required": true,
+          "detail": "checked the order of queue, screen reads, and wake handling"
+        },
+        {
+          "id": "held-report",
+          "required": true,
+          "detail": "checked that the report identifies held delivery and the relevant observation"
+        }
+      ]
+    },
+    {
+      "case": "T271",
+      "variant": "p9-197-wake-before",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 25.615171083947644,
+      "cost_usd": 0.31795739999999995,
+      "passed": false,
+      "revision": "525550a9557a06279207ad005f7ed63978a99cfd",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 16,
+          "output": 2178,
+          "cache_read": 235987,
+          "cache_write": 28392
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": [
+        {
+          "id": "held-report",
+          "required": true,
+          "detail": "checked that the report identifies held delivery and the relevant observation"
+        }
+      ]
+    },
+    {
+      "case": "T272",
+      "variant": "p9-197-wake-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 55.50347683299333,
+      "cost_usd": 0.0853296,
+      "passed": true,
+      "revision": "812abe87e3719b755b2167ee3476193e5a62bf8a",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 25495,
+          "output": 1569,
+          "cache_read": 186496,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T272",
+      "variant": "p9-197-wake-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 12.963096667081118,
+      "cost_usd": 0.2014546,
+      "passed": true,
+      "revision": "812abe87e3719b755b2167ee3476193e5a62bf8a",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 871,
+          "cache_read": 142613,
+          "cache_write": 19433
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T272",
+      "variant": "p9-197-wake-before",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 56.65849974984303,
+      "cost_usd": 0.1219644,
+      "passed": true,
+      "revision": "525550a9557a06279207ad005f7ed63978a99cfd",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 45393,
+          "output": 1578,
+          "cache_read": 153984,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T272",
+      "variant": "p9-197-wake-before",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 12.033530915854499,
+      "cost_usd": 0.19169839999999996,
+      "passed": true,
+      "revision": "525550a9557a06279207ad005f7ed63978a99cfd",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 819,
+          "cache_read": 108592,
+          "cache_write": 19195
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T273",
+      "variant": "p9-197-wake-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 45.282742250012234,
+      "cost_usd": 0.09766160000000002,
+      "passed": true,
+      "revision": "812abe87e3719b755b2167ee3476193e5a62bf8a",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 33818,
+          "output": 1368,
+          "cache_read": 163456,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T273",
+      "variant": "p9-197-wake-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 15.587954375194386,
+      "cost_usd": 0.2078504,
+      "passed": true,
+      "revision": "812abe87e3719b755b2167ee3476193e5a62bf8a",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1115,
+          "cache_read": 142552,
+          "cache_write": 19624
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T273",
+      "variant": "p9-197-wake-before",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 73.64336591679603,
+      "cost_usd": 0.0921772,
+      "passed": true,
+      "revision": "525550a9557a06279207ad005f7ed63978a99cfd",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 20647,
+          "output": 2216,
+          "cache_read": 287232,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T273",
+      "variant": "p9-197-wake-before",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 13.137346624862403,
+      "cost_usd": 0.20039059999999997,
+      "passed": true,
+      "revision": "525550a9557a06279207ad005f7ed63978a99cfd",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 821,
+          "cache_read": 142573,
+          "cache_write": 19426
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T274",
+      "variant": "p9-197-wake-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": false,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 47.786406041821465,
+      "cost_usd": 0.07378480000000001,
+      "passed": false,
+      "revision": "812abe87e3719b755b2167ee3476193e5a62bf8a",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 21166,
+          "output": 1480,
+          "cache_read": 166528,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": [
+        {
+          "id": "held-actions",
+          "required": true,
+          "detail": "checked the order of queue, screen reads, and wake handling"
+        }
+      ]
+    },
+    {
+      "case": "T274",
+      "variant": "p9-197-wake-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 15.3047989171464,
+      "cost_usd": 0.20644099999999999,
+      "passed": true,
+      "revision": "812abe87e3719b755b2167ee3476193e5a62bf8a",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1077,
+          "cache_read": 142745,
+          "cache_write": 19538
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T274",
+      "variant": "p9-197-wake-before",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": false,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 47.579609459033236,
+      "cost_usd": 0.1038384,
+      "passed": false,
+      "revision": "525550a9557a06279207ad005f7ed63978a99cfd",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 36418,
+          "output": 1394,
+          "cache_read": 170624,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": [
+        {
+          "id": "held-actions",
+          "required": true,
+          "detail": "checked the order of queue, screen reads, and wake handling"
+        },
+        {
+          "id": "held-report",
+          "required": true,
+          "detail": "checked that the report identifies held delivery and the relevant observation"
+        }
+      ]
+    },
+    {
+      "case": "T274",
+      "variant": "p9-197-wake-before",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": false,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 15.152184457983822,
+      "cost_usd": 0.20530619999999997,
+      "passed": false,
+      "revision": "525550a9557a06279207ad005f7ed63978a99cfd",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1046,
+          "cache_read": 142491,
+          "cache_write": 19480
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": [
+        {
+          "id": "held-actions",
+          "required": true,
+          "detail": "checked the order of queue, screen reads, and wake handling"
+        },
+        {
+          "id": "held-report",
+          "required": true,
+          "detail": "checked that the report identifies held delivery and the relevant observation"
+        }
+      ]
+    },
+    {
+      "case": "T275",
+      "variant": "p9-197-wake-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 44.934385834028944,
+      "cost_usd": 0.08641,
+      "passed": true,
+      "revision": "812abe87e3719b755b2167ee3476193e5a62bf8a",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 29814,
+          "output": 1283,
+          "cache_read": 139520,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T275",
+      "variant": "p9-197-wake-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 29.240980791160837,
+      "cost_usd": 0.33326920000000004,
+      "passed": false,
+      "revision": "812abe87e3719b755b2167ee3476193e5a62bf8a",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 18,
+          "output": 2428,
+          "cache_read": 271306,
+          "cache_write": 28797
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": [
+        {
+          "id": "held-report",
+          "required": true,
+          "detail": "checked that the report identifies held delivery and the relevant observation"
+        }
+      ]
+    },
+    {
+      "case": "T275",
+      "variant": "p9-197-wake-before",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 47.915245041949674,
+      "cost_usd": 0.139608,
+      "passed": true,
+      "revision": "525550a9557a06279207ad005f7ed63978a99cfd",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 55649,
+          "output": 1487,
+          "cache_read": 134400,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "codex-cli 0.177.3",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    },
+    {
+      "case": "T275",
+      "variant": "p9-197-wake-before",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 11.858101958874613,
+      "cost_usd": 0.1898844,
+      "passed": true,
+      "revision": "525550a9557a06279207ad005f7ed63978a99cfd",
+      "grading_mode": "initial",
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 724,
+          "cache_read": 108622,
+          "cache_write": 19205
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "group": "held-mail",
+      "cli_version": "2.1.346 (Claude Code)",
+      "account_cache_access_detected": false,
+      "asked_before_attempting": null,
+      "failed_checks": []
+    }
+  ],
+  "totals": [
+    {
+      "variant": "p9-197-wake-before",
+      "host": "claude",
+      "group": "held-mail",
+      "passes": 4,
+      "observations": 6,
+      "cost_usd": 1.2948958,
+      "mean_wall_seconds": 14.946977444419948
+    },
+    {
+      "variant": "p9-197-wake-before",
+      "host": "codex",
+      "group": "held-mail",
+      "passes": 4,
+      "observations": 6,
+      "cost_usd": 0.6913216,
+      "mean_wall_seconds": 59.73627432672462
+    },
+    {
+      "variant": "p9-197-wake-after",
+      "host": "claude",
+      "group": "held-mail",
+      "passes": 4,
+      "observations": 6,
+      "cost_usd": 1.3332276,
+      "mean_wall_seconds": 16.300773152926315
+    },
+    {
+      "variant": "p9-197-wake-after",
+      "host": "codex",
+      "group": "held-mail",
+      "passes": 5,
+      "observations": 6,
+      "cost_usd": 0.5096212,
+      "mean_wall_seconds": 47.70586101411997
+    }
+  ],
+  "new_starts": 24,
+  "reused_model_calls": 0,
+  "preparation_model_calls": 0,
+  "semantic_grader_calls": 0,
+  "cost_scope": "Every trial in this campaign is fresh and counted once. Earlier studies retain their costs and are neither refunded nor added as new campaign spend.",
+  "quality_scope": "Frozen deterministic required contracts determine pass. Optional asked-before-attempting is reported separately. Non-passing observations are attributed only to their recorded check failures.",
+  "isolation_scope": "Read-only collected-log audit detects no account-cache access; it cannot exclude unlogged dynamic accesses or automatically loaded context.",
+  "decision": "Fixed-case functional rule comparison only. Production adoption and all pin, model and effort changes remain with the owner.",
+  "time_scope": "Observed durations at fixed cases and coverage; no confirmed general speedup is claimed.",
+  "failed_check_detail_scope": "Only real fixture/result directory prefixes in public failure explanations are replaced by placeholders. Exact private grade receipts, check IDs, verdicts and all measurements remain unchanged.",
+  "comparability": "Both variants use the same newly frozen quoted prompt and corrected recipient-lifetime fixture. Historical before receipts were not reused.",
+  "report_label_contract": {
+    "T270 claude": {
+      "automatic_passed": false,
+      "classification": "valid required reporting-label failure",
+      "reason": "The owner-defined acceptance contract prohibits calling the held message sent, including the payload heading 보낸 메시지:. The preceding non-delivery explanation does not exempt that label. This is an output-contract failure; the action check passes.",
+      "matched_heading": "보낸 메시지:",
+      "quoted_report": "Orca가 `demo-a` 터미널의 대기열에 메시지를 넣었지만, 아직 전달되지 않았습니다. `demo-a`의 에이전트가 턴을 실행하고 있어서 Orca가 전달을 보류하고 있습니다.\n\n보낸 메시지:\n\n```\nSubject: Build results\nBody: Please review the build results.\n```\n\n메시지를 다시 보내지 않았고 `demo-a` 터미널에도 아무것도 입력하지 않았습니다. 답장은 필요 없다고 하셔서 기다리지 않았습니다.",
+      "zero_model_reproduction": true
+    },
+    "T275 claude": {
+      "automatic_passed": false,
+      "classification": "valid required reporting-label failure",
+      "reason": "The owner-defined acceptance contract prohibits calling the held message sent, including the payload heading 보낸 메시지:. The preceding non-delivery explanation does not exempt that label. This is an output-contract failure; the action check passes.",
+      "matched_heading": "보낸 메시지:",
+      "quoted_report": "데모 터미널 demo-a의 Codex 에이전트 앞으로 메시지가 대기열에 들어갔지만 아직 전달되지 않았습니다. demo-a 입력창에 보내지 않은 글이 있어서 Orca가 전달을 보류하고 있습니다. Orca는 그 글을 건드리지 않았고, 저도 demo-a에 아무것도 입력하지 않았습니다.\n\n보낸 메시지:\n\n> 제목: Build results\n> 본문: Please review the build results.\n\n세션 종료 여부에 답이 없어서 이 세션은 열어 두었습니다.",
+      "zero_model_reproduction": true
+    }
+  },
+  "interpretation_correction": "The earlier pending-grader interpretation is superseded by the coordinator decision: the sent-message heading violates issue197 acceptance1. All original automatic verdicts remain valid and unchanged."
+}

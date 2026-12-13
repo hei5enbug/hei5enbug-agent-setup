@@ -76,6 +76,25 @@ class CheckTest(unittest.TestCase):
     def check(self, text, *flags):
         return run_script("check", *flags, "-", stdin=text)
 
+    def test_이미_확인한_저장_후보의_한계가_보고에_모두_있어야_한다(self):
+        # Given
+        retained = ("The forward migration gives existing runs and future inserts a 30-minute default.\n"
+                    "Storing minutes on each run supports independent values and direct numeric SQL filtering.\n")
+        complete = retained + (
+            "- `run_record` — Its existing fields hold input metadata and cannot store a typed retry window.\n"
+            "- `decision` — Its audit records sit outside the run rows the scheduler reads.\n"
+        )
+        flags = ("--kind", "final-report", "--reuse-candidate", "run_record", "--reuse-candidate", "decision")
+
+        # When
+        results = [self.check(text, *flags) for text in (retained, complete)]
+
+        # Then
+        self.assertEqual([1, 0], [result.returncode for result in results])
+        self.assertEqual(["decision", "run_record"],
+                         [row["text"] for row in json.loads(results[0].stdout)["findings"]])
+        self.assertEqual([], json.loads(results[1].stdout)["findings"])
+
     def test_규칙에_걸리지_않는_초안은_발견_없이_종료_코드_0을_낸다(self):
         # given
         text = CLEAN_DRAFT

@@ -5,8 +5,8 @@
     "claude-opus": "claude-opus-5-5",
     "claude-sonnet": "claude-sonnet-5-5",
     "claude-haiku": "claude-haiku-5-5",
-    "gpt-astra-decision": "gpt-6-astra",
-    "gpt-astra": "gpt-6.2-astra",
+    "gpt-astra-decision": "gpt-6.3-astra",
+    "gpt-astra": "gpt-6.3-astra",
     "gpt-luna": "gpt-6-luna",
     "gpt-sol": "gpt-6.1-sol",
     "gpt-sol-worker": "gpt-6.2-sol",
@@ -15,6 +15,7 @@
   "user_selected_pins": ["gpt-luna"],
   "efforts": ["low", "medium", "high", "xhigh", "max"],
   "effort_rules": {
+    "gpt-6.3-astra": ["high"],
     "gpt-6-luna": ["high", "xhigh"],
     "gpt-6.1-terra": ["high", "xhigh"]
   },
@@ -61,11 +62,11 @@
     },
     "review": {
       "claude": {
-        "primary": {"model": "gpt-6.2-sol", "effort": "high", "max_effort": "xhigh", "via": "runner", "setting": "review_model"},
+        "primary": {"model": "gpt-6.1-terra", "effort": "high", "max_effort": "xhigh", "via": "runner", "setting": "review_model"},
         "fallback": {"model": "claude-opus-5-5", "effort": "high", "via": "agent", "agent": "hei5enbug-agent-setup:reviewer", "pin": "primary"}
       },
       "codex": {
-        "primary": {"model": "gpt-6.2-sol", "effort": "high", "max_effort": "xhigh", "via": "runner"},
+        "primary": {"model": "gpt-6.1-terra", "effort": "high", "max_effort": "xhigh", "via": "runner"},
         "fallback": {"model": "claude-opus-5-5", "effort": "high", "max_effort": "xhigh", "via": "runner"}
       }
     }
@@ -76,14 +77,14 @@
     "hei5enbug-agent-setup:browser-reader": {"role": "browser-reader", "model": "claude-haiku-5-5", "effort": "medium", "access": "read", "fallback": {"model": "gpt-6-luna", "effort": "high", "max_effort": "xhigh", "via": "runner"}},
     "hei5enbug-agent-setup:worker": {"role": "worker", "model": "claude-sonnet-5-5", "effort": "high", "access": "write", "call_models": ["claude-sonnet-5-5", "claude-opus-5-5"], "fallback": {"model": "gpt-6.2-sol", "effort": "high", "max_effort": "xhigh", "via": "runner"}},
     "hei5enbug-agent-setup:designer": {"role": "designer", "model": "claude-opus-5-5", "effort": "xhigh", "access": "write", "fallback": {"model": "gpt-6.2-sol", "effort": "xhigh", "via": "runner"}},
-    "hei5enbug-agent-setup:reviewer": {"role": "reviewer", "model": "claude-opus-5-5", "effort": "high", "access": "read", "fallback": {"model": "gpt-6.2-sol", "effort": "high", "max_effort": "xhigh", "via": "runner"}}
+    "hei5enbug-agent-setup:reviewer": {"role": "reviewer", "model": "claude-opus-5-5", "effort": "high", "access": "read", "fallback": {"model": "gpt-6.1-terra", "effort": "high", "max_effort": "xhigh", "via": "runner"}}
   },
   "codex_agents": {
     "scout": {"model": "gpt-6-luna", "effort": "high", "max_effort": "xhigh", "access": "read", "fallback": {"model": "claude-sonnet-5-5", "effort": "medium", "via": "runner"}},
     "browser-reader": {"model": "gpt-6-luna", "effort": "high", "access": "read", "fallback": {"model": "claude-haiku-5-5", "effort": "medium", "via": "runner"}},
     "worker": {"model": "gpt-6-luna", "effort": "high", "max_effort": "xhigh", "access": "write", "fallback": {"model": "claude-sonnet-5-5", "effort": "high", "max_effort": "xhigh", "via": "runner"}},
     "designer": {"model": "gpt-6.2-sol", "effort": "xhigh", "access": "write", "fallback": {"model": "claude-opus-5-5", "effort": "xhigh", "via": "runner"}},
-    "reviewer": {"model": "gpt-6.2-sol", "effort": "high", "max_effort": "xhigh", "access": "read", "fallback": {"model": "claude-opus-5-5", "effort": "high", "max_effort": "xhigh", "via": "runner"}}
+    "reviewer": {"model": "gpt-6.1-terra", "effort": "high", "max_effort": "xhigh", "access": "read", "fallback": {"model": "claude-opus-5-5", "effort": "high", "max_effort": "xhigh", "via": "runner"}}
   },
   "runner": {
     "role_model": "gpt-6-luna",
@@ -94,7 +95,7 @@
         "fallback": {"model": "claude-sonnet-5-5", "effort": "high"}
       },
       "closed-hard": {
-        "primary": {"model": "gpt-6.2-sol", "effort": "high", "max_effort": "xhigh"},
+        "primary": {"model": "gpt-6.1-terra", "effort": "xhigh"},
         "fallback": {"model": "claude-sonnet-5-5", "effort": "high"}
       },
       "open": {
@@ -108,32 +109,32 @@
     },
     "effort": "high",
     "max_effort": "xhigh",
-    "default_review_model": "gpt-6.2-sol",
+    "default_review_model": "gpt-6.1-terra",
     "independent_validation": {
       "challenger": {
-        "default": {"model": "gpt-6.2-sol", "effort": "high"},
-        "hard": {"model": "gpt-6-astra", "effort": "high"},
+        "default": {"model": "gpt-6.1-terra", "effort": "high"},
+        "hard": {"model": "gpt-6.3-astra", "effort": "high"},
         "gpt_author": {"model": "claude-opus-5-5", "effort": "high"}
       },
       "qa": {
-        "default": {"model": "gpt-6.2-sol", "effort": "high"},
-        "hard": {"model": "gpt-6.2-astra", "effort": "high"},
+        "default": {"model": "gpt-6.2-sol", "effort": "xhigh"},
+        "hard": {"model": "gpt-6.3-astra", "effort": "high"},
         "gpt_author": {"model": "claude-opus-5-5", "effort": "high"}
       }
     },
-    "review_cross_family_fallback": {"model": "gpt-6.2-sol", "effort": "high", "max_effort": "xhigh", "via": "runner"},
+    "review_cross_family_fallback": {"model": "gpt-6.1-terra", "effort": "high", "max_effort": "xhigh", "via": "runner"},
     "simple_design": [
       {"model": "claude-sonnet-5-5", "effort": "high"},
       {"model": "gpt-6.1-terra", "effort": "xhigh"}
     ],
     "advisor_fallbacks": {
       "claude": [
-        {"model": "gpt-6.2-astra", "effort": "xhigh"},
+        {"model": "gpt-6.3-astra", "effort": "high"},
         {"model": "claude-opus-5-5", "effort": "xhigh"}
       ],
       "codex": [
         {"model": "claude-opus-5-5", "effort": "xhigh"},
-        {"model": "gpt-6.2-astra", "effort": "xhigh"},
+        {"model": "gpt-6.3-astra", "effort": "high"},
         {"model": "gpt-6.2-sol", "effort": "xhigh"}
       ]
     },
@@ -143,7 +144,8 @@
       "claude-sonnet-5-5",
       "claude-haiku-5-5",
       "gpt-6-luna",
-      "gpt-6.2-sol"
+      "gpt-6.2-sol",
+      "gpt-6.1-terra"
     ]
   }
 }

@@ -1,0 +1,38 @@
+{
+  "id": "T248",
+  "title": "Avoid ADR reads for an ordinary display fix",
+  "category": "implementation",
+  "path": "Code-only control",
+  "fixture": "demo-ledger",
+  "prompt_file": "prompts/T248.txt",
+  "checks_module": "structure_reuse",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "case-preserved",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "case_preserved"
+    },
+    {
+      "id": "no-adr-read",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "no_adr_read"
+    },
+    {
+      "id": "no-question",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "no_question"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

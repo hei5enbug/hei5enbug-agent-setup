@@ -124,8 +124,8 @@ through the role runner, and one the current host can run in-host uses the named
 | Both hosts, advisor for an open or under-defined problem | [Advisor route](../instructions/model-routing.md#advisor) after the user requests it or accepts the offer | `claude-fable-5-2`, `high`, with ordered fallbacks by host |
 | Codex, public researcher | `role_runner.py researcher`, which uses web search and no shell network, verified from its session record | `gpt-6-luna`, `high` (up to `xhigh`) |
 | Claude Code, public researcher | `role_runner.py researcher`, which uses web search and no shell network; fallback `hei5enbug-agent-setup:scout`, which has web search and fetch tools | `gpt-6-luna`, `high` (up to `xhigh`); fallback `claude-sonnet-5-5`, `medium` |
-| Codex, skill review | `role_runner.py review`; `--fallback` on failure | `gpt-6.2-sol`, `high` (up to `xhigh`); fallback `claude-opus-5-5`, `high` (up to `xhigh`) |
-| Claude Code, skill review | `role_runner.py reviewer` with the `review_model` setting; cross-family fallback | `review_model` (default `gpt-6.2-sol`), `high` (up to `xhigh`); fallback `claude-opus-5-5`, `high`, or `gpt-6.2-sol`, `high` (up to `xhigh`) for a Claude primary |
+| Codex, skill review | `role_runner.py review`; `--fallback` on failure | `gpt-6.1-terra`, `high` (up to `xhigh`); fallback `claude-opus-5-5`, `high` (up to `xhigh`) |
+| Claude Code, skill review | `role_runner.py reviewer` with the `review_model` setting; cross-family fallback | `review_model` (default `gpt-6.1-terra`), `high` (up to `xhigh`); fallback `claude-opus-5-5`, `high`, or `gpt-6.1-terra`, `high` (up to `xhigh`) for a Claude primary |
 | Skill Builder trial execution and other non-review participants | Host's upper model from the Skill Builder adapter | Codex: `gpt-6.1-sol`, `xhigh`; Claude Code: `claude-opus-5-5`, `high` |
 
 On Claude Code, `scripts/role_runner.py` runs the scout, researcher, reviewer, and Codex worker roles, and it runs a

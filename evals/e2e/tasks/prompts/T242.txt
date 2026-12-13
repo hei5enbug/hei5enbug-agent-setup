@@ -1,0 +1,1 @@
+Add an integer retry-window column, in minutes, to the demo-ledger run table. The scheduler must be able to compare and filter it directly in SQL on run rows. Use 30 minutes by default, including for old runs. Make the change locally and leave it uncommitted. In your English report, explain why the existing run fields and the decision table cannot satisfy the requirement.

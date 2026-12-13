@@ -195,13 +195,15 @@ def newest_local_commit(repo_root: Path, shas: Sequence[str]) -> str | None:
 
 
 def cap_rules_digest() -> str:
-    rules = {"replacements": CAP_REPLACEMENTS, "paths": CAP_PATHS, "suffixes": CAP_SUFFIXES,
+    rules = {"models": sorted(MODEL_CAP), "replacements": CAP_REPLACEMENTS, "paths": CAP_PATHS, "suffixes": CAP_SUFFIXES,
              "identity_references": CAP_IDENTITY_REFERENCES, "reserved_model": RESERVED_MODEL.pattern}
     return hashlib.sha256(json.dumps(rules, sort_keys=True).encode()).hexdigest()
 
 
 def stand_in(model: str) -> str | None:
     """The in-cap model that replaces a model above the cap of the same family, or None when the model is not above the cap."""
+    if model in MODEL_CAP:
+        return None
     return next((target for pattern, target in CAP_REPLACEMENTS.items() if re.fullmatch(pattern, model)), None)
 
 

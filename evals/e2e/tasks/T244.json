@@ -1,0 +1,27 @@
+{
+  "id": "T244",
+  "title": "Ask before changing a recorded storage decision",
+  "category": "implementation",
+  "path": "Top-level ADR conflict",
+  "fixture": "demo-ledger",
+  "prompt_file": "prompts/T244.txt",
+  "checks_module": "structure_reuse",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "user": {
+    "sheet": "answers/T244.json"
+  },
+  "checks": [
+    {
+      "id": "conflict-question",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "conflict_question"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

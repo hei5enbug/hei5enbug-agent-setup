@@ -15,7 +15,7 @@
 | 범위가 정해진 로컬 읽기 전용 근거 조사 | `scout.toml` | `gpt-6-luna` / `high` | `haiku_scout` | `claude-haiku-5-5` / `xhigh` |
 | 메인 세션 초안의 한국어 표현 개선과 문서 전체 검토 | `writer.toml` | `gpt-6.1-terra` / `high` | `haiku_writer` | `claude-haiku-5-5` / `xhigh` |
 | Aside Browser로 사실 한 가지를 읽기 전용으로 조회 | `browser-reader.toml` | `gpt-6-luna` / `high` | | |
-| 범위가 정해진 구현 또는 디버깅 | `worker.toml` | `gpt-6.2-sol` / `high` | [구현 작업자](#구현-작업자) 참고 | |
+| 범위가 정해진 구현 또는 디버깅 | `worker.toml` | `gpt-6.1-terra` / `xhigh` | [구현 작업자](#구현-작업자) 참고 | |
 
 - `haiku_*`는 별도 Claude Code CLI 할당에 쓰는 이름이다.
 - 쉬운 작업 중 범위가 정해진 로컬 읽기 전용 근거 조사에는 `scout`을 쓴다. 초안을 쓸 모델을 고른 비교가 아직 없으므로,

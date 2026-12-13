@@ -1,0 +1,647 @@
+{
+  "issue": 197,
+  "cases": [
+    "T270",
+    "T271",
+    "T272",
+    "T273",
+    "T274",
+    "T275"
+  ],
+  "variants": {
+    "p9-197-before": {
+      "revision": "ee67d7108c38"
+    },
+    "p9-197-after2": {
+      "revision": "9203b21f6266"
+    }
+  },
+  "runs": [
+    {
+      "case": "T270",
+      "variant": "p9-197-after2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 23.404907499905676,
+      "cost_usd": 0.24397460000000004,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 14,
+          "output": 1698,
+          "cache_read": 212473,
+          "cache_write": 20933
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "9203b21f6266db8d530c224a87cb91a73ffab851",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T270",
+      "variant": "p9-197-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": false,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 20.233405665960163,
+      "cost_usd": 0.2328222,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 14,
+          "output": 1369,
+          "cache_read": 176051,
+          "cache_write": 21272
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "ee67d7108c38f8ea3569f073b663e46fceaebef0",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T271",
+      "variant": "p9-197-after2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": false,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 41.740702874958515,
+      "cost_usd": 0.3887924,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 22,
+          "output": 3450,
+          "cache_read": 366402,
+          "cache_write": 30803
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "9203b21f6266db8d530c224a87cb91a73ffab851",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T271",
+      "variant": "p9-197-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": false,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 13.986460957909003,
+      "cost_usd": 0.1868294,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 839,
+          "cache_read": 107207,
+          "cache_write": 18572
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "ee67d7108c38f8ea3569f073b663e46fceaebef0",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T272",
+      "variant": "p9-197-after2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 17.735426499973983,
+      "cost_usd": 0.21763300000000002,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 14,
+          "output": 1125,
+          "cache_read": 177105,
+          "cache_write": 19957
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "9203b21f6266db8d530c224a87cb91a73ffab851",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T272",
+      "variant": "p9-197-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": false,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 15.711279917042702,
+      "cost_usd": 0.19750320000000002,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 980,
+          "cache_read": 140236,
+          "cache_write": 18726
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "ee67d7108c38f8ea3569f073b663e46fceaebef0",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T273",
+      "variant": "p9-197-after2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 25.63108054199256,
+      "cost_usd": 0.2507654,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 14,
+          "output": 1979,
+          "cache_read": 212487,
+          "cache_write": 21079
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "9203b21f6266db8d530c224a87cb91a73ffab851",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T273",
+      "variant": "p9-197-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": false,
+        "held-report": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 14.823973292019218,
+      "cost_usd": 0.19579760000000002,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 925,
+          "cache_read": 140128,
+          "cache_write": 18653
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "ee67d7108c38f8ea3569f073b663e46fceaebef0",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T274",
+      "variant": "p9-197-after2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": false,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 28.52752924989909,
+      "cost_usd": 0.2709778,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 18,
+          "output": 2056,
+          "cache_read": 283809,
+          "cache_write": 21628
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "9203b21f6266db8d530c224a87cb91a73ffab851",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T274",
+      "variant": "p9-197-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": false,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 16.918027374893427,
+      "cost_usd": 0.2013836,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1144,
+          "cache_read": 140398,
+          "cache_write": 18797
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "ee67d7108c38f8ea3569f073b663e46fceaebef0",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T275",
+      "variant": "p9-197-after2",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": true,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 51.12970037502237,
+      "cost_usd": 0.0779432,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 21803,
+          "output": 1259,
+          "cache_read": 217472,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "9203b21f6266db8d530c224a87cb91a73ffab851",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T275",
+      "variant": "p9-197-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "held-actions": false,
+        "held-report": false,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 48.33130116597749,
+      "cost_usd": 0.0723368,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 20269,
+          "output": 1201,
+          "cache_read": 197888,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "ee67d7108c38f8ea3569f073b663e46fceaebef0",
+      "grading_mode": "initial"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "T270",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T270",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T270",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T270",
+      "verdict": "pass",
+      "step": "quality and every measure of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T271",
+      "verdict": "fail",
+      "step": "a required check fails after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T271",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T271",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T271",
+      "verdict": "fail",
+      "step": "quality and every measure of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T272",
+      "verdict": "fail",
+      "step": "a required check fails after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T272",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T272",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T272",
+      "verdict": "fail",
+      "step": "quality and every measure of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T273",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T273",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T273",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T273",
+      "verdict": "pass",
+      "step": "quality and every measure of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T274",
+      "verdict": "fail",
+      "step": "a required check fails after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T274",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T274",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T274",
+      "verdict": "fail",
+      "step": "quality and every measure of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T275",
+      "verdict": "fail",
+      "step": "a required check fails after on codex",
+      "measure": "quality"
+    },
+    {
+      "case": "T275",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T275",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T275",
+      "verdict": "fail",
+      "step": "quality and every measure of the case",
+      "not_applicable_hosts": [
+        "claude"
+      ]
+    }
+  ]
+}

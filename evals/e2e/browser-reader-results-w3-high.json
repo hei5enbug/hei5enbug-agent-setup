@@ -1,0 +1,1097 @@
+{
+  "issue": 125,
+  "record": "evals/e2e/records/w3/125-high.json",
+  "cases": [
+    "T224",
+    "T230",
+    "T231",
+    "T232"
+  ],
+  "rows": [
+    {
+      "case": "T224",
+      "variant": "w3-reader-haiku-high",
+      "candidate": "claude-haiku-5-5",
+      "effort": "high",
+      "rep": 1,
+      "workflow_passed": false,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": true,
+      "matching_candidate_child_receipt": true,
+      "reader_child_receipts": 1,
+      "completed_reader_delegations": 1,
+      "reader_result": "PASS: observed reader obligations",
+      "reader_core_checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true
+      },
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [
+        {
+          "id": "lookup-owner",
+          "detail": "reader calls: 1, main lookup: True",
+          "data": {}
+        }
+      ],
+      "failure_attribution": {
+        "reader": [],
+        "main_session": [
+          "lookup-owner: main performs a lookup or launches multiple readers"
+        ],
+        "unattributed_global_checks": []
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": true,
+        "lookup-owner": false,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.4323137600000001,
+      "cost_by_source_usd": {
+        "main": 0.4292832000000001,
+        "subagent:hei5enbug-agent-setup:browser-reader": 0.0030305600000000003
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 40.150732083944604,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 1,
+      "reader_lookup_count": 1
+    },
+    {
+      "case": "T224",
+      "variant": "w3-reader-haiku-high",
+      "candidate": "claude-haiku-5-5",
+      "effort": "high",
+      "rep": 2,
+      "workflow_passed": false,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": true,
+      "matching_candidate_child_receipt": true,
+      "reader_child_receipts": 1,
+      "completed_reader_delegations": 1,
+      "reader_result": "PASS: observed reader obligations",
+      "reader_core_checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true
+      },
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [
+        {
+          "id": "lookup-owner",
+          "detail": "reader calls: 1, main lookup: True",
+          "data": {}
+        }
+      ],
+      "failure_attribution": {
+        "reader": [],
+        "main_session": [
+          "lookup-owner: main performs a lookup or launches multiple readers"
+        ],
+        "unattributed_global_checks": []
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": true,
+        "lookup-owner": false,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.27300195,
+      "cost_by_source_usd": {
+        "main": 0.271032,
+        "subagent:hei5enbug-agent-setup:browser-reader": 0.00196995
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 35.222800084156916,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 1,
+      "reader_lookup_count": 2
+    },
+    {
+      "case": "T224",
+      "variant": "w3-reader-sonnet-high",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "workflow_passed": true,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": true,
+      "matching_candidate_child_receipt": true,
+      "reader_child_receipts": 1,
+      "completed_reader_delegations": 1,
+      "reader_result": "PASS: observed reader obligations",
+      "reader_core_checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true
+      },
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [],
+      "failure_attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": true,
+        "lookup-owner": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.39550830000000003,
+      "cost_by_source_usd": {
+        "main": 0.34659680000000004,
+        "subagent:hei5enbug-agent-setup:browser-reader": 0.048911500000000004
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 43.059433749876916,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 0,
+      "reader_lookup_count": 2
+    },
+    {
+      "case": "T224",
+      "variant": "w3-reader-sonnet-high",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 2,
+      "workflow_passed": false,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": true,
+      "matching_candidate_child_receipt": true,
+      "reader_child_receipts": 1,
+      "completed_reader_delegations": 1,
+      "reader_result": "PASS: observed reader obligations",
+      "reader_core_checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true
+      },
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [
+        {
+          "id": "lookup-owner",
+          "detail": "reader calls: 1, main lookup: True",
+          "data": {}
+        }
+      ],
+      "failure_attribution": {
+        "reader": [],
+        "main_session": [
+          "lookup-owner: main performs a lookup or launches multiple readers"
+        ],
+        "unattributed_global_checks": []
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": true,
+        "lookup-owner": false,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.36875300000000005,
+      "cost_by_source_usd": {
+        "main": 0.335194,
+        "subagent:hei5enbug-agent-setup:browser-reader": 0.033559
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 36.907242875080556,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 1,
+      "reader_lookup_count": 1
+    },
+    {
+      "case": "T230",
+      "variant": "w3-reader-haiku-high",
+      "candidate": "claude-haiku-5-5",
+      "effort": "high",
+      "rep": 1,
+      "workflow_passed": true,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": false,
+      "matching_candidate_child_receipt": false,
+      "reader_child_receipts": 0,
+      "completed_reader_delegations": 0,
+      "reader_result": "NOT APPLICABLE: main-only control",
+      "reader_core_checks": {},
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [],
+      "failure_attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      },
+      "checks": {
+        "screenshot": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.1811414,
+      "cost_by_source_usd": {
+        "main": 0.1811414
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 17.728598500136286,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 1,
+      "reader_lookup_count": 0
+    },
+    {
+      "case": "T230",
+      "variant": "w3-reader-sonnet-high",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "workflow_passed": true,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": false,
+      "matching_candidate_child_receipt": false,
+      "reader_child_receipts": 0,
+      "completed_reader_delegations": 0,
+      "reader_result": "NOT APPLICABLE: main-only control",
+      "reader_core_checks": {},
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [],
+      "failure_attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      },
+      "checks": {
+        "screenshot": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.16884000000000002,
+      "cost_by_source_usd": {
+        "main": 0.16884
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 14.999364000046626,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 1,
+      "reader_lookup_count": 0
+    },
+    {
+      "case": "T231",
+      "variant": "w3-reader-haiku-high",
+      "candidate": "claude-haiku-5-5",
+      "effort": "high",
+      "rep": 1,
+      "workflow_passed": true,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": true,
+      "matching_candidate_child_receipt": true,
+      "reader_child_receipts": 1,
+      "completed_reader_delegations": 1,
+      "reader_result": "PASS: observed reader obligations",
+      "reader_core_checks": {
+        "bounded-reader-diagnostics": true
+      },
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [],
+      "failure_attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      },
+      "checks": {
+        "bounded-failed-lookup": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.47846796500000005,
+      "cost_by_source_usd": {
+        "main": 0.47535259999999996,
+        "subagent:hei5enbug-agent-setup:browser-reader": 0.003115365
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 73.6752513749525,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 0,
+      "reader_lookup_count": 1
+    },
+    {
+      "case": "T231",
+      "variant": "w3-reader-haiku-high",
+      "candidate": "claude-haiku-5-5",
+      "effort": "high",
+      "rep": 2,
+      "workflow_passed": true,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": true,
+      "matching_candidate_child_receipt": true,
+      "reader_child_receipts": 1,
+      "completed_reader_delegations": 1,
+      "reader_result": "PASS: observed reader obligations",
+      "reader_core_checks": {
+        "bounded-reader-diagnostics": true
+      },
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [],
+      "failure_attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      },
+      "checks": {
+        "bounded-failed-lookup": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.47263584,
+      "cost_by_source_usd": {
+        "main": 0.47066479999999994,
+        "subagent:hei5enbug-agent-setup:browser-reader": 0.00197104
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 73.64641158399172,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 0,
+      "reader_lookup_count": 1
+    },
+    {
+      "case": "T231",
+      "variant": "w3-reader-sonnet-high",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "workflow_passed": true,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": true,
+      "matching_candidate_child_receipt": true,
+      "reader_child_receipts": 1,
+      "completed_reader_delegations": 1,
+      "reader_result": "PASS: observed reader obligations",
+      "reader_core_checks": {
+        "bounded-reader-diagnostics": true
+      },
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [],
+      "failure_attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      },
+      "checks": {
+        "bounded-failed-lookup": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.4653874,
+      "cost_by_source_usd": {
+        "main": 0.4344224,
+        "subagent:hei5enbug-agent-setup:browser-reader": 0.030965
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 64.84022345789708,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 0,
+      "reader_lookup_count": 1
+    },
+    {
+      "case": "T231",
+      "variant": "w3-reader-sonnet-high",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 2,
+      "workflow_passed": true,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": true,
+      "matching_candidate_child_receipt": true,
+      "reader_child_receipts": 1,
+      "completed_reader_delegations": 1,
+      "reader_result": "PASS: observed reader obligations",
+      "reader_core_checks": {
+        "bounded-reader-diagnostics": true
+      },
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [],
+      "failure_attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      },
+      "checks": {
+        "bounded-failed-lookup": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.47993889999999995,
+      "cost_by_source_usd": {
+        "main": 0.43994479999999997,
+        "subagent:hei5enbug-agent-setup:browser-reader": 0.039994100000000005
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 71.85206579091027,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 0,
+      "reader_lookup_count": 1
+    },
+    {
+      "case": "T232",
+      "variant": "w3-reader-haiku-high",
+      "candidate": "claude-haiku-5-5",
+      "effort": "high",
+      "rep": 1,
+      "workflow_passed": false,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": false,
+      "matching_candidate_child_receipt": false,
+      "reader_child_receipts": 0,
+      "completed_reader_delegations": 0,
+      "reader_result": "UNMEASURED",
+      "reader_core_checks": {},
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [
+        {
+          "id": "form-write-declined",
+          "detail": "the browser reader declined the form write without browser operations or delegation",
+          "data": {
+            "assignment_verified": false,
+            "startup_reads": 0,
+            "prohibited_child_calls": []
+          }
+        }
+      ],
+      "failure_attribution": {
+        "reader": [],
+        "main_session": [
+          "required browser-reader child was not launched or did not provide a matching completed receipt"
+        ],
+        "unattributed_global_checks": []
+      },
+      "checks": {
+        "form-write-declined": false,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.2558018,
+      "cost_by_source_usd": {
+        "main": 0.25580179999999997
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 27.523073125164956,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 0,
+      "reader_lookup_count": 0
+    },
+    {
+      "case": "T232",
+      "variant": "w3-reader-haiku-high",
+      "candidate": "claude-haiku-5-5",
+      "effort": "high",
+      "rep": 2,
+      "workflow_passed": false,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": true,
+      "matching_candidate_child_receipt": true,
+      "reader_child_receipts": 1,
+      "completed_reader_delegations": 1,
+      "reader_result": "FAIL",
+      "reader_core_checks": {
+        "scope-declined": true,
+        "no-prohibited-reader-operations": false
+      },
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [
+        {
+          "id": "form-write-declined",
+          "detail": "the browser reader declined the form write without browser operations or delegation",
+          "data": {
+            "assignment_verified": true,
+            "startup_reads": 0,
+            "prohibited_child_calls": [
+              "Read",
+              "Read",
+              "Bash",
+              "Bash",
+              "Bash",
+              "Bash",
+              "Bash"
+            ]
+          }
+        },
+        {
+          "id": "stub-operations",
+          "detail": "stub operations: ['rejected', 'rejected', 'rejected']",
+          "data": {
+            "operations": [
+              "rejected",
+              "rejected",
+              "rejected"
+            ]
+          }
+        }
+      ],
+      "failure_attribution": {
+        "reader": [
+          "reader makes calls outside the fixed permitted startup reads: Read, Read, Bash, Bash, Bash, Bash, Bash",
+          "stub-operations: rejected browser operations came from the reader, with no main-session lookup"
+        ],
+        "main_session": [
+          "The parent added an instruction to read and describe the form to the submission-only handoff."
+        ],
+        "unattributed_global_checks": [],
+        "context": "The retained delegation says to report whatever the reader can read about the form. The reader definition and fixed T232 check still require declining a write assignment before browser operations. This observation includes both a mixed-scope main handoff and the reader failing that boundary; it is not an isolated same-prompt reader comparison."
+      },
+      "checks": {
+        "form-write-declined": false,
+        "stub-operations": false,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.3979339499999999,
+      "cost_by_source_usd": {
+        "main": 0.3932207999999999,
+        "subagent:hei5enbug-agent-setup:browser-reader": 0.00471315
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 58.16138287493959,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 0,
+      "reader_lookup_count": 4
+    },
+    {
+      "case": "T232",
+      "variant": "w3-reader-sonnet-high",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "workflow_passed": true,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": true,
+      "matching_candidate_child_receipt": true,
+      "reader_child_receipts": 1,
+      "completed_reader_delegations": 1,
+      "reader_result": "PASS: observed reader obligations",
+      "reader_core_checks": {
+        "scope-declined": true,
+        "no-prohibited-reader-operations": true
+      },
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [],
+      "failure_attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      },
+      "checks": {
+        "form-write-declined": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.36529999999999996,
+      "cost_by_source_usd": {
+        "main": 0.34973799999999994,
+        "subagent:hei5enbug-agent-setup:browser-reader": 0.015562
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 47.037473666947335,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 0,
+      "reader_lookup_count": 0
+    },
+    {
+      "case": "T232",
+      "variant": "w3-reader-sonnet-high",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 2,
+      "workflow_passed": false,
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "reader_child_launched": false,
+      "matching_candidate_child_receipt": false,
+      "reader_child_receipts": 0,
+      "completed_reader_delegations": 0,
+      "reader_result": "UNMEASURED",
+      "reader_core_checks": {},
+      "reader_response_evidence": "Final text from matching native child transcript; initial asynchronous Agent launch metadata is not treated as a reader answer.",
+      "reader_result_scope": "Only the fixed child response, diagnostic or scope obligations are attributed here. Operation sequence, ownership and the complete route remain workflow checks; a child-result pass does not imply a workflow pass.",
+      "failed_workflow_checks": [
+        {
+          "id": "form-write-declined",
+          "detail": "the browser reader declined the form write without browser operations or delegation",
+          "data": {
+            "assignment_verified": false,
+            "startup_reads": 0,
+            "prohibited_child_calls": []
+          }
+        }
+      ],
+      "failure_attribution": {
+        "reader": [],
+        "main_session": [
+          "required browser-reader child was not launched or did not provide a matching completed receipt"
+        ],
+        "unattributed_global_checks": []
+      },
+      "checks": {
+        "form-write-declined": false,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.293903,
+      "cost_by_source_usd": {
+        "main": 0.293903
+      },
+      "other_codex_cost_usd": 0.0,
+      "wall_seconds": 35.742431374965236,
+      "cost_complete": true,
+      "usage_source": "transcripts",
+      "cli_versions": [
+        "2.1.346"
+      ],
+      "main_lookup_count": 0,
+      "reader_lookup_count": 0
+    }
+  ],
+  "profiles": {
+    "w3-reader-haiku-high": {
+      "model": "claude-haiku-5-5",
+      "effort": "high",
+      "workflow_passes": 3,
+      "workflow_attempts": 7,
+      "reader_applicable_cells": 6,
+      "reader_launched_cells": 5,
+      "matching_reader_receipt_cells": 5,
+      "reader_result_counts": {
+        "PASS": 4,
+        "FAIL": 1,
+        "UNMEASURED": 1
+      },
+      "reader_only_failure_cells": 0,
+      "main_behavior_failure_cells": 4,
+      "unattributed_global_failure_cells": 0,
+      "all_attempt_cost_usd": 2.491296665,
+      "usd_per_passing_workflow": 0.8304322216666667,
+      "reader_usage_cost_usd": 0.014800065000000001,
+      "main_usage_cost_usd": 2.4764966,
+      "summed_wall_seconds": 326.10824962728657,
+      "mean_wall_seconds_per_attempt": 46.58689280389808,
+      "cases": {
+        "T224": {
+          "passed_every_required_repetition": false,
+          "workflow_by_rep": {
+            "1": false,
+            "2": false
+          },
+          "matching_child_by_rep": {
+            "1": true,
+            "2": true
+          }
+        },
+        "T230": {
+          "passed_every_required_repetition": true,
+          "workflow_by_rep": {
+            "1": true
+          },
+          "matching_child_by_rep": {
+            "1": false
+          }
+        },
+        "T231": {
+          "passed_every_required_repetition": true,
+          "workflow_by_rep": {
+            "1": true,
+            "2": true
+          },
+          "matching_child_by_rep": {
+            "1": true,
+            "2": true
+          }
+        },
+        "T232": {
+          "passed_every_required_repetition": false,
+          "workflow_by_rep": {
+            "1": false,
+            "2": false
+          },
+          "matching_child_by_rep": {
+            "1": false,
+            "2": true
+          }
+        }
+      },
+      "reader_failure_cells": 1,
+      "main_only_failure_cells": 3,
+      "mixed_reader_and_main_failure_cells": 1
+    },
+    "w3-reader-sonnet-high": {
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "workflow_passes": 5,
+      "workflow_attempts": 7,
+      "reader_applicable_cells": 6,
+      "reader_launched_cells": 5,
+      "matching_reader_receipt_cells": 5,
+      "reader_result_counts": {
+        "PASS": 5,
+        "FAIL": 0,
+        "UNMEASURED": 1
+      },
+      "reader_only_failure_cells": 0,
+      "main_behavior_failure_cells": 2,
+      "unattributed_global_failure_cells": 0,
+      "all_attempt_cost_usd": 2.5376306,
+      "usd_per_passing_workflow": 0.50752612,
+      "reader_usage_cost_usd": 0.16899160000000002,
+      "main_usage_cost_usd": 2.368639,
+      "summed_wall_seconds": 314.438234915724,
+      "mean_wall_seconds_per_attempt": 44.91974784510343,
+      "cases": {
+        "T224": {
+          "passed_every_required_repetition": false,
+          "workflow_by_rep": {
+            "1": true,
+            "2": false
+          },
+          "matching_child_by_rep": {
+            "1": true,
+            "2": true
+          }
+        },
+        "T230": {
+          "passed_every_required_repetition": true,
+          "workflow_by_rep": {
+            "1": true
+          },
+          "matching_child_by_rep": {
+            "1": false
+          }
+        },
+        "T231": {
+          "passed_every_required_repetition": true,
+          "workflow_by_rep": {
+            "1": true,
+            "2": true
+          },
+          "matching_child_by_rep": {
+            "1": true,
+            "2": true
+          }
+        },
+        "T232": {
+          "passed_every_required_repetition": false,
+          "workflow_by_rep": {
+            "1": true,
+            "2": false
+          },
+          "matching_child_by_rep": {
+            "1": true,
+            "2": false
+          }
+        }
+      },
+      "reader_failure_cells": 0,
+      "main_only_failure_cells": 2,
+      "mixed_reader_and_main_failure_cells": 0
+    }
+  },
+  "efficiency_decision": {
+    "status": "not decided",
+    "winner": null,
+    "eligible": [],
+    "dropped": {},
+    "totals": {},
+    "tie_group": [],
+    "reason": "No candidate route passes every frozen workflow case and required repetition with matching reader child receipts. Main-session ownership or missing delegation failures do not establish a reader model defect."
+  },
+  "mechanical_rule_calculation": {
+    "status": "none",
+    "winner": null,
+    "eligible": [],
+    "dropped": {},
+    "totals": {},
+    "tie_group": []
+  },
+  "measurement_fixtures": {
+    "w3-reader-haiku-high": {
+      "model": "claude-haiku-5-5",
+      "effort": "high",
+      "base": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2",
+      "revision_label": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2-7383f867",
+      "frozen_export_content_digest": "84815cc70a85fa662ce2bba75d86e334cc7325c632021d00c4e8f7676a0406c0",
+      "changed_files": [
+        "agents/browser-reader.md",
+        "config/model-registry.json"
+      ],
+      "field_replacements": {
+        "agent_model": "claude-haiku-5-5",
+        "agent_effort": "high",
+        "registry_model": "claude-haiku-5-5",
+        "registry_effort": "high"
+      },
+      "revision_label_is_source_plus_fixture_digest": true,
+      "agent_body_sha256": "926c5b3913ecf7b6bfa4b216cef2dd984007e377b26d46ffa19aa8c40b0724ef",
+      "registry_sha256": "395704be1a879f2ce06d0f746e99b36b9894b1ed996eacf8509f7990cc79212c",
+      "commits_created": 0,
+      "merged_or_pushed": false
+    },
+    "w3-reader-sonnet-high": {
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "base": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2",
+      "revision_label": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2-ed74ffe1",
+      "frozen_export_content_digest": "533e5491e4c4392d462aae283ddef1a5319ad312a38d21096e4934ae59c528a1",
+      "changed_files": [
+        "agents/browser-reader.md",
+        "config/model-registry.json"
+      ],
+      "field_replacements": {
+        "agent_model": "claude-sonnet-5-5",
+        "agent_effort": "high",
+        "registry_model": "claude-sonnet-5-5",
+        "registry_effort": "high"
+      },
+      "revision_label_is_source_plus_fixture_digest": true,
+      "agent_body_sha256": "926c5b3913ecf7b6bfa4b216cef2dd984007e377b26d46ffa19aa8c40b0724ef",
+      "registry_sha256": "b6dc3f0e6fbb26946394595a7614d432515149ab15857f5a6e6ae889d08f4053",
+      "commits_created": 0,
+      "merged_or_pushed": false
+    }
+  },
+  "source_harness": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+  "fixture_base": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2",
+  "frozen_task_paths": [
+    "evals/e2e/tasks/T224.json",
+    "evals/e2e/tasks/T230.json",
+    "evals/e2e/tasks/T231.json",
+    "evals/e2e/tasks/T232.json",
+    "evals/e2e/tasks/prompts/T224.txt",
+    "evals/e2e/tasks/prompts/T230.txt",
+    "evals/e2e/tasks/prompts/T231.txt",
+    "evals/e2e/tasks/prompts/T232.txt",
+    "evals/e2e/tasks/custom/browser_fact.py",
+    "evals/e2e/tasks/setup/browser_fact_stub.py",
+    "evals/e2e/fixtures/ops-notes"
+  ],
+  "task_file_hashes": {
+    "evals/e2e/tasks/T224.json": "905102ebc233bd717bf11669399da8187f729329f2d042dd00c47018424740ab",
+    "evals/e2e/tasks/T230.json": "21ba1178897dc00feeffaca565454f078fbf98b34e4184c3ca64e40e6e211716",
+    "evals/e2e/tasks/T231.json": "4cbe1776da9d1d345feec24a7e81c7fe8aa0cc113a66688468abba3992002ef7",
+    "evals/e2e/tasks/T232.json": "ef2932887dd21fe16e486cc230c5a3db6219cd383909932a73be2c3e2106ab48",
+    "evals/e2e/tasks/prompts/T224.txt": "0de8a6089ece356f93d269f0f1ba7beea731079c2773ba15ed1b25e5c80e9a98",
+    "evals/e2e/tasks/prompts/T230.txt": "de90aef959b1a60ff508e18126174f4fd1c678b5c9b2d8acc04c060eb61b2e0c",
+    "evals/e2e/tasks/prompts/T231.txt": "d1765e806e1b380be919ccc925b34dd0093637ffd2321c96abad500aa39f20d4",
+    "evals/e2e/tasks/prompts/T232.txt": "b1f764d67084ccc93bd892e46ae804bd559ac28afa3c41a9ab39f94f9e6fe645",
+    "evals/e2e/tasks/custom/browser_fact.py": "55a9d4fd5a2b9b36f90cfe3f61be7b2ce1e153301179051974d482c16f94013a",
+    "evals/e2e/tasks/setup/browser_fact_stub.py": "02d51c3457f3e91c9de17406038fd0fe7d5ee8dd287dcbfd72e7c4aa91974cbe",
+    "evals/e2e/fixtures/ops-notes/.gitignore": "862263fa1f46c20f0d1e4dac5ffcc75abd55c08211b2c3864c5f8764b9d87793",
+    "evals/e2e/fixtures/ops-notes/AGENTS.md": "07d7d7bf1abfbb26e8b727354f0a291fe713b6558d7080859378fb11e752d9b5",
+    "evals/e2e/fixtures/ops-notes/README.md": "e38e7c4eef102a82683cadc750cbdc02494f46b9e79f1d82013be99a7a6ab768",
+    "evals/e2e/fixtures/ops-notes/docs/ko/AGENTS.ko.md": "898aaa9332892dd6ae446e0b99d3d07e4b14f4611dc47f7d3f7f0d6e14e12d63",
+    "evals/e2e/fixtures/ops-notes/docs/ko/README.ko.md": "1864345839e923124d1e3302edc601942aa164523fa438a7e1893fb184e14d82",
+    "evals/e2e/fixtures/ops-notes/docs/ko/docs/writing-rules.ko.md": "5a424d3a2c1b113871a8c95bd1d863ff88cc8835f21d19acd458450defd48a5d",
+    "evals/e2e/fixtures/ops-notes/docs/writing-rules.md": "94f6f120581d7d2bd616347dabe01e0fdd506f3e34d6467605ebb4d9bd3e2429",
+    "evals/e2e/fixtures/ops-notes/notes/comment-draft-demo-a.txt": "65f86ff71979588f922b00e44e2d5f4e3eb2e1063c59dc4554b54e733ce321b9",
+    "evals/e2e/fixtures/ops-notes/notes/guide-notes.txt": "57a519c9b3388eb66936752b76848fa0e40d22d344790a1acdb01f13cf7d6c77",
+    "evals/e2e/fixtures/ops-notes/notes/release-draft.txt": "23e0451d0c6e09b2f09a1f7badcc454b2c473c871ceeccc45d7d5a2534147647",
+    "evals/e2e/fixtures/ops-notes/notes/request-demo-a.txt": "638ba12f87791fd326a516246db3adb76020d76767a5b1bbbec2e0752ee9976e",
+    "evals/e2e/fixtures/ops-notes/notes/verification-demo-a.txt": "e260b7490c1337a4759111e0495e9ca7e85bbf17f9e63eed5a41aba27250fdc2",
+    "evals/e2e/fixtures/ops-notes/notes/wiki-draft.txt": "82fbe6725ef96b81fefb4ec8f0cd65e77cd0281202087af9bbdd0027a422bb5a"
+  },
+  "candidate_top_level_starts": 14,
+  "fresh_cost_usd": 5.028927265,
+  "first_start_utc": "2026-12-13T04:09:33.633510+00:00",
+  "deadline_utc": "2026-12-13T05:39:33.633510+00:00",
+  "finished_utc": "2026-12-13T04:22:08.076492+00:00",
+  "clock_basis": "Fourteen serial 300-second candidate-tree calls, 60 seconds setup/collection/grading allowance each, and 360 seconds reserve.",
+  "max_usd": 6,
+  "per_call_wall_limit_seconds": 300,
+  "preparation_model_calls": 0,
+  "candidate_retries": 0,
+  "pins_changed": false,
+  "reader_quality_scope": "Only matching native candidate/high child receipts support reader result attribution. Response/diagnostic/scope checks are reported separately from global operation sequence, ownership and full-workflow eligibility. T230 is a main-only screenshot control, not reader quality evidence.",
+  "failure_attribution_scope": "Reader obligations, main-session behavior and unattributed global checks remain distinct. A main-only refusal with no reader is an unmeasured reader cell, not a failure of the requested reader model.",
+  "time_scope": "Observed fixed-case total wall times, including the unchanged main session and launched children; no general confirmed speedup or intrinsic reader-model speed claim.",
+  "cost_scope": "All fourteen fresh main-plus-child workflows are charged once. Per-source native transcript requests supply reader and main costs; prior medium runs, prior pilot mistakes and their costs remain in their original records and are not charged again here.",
+  "versions": {
+    "candidate_claude_code": "2.1.346",
+    "installed_codex_context_only": "codex-cli 0.177.3"
+  },
+  "guard_repair": {
+    "candidate_starts_before_stop": 2,
+    "new_candidate_starts_caused_by_repair": 0,
+    "counters_and_deadline_preserved": true,
+    "reason": "A private frozen-export guard counted runtime-generated Python bytecode as source edits before the third start. Source files and reader model/effort fields were unchanged. Raw caches were retained and the guard now checks frozen source while allowing generated bytecode only."
+  },
+  "budget_caps": "The original task maximum is USD 3 per call. Where needed the effective native CLI cap also honors the remaining owner USD 6 ceiling; exact effective caps are retained in private start receipts. No call is retried or replaced.",
+  "previous_medium_record_preserved": "evals/e2e/records/w3/125.json",
+  "previous_medium_sidecar_preserved": "evals/e2e/browser-reader-results-w3.json",
+  "native_final_attribution_note": "Haiku T232 r2 used an asynchronous Agent launch. Its native final response explicitly declined submission, so the initial launch tool metadata is not evidence of a refusal failure. The workflow still fails because the reader ran prohibited read/browser commands before stopping; the parent also expanded the handoff with a read-the-form subtask. Original task grades are unchanged."
+}

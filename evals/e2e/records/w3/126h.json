@@ -1,0 +1,280 @@
+{
+  "issue": 126,
+  "cases": [
+    "p126h-grader",
+    "p126h-comparator",
+    "p126h-contrarian"
+  ],
+  "variants": {
+    "claude-opus-5-5": {
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    },
+    "claude-sonnet-5-5": {
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    }
+  },
+  "runs": [
+    {
+      "case": "p126h-comparator",
+      "variant": "claude-opus-5-5",
+      "host": "claude",
+      "models": {
+        "reviewer": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-contract": true
+      },
+      "wall_seconds": 19.896,
+      "cost_usd": 0.150553,
+      "rep": 1,
+      "passed": true,
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    },
+    {
+      "case": "p126h-comparator",
+      "variant": "claude-opus-5-5",
+      "host": "claude",
+      "models": {
+        "reviewer": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-contract": true
+      },
+      "wall_seconds": 16.819,
+      "cost_usd": 0.144961,
+      "rep": 2,
+      "passed": true,
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    },
+    {
+      "case": "p126h-comparator",
+      "variant": "claude-sonnet-5-5",
+      "host": "claude",
+      "models": {
+        "reviewer": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-contract": true
+      },
+      "wall_seconds": 14.083,
+      "cost_usd": 0.07408,
+      "rep": 1,
+      "passed": true,
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    },
+    {
+      "case": "p126h-comparator",
+      "variant": "claude-sonnet-5-5",
+      "host": "claude",
+      "models": {
+        "reviewer": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-contract": true
+      },
+      "wall_seconds": 14.184,
+      "cost_usd": 0.072784,
+      "rep": 2,
+      "passed": true,
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    },
+    {
+      "case": "p126h-contrarian",
+      "variant": "claude-opus-5-5",
+      "host": "claude",
+      "models": {
+        "reviewer": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-contract": true
+      },
+      "wall_seconds": 10.503,
+      "cost_usd": 0.124281,
+      "rep": 1,
+      "passed": true,
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    },
+    {
+      "case": "p126h-contrarian",
+      "variant": "claude-opus-5-5",
+      "host": "claude",
+      "models": {
+        "reviewer": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-contract": true
+      },
+      "wall_seconds": 12.123,
+      "cost_usd": 0.128117,
+      "rep": 2,
+      "passed": true,
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    },
+    {
+      "case": "p126h-contrarian",
+      "variant": "claude-sonnet-5-5",
+      "host": "claude",
+      "models": {
+        "reviewer": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-contract": true
+      },
+      "wall_seconds": 9.174,
+      "cost_usd": 0.061624,
+      "rep": 1,
+      "passed": true,
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    },
+    {
+      "case": "p126h-contrarian",
+      "variant": "claude-sonnet-5-5",
+      "host": "claude",
+      "models": {
+        "reviewer": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-contract": true
+      },
+      "wall_seconds": 9.929,
+      "cost_usd": 0.063122,
+      "rep": 2,
+      "passed": true,
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    },
+    {
+      "case": "p126h-grader",
+      "variant": "claude-opus-5-5",
+      "host": "claude",
+      "models": {
+        "reviewer": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-contract": true
+      },
+      "wall_seconds": 9.038,
+      "cost_usd": 0.124773,
+      "rep": 1,
+      "passed": true,
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    },
+    {
+      "case": "p126h-grader",
+      "variant": "claude-opus-5-5",
+      "host": "claude",
+      "models": {
+        "reviewer": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-contract": false
+      },
+      "wall_seconds": 10.053,
+      "cost_usd": 0.126433,
+      "rep": 2,
+      "passed": false,
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    },
+    {
+      "case": "p126h-grader",
+      "variant": "claude-sonnet-5-5",
+      "host": "claude",
+      "models": {
+        "reviewer": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-contract": false
+      },
+      "wall_seconds": 7.52,
+      "cost_usd": 0.062092,
+      "rep": 1,
+      "passed": false,
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    },
+    {
+      "case": "p126h-grader",
+      "variant": "claude-sonnet-5-5",
+      "host": "claude",
+      "models": {
+        "reviewer": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-contract": false
+      },
+      "wall_seconds": 8.017,
+      "cost_usd": 0.062694,
+      "rep": 2,
+      "passed": false,
+      "revision": "3c587d89d97210d726076ca68d92cf2043030333"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "p126h-grader",
+      "verdict": "fail",
+      "step": "Fixed packet-contract grades across both repetitions; copied regrade at 10758f0c corrects the cleared-path lexical check, while original quotation and JSON-only failures remain and do not prove a missed reasoning defect",
+      "measure": "quality"
+    },
+    {
+      "case": "p126h-comparator",
+      "verdict": "pass",
+      "step": "Fixed packet-contract grades across both repetitions; copied regrade at 10758f0c corrects the cleared-path lexical check, while original quotation and JSON-only failures remain and do not prove a missed reasoning defect",
+      "measure": "quality"
+    },
+    {
+      "case": "p126h-contrarian",
+      "verdict": "pass",
+      "step": "Fixed packet-contract grades across both repetitions; copied regrade at 10758f0c corrects the cleared-path lexical check, while original quotation and JSON-only failures remain and do not prove a missed reasoning defect",
+      "measure": "quality"
+    }
+  ],
+  "candidates": [
+    {
+      "candidate": "claude-opus-5-5/high",
+      "variant": "claude-opus-5-5",
+      "verdict": "undecided",
+      "step": "Neither model passes every frozen packet twice; remaining failures concern exact source quotation and JSON-only output rather than demonstrated missed reasoning"
+    },
+    {
+      "candidate": "claude-sonnet-5-5/high",
+      "variant": "claude-sonnet-5-5",
+      "verdict": "undecided",
+      "step": "Neither model passes every frozen packet twice; remaining failures concern exact source quotation and JSON-only output rather than demonstrated missed reasoning"
+    }
+  ]
+}

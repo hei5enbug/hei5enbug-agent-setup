@@ -98,7 +98,7 @@ class ImplementationWorkerScopeTest(unittest.TestCase):
 
         # Then
         self.assertIn("only when the plugin session supplies its path and invocation contract", normalized)
-        self.assertIn("In standalone use, run `codex exec` with `gpt-6.2-sol`, `high`, and a read-only sandbox", normalized)
+        self.assertIn("In standalone use, run `codex exec` with `gpt-6.1-terra`, `high`, and a read-only sandbox", normalized)
         self.assertIn("verify the model and effort in its rollout `turn_context`", normalized)
         self.assertIn("Use a documented cross-family fallback once if available.", normalized)
 
@@ -136,7 +136,7 @@ class ImplementationWorkerScopeTest(unittest.TestCase):
         self.assertIn("Codex", routes)
         self.assertIn("role_runner.py review", routes["Codex"][2])
         self.assertIn("role_runner.py review`", routes["Claude Code"][2])
-        self.assertIn('the model in the session line "Review model" (default `gpt-6.2-sol`), `high`', routes["Claude Code"][2])
+        self.assertIn('the model in the session line "Review model" (default `gpt-6.1-terra`), `high`', routes["Claude Code"][2])
         self.assertIn("use the applicable fallback once", section)
         self.assertIn("the capability table in `instructions/model-routing.md` selects that fallback", section)
         self.assertNotIn("codex exec", routes["Claude Code"][2])

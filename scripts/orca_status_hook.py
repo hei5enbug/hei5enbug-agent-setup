@@ -1,6 +1,6 @@
-"""Manage Orca workspace names, tab title reminders, and cleanup for the current session.
+"""Handle held Orca mail, workspace names, tab title reminders, and cleanup.
 
-It runs only in an Orca terminal, for the main session. It reads Orca, Git, and the transcript.
+Workspace and terminal management runs only in an Orca terminal, for the main session.
 
 - At the session's first prompt (UserPromptSubmit), it closes never-used shell terminals beside its own terminal.
 - After a session's Bash command that creates a worktree (`orca worktree create`, `orca orchestration worker-start`) or
@@ -24,7 +24,8 @@ from __future__ import annotations
 import os
 import sys
 
-if __name__ == "__main__" and len(sys.argv) == 1 and not os.environ.get("ORCA_TERMINAL_HANDLE"):
+if (__name__ == "__main__" and len(sys.argv) == 1
+        and not (os.environ.get("ORCA_TERMINAL_HANDLE") or os.environ.get("ORCA_CLI_COMMAND"))):
     raise SystemExit(0)
 
 import json
@@ -741,6 +742,18 @@ def first_prompt(state: State) -> str | None:
 
 
 def handle(event: object) -> dict | None:
+    if isinstance(event, dict) and event.get("hook_event_name") == "PostToolUse":
+        tool = event.get("tool_input")
+        command = tool.get("command") if isinstance(tool, dict) else None
+        if isinstance(command, str) and all(word in command for word in ("orca", "orchestration", "send")):
+            import orca_held_mail
+
+            if send := orca_held_mail.held_send(event):
+                path = status_path(event.get("session_id"))
+                if path is None:
+                    return orca_held_mail.response(event, send, State(None))
+                with orca_cleanup_state.status_lock(path):
+                    return orca_held_mail.response(event, send, State.read(path))
     if not applies(event):
         return None
     name = event.get("hook_event_name")

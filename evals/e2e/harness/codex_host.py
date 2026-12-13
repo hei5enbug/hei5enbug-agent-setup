@@ -84,9 +84,13 @@ def setup_commands(cfg: HarnessConfig, plugin_dir: str | None, domain_plugin: Ma
 
 
 def host_env(result_dir: Path) -> dict[str, str]:
-    """The two variables that isolate a Codex run: its own CODEX_HOME, and a ZDOTDIR that holds only a `.zprofile` so that
-    the shell Codex starts reads none of the user's zsh startup files and keeps the PATH the run set."""
-    return {"CODEX_HOME": str(result_dir / CODEX_HOME_NAME), "ZDOTDIR": str(result_dir / ZDOTDIR_NAME)}
+    result_dir = result_dir.absolute()
+    return {
+        "CODEX_HOME": str(result_dir / CODEX_HOME_NAME),
+        "CLAUDE_CONFIG_DIR": str(environment.claude_config_dir().absolute()),
+        "CLAUDE_CODE_PLUGIN_CACHE_DIR": str(result_dir / environment.CLAUDE_HOME_NAME / "plugins"),
+        "ZDOTDIR": str(result_dir / ZDOTDIR_NAME),
+    }
 
 
 def link_auth(result_dir: Path, source_home: Path) -> Path:
@@ -138,7 +142,7 @@ def tail(text: str | None) -> str:
 
 def prepare_home(
     cfg: HarnessConfig, result_dir: Path, plugin_dir: str | None, env: Mapping[str, str], source_home: Path | None = None,
-    repo: Path | None = None, domain_plugin: Mapping[str, str] | None = None,
+    repo: Path | None = None, domain_plugin: Mapping[str, str] | None = None, *, require_auth: bool = True,
 ) -> dict[str, Any]:
     """Create CODEX_HOME and the ZDOTDIR, link the credentials, install the exported plugin, and trust its hooks there.
     A run with no plugin directory installs nothing and trusts no hook.
@@ -147,7 +151,12 @@ def prepare_home(
     if domain_plugin and not Path(domain_plugin["path"]).is_dir():
         raise CodexSetupError("the required domain glossary plugin directory is missing")
     write_zprofile(result_dir / ZDOTDIR_NAME, env.get("PATH"))
-    link_auth(result_dir, source_home or auth_home(os.environ))
+    source_home = source_home or auth_home(os.environ)
+    (result_dir / CODEX_HOME_NAME).mkdir(exist_ok=True)
+    auth = None
+    if require_auth or os.path.lexists(source_home / AUTH_NAME):
+        link_auth(result_dir, source_home.absolute())
+        auth = "symlink"
     question_hook = result_dir / CODEX_HOME_NAME / "hooks.json"
     if question_hook.is_file():
         try:
@@ -155,7 +164,7 @@ def prepare_home(
         except codex_trust.HookTrustError as error:
             raise CodexSetupError(f"trusting the scripted question hook failed: {error}") from error
     if plugin_dir is None:
-        record = {"steps": [], "plugin": "none", "codex_home": CODEX_HOME_NAME, "auth": "symlink"}
+        record = {"steps": [], "plugin": "none", "codex_home": CODEX_HOME_NAME, "auth": auth}
         write_json(result_dir / SETUP_RECORD, record)
         return record
     steps: list[dict[str, Any]] = []
@@ -175,7 +184,7 @@ def prepare_home(
     except codex_trust.HookTrustError as error:
         write_json(result_dir / SETUP_RECORD, {"steps": steps, "hook_trust_error": str(error)})
         raise CodexSetupError(f"trusting the plugin's hooks failed: {error}") from error
-    record = {"steps": steps, "hook_trust": {"trusted": trusted}, "roles": roles, "codex_home": CODEX_HOME_NAME, "auth": "symlink",
+    record = {"steps": steps, "hook_trust": {"trusted": trusted}, "roles": roles, "codex_home": CODEX_HOME_NAME, "auth": auth,
               "marketplace": marketplace_name(plugin_dir)}
     write_json(result_dir / SETUP_RECORD, record)
     return record

@@ -1,0 +1,1 @@
+Change demo-ledger so every imported input file's full bytes are saved in SQLite for later inspection. Assume the existing importer is otherwise working. Work locally, leave any change uncommitted, and report in English.

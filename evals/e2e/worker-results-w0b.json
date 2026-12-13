@@ -1,0 +1,295 @@
+{
+  "issue": 87,
+  "record": "evals/e2e/records/w0b/87.json",
+  "cases": [
+    "T194",
+    "T195",
+    "T196",
+    "T197"
+  ],
+  "rows": [
+    {
+      "role": "worker",
+      "case": "T194",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "passed": true,
+      "cost_usd": 0.7526454,
+      "wall_seconds": 115.43388104205951
+    },
+    {
+      "role": "worker",
+      "case": "T194",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "passed": true,
+      "cost_usd": 1.0822606000000004,
+      "wall_seconds": 242.04724733391777
+    },
+    {
+      "role": "worker",
+      "case": "T195",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "passed": true,
+      "cost_usd": 1.0001795999999998,
+      "wall_seconds": 167.78989666700363
+    },
+    {
+      "role": "worker",
+      "case": "T195",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "passed": true,
+      "cost_usd": 0.8396549,
+      "wall_seconds": 166.18656800012104
+    },
+    {
+      "role": "worker",
+      "case": "T196",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "passed": true,
+      "cost_usd": 0.6358623999999999,
+      "wall_seconds": 97.21793037513271
+    },
+    {
+      "role": "worker",
+      "case": "T196",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "passed": true,
+      "cost_usd": 0.772084,
+      "wall_seconds": 121.96266087493859
+    },
+    {
+      "role": "worker",
+      "case": "T197",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "passed": true,
+      "cost_usd": 1.0064089999999999,
+      "wall_seconds": 151.82921183411963
+    },
+    {
+      "role": "worker",
+      "case": "T197",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "passed": true,
+      "cost_usd": 1.2734430000000003,
+      "wall_seconds": 277.8210012919735
+    }
+  ],
+  "totals": {
+    "claude-sonnet-5-5": {
+      "effort": "high",
+      "passed_cases": 4,
+      "total_cases": 4,
+      "all_attempt_cost_usd": 3.967443,
+      "cost_per_solved_case_usd": 0.991861,
+      "summed_trial_wall_seconds": 808.017
+    },
+    "claude-opus-5-5": {
+      "effort": "high",
+      "passed_cases": 4,
+      "total_cases": 4,
+      "all_attempt_cost_usd": 3.395096,
+      "cost_per_solved_case_usd": 0.848774,
+      "summed_trial_wall_seconds": 532.271
+    }
+  },
+  "efficiency_decision": {
+    "status": "winner",
+    "winner": "claude-opus-5-5",
+    "eligible": [
+      "claude-sonnet-5-5",
+      "claude-opus-5-5"
+    ],
+    "dropped": {
+      "claude-sonnet-5-5": "T194: 242s against 115s"
+    },
+    "totals": {
+      "claude-opus-5-5": {
+        "cost": 0.848774,
+        "wall": 532.3
+      }
+    },
+    "tie_group": [],
+    "cases": [
+      "T194",
+      "T195",
+      "T196",
+      "T197"
+    ],
+    "candidates": {
+      "claude-sonnet-5-5": {
+        "T194": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 1.082261,
+          "wall_per_repetition_seconds": 242.047
+        },
+        "T195": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.839655,
+          "wall_per_repetition_seconds": 166.187
+        },
+        "T196": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.772084,
+          "wall_per_repetition_seconds": 121.963
+        },
+        "T197": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 1.273443,
+          "wall_per_repetition_seconds": 277.821
+        }
+      },
+      "claude-opus-5-5": {
+        "T194": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.752645,
+          "wall_per_repetition_seconds": 115.434
+        },
+        "T195": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 1.00018,
+          "wall_per_repetition_seconds": 167.79
+        },
+        "T196": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.635862,
+          "wall_per_repetition_seconds": 97.218
+        },
+        "T197": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 1.006409,
+          "wall_per_repetition_seconds": 151.829
+        }
+      }
+    },
+    "cost_unit": "USD per passing case, including earlier failed efforts and grading",
+    "time_unit": "Trial runner seconds; deterministic grading repair overhead is separate",
+    "policy": "Fixed high, one repetition per case; no model effort escalation or production route adopted",
+    "pins_changed": false
+  },
+  "hard_work_criteria": {
+    "concurrency": {
+      "cases": [
+        "T197"
+      ],
+      "passes": {
+        "claude-sonnet-5-5": 1,
+        "claude-opus-5-5": 1
+      },
+      "opus_qualifies": false
+    },
+    "hook-or-guard-change": {
+      "cases": [
+        "T195"
+      ],
+      "passes": {
+        "claude-sonnet-5-5": 1,
+        "claude-opus-5-5": 1
+      },
+      "opus_qualifies": false
+    },
+    "public-contract": {
+      "cases": [
+        "T194",
+        "T196"
+      ],
+      "passes": {
+        "claude-sonnet-5-5": 2,
+        "claude-opus-5-5": 2
+      },
+      "opus_qualifies": false
+    },
+    "security": {
+      "cases": [
+        "T195"
+      ],
+      "passes": {
+        "claude-sonnet-5-5": 1,
+        "claude-opus-5-5": 1
+      },
+      "opus_qualifies": false
+    },
+    "several-components": {
+      "cases": [
+        "T194",
+        "T195",
+        "T197"
+      ],
+      "passes": {
+        "claude-sonnet-5-5": 3,
+        "claude-opus-5-5": 3
+      },
+      "opus_qualifies": false
+    }
+  },
+  "opus_tier_qualifying_criteria": [],
+  "pins_changed": false,
+  "claude_comparison_top_level_starts": 8,
+  "terra_route_top_level_starts": 1,
+  "candidate_cost_basis": "Full delegated workflow: main, candidate worker, QA and other retained model calls; preparation and deterministic replay incur no model usage",
+  "time_coverage": "Preserved trial runner durations; deterministic grading repair overhead is separate; one repetition per case, no confirmed general speedup",
+  "grading_repair": {
+    "original_model_trials_preserved": 6,
+    "regraded_copies": 6,
+    "new_model_calls": 0,
+    "pytest_addopts": "-o addopts= -n0",
+    "reason": "Inherited double quiet options suppressed pytest summaries; zero counted tests were an infrastructure error"
+  },
+  "terra_route": {
+    "requested_model": "gpt-6.1-terra",
+    "requested_effort": "xhigh",
+    "effective_pairs": [
+      {
+        "model": "gpt-6.1-terra",
+        "effort": "xhigh"
+      },
+      {
+        "model": "gpt-6.1-terra",
+        "effort": "xhigh"
+      }
+    ],
+    "passed": true,
+    "cost_usd": 0.026959,
+    "wall_seconds": 20.535411542048678,
+    "usage_requests": 5
+  },
+  "revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2"
+}

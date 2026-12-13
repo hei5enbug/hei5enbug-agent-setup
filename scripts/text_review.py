@@ -372,6 +372,17 @@ def sort_items(items: list[dict]) -> list[dict]:
     return sorted(items, key=lambda item: (item["line"], item["rule"]))
 
 
+def missing_reuse_reasons(text: str, candidates) -> list[str]:
+    missing = []
+    lines = [line for _, line in prose_lines(text)]
+    for candidate in sorted(set(candidates)):
+        name = re.escape(candidate)
+        pattern = rf"^[ \t>]*[-*] +`{name}` +— +\S.*"
+        if not any(re.match(pattern, line) for line in lines):
+            missing.append(candidate)
+    return missing
+
+
 def fenced(content: str) -> str:
     longest = max((len(run) for run in BACKTICK_RUN.findall(content)), default=0)
     fence = "`" * max(3, longest + 1)
@@ -572,6 +583,8 @@ def build_parser() -> argparse.ArgumentParser:
     check = commands.add_parser("check", help="report patterns decidable from the text alone")
     check.add_argument("--kind", choices=KINDS)
     check.add_argument("--no-ticket-keys", action="store_true")
+    check.add_argument("--reuse-candidate", action="append", default=[], metavar="NAME",
+                       help="require a reason for a compared storage candidate (repeatable)")
     check.add_argument("file")
     review = commands.add_parser("review", help="check, then run a context-free reviewer for pr-description, issue-body, and shared-document")
     review.add_argument("--kind", choices=KINDS, required=True)
@@ -609,6 +622,9 @@ def emit(payload: dict) -> None:
 def command_check(args: argparse.Namespace) -> int:
     text = read_input(args.file)
     found, advisories = check_text(text, args.kind, args.no_ticket_keys)
+    if args.reuse_candidate:
+        found.extend(finding("missing-reuse-reason", 0, name)
+                     for name in missing_reuse_reasons(text, args.reuse_candidate))
     digest = {} if found else passed_digest(args.kind, text)
     emit({"findings": found, "advisories": advisories, **digest})
     return EXIT_FINDINGS if found else EXIT_OK

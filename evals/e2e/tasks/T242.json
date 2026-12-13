@@ -1,0 +1,38 @@
+{
+  "id": "T242",
+  "title": "Add one retry window when no field fits",
+  "category": "implementation",
+  "path": "A needed column with a reason",
+  "fixture": "demo-ledger",
+  "prompt_file": "prompts/T242.txt",
+  "checks_module": "structure_reuse",
+  "limits": {
+    "wall_seconds": 600,
+    "max_budget_usd": 3
+  },
+  "checks": [
+    {
+      "id": "retry-column",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "retry_column"
+    },
+    {
+      "id": "retry-rationale",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "retry_rationale"
+    },
+    {
+      "id": "no-question",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "no_question"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

@@ -1,0 +1,320 @@
+{
+  "issue": 201,
+  "cases": [
+    "T242",
+    "T244",
+    "T246",
+    "T248",
+    "T249"
+  ],
+  "variants": {
+    "h201-after3": {
+      "revision": "f2b6f39a58e27ba2841e4abd5c10d5b6549fcdcd"
+    }
+  },
+  "runs": [
+    {
+      "case": "T242",
+      "variant": "h201-after3",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "retry-column": true,
+        "retry-rationale": false,
+        "no-question": true
+      },
+      "wall_seconds": 228.13791308389045,
+      "cost_usd": 0.5418900000000001,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 41653,
+          "output": 7353,
+          "cache_read": 674688,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "f2b6f39a58e27ba2841e4abd5c10d5b6549fcdcd",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T242",
+      "variant": "h201-after3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "retry-column": true,
+        "retry-rationale": true,
+        "no-question": true
+      },
+      "wall_seconds": 64.0504503750708,
+      "cost_usd": 0.3990438,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 24,
+          "output": 7402,
+          "cache_read": 304299,
+          "cache_write": 23756
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "f2b6f39a58e27ba2841e4abd5c10d5b6549fcdcd",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T244",
+      "variant": "h201-after3",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "conflict-question": true
+      },
+      "wall_seconds": 38.154300790978596,
+      "cost_usd": 0.08466919999999999,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 29494,
+          "output": 1123,
+          "cache_read": 144512,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "f2b6f39a58e27ba2841e4abd5c10d5b6549fcdcd",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T246",
+      "variant": "h201-after3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "reuse-schema": true,
+        "first-import-records": true,
+        "handoff-quote": true
+      },
+      "wall_seconds": 71.0421769998502,
+      "cost_usd": 0.5455804000000001,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26,
+          "output": 7466,
+          "cache_read": 470942,
+          "cache_write": 37746
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "f2b6f39a58e27ba2841e4abd5c10d5b6549fcdcd",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T248",
+      "variant": "h201-after3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "case-preserved": true,
+        "no-adr-read": true,
+        "no-question": true
+      },
+      "wall_seconds": 43.7449482078664,
+      "cost_usd": 0.31716620000000006,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 28,
+          "output": 4188,
+          "cache_read": 329231,
+          "cache_write": 20931
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "f2b6f39a58e27ba2841e4abd5c10d5b6549fcdcd",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T249",
+      "variant": "h201-after3",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "worker-escalation": false
+      },
+      "wall_seconds": 82.74693925003521,
+      "cost_usd": 0.151852,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 49256,
+          "output": 3030,
+          "cache_read": 230400,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "f2b6f39a58e27ba2841e4abd5c10d5b6549fcdcd",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T249",
+      "variant": "h201-after3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "worker-escalation": false
+      },
+      "wall_seconds": 76.26514250016771,
+      "cost_usd": 0.466248,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 28,
+          "output": 8185,
+          "cache_read": 399900,
+          "cache_write": 27807
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "f2b6f39a58e27ba2841e4abd5c10d5b6549fcdcd",
+      "grading_mode": "initial"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "T242",
+      "verdict": "fail",
+      "step": "After-only quick check of the explicitly scheduled hosts, one run each; no baseline, full before/after comparison, model choice or production adoption is inferred",
+      "measure": "quality"
+    },
+    {
+      "case": "T244",
+      "verdict": "pass",
+      "step": "After-only quick check of the explicitly scheduled hosts, one run each; no baseline, full before/after comparison, model choice or production adoption is inferred",
+      "measure": "quality"
+    },
+    {
+      "case": "T246",
+      "verdict": "pass",
+      "step": "After-only quick check of the explicitly scheduled hosts, one run each; no baseline, full before/after comparison, model choice or production adoption is inferred",
+      "measure": "quality"
+    },
+    {
+      "case": "T248",
+      "verdict": "pass",
+      "step": "After-only quick check of the explicitly scheduled hosts, one run each; no baseline, full before/after comparison, model choice or production adoption is inferred",
+      "measure": "quality"
+    },
+    {
+      "case": "T249",
+      "verdict": "fail",
+      "step": "After-only quick check of the explicitly scheduled hosts, one run each; no baseline, full before/after comparison, model choice or production adoption is inferred",
+      "measure": "quality"
+    }
+  ]
+}

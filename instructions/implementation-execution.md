@@ -43,6 +43,45 @@ unrelated reads merely to fill slots.
 At any point, ask the user before assigning a change to a tracked file outside the request or the accepted plan,
 such as a shared file that no task may edit. Wait for the answer, and make no such change without approval.
 
+## Reuse check
+
+- Skip this check and leave ADRs unopened when the change needs no new persistent structure.
+- Before adding a table, column, flag, configuration key, bucket, folder, queue, or record file format, check the
+  [decisions that govern it](repository-guidance.md#decision-sources) and reuse a structure if it fits. When the
+  request or assignment gives the identifier or fixes the kind, location, and type of the addition, check the
+  decisions and skip the search for alternatives.
+- Stop before writing a new or reused structure that conflicts with a recorded decision, even when the decision is
+  conditional and the new request appears to satisfy the condition. Ask the user to explicitly confirm replacing
+  it. Send all pending decisions in one call to the [host's question tool](asking-the-user.md), or ask the
+  coordinator in a delegated or handoff session. Record the approved replacement before implementing, following
+  [Decision records](repository-guidance.md#decision-records).
+- If no existing structure fits and no decision conflicts, the coordinating or top-level session can proceed
+  without asking. As you compare candidates, save the name of each existing candidate and the requirement it
+  cannot meet. Carry each pair into the pull request description or final report. When the request already
+  specifies the structure, give a short reason for the addition and explain any existing candidates the request
+  asks you to address.
+- When the report or description owes reasons for known candidates, write each as a bullet with the candidate
+  in backticks, an em dash, and the requirement it cannot meet. Run `text_review.py check` with the applicable
+  `--kind` and one `--reuse-candidate NAME` for each candidate saved during comparison.
+- Before the final report, follow [Decision records](repository-guidance.md#decision-records) for a decision made
+  during implementation that governs future work. Adding a structure to fulfill a settled request alone calls for
+  the rationale in the report.
+
+## Comments
+
+- Add comments or docstrings only when a tool, a plugin rule, or public API documentation requires them.
+  Keep tool directives and required test descriptions and phase markers.
+- Use the export list to identify public names. In modules without one, use user documentation committed at turn
+  start and keep existing docstrings. Give each new public API a docstring and list it in the module's exports if
+  it has an export list.
+- Remove unneeded comments and docstrings from the function or block whose code you change. Leave the text and
+  code in untouched functions or blocks as they were.
+- Explain a lasting workaround in the affected area's design document or existing decision record under `docs/`.
+  State what causes the problem and what constraint prevents the normal path from working. Code, comments,
+  and docstrings never cite documentation.
+- Confirm a new decision that will apply to future tasks with the user before recording it in the repository's ADR
+  directory or `docs/adr/`. Leave task-only decisions unrecorded.
+
 ## Assignment fields
 
 Each assignment states:
@@ -50,6 +89,12 @@ Each assignment states:
 - Task ID and the concrete result
 - Allowed edit paths and protected paths
 - Prerequisites and shared-resource exclusions
+- The kind, location, and type of each agreed persistent addition, when the assignment calls for one
+- When the SQL addition scope is settled and can be listed, use a `SQL additions:` field in the worker
+  assignment. List tables as `table`, columns as `table.column`, or `table.*` when the table is fixed and
+  the column name is for the worker to choose. Use `SQL additions: none` to prohibit SQL additions.
+- Decisions field quoting each decision the user or coordinator already made that constrains the task, with where
+  it was made. Write `Decisions: none` when there are none.
 - Verification and completion evidence; a read-only result starts with the status and path coverage that the
   scout definition sets
 - The selected model ID and effort
