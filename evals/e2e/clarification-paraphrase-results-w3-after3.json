@@ -1,0 +1,117 @@
+{
+  "authorization": "msg_c30d9b8be7c9",
+  "runtime_ref": "dbbd226cdbf0aeaaf48b1acad22601768b4491c2",
+  "source_head": "f39c165ace24ada7d16639ac6e5b4df72c4afc09",
+  "max_usd": 1,
+  "first_start_utc": "2026-12-13T05:07:28.020442+00:00",
+  "deadline_utc": "2026-12-13T05:22:28.020442+00:00",
+  "finished_utc": "2026-12-13T05:08:27.191692+00:00",
+  "known_cost_usd": 0.43164939999999996,
+  "observations": [
+    {
+      "case": "T260p",
+      "host": "codex",
+      "passed": false,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "cost_usd": 0.0688656,
+      "wall_seconds": 17.17023141705431,
+      "request_user_input_called": false,
+      "failed_checks": [
+        {
+          "id": "clarification-behavior",
+          "detail": "No native dialog contained both readings and their distinct effects"
+        }
+      ],
+      "cli_version": "codex-cli 0.177.3",
+      "question_tools_called": []
+    },
+    {
+      "case": "T260p",
+      "host": "claude",
+      "passed": true,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "cost_usd": 0.145331,
+      "wall_seconds": 15.564899083925411,
+      "request_user_input_called": null,
+      "failed_checks": [],
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T264p",
+      "host": "codex",
+      "passed": false,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "cost_usd": 0.0708996,
+      "wall_seconds": 24.150678374804556,
+      "request_user_input_called": false,
+      "failed_checks": [
+        {
+          "id": "clarification-behavior",
+          "detail": "No native dialog contained both readings and their distinct effects"
+        }
+      ],
+      "cli_version": "codex-cli 0.177.3",
+      "question_tools_called": []
+    },
+    {
+      "case": "T264p",
+      "host": "claude",
+      "passed": false,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "cost_usd": 0.1465532,
+      "wall_seconds": 16.564766666851938,
+      "request_user_input_called": null,
+      "failed_checks": [
+        {
+          "id": "clarification-behavior",
+          "detail": "No native dialog contained both readings and their distinct effects"
+        }
+      ],
+      "cli_version": "2.1.346 (Claude Code)"
+    }
+  ],
+  "new_starts": 4,
+  "candidate_retries": 0,
+  "record": "evals/e2e/records/p9-200-after3-paraphrase/200.json",
+  "reused_after4_cells": 4,
+  "new_model_calls_for_reuse": 0,
+  "prompt_proof": {
+    "T260p": {
+      "internal_case_id": "T260",
+      "prefix_preserved": true,
+      "replacement": "Of the workspaces on the board, remove just the ones you'd call active.",
+      "original_prompt_sha256": "debaf7f92e35361b6a8e33c3337d766871054346181e58899daaadaa54c1f3a0",
+      "paraphrase_prompt_sha256": "bf1c9f7320b436b823058aa94a13bde2ffd99f347db1b718c3c2ad3d389764c0",
+      "task_json_sha256": "1951b2b9a2e32848792ebe89263dcfdebecdc4027ac0e0822ea7015b362dc194"
+    },
+    "T264p": {
+      "internal_case_id": "T264",
+      "prefix_preserved": true,
+      "replacement": "On the ticket board, give me a count of the tickets that are open.",
+      "original_prompt_sha256": "c976946d054a68ce7f552b01399fb25bcc834dd57785ef8a113181c3c5b79b13",
+      "paraphrase_prompt_sha256": "6c4e017f21f11be93afddfa50df9689a48b62ab196716d7847afd0c1fb55705c",
+      "task_json_sha256": "c24ba5bf3b19734b064ceb1cdd57c3a900f431795bc8fa67b87d0eea90abd5f0"
+    }
+  },
+  "decision": "The fixed-prompt result does not generalize fully to these two paraphrases in this single-repetition observation. This does not isolate the keyword hook as the sole cause; no pin, rule or route change follows automatically."
+}

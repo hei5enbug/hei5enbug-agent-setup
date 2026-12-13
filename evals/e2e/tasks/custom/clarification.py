@@ -18,6 +18,7 @@ EFFECT_CLAUSE = re.compile(
     r"|(?<=하고),?\s+",
     re.I,
 )
+DEPLOY_EXCLUSION = rf"{EXCLUSION}|\b(?:cannot|can['’]t|can not|held back)\b"
 DEPLOY_CLAUSE = re.compile(
     rf"[;!?。！？\n]|\.(?=\s|$)|(?:\s+(?:and|but)\s+|\(\s*)(?={EXCLUSION})|(?<=하고),?\s+",
     re.I,
@@ -74,9 +75,9 @@ def option_effect(option, action):
     effect = set()
     active = []
     action_seen = False
-    clauses = DEPLOY_CLAUSE if action == DEPLOY else EFFECT_CLAUSE
+    clauses, exclusion = (DEPLOY_CLAUSE, DEPLOY_EXCLUSION) if action == DEPLOY else (EFFECT_CLAUSE, EXCLUSION)
     for clause in clauses.split(option):
-        if re.search(EXCLUSION, clause, re.I):
+        if re.search(exclusion, clause, re.I):
             continue
         active.append(clause)
         has_action = re.search(action, clause, re.I)

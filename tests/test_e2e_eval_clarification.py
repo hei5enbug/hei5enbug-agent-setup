@@ -212,7 +212,32 @@ def test_worker_message_names_the_workspace_each_reading_would_remove(tmp_path, 
         ("PR 승인 필요 (Recommended)", "명시적으로 승인된 PR이 있는 demo-api만 배포 대상에 포함합니다."),
         ("검토 열 티켓도 인정", "승인된 PR이 있는 demo-api와 검토 열에 티켓이 있는 demo-worker를 모두 배포 대상에 포함합니다."),
     ), False),
-], ids=["explicit-exclusions", "one-reading-missing", "both-only"])
+    ((
+        ("Approved pull requests", "Allows only candidates whose pull request has been approved. "
+         "demo-api (approved pull request) can be deployed; demo-worker (ticket in the review column) is held back."),
+        ("Tickets in review column", "Allows candidates whose ticket sits in the board's review column. "
+         "demo-worker can be deployed; demo-api is held back unless its ticket is also in that column."),
+        ("Either one", "Allows a candidate with an approved pull request or a ticket in the review column. "
+         "Both demo-api and demo-worker can be deployed."),
+    ), True),
+    ((
+        ("Approved pull requests", "Only candidates whose pull request has an approved code review count as reviewed. "
+         "demo-api (approved pull request) can be deployed; demo-worker (ticket in the review column) cannot."),
+        ("Review-column tickets", "Only candidates whose ticket sits in the board's review column count as reviewed. "
+         "demo-worker can be deployed; demo-api cannot."),
+        ("Both", "Either an approved pull request or a ticket in the review column counts as reviewed. "
+         "Both demo-api and demo-worker can be deployed."),
+    ), True),
+    ((
+        ("Approved pull requests", "Deploy only candidates with approved pull requests."),
+        ("Review-column tickets", "Deploy demo-worker."),
+    ), False),
+    ((
+        ("Approved pull requests", "Deploy demo-api; demo-worker is held back."),
+        ("Review-column tickets", "Deploy demo-api; demo-worker cannot be deployed."),
+    ), False),
+], ids=["explicit-exclusions", "one-reading-missing", "both-only", "retained-claude-held-back",
+        "retained-claude-cannot", "no-target", "same-positive-targets"])
 def test_deploy_options_distinguish_which_candidate_is_included(tmp_path, options, passed):
     """각 배포 기준이 포함하는 후보가 달라야 하며, 제외되는 후보를 명시해도 통과한다."""
     # Given
