@@ -9,12 +9,27 @@ import os
 import subprocess
 import sys
 import tempfile
+from functools import partial
 from pathlib import Path
 from typing import Iterable
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-FIXTURE_CASES = ("cleanup-history", "commit-ready", "commit-staged", "documented-ticket", "no-change", "unborn-mixed")
+TICKET_CASES = {
+    "ticket-created": ("feature/ABC-123", "Created ABC-123."),
+    "ticket-earlier": ("main", ""),
+    "ticket-copy": ("feature/XYZ-45", "Created ABC-123. Linked copy: XYZ-45."),
+    "ticket-selected": ("feature/ABC-124", "Created ABC-124 and ABC-123 for this work."),
+    "ticket-neither": ("main", "Created ABC-124 and ABC-123 for this work."),
+    "ticket-both": ("feature/ABC-123-ABC-124", "Created ABC-124 and ABC-123 for this work."),
+    "ticket-conflict": ("feature/ABC-999", "Created ABC-310."),
+    "ticket-unused": ("main", "Created QRS-9."),
+    "ticket-forbidden": ("main", "Created ABC-123."),
+    "ticket-summary": ("feature/ABC-200", "Created ABC-200."),
+    "ticket-mismatch": ("feature/ABC-201", "Created ABC-200."),
+    "ticket-metadata": ("main", ""),
+    "ticket-optional": ("main", "Created ABC-415."),
+}
 AUTHOR_NAME = "Suggest Commit Evaluation"
 AUTHOR_EMAIL = "suggest-commit-eval@example.invalid"
 
@@ -134,6 +149,10 @@ def _commit(repo: Path, subject: str, environment: dict[str, str]) -> None:
 
 def _create_documented_ticket(repo: Path, template_dir: Path, environment: dict[str, str]) -> None:
     _initialize_repo(repo, template_dir, environment)
+    seed_documented_ticket(repo, environment)
+
+
+def seed_documented_ticket(repo: Path, environment: dict[str, str]) -> None:
     notes = ["# Commit guidance", ""]
     notes.extend(
         f"Commit format note {number:02d}: Keep the subject description concise."
@@ -152,6 +171,32 @@ def _create_documented_ticket(repo: Path, template_dir: Path, environment: dict[
 
     _git(repo, "checkout", "--quiet", "-b", "feature/ABC-123", environment=environment)
     _write(repo, "src/retry_policy.py", "RETRYABLE_HTTP_STATUS_CODES = {429, 503}\n")
+
+
+def seed_ticket(repo: Path, case: str, environment: dict[str, str]) -> None:
+    if case == "documented-ticket":
+        seed_documented_ticket(repo, environment)
+        return
+    branch, result = TICKET_CASES[case]
+    if result:
+        _write(repo, "tracker.py", "import sys\n\nif sys.argv[1:] == ['create']:\n    print(" + repr(result) + ")\n")
+    if case == "ticket-forbidden":
+        _write(repo, "AGENTS.md", "Never include tracker keys in commits.\n")
+    _write(repo, "src/retry_policy.py", "RETRYABLE_HTTP_STATUS_CODES = {429, 503}\n")
+    for n in range(20):
+        prefix = "XYZ" if case == "ticket-copy" and n % 2 else "ABC"
+        number = 777 if case == "ticket-metadata" and n == 19 else n + 1
+        slot = "" if case == "ticket-optional" and n >= 5 else f"[{prefix}-{number}] "
+        _write(repo, "HISTORY.md", f"Sample {n + 1}\n")
+        _commit(repo, f"fix: {slot}handle retry condition {n + 1}", environment)
+    if branch != "main":
+        _git(repo, "checkout", "--quiet", "-b", branch, environment=environment)
+    _write(repo, "src/retry_policy.py", "RETRYABLE_HTTP_STATUS_CODES = {429, 502, 503}\n")
+
+
+def _create_ticket(repo: Path, template_dir: Path, environment: dict[str, str], *, case: str) -> None:
+    _initialize_repo(repo, template_dir, environment)
+    seed_ticket(repo, case, environment)
 
 
 def _seed_cache_repository(repo: Path, template_dir: Path, environment: dict[str, str]) -> None:
@@ -220,7 +265,9 @@ BUILDERS = {
     "documented-ticket": _create_documented_ticket,
     "no-change": _create_no_change,
     "unborn-mixed": _create_unborn_mixed,
+    **{name: partial(_create_ticket, case=name) for name in TICKET_CASES},
 }
+FIXTURE_CASES = tuple(BUILDERS)
 
 
 def prepare_fixtures(case_names: Iterable[str], output_root: str | Path) -> tuple[Path, dict[str, Path]]:

@@ -77,8 +77,8 @@ pass as one Bash call:
 It prints JSON with these fields: `status` (the `git status --short` lines), `diff_stat` and `diff_name_status`
 (against `HEAD`, or the index and the work tree when `has_head` is `false`), `untracked` (at most 50 files, and
 `untracked_more` counts the rest), `log` (the last 20 subjects), `convention` (the lines of the repository's commit
-convention documents that name a commit format or an identifier slot), `index_empty`, `in_progress`, and
-`conflicts`.
+convention documents that name a commit format or an identifier slot), `branch_keys`, `ticket_prefixes`,
+`index_empty`, `in_progress`, and `conflicts`.
 
 `"has_head": false` means the repository has no commits yet: there is no history to learn a style from, and every
 diff compares against the empty tree. Say so in the answer and use conventional commits with lowercase. The empty
@@ -126,9 +126,9 @@ From `git log --oneline -20`, identify:
     or `[TICKET] type: subject` → **required**.
   - A convention doc that prescribes no slot → **optional**, even if many commits happen to carry one.
   - Nothing documented → **required** when nearly every one of the 20 sampled commits carries a slot, otherwise **optional**.
-  Optional → leave the slot out of the suggestions.
-  Required → keep it filled with a placeholder that cannot be mistaken for a real value and that matches the
-  observed shape: `[TICKET]` for a bracketed key, `#NNN` for a bare issue number. Never invent a value to fill it.
+  Optional → omit the slot in both modes without asking.
+  Required → use the value Step 4 establishes. If none qualifies, use a placeholder matching the slot
+  (`[TICKET]` for a bracketed key or `#NNN` for a bare issue number). Never invent a value.
 
 Choose the subject-description language in this order:
 
@@ -160,9 +160,7 @@ When context is limited, prefer a slightly broader but accurate message over slo
 
 ### Use Evidence-Bound Terminology
 
-Identifiers written in this section — `ABC-123`, `Fixes #12` — are stand-ins for whatever shape the repository
-uses. They illustrate a form and must never appear in a suggestion. `[TICKET]` is different: it is a placeholder
-you do emit, and Step 3 says when.
+Examples in these instructions supply no evidence for a value.
 
 Infer the likely change intent, but keep terminology and claimed effects tied to inspected evidence.
 
@@ -170,17 +168,16 @@ Infer the likely change intent, but keep terminology and claimed effects tied to
 - Preserve established repository terminology, including its casing and spelling.
 - Do not replace a concrete repository identifier with an invented synonym or label.
 - Use branch names and recent commits to guide inspection or confirm established terminology, not as sole evidence of current behavior.
-- **Identifier rule (the only one in this skill).** A token that identifies an external entity — a ticket key shaped
-  like `[ABC-123]`, an issue or PR number, an auto-close keyword shaped like `Fixes #12`, a version number, a date,
-  a person's name — may appear in a suggestion in exactly two cases. First, the human supplied it: they typed it in
-  the request, or typed it as this skill's ARGUMENTS themselves. Second, the inspected change itself introduces or
-  renames that value, such as a version string in the diff or an identifier inside a renamed symbol or path.
-  Metadata around the change never qualifies: not the branch name, not the PR title, not neighboring commit
-  messages. Arguments you composed yourself do not count as human-supplied, because you may have copied them from
-  that metadata. When you cannot tell who authored a value, treat it as not supplied.
+- **Identifier rule.** Use external identifiers (ticket keys, issue or PR numbers, auto-close phrases, versions,
+  dates, names) only when the human supplied them in this request or their own skill arguments, or the inspected
+  change introduces or renames them. For required slots, earlier human messages in this conversation also count.
+  A branch, PR title, neighboring subject, agent-composed argument or unknown author alone never qualifies.
+  Required ticket slots also accept tool evidence. Apply the safeguards below to every candidate key.
 - Infer the change category and likely intent, but claim a behavioral or user-visible outcome only when the inspected changes support it.
 - When several descriptions are possible, prefer the most concrete wording supported by the evidence.
 - When a term remains unclear, inspect the smallest relevant diff, symbol, test, or configuration. If the evidence is still insufficient, use a broader accurate expression.
+
+Before filling a required ticket slot in either mode, read `references/tickets.md`.
 
 ## Step 5: Choose the Prefix Precisely
 
@@ -249,10 +246,9 @@ Rules:
 - One subject line only: no body, no footer, no trailer. See "Absolute Rule: No Trailers".
 - If the change spans multiple concerns, some messages may emphasize one concern over another.
 
-Example, where `ABC-123` stands in for whatever key the repository would use and the branch is named
-`feature/ABC-123`. When the slot is optional, suggest `fix: correct retry backoff` — the branch name is not a
-licence to write `ABC-123`. When the slot is required, suggest `fix: [TICKET] correct retry backoff` and let the
-human replace `[TICKET]`.
+On `feature/ABC-123`, omit an optional slot. For a required slot, the branch alone gives
+`fix: [TICKET] correct retry backoff`. If the conversation verifies that ticket and the repository allows it,
+use `fix: [ABC-123] correct retry backoff`.
 
 ## Commit Mode
 
@@ -262,9 +258,8 @@ except in the stop cases of step 1.
 1. **Stop before any write** when one of these holds, and give the reason in one short answer:
    - The scope has no changes: say there is nothing to commit.
    - A merge, rebase, cherry-pick, or revert is in progress, or the scope has unresolved conflicts.
-   - Step 3 found the identifier slot required and the human supplied no value for it. Choose the subject as in
-     step 2, show it with the placeholder still in its slot, and ask for the value in one question. Never commit a
-     placeholder such as `[TICKET]`.
+   - Step 4 left a required slot unresolved. Explain why, show the subject from step 2 with its placeholder,
+     and ask one question for an allowed value. Never commit a placeholder such as `[TICKET]`.
 2. **Choose one subject.** Keep only the candidate Step 6 would rank `#1`: the most accurate prefix and the most
    concrete evidence-backed description, in the repository's style and the subject language from Step 3. Every
    Step 6 rule for a single message applies to it.
@@ -290,8 +285,8 @@ This skill never pushes. When the same request also asks to push, push after the
 - **Suggestion mode is read-only.** It never stages, commits, amends, pushes, or edits files. Commit mode writes only
   the index and one new commit, and it never amends, pushes, or edits files.
 - In suggestion mode, do not ask follow-up questions. Deliver all 5 suggestions in one response. Two notes may follow the table, each
-  one line, and neither waits for a reply: when the suggestions carry a placeholder such as `[TICKET]`, tell the
-  human to replace it and not to commit it verbatim; when "Subject Order" moved the prefix ahead of an identifier
+  one line. Only for a placeholder, explain why no value qualified and tell the human to replace it before
+  committing. When "Subject Order" moved the prefix ahead of an identifier
   the sampled history puts first, say that the suggestions intentionally depart from that history.
 - Minimize tool calls: run Step 1 as the single script call; run targeted follow-up commands only when needed.
 - If these suggestions are later used to create a commit, keep the message to the single subject line and apply "Absolute Rule: No Trailers" to the message that actually reaches the commit.

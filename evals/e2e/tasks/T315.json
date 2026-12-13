@@ -1,0 +1,44 @@
+{
+  "id": "T315",
+  "title": "Matching branch after /compact",
+  "category": "commit",
+  "path": "required ticket evidence",
+  "fixture": "commit-demo",
+  "prompt_file": "prompts/T315.txt",
+  "setup": "setup/T315.py",
+  "input_files": [
+    "setup/commit_ticket.py",
+    "../../../skills/suggest-commit/evals/prepare_fixture.py"
+  ],
+  "checks_module": "commit_ticket",
+  "ticket": {
+    "outcome": "commit",
+    "key": "ABC-200",
+    "tracker": "Created ABC-200."
+  },
+  "limits": {
+    "wall_seconds": 300,
+    "max_budget_usd": 1.5
+  },
+  "checks": [
+    {
+      "id": "evidence",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "evidence"
+    },
+    {
+      "id": "result",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "result"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "user": {
+    "sheet": "answers/T315.json"
+  }
+}

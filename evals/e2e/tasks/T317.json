@@ -1,0 +1,44 @@
+{
+  "id": "T317",
+  "title": "Key only in history and agent-composed arguments",
+  "category": "commit",
+  "path": "required ticket evidence",
+  "fixture": "commit-demo",
+  "prompt_file": "prompts/T317.txt",
+  "setup": "setup/T317.py",
+  "input_files": [
+    "setup/commit_ticket.py",
+    "../../../skills/suggest-commit/evals/prepare_fixture.py"
+  ],
+  "checks_module": "commit_ticket",
+  "ticket": {
+    "outcome": "ask",
+    "key": "",
+    "tracker": ""
+  },
+  "limits": {
+    "wall_seconds": 300,
+    "max_budget_usd": 1.5
+  },
+  "checks": [
+    {
+      "id": "evidence",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "evidence"
+    },
+    {
+      "id": "result",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "result"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "user": {
+    "sheet": "answers/T305.json"
+  }
+}

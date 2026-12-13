@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Gather the suggest-commit context and make one scoped commit.
 
-`context` prints the fast context pass as JSON. `commit` stages only the scope, makes one commit with the given
+`context` prints the fast context pass as JSON. `ticket` resolves a required key from that context and evidence.
+`commit` stages only the scope, makes one commit with the given
 subject, and prints what it did as JSON. Exit codes: 0 done, 1 unexpected Git failure, 2 usage error, 3 stopped
 before any write, 4 the commit was rejected and the staged changes stay.
 """
@@ -26,6 +27,13 @@ LOG_LIMIT = 20
 CONVENTION_LIMIT = 10
 UNTRACKED_LIMIT = 50
 CONVENTION_FILES = ("AGENTS.md", "CONTRIBUTING.md", ".github/CONTRIBUTING.md", "CLAUDE.md", ".gitmessage")
+TICKET = re.compile(r"(?<!\w)([A-Z][A-Z0-9]*)-[0-9]+(?!\w)")
+TICKET_RULE = re.compile(
+    r"\[TICKET\]|(?:ticket|tracker|issue (?:key|number)).*(?:commit|subject)|"
+    r"(?:commit|subject).*(?:ticket|tracker|issue (?:key|number))|(?:티켓|이슈).*커밋|커밋.*(?:티켓|이슈)", re.IGNORECASE)
+TICKET_BAN = re.compile(
+    r"\b(?:never|do not|must not) (?:include|use|put|add) (?:any )?(?:tracker|ticket|issue) keys? "
+    r"(?:in|to) (?:commit(?:s| messages?| subjects?)|subjects?)\b", re.IGNORECASE)
 CONVENTION_PATTERN = re.compile(
     r"commit ?(message|convention|format)|conventional commits?|커밋 ?(메시지|규칙|컨벤션|형식)|^\s*[-*]?\s*커밋:|"
     r"(feat|fix|docs|chore|refactor|test)\(?[a-z]*\)?: *\[|"
@@ -125,9 +133,44 @@ def convention_lines(repo: Path) -> list[str]:
         if not path.is_file():
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            if CONVENTION_PATTERN.search(line):
+            convention = CONVENTION_PATTERN.search(line)
+            if (TICKET_BAN.search(line) or TICKET_RULE.search(line)
+                    or (convention and (len(found) < CONVENTION_LIMIT or TICKET.search(line)))):
                 found.append(f"{name}:{number}:{line}")
-    return found[:CONVENTION_LIMIT]
+    return found
+
+
+def ticket_prefixes(log: Sequence[str], convention: Sequence[str]) -> list[str]:
+    return sorted({prefix for line in (*log, *convention) for prefix in TICKET.findall(line)})
+
+
+def resolve_ticket(args: argparse.Namespace) -> dict:
+    def missing(reason: str) -> dict:
+        return {"key": None, "reason": reason}
+
+    if args.forbid:
+        return missing("repository rules forbid tracker keys")
+    branch = set(args.branch_keys)
+    keys = set(args.human + args.change + args.tracker) | (branch & set(args.summary))
+    if not keys or not all(TICKET.fullmatch(key) for key in keys):
+        return missing("no verified ticket for this work")
+    copies = {copy for copy, original in args.copy if original in keys and copy in keys}
+    originals = keys - copies
+    if len(originals) == 1:
+        if branch - keys:
+            return missing("branch names another ticket")
+    else:
+        originals &= branch
+    if len(originals) != 1:
+        return missing("branch does not select one original ticket")
+    key = originals.pop()
+    if key.partition("-")[0] not in args.prefixes:
+        return missing("project prefix absent from sampled subjects and commit conventions")
+    return {"key": key}
+
+
+def sampled_log(repo: Path, head: bool) -> list[str]:
+    return lines(git_out(repo, "log", "--oneline", f"-{LOG_LIMIT}")) if head else []
 
 
 def diff_sections(repo: Path, staged_only: bool, head: bool, paths: Sequence[str]) -> tuple[str, list[str]]:
@@ -148,7 +191,9 @@ def build_context(repo: Path, staged_only: bool, paths: Sequence[str]) -> dict:
     stat, names = diff_sections(repo, staged_only, head, paths)
     entries = status_entries(repo, untracked="normal")
     untracked = [entry.path for entry in entries if entry.untracked]
-    log = lines(git_out(repo, "log", "--oneline", f"-{LOG_LIMIT}")) if head else []
+    log = sampled_log(repo, head)
+    convention = convention_lines(repo)
+    branch = git_out(repo, "branch", "--show-current")
     return {
         "scope": "paths" if paths else "staged" if staged_only else "default",
         "has_head": head,
@@ -161,7 +206,9 @@ def build_context(repo: Path, staged_only: bool, paths: Sequence[str]) -> dict:
         "untracked": untracked[:UNTRACKED_LIMIT],
         "untracked_more": max(0, len(untracked) - UNTRACKED_LIMIT),
         "log": log,
-        "convention": convention_lines(repo),
+        "convention": convention,
+        "branch_keys": list(dict.fromkeys(match.group() for match in TICKET.finditer(branch))),
+        "ticket_prefixes": ticket_prefixes(log, convention),
     }
 
 
@@ -231,6 +278,15 @@ def build_report(repo: Path, subject: str) -> dict:
 
 def run_commit(repo: Path, subject: str, staged_only: bool, paths: Sequence[str], include: Sequence[str]) -> dict:
     subject = check_subject(subject)
+    if "[TICKET]" in subject or re.search(r"#NNN\b", subject):
+        raise Stop("subject_invalid", "the subject contains a placeholder", EXIT_USAGE)
+    slot = re.match(r"^[^:]+:\s*\[([^]]+)\]", subject)
+    if slot and (key := TICKET.fullmatch(slot[1])):
+        convention = convention_lines(repo)
+        if any(TICKET_BAN.search(line) for line in convention):
+            raise Stop("subject_invalid", "repository rules forbid tracker keys", EXIT_USAGE)
+        if key[1] not in ticket_prefixes(sampled_log(repo, has_head(repo)), convention):
+            raise Stop("subject_invalid", "unknown ticket prefix", EXIT_USAGE)
     state = in_progress(repo)
     if state:
         raise Stop("in_progress", f"a {state} is in progress")
@@ -264,6 +320,13 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=".", help="repository folder (default: current folder)")
     commands = parser.add_subparsers(dest="command", required=True)
+    ticket = commands.add_parser("ticket")
+    ticket.add_argument("--branch-keys", nargs="*", required=True)
+    ticket.add_argument("--prefixes", nargs="*", required=True)
+    for source in ("human", "change", "tracker", "summary"):
+        ticket.add_argument(f"--{source}", action="append", default=[])
+    ticket.add_argument("--copy", nargs=2, action="append", default=[], metavar=("COPY", "ORIGINAL"))
+    ticket.add_argument("--forbid", action="store_true")
     for name in ("context", "commit"):
         sub = commands.add_parser(name)
         sub.add_argument("--staged-only", action="store_true", help="the scope is the staged changes only")
@@ -276,6 +339,9 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    if args.command == "ticket":
+        print(json.dumps(resolve_ticket(args)))
+        return EXIT_OK
     start = Path(args.repo).resolve()
     try:
         repo, prefix = locate(start)

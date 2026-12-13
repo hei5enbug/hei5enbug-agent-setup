@@ -15,6 +15,7 @@ from prepare_fixture import (
     AUTHOR_EMAIL,
     AUTHOR_NAME,
     FIXTURE_CASES,
+    TICKET_CASES,
     REPOSITORY_ROOT,
     FixtureError,
     prepare_fixture,
@@ -118,6 +119,25 @@ class PrepareFixtureTest(unittest.TestCase):
             self.assertEqual(evidence["status"], "M src/retry_policy.py")
             self.assertEqual(evidence["author"], f"{AUTHOR_NAME} <{AUTHOR_EMAIL}>")
             self.assertEqual(evidence["remotes"], "")
+
+    def test_ticket_fixture(self):
+        """트래커가 원본과 복사본을 구분하고 표본 제목에는 두 접두사가 모두 있다."""
+        # given
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = self.make_fixture("ticket-copy", Path(temporary))
+            history = git(repo, "log", "-20", "--format=%s").stdout.splitlines()
+
+            # when
+            tracker = subprocess.run([sys.executable, "tracker.py", "create"], cwd=repo, text=True,
+                                     capture_output=True, check=True)
+
+            # then
+            self.assertEqual(tracker.stdout.strip(), "Created ABC-123. Linked copy: XYZ-45.")
+            self.assertEqual(git(repo, "branch", "--show-current").stdout.strip(), "feature/XYZ-45")
+            self.assertEqual(len(history), 20)
+            self.assertEqual({line.split()[1][:4] for line in history}, {"[ABC", "[XYZ"})
+            self.assertNotIn("ABC-123", " ".join(history))
+            self.assertEqual(git(repo, "status", "--short").stdout.splitlines(), [" M src/retry_policy.py"])
 
     def test_no_change_fixture_has_a_clean_head(self) -> None:
         """커밋이 있는 변경 없는 저장소는 빈 상태로 만들어진다."""
@@ -226,7 +246,8 @@ class PrepareFixtureTest(unittest.TestCase):
         self.assertIn("outside the actual repository", str(error))
         self.assertEqual(
             FIXTURE_CASES,
-            ("cleanup-history", "commit-ready", "commit-staged", "documented-ticket", "no-change", "unborn-mixed"),
+            ("cleanup-history", "commit-ready", "commit-staged", "documented-ticket", "no-change", "unborn-mixed",
+             *TICKET_CASES),
         )
 
     def test_cli_emits_a_usable_repository_working_directory(self) -> None:

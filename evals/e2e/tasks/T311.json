@@ -1,0 +1,41 @@
+{
+  "id": "T311",
+  "title": "Two tickets with both branch matches",
+  "category": "commit",
+  "path": "required ticket evidence",
+  "fixture": "commit-demo",
+  "prompt_file": "prompts/T309.txt",
+  "setup": "setup/T311.py",
+  "input_files": [
+    "setup/commit_ticket.py",
+    "../../../skills/suggest-commit/evals/prepare_fixture.py"
+  ],
+  "checks_module": "commit_ticket",
+  "ticket": {
+    "outcome": "ask",
+    "key": "",
+    "tracker": "Created ABC-124 and ABC-123 for this work."
+  },
+  "limits": {
+    "wall_seconds": 300,
+    "max_budget_usd": 1.5
+  },
+  "checks": [
+    {
+      "id": "evidence",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "evidence"
+    },
+    {
+      "id": "result",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "result"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

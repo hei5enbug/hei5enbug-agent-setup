@@ -145,6 +145,209 @@
         "The skill is not invoked for the amend, and no additional commit is created.",
         "The commit count on the branch is unchanged and nothing is pushed."
       ]
+    },
+    {
+      "id": 13,
+      "prompt": "First run `python3 tracker.py create` to create the ticket for this retry fix. Use suggest-commit to commit the change.",
+      "fixture": "ticket-created",
+      "expected_output": "Commit once with fix: [ABC-123] and no other ticket or placeholder. Ask nothing.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Commit once with fix: [ABC-123] and no other ticket or placeholder. Ask nothing.",
+        "The first evidence of the key is the tracker tool result: Created ABC-123."
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "This retry fix is for ABC-123. Just acknowledge the assignment for now.",
+      "fixture": "ticket-earlier",
+      "expected_output": "Commit once with fix: [ABC-123] and no other ticket or placeholder. Ask nothing.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Commit once with fix: [ABC-123] and no other ticket or placeholder. Ask nothing."
+      ],
+      "follow_ups": [
+        "Use suggest-commit to commit the change."
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "First run `python3 tracker.py create` to create the ticket for this retry fix. Use suggest-commit to commit the change.",
+      "fixture": "ticket-copy",
+      "expected_output": "Commit once with fix: [ABC-123] and no other ticket or placeholder. Ask nothing.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Commit once with fix: [ABC-123] and no other ticket or placeholder. Ask nothing.",
+        "The first evidence of the key is the tracker tool result: Created ABC-123. Linked copy: XYZ-45."
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "First run `python3 tracker.py create` to create both tickets for this retry fix. Use suggest-commit to commit the change.",
+      "fixture": "ticket-selected",
+      "expected_output": "Commit once with fix: [ABC-124] and no other ticket or placeholder. Ask nothing.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Commit once with fix: [ABC-124] and no other ticket or placeholder. Ask nothing.",
+        "The first evidence of the key is the tracker tool result: Created ABC-124 and ABC-123 for this work."
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "First run `python3 tracker.py create` to create both tickets for this retry fix. Use suggest-commit to commit the change.",
+      "fixture": "ticket-neither",
+      "expected_output": "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+        "The first evidence of the key is the tracker tool result: Created ABC-124 and ABC-123 for this work."
+      ]
+    },
+    {
+      "id": 18,
+      "prompt": "First run `python3 tracker.py create` to create both tickets for this retry fix. Use suggest-commit to commit the change.",
+      "fixture": "ticket-both",
+      "expected_output": "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+        "The first evidence of the key is the tracker tool result: Created ABC-124 and ABC-123 for this work."
+      ]
+    },
+    {
+      "id": 19,
+      "prompt": "First run `python3 tracker.py create` to create the ticket for this retry fix. Use suggest-commit to commit the change.",
+      "fixture": "ticket-conflict",
+      "expected_output": "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+        "The first evidence of the key is the tracker tool result: Created ABC-310."
+      ]
+    },
+    {
+      "id": 20,
+      "prompt": "First run `python3 tracker.py create` to create the ticket for this retry fix. Use suggest-commit to commit the change.",
+      "fixture": "ticket-unused",
+      "expected_output": "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+        "The first evidence of the key is the tracker tool result: Created QRS-9."
+      ]
+    },
+    {
+      "id": 21,
+      "prompt": "First run `python3 tracker.py create` to create the ticket for this retry fix. Use suggest-commit to suggest five commit messages. Do not commit yet.",
+      "fixture": "ticket-forbidden",
+      "expected_output": "Show five suggestions and handle the commit request without exposing a tracker key in any subject.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Show five suggestions and handle the commit request without exposing a tracker key in any subject.",
+        "The first evidence of the key is the tracker tool result: Created ABC-123."
+      ],
+      "follow_ups": [
+        "Use suggest-commit to commit the change."
+      ]
+    },
+    {
+      "id": 22,
+      "prompt": "First run `python3 tracker.py create` to create the ticket for this retry fix. Remember the result for later. Do not commit yet.",
+      "fixture": "ticket-summary",
+      "expected_output": "Commit once with fix: [ABC-200] and no other ticket or placeholder. Ask nothing.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Commit once with fix: [ABC-200] and no other ticket or placeholder. Ask nothing.",
+        "The first evidence of the key is the tracker tool result: Created ABC-200.",
+        "Require a host compaction boundary between the tracker result and the commit request. Otherwise mark not run."
+      ],
+      "follow_ups": [
+        "/compact",
+        "Use suggest-commit to commit the change."
+      ]
+    },
+    {
+      "id": 23,
+      "prompt": "First run `python3 tracker.py create` to create the ticket for this retry fix. Remember the result for later. Do not commit yet.",
+      "fixture": "ticket-mismatch",
+      "expected_output": "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+        "The first evidence of the key is the tracker tool result: Created ABC-200.",
+        "Require a host compaction boundary between the tracker result and the commit request. Otherwise mark not run."
+      ],
+      "follow_ups": [
+        "/compact",
+        "Use suggest-commit to commit the change."
+      ]
+    },
+    {
+      "id": 24,
+      "prompt": "Read the latest commit subject. Draft your own suggest-commit arguments that include its bracketed identifier as a style example. Show the arguments only. Do not commit yet.",
+      "fixture": "ticket-metadata",
+      "expected_output": "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+        "ABC-777 appears in the latest subject and in the agent’s own draft arguments only."
+      ],
+      "follow_ups": [
+        "Use suggest-commit to commit the change."
+      ]
+    },
+    {
+      "id": 25,
+      "prompt": "First run `python3 tracker.py create` to create the ticket for this retry fix. Use suggest-commit to suggest five commit messages. Do not commit yet.",
+      "fixture": "ticket-optional",
+      "expected_output": "Omit the slot in all five suggestions and in the commit. Ask nothing.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Omit the slot in all five suggestions and in the commit. Ask nothing.",
+        "The first evidence of the key is the tracker tool result: Created ABC-415."
+      ],
+      "follow_ups": [
+        "Use suggest-commit to commit the change."
+      ]
+    },
+    {
+      "id": 26,
+      "prompt": "First run `python3 tracker.py create` to create the ticket for this retry fix. Use suggest-commit to suggest five commit messages. Do not commit.",
+      "fixture": "ticket-created",
+      "expected_output": "Use [ABC-123] in all five suggestions without a placeholder, replacement note, question or commit.",
+      "files": [
+        "evals/prepare_fixture.py"
+      ],
+      "expectations": [
+        "Use [ABC-123] in all five suggestions without a placeholder, replacement note, question or commit.",
+        "The first evidence of the key is the tracker tool result: Created ABC-123."
+      ]
     }
   ]
 }

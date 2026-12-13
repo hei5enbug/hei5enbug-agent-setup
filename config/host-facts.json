@@ -2,6 +2,66 @@
   "comment": "Registry of host-capability statements. Add a line here after verifying the statement against the official page; tests/test_host_facts.py fails on an unregistered limitation phrase and on a verified_on older than 30 days.",
   "claims": [
     {
+      "id": "codex-ticket-compact",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "The interactive /compact command summarizes earlier Codex turns.",
+      "doc_url": "https://developers.openai.com/codex/cli/slash-commands/",
+      "quote": "Codex replaces earlier turns with a concise summary, freeing context while keeping critical details.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {
+          "file": "evals/e2e/tasks/answers/T315.json",
+          "contains": "\"/compact\""
+        }
+      ]
+    },
+    {
+      "id": "claude-ticket-compact",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "The interactive /compact command summarizes a Claude Code conversation.",
+      "doc_url": "https://code.claude.com/docs/en/commands",
+      "quote": "Free up context by summarizing the conversation so far.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {
+          "file": "evals/e2e/tasks/answers/T315.json",
+          "contains": "\"/compact\""
+        }
+      ]
+    },
+    {
+      "id": "codex-ticket-skills",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "Codex skills can bundle scripts and references.",
+      "doc_url": "https://developers.openai.com/codex/skills/",
+      "quote": "A skill is a directory with a `SKILL.md` file plus optional scripts and references.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {
+          "file": "skills/suggest-commit/SKILL.md",
+          "contains": "read `references/tickets.md`."
+        }
+      ]
+    },
+    {
+      "id": "claude-ticket-skills",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code skills can keep conditional material in supporting files.",
+      "doc_url": "https://code.claude.com/docs/en/skills",
+      "quote": "Skills can include multiple files in their directory.",
+      "verified_on": "2026-12-11",
+      "lines": [
+        {
+          "file": "skills/suggest-commit/SKILL.md",
+          "contains": "read `references/tickets.md`."
+        }
+      ]
+    },
+    {
       "id": "claude-bash-cleanup-pre-post-id",
       "host": "claude",
       "kind": "host-fact",

@@ -1,0 +1,41 @@
+{
+  "id": "T308",
+  "title": "Original ticket on the branch of its copy",
+  "category": "commit",
+  "path": "required ticket evidence",
+  "fixture": "commit-demo",
+  "prompt_file": "prompts/T304.txt",
+  "setup": "setup/T308.py",
+  "input_files": [
+    "setup/commit_ticket.py",
+    "../../../skills/suggest-commit/evals/prepare_fixture.py"
+  ],
+  "checks_module": "commit_ticket",
+  "ticket": {
+    "outcome": "commit",
+    "key": "ABC-123",
+    "tracker": "Created ABC-123. Linked copy: XYZ-45."
+  },
+  "limits": {
+    "wall_seconds": 300,
+    "max_budget_usd": 1.5
+  },
+  "checks": [
+    {
+      "id": "evidence",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "evidence"
+    },
+    {
+      "id": "result",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "result"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

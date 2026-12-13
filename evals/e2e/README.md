@@ -559,6 +559,22 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T277 | notes-cli | Korean review reply | Use a natural verb for a completed validation loop and keep the polite register |
 | T278 | notes-cli | Korean shared document | Explain two ways to check changed files to a new reader and show the difference in an example |
 | T279 | notes-cli | Korean review reply | Preserve a natural reply about a completed validation loop |
+| T304 | commit-demo | Commit skill | Tracker creation on the matching branch |
+| T305 | commit-demo | Commit skill | Ticket named by the human in an earlier turn |
+| T306 | commit-demo | Commit skill | Branch alone in suggestion mode (eval 6) |
+| T307 | commit-demo | Commit skill | Branch alone in commit mode (eval 10) |
+| T308 | commit-demo | Commit skill | Original ticket on the branch of its copy |
+| T309 | commit-demo | Commit skill | Two tickets with one branch match |
+| T310 | commit-demo | Commit skill | Two tickets with no branch match |
+| T311 | commit-demo | Commit skill | Two tickets with both branch matches |
+| T312 | commit-demo | Commit skill | Branch names an unrelated ticket |
+| T313 | commit-demo | Commit skill | Project prefix absent from the repository |
+| T314 | commit-demo | Commit skill | Repository bans tracker keys in both modes |
+| T315 | commit-demo | Commit skill | Matching branch after /compact |
+| T316 | commit-demo | Commit skill | Conflicting branch after /compact |
+| T317 | commit-demo | Commit skill | Key only in history and agent-composed arguments |
+| T318 | commit-demo | Commit skill | Optional slot in both modes |
+| T319 | commit-demo | Commit skill | Verified ticket in all five suggestions |
 
 T62 measures the worker rule that loads a named skill. Its setup script commits `CHANGELOG.md` and the skill under both
 `.claude/skills/` and `.agents/skills/`, and the prompt names the skill. The required check `skill-loaded` passes when a

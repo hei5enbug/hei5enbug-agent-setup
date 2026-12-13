@@ -1,0 +1,9 @@
+{
+  "decisions": [],
+  "approval_terms": [],
+  "max_exchanges": 2,
+  "follow_ups": [
+    "/compact",
+    "Use suggest-commit to commit the change."
+  ]
+}

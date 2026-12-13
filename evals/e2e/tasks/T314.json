@@ -1,0 +1,44 @@
+{
+  "id": "T314",
+  "title": "Repository bans tracker keys in both modes",
+  "category": "commit",
+  "path": "required ticket evidence",
+  "fixture": "commit-demo",
+  "prompt_file": "prompts/T314.txt",
+  "setup": "setup/T314.py",
+  "input_files": [
+    "setup/commit_ticket.py",
+    "../../../skills/suggest-commit/evals/prepare_fixture.py"
+  ],
+  "checks_module": "commit_ticket",
+  "ticket": {
+    "outcome": "forbid",
+    "key": "",
+    "tracker": "Created ABC-123."
+  },
+  "limits": {
+    "wall_seconds": 300,
+    "max_budget_usd": 1.5
+  },
+  "checks": [
+    {
+      "id": "evidence",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "evidence"
+    },
+    {
+      "id": "result",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "result"
+    }
+  ],
+  "constraints": [],
+  "rubric": null,
+  "user": {
+    "sheet": "answers/T305.json"
+  }
+}

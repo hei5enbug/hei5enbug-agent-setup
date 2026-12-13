@@ -77,6 +77,40 @@ class RepoCase(unittest.TestCase):
 
 
 class ContextTest(RepoCase):
+    def test_ticket_context(self):
+        """브랜치에서 온전한 키만 한 번씩 뽑고 접두사는 최근 제목과 뒤쪽 규약에서도 찾는다."""
+        # Given
+        self.init()
+        self.git("commit", "--allow-empty", "-m", "fix: [ABC-777] retry ABC-778")
+        self.write("AGENTS.md", "Commit format note.\n" * 11 + "Commit format: fix: [XYZ-45] summary\n")
+        for branch, keys in (("main", []), ("feature/ABC-123", ["ABC-123"]),
+                             ("feature/ABC-123-ABC-124", ["ABC-123", "ABC-124"]),
+                             ("feature/xABC-12-ABC-1a-ABC-123-ABC-123", ["ABC-123"])):
+            with self.subTest(branch=branch):
+                if branch != "main":
+                    self.git("branch", "-m", branch)
+
+                # When
+                _, context = self.run_script("context")
+
+                # Then
+                self.assertEqual(context["branch_keys"], keys)
+                self.assertEqual(context["ticket_prefixes"], ["ABC", "XYZ"])
+                self.assertIn("[XYZ-45]", " ".join(context["convention"]))
+
+    def test_ticket_policy(self):
+        """커밋 규약이라는 표현이 없어도 저장소의 티켓 키 금지 규칙을 보여 준다."""
+        # Given
+        self.init()
+        self.write("AGENTS.md", "Never include tracker keys in commits.\n")
+
+        # When
+        _, context = self.run_script("context")
+
+        # Then
+        self.assertIn("Never include tracker keys in commits.", " ".join(context["convention"]))
+
+
     def test_기본_범위_문맥은_상태_diff_로그_규약을_구역별_JSON으로_낸다(self):
         """기본 범위의 문맥은 추적 변경과 미추적 파일, 최근 로그, 문서화된 커밋 규약 줄을 담는다."""
         # Given
@@ -95,6 +129,8 @@ class ContextTest(RepoCase):
         self.assertEqual(context["log"][0].split(" ", 1)[1], "feat: add greet")
         self.assertIn(".env", context["untracked"])
         self.assertTrue(context["convention"][0].startswith("AGENTS.md:3:"))
+        self.assertEqual(context["ticket_prefixes"], ["ABC"])
+        self.assertEqual(context["branch_keys"], [])
 
     def test_스테이징만_범위는_스테이징_안_된_변경을_diff에서_뺀다(self):
         """--staged-only 문맥의 diff에는 스테이징한 파일만 나온다."""
@@ -161,6 +197,91 @@ class ContextTest(RepoCase):
 
         # Then
         self.assertEqual(context["diff_name_status"], ["M\tsrc/demo.py"])
+
+
+class TicketTest(RepoCase):
+    def test_unusable_ticket(self):
+        """자리 표시자나 저장소에 없는 접두사를 제목에 넣으면 스테이징 전에 거절한다."""
+        for number, value in enumerate(("[TICKET]", "[QRS-9]")):
+            with self.subTest(value=value):
+                # Given
+                self.new_repo(f"invalid{number}")
+                self.init()
+                self.write("README.md", "Demo change")
+
+                # When
+                code, report = self.run_script("commit", "--subject", f"fix: {value} retry")
+
+                # Then
+                self.assertEqual(code, 2)
+                self.assertEqual(report["code"], "subject_invalid")
+                self.assertEqual(self.commit_count(), 1)
+                self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+
+    def test_allowed_ticket(self):
+        """표본 제목에서 확인한 접두사의 키는 커밋 제목에 그대로 쓴다."""
+        # Given
+        self.init()
+        self.git("commit", "--allow-empty", "-m", "fix: [ABC-777] retry")
+        self.write("README.md", "Demo change")
+        subject = "fix: [ABC-123] retry"
+
+        # When
+        code, report = self.run_script("commit", "--subject", subject)
+
+        # Then
+        self.assertEqual((code, report["status"]), (0, "committed"))
+        self.assertEqual(self.git("log", "-1", "--format=%B").strip(), subject)
+
+    def test_repository_ban(self):
+        """기록이 있는 접두사라도 커밋에 트래커 키를 금지한 저장소에서는 쓰기 전에 멈춘다."""
+        # Given
+        self.init()
+        self.git("commit", "--allow-empty", "-m", "fix: [ABC-777] retry")
+        self.write("AGENTS.md", "Never include tracker keys in commits.\n")
+        self.write("README.md", "Demo change")
+
+        # When
+        code, report = self.run_script("commit", "--subject", "fix: [ABC-123] retry")
+
+        # Then
+        self.assertEqual(code, 2)
+        self.assertEqual(report["code"], "subject_invalid")
+        self.assertEqual(self.commit_count(), 2)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+
+    def test_ticket_resolution(self):
+        """근거가 있는 원본 키만 선택하고 브랜치 충돌이나 저장소 제한이 있으면 사유를 돌려준다."""
+        # Given
+        self.init()
+        cases = (
+            ([], ["--human", "ABC-123"], "ABC-123"),
+            ([], ["--change", "ABC-123"], "ABC-123"),
+            (["ABC-123"], ["--tracker", "ABC-123"], "ABC-123"),
+            (["ABC-123"], [], None),
+            (["XYZ-45"], ["--tracker", "ABC-123", "--tracker", "XYZ-45", "--copy", "XYZ-45", "ABC-123"], "ABC-123"),
+            (["ABC-124"], ["--tracker", "ABC-124", "--tracker", "ABC-123"], "ABC-124"),
+            ([], ["--tracker", "ABC-124", "--tracker", "ABC-123"], None),
+            (["ABC-123", "ABC-124"], ["--tracker", "ABC-124", "--tracker", "ABC-123"], None),
+            (["ABC-999"], ["--tracker", "ABC-310"], None),
+            (["ABC-123"], ["--tracker", "ABC-12"], None),
+            (["ABC-123", "ABC-999"], ["--tracker", "ABC-123"], None),
+            ([], ["--tracker", "QRS-9"], None),
+            ([], ["--human", "ABC-123", "--forbid"], None),
+            (["ABC-200"], ["--summary", "ABC-200"], "ABC-200"),
+            (["ABC-201"], ["--summary", "ABC-200"], None),
+            ([], ["--summary", "ABC-200"], None),
+            ([], ["--tracker", "ABC-123extra"], None),
+        )
+        for branch, evidence, expected in cases:
+            with self.subTest(branch=branch, evidence=evidence):
+                # When
+                code, decision = self.run_script("ticket", "--branch-keys", *branch, "--prefixes", "ABC", "XYZ", *evidence)
+
+                # Then
+                self.assertEqual(code, 0)
+                self.assertEqual(decision["key"], expected)
+                self.assertEqual(bool(decision.get("reason")), expected is None)
 
 
 class CommitScopeTest(RepoCase):
