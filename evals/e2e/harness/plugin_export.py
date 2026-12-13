@@ -40,7 +40,8 @@ REVIEW_STAND_IN_SUFFIX = "-claude-review"
 MODEL_TOKEN = re.compile(r"\b(?:claude-(?:opus|sonnet|haiku|fable)-\d+(?:-\d+)*|gpt-\d+(?:\.\d+)*(?:-[a-z]+)?)")
 
 
-REMOVAL_KEYS = frozenset({"file", "start", "heading"})
+REMOVAL_SELECTORS = ("start", "heading", "hook")
+REMOVAL_KEYS = frozenset({"file", *REMOVAL_SELECTORS})
 STOCK_PLUGIN = "none"
 DIGEST_LENGTH = 8
 
@@ -56,21 +57,26 @@ def stock_record() -> dict[str, Any]:
 
 
 def normalize_removals(removals: Any) -> list[dict[str, str]]:
-    """The `remove` entries of a variant as a list of {file, start} or {file, heading}; raises ExportError on a bad entry."""
+    """Read `remove` entries that select a Markdown part or a registered hook script."""
     if not isinstance(removals, (list, tuple)):
         raise ExportError("'remove' must be a list")
     entries: list[dict[str, str]] = []
     for index, entry in enumerate(removals):
         label = f"remove[{index}]"
         if not isinstance(entry, dict) or set(entry) - REMOVAL_KEYS or not isinstance(entry.get("file"), str):
-            raise ExportError(f"{label}: an entry is {{file, start}} or {{file, heading}}")
-        selectors = [key for key in ("start", "heading") if key in entry]
+            raise ExportError(f"{label}: an entry needs 'file' and a part or hook selector")
+        selectors = [key for key in REMOVAL_SELECTORS if key in entry]
         if len(selectors) != 1 or not isinstance(entry[selectors[0]], str) or not entry[selectors[0]].strip():
-            raise ExportError(f"{label}: an entry needs exactly one non-empty 'start' or 'heading'")
+            raise ExportError(f"{label}: an entry needs exactly one non-empty 'start', 'heading', or 'hook'")
         path = Path(entry["file"])
         if path.is_absolute() or ".." in path.parts or not entry["file"].strip():
             raise ExportError(f"{label}: file must be a relative path inside the plugin")
-        entries.append({"file": path.as_posix(), selectors[0]: entry[selectors[0]]})
+        selector = selectors[0]
+        value = entry[selector]
+        if selector == "hook" and (path.parent != Path("hooks") or path.suffix != ".json"
+                                   or not re.fullmatch(r"[a-z][a-z0-9_]*\.py", value)):
+            raise ExportError(f"{label}: 'hook' needs a script name and a JSON file in hooks/")
+        entries.append({"file": path.as_posix(), selector: value})
     return entries
 
 
@@ -103,9 +109,7 @@ def removals_key(removals: Any) -> str:
 
 
 def apply_removals(root: Path, removals: Any) -> list[dict[str, Any]]:
-    """Cut each named bullet, paragraph, or section out of its file under `root`. An entry that matches nothing or more than
-    one part, or names a missing file, raises ExportError. Every entry is matched against the file as exported, and entries
-    of one file may not overlap. Returns one record per entry with the bytes it removed."""
+    """Cut named Markdown parts and hook registrations from the exported plugin, recording removed bytes."""
     entries = normalize_removals(removals)
     by_file: dict[str, list[tuple[int, dict[str, str]]]] = {}
     for index, entry in enumerate(entries):
@@ -115,6 +119,15 @@ def apply_removals(root: Path, removals: Any) -> list[dict[str, Any]]:
         text = read_text(root / name)
         if text is None:
             raise ExportError(f"remove: cannot read {name} in the exported plugin")
+        if all("hook" in entry for _, entry in items):
+            for index, entry in items:
+                cut = remove_hook(text, name, entry["hook"])
+                records[index] = {**entry, "bytes": len(text.encode()) - len(cut.encode())}
+                text = cut
+            (root / name).write_text(text, encoding="utf-8")
+            continue
+        if any("hook" in entry for _, entry in items):
+            raise ExportError(f"remove {name}: hook and Markdown selectors cannot share a file")
         spans = []
         for index, entry in items:
             try:
@@ -130,6 +143,27 @@ def apply_removals(root: Path, removals: Any) -> list[dict[str, Any]]:
             lines = text.split("\n")[span[0]:span[1]]
             records[index] = {**entry, "bytes": len("\n".join(lines).encode("utf-8")) + 1}
     return [records[index] for index in sorted(records)]
+
+
+def remove_hook(text: str, file: str, script: str) -> str:
+    try:
+        data = json.loads(text)
+        events = data["hooks"]
+        removed = 0
+        for event, matchers in events.items():
+            kept = []
+            for matcher in matchers:
+                handlers = matcher["hooks"]
+                remaining = [hook for hook in handlers if not hook.get("command", "").endswith(f" {script}")]
+                removed += len(handlers) - len(remaining)
+                if remaining:
+                    kept.append({**matcher, "hooks": remaining})
+            events[event] = kept
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        raise ExportError(f"remove {file}: invalid hook configuration") from error
+    if not removed:
+        raise ExportError(f"remove {file}: no registrations found for {script}")
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
 def _git(repo_root: Path, *args: str) -> bytes:
@@ -161,13 +195,15 @@ def newest_local_commit(repo_root: Path, shas: Sequence[str]) -> str | None:
 
 
 def cap_rules_digest() -> str:
-    rules = {"replacements": CAP_REPLACEMENTS, "paths": CAP_PATHS, "suffixes": CAP_SUFFIXES,
+    rules = {"models": sorted(MODEL_CAP), "replacements": CAP_REPLACEMENTS, "paths": CAP_PATHS, "suffixes": CAP_SUFFIXES,
              "identity_references": CAP_IDENTITY_REFERENCES, "reserved_model": RESERVED_MODEL.pattern}
     return hashlib.sha256(json.dumps(rules, sort_keys=True).encode()).hexdigest()
 
 
 def stand_in(model: str) -> str | None:
     """The in-cap model that replaces a model above the cap of the same family, or None when the model is not above the cap."""
+    if model in MODEL_CAP:
+        return None
     return next((target for pattern, target in CAP_REPLACEMENTS.items() if re.fullmatch(pattern, model)), None)
 
 

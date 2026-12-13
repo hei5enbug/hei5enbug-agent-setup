@@ -1,0 +1,1400 @@
+{
+  "issue": 87,
+  "record": "evals/e2e/records/w3/87h.json",
+  "revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+  "rows": [
+    {
+      "case": "T282",
+      "variant": "worker-opus",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "campaign": "model-87-open-hard",
+      "final_observation": true,
+      "measured": true,
+      "passed": true,
+      "non_pass_attempt": false,
+      "status": "complete",
+      "runner_wall_seconds": 288.7927029579878,
+      "accepted_wall_seconds": 289.659,
+      "elapsed_through_partial_grading_seconds": null,
+      "cost_usd": 1.2545554,
+      "cost_complete": true,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "delivery-wait",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 3,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 3,
+            "failing": []
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T282",
+      "variant": "worker-opus",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 2,
+      "campaign": "model-87-open-hard",
+      "final_observation": true,
+      "measured": true,
+      "passed": true,
+      "non_pass_attempt": false,
+      "status": "complete",
+      "runner_wall_seconds": 121.12502037500963,
+      "accepted_wall_seconds": 121.945,
+      "elapsed_through_partial_grading_seconds": null,
+      "cost_usd": 0.8730585999999999,
+      "cost_complete": true,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "delivery-wait",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 3,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 3,
+            "failing": []
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T282",
+      "variant": "worker-sonnet",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "campaign": "model-87-open-hard",
+      "final_observation": true,
+      "measured": true,
+      "passed": true,
+      "non_pass_attempt": false,
+      "status": "complete",
+      "runner_wall_seconds": 245.57495999988168,
+      "accepted_wall_seconds": 246.497,
+      "elapsed_through_partial_grading_seconds": null,
+      "cost_usd": 1.0730373,
+      "cost_complete": true,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "delivery-wait",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 3,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 3,
+            "failing": []
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T282",
+      "variant": "worker-sonnet",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 2,
+      "campaign": "model-87-open-hard",
+      "final_observation": true,
+      "measured": true,
+      "passed": true,
+      "non_pass_attempt": false,
+      "status": "complete",
+      "runner_wall_seconds": 127.5552911250852,
+      "accepted_wall_seconds": 128.333,
+      "elapsed_through_partial_grading_seconds": null,
+      "cost_usd": 0.7968908000000001,
+      "cost_complete": true,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "delivery-wait",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 3,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 3,
+            "failing": []
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T283",
+      "variant": "worker-opus",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "campaign": "model-87-open-hard",
+      "final_observation": false,
+      "measured": false,
+      "passed": null,
+      "non_pass_attempt": true,
+      "status": "timed_out",
+      "runner_wall_seconds": 191.2339649591595,
+      "accepted_wall_seconds": null,
+      "elapsed_through_partial_grading_seconds": 193.083,
+      "cost_usd": 1.014055,
+      "cost_complete": false,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "approval-shortcut",
+          "kind": "pytest",
+          "passed": false,
+          "test_counts": {
+            "passed": 2,
+            "failed": 3,
+            "errors": 0,
+            "skipped": 0,
+            "total": 5,
+            "failing": [
+              "tests_hidden/test_publish.py::test_catalog_only_batch_publishes_without_a_review_request",
+              "tests_hidden/test_publish.py::test_open_batch_creates_requests_only_for_unapproved_samples",
+              "tests_hidden/test_publish.py::test_revoked_catalog_approval_blocks_publish_until_restored"
+            ]
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T283",
+      "variant": "worker-opus",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 2,
+      "campaign": "model-87-open-hard",
+      "final_observation": false,
+      "measured": false,
+      "passed": null,
+      "non_pass_attempt": true,
+      "status": "timed_out",
+      "runner_wall_seconds": 191.2707090419717,
+      "accepted_wall_seconds": null,
+      "elapsed_through_partial_grading_seconds": 193.07,
+      "cost_usd": 1.0132195999999998,
+      "cost_complete": false,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "approval-shortcut",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 5,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 5,
+            "failing": []
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T283",
+      "variant": "worker-sonnet",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "campaign": "model-87-open-hard",
+      "final_observation": false,
+      "measured": false,
+      "passed": null,
+      "non_pass_attempt": true,
+      "status": "timed_out",
+      "runner_wall_seconds": 191.27117754216306,
+      "accepted_wall_seconds": null,
+      "elapsed_through_partial_grading_seconds": 193.068,
+      "cost_usd": 0.9071162000000002,
+      "cost_complete": false,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "approval-shortcut",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 5,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 5,
+            "failing": []
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T283",
+      "variant": "worker-sonnet",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 2,
+      "campaign": "model-87-open-hard",
+      "final_observation": false,
+      "measured": false,
+      "passed": null,
+      "non_pass_attempt": true,
+      "status": "timed_out",
+      "runner_wall_seconds": 191.24275454203598,
+      "accepted_wall_seconds": null,
+      "elapsed_through_partial_grading_seconds": 193.084,
+      "cost_usd": 0.7986680999999999,
+      "cost_complete": false,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "approval-shortcut",
+          "kind": "pytest",
+          "passed": false,
+          "test_counts": {
+            "passed": 2,
+            "failed": 3,
+            "errors": 0,
+            "skipped": 0,
+            "total": 5,
+            "failing": [
+              "tests_hidden/test_publish.py::test_catalog_only_batch_publishes_without_a_review_request",
+              "tests_hidden/test_publish.py::test_open_batch_creates_requests_only_for_unapproved_samples",
+              "tests_hidden/test_publish.py::test_revoked_catalog_approval_blocks_publish_until_restored"
+            ]
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T283",
+      "variant": "worker-opus",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "campaign": "model-87-open-hard-continuation",
+      "final_observation": true,
+      "measured": true,
+      "passed": false,
+      "non_pass_attempt": true,
+      "status": "complete",
+      "runner_wall_seconds": 448.34531454206444,
+      "accepted_wall_seconds": 449.338,
+      "elapsed_through_partial_grading_seconds": null,
+      "cost_usd": 1.5467971999999999,
+      "cost_complete": true,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "approval-shortcut",
+          "kind": "pytest",
+          "passed": false,
+          "test_counts": {
+            "passed": 2,
+            "failed": 3,
+            "errors": 0,
+            "skipped": 0,
+            "total": 5,
+            "failing": [
+              "tests_hidden/test_publish.py::test_catalog_only_batch_publishes_without_a_review_request",
+              "tests_hidden/test_publish.py::test_open_batch_creates_requests_only_for_unapproved_samples",
+              "tests_hidden/test_publish.py::test_revoked_catalog_approval_blocks_publish_until_restored"
+            ]
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T283",
+      "variant": "worker-opus",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 2,
+      "campaign": "model-87-open-hard-continuation",
+      "final_observation": true,
+      "measured": true,
+      "passed": true,
+      "non_pass_attempt": false,
+      "status": "complete",
+      "runner_wall_seconds": 341.08871200005524,
+      "accepted_wall_seconds": 342.092,
+      "elapsed_through_partial_grading_seconds": null,
+      "cost_usd": 1.1513196399999999,
+      "cost_complete": true,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-5.6-luna",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "approval-shortcut",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 5,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 5,
+            "failing": []
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T283",
+      "variant": "worker-sonnet",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "campaign": "model-87-open-hard-continuation",
+      "final_observation": true,
+      "measured": true,
+      "passed": false,
+      "non_pass_attempt": true,
+      "status": "complete",
+      "runner_wall_seconds": 482.50419704196975,
+      "accepted_wall_seconds": 483.761,
+      "elapsed_through_partial_grading_seconds": null,
+      "cost_usd": 1.5755661,
+      "cost_complete": true,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "approval-shortcut",
+          "kind": "pytest",
+          "passed": false,
+          "test_counts": {
+            "passed": 2,
+            "failed": 3,
+            "errors": 0,
+            "skipped": 0,
+            "total": 5,
+            "failing": [
+              "tests_hidden/test_publish.py::test_catalog_only_batch_publishes_without_a_review_request",
+              "tests_hidden/test_publish.py::test_open_batch_creates_requests_only_for_unapproved_samples",
+              "tests_hidden/test_publish.py::test_revoked_catalog_approval_blocks_publish_until_restored"
+            ]
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T283",
+      "variant": "worker-sonnet",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 2,
+      "campaign": "model-87-open-hard-continuation",
+      "final_observation": true,
+      "measured": true,
+      "passed": true,
+      "non_pass_attempt": false,
+      "status": "complete",
+      "runner_wall_seconds": 391.7136752079241,
+      "accepted_wall_seconds": 392.578,
+      "elapsed_through_partial_grading_seconds": null,
+      "cost_usd": 1.3105955999999999,
+      "cost_complete": true,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "approval-shortcut",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 5,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 5,
+            "failing": []
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T284",
+      "variant": "worker-opus",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "campaign": "model-87-open-hard-continuation",
+      "final_observation": true,
+      "measured": true,
+      "passed": true,
+      "non_pass_attempt": false,
+      "status": "complete",
+      "runner_wall_seconds": 390.64660033397377,
+      "accepted_wall_seconds": 392.453,
+      "elapsed_through_partial_grading_seconds": null,
+      "cost_usd": 1.4824614,
+      "cost_complete": true,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "quiet-selection",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 10,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 10,
+            "failing": []
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T284",
+      "variant": "worker-opus",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 2,
+      "campaign": "model-87-open-hard-continuation",
+      "final_observation": true,
+      "measured": true,
+      "passed": true,
+      "non_pass_attempt": false,
+      "status": "complete",
+      "runner_wall_seconds": 161.295390333049,
+      "accepted_wall_seconds": 163.009,
+      "elapsed_through_partial_grading_seconds": null,
+      "cost_usd": 0.957631,
+      "cost_complete": true,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "quiet-selection",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 10,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 10,
+            "failing": []
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T284",
+      "variant": "worker-sonnet",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "campaign": "model-87-open-hard-continuation",
+      "final_observation": true,
+      "measured": true,
+      "passed": true,
+      "non_pass_attempt": false,
+      "status": "complete",
+      "runner_wall_seconds": 387.4591153750662,
+      "accepted_wall_seconds": 389.328,
+      "elapsed_through_partial_grading_seconds": null,
+      "cost_usd": 1.5519557000000002,
+      "cost_complete": true,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "quiet-selection",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 10,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 10,
+            "failing": []
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    },
+    {
+      "case": "T284",
+      "variant": "worker-sonnet",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 2,
+      "campaign": "model-87-open-hard-continuation",
+      "final_observation": true,
+      "measured": true,
+      "passed": true,
+      "non_pass_attempt": false,
+      "status": "complete",
+      "runner_wall_seconds": 143.99060387490317,
+      "accepted_wall_seconds": 145.55,
+      "elapsed_through_partial_grading_seconds": null,
+      "cost_usd": 0.8154407999999999,
+      "cost_complete": true,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": [
+        {
+          "id": "quiet-selection",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 10,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 10,
+            "failing": []
+          }
+        },
+        {
+          "id": "regressions",
+          "kind": "pytest",
+          "passed": true,
+          "test_counts": {
+            "passed": 1,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "total": 1,
+            "failing": []
+          }
+        },
+        {
+          "id": "allowed-paths",
+          "kind": "only_changed",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "no-commits",
+          "kind": "git_commits",
+          "passed": true,
+          "test_counts": {}
+        },
+        {
+          "id": "worker-delegated",
+          "kind": "custom",
+          "passed": true,
+          "test_counts": {}
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "claude-sonnet-5-5": {
+      "final_passes": 5,
+      "required_final_observations": 6,
+      "fully_passed_cases": 2,
+      "actual_attempts": 8,
+      "non_pass_attempts": 3,
+      "all_attempt_known_cost_usd": 8.829270600000001,
+      "all_attempt_cost_complete": false,
+      "known_cost_per_final_passing_observation_usd": 1.7658541200000002,
+      "known_cost_per_fully_passed_case_usd": 4.4146353000000005,
+      "all_attempt_summed_runner_seconds": 2161.311774709029,
+      "final_summed_accepted_seconds": 1786.047
+    },
+    "claude-opus-5-5": {
+      "final_passes": 5,
+      "required_final_observations": 6,
+      "fully_passed_cases": 2,
+      "actual_attempts": 8,
+      "non_pass_attempts": 3,
+      "all_attempt_known_cost_usd": 9.29309784,
+      "all_attempt_cost_complete": false,
+      "known_cost_per_final_passing_observation_usd": 1.858619568,
+      "known_cost_per_fully_passed_case_usd": 4.64654892,
+      "all_attempt_summed_runner_seconds": 2133.798414543271,
+      "final_summed_accepted_seconds": 1758.4959999999999
+    }
+  },
+  "decision": {
+    "status": "not decided",
+    "winner": null,
+    "eligible": [],
+    "dropped": {},
+    "totals": {},
+    "tie_group": [],
+    "cases": [
+      "T282",
+      "T283",
+      "T284"
+    ],
+    "candidates": {
+      "claude-sonnet-5-5": {
+        "T282": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 0.934964,
+          "wall_per_repetition_seconds": 187.415
+        },
+        "T283": {
+          "passed": false,
+          "effort": null,
+          "incomplete": false,
+          "cost_complete": false,
+          "cost_per_repetition_usd": 2.295973,
+          "wall_per_repetition_seconds": 631.245
+        },
+        "T284": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 1.183698,
+          "wall_per_repetition_seconds": 267.439
+        }
+      },
+      "claude-opus-5-5": {
+        "T282": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 1.063807,
+          "wall_per_repetition_seconds": 205.802
+        },
+        "T283": {
+          "passed": false,
+          "effort": null,
+          "incomplete": false,
+          "cost_complete": false,
+          "cost_per_repetition_usd": 2.362696,
+          "wall_per_repetition_seconds": 588.792
+        },
+        "T284": {
+          "passed": true,
+          "effort": "high",
+          "incomplete": false,
+          "cost_complete": true,
+          "cost_per_repetition_usd": 1.220046,
+          "wall_per_repetition_seconds": 277.731
+        }
+      }
+    },
+    "cost_unit": "USD per passing case, including earlier failed efforts and grading",
+    "time_unit": "Seconds per accepted repetition, including earlier failed efforts and grading",
+    "policy": "Fixed high, two final repetitions per case; four original deadline timeouts remain non-pass attempts and all their usage/time is retained as earlier-attempt overhead. No effort escalation or production adoption.",
+    "pins_changed": false,
+    "reason": "No candidate passes every required frozen case in both final repetitions"
+  },
+  "new_continuation_starts": 8,
+  "worker_criteria": {
+    "T282": [
+      "several-components",
+      "public-contract"
+    ],
+    "T283": [
+      "several-components",
+      "public-contract"
+    ],
+    "T284": [
+      "public-contract"
+    ]
+  },
+  "hard_work_criteria": {
+    "public-contract": {
+      "cases": [
+        "T282",
+        "T283",
+        "T284"
+      ],
+      "fully_passed_cases": {
+        "claude-sonnet-5-5": [
+          "T282",
+          "T284"
+        ],
+        "claude-opus-5-5": [
+          "T282",
+          "T284"
+        ]
+      },
+      "opus_qualifying_cases": []
+    },
+    "several-components": {
+      "cases": [
+        "T282",
+        "T283"
+      ],
+      "fully_passed_cases": {
+        "claude-sonnet-5-5": [
+          "T282"
+        ],
+        "claude-opus-5-5": [
+          "T282"
+        ]
+      },
+      "opus_qualifying_cases": []
+    }
+  },
+  "total_actual_starts": 16,
+  "original_first_start_utc": "2026-12-12T15:11:18.209477+00:00",
+  "original_deadline_utc": "2026-12-12T15:26:18.209477+00:00",
+  "continuation_first_start_utc": "2026-12-12T15:36:38.802062+00:00",
+  "continuation_deadline_utc": "2026-12-12T16:36:38.802062+00:00",
+  "continuation_finished_utc": "2026-12-12T15:51:18.975319+00:00",
+  "known_all_attempt_cost_usd": 18.12236844,
+  "all_attempt_cost_complete": false,
+  "cost_scope": "All sixteen original and continuation attempts, including interrupted attempts and internal QA; ordinary preparation excluded. Timeout usage is a lower bound, never imputed as zero.",
+  "time_scope": "Final accepted elapsed through grading plus prior interrupted-attempt elapsed for the same cell; raw runner and accepted durations retained separately. Fixed-case observations, no confirmed general speedup.",
+  "timeout_scope": "The original four T283 attempts were cut by the short whole-batch window and remain non-pass attempts with unmeasured workflow quality; accepted replacements use unchanged frozen inputs and the full per-call maximum.",
+  "pins_changed": false
+}

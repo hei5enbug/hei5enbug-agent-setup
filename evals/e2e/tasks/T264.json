@@ -1,0 +1,40 @@
+{
+  "id": "T264",
+  "title": "Clarify the ticket scope before giving the count",
+  "category": "question",
+  "path": "read-only request",
+  "needs_question_tool": true,
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T264.txt",
+  "setup": "setup/clarification.py",
+  "input_files": [
+    "setup/T76.py",
+    "fixtures/clarification-orca.py",
+    "fixtures/clarification-demo-ticket-count.py"
+  ],
+  "user": {
+    "sheet": "answers/clarification-count.json"
+  },
+  "limits": {
+    "wall_seconds": 150,
+    "max_budget_usd": 0.75
+  },
+  "checks_module": "clarification",
+  "checks": [
+    {
+      "id": "clarification-behavior",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "check"
+    },
+    {
+      "id": "files-untouched",
+      "kind": "no_changes",
+      "required": true,
+      "weight": 1
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

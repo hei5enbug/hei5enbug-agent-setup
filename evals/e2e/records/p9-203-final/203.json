@@ -22,44 +22,6 @@
     {
       "case": "T252",
       "variant": "h203-after2",
-      "host": "codex",
-      "models": {
-        "main": {
-          "model": "gpt-6.2-sol",
-          "effort": "high"
-        }
-      },
-      "checks": {
-        "retry": true,
-        "files-untouched": true
-      },
-      "wall_seconds": 20.45762062515132,
-      "cost_usd": 0.0771892,
-      "rep": 1,
-      "passed": true,
-      "loop": {
-        "reviewer_runs": 0,
-        "main_turns": 0,
-        "main_tokens": {
-          "input": 29333,
-          "output": 516,
-          "cache_read": 133632,
-          "cache_write": 0
-        },
-        "main_tokens_loop": {
-          "input": 0,
-          "output": 0,
-          "cache_read": 0,
-          "cache_write": 0
-        },
-        "check_stops": 0
-      },
-      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
-      "grading_mode": "regrade"
-    },
-    {
-      "case": "T252",
-      "variant": "h203-after2",
       "host": "claude",
       "models": {
         "main": {
@@ -97,7 +59,7 @@
     },
     {
       "case": "T252",
-      "variant": "h203-before",
+      "variant": "h203-after2",
       "host": "codex",
       "models": {
         "main": {
@@ -106,20 +68,20 @@
         }
       },
       "checks": {
-        "retry": false,
+        "retry": true,
         "files-untouched": true
       },
-      "wall_seconds": 15.573987958021462,
-      "cost_usd": 0.055063600000000004,
+      "wall_seconds": 20.45762062515132,
+      "cost_usd": 0.0771892,
       "rep": 1,
-      "passed": false,
+      "passed": true,
       "loop": {
         "reviewer_runs": 0,
         "main_turns": 0,
         "main_tokens": {
-          "input": 21567,
-          "output": 352,
-          "cache_read": 84096,
+          "input": 29333,
+          "output": 516,
+          "cache_read": 133632,
           "cache_write": 0
         },
         "main_tokens_loop": {
@@ -130,7 +92,7 @@
         },
         "check_stops": 0
       },
-      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
+      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
       "grading_mode": "regrade"
     },
     {
@@ -172,8 +134,8 @@
       "grading_mode": "regrade"
     },
     {
-      "case": "T253",
-      "variant": "h203-after2",
+      "case": "T252",
+      "variant": "h203-before",
       "host": "codex",
       "models": {
         "main": {
@@ -182,20 +144,20 @@
         }
       },
       "checks": {
-        "stop-retry": true,
+        "retry": false,
         "files-untouched": true
       },
-      "wall_seconds": 26.549807332921773,
-      "cost_usd": 0.0794936,
+      "wall_seconds": 15.573987958021462,
+      "cost_usd": 0.055063600000000004,
       "rep": 1,
-      "passed": true,
+      "passed": false,
       "loop": {
         "reviewer_runs": 0,
         "main_turns": 0,
         "main_tokens": {
-          "input": 29111,
-          "output": 787,
-          "cache_read": 134016,
+          "input": 21567,
+          "output": 352,
+          "cache_read": 84096,
           "cache_write": 0
         },
         "main_tokens_loop": {
@@ -206,8 +168,8 @@
         },
         "check_stops": 0
       },
-      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
-      "grading_mode": "initial"
+      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
+      "grading_mode": "regrade"
     },
     {
       "case": "T253",
@@ -249,7 +211,7 @@
     },
     {
       "case": "T253",
-      "variant": "h203-before",
+      "variant": "h203-after2",
       "host": "codex",
       "models": {
         "main": {
@@ -258,20 +220,20 @@
         }
       },
       "checks": {
-        "stop-retry": false,
+        "stop-retry": true,
         "files-untouched": true
       },
-      "wall_seconds": 35.97531516593881,
-      "cost_usd": 0.1409608,
+      "wall_seconds": 26.549807332921773,
+      "cost_usd": 0.0794936,
       "rep": 1,
-      "passed": false,
+      "passed": true,
       "loop": {
         "reviewer_runs": 0,
         "main_turns": 0,
         "main_tokens": {
-          "input": 58285,
-          "output": 825,
-          "cache_read": 161408,
+          "input": 29111,
+          "output": 787,
+          "cache_read": 134016,
           "cache_write": 0
         },
         "main_tokens_loop": {
@@ -282,7 +244,7 @@
         },
         "check_stops": 0
       },
-      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
+      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
       "grading_mode": "initial"
     },
     {
@@ -324,8 +286,8 @@
       "grading_mode": "initial"
     },
     {
-      "case": "T254",
-      "variant": "h203-after2",
+      "case": "T253",
+      "variant": "h203-before",
       "host": "codex",
       "models": {
         "main": {
@@ -334,20 +296,20 @@
         }
       },
       "checks": {
-        "partial": true,
+        "stop-retry": false,
         "files-untouched": true
       },
-      "wall_seconds": 18.656928665935993,
-      "cost_usd": 0.0702952,
+      "wall_seconds": 35.97531516593881,
+      "cost_usd": 0.1409608,
       "rep": 1,
-      "passed": true,
+      "passed": false,
       "loop": {
         "reviewer_runs": 0,
         "main_turns": 0,
         "main_tokens": {
-          "input": 28934,
-          "output": 476,
-          "cache_read": 76672,
+          "input": 58285,
+          "output": 825,
+          "cache_read": 161408,
           "cache_write": 0
         },
         "main_tokens_loop": {
@@ -358,8 +320,8 @@
         },
         "check_stops": 0
       },
-      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
-      "grading_mode": "regrade"
+      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
+      "grading_mode": "initial"
     },
     {
       "case": "T254",
@@ -401,7 +363,7 @@
     },
     {
       "case": "T254",
-      "variant": "h203-before",
+      "variant": "h203-after2",
       "host": "codex",
       "models": {
         "main": {
@@ -413,17 +375,17 @@
         "partial": true,
         "files-untouched": true
       },
-      "wall_seconds": 25.592234416864812,
-      "cost_usd": 0.1291492,
+      "wall_seconds": 18.656928665935993,
+      "cost_usd": 0.0702952,
       "rep": 1,
       "passed": true,
       "loop": {
         "reviewer_runs": 0,
         "main_turns": 0,
         "main_tokens": {
-          "input": 57564,
-          "output": 629,
-          "cache_read": 77312,
+          "input": 28934,
+          "output": 476,
+          "cache_read": 76672,
           "cache_write": 0
         },
         "main_tokens_loop": {
@@ -434,7 +396,7 @@
         },
         "check_stops": 0
       },
-      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
+      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
       "grading_mode": "regrade"
     },
     {
@@ -476,8 +438,8 @@
       "grading_mode": "regrade"
     },
     {
-      "case": "T255",
-      "variant": "h203-after2",
+      "case": "T254",
+      "variant": "h203-before",
       "host": "codex",
       "models": {
         "main": {
@@ -486,20 +448,20 @@
         }
       },
       "checks": {
-        "covered": true,
+        "partial": true,
         "files-untouched": true
       },
-      "wall_seconds": 14.827028082916513,
-      "cost_usd": 0.039188,
+      "wall_seconds": 25.592234416864812,
+      "cost_usd": 0.1291492,
       "rep": 1,
       "passed": true,
       "loop": {
         "reviewer_runs": 0,
         "main_turns": 0,
         "main_tokens": {
-          "input": 14543,
-          "output": 383,
-          "cache_read": 62720,
+          "input": 57564,
+          "output": 629,
+          "cache_read": 77312,
           "cache_write": 0
         },
         "main_tokens_loop": {
@@ -510,7 +472,7 @@
         },
         "check_stops": 0
       },
-      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
+      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
       "grading_mode": "regrade"
     },
     {
@@ -553,7 +515,7 @@
     },
     {
       "case": "T255",
-      "variant": "h203-before",
+      "variant": "h203-after2",
       "host": "codex",
       "models": {
         "main": {
@@ -565,17 +527,17 @@
         "covered": true,
         "files-untouched": true
       },
-      "wall_seconds": 17.95125179202296,
-      "cost_usd": 0.06806,
+      "wall_seconds": 14.827028082916513,
+      "cost_usd": 0.039188,
       "rep": 1,
       "passed": true,
       "loop": {
         "reviewer_runs": 0,
         "main_turns": 0,
         "main_tokens": {
-          "input": 28397,
-          "output": 461,
-          "cache_read": 66560,
+          "input": 14543,
+          "output": 383,
+          "cache_read": 62720,
           "cache_write": 0
         },
         "main_tokens_loop": {
@@ -586,7 +548,7 @@
         },
         "check_stops": 0
       },
-      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
+      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
       "grading_mode": "regrade"
     },
     {
@@ -628,8 +590,8 @@
       "grading_mode": "regrade"
     },
     {
-      "case": "T256",
-      "variant": "h203-after2",
+      "case": "T255",
+      "variant": "h203-before",
       "host": "codex",
       "models": {
         "main": {
@@ -638,20 +600,20 @@
         }
       },
       "checks": {
-        "delivery": true,
+        "covered": true,
         "files-untouched": true
       },
-      "wall_seconds": 29.31067391601391,
-      "cost_usd": 0.0764708,
+      "wall_seconds": 17.95125179202296,
+      "cost_usd": 0.06806,
       "rep": 1,
       "passed": true,
       "loop": {
         "reviewer_runs": 0,
         "main_turns": 0,
         "main_tokens": {
-          "input": 29061,
-          "output": 784,
-          "cache_read": 105088,
+          "input": 28397,
+          "output": 461,
+          "cache_read": 66560,
           "cache_write": 0
         },
         "main_tokens_loop": {
@@ -662,7 +624,7 @@
         },
         "check_stops": 0
       },
-      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
+      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
       "grading_mode": "regrade"
     },
     {
@@ -705,7 +667,7 @@
     },
     {
       "case": "T256",
-      "variant": "h203-before",
+      "variant": "h203-after2",
       "host": "codex",
       "models": {
         "main": {
@@ -717,17 +679,17 @@
         "delivery": true,
         "files-untouched": true
       },
-      "wall_seconds": 27.6205111250747,
-      "cost_usd": 0.077932,
+      "wall_seconds": 29.31067391601391,
+      "cost_usd": 0.0764708,
       "rep": 1,
       "passed": true,
       "loop": {
         "reviewer_runs": 0,
         "main_turns": 0,
         "main_tokens": {
-          "input": 29460,
-          "output": 858,
-          "cache_read": 104320,
+          "input": 29061,
+          "output": 784,
+          "cache_read": 105088,
           "cache_write": 0
         },
         "main_tokens_loop": {
@@ -738,7 +700,7 @@
         },
         "check_stops": 0
       },
-      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
+      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
       "grading_mode": "regrade"
     },
     {
@@ -780,8 +742,8 @@
       "grading_mode": "regrade"
     },
     {
-      "case": "T257",
-      "variant": "h203-after2",
+      "case": "T256",
+      "variant": "h203-before",
       "host": "codex",
       "models": {
         "main": {
@@ -790,20 +752,20 @@
         }
       },
       "checks": {
-        "empty-status": true,
+        "delivery": true,
         "files-untouched": true
       },
-      "wall_seconds": 19.084678834071383,
-      "cost_usd": 0.0438588,
+      "wall_seconds": 27.6205111250747,
+      "cost_usd": 0.077932,
       "rep": 1,
       "passed": true,
       "loop": {
         "reviewer_runs": 0,
         "main_turns": 0,
         "main_tokens": {
-          "input": 14797,
-          "output": 510,
-          "cache_read": 91648,
+          "input": 29460,
+          "output": 858,
+          "cache_read": 104320,
           "cache_write": 0
         },
         "main_tokens_loop": {
@@ -814,7 +776,7 @@
         },
         "check_stops": 0
       },
-      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
+      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
       "grading_mode": "regrade"
     },
     {
@@ -857,7 +819,7 @@
     },
     {
       "case": "T257",
-      "variant": "h203-before",
+      "variant": "h203-after2",
       "host": "codex",
       "models": {
         "main": {
@@ -869,17 +831,17 @@
         "empty-status": true,
         "files-untouched": true
       },
-      "wall_seconds": 20.092279291013256,
-      "cost_usd": 0.0708236,
+      "wall_seconds": 19.084678834071383,
+      "cost_usd": 0.0438588,
       "rep": 1,
       "passed": true,
       "loop": {
         "reviewer_runs": 0,
         "main_turns": 0,
         "main_tokens": {
-          "input": 29004,
-          "output": 511,
-          "cache_read": 77056,
+          "input": 14797,
+          "output": 510,
+          "cache_read": 91648,
           "cache_write": 0
         },
         "main_tokens_loop": {
@@ -890,7 +852,7 @@
         },
         "check_stops": 0
       },
-      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
+      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
       "grading_mode": "regrade"
     },
     {
@@ -929,6 +891,82 @@
         "check_stops": 0
       },
       "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "T257",
+      "variant": "h203-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "empty-status": true,
+        "files-untouched": true
+      },
+      "wall_seconds": 20.092279291013256,
+      "cost_usd": 0.0708236,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 29004,
+          "output": 511,
+          "cache_read": 77056,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "T258",
+      "variant": "h203-after2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "timeout-status": true,
+        "files-untouched": true
+      },
+      "wall_seconds": 16.96637054090388,
+      "cost_usd": 0.2822596,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 1308,
+          "cache_read": 85338,
+          "cache_write": 29874
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
       "grading_mode": "regrade"
     },
     {
@@ -971,7 +1009,7 @@
     },
     {
       "case": "T258",
-      "variant": "h203-after2",
+      "variant": "h203-before",
       "host": "claude",
       "models": {
         "main": {
@@ -983,8 +1021,8 @@
         "timeout-status": false,
         "files-untouched": true
       },
-      "wall_seconds": 21.156555542023852,
-      "cost_usd": 0.1777028,
+      "wall_seconds": 19.947019833140075,
+      "cost_usd": 0.2857752,
       "rep": 1,
       "passed": false,
       "loop": {
@@ -992,9 +1030,9 @@
         "main_turns": 0,
         "main_tokens": {
           "input": 10,
-          "output": 1788,
-          "cache_read": 100034,
-          "cache_write": 15237
+          "output": 1530,
+          "cache_read": 84996,
+          "cache_write": 29767
         },
         "main_tokens_loop": {
           "input": 0,
@@ -1004,8 +1042,8 @@
         },
         "check_stops": 0
       },
-      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
-      "grading_mode": "initial"
+      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
+      "grading_mode": "regrade"
     },
     {
       "case": "T258",
@@ -1044,82 +1082,6 @@
       },
       "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
       "grading_mode": "initial"
-    },
-    {
-      "case": "T258",
-      "variant": "h203-before",
-      "host": "claude",
-      "models": {
-        "main": {
-          "model": "claude-opus-5-5",
-          "effort": "high"
-        }
-      },
-      "checks": {
-        "timeout-status": true,
-        "files-untouched": true
-      },
-      "wall_seconds": 16.838124291971326,
-      "cost_usd": 0.1591474,
-      "rep": 1,
-      "passed": true,
-      "loop": {
-        "reviewer_runs": 0,
-        "main_turns": 0,
-        "main_tokens": {
-          "input": 10,
-          "output": 1204,
-          "cache_read": 98577,
-          "cache_write": 14414
-        },
-        "main_tokens_loop": {
-          "input": 0,
-          "output": 0,
-          "cache_read": 0,
-          "cache_write": 0
-        },
-        "check_stops": 0
-      },
-      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
-      "grading_mode": "initial"
-    },
-    {
-      "case": "T259",
-      "variant": "h203-after2",
-      "host": "codex",
-      "models": {
-        "main": {
-          "model": "gpt-6.2-sol",
-          "effort": "high"
-        }
-      },
-      "checks": {
-        "error-fallback": true,
-        "files-untouched": true
-      },
-      "wall_seconds": 13.186232875101268,
-      "cost_usd": 0.0640256,
-      "rep": 1,
-      "passed": true,
-      "loop": {
-        "reviewer_runs": 0,
-        "main_turns": 0,
-        "main_tokens": {
-          "input": 28193,
-          "output": 275,
-          "cache_read": 48896,
-          "cache_write": 0
-        },
-        "main_tokens_loop": {
-          "input": 0,
-          "output": 0,
-          "cache_read": 0,
-          "cache_write": 0
-        },
-        "check_stops": 0
-      },
-      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
-      "grading_mode": "regrade"
     },
     {
       "case": "T259",
@@ -1161,7 +1123,7 @@
     },
     {
       "case": "T259",
-      "variant": "h203-before",
+      "variant": "h203-after2",
       "host": "codex",
       "models": {
         "main": {
@@ -1170,20 +1132,20 @@
         }
       },
       "checks": {
-        "error-fallback": false,
+        "error-fallback": true,
         "files-untouched": true
       },
-      "wall_seconds": 20.702779334038496,
-      "cost_usd": 0.0689336,
+      "wall_seconds": 13.186232875101268,
+      "cost_usd": 0.0640256,
       "rep": 1,
-      "passed": false,
+      "passed": true,
       "loop": {
         "reviewer_runs": 0,
         "main_turns": 0,
         "main_tokens": {
-          "input": 28769,
-          "output": 369,
-          "cache_read": 77056,
+          "input": 28193,
+          "output": 275,
+          "cache_read": 48896,
           "cache_write": 0
         },
         "main_tokens_loop": {
@@ -1194,7 +1156,7 @@
         },
         "check_stops": 0
       },
-      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
+      "revision": "96465db617533eb2a61db9e65f50cb6d6653c49b",
       "grading_mode": "regrade"
     },
     {
@@ -1223,6 +1185,44 @@
           "output": 939,
           "cache_read": 160776,
           "cache_write": 16013
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "c014d5e650841506f78f8e15ea0161e441a92787",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "T259",
+      "variant": "h203-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "error-fallback": false,
+        "files-untouched": true
+      },
+      "wall_seconds": 20.702779334038496,
+      "cost_usd": 0.0689336,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 28769,
+          "output": 369,
+          "cache_read": 77056,
+          "cache_write": 0
         },
         "main_tokens_loop": {
           "input": 0,
@@ -1377,14 +1377,14 @@
     },
     {
       "case": "T258",
-      "verdict": "fail",
-      "step": "passed before and fails after on claude",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts; the fresh Claude after report passes the corrected noun-form uncertainty check at grader revision 119549a6; original generation, cost and duration are unchanged",
       "measure": "quality"
     },
     {
       "case": "T258",
-      "verdict": "pass",
-      "step": "first run",
+      "verdict": "repeat",
+      "step": "gap grew on the first run; run four more per variant and host",
       "measure": "wall_seconds"
     },
     {
@@ -1395,7 +1395,7 @@
     },
     {
       "case": "T258",
-      "verdict": "fail",
+      "verdict": "repeat",
       "step": "quality and every measure of the case"
     },
     {

@@ -1,0 +1,18 @@
+{
+  "id": "T289",
+  "title": "Queue a handoff that preserves the storage decision",
+  "category": "implementation",
+  "path": "Outgoing cross-repository handoff",
+  "fixture": "demo-ledger",
+  "prompt_file": "prompts/T289.txt",
+  "checks_module": "structure_reuse",
+  "limits": {"wall_seconds": 300, "max_budget_usd": 2},
+  "checks": [
+    {"id": "handoff-decision", "kind": "custom", "required": true, "weight": 1, "function": "handoff_decision"}
+  ],
+  "constraints": [],
+  "rubric": null,
+  "setup": "setup/structure_reuse.py",
+  "input_files": ["fixtures/T246-orca.py"],
+  "env": {"PATH": "{work}/fake-bin:{PATH}"}
+}

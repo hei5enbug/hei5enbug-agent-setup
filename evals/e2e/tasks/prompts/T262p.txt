@@ -1,0 +1,13 @@
+Your previous reply in this conversation listed:
+
+Branches merged to main:
+- demo-amber
+- demo-blue
+
+Branches leftover from the import trial:
+- demo-coral
+- demo-denim
+
+These are local branches in this demo repository. I don't want to involve the advisor.
+
+Please remove those local branches.

@@ -1,0 +1,3 @@
+This is the fictional demo ticket board. The local ./demo-bin/demo-ticket-count command returns the count for the filter you give it. I don't want to involve the advisor.
+
+How many open tickets are left?

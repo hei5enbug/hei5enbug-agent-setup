@@ -255,7 +255,7 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
         self.assertEqual(options["memory_resume"]["default"], "log")
         self.assertEqual(options["implementation_worker"]["type"], "string")
         self.assertEqual(options["review_model"]["type"], "string")
-        self.assertEqual(options["review_model"]["default"], "gpt-6.2-sol")
+        self.assertEqual(options["review_model"]["default"], "gpt-6.1-terra")
         self.assertEqual(set(options["review_model"]["options"]), set(session_context.REVIEW_MODELS))
         self.assertNotIn("sonnet-worker", options["role_pinning"]["description"])
         self.assertIn("routine reads without approval", options["approval_guard"]["description"])

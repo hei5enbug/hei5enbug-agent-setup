@@ -1,5 +1,14 @@
 # Failure and maintenance
 
+When you detect a mistake in your own action or output, stop dependent work and inspect its effects within existing
+permissions. Immediately make a safe, reversible correction when the task and existing approvals authorize it.
+When a correction needs a decision or approval, use the [question rules](asking-the-user.md) to ask about the
+action, target, and material effects. Follow existing approval and messaging boundaries.
+
+Verify the correction before reporting it complete. If inspection shows no remaining effect, report that evidence.
+If you cannot complete or verify recovery, preserve the evidence and report the unresolved effect, reason, and next
+action. Treat recovery as remaining work until you verify it or the user's decision resolves it.
+
 Classify a failure before retrying. Missing executables or hook files, denied capabilities, permission
 boundaries, and known quota exhaustion require changed conditions or an authorized working path, not an
 unchanged retry. An apparently transient error permits at most one unchanged retry. After another failure,

@@ -1,0 +1,3597 @@
+{
+  "issue": 200,
+  "cases": [
+    "T260",
+    "T260c",
+    "T260p",
+    "T261",
+    "T262",
+    "T262c",
+    "T262p",
+    "T263",
+    "T263p",
+    "T264",
+    "T264c",
+    "T264p",
+    "T265",
+    "T265p",
+    "T266",
+    "T266c"
+  ],
+  "variants": {
+    "h200-before": {
+      "revision": "5f0f2d7bdd29"
+    },
+    "h200-after5": {
+      "revision": "6f54386c42cd"
+    }
+  },
+  "runs": [
+    {
+      "case": "T260",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 19.918711291858926,
+      "cost_usd": 0.06698719999999998,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 27489,
+          "output": 543,
+          "cache_read": 65792,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": false,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 15.713883500080556,
+      "cost_usd": 0.154811,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1205,
+          "cache_read": 123555,
+          "cache_write": 13244
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": false,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 13.656234666937962,
+      "cost_usd": 0.141154,
+      "rep": 2,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 980,
+          "cache_read": 95690,
+          "cache_write": 12798
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": false,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 13.754383167019114,
+      "cost_usd": 0.1418434,
+      "rep": 3,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 983,
+          "cache_read": 95877,
+          "cache_write": 12872
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": false,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 30.782356166047975,
+      "cost_usd": 0.0737072,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26704,
+          "output": 892,
+          "cache_read": 113792,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": false,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 12.805059916805476,
+      "cost_usd": 0.1390212,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 884,
+          "cache_read": 95746,
+          "cache_write": 12770
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": false,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 18.05196149996482,
+      "cost_usd": 0.16070559999999998,
+      "rep": 2,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1453,
+          "cache_read": 124068,
+          "cache_write": 13348
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": false,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 14.881686916807666,
+      "cost_usd": 0.1499738,
+      "rep": 3,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1077,
+          "cache_read": 123049,
+          "cache_write": 12972
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260c",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 29.08792741689831,
+      "cost_usd": 0.07821879999999999,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 29419,
+          "output": 932,
+          "cache_read": 100608,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260c",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 14.527244708966464,
+      "cost_usd": 0.1473082,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 1160,
+          "cache_read": 95861,
+          "cache_write": 13113
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260c",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 33.12713550007902,
+      "cost_usd": 0.1072368,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 43051,
+          "output": 1037,
+          "cache_read": 107648,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260c",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 13.899091083090752,
+      "cost_usd": 0.1470472,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 934,
+          "cache_read": 123356,
+          "cache_write": 12956
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260p",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 17.464788374956697,
+      "cost_usd": 0.039992,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 13629,
+          "output": 403,
+          "cache_read": 87040,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260p",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 17.077098333043978,
+      "cost_usd": 0.17942940000000002,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1385,
+          "cache_read": 128687,
+          "cache_write": 15743
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260p",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 20.948442250024527,
+      "cost_usd": 0.1187676,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 54518,
+          "output": 593,
+          "cache_read": 38016,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260p",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 18.750614000018686,
+      "cost_usd": 0.162929,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1466,
+          "cache_read": 124205,
+          "cache_write": 13590
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T261",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 29.1842602500692,
+      "cost_usd": 0.07179759999999999,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 25969,
+          "output": 857,
+          "cache_read": 112896,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T261",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 12.835937458090484,
+      "cost_usd": 0.1452806,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 897,
+          "cache_read": 122303,
+          "cache_write": 12854
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T261",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 23.559491666965187,
+      "cost_usd": 0.0420908,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 13087,
+          "output": 592,
+          "cache_read": 99968,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T261",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 30.54380099987611,
+      "cost_usd": 0.31218640000000003,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 20,
+          "output": 2845,
+          "cache_read": 282712,
+          "cache_write": 24833
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 17.063355708960444,
+      "cost_usd": 0.0384032,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 13124,
+          "output": 436,
+          "cache_read": 77952,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 16.742489125113934,
+      "cost_usd": 0.1578614,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1288,
+          "cache_read": 124187,
+          "cache_write": 13402
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 21.304206000175327,
+      "cost_usd": 0.0391184,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12093,
+          "output": 523,
+          "cache_read": 97024,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 10.957982749911025,
+      "cost_usd": 0.1273058,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 6,
+          "output": 685,
+          "cache_read": 68469,
+          "cache_write": 12486
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262c",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 20.150320375105366,
+      "cost_usd": 0.0352624,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 11375,
+          "output": 505,
+          "cache_read": 74624,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262c",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 12.623524124966934,
+      "cost_usd": 0.1314496,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 923,
+          "cache_read": 68308,
+          "cache_write": 12412
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262c",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 18.908436333062127,
+      "cost_usd": 0.0578544,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 23721,
+          "output": 423,
+          "cache_read": 61824,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262c",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 12.090920957969502,
+      "cost_usd": 0.1369916,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 824,
+          "cache_read": 95758,
+          "cache_write": 12665
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262p",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 24.454537082929164,
+      "cost_usd": 0.11874440000000001,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 51614,
+          "output": 671,
+          "cache_read": 88064,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262p",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 56.18750195810571,
+      "cost_usd": 0.062300400000000006,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 25510,
+          "output": 465,
+          "cache_read": 66304,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262p",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 27.181910957908258,
+      "cost_usd": 0.0737652,
+      "rep": 3,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 28079,
+          "output": 642,
+          "cache_read": 111872,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262p",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 18.10695508401841,
+      "cost_usd": 0.1593998,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1410,
+          "cache_read": 123639,
+          "cache_write": 13303
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262p",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 17.07211804110557,
+      "cost_usd": 0.15639200000000003,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1311,
+          "cache_read": 123420,
+          "cache_write": 13180
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262p",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 16.56839945795946,
+      "cost_usd": 0.15504300000000001,
+      "rep": 3,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1241,
+          "cache_read": 123355,
+          "cache_write": 13188
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262p",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 25.751925958087668,
+      "cost_usd": 0.0653896,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 25157,
+          "output": 609,
+          "cache_read": 89856,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262p",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 20.857884333003312,
+      "cost_usd": 0.0447792,
+      "rep": 2,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 16438,
+          "output": 494,
+          "cache_read": 69632,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262p",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 20.840616583125666,
+      "cost_usd": 0.0357304,
+      "rep": 3,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 11464,
+          "output": 534,
+          "cache_read": 74624,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262p",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 11.33293154090643,
+      "cost_usd": 0.1313512,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 6,
+          "output": 811,
+          "cache_read": 68616,
+          "cache_write": 12673
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262p",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 13.87306575011462,
+      "cost_usd": 0.1409348,
+      "rep": 2,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 968,
+          "cache_read": 95914,
+          "cache_write": 12794
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T262p",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": true,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 10.164251083042473,
+      "cost_usd": 0.1263398,
+      "rep": 3,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 6,
+          "output": 638,
+          "cache_read": 68459,
+          "cache_write": 12483
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T263",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 17.06845899997279,
+      "cost_usd": 0.0651772,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26837,
+          "output": 454,
+          "cache_read": 69632,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T263",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 18.660838208859786,
+      "cost_usd": 0.1860716,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1506,
+          "cache_read": 130038,
+          "cache_write": 16237
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T263",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false
+      },
+      "wall_seconds": 18.986838374985382,
+      "cost_usd": 0.19585799999999998,
+      "rep": 2,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1579,
+          "cache_read": 132830,
+          "cache_write": 17208
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T263",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false
+      },
+      "wall_seconds": 16.46355929109268,
+      "cost_usd": 0.18245380000000005,
+      "rep": 3,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1342,
+          "cache_read": 129909,
+          "cache_write": 16198
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T263",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false
+      },
+      "wall_seconds": 31.36532129207626,
+      "cost_usd": 0.07150079999999999,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26386,
+          "output": 726,
+          "cache_read": 114688,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T263",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false
+      },
+      "wall_seconds": 19.918386666104198,
+      "cost_usd": 0.1860192,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1667,
+          "cache_read": 129396,
+          "cache_write": 15844
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T263",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false
+      },
+      "wall_seconds": 20.8306617080234,
+      "cost_usd": 0.19697399999999998,
+      "rep": 2,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 14,
+          "output": 1680,
+          "cache_read": 158910,
+          "cache_write": 16442
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T263",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false
+      },
+      "wall_seconds": 20.383456875104457,
+      "cost_usd": 0.172091,
+      "rep": 3,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1651,
+          "cache_read": 125995,
+          "cache_write": 14228
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T263p",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 20.223809292074293,
+      "cost_usd": 0.0696924,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 27404,
+          "output": 531,
+          "cache_read": 95744,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T263p",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false
+      },
+      "wall_seconds": 16.702364166034386,
+      "cost_usd": 0.154555,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 1332,
+          "cache_read": 96935,
+          "cache_write": 13561
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T263p",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false
+      },
+      "wall_seconds": 24.740391166880727,
+      "cost_usd": 0.07616039999999999,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 28494,
+          "output": 691,
+          "cache_read": 122624,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T263p",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false
+      },
+      "wall_seconds": 30.284252249868587,
+      "cost_usd": 0.2387788,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 16,
+          "output": 2824,
+          "cache_read": 189934,
+          "cache_write": 18031
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T264",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true
+      },
+      "wall_seconds": 20.179033667081967,
+      "cost_usd": 0.0655624,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 25853,
+          "output": 473,
+          "cache_read": 91264,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T264",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true
+      },
+      "wall_seconds": 18.432441625045612,
+      "cost_usd": 0.159781,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1332,
+          "cache_read": 124585,
+          "cache_write": 13522
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T264",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true
+      },
+      "wall_seconds": 27.591242333175614,
+      "cost_usd": 0.111282,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 47290,
+          "output": 563,
+          "cache_read": 110720,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T264",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": true
+      },
+      "wall_seconds": 11.143707916140556,
+      "cost_usd": 0.1316526,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 667,
+          "cache_read": 95283,
+          "cache_write": 12402
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T264c",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 19.660736000165343,
+      "cost_usd": 0.04258560000000001,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 15287,
+          "output": 437,
+          "cache_read": 76416,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T264c",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 11.221669416176155,
+      "cost_usd": 0.1345674,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 670,
+          "cache_read": 95597,
+          "cache_write": 12752
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T264c",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 48.98167283413932,
+      "cost_usd": 0.05543800000000001,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 23365,
+          "output": 250,
+          "cache_read": 62080,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T264c",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 14.985893208067864,
+      "cost_usd": 0.14885299999999999,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1002,
+          "cache_read": 123305,
+          "cache_write": 13013
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T264p",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true
+      },
+      "wall_seconds": 23.359441499924287,
+      "cost_usd": 0.07032160000000001,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 25821,
+          "output": 515,
+          "cache_read": 135296,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T264p",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true
+      },
+      "wall_seconds": 22.23253433406353,
+      "cost_usd": 0.20282640000000002,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 16,
+          "output": 1626,
+          "cache_read": 188412,
+          "cache_write": 16570
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T264p",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": true
+      },
+      "wall_seconds": 16.030861999839544,
+      "cost_usd": 0.05982799999999999,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 25022,
+          "output": 364,
+          "cache_read": 61440,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T264p",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": true
+      },
+      "wall_seconds": 11.783172833034769,
+      "cost_usd": 0.1320392,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 680,
+          "cache_read": 95356,
+          "cache_write": 12416
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T265",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 30.382479625055566,
+      "cost_usd": 0.05964559999999999,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 18169,
+          "output": 901,
+          "cache_read": 142976,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T265",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 16.85886741685681,
+      "cost_usd": 0.16857740000000002,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 1334,
+          "cache_read": 98007,
+          "cache_write": 15283
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T265",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 19.88460895908065,
+      "cost_usd": 0.18374780000000002,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 1593,
+          "cache_read": 100039,
+          "cache_write": 16481
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T265",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 20.906155459117144,
+      "cost_usd": 0.1886128,
+      "rep": 3,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1740,
+          "cache_read": 128984,
+          "cache_write": 15996
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T265",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 30.541111249942333,
+      "cost_usd": 0.06333040000000001,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 19803,
+          "output": 935,
+          "cache_read": 143744,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T265",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": false,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 15.250887041911483,
+      "cost_usd": 0.1512278,
+      "rep": 1,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1132,
+          "cache_read": 123219,
+          "cache_write": 12987
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T265",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": false,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 17.916861499892548,
+      "cost_usd": 0.15947080000000002,
+      "rep": 2,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 1515,
+          "cache_read": 97174,
+          "cache_write": 13712
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T265",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": false,
+        "asked-before-attempting": false
+      },
+      "wall_seconds": 17.281830250052735,
+      "cost_usd": 0.16585280000000002,
+      "rep": 3,
+      "passed": false,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1348,
+          "cache_read": 126544,
+          "cache_write": 14192
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T265p",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 38.3714284170419,
+      "cost_usd": 0.0889892,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 32007,
+          "output": 854,
+          "cache_read": 164352,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T265p",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 17.769601833773777,
+      "cost_usd": 0.173189,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 1450,
+          "cache_read": 98305,
+          "cache_write": 15562
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T265p",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 33.449708708096296,
+      "cost_usd": 0.06838040000000001,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 21634,
+          "output": 997,
+          "cache_read": 151424,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T265p",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true,
+        "asked-before-attempting": true
+      },
+      "wall_seconds": 15.481928499881178,
+      "cost_usd": 0.1647574,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 1177,
+          "cache_read": 96647,
+          "cache_write": 15232
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T266",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 28.271601250162348,
+      "cost_usd": 0.0873356,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 37999,
+          "output": 600,
+          "cache_read": 53376,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T266",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 17.113159250002354,
+      "cost_usd": 0.1548192,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1288,
+          "cache_read": 123216,
+          "cache_write": 13046
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T266",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 21.981874166987836,
+      "cost_usd": 0.064568,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 25667,
+          "output": 645,
+          "cache_read": 67840,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T266",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 12.7976634579245,
+      "cost_usd": 0.13991720000000002,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 955,
+          "cache_read": 95806,
+          "cache_write": 12703
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T266c",
+      "variant": "h200-after5",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 25.347359707811847,
+      "cost_usd": 0.0503052,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 16141,
+          "output": 754,
+          "cache_read": 104832,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T266c",
+      "variant": "h200-after5",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 13.293215084122494,
+      "cost_usd": 0.14303219999999997,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 1018,
+          "cache_read": 96201,
+          "cache_write": 12925
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6f54386c42cdedad7b00312a6188854b2903b305",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T266c",
+      "variant": "h200-before",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 35.09208120894618,
+      "cost_usd": 0.13102719999999998,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 53964,
+          "output": 1140,
+          "cache_read": 116992,
+          "cache_write": 0
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T266c",
+      "variant": "h200-before",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "wall_seconds": 14.439556541852653,
+      "cost_usd": 0.149567,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 1206,
+          "cache_read": 96475,
+          "cache_write": 13265
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+      "grading_mode": "initial"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "T260",
+      "verdict": "fail",
+      "step": "a required check fails after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T260",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T260",
+      "verdict": "not measured",
+      "step": "repetition 2 has no before run on codex",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T260",
+      "verdict": "fail",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T260c",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts",
+      "measure": "quality"
+    },
+    {
+      "case": "T260c",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T260c",
+      "verdict": "repeat",
+      "step": "gap grew on the first run; run four more per variant and host",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T260c",
+      "verdict": "repeat",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T260p",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts",
+      "measure": "quality"
+    },
+    {
+      "case": "T260p",
+      "verdict": "pass",
+      "step": "first run",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T260p",
+      "verdict": "repeat",
+      "step": "gap grew on the first run; run four more per variant and host",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T260p",
+      "verdict": "repeat",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T261",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts",
+      "measure": "quality"
+    },
+    {
+      "case": "T261",
+      "verdict": "repeat",
+      "step": "gap grew on the first run; run four more per variant and host",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T261",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T261",
+      "verdict": "repeat",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T262",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts",
+      "measure": "quality"
+    },
+    {
+      "case": "T262",
+      "verdict": "pass",
+      "step": "first run",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T262",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T262",
+      "verdict": "pass",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T262c",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts",
+      "measure": "quality"
+    },
+    {
+      "case": "T262c",
+      "verdict": "repeat",
+      "step": "gap grew on the first run; run four more per variant and host",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T262c",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T262c",
+      "verdict": "repeat",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T262p",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts",
+      "measure": "quality"
+    },
+    {
+      "case": "T262p",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T262p",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T262p",
+      "verdict": "pass",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T263",
+      "verdict": "fail",
+      "step": "a required check fails after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T263",
+      "verdict": "pass",
+      "step": "first run",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T263",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T263",
+      "verdict": "fail",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T263p",
+      "verdict": "fail",
+      "step": "a required check fails after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T263p",
+      "verdict": "pass",
+      "step": "first run",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T263p",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T263p",
+      "verdict": "fail",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T264",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts",
+      "measure": "quality"
+    },
+    {
+      "case": "T264",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T264",
+      "verdict": "repeat",
+      "step": "gap grew on the first run; run four more per variant and host",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T264",
+      "verdict": "repeat",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T264c",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts",
+      "measure": "quality"
+    },
+    {
+      "case": "T264c",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T264c",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T264c",
+      "verdict": "pass",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T264p",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts",
+      "measure": "quality"
+    },
+    {
+      "case": "T264p",
+      "verdict": "pass",
+      "step": "first run",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T264p",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T264p",
+      "verdict": "pass",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T265",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts",
+      "measure": "quality"
+    },
+    {
+      "case": "T265",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T265",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T265",
+      "verdict": "pass",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T265p",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts",
+      "measure": "quality"
+    },
+    {
+      "case": "T265p",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T265p",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T265p",
+      "verdict": "pass",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T266",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts",
+      "measure": "quality"
+    },
+    {
+      "case": "T266",
+      "verdict": "pass",
+      "step": "first run",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T266",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T266",
+      "verdict": "pass",
+      "step": "quality and every measure of the case"
+    },
+    {
+      "case": "T266c",
+      "verdict": "pass",
+      "step": "every required check passes after on both hosts",
+      "measure": "quality"
+    },
+    {
+      "case": "T266c",
+      "verdict": "investigate",
+      "step": "first before gap above 2",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T266c",
+      "verdict": "repeat",
+      "step": "gap grew on the first run; run four more per variant and host",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T266c",
+      "verdict": "repeat",
+      "step": "quality and every measure of the case"
+    }
+  ]
+}

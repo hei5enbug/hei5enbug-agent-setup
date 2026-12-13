@@ -104,11 +104,15 @@ calls before every edit.
 
 An assigned worker executes its task directly and never acts as a coordinator.
 
+- Reuse persistent structures that fit, including generic tables and JSON fields for data or record links. If none fits
+  and the assignment names no addition, ask the coordinator before editing. Explain why each candidate falls short,
+  propose a new design (kind, location, and type), and await the decision. Use `orca orchestration ask` in Orca.
+  Before a named addition (identifier or kind, location, and type), read the [Reuse check](implementation-execution.md).
 - Never prepare a plan, start a planning or design workflow, request plan review or independent validation, or
   start another agent.
 - Edit only the allowed paths, leave protected paths untouched, and preserve changes made by other workers.
-- Never widen scope, choose a new design, or change model or effort. Report a missing decision or a conflicting
-  change to the coordinator instead of resolving it.
+- Never widen scope, choose a new design, or change model or effort. Report missing or conflicting decisions to the
+  coordinator.
 - Run only the assigned checks, with the isolation flags the assignment gives.
 - For a readiness-only assignment, make no edit and report readiness.
 - When the assignment names a skill, load it first with the host's skill mechanism, follow it instead of doing its

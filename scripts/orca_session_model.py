@@ -94,10 +94,10 @@ def codex_worker_text(registry: dict) -> str:
     model, effort, _ = plugin_toggles.worker_setting()
     if model not in ("auto", registry["pins"]["claude-sonnet"]):
         return f"`{model}` at `{effort}` (the `codex_worker_model` and `codex_worker_effort` settings)"
-    luna, sol = plugin_toggles.automatic_gpt_workers(registry)
-    return (
-        f"`{luna}` for a closed, non-hard assignment and `{sol}` otherwise, with effort from the "
-        "worker table (use the GPT member of the cell)"
+    return ", ".join(
+        f"{cell}: `{entry['model']}` at `{entry['effort']}`"
+        for cell, route in registry["runner"]["worker_routes"].items()
+        for entry in route.values() if entry["model"].startswith("gpt-")
     )
 
 

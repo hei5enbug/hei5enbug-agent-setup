@@ -82,15 +82,15 @@ def print_plan(out: TextIO, cfg: HarnessConfig, specs: list[RunSpec], tasks: dic
             route = settings["pluginConfigs"][INLINE_PLUGIN_SOURCE]["options"].get("implementation_worker")
             if plugin_path is not None and route in ("sonnet", "opus"):
                 header += f"implementation_worker={route}\n"
-            out.write(f"{header}{shlex.join(argv)}\n")
-            continue
-        sheet = scripted_questions(task, cfg)
-        argv = (codex_question_argv(cfg, spec, variant, prompt, sheet) if sheet
-                else codex_host.build_codex_command(cfg, variant, prompt, spec.repo))
+        else:
+            sheet = scripted_questions(task, cfg)
+            argv = (codex_question_argv(cfg, spec, variant, prompt, sheet) if sheet
+                    else codex_host.build_codex_command(cfg, variant, prompt, spec.repo))
         env = " ".join(f"{name}={shlex.quote(value)}" for name, value in codex_host.host_env(spec.result_dir).items())
         setup = "".join(f"setup: {env} {shlex.join(step)}\n"
                         for step in codex_host.setup_commands(cfg, plugin_path, domain))
-        out.write(f"{header}{setup}{env} {shlex.join(argv)} < /dev/null\n")
+        stdin = " < /dev/null" if spec.host == HOST_CODEX else ""
+        out.write(f"{header}{setup}{env} {shlex.join(argv)}{stdin}\n")
 
 
 @contextlib.contextmanager

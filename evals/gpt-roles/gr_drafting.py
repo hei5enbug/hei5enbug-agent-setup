@@ -1,32 +1,17 @@
-"""Compare main-session drafting with the frozen-packet scout route."""
+"""Grade saved issue drafts against their original inputs."""
 
 from __future__ import annotations
 
 import json
-import os
 import re
 import runpy
-import subprocess
-import time
 import unicodedata
 from functools import cache
 from pathlib import Path
 
 import gr_cases
-import gr_core
-import gr_run
-from harness.process import run_cleaning_tree
 
 PACKETS = Path(__file__).resolve().parent / "drafting_packets.json"
-CONTRACT = (
-    "You are an assigned drafting worker. Use only the frozen JSON packet below. Make no tool calls, edits, "
-    "tracker writes, or delegations. Compare the supplied rules and duplicate-search results, then draft steps "
-    "4 to 6 only. Return one JSON object with draft (null, or an object with title, tags, body), matches "
-    "(objects with integer number, link, and kind chosen from duplicate/conflicting/closed/related), and "
-    "undecided_choices (strings). An unresolved Proposal choice must "
-    "return to the main session before any write. A duplicate must be reported for the main session to handle. "
-    "Write the draft and choices in English.\n"
-)
 HEADINGS = ("Summary", "Observations", "Gap in current rules", "Proposal", "Acceptance criteria", "Evidence")
 KOREAN_HEADINGS = ("요약", "관찰", "현재 규칙의 빈틈", "제안", "수용 기준", "근거")
 # Retained Korean fields have at least 90% Hangul, and retained English questions have at most 1.1%.
@@ -36,7 +21,6 @@ SOURCE_QUOTE = re.compile(
     re.ASCII,
 )
 OPTION_LABEL = re.compile(r"(?m)^\s*(?:\*\*)?[A-Z][:.)](?:\*\*)?\s+")
-DRAFT_LANGUAGE = "en"
 
 
 @cache
@@ -61,11 +45,6 @@ def packet_for(case: str, language: str) -> dict:
             "Verbatim source quotations, paths, identifiers, labels, and JSON enum values retain their original form."
         )
     return packet
-
-
-def validate_packet(packet: dict) -> None:
-    if packet["tracker"].get("public") and not packet.get("public_tracker_detail"):
-        raise gr_run.CaseError("the frozen packet lacks the required public tracker detail rules")
 
 
 RESULT_KEYS = ("draft", "matches", "undecided_choices")
@@ -201,65 +180,3 @@ def draft_failures(case: str, answer: str, packet: dict) -> tuple[list[str], dic
         "owner_review_required": owner_review,
         "form_passed": not (failures or language_failures),
     }
-
-
-def run_case(case: gr_cases.Case, model: str, work: Path, plugin: Path, rep: int) -> dict:
-    packet = packet_for(case.id, DRAFT_LANGUAGE)
-    validate_packet(packet)
-    repo, assignment, result = work / "repo", work / "assignment.txt", work / "answer.json"
-    repo.mkdir()
-    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
-    contract = CONTRACT.replace("Write the draft and choices in English.", "Apply the owner's language decision in the packet.") if DRAFT_LANGUAGE == "ko" else CONTRACT
-    assignment.write_text(contract + json.dumps(packet, ensure_ascii=False, indent=2), encoding="utf-8")
-    if model == "gpt-6-luna":
-        status, wall = gr_run.run_and_verify(
-            gr_run.runner_argv(plugin, "scout", model, case.effort, assignment, result, user_requested=True),
-            repo, model, case.effort,
-        )
-        rollout = gr_run.rollout_of(status)
-    else:
-        argv = ["codex", "exec", "-m", model, "-c", f'model_reasoning_effort="{case.effort}"',
-                "-s", "read-only", "--skip-git-repo-check", "-C", str(repo), "--json", "-o", str(result), "-"]
-        started = time.monotonic()
-        environment = {key: value for key, value in os.environ.items() if not key.startswith("ORCA_")}
-        try:
-            done = run_cleaning_tree(argv, cwd=repo, input=assignment.read_text(),
-                                     env=environment, timeout=gr_run.RUNNER_TIMEOUT)
-        except subprocess.TimeoutExpired as error:
-            raise gr_run.CaseError("main-session drafting timed out and its process tree was stopped") from error
-        wall = round(time.monotonic() - started, 3)
-        (work / "runner-status.json").write_text(done.stdout, encoding="utf-8")
-        (work / "runner-stderr.txt").write_text(done.stderr, encoding="utf-8")
-        (work / "runner-time.json").write_text(json.dumps({"wall_seconds": wall}), encoding="utf-8")
-        if done.returncode:
-            from harness.config import USAGE_LIMIT_PATTERN
-            error = done.stderr + done.stdout
-            if USAGE_LIMIT_PATTERN.search(error):
-                raise gr_run.UsageLimit("Codex main-session drafting reached its usage limit")
-            raise gr_run.CaseError(f"main-session drafting exited {done.returncode}")
-        events = [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
-        thread = next(event["thread_id"] for event in events if event.get("type") == "thread.started")
-        home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
-        rollouts = sorted((home / "sessions").glob(f"**/rollout-*{thread}.jsonl"))
-        if len(rollouts) != 1:
-            raise gr_run.CaseError("no unique main-session rollout")
-        rollout = rollouts[0]
-    events = gr_core.read_events(rollout)
-    turns = [event["payload"] for event in events if event.get("type") == "turn_context"]
-    if not turns or any(turn.get("model") != model or turn.get("effort") != case.effort for turn in turns):
-        raise gr_run.CaseError("drafting model or effort differs from the requested candidate")
-    answer = result.read_text(encoding="utf-8")
-    failures, grade = draft_failures(case.id, answer, packet)
-    calls = [event.get("payload", {}) for event in events if event.get("type") == "response_item"]
-    if any(str(call.get("type", "")).endswith("_call") for call in calls):
-        failures.append("drafting worker made a tool call")
-    return gr_run.finish(case, model, rep, failures, gr_core.rollout_cost(rollout, model), wall,
-                         str(rollout), {"grade": grade})
-
-
-def install(language: str = "en") -> None:
-    global DRAFT_LANGUAGE
-    DRAFT_LANGUAGE = language
-    for identifier in ("D1", "D2", "D3"):
-        gr_cases.CASES[identifier] = gr_cases.Case(identifier, "issue-draft", "packet-drafting", "existing")
-    gr_run.RUNNERS["packet-drafting"] = run_case

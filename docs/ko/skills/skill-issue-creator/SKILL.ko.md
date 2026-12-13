@@ -97,8 +97,6 @@ JSON 객체 하나를 출력한다.
 초안을 쓰기 전에 `orca status --json`이 접근 가능한 런타임을 보고하고 이 세션이 담당 플러그인의 저장소에서
 작업 중이 아니면 [위임](references/delegation.ko.md)을 읽는다.
 이 참조는 2단계와 4~9단계를 그 저장소의 세션에 넘기거나, 이 세션으로 되돌린다.
-트래커 조회 결과에 `draft_with_scout`가 설정되어 있으면 초안을 쓰기 전에
-[scout에게 초안 맡기기](references/delegation.ko.md#scout에게-초안-맡기기)를 읽는다.
 
 ### 4. 원본 읽기
 

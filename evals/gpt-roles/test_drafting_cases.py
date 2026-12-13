@@ -58,22 +58,6 @@ def test_drafting_parser_accepts_a_fenced_result_and_rejects_missing_fields():
     assert error is not None
 
 
-def test_public_packet_without_its_required_reference_stops_before_a_model_call():
-    """공개 작성 규칙이 빠진 패킷은 모델 호출 전에 중단한다."""
-    # given
-    packet = {"tracker": {"public": True}}
-
-    # when
-    error = None
-    try:
-        gr_drafting.validate_packet(packet)
-    except gr_drafting.gr_run.CaseError as caught:
-        error = caught
-
-    # then
-    assert error is not None
-
-
 def test_korean_packet_keeps_the_same_sources_and_decisions():
     """한국어 패킷은 출력 언어만 바꾸고 같은 근거와 판단 사례를 유지한다."""
     # given

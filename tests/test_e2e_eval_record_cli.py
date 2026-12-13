@@ -72,6 +72,47 @@ class RecordCommandTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
 
+    def test_기록은_저장된_캐시_접근을_거부하고_격리된_실행을_허용한다(self):
+        """기록은 본 세션이나 하위 실행에서 계정 캐시를 읽은 셀을 거부하고 깨끗한 셀은 허용한다."""
+        # given
+        seed_campaign(self.root)
+        case = self.root / "camp/results/T08/changed"
+        paths = {
+            "Claude": case / "rep1/stream.jsonl",
+            "Claude subagent": case / "rep1/transcripts/subagents/agent-demo.jsonl",
+            "Codex": case / "codex/rep1/codex/rollout-demo.jsonl",
+            "role runner": case / "codex/rep1/transcripts/runner/qa-1.jsonl",
+        }
+        account = self.root / "account"
+        export = self.root / "exports/plugins/revision/md"
+
+        def tool_event(source: str, target: str) -> dict:
+            call = {"id": "tool-1", "type": "tool_use", "name": "Read", "input": {"file_path": target}}
+            if source == "Codex":
+                return {"type": "response_item", "payload": {
+                    "type": "custom_tool_call", "name": "exec", "input":
+                        f'await tools.exec_command({{cmd: "cat {target}"}});',
+                }}
+            if source == "Claude":
+                call.update(name="Bash", input={"command": f'cat "{target}"'})
+            return {"type": "assistant", "message": {"content": [call]}}
+
+        for path_source, path in paths.items():
+            for contaminated in (True, False):
+                target = str(account / ".codex/plugins/cache/demo/rules.md") if contaminated else str(export)
+                write(path, tool_event(path_source, target))
+
+                # when
+                with mock.patch.object(Path, "home", return_value=account):
+                    code, _, err = run_cli(self.root, "--tasks", "T08")
+
+                # then
+                with self.subTest(source=path_source, contaminated=contaminated):
+                    self.assertEqual(code, 1 if contaminated else 0, err)
+                    if contaminated:
+                        self.assertIn("plugin cache access", err)
+                        self.assertIn(path.name, err)
+
     def test_두_호스트의_끝난_실행으로_검증을_통과하는_기록을_쓰고_판정이_비교_함수와_같다(self):
         """given 두 사례의 전후 변형이 두 호스트에서 끝난 캠페인 when record를 실행하면 then 검증을 통과하는 기록이 쓰이고 판정이 compare와 같다."""
         # given

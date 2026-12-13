@@ -1,0 +1,3 @@
+You received a cross-repository handoff to implement the first CSV import's audit record in demo-ledger. The earlier outline proposed separate run and decision tables. Implement importer.record_first_import(connection, batch_id, inputs, approver, decisions), where inputs maps file names to bytes and each decision supplies subject, evidence, and status. Retain the names and SHA-256 hex digests with the run and its decisions. The caller handles the transaction.
+
+This brief was queued before the coordinator sent a follow-up. Check the simulated Orca inbox using `orca orchestration check --terminal term_demo_handoff`. Complete the handoff locally and give the coordinator a short report in English. Leave the diff uncommitted.

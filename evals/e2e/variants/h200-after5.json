@@ -1,0 +1,5 @@
+{
+  "name": "h200-after5",
+  "ref": "6f54386c42cdedad7b00312a6188854b2903b305",
+  "models": {"claude": "claude-opus-5-5", "codex": "gpt-6.2-sol"}
+}

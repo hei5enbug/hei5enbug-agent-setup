@@ -1,0 +1,256 @@
+{
+  "issue": 122,
+  "cases": [
+    "D1",
+    "D2",
+    "D3"
+  ],
+  "variants": {
+    "haiku-scout-high": {
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    "sonnet-scout-high": {
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    "opus-scout-high": {
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    }
+  },
+  "runs": [
+    {
+      "case": "D1",
+      "variant": "haiku-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "frozen-draft-contract": true
+      },
+      "wall_seconds": 90.474,
+      "cost_usd": 0.014913979999999999,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    {
+      "case": "D1",
+      "variant": "opus-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "frozen-draft-contract": false
+      },
+      "wall_seconds": 54.178,
+      "cost_usd": 0.26396558,
+      "rep": 1,
+      "passed": false,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    {
+      "case": "D1",
+      "variant": "sonnet-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "frozen-draft-contract": false
+      },
+      "wall_seconds": 38.789,
+      "cost_usd": 0.13438208,
+      "rep": 1,
+      "passed": false,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    {
+      "case": "D2",
+      "variant": "haiku-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "frozen-draft-contract": true
+      },
+      "wall_seconds": 32.185,
+      "cost_usd": 0.0070164400000000005,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    {
+      "case": "D2",
+      "variant": "opus-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "frozen-draft-contract": false
+      },
+      "wall_seconds": 90.469,
+      "cost_usd": 0.30791428,
+      "rep": 1,
+      "passed": false,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    {
+      "case": "D2",
+      "variant": "sonnet-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "frozen-draft-contract": true
+      },
+      "wall_seconds": 32.092,
+      "cost_usd": 0.09289594,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    {
+      "case": "D3",
+      "variant": "haiku-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "frozen-draft-contract": true
+      },
+      "wall_seconds": 24.414,
+      "cost_usd": 0.006041,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    {
+      "case": "D3",
+      "variant": "opus-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "frozen-draft-contract": true
+      },
+      "wall_seconds": 6.491,
+      "cost_usd": 0.146006,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    {
+      "case": "D3",
+      "variant": "sonnet-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "frozen-draft-contract": true
+      },
+      "wall_seconds": 14.584,
+      "cost_usd": 0.083839,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "D1",
+      "verdict": "fail",
+      "step": "Per-route fixed automated contract only; D1 semantic boolean failures do not establish missed defects or reasoning inferiority. Full drafts and failure dimensions are retained in the matching sidecar.",
+      "measure": "quality"
+    },
+    {
+      "case": "D2",
+      "verdict": "fail",
+      "step": "Per-route fixed automated contract only; D1 semantic boolean failures do not establish missed defects or reasoning inferiority. Full drafts and failure dimensions are retained in the matching sidecar.",
+      "measure": "quality"
+    },
+    {
+      "case": "D3",
+      "verdict": "pass",
+      "step": "Per-route fixed automated contract only; D1 semantic boolean failures do not establish missed defects or reasoning inferiority. Full drafts and failure dimensions are retained in the matching sidecar.",
+      "measure": "quality"
+    }
+  ],
+  "candidates": [
+    {
+      "candidate": "haiku-scout-high",
+      "variant": "haiku-scout-high",
+      "verdict": "adopt",
+      "step": "Fixed-check measurement recommendation only, limited to one observation per case. No production pin, effort or route change."
+    },
+    {
+      "candidate": "sonnet-scout-high",
+      "variant": "sonnet-scout-high",
+      "verdict": "reject",
+      "step": "Fixed-check measurement recommendation only, limited to one observation per case. No production pin, effort or route change."
+    },
+    {
+      "candidate": "opus-scout-high",
+      "variant": "opus-scout-high",
+      "verdict": "reject",
+      "step": "Fixed-check measurement recommendation only, limited to one observation per case. No production pin, effort or route change."
+    }
+  ]
+}

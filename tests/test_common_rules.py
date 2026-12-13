@@ -85,7 +85,7 @@ class CommonRulesTest(unittest.TestCase):
         self.assertIn("add no text about it", documentation)
 
     def test_일정이나_다음_실행을_기다리기_전에_지금_안전하게_확인할_방법을_먼저_찾는다(self):
-        """세션 문맥은 기다리기 전에 직접 확인하고 묻기 참조를 읽게 하며, 참조는 지금 확인할 방법과 기다릴 때 밝힐 내용을 정한다."""
+        """세션 문맥은 기다리기 전에 참조를 읽게 하고, 참조는 지금 확인할 방법과 기다릴 때 밝힐 내용을 정한다."""
         # Given
         asking = " ".join((REPO_ROOT / "instructions/asking-the-user.md").read_text(encoding="utf-8").split())
 
@@ -98,8 +98,7 @@ class CommonRulesTest(unittest.TestCase):
 
         # Then
         self.assert_in_every_context(
-            "instead of asking about it or waiting for a later run.",
-            "Before replying to unclear requirements, asking, or proposing a wait, read "
+            "Before resolving ambiguity, asking, or proposing a wait, read "
             "[asking the user]($I/asking-the-user.md).",
         )
         for step in steps:
@@ -144,6 +143,25 @@ class CommonRulesTest(unittest.TestCase):
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, asking)
+
+    def test_실수를_발견하면_두_호스트에서_같은_복구_지침을_필요할_때만_읽는다(self):
+        """실수를 발견했을 때 두 호스트는 같은 복구 지침을 읽고 시작 문맥에는 복구 절차를 싣지 않는다."""
+        # Given
+        reference = REPO_ROOT / "instructions/failure-and-maintenance.md"
+        entry = ("Before command retries, repeated failure diagnosis, plugin maintenance, or handling your own mistake, read "
+                 "[failure and maintenance rules]($I/failure-and-maintenance.md).")
+        start = "When you detect a mistake in your own action or output"
+        recovery = reference.read_text(encoding="utf-8")
+
+        # When
+        loaded = contexts()
+
+        # Then
+        self.assertEqual(1, recovery.count(start))
+        for host, context in loaded.items():
+            with self.subTest(host=host):
+                self.assertEqual(1, context.count(entry))
+                self.assertNotIn(start, context)
 
     def test_대화에서_이미_승인하거나_답한_결정은_다시_묻지_않는다(self):
         """이미 진행 의사가 확인되면 다시 묻지 않고, 의견이나 설명만 요청했다면 변경을 승인한 것으로 여기지 않는다."""

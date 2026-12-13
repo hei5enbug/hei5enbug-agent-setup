@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from . import codex_host, collect, command, hook_facts, plugin_export, summarize, transcript
+from . import codex_host, collect, command, hook_facts, plugin_cache, plugin_export, summarize, transcript
 from .caps import MODEL_CAP as ALLOWED_MODELS
 from .caps import normalize
 from .pricing import CODEX_PRICES
@@ -471,12 +471,17 @@ def campaign_runs(run_root: Path, campaign: str, variants: Sequence[str], tasks:
     """Every run of the named variants on applicable hosts: a finished, graded run with its summary and record entry, and any
     other run, whether unfinished, without metrics, ungraded, or with a grading error, as a "not measured" summary."""
     found = []
+    account_roots = plugin_cache.account_roots()
     for row in summarize.load_results(run_root, campaign):
         if row["variant"] not in variants or (tasks and row["task"] not in tasks) or row["host"] not in hosts:
             continue
         host = row["host"]
         spec = make_spec(run_root, campaign, row["task"], row["variant"], int(row["rep"]), host)
         result_dir = spec.result_dir
+        run = read_json(result_dir / "run.json", {})
+        violation = run.get("plugin_cache_access") or plugin_cache.audit(spec, run.get("account_plugin_roots") or account_roots)
+        if violation:
+            raise ConfigError(f"{spec.run_id}: {violation}; rerun this cell before recording")
         exports = run_exports(result_dir)
 
         def add(item: dict[str, Any]) -> None:

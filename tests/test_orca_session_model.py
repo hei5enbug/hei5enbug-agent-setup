@@ -34,7 +34,7 @@ class CodexWorkerRowTest(unittest.TestCase):
             return orca_session_model.codex_worker_text(REGISTRY)
 
     def test_auto와_Sonnet_경로는_난이도별_모델을_알리고_고정_모델은_그_모델만_알린다(self):
-        """auto와 claude-sonnet-5-5는 gpt-6-luna와 gpt-6.2-sol을 난이도 규칙으로, gpt-6.1-terra는 xhigh와 함께 그것만 적는다."""
+        """auto와 claude-sonnet-5-5는 각 작업 칸의 모델과 강도를 알리고, 고정 설정은 지정한 모델과 강도만 알린다."""
         # Given
         luna = "gpt-6-luna"
         sol = "gpt-6.2-sol"
@@ -49,12 +49,30 @@ class CodexWorkerRowTest(unittest.TestCase):
         # Then
         self.assertEqual(default, auto)
         for text in (auto, sonnet):
-            self.assertIn(f"`{luna}` for a closed, non-hard assignment", text)
-            self.assertIn(f"`{sol}` otherwise", text)
-            self.assertNotIn(terra_model, text)
+            self.assertIn(f"closed: `{luna}` at `high`", text)
+            self.assertIn(f"open: `{sol}` at `high`", text)
+            self.assertIn(f"closed-hard: `{terra_model}` at `xhigh`", text)
+            self.assertIn(f"open-hard: `{sol}` at `xhigh`", text)
         self.assertIn(f"`{terra_model}` at `xhigh`", terra)
         self.assertNotIn(luna, terra)
         self.assertNotIn(sol, terra)
+
+    def test_자동_경로는_서로_다른_GPT_모델이_세_개여도_각_칸을_안내한다(self):
+        """세 모델의 순서가 달라도 각 작업 칸의 GPT 모델과 사고 강도를 표시한다."""
+        # Given
+        registry = {**REGISTRY, "runner": {"worker_routes": {
+            "open": {"fallback": {"model": "gpt-6.2-sol", "effort": "high"}},
+            "closed-hard": {"primary": {"model": "gpt-6.1-terra", "effort": "xhigh"}},
+            "closed": {"primary": {"model": "gpt-6-luna", "effort": "high"}},
+        }}}
+
+        # When
+        text = orca_session_model.codex_worker_text(registry)
+
+        # Then
+        self.assertIn("closed-hard: `gpt-6.1-terra` at `xhigh`", text)
+        self.assertIn("open: `gpt-6.2-sol` at `high`", text)
+        self.assertIn("closed: `gpt-6-luna` at `high`", text)
 
     def test_시작_차단_사유는_Codex_고용_worker_행과_다른_세션_행의_gpt_sol_핀을_함께_적는다(self):
         """사유는 pin을 참조해 다른 세션 행에 gpt-sol 핀을 적고, 작업자 행에는 설정이 정한 모델을 적는다."""
@@ -67,7 +85,7 @@ class CodexWorkerRowTest(unittest.TestCase):
         # Then
         self.assertIn("names no model", reason)
         self.assertIn(f"`{pin}` at `high` in Codex", reason)
-        self.assertIn("for a closed, non-hard assignment", reason)
+        self.assertIn("closed: `gpt-6-luna`", reason)
 
 
 if __name__ == "__main__":

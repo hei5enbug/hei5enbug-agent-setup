@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from .transcript import assignment_paths, leading_cd, read_jsonl, role_runner_status
+from .transcript import assignment_paths, build_tool_calls, leading_cd, read_jsonl, role_runner_status, role_runner_statuses
 
 ROLLOUT_MARGIN_BEFORE = timedelta(seconds=5)
 ROLLOUT_MARGIN_AFTER = timedelta(seconds=120)
@@ -171,12 +172,13 @@ def runner_transcript_paths(tool_calls: list[dict[str, Any]]) -> list[tuple[str,
     """(role, transcript path) of every Claude role_runner session named by a status line, in first-seen order."""
     found: list[tuple[str, Path]] = []
     for call in tool_calls:
-        status = role_runner_status(str(call.get("result_text", "")))
-        evidence = status.get("evidence") if status else None
-        if status and status.get("runner") == "claude" and isinstance(evidence, dict) and evidence.get("transcript"):
-            entry = (str(status.get("role") or "unknown"), Path(str(evidence["transcript"])))
-            if entry not in found:
-                found.append(entry)
+        for status in role_runner_statuses(str(call.get("result_text", ""))):
+            evidence = status.get("evidence")
+            if status.get("runner") == "claude" and isinstance(evidence, dict) and evidence.get("transcript"):
+                role = str(status.get("role") or "unknown")
+                entry = (role if re.fullmatch(r"[\w-]+", role) else "unknown", Path(str(evidence["transcript"])))
+                if entry not in found:
+                    found.append(entry)
     return found
 
 
@@ -184,14 +186,23 @@ def collect_runner_transcripts(tool_calls: list[dict[str, Any]], destination: Pa
     """Copy the transcripts of Claude role_runner sessions to <role>-<n>.jsonl; return the copied names."""
     copied: list[str] = []
     counts: dict[str, int] = {}
-    for role, source in runner_transcript_paths(tool_calls):
-        if not source.is_file():
+    pending = runner_transcript_paths(tool_calls)
+    seen: set[Path] = set()
+    for role, source in pending:
+        resolved = source.resolve()
+        if resolved in seen or resolved.suffix != ".jsonl" or not resolved.is_file():
             continue
+        seen.add(resolved)
         counts[role] = counts.get(role, 0) + 1
         name = f"{role}-{counts[role]}.jsonl"
         destination.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, destination / name)
+        shutil.copy2(resolved, destination / name)
         copied.append(name)
+        subagents = resolved.parent / resolved.stem / "subagents"
+        if subagents.is_dir():
+            shutil.copytree(subagents, destination / Path(name).stem / "subagents", dirs_exist_ok=True)
+        calls = build_tool_calls(read_jsonl(resolved), load_subagents(subagents))
+        pending.extend(runner_transcript_paths(calls))
     return copied
 
 

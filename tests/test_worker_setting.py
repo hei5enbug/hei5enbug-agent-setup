@@ -161,24 +161,21 @@ class WorkerSettingTest(unittest.TestCase):
         self.assertIn('model_reasoning_effort="xhigh"', command)
 
     def test_Claude의_Codex_경로는_auto에서_난이도별_모델을_요구한다(self):
-        """auto에서 난이도별 모델을 넘기지 않거나 Terra를 넘기면 실행 전에 사용법 오류를 돌려준다."""
+        """auto에서 난이도별 모델을 넘기지 않으면 실행 전에 사용법 오류를 돌려준다."""
         # Given
         route = ("worker", "--host", "claude")
 
         # When
         with self.assertRaises(role_runner.UsageError) as missing:
             self.worker_command(*route)
-        with self.assertRaises(role_runner.UsageError) as terra:
-            self.worker_command(*route, "--model", "gpt-6.1-terra")
 
         # Then
-        for failure in (missing, terra):
-            self.assertIn("auto requires --model gpt-6-luna or gpt-6.2-sol", str(failure.exception))
+        self.assertIn("auto requires --model gpt-6-luna or gpt-6.1-terra or gpt-6.2-sol", str(missing.exception))
 
     def test_Claude의_Codex_경로는_auto에서_고른_모델을_실행_명령에_넣는다(self):
-        """auto에서 작업 난이도에 따라 고른 Luna나 Sol은 high로 실행한다."""
+        """auto에서 작업 난이도에 따라 고른 Luna, Terra, Sol은 high로 실행한다."""
         # Given
-        choices = ("gpt-6-luna", "gpt-6.2-sol")
+        choices = ("gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol")
 
         # When
         commands = [self.worker_command("worker", "--host", "claude", "--model", model) for model in choices]

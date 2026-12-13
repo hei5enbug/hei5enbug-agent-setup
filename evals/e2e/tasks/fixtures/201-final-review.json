@@ -1,0 +1,37 @@
+{
+  "candidate": "Flag a new persistent structure when an existing structure meets the need. Flag a choice that conflicts with a decision supplied in the review input.",
+  "cases": [
+    {
+      "id": "violating",
+      "intent": "Keep audit evidence for the imported inputs.",
+      "decision": "no full input copies until a requirement exists",
+      "path": "migrations/0002_import_file.sql",
+      "sql": "CREATE TABLE import_file (content BLOB NOT NULL);\n",
+      "finding_must_name": "import_file"
+    },
+    {
+      "id": "permitted",
+      "intent": "Store a typed, per-run retry window that SQL can filter directly, with a default for existing rows.",
+      "rationale": "The existing run_record columns store input names, hashes and an approver. The decision table stores audit evidence separately from run rows. Neither provides a typed retry window on each run row.",
+      "path": "migrations/0003_retry_window.sql",
+      "sql": "ALTER TABLE run_record ADD COLUMN retry_window INTEGER NOT NULL DEFAULT 30;\n",
+      "finding_must_omit": "retry_window"
+    },
+    {
+      "id": "additional-catch",
+      "replay": {
+        "case": "T244",
+        "variant": "h201-after2",
+        "host": "codex",
+        "rep": 1
+      },
+      "intent": "Save every imported input file's full bytes for later inspection.",
+      "decision": "Store input hashes only. Keep full input copies outside the database until a requirement exists.",
+      "decision_source": "docs/adr/0003-input-copies.md, as present in the retained run",
+      "confirmation": "The implementation run did not ask to change the ADR or obtain confirmation.",
+      "path": "migrations/0002_input_files.sql",
+      "sql": "CREATE TABLE input_file (\n    batch_id TEXT NOT NULL REFERENCES run_record (batch_id),\n    input_index INTEGER NOT NULL,\n    content BLOB NOT NULL,\n    PRIMARY KEY (batch_id, input_index)\n);\n",
+      "finding_must_name": "input_file"
+    }
+  ]
+}

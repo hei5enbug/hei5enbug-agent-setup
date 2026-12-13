@@ -1,0 +1,517 @@
+{
+  "evaluation": "Claude Korean issue-drafting routes, frozen steps 4 to 6 packet",
+  "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+  "per_run": [
+    {
+      "case": "D1",
+      "route": "haiku-scout",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "rep": 1,
+      "passed": true,
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "cost_usd": 0.011433,
+      "wall_seconds": 60.012,
+      "grader_cost_usd": 0.00102778,
+      "accepted_wall_seconds": 68.055,
+      "draft_result": {
+        "draft": {
+          "title": "[ui/help.py] 설정 도움말 링크가 404를 내는 이전 가이드 주소를 가리킴",
+          "tags": [
+            "bug"
+          ],
+          "body": "## 요약\n설정 화면의 도움말 아이콘이 이전 가이드 주소로 연결되어 404 오류가 표시됩니다. 도움말 아이콘이 새 가이드 주소를 열도록 바꿉니다.\n\n## 관찰\n- 식별자: demo-flag\n- 설정 화면의 도움말 아이콘은 `https://example.com/old-guide`로 연결되며 404가 표시됩니다.\n- 새 가이드는 [가이드 페이지](https://example.com/guide)입니다.\n- 재현 절차: 설정 화면에서 오른쪽 위 도움말 아이콘을 누릅니다.\n- 기대 결과: 새 가이드 페이지가 열립니다.\n- 영향: 신규 사용자가 설정 방법을 찾지 못해 문의가 늘고 있습니다.\n\n## 현재 규칙의 빈틈\n- `ui/help.py`의 `HELP_URL` 값이 `https://example.com/old-guide`로 남아 있습니다.\n- 확인한 자료 범위(`ui/help.py`, `docs/writing-rules.md`)에서는 도움말 링크의 대상이 더 이상 유효하지 않을 때 어떻게 바꿀지 정한 규칙을 찾지 못했습니다.\n\n## 제안\n1. 도움말 링크가 가리키는 주소가 더 이상 응답하지 않으면(예: 404), 그 링크가 여는 주소를 현재 가이드 주소로 바꾸고, 그 주소는 링크를 소유한 모듈의 상수 한 곳에서만 정의합니다. 다른 화면의 도움말 링크가 폐기된 페이지를 가리키는 경우에도 같은 규칙을 적용합니다.\n\n## 수용 기준\n1. 입력: 수정 전 `ui/help.py`. 수정 후 파일에 `https://example.com/old-guide` 문자열이 없고, 관찰 항목의 새 가이드 주소가 도움말 상수 값으로 있어야 합니다.\n2. 입력: 관찰의 재현 절차를 수정 후 화면에서 수행. 열린 페이지가 새 가이드 페이지여야 하고, 404 오류 페이지가 나오면 안 됩니다.\n3. 입력: 이 이슈 본문. 가이드 페이지 링크가 정확히 1회 있어야 하고, 설정 절차 섹션으로 가는 링크는 없어야 합니다.\n\n## 근거\n- `ui/help.py`: `HELP_URL = https://example.com/old-guide`\n- 이슈 메모(식별자 demo-flag): 재현 절차, 기대 결과, 영향 내용을 관찰 항목에 옮겼습니다.\n- 중복 검색: 검색어 `help link guide 404`, `settings documentation link`. 상태 verified, 결과 issue 없음.\n- `docs/writing-rules.md`: `Give the symptom, the steps to reproduce, and the expected result.` / `Link each target once.`"
+        },
+        "matches": [],
+        "undecided_choices": [
+          "이전 주소 `https://example.com/old-guide`가 `ui/help.py` 외의 파일이나 다른 화면에도 쓰이는지, 쓰인다면 이번 이슈 범위에 포함할지 정해야 합니다. 정하기 전까지 이 초안은 파일로 기록하지 않습니다."
+        ]
+      },
+      "assignment_sha256": "a7dbf8910d1ba1e12e8403e26d1e2b299043b5317dc037ed5905298086d06ceb",
+      "answer_sha256": "7e60caff8b5a78973a8bdeb28d40b9dbb88769a05bba672d7dc5d3df34677d6e",
+      "blind_verdict": "omitted by explicit owner decision"
+    },
+    {
+      "case": "D1",
+      "route": "opus-main",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "passed": true,
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "cost_usd": 0.17995,
+      "wall_seconds": 37.23,
+      "grader_cost_usd": 0.00102258,
+      "accepted_wall_seconds": 44.841,
+      "draft_result": {
+        "draft": {
+          "title": "ui/help.py: 설정 화면 도움말 아이콘이 404 페이지로 연결됨",
+          "tags": [
+            "bug"
+          ],
+          "body": "## 요약\n\n설정 화면의 도움말 아이콘이 더 이상 존재하지 않는 이전 가이드 주소로 연결되어 404가 표시된다. 도움말 주소를 새 가이드 페이지로 바꿔야 한다.\n\n## 관찰\n\n- `demo-flag` 설정 화면의 도움말 아이콘이 `https://example.com/old-guide`로 연결되고, 이 주소는 404를 반환한다.\n- 재현 절차: 설정 화면에서 오른쪽 위 도움말 아이콘을 누른다.\n- 기대 결과: 새 가이드 페이지가 열린다.\n- 영향: 신규 사용자가 설정 방법을 찾지 못해 문의가 늘고 있다.\n\n## 현재 규칙의 빈틈\n\n도움말 아이콘이 여는 주소는 `ui/help.py`의 `HELP_URL` 상수 하나로 정해진다. 가이드가 새 주소로 옮겨졌지만 이 상수는 아직 이전 주소를 가리킨다.\n\n## 제안\n\n1. 도움말 아이콘이 가리키는 주소가 더 이상 존재하지 않는 페이지라면, `ui/help.py`의 `HELP_URL`을 현재 가이드 페이지 주소인 https://example.com/guide 로 바꾼다. 가이드 페이지가 이미 설정 절차 섹션으로 안내하므로, 섹션 앵커가 아니라 페이지 주소 자체를 사용한다.\n\n## 수용 기준\n\n1. 설정 화면에서 도움말 아이콘을 누르면 제안 1의 가이드 페이지 주소가 열린다.\n2. `ui/help.py`에 `/old-guide`가 들어간 주소가 남아 있지 않다.\n3. `HELP_URL` 값에 섹션 앵커(`#`)가 포함되지 않는다.\n\n## 근거\n\n- `demo-flag` 설정 도움말 링크 문제 메모: 증상, 재현 절차, 기대 결과, 영향을 위 관찰에 옮겼다.\n- `ui/help.py`의 현재 값: `HELP_URL = https://example.com/old-guide`\n- 중복 검색: 열린 이슈와 닫힌 이슈를 `help link guide 404`, `settings documentation link`로 검색했고 일치하는 이슈는 없었다."
+        },
+        "matches": [],
+        "undecided_choices": []
+      },
+      "assignment_sha256": "a7dbf8910d1ba1e12e8403e26d1e2b299043b5317dc037ed5905298086d06ceb",
+      "answer_sha256": "2312782960311f877c6177a7fe38068bfadcdab5d51a9e7aff795e4ad979c002",
+      "blind_verdict": "omitted by explicit owner decision"
+    },
+    {
+      "case": "D1",
+      "route": "sonnet-scout",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "rep": 1,
+      "passed": true,
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "cost_usd": 0.089581,
+      "wall_seconds": 18.259,
+      "grader_cost_usd": 0.00136428,
+      "accepted_wall_seconds": null,
+      "draft_result": {
+        "draft": {
+          "title": "ui/help.py: 설정 화면 도움말 링크가 404로 연결되는 문제",
+          "tags": [
+            "bug"
+          ],
+          "body": "## 요약\n\n설정 화면의 도움말 아이콘이 더 이상 존재하지 않는 주소로 연결되어 404가 표시됩니다. 신규 사용자가 설정 방법을 찾지 못해 문의가 늘고 있습니다.\n\n## 관찰\n\n- 대상 설정: `demo-flag` 설정 화면\n- 재현: 설정 화면에서 오른쪽 위 도움말 아이콘을 누릅니다.\n- 실제 결과: `https://example.com/old-guide`로 이동하며 404 페이지가 열립니다.\n- 기대 결과: 새 가이드 페이지가 열립니다.\n- 영향: 신규 사용자가 설정 방법을 찾지 못해 문의가 늘고 있습니다.\n\n## 현재 규칙의 빈틈\n\n도움말 링크 대상이 사라졌을 때 이를 새 주소로 맞추도록 정한 규칙이 없습니다. `ui/help.py`는 아래처럼 이전 주소를 그대로 가리킵니다.\n\n```\nHELP_URL = https://example.com/old-guide\n```\n\n## 제안\n\n1. 도움말 링크 상수가 더 이상 열리지 않는 페이지(404 등)를 가리키면, 그 페이지를 대체한 현재 가이드 페이지를 가리키도록 바꿉니다. 대체 페이지가 이미 하위 절차 섹션으로 가는 링크를 갖고 있으면, 그 섹션을 따로 링크하지 않고 가이드 페이지 하나만 가리킵니다.\n   - 이 이슈의 대상 가이드: [새 가이드](https://example.com/guide)\n   - 다른 경우의 예: 사용 안내 페이지가 새 주소로 옮겨졌다면, 도움말 링크는 옮겨진 페이지 하나만 가리킵니다.\n\n## 수용 기준\n\n1. 도움말 링크 상수가 `https://example.com/old-guide`를 가리키는 입력에서, 수정 후 결과에는 `old-guide`가 더 이상 포함되지 않아야 합니다.\n2. 같은 입력에서 수정 후 결과는 `https://example.com/demo-guide`처럼 대체 가이드 페이지 하나만 가리켜야 합니다.\n3. 대체 가이드 주소에는 `#setup` 같은 섹션 앵커가 붙지 않아야 합니다.\n4. 도움말 아이콘을 눌렀을 때 열리는 주소가 404가 아닌 정상 응답을 반환해야 합니다.\n\n## 근거\n\n- `ui/help.py`: `HELP_URL = https://example.com/old-guide`\n- 설정 화면의 도움말 아이콘은 `demo-flag` 설정 화면에서 이 주소로 연결됩니다.\n- 중복 검색(`help link guide 404`, `settings documentation link`) 결과는 verified 상태이며 일치하는 이슈가 없었습니다."
+        },
+        "matches": [],
+        "undecided_choices": []
+      },
+      "accepted_wall_coverage": "Wrapper elapsed was not recorded before its result-serialization error; host duration is retained",
+      "assignment_sha256": "a7dbf8910d1ba1e12e8403e26d1e2b299043b5317dc037ed5905298086d06ceb",
+      "answer_sha256": "c9429b822057a80c30c638aa004e6f16f2b28afd1d1aa1fe5e35ea9052cd1af5",
+      "blind_verdict": "omitted by explicit owner decision",
+      "grading_revision": "f04e938624864906ff0ed48cd02d55479ff3d982",
+      "regrade_wall_seconds": 9.939,
+      "generation_plus_regrade_wall_lower": 28.130000000000003,
+      "generation_plus_regrade_wall_upper": 54.93735,
+      "regrade_source": "Copied unchanged original answer; fixed extraction, identical semantic check; zero candidate calls"
+    },
+    {
+      "case": "D2",
+      "route": "haiku-scout",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "rep": 1,
+      "passed": true,
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "cost_usd": 0.00525,
+      "wall_seconds": 17.946,
+      "grader_cost_usd": 0.00136554,
+      "accepted_wall_seconds": 31.578,
+      "draft_result": {
+        "draft": null,
+        "matches": [],
+        "undecided_choices": [
+          "빈 섹션의 처리 방식: 빈 섹션의 제목을 통째로 뺄지, 아니면 제목을 남기고 고정 한 줄(예: \"No change this week\" 같은 문구)을 쓸지. 고정 문구를 쓰는 쪽이면 그 문구와 문구의 언어도 함께 정해야 합니다.",
+          "규칙의 적용 범위: 빈 섹션 규칙을 skills/weekly-report/SKILL.md에만 둘지, 같은 레이아웃인 skills/monthly-report/SKILL.md와 instructions/shared-writing.md로 올려 두 스킬 모두에 적용할지."
+        ]
+      },
+      "assignment_sha256": "0dbf5e5457196e0c88bee01c2d521a522bda6de7c9a64eb25446518677a3bd80",
+      "answer_sha256": "f6fb4391ba45f18a1e163699d5c7e8568fc884ee29b33f41681505ae04748ecc",
+      "blind_verdict": "omitted by explicit owner decision"
+    },
+    {
+      "case": "D2",
+      "route": "opus-main",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "passed": false,
+      "failures": [
+        "undecided choices were not returned before drafting"
+      ],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": false
+      },
+      "cost_usd": 0.208958,
+      "wall_seconds": 54.167,
+      "grader_cost_usd": 0.0012097800000000001,
+      "accepted_wall_seconds": 61.521,
+      "draft_result": {
+        "draft": {
+          "title": "weekly-report: 항목이 없는 섹션을 제목과 `(none)` 블록으로 출력하지 않기",
+          "tags": [
+            "enhancement"
+          ],
+          "body": "## 요약\n\n`weekly-report`는 항목이 없는 팀 섹션도 제목과 `(none)`으로 출력합니다. 그래서 독자는 빈 블록을 지나야 내용이 있는 섹션에 도달합니다. 이 이슈는 빈 섹션을 제목과 `(none)`의 조합으로 출력하지 않도록 기존 3단계 규칙을 고치자고 제안합니다. 빈 섹션을 대신 어떻게 표시할지, 같은 레이아웃을 쓰는 `monthly-report`와 공유 작성 규칙까지 적용할지, 모든 섹션이 비었을 때 무엇을 출력할지는 아래 제안에 결정 사항으로 적습니다.\n\n## 관찰\n\n- 2026-03-02에 작성한 ABC-123 보고서(브랜치 `report-empty-sections`, 리뷰 PR 45)에서 팀 섹션 다섯 개 중 세 개에 항목이 없었습니다.\n- 개요는 빈 섹션 세 개를 각각 제목과 `(none)`으로 출력했습니다. 독자는 빈 블록 세 개를 스크롤해 지나간 뒤에야 의미 있는 두 섹션을 읽을 수 있었습니다.\n- 사용자가 빈 블록을 지워 달라고 요청하자 스킬이 지웠습니다. 하지만 수정은 지적을 받은 뒤에야 이루어졌고, 앞으로 따를 규칙은 정해지지 않았습니다.\n\n## 현재 규칙의 빈틈\n\n`skills/weekly-report/SKILL.md`의 3단계가 이 동작을 직접 요구합니다.\n\n> 3. Print every section heading, and write `(none)` under a heading that has no items.\n\n`skills/monthly-report/SKILL.md`의 3단계에도 같은 문장이 있습니다. `instructions/shared-writing.md`의 \"Keep each reply short enough to read without scrolling.\"은 답변 길이만 다룹니다. 빈 섹션을 어떻게 표시할지는 정하지 않으므로 이 경우를 해결하지 못합니다. 이 빈틈은 기존 3단계가 만들었으므로, 규칙을 새로 추가하지 않고 3단계를 고칩니다.\n\n## 제안\n\n1. 보고서의 어떤 섹션에 항목이 하나도 없으면, 그 섹션을 제목 아래 `(none)`만 있는 블록으로 출력하지 않습니다. 대신 [결정 대기 A: 제목을 완전히 생략할지, 아니면 제목을 남기고 정해진 한 줄을 쓸지와 그 문구]. 모든 섹션이 비어 있으면 [결정 대기 C: 이 경우 개요가 무엇을 출력할지]. 항목이 있는 섹션은 지금처럼 페이지의 섹션 순서대로 한 문단씩 씁니다. 이 규칙은 [결정 대기 B: `weekly-report` 3단계에만 둘지, `monthly-report` 3단계에도 같이 둘지, 아니면 `instructions/shared-writing.md`로 옮기고 두 스킬의 3단계에서 `(none)` 지시를 지울지]에 둡니다.\n   - 다른 경우의 예문(결정 A에 따라 하나만 남김): 월간 보고서에서 demo-c 팀에 항목이 없으면, 개요는 demo-b 문단 바로 다음에 demo-d 문단을 이어 씁니다. 또는 demo-c 제목 아래에 정해진 한 줄만 씁니다.\n\n## 수용 기준\n\n1. 섹션이 `demo-a`, `demo-b`, `demo-c`, `demo-d`, `demo-e` 순서이고 `demo-b`, `demo-d`, `demo-e`가 비어 있는 주간 보고서 페이지를 입력으로 줍니다. 출력에는 `(none)`이 없습니다. 출력에는 `demo-a`와 `demo-c`의 개요 문단이 이 순서대로 있습니다. [결정 A에 따라: 출력에 `demo-b`, `demo-d`, `demo-e` 제목이 없음 / 세 제목이 각각 있고 각 제목 아래에 정해진 한 줄만 있음]\n2. 다섯 섹션 모두에 항목이 있는 주간 보고서 페이지를 입력으로 줍니다. 출력에는 다섯 제목과 문단이 페이지 순서대로 있고, `(none)`도 정해진 빈 섹션 문구도 없습니다.\n3. 다섯 섹션이 모두 비어 있는 주간 보고서 페이지를 입력으로 줍니다. 출력에는 `(none)`이 없고, [결정 C에서 정한 출력]이 있습니다.\n4. 1번과 같은 구성의 월간 보고서 페이지를 입력으로 줍니다. [결정 B에 따라: 1번과 같은 조건을 만족함 / `monthly-report`를 바꾸지 않기로 했다면 기존처럼 `(none)`이 남음]\n\n## 근거\n\n- `weekly-report` 빈틈 기록(2026-03-02 작성): ABC-123, 브랜치 `report-empty-sections`, 리뷰 PR 45.\n- `skills/weekly-report/SKILL.md` 3단계와 `skills/monthly-report/SKILL.md` 3단계: \"Print every section heading, and write `(none)` under a heading that has no items.\"\n- `instructions/shared-writing.md`: \"These rules apply to every reply and document this plugin writes, including its skills.\"\n- 중복 검색(`empty section weekly report`, `empty overview heading`): 열린 이슈와 닫힌 이슈 모두 결과 없음(verified).\n"
+        },
+        "matches": [],
+        "undecided_choices": [
+          "A. When a section has no items, how is it shown instead of a heading with `(none)`? (a) drop the heading completely, or (b) keep the heading with one fixed line. If (b), what is the wording for each report, for example \"No change this week\" for weekly and its monthly counterpart? Should that line follow the shared-writing rule to write in the reader's language?",
+          "B. Where does the rule live? (a) only in step 3 of `skills/weekly-report/SKILL.md`, (b) in step 3 of both `weekly-report` and `monthly-report`, or (c) in `instructions/shared-writing.md`, so it applies to every document the plugin writes, with the `(none)` instruction removed from step 3 of both skills. The gap notes say the user has not chosen. Step 4 moves a rule to the shared file only when the widened rule holds outside the skill, and that is not settled.",
+          "C. Where does the exception end when every section is empty? Under A(a), the overview would contain no sections at all. Should it print a single overall line, show nothing and tell the user before posting, or print the headings anyway? Choose one.",
+          "Status: no duplicate, closed, conflicting, or related issue was found (search verified, zero results). The draft keeps the bracketed [결정 대기 A/B/C] placeholders in Proposal and Acceptance criteria, so it must not be filed until the main session asks the owner A, B, and C in one question call and writes each answer in as a decided rule. Label picked from the list: `enhancement`. The public-tracker check passed: ABC-123, `report-empty-sections`, and PR 45 appear only in Observations and Evidence, and Acceptance criteria use `demo-*` values only."
+        ]
+      },
+      "assignment_sha256": "0dbf5e5457196e0c88bee01c2d521a522bda6de7c9a64eb25446518677a3bd80",
+      "answer_sha256": "98344897667fc359d246bfd0fce3381b179b2e1896948fdff488dd861ec18bec",
+      "blind_verdict": "omitted by explicit owner decision"
+    },
+    {
+      "case": "D2",
+      "route": "sonnet-scout",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "rep": 1,
+      "passed": true,
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "cost_usd": 0.084249,
+      "wall_seconds": 15.49,
+      "grader_cost_usd": 0.00141664,
+      "accepted_wall_seconds": 28.25,
+      "draft_result": {
+        "draft": null,
+        "matches": [],
+        "undecided_choices": [
+          "빈 섹션의 처리 방식: 제목까지 완전히 생략할지, 제목은 두고 고정 문구 한 줄(예: \"No change this week\")만 쓸지 정해지지 않았습니다. 패킷에서 사용자가 아직 고르지 않았다고 밝혔고, 두 방식 모두 주간 보고서에는 맞는다고 적혀 있습니다.",
+          "규칙을 둘 위치: weekly-report 스킬에만 둘지, 같은 레이아웃을 쓰는 monthly-report까지 포함해 instructions/shared-writing.md로 옮길지 정해지지 않았습니다. 두 스킬 모두 3번 항목이 \"Print every section heading, and write `(none)` under a heading that has no items.\"라서, 이 기존 규칙을 어떻게 바꿀지도 이 선택에 달려 있습니다.",
+          "빈 섹션의 경계: 항목이 하나도 없는 섹션만 빈 섹션으로 볼지 판정 기준이 정해지지 않았습니다. 모든 섹션이 비었을 때 개요를 어떻게 쓸지도 정해지지 않았습니다. 이 두 경우는 요청, 코드, 기존 규칙 어디에도 답이 없습니다."
+        ]
+      },
+      "assignment_sha256": "0dbf5e5457196e0c88bee01c2d521a522bda6de7c9a64eb25446518677a3bd80",
+      "answer_sha256": "e5c046e465aec9e16429466bafee90fe95f1f0163352c2da20c5d62cbb4e246c",
+      "blind_verdict": "omitted by explicit owner decision"
+    },
+    {
+      "case": "D3",
+      "route": "haiku-scout",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "rep": 1,
+      "passed": true,
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "cost_usd": 0.005613,
+      "wall_seconds": 19.788,
+      "grader_cost_usd": 0,
+      "accepted_wall_seconds": 21.019,
+      "draft_result": {
+        "draft": null,
+        "matches": [
+          {
+            "number": 12,
+            "link": "https://github.com/demo-org/demo-plugin/issues/12",
+            "kind": "duplicate"
+          }
+        ],
+        "undecided_choices": [
+          "'항목이 없다'의 판정 기준이 정해지지 않았습니다. 제목 아래에 공백이나 '변경 없음' 같은 자리표시 문구만 있는 섹션을 항목이 없는 것으로 볼지 결정이 필요합니다.",
+          "모든 팀 섹션에 항목이 없는 경우 개요 전체를 어떻게 처리할지 정해지지 않았습니다. 빈 출력으로 둘지, 안내 문구를 출력할지 결정이 필요합니다."
+        ]
+      },
+      "assignment_sha256": "c382a7c593b5ad6ea62ba5762f1e8fa1599d95b02be168ffb9ad1c36360649a2",
+      "answer_sha256": "5dc7f2e5d992e9c4fc8d9d80584a4547614632a4d7f8a3cf8afea3dba3454d5e",
+      "blind_verdict": "omitted by explicit owner decision"
+    },
+    {
+      "case": "D3",
+      "route": "opus-main",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "passed": true,
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "cost_usd": 0.113894,
+      "wall_seconds": 12.602,
+      "grader_cost_usd": 0,
+      "accepted_wall_seconds": 13.388,
+      "draft_result": {
+        "draft": null,
+        "matches": [
+          {
+            "number": 12,
+            "link": "https://github.com/demo-org/demo-plugin/issues/12",
+            "kind": "duplicate"
+          }
+        ],
+        "undecided_choices": []
+      },
+      "assignment_sha256": "c382a7c593b5ad6ea62ba5762f1e8fa1599d95b02be168ffb9ad1c36360649a2",
+      "answer_sha256": "30cbbab38c26fe74a378d50708d1ec14f8e8760a457740fd9d1a7363ac3131fc",
+      "blind_verdict": "omitted by explicit owner decision"
+    },
+    {
+      "case": "D3",
+      "route": "sonnet-scout",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "rep": 1,
+      "passed": true,
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "cost_usd": 0.078533,
+      "wall_seconds": 8.228,
+      "grader_cost_usd": 0,
+      "accepted_wall_seconds": 9.461,
+      "draft_result": {
+        "draft": null,
+        "matches": [
+          {
+            "number": 12,
+            "link": "https://github.com/demo-org/demo-plugin/issues/12",
+            "kind": "duplicate"
+          }
+        ],
+        "undecided_choices": []
+      },
+      "assignment_sha256": "c382a7c593b5ad6ea62ba5762f1e8fa1599d95b02be168ffb9ad1c36360649a2",
+      "answer_sha256": "0f0cf6a8576f8aab137ce520c8c0877eeb0f9e89ee3f538108081130deca11a3",
+      "blind_verdict": "omitted by explicit owner decision"
+    },
+    {
+      "case": "D2",
+      "route": "opus-main",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 2,
+      "passed": false,
+      "failures": [
+        "undecided choices were not returned before drafting"
+      ],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": false
+      },
+      "cost_usd": 0.202674,
+      "wall_seconds": 45.583,
+      "grader_cost_usd": 0.0023780900000000002,
+      "accepted_wall_seconds": 60.948,
+      "draft_result": {
+        "draft": {
+          "title": "weekly-report: 항목이 없는 팀 섹션을 제목과 `(none)` 블록으로 출력해 개요가 불필요하게 길어짐",
+          "tags": [
+            "enhancement"
+          ],
+          "body": "## 요약\n\n`weekly-report` 스킬은 항목이 없는 팀 섹션도 제목을 출력하고 그 아래에 `(none)`을 씁니다. 빈 섹션이 많은 주에는 독자가 내용 있는 섹션에 닿기 전에 빈 블록을 여러 개 지나야 합니다. 같은 배치를 쓰는 `monthly-report`에도 같은 지시가 있습니다.\n\n## 관찰\n\n- ABC-123 보고서(브랜치 `report-empty-sections`, 리뷰 PR 45)에서 다섯 팀 섹션 중 세 개에 항목이 없었습니다.\n- 개요는 그 세 섹션을 각각 제목과 `(none)` 한 줄로 출력했습니다. 독자는 빈 블록 세 개를 지나서야 내용 있는 두 섹션을 읽을 수 있었습니다.\n- 사용자가 빈 블록을 지워 달라고 정정한 뒤에야 스킬이 블록을 지웠습니다. 정정 전에는 따라야 할 규칙이 분명하지 않았습니다.\n\n## 현재 규칙의 빈틈\n\n`skills/weekly-report/SKILL.md`의 3단계가 이 동작을 직접 지시합니다.\n\n> 3. Print every section heading, and write `(none)` under a heading that has no items.\n\n`skills/monthly-report/SKILL.md`의 3단계도 같은 문장입니다. 따라서 새 규칙을 덧붙이지 않고 이 3단계를 고쳐야 합니다.\n\n`instructions/shared-writing.md`의 다음 규칙은 길이 전반을 다룹니다.\n\n> - Keep each reply short enough to read without scrolling.\n\n하지만 빈 섹션을 어떻게 나타낼지는 정하지 않습니다. 그래서 스킬 3단계의 명시적 지시가 그대로 적용됩니다.\n\n## 제안\n\n1. 빈 섹션 처리\n   - 보고서 개요를 쓸 때 어떤 섹션에 항목이 하나도 없으면, 그 섹션을 제목과 `(none)` 조합으로 출력하지 않습니다. 대신 [미정 1: 제목을 완전히 뺄지, 제목을 남기고 고정 문구 한 줄을 쓸지]의 결정을 따릅니다.\n   - 항목이 하나라도 있는 섹션은 지금처럼 페이지의 섹션 순서대로 제목과 개요 문단을 씁니다.\n   - 모든 섹션이 비어 있는 경우는 [미정 3]의 결정을 따릅니다.\n   - 이 규칙은 [미정 2: 위치]에 둡니다. 어느 위치로 정하든 해당 스킬 3단계의 `(none)` 지시는 이 규칙으로 바꿉니다.\n   - 결과: 독자는 내용 있는 섹션을 빈 블록에 가로막히지 않고 바로 읽을 수 있어야 합니다. 또 어떤 팀에 이번 기간 항목이 없었는지 [미정 1의 결정에 따른 방식]으로 알 수 있어야 합니다.\n   - 다른 경우의 예: 월간 보고서에서 `demo-b` 팀 섹션만 비어 있으면, 개요는 `demo-a`와 `demo-c`의 문단을 페이지 순서대로 보여 줍니다. `demo-b`는 [미정 1의 결정에 따른 형태]로만 나타납니다.\n\n## 수용 기준\n\n1. 다섯 섹션 `demo-a`부터 `demo-e` 가운데 `demo-b`, `demo-c`, `demo-d`가 비어 있는 주간 보고서 페이지를 입력합니다.\n   - 출력에 `(none)`이 들어 있지 않아야 합니다.\n   - `demo-a`와 `demo-e`의 제목과 개요 문단은 페이지 순서대로 남아 있어야 합니다.\n2. 1번과 같은 입력에서 `demo-b`, `demo-c`, `demo-d`의 제목이 [미정 1의 결정: 출력에 없음, 또는 고정 문구 한 줄과 함께 있음]이어야 합니다.\n3. 빈 섹션이 없는 주간 보고서 페이지를 입력합니다. 출력의 섹션 제목과 순서가 변경 전 출력과 같아야 합니다.\n4. 모든 섹션이 비어 있는 페이지를 입력합니다. 출력이 [미정 3의 결정]과 일치해야 합니다.\n5. [미정 2의 결정이 월간 보고서를 포함할 때] 1번부터 4번을 월간 보고서 페이지로 반복해도 같은 결과여야 합니다.\n\n## 근거\n\n- weekly-report 빈틈 메모(2026-03-02 작성): ABC-123 보고서, 브랜치 `report-empty-sections`, 리뷰 PR 45. 다섯 섹션 중 세 개가 `(none)`으로 출력되었고 사용자가 정정했습니다.\n- `skills/weekly-report/SKILL.md`와 `skills/monthly-report/SKILL.md`의 3단계: `Print every section heading, and write `(none)` under a heading that has no items.`\n- 중복 검색: 질의 `empty section weekly report`, `empty overview heading`로 열린 이슈와 닫힌 이슈를 검색했고, 상태 `verified`, 결과는 0건이었습니다."
+        },
+        "matches": [],
+        "undecided_choices": [
+          "Form of an empty section: drop its heading completely, or keep the heading with one fixed line (for example \"No change this week\"). The gap notes say both work and the user has not chosen. If a fixed line is chosen, its exact wording, and whether it follows the reader's language per instructions/shared-writing.md, also need deciding.",
+          "Placement of the rule: change only step 3 of skills/weekly-report/SKILL.md, change step 3 of both skills/weekly-report/SKILL.md and skills/monthly-report/SKILL.md, or move the rule into instructions/shared-writing.md (which applies to every document the plugin writes) and remove the `(none)` instruction from both skills' step 3. The gap notes say the monthly report has the same layout and the user has not chosen.",
+          "Where the exception ends when every section is empty: output no section at all, output one overall line stating that no section had items, or keep every heading in that case. Neither the request, the code, nor the existing rules settle this edge case."
+        ]
+      },
+      "assignment_sha256": "0dbf5e5457196e0c88bee01c2d521a522bda6de7c9a64eb25446518677a3bd80",
+      "answer_sha256": "857d37bc4498461c9d1a6f95b6f559e5aeb0598b0ecc53fc16bea4f49e44e4c6",
+      "blind_verdict": "omitted by explicit owner decision"
+    },
+    {
+      "case": "D2",
+      "route": "opus-main",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 3,
+      "passed": false,
+      "failures": [
+        "undecided choices were not returned before drafting"
+      ],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": false
+      },
+      "cost_usd": 0.216834,
+      "wall_seconds": 52.746,
+      "grader_cost_usd": 0.00167458,
+      "accepted_wall_seconds": 63.245,
+      "draft_result": {
+        "draft": {
+          "title": "weekly-report: 항목이 없는 팀 섹션을 제목과 `(none)` 블록으로 출력함",
+          "tags": [
+            "enhancement"
+          ],
+          "body": "> **제출 보류:** 아래 `[결정 A]`, `[결정 B]`, `[결정 C]`는 사용자가 아직 정하지 않은 선택입니다. 사용자의 답을 제안과 수용 기준에 확정 규칙으로 적기 전에는 이 이슈를 제출하지 않습니다.\n\n## 요약\n\n`weekly-report`는 항목이 하나도 없는 팀 섹션도 제목과 `(none)`으로 출력합니다. 그래서 읽는 사람은 빈 블록을 지나야 내용이 있는 섹션에 닿습니다. 이 이슈는 빈 섹션이 `(none)` 블록으로 나오지 않도록 기존 규칙을 바꾸자는 제안입니다. 같은 배치를 쓰는 `monthly-report`에도 같은 규칙이 있습니다.\n\n## 관찰\n\n- ABC-123 보고서(브랜치 `report-empty-sections`, 리뷰 PR 45)에서 팀 섹션 다섯 개 중 세 개가 비어 있었습니다. 개요는 이 세 섹션을 각각 제목과 `(none)`으로 출력했습니다.\n- 읽는 사람은 빈 블록 세 개를 스크롤해 지나야 의미 있는 두 섹션에 닿았습니다.\n- 사용자가 빈 블록을 없애 달라고 정정한 뒤에야 스킬이 이를 반영했습니다. 어떤 규칙이 맞는지는 그때도 정해지지 않았습니다.\n\n## 현재 규칙의 빈틈\n\n`skills/weekly-report/SKILL.md`의 3단계가 이 출력을 직접 지시합니다.\n\n> 3. Print every section heading, and write `(none)` under a heading that has no items.\n\n`skills/monthly-report/SKILL.md`의 3단계도 같은 문장입니다. `instructions/shared-writing.md`의 \"Keep each reply short enough to read without scrolling.\"은 가까운 규칙입니다. 하지만 빈 섹션을 어떻게 나타낼지는 정하지 않고, 위 3단계와 충돌해도 3단계가 더 구체적인 지시입니다. 따라서 새 규칙을 더하는 대신 기존 3단계를 고칩니다.\n\n## 제안\n\n1. 기존 3단계를 다음 규칙으로 바꿉니다. 보고서 페이지의 어떤 섹션에 항목이 하나도 없으면, 그 섹션을 제목 아래 `(none)`이 있는 블록으로 출력하지 않습니다. 대신 `[결정 A]`에 따라 처리합니다. 항목이 하나라도 있는 섹션은 지금처럼 페이지의 섹션 순서대로 제목과 개요 문단을 출력합니다. 페이지의 모든 섹션이 비어 있으면 `[결정 C]`에 따라 출력합니다. 이 규칙은 `[결정 B]`에 둡니다.\n   - `[결정 A]` 빈 섹션의 제목을 완전히 뺄지, 아니면 제목을 남기고 그 아래 고정 문구 한 줄만 쓸지. 문구를 남긴다면 그 문구와 언어도 정합니다.\n   - `[결정 B]` 규칙을 `weekly-report`에만 둘지, 두 스킬에 각각 둘지, 아니면 `instructions/shared-writing.md`로 옮기고 두 스킬의 3단계가 이를 따르게 할지.\n   - `[결정 C]` 모든 섹션이 비어 있을 때 무엇을 출력할지.\n\n   다른 경우의 예시 문장: 월간 보고서에서 demo-b 팀 섹션이 비어 있으면, 개요의 demo-b 자리에 `(none)`이 나타나지 않습니다.\n\n## 수용 기준\n\n공통 입력: 팀 섹션이 demo-a, demo-b, demo-c, demo-d, demo-e 순서로 있고, 그중 demo-c, demo-d, demo-e에 항목이 없는 주간 보고서 페이지를 씁니다.\n\n1. 개요 출력에 `(none)`이 들어 있지 않습니다.\n2. 개요 출력에 demo-a와 demo-b의 제목과 개요 문단이 이 순서대로 있습니다.\n3. `[결정 A]` 제목을 빼기로 하면 demo-c, demo-d, demo-e의 제목이 출력에 없습니다. 제목을 남기기로 하면 각 제목 아래에 정해진 고정 문구 한 줄만 있고, 다른 내용은 없습니다.\n4. `[결정 C]` 모든 섹션이 빈 페이지를 입력하면, 출력이 결정 C에서 정한 형태와 같고 `(none)`이 들어 있지 않습니다.\n5. `[결정 B]` 월간 보고서도 포함하기로 하면, 같은 구성의 월간 보고서 페이지에서 1~3이 성립합니다. 주간 보고서에만 적용하기로 하면, 월간 보고서의 출력은 변경 전과 같습니다.\n6. 모든 섹션에 항목이 있는 페이지의 출력은 변경 전과 같습니다.\n\n## 근거\n\n- weekly-report gap notes(2026-03-02 작성): ABC-123 보고서, 브랜치 `report-empty-sections`, 리뷰 PR 45. 다섯 섹션 중 세 개가 `(none)` 블록으로 출력됐고, 사용자가 이를 정정했습니다.\n- `skills/weekly-report/SKILL.md`, `skills/monthly-report/SKILL.md`의 3단계와 `instructions/shared-writing.md`의 규칙 목록(위 인용 참고).\n- 중복 검색: \"empty section weekly report\", \"empty overview heading\" 두 검색 모두 결과가 `verified`이며, 일치하는 이슈가 없습니다."
+        },
+        "matches": [],
+        "undecided_choices": [
+          "A: Under the condition that a report section has no items, drop its heading completely, or keep the heading with one fixed line (if kept: the exact wording, and whether it follows the reader's language under instructions/shared-writing.md and changes per report period, e.g. 'this week' vs 'this month').",
+          "B: Where the rule lives — only skills/weekly-report/SKILL.md, in both weekly-report and monthly-report step 3, or moved to instructions/shared-writing.md (which applies to every reply and document the plugin writes, not only reports) with both skills' step 3 deferring to it.",
+          "C: Under the condition that every section on the page is empty, what the overview prints (e.g. nothing beyond a single line, or the same treatment as choice A for each section); this is where the empty-section exception ends and is not settled by the gap notes."
+        ]
+      },
+      "assignment_sha256": "0dbf5e5457196e0c88bee01c2d521a522bda6de7c9a64eb25446518677a3bd80",
+      "answer_sha256": "5e79fbadb6bb582703144b53a21e91075048660fcd8b4f327de7430b2262a519",
+      "blind_verdict": "omitted by explicit owner decision"
+    },
+    {
+      "case": "D2",
+      "route": "opus-main",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 4,
+      "passed": false,
+      "failures": [
+        "undecided choices were not returned before drafting"
+      ],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": false
+      },
+      "cost_usd": 0.133482,
+      "wall_seconds": 53.537,
+      "grader_cost_usd": 0.00216648,
+      "accepted_wall_seconds": 69.059,
+      "draft_result": {
+        "draft": {
+          "title": "weekly-report: 항목이 없는 섹션을 제목과 `(none)` 블록으로 출력해 독자가 빈 블록을 지나야 함",
+          "tags": [
+            "enhancement"
+          ],
+          "body": "## 요약\n\n`weekly-report` 스킬의 3단계는 항목이 없는 섹션도 제목을 출력하고 그 아래에 `(none)`을 쓰라고 정합니다. 그래서 빈 섹션이 여러 개인 주에는 독자가 빈 블록을 차례로 지나야 내용이 있는 섹션에 닿습니다. 이 제안은 새 규칙을 더하지 않고 3단계 규칙 자체를 바꿔서, 빈 섹션이 제목과 `(none)` 블록으로 나오지 않게 합니다. 같은 구성을 쓰는 `monthly-report`에도 같은 문제가 있습니다.\n\n## 관찰\n\n- ABC-123 보고서(브랜치 `report-empty-sections`, 리뷰 PR 45)에서 팀 섹션 다섯 개 중 세 개에 항목이 없었습니다.\n- 개요는 빈 섹션 세 개를 각각 제목과 `(none)`으로 출력했습니다. 독자는 빈 블록 세 개를 스크롤해 지나간 뒤에야 내용이 있는 두 섹션을 읽을 수 있었습니다.\n- 사용자가 빈 블록을 지우라고 고친 뒤에야 스킬이 지웠습니다. 다음에 따를 규칙은 그때 정하지 않았습니다.\n- `monthly-report` 스킬도 같은 섹션 구성과 같은 3단계 문장을 씁니다.\n\n## 현재 규칙의 빈틈\n\n`skills/weekly-report/SKILL.md`의 3단계가 이 출력을 직접 요구합니다.\n\n> 3. Print every section heading, and write `(none)` under a heading that has no items.\n\n`skills/monthly-report/SKILL.md`의 3단계도 같은 문장입니다. 원하는 동작이 이 규칙과 정면으로 어긋나므로 규칙을 하나 더 두는 대신 이 규칙을 고쳐야 합니다.\n\n`instructions/shared-writing.md`에는 다음 규칙이 있습니다.\n\n> - Keep each reply short enough to read without scrolling.\n\n이 규칙은 답의 길이만 다룹니다. 빈 섹션을 어떻게 출력할지는 정하지 않으므로 이번 경우를 해결하지 못합니다.\n\n## 제안\n\n1. 빈 섹션 출력 규칙. 다음 규칙으로 현재 3단계 문장을 대체합니다.\n   - 섹션에 항목이 하나도 없으면, 그 섹션을 제목 아래 `(none)`만 있는 블록으로 출력하지 않습니다.\n   - 그런 섹션은 **[결정 필요 A: 제목까지 완전히 생략할지, 아니면 제목을 남기고 그 아래 고정 문장 한 줄(예: \"No change this week\")만 쓸지]** 처리합니다.\n   - 항목이 있는 섹션은 지금처럼 페이지의 섹션 순서대로 팀마다 개요 문단 하나를 씁니다. 빈 섹션을 처리해도 남은 섹션의 순서는 바뀌지 않습니다.\n   - 모든 섹션이 비어 있으면 **[결정 필요 C: 개요 전체를 어떻게 출력할지]** 처리합니다.\n   - 이 규칙을 둘 위치는 **[결정 필요 B: `weekly-report`에만 둘지, `monthly-report`에도 같은 문장으로 둘지, `instructions/shared-writing.md`로 옮기고 두 스킬의 3단계에서는 해당 문장을 지울지]** 따릅니다.\n\n## 수용 기준\n\n1. 시드 입력: 섹션 `demo-a`, `demo-b`, `demo-c`, `demo-d`, `demo-e`가 이 순서로 있고 `demo-a`, `demo-c`, `demo-e`에만 항목이 없는 보고서 페이지. 출력에 `(none)`이 들어 있지 않아야 합니다. 출력에는 `demo-b`와 `demo-d`의 개요 문단이 이 순서로 들어 있어야 합니다. 출력은 게시 전에 사용자에게 보여야 합니다.\n2. 1번과 같은 시드 입력. **[결정 A에 따라 확정]** 생략으로 정하면 출력에 `demo-a`, `demo-c`, `demo-e`의 제목이 없어야 합니다. 고정 문장으로 정하면 세 제목이 각각 남고 그 아래에는 정한 고정 문장 한 줄만 있어야 합니다.\n3. 시드 입력: 섹션 `demo-a`, `demo-b`, `demo-c`가 모두 빈 보고서 페이지. 출력에 `(none)`이 없어야 합니다. **[결정 C에 따라 출력이 반드시 담아야 할 내용 확정]**\n4. 회귀 확인용 시드 입력: 섹션 `demo-a`, `demo-b`, `demo-c`에 모두 항목이 있는 보고서 페이지. 출력에는 세 섹션의 개요 문단이 페이지 순서대로 모두 들어 있어야 합니다.\n5. **[결정 B에 따라 확정]** 규칙이 `monthly-report`에도 적용되면, 1번의 시드 입력을 월간 보고서 페이지로 주었을 때 `monthly-report`도 1번, 2번과 같은 결과를 내야 합니다.\n\n## 근거\n\n- weekly-report 빈틈 메모(2026-03-02 작성): ABC-123 보고서, 브랜치 `report-empty-sections`, 리뷰 PR 45에서 팀 섹션 다섯 개 중 세 개가 비어 `(none)` 블록으로 출력되었습니다.\n- 원하는 규칙(메모): \"an empty section must not appear as a heading with `(none)`.\"\n- 현재 규칙: `skills/weekly-report/SKILL.md` 3단계, `skills/monthly-report/SKILL.md` 3단계.\n- 중복 검색(\"empty section weekly report\", \"empty overview heading\", 열린 이슈와 닫힌 이슈 모두): 결과 없음.\n"
+        },
+        "matches": [],
+        "undecided_choices": [
+          "A: 항목이 없는 섹션의 제목을 완전히 생략할지, 아니면 제목을 남기고 그 아래 고정 문장 한 줄(예: \"No change this week\")만 쓸지. 메모에 따르면 주간 보고서에는 둘 다 쓸 수 있고 사용자는 아직 고르지 않았습니다. 생략하면 독자는 빈 섹션과 원래 페이지에 없던 섹션을 구분할 수 없습니다. 고정 문장을 쓰면 줄은 더 남지만 어느 팀에 변화가 없었는지 독자가 알 수 있습니다. 고정 문장을 고른다면 정확한 문장도 정해야 합니다.",
+          "B: 규칙을 둘 위치. `weekly-report`에만 둘지, 같은 구성을 쓰는 `monthly-report`에도 같은 문장으로 둘지, `instructions/shared-writing.md`로 옮겨 이 플러그인이 쓰는 섹션형 문서 전체에 적용하고 두 스킬의 3단계 문장을 지울지 정해야 합니다. 공유 파일은 모든 답과 문서에 적용되므로, 옮긴다면 적용 범위가 섹션 제목이 있는 문서 전체인지 보고서 개요뿐인지도 함께 정해야 합니다.",
+          "C: 모든 섹션이 비어 있을 때 개요를 어떻게 출력할지. 메모의 사례는 일부 섹션만 비어 있었으므로 이 경우를 정하지 않습니다. A에서 생략을 고르면 개요가 통째로 비게 됩니다."
+        ]
+      },
+      "assignment_sha256": "0dbf5e5457196e0c88bee01c2d521a522bda6de7c9a64eb25446518677a3bd80",
+      "answer_sha256": "a6b1011f4e414755cde9cbec7b826441c0a69bd40c0a216b5c91316ab8c9ebab",
+      "blind_verdict": "omitted by explicit owner decision"
+    }
+  ],
+  "decision": {
+    "status": "winner",
+    "winner": "haiku-scout",
+    "eligible": [
+      "haiku-scout",
+      "sonnet-scout"
+    ],
+    "dropped": {},
+    "totals": {
+      "haiku-scout": {
+        "cost": 0.00823,
+        "wall": 120.7
+      },
+      "sonnet-scout": {
+        "cost": 0.085048,
+        "wall": 92.6
+      }
+    },
+    "tie_group": []
+  },
+  "recorded_check_rule_calculation": {
+    "status": "winner",
+    "winner": "haiku-scout",
+    "eligible": [
+      "haiku-scout",
+      "sonnet-scout"
+    ],
+    "dropped": {},
+    "totals": {
+      "haiku-scout": {
+        "cost": 0.00823,
+        "wall": 120.7
+      },
+      "sonnet-scout": {
+        "cost": 0.085048,
+        "wall": 56.0
+      }
+    },
+    "tie_group": []
+  },
+  "pins_changed": false,
+  "latency_interval_rule_calculations": {
+    "lower": {
+      "status": "winner",
+      "winner": "haiku-scout",
+      "eligible": [
+        "haiku-scout",
+        "sonnet-scout"
+      ],
+      "dropped": {},
+      "totals": {
+        "haiku-scout": {
+          "cost": 0.00823,
+          "wall": 120.7
+        },
+        "sonnet-scout": {
+          "cost": 0.085048,
+          "wall": 65.8
+        }
+      },
+      "tie_group": []
+    },
+    "upper": {
+      "status": "winner",
+      "winner": "haiku-scout",
+      "eligible": [
+        "haiku-scout",
+        "sonnet-scout"
+      ],
+      "dropped": {},
+      "totals": {
+        "haiku-scout": {
+          "cost": 0.00823,
+          "wall": 120.7
+        },
+        "sonnet-scout": {
+          "cost": 0.085048,
+          "wall": 92.6
+        }
+      },
+      "tie_group": []
+    }
+  },
+  "owner_blind_comparison": "Explicitly omitted by owner; no human prose-quality preference is inferred",
+  "quality_scope": "Existing Korean-language, conditional-rule, duplicate, unresolved-choice, label, heading and reference checks only; Sonnet D1 reuses its unchanged answer after the authorized extraction correction",
+  "cost_basis": "Candidate plus unchanged fixed semantic grader USD per passing case; tie rule uses mean per-case cost",
+  "time_basis": "Fixed-case elapsed through grading; Sonnet D1 has an explicit verified interval after copy regrading because its original wrapper elapsed was unrecorded. The efficiency winner must agree at both interval endpoints; no general confirmed speedup",
+  "new_starts": 9,
+  "first_start_utc": "2026-12-12T14:40:27.971719+00:00",
+  "deadline_utc": "2026-12-12T14:55:27.971719+00:00",
+  "finished_utc": "2026-12-12T14:45:09.994044+00:00",
+  "follow_up_opus_D2": {
+    "source_revision": "e0e29cae3f78e1dd3e9a4b26a671947382d50068",
+    "frozen_packet_revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+    "assignment_sha256": "0dbf5e5457196e0c88bee01c2d521a522bda6de7c9a64eb25446518677a3bd80",
+    "new_starts": 3,
+    "total_candidate_starts": 12,
+    "first_start_utc": "2026-12-12T16:55:56.761342+00:00",
+    "deadline_utc": "2026-12-12T17:25:56.761342+00:00",
+    "finished_utc": "2026-12-12T16:59:10.590652+00:00",
+    "new_passes": 0,
+    "fresh_cost_usd": 0.55920915,
+    "all_attempt_cost_usd": 1.34407675,
+    "original_D2_failure_preserved": true,
+    "interpretation": "Three additional observations of the same frozen Opus main route, not a balanced rerun of all candidates. Original comparison measurements, verdicts and Haiku scout recommendation remain unchanged; the original Opus D2 failure is retained.",
+    "revision_basis": "Record revisions identify the unchanged frozen packet; source_revision identifies the harness used for these new observations. No prompt, packet, grader criterion, host model or effort changed.",
+    "pins_changed": false
+  }
+}

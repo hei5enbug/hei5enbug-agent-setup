@@ -1,0 +1,10 @@
+{
+  "name": "h200-after2",
+  "ref": "05606659a1981332ca35e68c293ce0f1a0d5b354",
+  "settings": {},
+  "env": {},
+  "extra_args": [],
+  "models": {
+    "codex": "gpt-6.2-sol"
+  }
+}

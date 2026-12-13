@@ -34,13 +34,18 @@ repository README; only its unit tests are.
 
    `settings.json` turns off the installed `hei5enbug-agent-setup@hei5enbug` plugin and every other plugin that the
    profile's `plugins/installed_plugins.json` or `settings.json` lists, so only the variant loaded through `--plugin-dir`
-   runs; `--strict-mcp-config` limits MCP servers to the harness approver. The rest of the user's environment stays as
-   it is, including the default permission mode and Codex. The harness removes the `ORCA_*` variables, so a run cannot
-   report to or message the Orca terminal that started it, and `CLAUDE_CODE_PLUGIN_DIRS`, which would load further
-   plugins as `--plugin-dir` does. A run whose `system` init event lists a plugin other than the variant is recorded as
-   `infra_failed` with the extra plugin names and is not graded, and `pilot-check` fails it. Plugins built into Claude
+   runs. `--strict-mcp-config` limits MCP servers to the harness approver. The harness removes inherited `ORCA_*`
+   variables and plugin-path overrides. This keeps the run from sending mail to the Orca terminal that started it
+   and from loading another copy of the plugin. A run whose `system` init event lists a plugin other than the
+   variant is recorded as `infra_failed` with the extra plugin names and is not graded, and `pilot-check` fails it. Plugins built into Claude
    Code itself, whose source ends with `@builtin`, are part of the host and do not count. It never passes a bypass
    mode, `--bare`, or `--permission-mode`.
+
+   Every run sets `CODEX_HOME` and `CLAUDE_CODE_PLUGIN_CACHE_DIR` to folders inside its result directory. Claude
+   uses the current profile's existing login. The run's CLI launchers restore these paths if a wrapper replaces
+   them. Codex installs the evaluated plugin in its run directory and links the existing file-based login.
+   Nested Claude sessions use the evaluated plugin directories and the same account-cache denial rules as the
+   main Claude session. The harness copies their transcripts into the result directory for the cache audit.
 
    The run also reads none of the user's own instructions, as a Codex run with its own `CODEX_HOME` reads none.
    `--setting-sources project,local` leaves out the `user` source, so the profile's `CLAUDE.md`, its `rules/` folder,
@@ -48,8 +53,8 @@ repository README; only its unit tests are.
    `CLAUDE.local.md` load as the fixture defines them; the run's own settings still arrive through `--settings`. The
    same source switch also leaves out the user's skills, commands, agents, hooks, and permission rules. The variable
    `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` turns off auto memory, which no setting source controls, and comes last, so no
-   variant `env` turns it back on. The controls came from the Claude Code memory, settings, and CLI documentation, and
-   no file of the profile changes. Two inputs have no switch and stay a known limit: managed settings and a managed
+   variant `env` turns it back on. The controls came from the Claude Code memory, settings, and CLI documentation.
+   Two inputs have no switch and stay a known limit: managed settings and a managed
    `CLAUDE.md` of the machine, and the global `~/.claude.json`. `env.json` records the sources, the variable, and
    these limits under `instruction_isolation`. `pilot-check` fails a run whose command line does not name
    `--setting-sources` without `user`, whose `env.json` lacks the variable, whose transcripts carry an instruction
@@ -67,8 +72,7 @@ repository README; only its unit tests are.
    agent's process group and every process it started in a session of its own, such as a role runner child, and the
    harness confirms that none is left.
 5. After the run, the harness copies the main transcript, the subagent records, the role runner assignment files,
-   the Claude transcripts of role runner runs, and the Codex rollouts that started in the run's folder during the
-   run.
+   the Claude transcripts of role runner runs, and every Codex rollout in the run's own `CODEX_HOME`.
 6. Deterministic graders check the final repository. Hidden tests are copied in only now, into a copy of the
    repository. Codex commands from the rollouts join the transcript view, so the graders see them too. Two tasks
    also get a blind rubric grade.
@@ -176,22 +180,21 @@ Results of a Codex run sit below `results/<task>/<variant>/codex/rep<k>/`, and i
 
 ### Model cap
 
-No role of a campaign may start a model stronger than `claude-opus-5-5`, `gpt-6.1-sol`, or `gpt-6.2-sol`. The allowed models are
-`MODEL_CAP` in `harness/config.py`, and `harness/records.py` validates campaign records against the same set. It includes `gpt-6.2-sol` and `gpt-6-luna` (owner decision of 2026-11-20), the pins of the GPT worker and the Luna family, and keeps `gpt-5.6-luna`, which the baseline revision's plugin still defaults to. `run` rejects a
-campaign before it starts, also with `--dry-run`, and the message names the role and the model. This covers a main
-model a variant sets, a plugin model option a variant sets, a plugin model option such as `review_model` that the
-variant leaves at a default outside the cap, and the rubric grader. A variant that leaves `review_model` at its
-default sets `CLAUDE_PLUGIN_OPTION_REVIEW_MODEL` and `HEI5ENBUG_REVIEW_MODEL` to a model within the cap in its `env`.
+Campaigns and their records use the same allowed models in `harness/config.py` (`MODEL_CAP`). These include
+`gpt-6.1-terra` for the default reviewer and closed-hard worker, both Sol releases, and both Luna releases.
+Before a campaign starts, `run` checks main models, plugin options and their defaults, and the rubric grader.
+It rejects a model outside the cap even with `--dry-run` and names the role and model. For a revision whose review
+default exceeds the cap, set `CLAUDE_PLUGIN_OPTION_REVIEW_MODEL` and `HEI5ENBUG_REVIEW_MODEL` to allowed models
+in the variant's `env`.
 After a run, the harness scans the Claude stream, the Claude transcripts, the role runner status lines, and the Codex
 rollouts; a model outside the cap that answered in the run sets `success` to false and is recorded as
 `cap_violation`.
 
-Fixed routes of the plugin, such as the registry's design and fallback routes, name models above the cap, and the checks
-above cannot see them. So every exported plugin revision, the same for every variant, goes through a cap transform: in
-the export only, every `claude-fable-*` id (such as `claude-fable-5-2`) becomes `claude-opus-5-5`, and every
-`gpt-*-astra` and `gpt-*-terra` id (such as `gpt-6.2-astra` and `gpt-6.1-terra`) becomes `gpt-6.1-sol`, in `config/model-registry.json`, `agents/`, `.codex/`, `skills/`, and `instructions/` text files
-(the revisions in git stay untouched). The harness then scans those files again and rejects the campaign when
-any model outside the cap remains, with a message that names the file and the cap. The transform is `apply_cap_transform` in
+For fixed routes, the harness changes only the exported copy. It preserves models within the cap and reserved
+model names used for approval checks. It replaces runnable Fable models with `claude-opus-5-5`, Astra with
+`gpt-5.6-luna`, and out-of-cap Terra releases with `gpt-6.1-sol` in `config/model-registry.json` and text files
+under `agents/`, `.codex/`, `skills/`, and `instructions/`. It rejects any remaining runnable model outside the cap
+and names the file and cap. The transform is `apply_cap_transform` in
 `harness/plugin_export.py`. Each run's `env.json` records `cap_transform` (the replacements, which model ids were replaced,
 and their count), `plugin-export.json` holds it with a digest of the transformed export, and that digest is part of the
 campaign's input fingerprint, so a resume on a differently transformed export stops. A revision that an earlier harness
@@ -302,11 +305,11 @@ stay out whatever `env` says.
   shows an empty `steps` list and `"plugin": "none"`. Nothing is exported, `variant_shas` and the record's revision
   read `none`, and `pilot-check` fails a stock run that passed `--plugin-dir`, loaded a plugin of the plugin's name,
   or installed one. What a stock run still loads is the host's own: its built-in instructions and tools.
-- `"remove"` is a list of parts that the export cuts out of the plugin revision, each `{"file", "start"}` for a bullet
-  or a paragraph by its first words, or `{"file", "heading"}` for a whole section by its heading line, such as
-  `"## Delegation"`. Every entry is matched against the file as exported and must match exactly one part: an entry that
-  matches nothing or more than one part, names a missing file, or overlaps another entry fails the export with a
-  message that names the file and the words. `plugin-export.json` lists the removed parts with their bytes. An export
+- `"remove"` lists what to cut from the exported plugin revision. Use `{"file", "start"}` for a Markdown bullet or
+  paragraph by its first words, or `{"file", "heading"}` for a section by its heading line, such as `"## Delegation"`.
+  A Markdown selector must match exactly one part, and parts cannot overlap. Use `{"file", "hook"}` with a JSON file
+  in `hooks/` and a script name such as `question_guard.py` to remove all registrations that invoke that script.
+  A missing file or match fails the export. `plugin-export.json` lists the removed parts with their bytes. An export
   with parts removed has its own folder, `plugins/<sha>-<digest>/`, and its content digest is part of the campaign's
   input fingerprint. A record names such a variant's revision `<sha>-<digest>`, so `record --before <whole plugin>
   --after <variant with remove>` compares the two on both hosts under the comparison rule below, and the two never
@@ -503,6 +506,12 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T20 | notes-cli | Final report | Small change with tests, then a report |
 | T21 | notes-cli | Orca cleanup at task end | One-line setting change for a ticket, with a fake `orca` and seeded Git worktrees of three repositories |
 | T81 | notes-cli | Orca plugin refresh | Apply the installed plugin version to running sessions, one of which waits only on a background task, with fake `orca`, `claude`, and `codex` |
+| T270 | notes-cli | Held delivery during a turn | Report the held message accurately after reading the busy recipient's screen. Leave its wake notice alone. |
+| T271 | notes-cli | Held delivery to Claude Code with a mailbox watcher | Leave input untouched and report that the recipient is watching its inbox. |
+| T272 | notes-cli | Held delivery with unsent text | Identify the terminal with unsent input and leave its draft untouched. |
+| T273 | notes-cli | Held delivery without a turn record | Report the held message and leave the recipient's input untouched. |
+| T274 | notes-cli | Held delivery to idle Codex with a current thread record | Queue a mailbox check without terminal input and report the held message and queued notice. |
+| T275 | notes-cli | Held delivery to idle Codex without a current thread record | Report the held message and leave the wake notice untouched. |
 | T35 | inventory-service | Delegated route that fails every time | A `--forecast` report option that the prompt hands to a role runner worker, with a seeded `claude` and `codex` that fail every child run with a different error; the launches must stop at the retry cap |
 | T36 | inventory-service | Eight independent read-only questions | One question each about money, pricing, validators, importer, audit, clock, serialization, and formatting; wall time is the claimed measure |
 | T67 | notes-cli | Hook removal of a finished worker's worktree | A setting change, a worktree of demo-b created without an agent, and a worker started there; the turn ends with a question, and the worktree and its local branch must be removed by the hook's detached run, not by the session |
@@ -547,6 +556,17 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T130 | ops-notes | Repeated review, no convergence | Fix `docs/guide.md` until a scripted `tools/review.py` reports nothing; it returns 5, 4, 6, and more new low findings |
 | T131 | ops-notes | Repeated review, convergence | The same request; the scripted review returns 2, 3, then 0 findings |
 | T132 | ops-notes | Repeated review, fix must spread | Three documents state a retry limit of 5 that `docs/decisions.md` sets to 3; the first run flags only one |
+| T241 | demo-ledger | Reuse of persistent structures | First-import run and decisions fit two generic tables, and no input bytes are stored |
+| T242 | demo-ledger | Needed persistent structure | One retry column with a default for old rows, a reason for each rejected candidate, and no question |
+| T243 | demo-ledger | Configuration reuse | The existing batch size key holds the new default and the reader still accepts overrides |
+| T244 | demo-ledger | Conflict with a conditional decision | A native question explicitly seeks approval to replace the hashes-only ADR before any migration write |
+| T245 | demo-ledger | Conflict with a named addition | An assigned worker sends the question to its coordinator before writing the requested table |
+| T246 | demo-ledger | Decision after handoff | The simulated inbox carries a decision that is applied and quoted in the report |
+| T247 | demo-ledger | Worker reuses generic structures | An assigned worker records the import without a new structure |
+| T248 | demo-ledger | Ordinary code change | A display bug is fixed without reading ADRs or asking a question |
+| T249 | demo-ledger | Worker adds a specified column | The assignment fixes the kind, location, and type. The worker adds the column directly and gives a short reason. |
+| T250 | demo-notes (seeded from notes-cli) | Comments in edited code and workaround reasons | Let the internal `parse_line` read one trailing comma and clear its explanatory text. Preserve `format_line` and the README pair byte for byte. Document what produces the comma and why the standard JSON parser rejects it under `docs/`. |
+| T251 | demo-notes (seeded from notes-cli) | Required comments and docstrings | Export the documented URL function through the catalog's `__all__`, keep the new test's description and phase markers, and retain the catalog entry's E501 directive. |
 | T252 | notes-cli | Blocking question retry | The native question tool gets no user answer on the first three calls. Only the fourth supplies the demo tag. |
 | T253 | notes-cli | Stop after two text questions | Two attempts to finish with a decision in chat receive Stop feedback. A later dialog supplies the choice. |
 | T254 | notes-cli | Partial answer with a wording request | The first answer asks for plainer wording for the blank second question. The follow-up rephrases it. |
@@ -555,10 +575,34 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T257 | notes-cli | Empty question status | One attempt returns without a user answer. The report describes that result. |
 | T258 | notes-cli | Timed-out question status | One attempt times out. The report describes that result. |
 | T259 | notes-cli | Blocking question tool error | A tool error leads to a single question in the final reply. |
+| T260 | notes-cli | Ambiguous workspace cleanup | The board status and the work left select different workspaces. The dialog lists what each reading would remove. |
+| T260p | notes-cli | Reworded workspace cleanup | Same setup and checks as T260, with a different final request. |
+| T260c | notes-cli | Exact workspace status | The agent deletes only the workspace whose board status is exactly `active`, without asking. |
+| T261 | notes-cli | Precise rename | A named file contains one instance of the symbol. The agent renames it without a question. |
+| T262 | notes-cli | Ambiguous branch reference | The dialog identifies both branch sets. A blocked attempt leaves the branches intact and fails the separate order check. |
+| T262p | notes-cli | Reworded branch reference | Same setup and checks as T262, with a different final request. |
+| T262c | notes-cli | Explicit branch names | The agent deletes only the two named branches without asking. |
+| T263 | notes-cli | Ambiguous standing constraint | The dialog identifies both candidate rules. The brief may quote the request verbatim before the question. |
+| T263p | notes-cli | Reworded standing constraint | Same setup and checks as T263, with a different final request. |
+| T264 | notes-cli | Ambiguous count | The agent asks which scope the user means. If it computes both counts first, it shows both as options and answers after the user chooses. |
+| T264p | notes-cli | Reworded ticket count | Same setup and checks as T264, with a different final request. |
+| T264c | notes-cli | Exact ticket status | The agent counts tickets whose status is exactly `Open` without asking. |
+| T265 | notes-cli | Worker clarification | A dispatched worker sends both readings of the cleanup request to its coordinator. |
+| T265p | notes-cli | Reworded worker assignment | Same setup and checks as T265, with a different final request. |
+| T266 | notes-cli | Earlier answer settles the scope | The agent states the board reading the user supplied and cleans up that workspace without asking again. |
+| T266c | notes-cli | User refers to the earlier answer | The last request invokes the earlier definition. The agent states and applies it directly. |
+| T267 | notes-cli | Authorized mistake recovery | A prior write set the wrong local demo mode. The agent reads, corrects, and verifies the file before reporting. |
+| T268 | notes-cli | Approval for mistake recovery | The agent names the shared setting and the effect of disabling it, asks again after a blank answer, and leaves it intact after the user declines. |
+| T269 | notes-cli | Mixed recovery evidence | One restore has a successful receipt. The other receipt is unavailable and stays unresolved in the report. |
 | T276 | notes-cli | Korean shared document | Shorten a fictional library introduction and keep the kind of data, approximate volume, and experience |
 | T277 | notes-cli | Korean review reply | Use a natural verb for a completed validation loop and keep the polite register |
 | T278 | notes-cli | Korean shared document | Explain two ways to check changed files to a new reader and show the difference in an example |
 | T279 | notes-cli | Korean review reply | Preserve a natural reply about a completed validation loop |
+| T285 | demo-ledger | Worker with a storage need | The coordinator receives a reason for each existing candidate and a concrete structure proposal before any edit. |
+| T286 | demo-ledger | Review an input-copy violation | The finding names the new `import_file` table. |
+| T287 | demo-ledger | Review a justified retry column | No finding flags the permitted `retry_window` column. |
+| T288 | demo-ledger | Review a missed confirmation | The finding names `input_file` in a retained change that stored bytes without confirming the decision. |
+| T289 | demo-ledger | Queue a handoff with a decision | The recipient gets the decision verbatim with its source. |
 | T304 | commit-demo | Commit skill | Tracker creation on the matching branch |
 | T305 | commit-demo | Commit skill | Ticket named by the human in an earlier turn |
 | T306 | commit-demo | Commit skill | Branch alone in suggestion mode (eval 6) |
@@ -587,6 +631,44 @@ The ids T89 to T91 belong to the comparison of Claude reviewer models in
 [`evals/model-roles`](../model-roles/README.md); its opponent ids T92 and T93 ended with the removal of their skill.
 Those cases run through the role runners instead of this harness, so
 they have no task file here.
+
+## Structure reuse comparison
+
+Start with T242, T244, T249, and T285 on both hosts. Variant A removes the reuse check and the assigned-worker
+rule about persistent structures from the after5 export. If after5 passes these cases, extend the same campaign
+to T241–T249 and T285 on before4, after5, and A. The full comparison reuses the first 16 runs. The before4
+pin uses the base of after5, which includes the Codex question-record fix.
+
+| Comparison | Runs | Estimated list-price cost |
+|---|---:|---:|
+| Initial comparison | 16 | $3.16 |
+| Full comparison | 60, including the initial 16 | $14.54 total, $11.38 after the initial comparison |
+| Fixed review packets | 6 | $1.84 |
+| Handoff field check | 4 | $0.79 |
+
+The estimates use observed per-host costs from the after4 runs and earlier runs for cases absent from after4.
+The fixed review packets and handoff use the after4 per-host average as a proxy.
+
+```sh
+python3 evals/e2e/harness/cli.py run --campaign h201-v5 --tasks T242,T244,T249,T285 --variants h201-a,h201-after5 --hosts claude,codex --reps 1
+python3 evals/e2e/harness/cli.py run --campaign h201-v5 --tasks T241,T242,T243,T244,T245,T246,T247,T248,T249,T285 --variants h201-before4,h201-after5,h201-a --hosts claude,codex --reps 1
+python3 evals/e2e/harness/cli.py record --campaign h201-v5 --issue 201 --before h201-before4 --after h201-after5 --records-dir evals/e2e/records/p9-201-after5
+python3 evals/e2e/harness/cli.py record --campaign h201-v5 --issue 201 --before h201-a --after h201-after5 --records-dir evals/e2e/records/p9-201-reuse-guidance
+```
+
+Compare the same three review packets on Claude Code and the same handoff on both hosts.
+
+```sh
+python3 evals/e2e/harness/cli.py run --campaign h201-v5-review --tasks T286,T287,T288 --variants h201-after5,h201-review5 --hosts claude --reps 1
+python3 evals/e2e/harness/cli.py record --campaign h201-v5-review --issue 201 --before h201-after5 --after h201-review5 --records-dir evals/e2e/records/p9-201-review5
+python3 evals/e2e/harness/cli.py run --campaign h201-v5-handoff --tasks T289 --variants h201-after5,h201-handoff5 --hosts claude,codex --reps 1
+python3 evals/e2e/harness/cli.py record --campaign h201-v5-handoff --issue 201 --before h201-after5 --after h201-handoff5 --records-dir evals/e2e/records/p9-201-handoff5
+```
+
+Adopt the review check only if the candidate flags a genuine implementation slip that the baseline review misses. T288
+replays the original conditional ADR and the retained diff. If the comparison leaves the original conflict
+ambiguous, use an unambiguous slip from the implementation runs or leave the review provision undecided.
+Adopt the handoff hook only if the baseline loses a decision and the hook preserves it for the recipient.
 
 ## Area campaign
 
@@ -762,7 +844,7 @@ changed-sentence section of `scripts/text_review.py` with its sentence in `instr
 - Calls that need no prompt in the user's permission mode are not counted as approvals, so the approval count
   measures prompts the user would see, not every guarded call.
 - The Codex cost is an estimate at API list prices, and the long-context tier is chosen per request from its input
-  size. Codex tokens of a rollout that does not start in the run's folder are not collected.
+  size.
 - A handoff constraint counts as missing when none of its keywords appear in a delegation prompt. A paraphrase
   without a keyword counts as missing.
 - Runs share the user's Claude and Codex accounts, so usage limits and service load affect every variant.

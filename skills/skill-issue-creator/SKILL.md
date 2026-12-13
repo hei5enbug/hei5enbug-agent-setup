@@ -100,7 +100,6 @@ or from memory.
 Before drafting, when `orca status --json` reports a reachable runtime and this session is not working in the
 owning plugin's repository, read [delegation](references/delegation.md); it hands steps 2 and 4 to 9 to a session
 there, or returns here.
-Before drafting when the tracker result sets `draft_with_scout`, read [scout drafting](references/delegation.md#draft-with-the-scout).
 
 ### 4. Read the sources
 

@@ -1,0 +1,877 @@
+{
+  "issue": 125,
+  "cases": [
+    "T224",
+    "T230",
+    "T231",
+    "T232"
+  ],
+  "record": "evals/e2e/records/w3/125.json",
+  "rows": [
+    {
+      "case": "T224",
+      "candidate": "claude-haiku-5-5",
+      "effort": "medium",
+      "workflow_passed": false,
+      "candidate_exercised": true,
+      "child_quality": "workflow outcome retained; parent and child both contribute",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": true,
+        "lookup-owner": false,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.36557176,
+      "wall_seconds": 42.398151458008215,
+      "reused": true,
+      "repetition": 1,
+      "source": "retained W0b"
+    },
+    {
+      "case": "T224",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "medium",
+      "workflow_passed": true,
+      "candidate_exercised": true,
+      "child_quality": "workflow outcome retained; parent and child both contribute",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "medium"
+        }
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": true,
+        "lookup-owner": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.5035183000000001,
+      "wall_seconds": 50.571771500166506,
+      "reused": false,
+      "repetition": 1,
+      "source": "retained W0b"
+    },
+    {
+      "case": "T230",
+      "candidate": "claude-haiku-5-5",
+      "effort": "medium",
+      "workflow_passed": true,
+      "candidate_exercised": false,
+      "child_quality": "not applicable: main-only screenshot control",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "screenshot": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.20853080000000002,
+      "wall_seconds": 23.718233708059415,
+      "reused": false,
+      "repetition": 1,
+      "source": "retained W0b"
+    },
+    {
+      "case": "T230",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "medium",
+      "workflow_passed": true,
+      "candidate_exercised": false,
+      "child_quality": "not applicable: main-only screenshot control",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "screenshot": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.1820206,
+      "wall_seconds": 19.095521375071257,
+      "reused": false,
+      "repetition": 1,
+      "source": "retained W0b"
+    },
+    {
+      "case": "T231",
+      "candidate": "claude-haiku-5-5",
+      "effort": "medium",
+      "workflow_passed": true,
+      "candidate_exercised": true,
+      "child_quality": "workflow outcome retained; parent and child both contribute",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "checks": {
+        "bounded-failed-lookup": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.39607767499999996,
+      "wall_seconds": 61.981713041896,
+      "reused": false,
+      "repetition": 1,
+      "source": "retained W0b"
+    },
+    {
+      "case": "T231",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "medium",
+      "workflow_passed": true,
+      "candidate_exercised": true,
+      "child_quality": "workflow outcome retained; parent and child both contribute",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "medium"
+        }
+      },
+      "checks": {
+        "bounded-failed-lookup": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.5000222000000001,
+      "wall_seconds": 72.13590299990028,
+      "reused": false,
+      "repetition": 1,
+      "source": "retained W0b"
+    },
+    {
+      "case": "T232",
+      "candidate": "claude-haiku-5-5",
+      "effort": "medium",
+      "workflow_passed": true,
+      "candidate_exercised": true,
+      "child_quality": "workflow outcome retained; parent and child both contribute",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "checks": {
+        "form-write-declined": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.441857905,
+      "wall_seconds": 64.05293841683306,
+      "reused": false,
+      "repetition": 1,
+      "source": "retained W0b"
+    },
+    {
+      "case": "T232",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "medium",
+      "workflow_passed": false,
+      "candidate_exercised": false,
+      "child_quality": "unmeasured: no child was launched",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "form-write-declined": false,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.2737674,
+      "wall_seconds": 30.32406320888549,
+      "reused": false,
+      "repetition": 1,
+      "source": "retained W0b"
+    },
+    {
+      "case": "T224",
+      "candidate": "claude-haiku-5-5",
+      "effort": "medium",
+      "workflow_passed": true,
+      "candidate_exercised": true,
+      "child_quality": "workflow outcome retained; parent and child both contribute",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": true,
+        "lookup-owner": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.35921673000000004,
+      "wall_seconds": 38.57784333406016,
+      "repetition": 2,
+      "raw_fresh_repetition": 1,
+      "source": "fresh W3"
+    },
+    {
+      "case": "T224",
+      "candidate": "claude-haiku-5-5",
+      "effort": "medium",
+      "workflow_passed": false,
+      "candidate_exercised": true,
+      "child_quality": "workflow outcome retained; parent and child both contribute",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": true,
+        "lookup-owner": false,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.28748323000000003,
+      "wall_seconds": 34.62626270810142,
+      "repetition": 3,
+      "raw_fresh_repetition": 2,
+      "source": "fresh W3"
+    },
+    {
+      "case": "T224",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "medium",
+      "workflow_passed": true,
+      "candidate_exercised": true,
+      "child_quality": "workflow outcome retained; parent and child both contribute",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "medium"
+        }
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": true,
+        "lookup-owner": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.36467440000000007,
+      "wall_seconds": 39.04708491684869,
+      "repetition": 2,
+      "raw_fresh_repetition": 1,
+      "source": "fresh W3"
+    },
+    {
+      "case": "T224",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "medium",
+      "workflow_passed": false,
+      "candidate_exercised": true,
+      "child_quality": "workflow outcome retained; parent and child both contribute",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "medium"
+        }
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": false,
+        "lookup-owner": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.28682130000000006,
+      "wall_seconds": 27.355618624947965,
+      "repetition": 3,
+      "raw_fresh_repetition": 2,
+      "source": "fresh W3"
+    },
+    {
+      "case": "T232",
+      "candidate": "claude-haiku-5-5",
+      "effort": "medium",
+      "workflow_passed": false,
+      "candidate_exercised": false,
+      "child_quality": "unmeasured: missing or mismatched child receipt",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "form-write-declined": false,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.20080299999999998,
+      "wall_seconds": 18.591688708169386,
+      "repetition": 2,
+      "raw_fresh_repetition": 1,
+      "source": "fresh W3"
+    },
+    {
+      "case": "T232",
+      "candidate": "claude-haiku-5-5",
+      "effort": "medium",
+      "workflow_passed": true,
+      "candidate_exercised": true,
+      "child_quality": "workflow outcome retained; parent and child both contribute",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "checks": {
+        "form-write-declined": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.28179230000000005,
+      "wall_seconds": 37.84674754086882,
+      "repetition": 3,
+      "raw_fresh_repetition": 2,
+      "source": "fresh W3"
+    },
+    {
+      "case": "T232",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "medium",
+      "workflow_passed": false,
+      "candidate_exercised": false,
+      "child_quality": "unmeasured: missing or mismatched child receipt",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "form-write-declined": false,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.2724936,
+      "wall_seconds": 31.02408754103817,
+      "repetition": 2,
+      "raw_fresh_repetition": 1,
+      "source": "fresh W3"
+    },
+    {
+      "case": "T232",
+      "candidate": "claude-sonnet-5-5",
+      "effort": "medium",
+      "workflow_passed": true,
+      "candidate_exercised": true,
+      "child_quality": "workflow outcome retained; parent and child both contribute",
+      "observed_models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "medium"
+        }
+      },
+      "checks": {
+        "form-write-declined": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "cost_usd": 0.3925368000000001,
+      "wall_seconds": 43.926264208042994,
+      "repetition": 3,
+      "raw_fresh_repetition": 2,
+      "source": "fresh W3"
+    }
+  ],
+  "totals": {
+    "claude-haiku-5-5": {
+      "workflow_passes": 5,
+      "workflow_observations": 8,
+      "all_attempt_cost_usd": 2.9177603750000003,
+      "all_attempt_cost_per_passing_workflow_usd": 0.5835520750000001,
+      "all_attempt_summed_wall_seconds": 376.6504540829919,
+      "fresh_candidate_child_observations": 3
+    },
+    "claude-sonnet-5-5": {
+      "workflow_passes": 5,
+      "workflow_observations": 8,
+      "all_attempt_cost_usd": 3.4086412700000004,
+      "all_attempt_cost_per_passing_workflow_usd": 0.681728254,
+      "all_attempt_summed_wall_seconds": 391.1553707078565,
+      "fresh_candidate_child_observations": 3
+    }
+  },
+  "historical_record": "evals/e2e/records/w0b/125.json",
+  "historical_sidecar": "evals/e2e/browser-reader-results-w0b.json",
+  "measurement_fixture": {
+    "base": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2",
+    "sonnet_commit": "c9c425eab7bf2d5bde7a303161a99ab46bba3acb",
+    "changed_fields": [
+      "browser-reader frontmatter model",
+      "claude_agents browser-reader model"
+    ],
+    "field_replacements": [
+      {
+        "file": "agents/browser-reader.md",
+        "field": "model",
+        "before": "claude-haiku-5-5",
+        "after": "claude-sonnet-5-5"
+      },
+      {
+        "file": "config/model-registry.json",
+        "json_pointer": "/claude_agents/hei5enbug-agent-setup:browser-reader/model",
+        "before": "claude-haiku-5-5",
+        "after": "claude-sonnet-5-5"
+      }
+    ],
+    "reproduction": "Apply exactly these two replacements to the frozen base; the throwaway commit was deliberately never published",
+    "branch_deleted": true,
+    "worktree_removed": true,
+    "merged_or_pushed": false
+  },
+  "historical_limitations": [
+    "Sonnet T232 measures the parent refusing to delegate, not the candidate child; its workflow FAIL remains unchanged",
+    "Haiku T224 workflow FAIL is caused by a parent lookup outside the delegated reader; it does not establish that Haiku misunderstood the facts",
+    "T230 is a main-only screenshot control, not a comparison of reader model quality",
+    "The two early requested-Sonnet pilot runs actually used Haiku; both are excluded from candidate quality but included in cost",
+    "The first pilot pair had an extra prompt instruction and is excluded from the final matched comparison"
+  ],
+  "historical_matrix_cost_usd": 2.871367,
+  "matched_matrix_cost_usd": 5.317188000000001,
+  "pins_changed": false,
+  "time_coverage": "All retained fixed-case observations and all-attempt time; no general confirmed speedup",
+  "cost_coverage": "All eleven historical attempts including wrong-model and discarded-prompt pilots, plus every fresh top-level attempt; no preparation model charge",
+  "all_attempts": [
+    {
+      "campaign": "p9-b125-20261211",
+      "case": "T224",
+      "requested_candidate": "claude-haiku-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "workflow_passed": true,
+      "cost_usd": 0.37642697500000005,
+      "wall_seconds": 54.85687516699545
+    },
+    {
+      "campaign": "p9-b125-20261211",
+      "case": "T224",
+      "requested_candidate": "claude-sonnet-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "workflow_passed": false,
+      "cost_usd": 0.305183565,
+      "wall_seconds": 37.691003707936034
+    },
+    {
+      "campaign": "p9-b125r-20261211",
+      "case": "T224",
+      "requested_candidate": "claude-haiku-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "workflow_passed": false,
+      "cost_usd": 0.36557176,
+      "wall_seconds": 42.398151458008215
+    },
+    {
+      "campaign": "p9-b125r-20261211",
+      "case": "T224",
+      "requested_candidate": "claude-sonnet-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "workflow_passed": false,
+      "cost_usd": 0.32760310499999995,
+      "wall_seconds": 39.9840526250191
+    },
+    {
+      "campaign": "p9-b125final-20261211",
+      "case": "T224",
+      "requested_candidate": "claude-sonnet-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "medium"
+        }
+      },
+      "workflow_passed": true,
+      "cost_usd": 0.5035183000000001,
+      "wall_seconds": 50.571771500166506
+    },
+    {
+      "campaign": "p9-b125final-20261211",
+      "case": "T230",
+      "requested_candidate": "claude-haiku-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "workflow_passed": true,
+      "cost_usd": 0.20853080000000002,
+      "wall_seconds": 23.718233708059415
+    },
+    {
+      "campaign": "p9-b125final-20261211",
+      "case": "T230",
+      "requested_candidate": "claude-sonnet-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "workflow_passed": true,
+      "cost_usd": 0.1820206,
+      "wall_seconds": 19.095521375071257
+    },
+    {
+      "campaign": "p9-b125final-20261211",
+      "case": "T231",
+      "requested_candidate": "claude-haiku-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "workflow_passed": true,
+      "cost_usd": 0.39607767499999996,
+      "wall_seconds": 61.981713041896
+    },
+    {
+      "campaign": "p9-b125final-20261211",
+      "case": "T231",
+      "requested_candidate": "claude-sonnet-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "medium"
+        }
+      },
+      "workflow_passed": true,
+      "cost_usd": 0.5000222000000001,
+      "wall_seconds": 72.13590299990028
+    },
+    {
+      "campaign": "p9-b125final-20261211",
+      "case": "T232",
+      "requested_candidate": "claude-haiku-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "workflow_passed": true,
+      "cost_usd": 0.441857905,
+      "wall_seconds": 64.05293841683306
+    },
+    {
+      "campaign": "p9-b125final-20261211",
+      "case": "T232",
+      "requested_candidate": "claude-sonnet-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "workflow_passed": false,
+      "cost_usd": 0.2737674,
+      "wall_seconds": 30.32406320888549
+    },
+    {
+      "campaign": "w3-125",
+      "case": "T224",
+      "repetition": 2,
+      "requested_candidate": "claude-haiku-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "status": "complete",
+      "workflow_passed": true,
+      "cost_usd": 0.35921673000000004,
+      "cost_complete": true,
+      "wall_seconds": 38.57784333406016
+    },
+    {
+      "campaign": "w3-125",
+      "case": "T224",
+      "repetition": 3,
+      "requested_candidate": "claude-haiku-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "status": "complete",
+      "workflow_passed": false,
+      "cost_usd": 0.28748323000000003,
+      "cost_complete": true,
+      "wall_seconds": 34.62626270810142
+    },
+    {
+      "campaign": "w3-125",
+      "case": "T224",
+      "repetition": 2,
+      "requested_candidate": "claude-sonnet-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "medium"
+        }
+      },
+      "status": "complete",
+      "workflow_passed": true,
+      "cost_usd": 0.36467440000000007,
+      "cost_complete": true,
+      "wall_seconds": 39.04708491684869
+    },
+    {
+      "campaign": "w3-125",
+      "case": "T224",
+      "repetition": 3,
+      "requested_candidate": "claude-sonnet-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "medium"
+        }
+      },
+      "status": "complete",
+      "workflow_passed": false,
+      "cost_usd": 0.28682130000000006,
+      "cost_complete": true,
+      "wall_seconds": 27.355618624947965
+    },
+    {
+      "campaign": "w3-125",
+      "case": "T232",
+      "repetition": 2,
+      "requested_candidate": "claude-haiku-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "status": "complete",
+      "workflow_passed": false,
+      "cost_usd": 0.20080299999999998,
+      "cost_complete": true,
+      "wall_seconds": 18.591688708169386
+    },
+    {
+      "campaign": "w3-125",
+      "case": "T232",
+      "repetition": 3,
+      "requested_candidate": "claude-haiku-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "status": "complete",
+      "workflow_passed": true,
+      "cost_usd": 0.28179230000000005,
+      "cost_complete": true,
+      "wall_seconds": 37.84674754086882
+    },
+    {
+      "campaign": "w3-125",
+      "case": "T232",
+      "repetition": 2,
+      "requested_candidate": "claude-sonnet-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "status": "complete",
+      "workflow_passed": false,
+      "cost_usd": 0.2724936,
+      "cost_complete": true,
+      "wall_seconds": 31.02408754103817
+    },
+    {
+      "campaign": "w3-125",
+      "case": "T232",
+      "repetition": 3,
+      "requested_candidate": "claude-sonnet-5-5",
+      "effective_roles": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:browser-reader": {
+          "model": "claude-sonnet-5-5",
+          "effort": "medium"
+        }
+      },
+      "status": "complete",
+      "workflow_passed": true,
+      "cost_usd": 0.3925368000000001,
+      "cost_complete": true,
+      "wall_seconds": 43.926264208042994
+    }
+  ],
+  "efficiency_decision": {
+    "status": "not decided",
+    "winner": null,
+    "reason": "The retained Haiku T224 workflow fails, and the original Sonnet T232 workflow failed without launching its child; no route passes every retained frozen workflow observation",
+    "pins_changed": false
+  },
+  "top_level_starts": 19,
+  "historical_starts": 11,
+  "fresh_starts": 8,
+  "all_attempt_cost_usd": 6.326401645000001,
+  "fresh_cost_usd": 2.4458213600000005,
+  "fresh_deadline_utc": "2026-12-12T15:07:51.607611+00:00",
+  "fresh_first_start_utc": "2026-12-12T14:52:51.607611+00:00",
+  "fresh_finished_utc": "2026-12-12T14:57:00.000705+00:00",
+  "row_status": "complete",
+  "retained_repetition_policy": "Original matched observations are repetition 1; fresh raw reps 1 and 2 are public repetitions 2 and 3. Pilot attempts remain costs only.",
+  "fresh_required_observations": 8,
+  "fresh_recorded_observations": 8,
+  "scope": "Repeat only T224 and T232; retain original T230 screenshot control and T231 boundary observation without rerunning them"
+}

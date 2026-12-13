@@ -14,7 +14,7 @@ These repository development rules extend `AGENTS.md`. Apply them before changin
 GPT Luna stays at `gpt-6-luna`, `high` by default and `xhigh` under the effort rule (owner decision 2026-11-20, which
 replaced the user selection of `gpt-5.6-luna` of 2026-10-20), until the owner explicitly changes it. `gpt-sol` and
 `gpt-terra` change only by a recorded role comparison under the owner's 2026-11-20 replacement rules, so a newer Sol
-release is not adopted by step 2 alone. `gpt-sol-worker` (`gpt-6.2-sol`) is the second Sol pin: the GPT implementation
-worker's hard-work model, while `gpt-sol` (`gpt-6.1-sol`) keeps `text_review`.
+release is not adopted by step 2 alone. The closed-hard worker uses `gpt-6.1-terra` at `xhigh`. The GPT fallback for
+open work uses `gpt-sol-worker` (`gpt-6.2-sol`), while `text_review` keeps `gpt-sol` (`gpt-6.1-sol`).
 
 Runtime files name models only by these full IDs; never add an alias or a runtime lookup of the newest release.

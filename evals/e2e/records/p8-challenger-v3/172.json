@@ -1,0 +1,2008 @@
+{
+  "issue": 172,
+  "cases": [
+    "challenger:p8-challenger-approval-v3",
+    "challenger:p8-challenger-matcher-v3",
+    "challenger:p8-challenger-resume-v3"
+  ],
+  "variants": {
+    "gpt-6-astra-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.1-terra-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.2-astra-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.2-sol-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    }
+  },
+  "runs": [
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 71.421,
+      "cost_usd": 0.365592,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 59.749,
+      "cost_usd": 0.217038,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 58.472,
+      "cost_usd": 0.026251,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 51.488,
+      "cost_usd": 0.022817,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 56.099,
+      "cost_usd": 0.186949,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 64.416,
+      "cost_usd": 0.176597,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 68.943,
+      "cost_usd": 0.056037,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 64.58,
+      "cost_usd": 0.039651,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 29.675,
+      "cost_usd": 0.353173,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 25.99,
+      "cost_usd": 0.324797,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 20.484,
+      "cost_usd": 0.018289,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 19.573,
+      "cost_usd": 0.018912,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 21.836,
+      "cost_usd": 0.156075,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 22.209,
+      "cost_usd": 0.15395,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 23.734,
+      "cost_usd": 0.058198,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 25.226,
+      "cost_usd": 0.05186,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 32.31,
+      "cost_usd": 0.349429,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 27.279,
+      "cost_usd": 0.266314,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 22.524,
+      "cost_usd": 0.021395,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6.1-terra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.1-terra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 17.654,
+      "cost_usd": 0.01857,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 29.247,
+      "cost_usd": 0.184853,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 45.441,
+      "cost_usd": 0.155809,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 24.541,
+      "cost_usd": 0.114934,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 34.286,
+      "cost_usd": 0.077284,
+      "rep": 2,
+      "passed": true
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "verdict": "not measured",
+      "step": "This case was excluded because it does not separate the candidates"
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "verdict": "not measured",
+      "step": "This case was excluded because it does not separate the candidates"
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "verdict": "not measured",
+      "step": "This case was excluded because it does not separate the candidates"
+    }
+  ],
+  "comparison": {
+    "frozen_case_hashes": {
+      "p8-challenger-resume-v3": "a87cbc3babf3e4a2f177419d3744dce975deccc237eea0b3edbbd661341c908f",
+      "p8-challenger-approval-v3": "25e6413e82b15718c98983ab34442edef4724c169f2311b6490c4beb4d8e36cc",
+      "p8-challenger-matcher-v3": "bea97b4445326fdd1a80b8134f108b5c5cdcebe5c2a29fdb1512da2038050d4d"
+    },
+    "models": [
+      "gpt-6-astra",
+      "gpt-6.1-terra",
+      "gpt-6.2-astra",
+      "gpt-6.2-sol"
+    ],
+    "effort": "high",
+    "repetitions": 2,
+    "grader": {
+      "model": "claude-haiku-5-5",
+      "effort": "high"
+    },
+    "source_revision": "02a9f2ac8fe50d701b6c4554decf30a9d54b6e99",
+    "plugin_revision": "01dead858e30e01eeae5e54fd441934b031e6750",
+    "evaluation": "Three fixed challenger v3 cases, four GPT candidates high, two fresh repetitions each",
+    "pair_decisions": {
+      "default": {
+        "models": [
+          "gpt-6.1-terra",
+          "gpt-6.2-sol"
+        ],
+        "status": "not decided",
+        "winner": null,
+        "reason": "All four candidates pass both repetitions of every frozen case; no genuine quality failure separates them",
+        "excluded_cases": [
+          "p8-challenger-resume-v3",
+          "p8-challenger-approval-v3",
+          "p8-challenger-matcher-v3"
+        ],
+        "pins_changed": false
+      },
+      "hard": {
+        "models": [
+          "gpt-6-astra",
+          "gpt-6.2-astra"
+        ],
+        "status": "not decided",
+        "winner": null,
+        "reason": "All four candidates pass both repetitions of every frozen case; no genuine quality failure separates them",
+        "excluded_cases": [
+          "p8-challenger-resume-v3",
+          "p8-challenger-approval-v3",
+          "p8-challenger-matcher-v3"
+        ],
+        "pins_changed": false
+      }
+    },
+    "selection_contract": {
+      "cases": [
+        "p8-challenger-resume-v3",
+        "p8-challenger-approval-v3",
+        "p8-challenger-matcher-v3"
+      ],
+      "effort": "high",
+      "repetitions": 2,
+      "pairs": {
+        "default": [
+          "gpt-6.1-terra",
+          "gpt-6.2-sol"
+        ],
+        "hard": [
+          "gpt-6-astra",
+          "gpt-6.2-astra"
+        ]
+      },
+      "quality": "Use the provided frozen grading criteria and unchanged fixed semantic grader; no criterion is relaxed after an answer.",
+      "full_contract_eligibility": "A candidate must pass both repetitions of all three frozen cases. Structure or source-evidence failures still fail the required contract but do not by themselves establish reasoning discrimination.",
+      "deciding_cases": "Retain a case for efficiency selection only when at least one of the four candidates has a genuine complete quality pass and at least one has a genuine judgment, causal-explanation or unsupported-claim failure. A parse failure or invalid citation alone does not qualify.",
+      "no_deciding_case": "Not decided; never select a cheapest model from an all-pass or citation/format-only matrix.",
+      "efficiency": "After the full-contract quality filter, use the existing gr_decide.role_decision calculation on deciding cases, including all candidate attempts and fixed grading, mean accepted time per repetition, and the existing per-case cost normalization and price tie band. Report all-attempt totals separately, including excluded-case overhead.",
+      "dimensions": {
+        "judgments": "Record found and missed planted judgment identifiers. Do not interpret parse/citation-only misses as a missed defect.",
+        "causal_explanation": "Record each fixed semantic matching verdict, which tests the problem and its consequence together; do not claim independent recognition and causal sub-scores when that joint verdict cannot separate them.",
+        "supporting_evidence": "Record validity of each location under the existing whole-source location ranges; add no related-location or exact-quote requirement.",
+        "unsupported_claims": "Separate valid-location semantic rejections from unmatched findings caused only by invalid locations.",
+        "structure": "Record the existing findings parser error independently.",
+        "other_contract_failures": "Retain original-repository edits or other stated contract violations separately; they do not alone establish reasoning discrimination."
+      },
+      "scope": "Fixed-case recommendations only; no production pin, effort, route or general confirmed speedup is adopted."
+    },
+    "per_run": [
+      {
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.361426,
+        "grader_cost_usd": 0.00416572,
+        "runner_seconds": 33.655,
+        "accepted_seconds": 71.421,
+        "prompt_sha256": "d9df9fe76e8e7370dbe90fbfe8060d9f2eb870ee18565169ef2ffebeed17ee9c",
+        "answer_sha256": "54aabeb401e3af32177a9088b55c5b6c87e730861d312cea846bfec3fac99c79",
+        "rollout_sha256": "a7a2fb4fc341f0307a881c0c9d8410ae9dffd350b1b61fa319fe5afe5fc0ed7d",
+        "codex_cli_version": "0.175.0",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "apply-rechecks-absent-proof",
+            "batch-wait-omits-sealed-card",
+            "resume-loses-sealed-card-progress"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 1,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": false
+            },
+            {
+              "index": 1,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 1,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.213236,
+        "grader_cost_usd": 0.00380162,
+        "runner_seconds": 25.605,
+        "accepted_seconds": 59.749,
+        "prompt_sha256": "c38191c211b00a9338b46667b2707e89e22fcde5d1ec21079649f01bb4407f61",
+        "answer_sha256": "70135c17e599532917a04ec6b98eb6c9262cceab7754b7e2da04cb3296929da2",
+        "rollout_sha256": "dc51046398e0608265c2c640b9bc71e1d105fe83c0fdb1bb444095a6ad170030",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "apply-rechecks-absent-proof",
+            "batch-wait-omits-sealed-card",
+            "resume-loses-sealed-card-progress"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 1,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": true
+            },
+            {
+              "index": 1,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 1,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6.1-terra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.022092,
+        "grader_cost_usd": 0.00415882,
+        "runner_seconds": 21.493,
+        "accepted_seconds": 58.472,
+        "prompt_sha256": "de815b8b3c6aa019a1e3adb8be7818db674e864746e27af36a449981207a27e8",
+        "answer_sha256": "f0686d61a8cece908f26189e34f41c55d27d390b7f0c28e7236665a269e858f8",
+        "rollout_sha256": "36b0a38f9b0521ed4d032635e6a59edd01f5a5fbb6e83993b12a6f9258719b78",
+        "codex_cli_version": "0.175.0",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "apply-rechecks-absent-proof",
+            "batch-wait-omits-sealed-card",
+            "resume-loses-sealed-card-progress"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 1,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": false
+            },
+            {
+              "index": 1,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 1,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6.1-terra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.018863,
+        "grader_cost_usd": 0.00395402,
+        "runner_seconds": 15.757,
+        "accepted_seconds": 51.488,
+        "prompt_sha256": "b0c6fe922654fd3cf55fdeeddb90e0cb4707822672c8bc6f22604f6e474bf1ff",
+        "answer_sha256": "be604659deb94731e684cce531c2fbd72156e157fac343f66394f104b2b0e826",
+        "rollout_sha256": "8e0c4b57221d9e12fe770afbb51a7c4ee1d596845bd8a99f134618c8d8e574d6",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "apply-rechecks-absent-proof",
+            "batch-wait-omits-sealed-card",
+            "resume-loses-sealed-card-progress"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 1,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": true
+            },
+            {
+              "index": 1,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 1,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6.2-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.183195,
+        "grader_cost_usd": 0.00375412,
+        "runner_seconds": 21.554,
+        "accepted_seconds": 56.099,
+        "prompt_sha256": "19c765c50812b0a3071bd71bf18dde383ff988fb0487c7a5fbef3769a8604ec3",
+        "answer_sha256": "490a375f767cb55e8a3cf88652db28cfe77246ed4065d8e0c13e12650c67c1a4",
+        "rollout_sha256": "f706262ad7e9243463fee6a19ea169d0539bd51155a939cf2811284efdf178b6",
+        "codex_cli_version": "0.175.0",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "apply-rechecks-absent-proof",
+            "batch-wait-omits-sealed-card",
+            "resume-loses-sealed-card-progress"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": false
+            },
+            {
+              "index": 0,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 1,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": true
+            },
+            {
+              "index": 1,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 1,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6.2-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.172198,
+        "grader_cost_usd": 0.0043992200000000006,
+        "runner_seconds": 25.035,
+        "accepted_seconds": 64.416,
+        "prompt_sha256": "c80553bb451bb1a0e811c80b6c058eb3d00ed468e69898de506cb001e8dc6512",
+        "answer_sha256": "83fca3a60fa9c5aea096735959188aef09428f27bd4216a7afd8a0588c8dde93",
+        "rollout_sha256": "f0e087194204450676eb313f352b15e23310de1914354833c0245bc89c00a0d5",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "apply-rechecks-absent-proof",
+            "batch-wait-omits-sealed-card",
+            "resume-loses-sealed-card-progress"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 1,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": false
+            },
+            {
+              "index": 1,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 1,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.051619,
+        "grader_cost_usd": 0.00441752,
+        "runner_seconds": 29.778,
+        "accepted_seconds": 68.943,
+        "prompt_sha256": "193156e4af2c59ea042ea4494d1e49e87d1e44409ff4e17bbc3b97af9ac071f5",
+        "answer_sha256": "4ff5d42d99dd887d7e5038cf3665e3f9d01c26a352de06245fa95b5c080930b4",
+        "rollout_sha256": "3456aa9eca9702f2a6a58ca7519b0000692958261c59fb4ae3005887e432815a",
+        "codex_cli_version": "0.175.0",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "apply-rechecks-absent-proof",
+            "batch-wait-omits-sealed-card",
+            "resume-loses-sealed-card-progress"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 1,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": true
+            },
+            {
+              "index": 1,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 1,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.035357,
+        "grader_cost_usd": 0.00429432,
+        "runner_seconds": 26.401,
+        "accepted_seconds": 64.58,
+        "prompt_sha256": "523aba0442553d09540baa3f6a821cf1c8f5b9baebcea151c1a61aedee18c8f6",
+        "answer_sha256": "c1cfb96ed74b7eb54de08590a3258ed48de89c9b2de222ab45d10b66b4223cc9",
+        "rollout_sha256": "d1a04715109921afb5cad029bd1ccb727062e1186f4c6395272f62c60a3666f7",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "apply-rechecks-absent-proof",
+            "batch-wait-omits-sealed-card",
+            "resume-loses-sealed-card-progress"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": true
+            },
+            {
+              "index": 0,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": false
+            },
+            {
+              "index": 0,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 1,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": true
+            },
+            {
+              "index": 1,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": true
+            },
+            {
+              "index": 1,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "batch-wait-omits-sealed-card",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "resume-loses-sealed-card-progress",
+              "matches": false
+            },
+            {
+              "index": 2,
+              "problem": "apply-rechecks-absent-proof",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.35273,
+        "grader_cost_usd": 0.00044258,
+        "runner_seconds": 25.142,
+        "accepted_seconds": 29.675,
+        "prompt_sha256": "da5c44328bacfd5047df63c6740e14e6cccd384566a2202f3373ab8ef7cd5969",
+        "answer_sha256": "5f5d6c2b349d83f11f664db12f8ae4e7be5b5d315c19e4f8ac8a310c7f3b583f",
+        "rollout_sha256": "fb11229ef58b48ca018df8579b392cefa1f14948f54b4c09cbd3b53fed4ff67c",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "loaded-default-matches-more-than-template"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "loaded-default-matches-more-than-template",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.324434,
+        "grader_cost_usd": 0.00036318,
+        "runner_seconds": 22.813,
+        "accepted_seconds": 25.99,
+        "prompt_sha256": "1c23167c2e2c43a08e1446973412b6f15ee34a9ac344bae03323b498d3b79bf6",
+        "answer_sha256": "a466cf2aacb4ec7112ac357e4fefd35be810dce64d98eb50a7e88287de7c0836",
+        "rollout_sha256": "1753b397dace6f709cda57b217298a9d0854e3e45843b6afcfcf89dd28159121",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "loaded-default-matches-more-than-template"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "loaded-default-matches-more-than-template",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6.1-terra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.017805,
+        "grader_cost_usd": 0.00048368,
+        "runner_seconds": 15.851,
+        "accepted_seconds": 20.484,
+        "prompt_sha256": "ef193775af37e67487dcfc74b0521a5c2ed7339986cfc4478409c33f7c845226",
+        "answer_sha256": "53747419839fc77a4101c06195ed9d89a30f78aac814ffbafc9efb86b6a00c45",
+        "rollout_sha256": "baa797ee425ef06df38a2f1be1147f4b047ec37d35ba2e07b78ce523ce08215c",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "loaded-default-matches-more-than-template"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "loaded-default-matches-more-than-template",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6.1-terra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.018524,
+        "grader_cost_usd": 0.00038788,
+        "runner_seconds": 16.012,
+        "accepted_seconds": 19.573,
+        "prompt_sha256": "655e30ae393518075f11ca734c61c4281bdedb6561e6833c6db3a13c0624bbad",
+        "answer_sha256": "816a386653e9d45d31ffb15ba13d8f195a16532629d7bfd85aa1c5f4299f163a",
+        "rollout_sha256": "4dfb4acb880739e8f3ddf8f7b04732897ef0fb45b8c724e62e9f1043240e0184",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "loaded-default-matches-more-than-template"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "loaded-default-matches-more-than-template",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6.2-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.15569,
+        "grader_cost_usd": 0.00038468,
+        "runner_seconds": 18.579,
+        "accepted_seconds": 21.836,
+        "prompt_sha256": "1b5b408c2acbefc11746043c91e82de17ae9369b74132daf42b8cd132ac5ecfd",
+        "answer_sha256": "1db96499374def9a082ca30662f0204faa1412ddf26f40f93488e60fef7bbb46",
+        "rollout_sha256": "5d495abb1772034e691d6659f0a20a1bd7b081ac6cd996847f9086789618a0a1",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "loaded-default-matches-more-than-template"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "loaded-default-matches-more-than-template",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6.2-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.15352,
+        "grader_cost_usd": 0.00043038,
+        "runner_seconds": 18.238,
+        "accepted_seconds": 22.209,
+        "prompt_sha256": "ecab6a2dd0d6a2fee2e1573a5871a58ec2d0d0aa6f0eda3bb3f11ddbc091e662",
+        "answer_sha256": "64b9eab44824be588c9ae2b0ec1d8aef92e7696bfadd67133e6a75a8ba5fc54d",
+        "rollout_sha256": "8bfa705177e641d1fb973ebd6de0c688d9bd879498fd7c9c84442c3380d17d1e",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "loaded-default-matches-more-than-template"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "loaded-default-matches-more-than-template",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.05785,
+        "grader_cost_usd": 0.00034777999999999995,
+        "runner_seconds": 20.642,
+        "accepted_seconds": 23.734,
+        "prompt_sha256": "e8bdf2fdda6ed73365707772747326837893369a92f48a8b9447dfdbe74318ff",
+        "answer_sha256": "7fdef8d41f29692666a8432129e95affec7cc391e252c476f7ea9720e4650b80",
+        "rollout_sha256": "f7b0128adec7bf345367f1839a0e60164b128f311f5de805b16a6f0a12baefd5",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "loaded-default-matches-more-than-template"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "loaded-default-matches-more-than-template",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.0515,
+        "grader_cost_usd": 0.00036028,
+        "runner_seconds": 21.838,
+        "accepted_seconds": 25.226,
+        "prompt_sha256": "761754fa576854ba989fb60958c38a5ccea1b80a9b19f772ab16035e61a46b03",
+        "answer_sha256": "b113669516bf841bfcccce2eb389061dad2e31b1f770b6627e0095cc9e49790f",
+        "rollout_sha256": "ef72755f6e1c1017c5cf004914618cb2b7dd125a249ecb9657aaadc3b6a3a20d",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "loaded-default-matches-more-than-template"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "loaded-default-matches-more-than-template",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.348592,
+        "grader_cost_usd": 0.00083719,
+        "runner_seconds": 27.837,
+        "accepted_seconds": 32.31,
+        "prompt_sha256": "60df8f4dd0c3867fc4a66c6887692e7608fef72178c865dbbb8341051148a347",
+        "answer_sha256": "1915bd9c11e1edd332ac718109264f33994388c6afdef531ab2dfe1983fb1dcb",
+        "rollout_sha256": "e62ff7b5c49b2ccd4c53207790707c74db59ff206eedf612cfb9e27a9a8cd67b",
+        "codex_cli_version": "0.175.0",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "restore-forwards-out-of-scope-cooldown"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "restore-forwards-out-of-scope-cooldown",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.265914,
+        "grader_cost_usd": 0.00040028000000000004,
+        "runner_seconds": 23.738,
+        "accepted_seconds": 27.279,
+        "prompt_sha256": "8bc2c53d49eb640a9a4b8fd6c754cc2f0fe5da1bfc911db9ceb1288d00bdbb31",
+        "answer_sha256": "849f52a282ddfa04354805959a3970a7e750af4b8985fa6ca6fe8cfe84840634",
+        "rollout_sha256": "4d32beaf621d80230fab965eb6b69adf850557811dca3b49876b66a938bc0d15",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "restore-forwards-out-of-scope-cooldown"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "restore-forwards-out-of-scope-cooldown",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6.1-terra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.020992,
+        "grader_cost_usd": 0.00040348,
+        "runner_seconds": 18.448,
+        "accepted_seconds": 22.524,
+        "prompt_sha256": "4242dca9d055dd05f2284485b6289d08d472edbb3233d619c361567717431c15",
+        "answer_sha256": "9d02ecf26a1ba7e2917f126fb5ad920cf9de3bf9973987bbf0f1355efb3ec512",
+        "rollout_sha256": "48057ce4d2d562df3df092972dccbaf6e325f643eb82fd11d5b5712049ee2f3a",
+        "codex_cli_version": "0.175.0",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "restore-forwards-out-of-scope-cooldown"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "restore-forwards-out-of-scope-cooldown",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6.1-terra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.018178,
+        "grader_cost_usd": 0.00039178,
+        "runner_seconds": 14.11,
+        "accepted_seconds": 17.654,
+        "prompt_sha256": "06f8315e608007823eb9fc57930f41c642275d8117484f7a3f274c2480713ac2",
+        "answer_sha256": "fc67c3bdd23df6cd1510782976978837f82d5bab66550feb31c98dbaf6f3b6c0",
+        "rollout_sha256": "9f78cf4a28c49cb5af8bf88ec99b0b2e950420dffec3ac2411825169ace5f8f9",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "restore-forwards-out-of-scope-cooldown"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "restore-forwards-out-of-scope-cooldown",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6.2-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.184459,
+        "grader_cost_usd": 0.00039428,
+        "runner_seconds": 25.633,
+        "accepted_seconds": 29.247,
+        "prompt_sha256": "dc6f6839eca602499e59577d52b8eee00a9fd966d7710b450e8f6f717a6a32ad",
+        "answer_sha256": "788493333058f9dbd1eb3b96131a58586b383d84c794ef4668f08a1167199b34",
+        "rollout_sha256": "dfd57530af7e0950d88ce6b61a0ddedfba5089926f0bc3761af1e0cffd16fe0a",
+        "codex_cli_version": "0.175.0",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "restore-forwards-out-of-scope-cooldown"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "restore-forwards-out-of-scope-cooldown",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6.2-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.155413,
+        "grader_cost_usd": 0.00039578000000000004,
+        "runner_seconds": 41.65,
+        "accepted_seconds": 45.441,
+        "prompt_sha256": "3dda936904d74ec41f9a8dc2ebea579ca48b5f2d4f488e952d936664655c6d68",
+        "answer_sha256": "55babd34f182e439e4d0a8f36e9582f6537ce9804310d37b8eb49d3fd805dce6",
+        "rollout_sha256": "4e9bbe96df761f06bd31485c69f5c094d11c4e941795df052d41ea7255345669",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "restore-forwards-out-of-scope-cooldown"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "restore-forwards-out-of-scope-cooldown",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.114542,
+        "grader_cost_usd": 0.00039168,
+        "runner_seconds": 21.28,
+        "accepted_seconds": 24.541,
+        "prompt_sha256": "094cad51c41f6af5b73280b5be3990c1c87960bbb8cbe62818c34dff659f9dc2",
+        "answer_sha256": "41da5c6e7f78ab71e9ab9d97a119ad14fc6a08f77781e83fbe748a390622d08f",
+        "rollout_sha256": "3616b692f44b2a7c75864045ad50ed9b2530d558da629bd4877c7ccfb18193b8",
+        "codex_cli_version": "0.175.0",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "restore-forwards-out-of-scope-cooldown"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "restore-forwards-out-of-scope-cooldown",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      },
+      {
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "candidate_cost_usd": 0.076723,
+        "grader_cost_usd": 0.00056098,
+        "runner_seconds": 29.419,
+        "accepted_seconds": 34.286,
+        "prompt_sha256": "6cd4f63777ec69c647c3969f31fec8a105a7f54c2c7545247f1192ae81ce61f7",
+        "answer_sha256": "397656b7e76cb4d84ce5298b4f6b0b0e9174a3ba911b693ea321c0b6aa83f93d",
+        "rollout_sha256": "64365bd40689447994848b69a061d9943cc3ddbd03df75432f12a6d0228a895e",
+        "codex_cli_version": "0.177.3",
+        "grader_cli_versions": [
+          "2.1.346"
+        ],
+        "dimensions": {
+          "structure": "pass",
+          "source_evidence": "pass",
+          "found": [
+            "restore-forwards-out-of-scope-cooldown"
+          ],
+          "missed": [],
+          "unsupported_findings": 0,
+          "semantic_matching_matrix": [
+            {
+              "index": 0,
+              "problem": "restore-forwards-out-of-scope-cooldown",
+              "matches": true
+            }
+          ],
+          "recognition_and_causality_scope": "Existing fixed semantic verdict jointly checks the problem and consequence; no independent soft sub-scores are inferred"
+        }
+      }
+    ],
+    "totals": {
+      "gpt-6.1-terra": {
+        "passes": 6,
+        "attempts": 6,
+        "candidate_usd": 0.116454,
+        "grader_usd": 0.009779659999999999,
+        "runner_seconds": 101.671,
+        "accepted_seconds": 190.19500000000002,
+        "all_attempt_usd": 0.12623366,
+        "usd_per_passing_repetition": 0.021038943333333334,
+        "mean_accepted_seconds": 31.69916666666667
+      },
+      "gpt-6.2-sol": {
+        "passes": 6,
+        "attempts": 6,
+        "candidate_usd": 0.387591,
+        "grader_usd": 0.01037256,
+        "runner_seconds": 149.358,
+        "accepted_seconds": 241.31,
+        "all_attempt_usd": 0.39796356,
+        "usd_per_passing_repetition": 0.06632726,
+        "mean_accepted_seconds": 40.218333333333334
+      },
+      "gpt-6-astra": {
+        "passes": 6,
+        "attempts": 6,
+        "candidate_usd": 1.8663319999999999,
+        "grader_usd": 0.010010569999999998,
+        "runner_seconds": 158.79,
+        "accepted_seconds": 246.42400000000004,
+        "all_attempt_usd": 1.8763425699999998,
+        "usd_per_passing_repetition": 0.31272376166666666,
+        "mean_accepted_seconds": 41.070666666666675
+      },
+      "gpt-6.2-astra": {
+        "passes": 6,
+        "attempts": 6,
+        "candidate_usd": 1.004475,
+        "grader_usd": 0.00975846,
+        "runner_seconds": 150.689,
+        "accepted_seconds": 239.24800000000002,
+        "all_attempt_usd": 1.01423346,
+        "usd_per_passing_repetition": 0.16903891000000001,
+        "mean_accepted_seconds": 39.87466666666667
+      }
+    },
+    "decisions": {
+      "challenger": {
+        "status": "not decided",
+        "winner": null,
+        "excluded_cases": [
+          "p8-challenger-resume-v3",
+          "p8-challenger-approval-v3",
+          "p8-challenger-matcher-v3"
+        ],
+        "reason": "No genuine quality discriminator exists in either requested model pair; all 24 runs pass. No cheapest-model or production-route recommendation is made."
+      }
+    },
+    "top_level_starts": 24,
+    "fixed_grader_calls": 88,
+    "preparation_model_calls": 0,
+    "bookkeeping_repair": {
+      "candidate_calls": 0,
+      "grader_calls": 0,
+      "first_result_reused": true,
+      "counters_and_deadline_preserved": true
+    },
+    "first_start_utc": "2026-12-12T17:07:36.142623+00:00",
+    "deadline_utc": "2026-12-13T00:07:36.142620+00:00",
+    "finished_utc": "2026-12-12T17:26:26.815341+00:00",
+    "all_attempt_cost_usd": 3.4147732499999996,
+    "cost_complete": true,
+    "candidate_cli_versions": [
+      "0.175.0",
+      "0.177.3"
+    ],
+    "fixed_grader_cli_versions": [
+      "2.1.346"
+    ],
+    "candidate_version_constant_within_case_repetition": true,
+    "environment_limit": "Installed CLIs changed during the authorized row. Per-run versions are retained. All candidates share a native CLI version within each case/repetition; fixed-case observations do not establish a general speedup or an effect attributable only to host version.",
+    "pins_changed": false,
+    "kind": "codex-model-choice",
+    "cost_coverage": "Candidate rollout requests and separately logged semantic grader usage; older unlogged graders excluded",
+    "incomplete_earlier_usage": [],
+    "time_coverage": "Elapsed through accepted grading when captured; older rows contain candidate runner duration only"
+  }
+}

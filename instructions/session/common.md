@@ -36,17 +36,17 @@ Independent review is the exception to main-session review. Before finishing a s
 
 ## Clarification
 
-Act only when you fully understand and agree with the request. Otherwise stop edits and external changes and ask
-one short question or propose an improvement before acting. Read, run, or measure within permissions instead of
-asking about it or waiting for a later run. Resume only on an explicit answer, never silence, elapsed time,
-blank or automatic replies, or defaults.
-Before replying to unclear requirements, asking, or proposing a wait, read [asking the user](../asking-the-user.md).
+Before acting, recording a rule or brief, or answering, check for plausible readings with different effects.
+Labels or permission alone do not settle scope. If context settles the reading, state it in one line.
+Otherwise ask which reading the user meant and give each effect. Workers ask their coordinator.
+Pause dependent work until an explicit answer. Ask about other gaps or propose an improvement if you disagree.
+Before resolving ambiguity, asking, or proposing a wait, read [asking the user](../asking-the-user.md).
 
 ## Conditional instructions
 
 - Before substantial implementation, read [work efficiency](../work-efficiency.md).
 - Before repeated model evaluation, read [model evaluation rules](../model-evaluation.md).
-- Before command retries, repeated failure diagnosis, or plugin maintenance, read
+- Before command retries, repeated failure diagnosis, plugin maintenance, or handling your own mistake, read
   [failure and maintenance rules](../failure-and-maintenance.md).
 - Before the first implementation change, read [implementation execution rules](../implementation-execution.md).
 - Before editing another repository or starting or messaging an Orca session, read [cross-repository work](../cross-repository.md).

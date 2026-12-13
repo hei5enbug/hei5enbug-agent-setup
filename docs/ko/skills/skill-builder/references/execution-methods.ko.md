@@ -54,12 +54,12 @@ Skill Builder 자체와 그 스킬로 만든 스킬을 개선할 때 적용하�
 
 | 실행 호스트 | 시험 실행 및 기타 비검토 참여자 | 사고 강도 | 검토 경로 |
 |---|---|---|---|
-| Codex | `gpt-6.1-sol` | `xhigh` | `role_runner.py review`로 `gpt-6.2-sol`, `high`(최대 `xhigh`) |
-| Claude Code | `claude-opus-5-5` | `high` | `role_runner.py review`에 세션 줄 "Review model"의 모델(기본 `gpt-6.2-sol`)과 `high`(최대 `xhigh`)를 쓴다. |
+| Codex | `gpt-6.1-sol` | `xhigh` | `role_runner.py review`로 `gpt-6.1-terra`, `high`(최대 `xhigh`) |
+| Claude Code | `claude-opus-5-5` | `high` | `role_runner.py review`에 세션 줄 "Review model"의 모델(기본 `gpt-6.1-terra`)과 `high`(최대 `xhigh`)를 쓴다. |
 | 다른 호스트 | 사용 가능한 상위 모델 | 적합한 최고 지원 강도 | 검증된 교차 계열 검토 경로와 문서화된 대체를 사용한다. 없으면 검토를 사용할 수 없다고 표시한다. |
 
 플러그인 세션이 경로와 호출 계약을 제공할 때만 `role_runner.py`를 사용한다.
-단독 사용에서는 `codex exec`를 `gpt-6.2-sol`, `high`, 읽기 전용 샌드박스로 실행한다. 결과를 받아들이기 전에
+단독 사용에서는 `codex exec`를 `gpt-6.1-terra`, `high`, 읽기 전용 샌드박스로 실행한다. 결과를 받아들이기 전에
 rollout의 `turn_context`에서 모델과 사고 강도를 확인한다. 문서에 다른 모델 계열의 대체 경로가 있으면 한 번 사용한다.
 
 시험 실행과 기타 비검토 참여자는 호스트 모델 계열의 상위 모델을 사용한다. 검토 역할에는 표의 검토 경로를 쓴다.
