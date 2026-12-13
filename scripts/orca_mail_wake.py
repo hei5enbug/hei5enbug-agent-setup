@@ -13,6 +13,7 @@ import hook_runtime
 
 LEASE_SECONDS = 270
 WAIT_SECONDS = 30
+NATIVE_NOTICE_GRACE_SECONDS = 2
 REFRESH_SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "orca-plugin-refresh" / "scripts"
 IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,200}")
 
@@ -132,8 +133,12 @@ def watch(folder: Path, handle: str, event: dict, notice: str) -> int:
         deadline = time.monotonic() + LEASE_SECONDS
         while time.monotonic() < deadline:
             new = unannounced(folder / "announced.json", mail)
-            if new:
-                if turn_idle(event) and composer_empty(handle, event) and announce(folder, mail):
+            if new and turn_idle(event) and composer_empty(handle, event):
+                time.sleep(NATIVE_NOTICE_GRACE_SECONDS)
+                if (current := peek(handle)) is not None:
+                    mail = current
+                if (current and current[1] and turn_idle(event) and composer_empty(handle, event)
+                        and announce(folder, current)):
                     print(notice, file=sys.stderr)
                     return 2
             if mail[1]:

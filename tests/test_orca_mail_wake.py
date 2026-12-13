@@ -55,12 +55,13 @@ def test_watch_only_peeks_its_bound_inbox(mailbox, monkeypatch, capsys, bound):
 
     def orca(argv, **kwargs):
         calls.append(argv)
-        messages = [{"id": "message-demo"}] if "--wait" in argv else []
+        messages = [{"id": "message-demo"}] if len(calls) > 1 else []
         row = {"runId": RUN if bound else None, "messages": messages}
         assert kwargs["stderr"] == subprocess.DEVNULL
         return subprocess.CompletedProcess(argv, 0, json.dumps({"ok": True, "result": row}), None)
 
     monkeypatch.setattr(wake.subprocess, "run", orca)
+    monkeypatch.setattr(wake.time, "sleep", lambda _: None)
     monkeypatch.setattr(wake, "composer_empty", lambda *_: True)
     monkeypatch.setattr(wake, "turn_idle", lambda *_: True)
     event = {"session_id": SESSION, "hook_event_name": "SessionStart"}
@@ -70,10 +71,10 @@ def test_watch_only_peeks_its_bound_inbox(mailbox, monkeypatch, capsys, bound):
 
     # then
     assert result == (2 if bound else 0)
-    assert len(calls) == (2 if bound else 1)
+    assert len(calls) == (3 if bound else 1)
     assert all(call[:3] == ["orca", "orchestration", "check"] and "--peek" in call and "--ack" not in call
                and call[call.index("--terminal") + 1] == TERMINAL for call in calls)
-    assert ("--wait" in calls[-1]) == bound
+    assert sum("--wait" in call for call in calls) == int(bound)
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err == (f"Orca mail is unread. Run `{CHECK}`.\n" if bound else "")
@@ -145,5 +146,36 @@ def test_watch_waits_until_the_recipient_can_be_woken(mailbox, monkeypatch, caps
 
     # then
     assert result == 2
-    assert attempts == ["deferred"]
+    assert attempts == ["deferred", "deferred"]
     assert capsys.readouterr().err == f"Orca mail is unread. Run `{CHECK}`.\n"
+
+
+@pytest.mark.parametrize("native_read", [True, False], ids=["먼저 읽은 메일", "메일 읽기를 시작한 턴"])
+def test_watch_yields_to_orcas_native_notice(mailbox, monkeypatch, capsys, native_read):
+    """Orca가 먼저 메일을 처리하거나 턴을 시작하면 감시 훅이 같은 메일을 다시 알리지 않는다."""
+    # given
+    import orca_mail_wake as wake
+
+    elapsed = 0
+
+    def sleep(seconds):
+        nonlocal elapsed
+        elapsed += seconds
+
+    def peek(_terminal, **_kwargs):
+        return RUN, set() if native_read and elapsed else {"message-demo"}
+
+    monkeypatch.setattr(wake, "LEASE_SECONDS", 1)
+    monkeypatch.setattr(wake.time, "monotonic", lambda: elapsed)
+    monkeypatch.setattr(wake.time, "sleep", sleep)
+    monkeypatch.setattr(wake, "peek", peek)
+    monkeypatch.setattr(wake, "composer_empty", lambda *_: True)
+    monkeypatch.setattr(wake, "turn_idle", lambda *_: native_read or not elapsed)
+
+    # when
+    result = wake.handle({"session_id": SESSION, "hook_event_name": "SessionStart"}, "wait")
+
+    # then
+    assert result == 0
+    assert not capsys.readouterr().err
+    assert not (wake.state_path(TERMINAL, SESSION) / "announced.json").exists()

@@ -41,6 +41,18 @@
       ]
     },
     {
+      "id": "claude-orca-mail-queued-input",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "Claude Code can process typed input queued during a tool call inside the turn already in progress. With Claude Code 2.1.346, an Orca notice queued during a plugin-initiated mail check triggered a second check within the same turn.",
+      "doc_url": "https://code.claude.com/docs/en/how-claude-code-works#interrupt-and-steer",
+      "quote": "If Claude is running tool calls, it reads the message as soon as those calls finish, within the same turn",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": "scripts/orca_mail_wake.py", "contains": "NATIVE_NOTICE_GRACE_SECONDS"}
+      ]
+    },
+    {
       "id": "codex-orca-inbox-queue",
       "host": "codex",
       "kind": "host-fact",
