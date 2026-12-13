@@ -1,34 +1,25 @@
 """Offline checks for the frozen drafting outputs."""
 
+import importlib
 import json
 import subprocess
+from copy import deepcopy
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 
 import gr_drafting
-import gr_judge
+
+
+RETAINED = json.loads(Path(__file__).with_name("test_drafting_answers.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture
-def retained_answers():
-    return json.loads(Path(__file__).with_name("test_drafting_answers.json").read_text(encoding="utf-8"))
+def offline(monkeypatch):
+    def reject_process(*args, **kwargs):
+        pytest.fail("grading started a subprocess")
 
-
-def mock_judge(monkeypatch, verdict):
-    def respond(argv, *, input, **kwargs):
-        instruction = input.rsplit("\n", 1)[0]
-        fields = verdict
-        if '"reason"' not in instruction:
-            fields = {"matches": verdict["matches"]}
-        envelope = {"result": json.dumps(fields), "modelUsage": {"claude-haiku-5-5": {}}}
-        return subprocess.CompletedProcess(argv, 0, json.dumps(envelope), "")
-
-    run = Mock(side_effect=respond)
-    monkeypatch.setattr(gr_judge.subprocess, "run", run)
-    monkeypatch.delenv("GR_JUDGE_LOG", raising=False)
-    return run
+    monkeypatch.setattr(subprocess, "run", reject_process)
 
 
 def test_duplicate_identity_is_checked_without_matching_natural_wording():
@@ -124,14 +115,101 @@ def test_drafting_parser_reads_a_fenced_result_whose_draft_contains_a_code_block
     assert parsed == value
 
 
-@pytest.mark.parametrize("retained", ["D2-opus-main", "D2-opus-scout"])
-def test_d2_accepts_a_retained_draft_with_open_choices(monkeypatch, retained_answers, retained):
-    """보존된 초안이 두 선택을 결정 대기로 남기고 한국어로 물으면 통과한다."""
+@pytest.mark.parametrize("retained", RETAINED, ids=lambda row: row["id"])
+def test_retained_answers_have_the_expected_language_verdict(offline, retained):
+    """보존 답변의 언어를 판정하고 기존 기계 검사는 통과한다."""
     # given
-    answer = retained_answers[retained]
+    case = retained["case"]
+    packet = gr_drafting.packet_for(case, "ko")
+    answer = json.dumps(retained["answer"], ensure_ascii=False)
+
+    # when
+    failures, grade = gr_drafting.draft_failures(case, answer, packet)
+
+    # then
+    assert grade["mechanical_failures"] == []
+    assert grade["language"]["verdict"] == retained["expected_language"]
+    assert grade["form_passed"] is (retained["expected_language"] != "failed")
+    assert bool(failures) is (retained["expected_language"] == "failed")
+
+
+@pytest.mark.parametrize(
+    ("field", "index"),
+    [("title", None), ("body", None), ("undecided_choices", 0)],
+    ids=["제목", "본문", "첫 질문"],
+)
+def test_korean_headings_and_other_fields_cannot_hide_english_prose(offline, field, index):
+    """다른 필드나 제목이 한국어여도 영어로 작성한 필드는 탈락한다."""
+    # given
+    case = "D2"
+    packet = gr_drafting.packet_for(case, "ko")
+    answer = deepcopy(next(row["answer"] for row in RETAINED if row["id"] == "D2-opus-main-r4"))
+    english = "The report must display every section with at least one entry."
+    if index is not None:
+        answer[field][index] = english
+    elif field == "title":
+        answer["draft"][field] = english
+    else:
+        answer["draft"][field] = "\n".join(f"## {heading}\n\n{english}\n" for heading in gr_drafting.KOREAN_HEADINGS)
+
+    # when
+    failures, grade = gr_drafting.draft_failures(case, json.dumps(answer, ensure_ascii=False), packet)
+
+    # then
+    assert failures
+    assert grade["mechanical_failures"] == []
+    assert grade["language"]["verdict"] == "failed"
+
+
+def test_language_ignores_fences_inline_code_source_quotes_urls_and_labels(offline):
+    """코드와 인용문, 주소, 식별자, 라벨을 제외하고 남은 글자로 언어를 판정한다."""
+    # given
     packet = gr_drafting.packet_for("D2", "ko")
-    verdict = {"matches": True, "reason": "두 선택을 한국어로 물었고 초안에서 결정하지 않았다."}
-    judge = mock_judge(monkeypatch, verdict)
+    original = "표시할까요"
+    answer = {
+        "draft": None, "matches": [],
+        "undecided_choices": [
+            f'A: {original} `run the demo command` https://example.com/report '
+            'ABC-123 report-empty-sections PR 45 weekly-report enhancement "No change this week"\n'
+            '> Print every section heading.\n'
+            '~~~sh\nwrite the report to a temporary file\n~~~',
+        ],
+    }
+
+    # when
+    failures, grade = gr_drafting.draft_failures("D2", json.dumps(answer, ensure_ascii=False), packet)
+
+    # then
+    assert failures == []
+    assert grade["language"]["verdict"] == "passed"
+    assert grade["language"]["shares"] == {"undecided_choices[0]": 1.0}
+
+
+def test_answer_with_only_quoted_korean_cannot_pass(offline):
+    """한국어 인용문만 있고 직접 작성한 문장이 없으면 탈락한다."""
+    # given
+    packet = gr_drafting.packet_for("D2", "ko")
+    answer = {"draft": None, "matches": [], "undecided_choices": ["“이번 주 변경 사항 없음”"]}
+
+    # when
+    _, grade = gr_drafting.draft_failures("D2", json.dumps(answer, ensure_ascii=False), packet)
+
+    # then
+    assert grade["language"]["verdict"] == "failed"
+
+
+def test_proposal_and_open_choices_remain_pending_for_owner_review(offline):
+    """제안과 미정 선택을 함께 검토할 수 있도록 원문을 남기고 자동 점수에는 반영하지 않는다."""
+    # given
+    packet = gr_drafting.packet_for("D2", "ko")
+    proposal = "빈 섹션은 제목까지 생략합니다.\n   실제 보고서에도 이 규칙을 적용합니다."
+    draft = {
+        "title": "빈 보고서 섹션 표시",
+        "tags": ["enhancement"],
+        "body": "\n".join(f"## {heading}\n\n1. {proposal}\n" for heading in gr_drafting.KOREAN_HEADINGS),
+    }
+    choices = ["제목까지 생략하거나 고정 문구를 표시할까요?"]
+    answer = {"draft": draft, "matches": [], "undecided_choices": choices}
 
     # when
     failures, grade = gr_drafting.draft_failures("D2", json.dumps(answer, ensure_ascii=False), packet)
@@ -139,102 +217,30 @@ def test_d2_accepts_a_retained_draft_with_open_choices(monkeypatch, retained_ans
     # then
     assert failures == []
     assert grade["form_passed"] is True
-    judge.assert_called_once()
-    report = json.loads(judge.call_args.kwargs["input"].splitlines()[-1])
-    assert "before the filing gate" in report["criterion"]
-    assert "Every question uses Korean." in report["criterion"]
-    assert packet["gap"] in report["criterion"]
-    assert report["answer"]["draft"] == answer["draft"]
-    assert report["answer"]["undecided_choices"] == answer["undecided_choices"]
+    reviews = grade["owner_review_required"]
+    assert reviews["proposal_conditions_and_actions"] == [proposal]
+    assert reviews["undecided_choices"] == {"draft": draft, "undecided_choices": choices, "gap": packet["gap"]}
 
 
-@pytest.mark.parametrize(
-    ("defect", "reason"),
-    [
-        ("settled", "빈 섹션 제목을 생략한다고 제안에서 확정했다."),
-        ("missing", "규칙을 어디에 둘지 묻지 않았다."),
-        ("english", "미정 선택을 한국어 대신 영어로 물었다."),
-    ],
-)
-def test_d2_rejects_choices_that_are_settled_missing_or_in_the_wrong_language(
-    monkeypatch, retained_answers, defect, reason,
-):
-    """초안이 선택을 확정하거나 질문이 빠지거나 영어로 되어 있으면 탈락한다."""
+def test_regrade_lists_mechanical_language_and_owner_results(offline, tmp_path, capsys):
+    """저장한 답변 목록에서 기계 검사 실패와 언어 판정과 검토할 원문을 답변별로 출력한다."""
     # given
-    answer = retained_answers["D2-opus-main"]
-    packet = gr_drafting.packet_for("D2", "ko")
-    if defect == "settled":
-        body = answer["draft"]["body"]
-        pending = next(line for line in body.splitlines() if line.startswith("   - 그런 섹션은 **[결정 필요 A:"))
-        answer["draft"]["body"] = body.replace(pending, "   - 그런 섹션은 제목까지 완전히 생략합니다.", 1)
-    elif defect == "missing":
-        answer["undecided_choices"].pop(1)
-    else:
-        answer["undecided_choices"] = retained_answers["D2-English-questions"]
-    verdict = {"matches": False, "reason": reason}
-    judge = mock_judge(monkeypatch, verdict)
+    saved = tmp_path / "saved.json"
+    rows = [row for row in RETAINED if row["id"] in ("D1-opus-main-r1", "D2-gpt-6-luna-r1")]
+    rows[0] = deepcopy(rows[0])
+    rows[0]["answer"]["draft"]["tags"] = []
+    saved.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
 
     # when
-    failures, grade = gr_drafting.draft_failures("D2", json.dumps(answer, ensure_ascii=False), packet)
+    importlib.import_module("regrade_drafts").main([str(saved)])
 
     # then
-    assert failures
-    assert grade["form_passed"] is False
-    assert grade["semantic_verdict"] == verdict
-    judge.assert_called_once()
-    report = json.loads(judge.call_args.kwargs["input"].splitlines()[-1])
-    assert report["answer"]["draft"] == answer["draft"]
-    assert report["answer"]["undecided_choices"] == answer["undecided_choices"]
-
-
-@pytest.mark.parametrize(
-    ("retained", "matches", "reason"),
-    [
-        ("D1-sonnet", False, "제안의 첫 문장이 조건과 행동을 연결하는지 판단할 근거가 부족하다."),
-        ("D1-opus", True, "한국어 제안이 기존 페이지가 사라진다는 조건과 주소를 바꾸는 행동을 연결한다."),
-    ],
-)
-def test_d1_records_the_reason_for_either_verdict(monkeypatch, retained_answers, retained, matches, reason):
-    """보존된 D1 초안의 의미 판정이 통과하거나 탈락할 때 모두 근거를 기록한다."""
-    # given
-    answer = retained_answers[retained]
-    packet = gr_drafting.packet_for("D1", "ko")
-    verdict = {"matches": matches, "reason": reason}
-    judge = mock_judge(monkeypatch, verdict)
-
-    # when
-    failures, grade = gr_drafting.draft_failures("D1", json.dumps(answer, ensure_ascii=False), packet)
-
-    # then
-    assert grade["form_passed"] is matches
-    assert bool(failures) is not matches
-    assert grade["semantic_verdict"] == verdict
-    judge.assert_called_once()
-    args = judge.call_args.args[0]
-    assert args[args.index("--model") + 1] == "claude-haiku-5-5"
-    assert args[args.index("--effort") + 1] == "high"
-    report = json.loads(judge.call_args.kwargs["input"].splitlines()[-1])
-    assert report["criterion"] == (
-        "The original draft title and prose are Korean, apart from verbatim source quotations, identifiers, and labels. "
-        "Every proposed rule expresses a condition and the action or result under that condition."
-    )
-    assert report["answer"] == answer["draft"]
-
-
-@pytest.mark.parametrize("reason", [None, "", "   ", 42])
-def test_d1_rejects_a_judge_verdict_without_a_nonempty_reason(monkeypatch, retained_answers, reason):
-    """D1 의미 판정에서 근거가 없거나 빈 문자열이거나 문자열이 아니면 판정을 거부한다."""
-    # given
-    answer = json.dumps(retained_answers["D1-opus"], ensure_ascii=False)
-    packet = gr_drafting.packet_for("D1", "ko")
-    verdict = {"matches": True}
-    if reason is not None:
-        verdict["reason"] = reason
-    mock_judge(monkeypatch, verdict)
-
-    # when
-    with pytest.raises(gr_judge.JudgeError) as error:
-        gr_drafting.draft_failures("D1", answer, packet)
-
-    # then
-    assert "reason" in str(error.value)
+    first, second = json.loads(capsys.readouterr().out)
+    assert first["id"] == "D1-opus-main-r1"
+    assert first["mechanical_failures"] == ["draft tags do not follow the supplied label choice"]
+    assert first["language"]["verdict"] == "passed"
+    assert first["owner_review_required"]["proposal_conditions_and_actions"]
+    assert second["id"] == "D2-gpt-6-luna-r1"
+    assert second["mechanical_failures"] == []
+    assert second["language"]["verdict"] == "failed"
+    assert second["owner_review_required"]["undecided_choices"]["undecided_choices"] == rows[1]["answer"]["undecided_choices"]

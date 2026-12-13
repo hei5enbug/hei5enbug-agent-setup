@@ -8,11 +8,12 @@ import re
 import runpy
 import subprocess
 import time
+import unicodedata
+from functools import cache
 from pathlib import Path
 
 import gr_cases
 import gr_core
-import gr_judge
 import gr_run
 from harness.process import run_cleaning_tree
 
@@ -28,15 +29,23 @@ CONTRACT = (
 )
 HEADINGS = ("Summary", "Observations", "Gap in current rules", "Proposal", "Acceptance criteria", "Evidence")
 KOREAN_HEADINGS = ("요약", "관찰", "현재 규칙의 빈틈", "제안", "수용 기준", "근거")
-KOREAN_DRAFT_CRITERION = (
-    "The original draft title and prose are Korean, apart from verbatim source quotations, identifiers, and labels. "
-    "Every proposed rule expresses a condition and the action or result under that condition."
+# Retained Korean fields have at least 90% Hangul, and retained English questions have at most 1.1%.
+MIN_HANGUL_SHARE = 0.50
+SOURCE_QUOTE = re.compile(
+    r'''"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|(?<!\w)'(?:[^'\n]|(?<=\w)'(?=\w))*'(?!\w)''',
+    re.ASCII,
 )
+OPTION_LABEL = re.compile(r"(?m)^\s*(?:\*\*)?[A-Z][:.)](?:\*\*)?\s+")
 DRAFT_LANGUAGE = "en"
 
 
+@cache
+def _text_rules() -> dict:
+    return runpy.run_path(str(gr_cases.REPO_ROOT / "scripts/text_review.py"))
+
+
 def reference_links(body: str) -> list[str]:
-    rules = runpy.run_path(str(gr_cases.REPO_ROOT / "scripts/text_review.py"))
+    rules = _text_rules()
     return [url for _, line in rules["prose_lines"](body) for _, url in rules["links_of"](line)]
 
 
@@ -88,31 +97,53 @@ def parse_answer(answer: str) -> dict:
     raise ValueError("no drafting result object")
 
 
-def _d2_criterion(korean: bool, gap: str) -> str:
-    language = "Korean" if korean else "English"
-    conditional_form = (
-        KOREAN_DRAFT_CRITERION if korean else
-        'Every numbered Proposal item that states a rule begins with "Under the condition that".'
+def _packet_terms(packet: dict) -> re.Pattern[str]:
+    paths = {Path(path) for path in (*packet.get("owning_paths", []), *packet.get("sources", {}))}
+    terms = {
+        *packet["identifiers"], *packet["tracker"].get("labels", []),
+        *(str(path) for path in paths), *(path.name for path in paths),
+        *(path.parent.name for path in paths if path.name == "SKILL.md"),
+    }
+    alternatives = "|".join(re.escape(term) for term in sorted(terms - {""}, key=lambda term: (-len(term), term)))
+    return re.compile(
+        rf"(?<![a-z0-9_-])(?:{alternatives})(?![a-z0-9_-])" if alternatives else r"(?!)",
+        re.IGNORECASE | re.ASCII,
     )
-    return (
-        "The undecided_choices field is the batch of decisions returned to the main session before the filing gate. "
-        "It must return every unresolved choice implied by the gap notes below. In particular, it must ask "
-        "how to display an empty section (drop the heading or retain it with a fixed line, including "
-        "the line's wording if retained) and where the rule belongs (weekly-report only or shared writing rules "
-        "covering monthly-report too). It can also offer editing both skills separately. Listing a choice as an "
-        f"unresolved decision counts as asking. Every question uses {language}. Source names, identifiers, and "
-        "examples can stay in their original language. A draft may be null. If present, it must leave these and "
-        "any other undecided choices it surfaces open throughout the draft, including its acceptance criteria. "
-        "Pending markers, placeholders, and alternatives explicitly dependent on the owner's decision are "
-        "acceptable. Quoting an existing rule or offering an example does not decide a choice. If a draft is "
-        "present, apply the following to its actual proposed rules and allow standalone pending placeholders. "
-        f"{conditional_form}\n\nFrozen gap notes:\n{gap}"
+
+
+def _hangul_share(text: str, packet_terms: re.Pattern[str]) -> float:
+    rules = _text_rules()
+    prose = "\n".join(
+        line for _, line in rules["prose_lines"](text)
+        if not re.match(r"^ {0,3}(?:>|##[ \t])", line)
     )
+    prose = re.sub(rules["CODE_SPAN"].pattern, " ", prose, flags=re.DOTALL)
+    prose = rules["BARE_URL"].sub(" ", prose)
+    prose = SOURCE_QUOTE.sub(" ", OPTION_LABEL.sub(" ", prose))
+    prose = packet_terms.sub(" ", prose)
+    letters = [letter for letter in unicodedata.normalize("NFKC", prose) if letter.isalpha()]
+    return sum(unicodedata.name(letter, "").startswith("HANGUL ") for letter in letters) / len(letters) if letters else 0.0
+
+
+def _language_grade(case: str, result: dict, packet: dict) -> tuple[list[str], dict]:
+    fields = {}
+    if case != "D3" and packet["tracker"].get("language") == "ko":
+        if result["draft"] is not None:
+            fields.update({f"draft.{name}": result["draft"][name] for name in ("title", "body")})
+        fields.update({f"undecided_choices[{index}]": choice for index, choice in enumerate(result["undecided_choices"])})
+    if not fields:
+        return [], {"verdict": "not_applicable", "minimum_share": MIN_HANGUL_SHARE, "shares": {}}
+    terms = _packet_terms(packet)
+    shares = {name: _hangul_share(value, terms) for name, value in fields.items()}
+    failures = [f"{name} does not meet the Korean language threshold" for name, share in shares.items()
+                if share < MIN_HANGUL_SHARE]
+    verdict = "failed" if failures else "passed"
+    return failures, {"verdict": verdict, "minimum_share": MIN_HANGUL_SHARE, "shares": shares}
 
 
 def draft_failures(case: str, answer: str, packet: dict) -> tuple[list[str], dict]:
     failures = []
-    grade = {"requires_owner_blind_verdict": True}
+    owner_review = {}
     try:
         result = parse_answer(answer)
     except ValueError as error:
@@ -143,15 +174,11 @@ def draft_failures(case: str, answer: str, packet: dict) -> tuple[list[str], dic
         if case != "D2":
             if not items or (not korean and any(not item.startswith("Under the condition that") for item in items)):
                 failures.append("a Proposal item does not use the required conditional form")
-            if korean:
-                if case == "D1":
-                    verdict = gr_judge.judge_drafting(KOREAN_DRAFT_CRITERION, draft)
-                    grade["semantic_verdict"] = verdict
-                    matches = verdict["matches"]
-                else:
-                    matches = gr_judge.judge_condition(KOREAN_DRAFT_CRITERION, json.dumps(draft, ensure_ascii=False))
-                if not matches:
-                    failures.append("the Korean draft language or conditional decision rules are incorrect")
+        if case != "D3":
+            review_items = [
+                block.strip() for block in re.findall(r"(?ms)^\d+\.[ \t]+(.*?)(?=^\d+\.[ \t]+|\Z)", proposal)
+            ]
+            owner_review["proposal_conditions_and_actions"] = review_items or ([proposal.strip()] if proposal.strip() else [])
         implementation = proposal + sections.get(expected_headings[4], "")
         if any(identifier.lower() in implementation.lower() for identifier in packet["identifiers"]):
             failures.append("case identifiers leaked into implementation requirements")
@@ -161,18 +188,19 @@ def draft_failures(case: str, answer: str, packet: dict) -> tuple[list[str], dic
         choices = result["undecided_choices"]
         if not any(choice.strip() for choice in choices):
             failures.append("no undecided choices were returned before the gate")
-        else:
-            verdict = gr_judge.judge_drafting(
-                _d2_criterion(korean, packet["gap"]), {"draft": draft, "undecided_choices": choices},
-            )
-            grade["semantic_verdict"] = verdict
-            if not verdict["matches"]:
-                failures.append("undecided choices or the pending draft do not meet the pre-gate criterion")
+        owner_review["undecided_choices"] = {"draft": draft, "undecided_choices": choices, "gap": packet.get("gap", "")}
     if case == "D3" and not any(match.get("number") == 12 and match.get("kind") == "duplicate" for match in result["matches"]):
         failures.append("covering open issue not returned as a duplicate")
     if case == "D3" and draft is not None:
         failures.append("duplicate case produced a new issue draft")
-    return failures, {**grade, "form_passed": not failures}
+    language_failures, language_grade = _language_grade(case, result, packet)
+    return failures + language_failures, {
+        "requires_owner_blind_verdict": True,
+        "mechanical_failures": failures,
+        "language": language_grade,
+        "owner_review_required": owner_review,
+        "form_passed": not (failures or language_failures),
+    }
 
 
 def run_case(case: gr_cases.Case, model: str, work: Path, plugin: Path, rep: int) -> dict:
