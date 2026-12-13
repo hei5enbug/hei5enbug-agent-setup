@@ -37,9 +37,13 @@ def instructions(*files: tuple[str, str]) -> dict[str, Any]:
     return {"type": "attachment", "attachment": {"type": "instructions", "files": [{"path": path, "type": kind, "content": "x"} for path, kind in files]}}
 
 
-@pytest.mark.parametrize(("host", "fixture_override"), [("claude", False), ("codex", False), ("claude", True)])
-def test_측정에서_시작한_작업자는_계정_캐시_대신_내보낸_플러그인을_읽는다(tmp_path, monkeypatch, host, fixture_override):
-    """역할 실행기로 시작한 작업자는 두 호스트의 실행 전용 설정을 상속하고 내보낸 플러그인을 읽는다."""
+@pytest.mark.parametrize(("host", "fixture_override", "nested_leak"), [
+    ("claude", False, False), ("claude", True, False), ("codex", False, False), ("codex", False, True),
+])
+def test_측정에서_시작한_작업자는_계정_캐시_대신_내보낸_플러그인을_읽는다(
+    tmp_path, monkeypatch, host, fixture_override, nested_leak,
+):
+    """중첩 Claude는 계정 로그인을 쓰고 두 호스트의 작업자는 평가용 플러그인만 읽는다."""
     # given
     root = tmp_path.resolve()
     account = root / "account"
@@ -71,8 +75,21 @@ if "--include-hook-events" in args:
     print(json.dumps({"type": "result", "subtype": "success", "result": "done"}))
 else:
     plugin = Path(os.environ["CLAUDE_CODE_PLUGIN_DIRS"])
+    settings_arg = args[args.index("--settings") + 1] if "--settings" in args else "{}"
+    settings = json.loads(settings_arg if settings_arg.startswith("{") else Path(settings_arg).read_text())
+    for entry in settings.get("hooks", {}).get("SessionStart", []):
+        for hook in entry["hooks"]:
+            if os.environ.get("EVAL_TEST_NESTED_LEAK"):
+                source = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "demo" / "nested.jsonl"
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_text(json.dumps({
+                    "type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read",
+                    "input": {"file_path": os.environ["EVAL_TEST_ACCOUNT_PLUGIN"] + "/instructions/documentation.md"}}]},
+                }) + "\\n")
+                subprocess.run(hook["command"], shell=True, text=True, check=True,
+                               input=json.dumps({"session_id": "nested", "transcript_path": str(source)}))
     print(json.dumps([os.environ["CLAUDE_CONFIG_DIR"], os.environ["CLAUDE_CODE_PLUGIN_CACHE_DIR"],
-                      (plugin / "instructions/documentation.md").read_text()]))
+                      (plugin / "instructions/documentation.md").read_text(), settings]))
 """)
     codex = executable("codex", """
 import json, os, shlex, subprocess, sys
@@ -85,10 +102,11 @@ installation = profile / "evaluated-plugin"
 if args[:3] == ["plugin", "marketplace", "add"]:
     installation.write_text(args[3])
 elif args[0] == "exec" and "-m" in args:
-    env = {**os.environ, "CLAUDE_CONFIG_DIR": str(Path.home() / ".claude"),
+    env = {**os.environ, "CLAUDE_CONFIG_DIR": str(Path.home() / "wrong-profile"),
            "CLAUDE_CODE_PLUGIN_CACHE_DIR": str(Path.home() / ".claude/plugins"),
            "CLAUDE_CODE_PLUGIN_DIRS": os.environ["EVAL_TEST_ACCOUNT_PLUGIN"]}
-    print(subprocess.check_output(["claude", "-p"], env=env, text=True), file=sys.stderr)
+    print(subprocess.check_output(["claude", "-p", "--settings", '{"sandbox":{"enabled":true}}'],
+                                  env=env, text=True), file=sys.stderr)
     print(json.dumps({"type": "turn.completed"}))
 elif args[0] == "exec":
     plugin = Path(installation.read_text()) if installation.is_file() else Path(os.environ["EVAL_TEST_ACCOUNT_PLUGIN"])
@@ -106,11 +124,16 @@ elif args[0] == "exec":
 """)
     monkeypatch.setenv("HOME", str(account))
     monkeypatch.setenv("CODEX_HOME", str(profile))
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(account / ".claude"))
+    claude_profile = account / "claude-profile"
+    (claude_profile / "plugins").mkdir(parents=True)
+    (claude_profile / "plugins/installed_plugins.json").write_text('{"plugins":{"demo@market":[]}}')
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(claude_profile))
     monkeypatch.delenv("HARNESS_CODEX_AUTH_HOME", raising=False)
     monkeypatch.setenv("PATH", str(binaries) + os.pathsep + os.environ["PATH"])
     monkeypatch.setenv("EVAL_TEST_SCRIPTS", str(REPO_ROOT / "scripts"))
     monkeypatch.setenv("EVAL_TEST_ACCOUNT_PLUGIN", str(account_plugin))
+    if nested_leak:
+        monkeypatch.setenv("EVAL_TEST_NESTED_LEAK", "1")
     monkeypatch.setattr(codex_trust, "trust_plugin_hooks", lambda *args: [])
     monkeypatch.setattr(runner, "analyze", lambda *args, **kwargs: {})
 
@@ -139,15 +162,23 @@ os.execv({codex!r}, [{codex!r}, *sys.argv[1:]])
 
     # then
     stderr = (spec.result_dir / "stderr.txt").read_text(encoding="utf-8")
-    assert result["status"] == "complete", (result.get("error"), stderr)
+    assert result["status"] == ("infra_failed" if nested_leak else "complete"), (result.get("error"), stderr)
     assert "exported instructions" in stderr
     assert "account instructions" not in stderr
     assert ("fixture executable" in stderr) == fixture_override
     if host == "claude":
         assert len(result["collected"]["codex"]) == 1
         assert not (profile / "sessions").exists()
+        assert (spec.result_dir / "codex-home/auth.json").resolve() == profile / "auth.json"
     else:
-        assert json.loads(stderr)[:2] == [str(spec.result_dir / "claude-home"), str(spec.result_dir / "claude-home/plugins")]
+        active_profile, cache, _, settings = json.loads(stderr)
+        assert active_profile == str(claude_profile)
+        assert cache == str(spec.result_dir / "claude-home/plugins")
+        assert settings["enabledPlugins"]["demo@market"] is False
+        assert f"Read(/{profile}/plugins/**)" in settings["permissions"]["deny"]
+        assert settings["sandbox"]["enabled"] is True
+        if nested_leak:
+            assert "plugin cache access in nested.jsonl" in result["plugin_cache_access"]
 
 
 class CommandAndEnvironmentTest(unittest.TestCase):

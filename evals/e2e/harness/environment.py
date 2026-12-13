@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from .config import CLAUDE_SETTING_SOURCES, INSTALLED_PLUGINS_RECORD, REMOVED_ENV_NAMES, REMOVED_ENV_PREFIX
+from .config import INSTALLED_PLUGINS_RECORD, REMOVED_ENV_NAMES, REMOVED_ENV_PREFIX
 from .matrix import read_json
 
 Runner = Callable[[list[str], Path | None], str | None]
@@ -39,15 +39,6 @@ def run_claude_home(result_dir: Path) -> Path:
     return claude_config_dir()
 
 
-def prepare_claude_home(result_dir: Path) -> None:
-    profile = result_dir / CLAUDE_HOME_NAME
-    profile.mkdir(exist_ok=True)
-    source = claude_config_dir().absolute() / ".credentials.json"
-    target = profile / source.name
-    if source.is_file() and not os.path.lexists(target):
-        target.symlink_to(source)
-
-
 def write_launchers(
     result_dir: Path, homes: Mapping[str, str], binaries: Mapping[str, str | None], plugin_paths: tuple[str, ...],
 ) -> Path:
@@ -59,17 +50,24 @@ def write_launchers(
         if binary is None:
             continue
         launcher = launchers / host
-        flags = ""
+        setup_host = ""
+        launch = shlex.quote(os.path.abspath(binary))
         if host == "claude":
-            flags = (
+            setup_host = (
                 'export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1\n'
                 f'export CLAUDE_CODE_PLUGIN_DIRS={shlex.quote(os.pathsep.join(plugin_paths))}\n'
-                f'case "${{1-}}" in ""|-*) set -- --setting-sources {CLAUDE_SETTING_SOURCES} "$@" ;; esac\n'
             )
+            settings = result_dir.absolute() / "nested-settings.json"
+            if not settings.is_file():
+                settings = settings.with_name("settings.json")
+            launch = shlex.join([
+                sys.executable, str(Path(__file__).with_name("claude_launch.py")),
+                "launch", str(settings), os.path.abspath(binary),
+            ])
         launcher.write_text(
             f'#!/bin/sh\n{setup}\n'
             f'case "${{PATH-}}" in {path}|{path}:*) ;; *) export PATH={path}:"${{PATH:-/usr/bin:/bin}}" ;; esac\n'
-            f'{flags}exec {shlex.quote(os.path.abspath(binary))} "$@"\n',
+            f'{setup_host}exec {launch} "$@"\n',
             encoding="utf-8",
         )
         launcher.chmod(0o755)

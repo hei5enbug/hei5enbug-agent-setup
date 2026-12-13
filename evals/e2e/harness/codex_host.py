@@ -87,7 +87,7 @@ def host_env(result_dir: Path) -> dict[str, str]:
     result_dir = result_dir.absolute()
     return {
         "CODEX_HOME": str(result_dir / CODEX_HOME_NAME),
-        "CLAUDE_CONFIG_DIR": str(result_dir / environment.CLAUDE_HOME_NAME),
+        "CLAUDE_CONFIG_DIR": str(environment.claude_config_dir().absolute()),
         "CLAUDE_CODE_PLUGIN_CACHE_DIR": str(result_dir / environment.CLAUDE_HOME_NAME / "plugins"),
         "ZDOTDIR": str(result_dir / ZDOTDIR_NAME),
     }

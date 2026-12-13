@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from . import (
-    caps, codex_calls, codex_host, codex_questions, collect, command, environment, loop_metrics, metrics, orca_members,
+    caps, claude_launch, codex_calls, codex_host, codex_questions, collect, command, environment, loop_metrics, metrics, orca_members,
     plugin_cache, plugin_export, rubric, scripted_user, transcript, usage, user_turns,
 )
 from .config import (
@@ -57,17 +57,26 @@ def contamination_error(facts: dict[str, Any], domain_plugin: dict[str, Any] | N
     return f"contaminated run: plugins other than the variant were loaded: {', '.join(names)}" if names else None
 
 
+def claude_settings(
+    spec: RunSpec, variant: dict[str, Any], plugin: dict[str, Any], cache_roots: list[str] | None,
+) -> dict[str, Any]:
+    settings = command.run_settings(
+        variant, environment.profile_plugin_ids(environment.claude_config_dir()), command.ancestor_excludes(spec.repo),
+        plugin["path"])
+    settings = plugin_cache.with_claude_denials(settings, plugin_cache.account_roots() if cache_roots is None else cache_roots)
+    claude_launch.add_transcript_hook(settings, spec.result_dir)
+    return settings
+
+
 def write_run_files(
     spec: RunSpec, task: dict[str, Any], variant: dict[str, Any], prompt: str, cfg: HarnessConfig, plugin: dict[str, Any],
     cache_roots: list[str] | None = None,
 ) -> list[str]:
     spec.result_dir.mkdir(parents=True, exist_ok=True)
     (spec.result_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
-    settings = command.run_settings(
-        variant, environment.profile_plugin_ids(environment.claude_config_dir()), command.ancestor_excludes(spec.repo),
-        plugin["path"])
-    settings = plugin_cache.with_claude_denials(settings, plugin_cache.account_roots() if cache_roots is None else cache_roots)
+    settings = claude_settings(spec, variant, plugin, cache_roots)
     if scripted_questions(task, cfg):
+        write_json(spec.result_dir / "nested-settings.json", settings)
         hooks = settings.setdefault("hooks", {})
         hooks.setdefault("PostToolUse", []).extend(question_hook(
             scripted_user.QUESTION_TOOL, command.APPROVER_SCRIPT, "question-output", spec)["PostToolUse"])
@@ -86,10 +95,11 @@ def write_run_files(
 
 def write_codex_run_files(
     spec: RunSpec, variant: dict[str, Any], prompt: str, cfg: HarnessConfig, plugin: dict[str, Any],
-    task: dict[str, Any] | None = None,
+    task: dict[str, Any] | None = None, cache_roots: list[str] | None = None,
 ) -> list[str]:
     spec.result_dir.mkdir(parents=True, exist_ok=True)
     (spec.result_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
+    write_json(spec.result_dir / "settings.json", claude_settings(spec, variant, plugin, cache_roots))
     sheet = scripted_questions(task or {}, cfg)
     if sheet:
         argv = codex_question_argv(cfg, spec, variant, prompt, sheet)
@@ -401,7 +411,7 @@ def execute_run(
         write_json(spec.result_dir / "run.json", failed)
         return failed
     cache_roots = plugin_cache.account_roots()
-    argv = (write_codex_run_files(spec, variant, prompt, cfg, plugin, task) if codex
+    argv = (write_codex_run_files(spec, variant, prompt, cfg, plugin, task, cache_roots) if codex
             else write_run_files(spec, task, variant, prompt, cfg, plugin, cache_roots))
     agent_tmp = spec.work_dir / AGENT_TMP_NAME
     agent_tmp.mkdir(parents=True, exist_ok=True)
@@ -444,6 +454,7 @@ def execute_run(
             float(task["limits"]["wall_seconds"]), cfg.sigint_grace, cfg.sigterm_grace, interrupt=interrupt,
             result_idle_seconds=None if codex else cfg.result_idle_seconds,
         )
+    claude_launch.collect_transcripts(spec.result_dir, Path(env["CLAUDE_CONFIG_DIR"]))
     if codex:
         return finish_codex_run(spec, task, run, proc, cfg, interrupt)
     return finish_run(spec, task, run, proc, cfg, interrupt)
@@ -452,7 +463,6 @@ def execute_run(
 def prepare_launches(
     spec: RunSpec, cfg: HarnessConfig, plugin: dict[str, Any], env: dict[str, str],
 ) -> dict[str, Any] | None:
-    environment.prepare_claude_home(spec.result_dir)
     binaries = {"claude": shutil.which(cfg.claude_bin), "codex": shutil.which(cfg.codex_bin)}
     launch_binaries = dict(binaries)
     task_path = env.get("PATH", os.defpath)

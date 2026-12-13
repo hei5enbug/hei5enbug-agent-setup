@@ -392,6 +392,8 @@ class FakeCodexRunTest(unittest.TestCase):
         plugin = self.root / "export" / "hei5enbug-agent-setup"
         (plugin / ".agents/plugins").mkdir(parents=True)
         (plugin / ".agents/plugins/marketplace.json").write_text('{"name": "hei5enbug"}', encoding="utf-8")
+        (plugin / ".claude-plugin").mkdir()
+        (plugin / ".claude-plugin/plugin.json").write_text('{"name": "hei5enbug-agent-setup"}', encoding="utf-8")
         self.plugin = {"ref": "HEAD", "sha": "abc", "path": str(plugin)}
         tasks = self.root / "tasks"
         (tasks / "prompts").mkdir(parents=True)
@@ -401,7 +403,8 @@ class FakeCodexRunTest(unittest.TestCase):
         self.cfg = HarnessConfig(run_root=self.root / "runs", tasks_root=tasks, codex_bin=str(self.fake),
                                  extra_env={"FAKE_CODEX_LOG": str(self.log), "FAKE_ROLLOUT": str(self.rollout)})
         self.spec = matrix.make_spec(self.cfg.run_root, "c", "T08", "baseline", 1, "codex")
-        env = {"CODEX_HOME": str(self.user_home), "ORCA_TERMINAL_HANDLE": "term-1", "ZDOTDIR": "/home/test/zsh"}
+        env = {"CODEX_HOME": str(self.user_home), "CLAUDE_CONFIG_DIR": str(self.root / "user-claude"),
+               "ORCA_TERMINAL_HANDLE": "term-1", "ZDOTDIR": "/home/test/zsh"}
         patch_env = mock.patch.dict(os.environ, env)
         patch_env.start()
         self.addCleanup(patch_env.stop)

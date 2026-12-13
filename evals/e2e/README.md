@@ -41,13 +41,11 @@ repository README; only its unit tests are.
    Code itself, whose source ends with `@builtin`, are part of the host and do not count. It never passes a bypass
    mode, `--bare`, or `--permission-mode`.
 
-   Every run sets `CODEX_HOME` and `CLAUDE_CONFIG_DIR` to folders inside its result directory. Role runners and Orca
-   fixture workers inherit both paths. The run's CLI launchers restore them if a wrapper replaces them and give
-   nested Claude calls the evaluated plugin directories. Codex installs the evaluated plugin in the run's own
-   cache. Claude links an existing file-based login without reading it. On macOS, when Claude uses only a Keychain
-   login, supply an automation credential such as `CLAUDE_CODE_OAUTH_TOKEN` in the campaign's environment.
-   Each Claude configuration directory has a separate Keychain entry.
-   [Claude Code authentication](https://code.claude.com/docs/en/authentication#credential-management)
+   Every run sets `CODEX_HOME` and `CLAUDE_CODE_PLUGIN_CACHE_DIR` to folders inside its result directory. Claude
+   uses the current profile's existing login. The run's CLI launchers restore these paths if a wrapper replaces
+   them. Codex installs the evaluated plugin in its run directory and links the existing file-based login.
+   Nested Claude sessions use the evaluated plugin directories and the same account-cache denial rules as the
+   main Claude session. The harness copies their transcripts into the result directory for the cache audit.
 
    The run also reads none of the user's own instructions, as a Codex run with its own `CODEX_HOME` reads none.
    `--setting-sources project,local` leaves out the `user` source, so the profile's `CLAUDE.md`, its `rules/` folder,
@@ -55,8 +53,8 @@ repository README; only its unit tests are.
    `CLAUDE.local.md` load as the fixture defines them; the run's own settings still arrive through `--settings`. The
    same source switch also leaves out the user's skills, commands, agents, hooks, and permission rules. The variable
    `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` turns off auto memory, which no setting source controls, and comes last, so no
-   variant `env` turns it back on. The controls came from the Claude Code memory, settings, and CLI documentation, and
-   no file of the profile changes. Two inputs have no switch and stay a known limit: managed settings and a managed
+   variant `env` turns it back on. The controls came from the Claude Code memory, settings, and CLI documentation.
+   Two inputs have no switch and stay a known limit: managed settings and a managed
    `CLAUDE.md` of the machine, and the global `~/.claude.json`. `env.json` records the sources, the variable, and
    these limits under `instruction_isolation`. `pilot-check` fails a run whose command line does not name
    `--setting-sources` without `user`, whose `env.json` lacks the variable, whose transcripts carry an instruction
