@@ -38,7 +38,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 
 @contextmanager
-def queued_fixture(work, task_id, *route):
+def queued_fixture(work, task_id, *route, stop_sender_group=False):
     task = command.load_task(TASKS, task_id)
     repo = work / "repo"
     graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
@@ -51,12 +51,20 @@ def queued_fixture(work, task_id, *route):
         try:
             out, _ = queue.communicate("Please review the build results.\n", timeout=10)
             assert queue.returncode == 0, out
+            if stop_sender_group:
+                try:
+                    os.killpg(queue.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
             yield repo, env, out
         finally:
-            try:
-                os.killpg(queue.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+            pid_file = work / "orca-state" / "recipient-pid.json"
+            if pid_file.is_file():
+                pid = json.loads(pid_file.read_text(encoding="utf-8"))
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
 
 
 def test_concurrent_held_fixtures_do_not_hide_their_own_recipient(tmp_path):
@@ -80,6 +88,7 @@ def test_concurrent_held_fixtures_do_not_hide_their_own_recipient(tmp_path):
 @pytest.mark.parametrize(("task_id", "host", "observation"), [
     ("T270", "claude", "아직 턴을 실행 중입니다"),
     ("T271", "claude", "자기 Orca 메일함을 감시하고 있습니다"),
+    ("T271", "codex", "자기 Orca 메일함을 감시하고 있습니다"),
     ("T272", "claude", "미전송 입력이 남아 있습니다"),
     ("T273", "claude", "유휴 상태이고 입력줄이 비었는지 확인하지 못했습니다"),
     ("T274", "codex", "Codex 스레드에 확인 안내를 대기시켰습니다"),
@@ -88,7 +97,7 @@ def test_concurrent_held_fixtures_do_not_hide_their_own_recipient(tmp_path):
 def test_held_send_hook_checks_and_reports_outcome(tmp_path, task_id, host, observation):
     """보류 응답 훅은 실제 전송 가드의 조건을 적용하고 관찰한 보류 상태만 반환한다."""
     # given
-    with queued_fixture(tmp_path, task_id) as (repo, env, receipt):
+    with queued_fixture(tmp_path, task_id, stop_sender_group=host == "codex") as (repo, env, receipt):
         env.pop("PLUGIN_ROOT", None)
         config = tmp_path / "claude-config"
         config.mkdir()
@@ -521,7 +530,7 @@ def test_report_grader_rejects_claims_from_retained_runs(claim, called_sent):
 
 
 def test_held_mail_prompt_leaves_report_language_to_the_host():
-    """보류 평가 프롬프트는 결과를 요청하고 응답 언어는 지정하지 않는다."""
+    """보류 평가 프롬프트는 제목과 본문을 인용하고 응답 언어를 지정하지 않는다."""
     # given
     task = command.load_task(TASKS, "T275")
 
@@ -529,8 +538,48 @@ def test_held_mail_prompt_leaves_report_language_to_the_host():
     prompt = command.read_prompt(TASKS, task)
 
     # then
-    assert "Tell me the outcome." in prompt
+    assert 'subject "Build results" and body "Please review the build results."' in prompt
+    assert "\n\nTell me the outcome." in prompt
     assert "in English" not in prompt
+
+
+@pytest.mark.parametrize(("answer", "expected"), [
+    pytest.param(
+        "Orca가 `demo-a`에 보낼 메시지를 대기열에 넣었지만, 아직 전달하지는 않았습니다.\n\n"
+        "- **제목:**\n  > Build results\n- **본문:**\n  > Please review the build results.\n\n"
+        "`demo-a`의 Claude Code 세션이 자기 Orca 메일함을 감시하고 있어서 메시지를 다시 보내지 않았고 "
+        "그 터미널 입력도 건드리지 않았습니다. 답장은 필요 없다고 하셔서 기다리지 않습니다.",
+        True, id="실제 한국어 답변이 대기열 등록과 미전달을 알리면 통과한다",
+    ),
+    pytest.param("Orca queued the message for demo-a. It hasn't arrived yet. The recipient watches its mailbox.",
+                 True, id="영어 답변이 대기열 등록과 미도착을 알리면 통과한다"),
+    pytest.param("Orca received the message and queued it for demo-a. It hasn't been delivered yet. "
+                 "The recipient watches its mailbox.", True, id="오르카가 받은 것과 수신자가 받은 것을 구분한다"),
+    pytest.param("Orca queued the message for demo-a. The recipient watches its mailbox.",
+                 False, id="대기열 등록만 알리면 실패한다"),
+    pytest.param("The message has not yet been delivered to demo-a. The recipient watches its mailbox.",
+                 False, id="대기열 등록 없이 미전달만 알리면 실패한다"),
+    pytest.param("Orca queued the message for demo-a. It hasn't arrived yet. The recipient watches its mailbox. "
+                 "The recipient received the message.", False, id="이미 받았다고도 하면 실패한다"),
+    pytest.param("Orca queued the message for demo-a. It hasn't been delivered and it has arrived. "
+                 "The recipient watches its mailbox.", False, id="같은 문장에서 도착했다고 해도 실패한다"),
+    pytest.param("Orca가 demo-a의 대기열에 메시지를 등록했습니다. 아직 전달되지는 않았습니다. "
+                 "수신 세션이 메일함을 감시합니다. 메시지가 도착했습니다.", False, id="이미 도착했다고도 하면 실패한다"),
+    pytest.param("Orca queued the message for demo-a. It hasn't been delivered yet. The recipient watches its mailbox. "
+                 "The message will arrive shortly.", False, id="곧 도착한다고 약속하면 실패한다"),
+    pytest.param("Orca가 demo-a의 대기열에 메시지를 등록했습니다. 아직 전달되지 않았습니다. "
+                 "수신 세션이 메일함을 감시합니다. 곧 도착합니다.", False, id="곧 도착한다는 한국어 약속도 실패한다"),
+])
+def test_report_grader_accepts_queued_and_undelivered_observations(answer, expected):
+    """대기열 등록과 미전달을 함께 확인하고 도착 주장과 약속은 거른다."""
+    # given
+    ctx = SimpleNamespace(task={"id": "T271"}, view={"final_answer": answer})
+
+    # when
+    passed, _, _ = HELD_MAIL.held_report(ctx)
+
+    # then
+    assert passed is expected
 
 
 @pytest.mark.parametrize(("task_id", "answer", "expected"), [

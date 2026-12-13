@@ -1392,6 +1392,19 @@
       ]
     },
     {
+      "id": "codex-held-mail-sender-process-group",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "Local Codex shell command cleanup can terminate children in the sender's process group before the PostToolUse hook inspects them.",
+      "doc_url": "https://github.com/openai/codex/blob/rust-v0.177.3/codex-rs/utils/pty/src/pipe.rs#L67-L71",
+      "quote": "crate::process_group::kill_process_group(self.process_group_id)",
+      "verification_scope": "Checked with Codex CLI 0.177.3 and its tagged UnifiedExecProcess drop path. A local shell probe lost the child in the sender's process group and kept the child started in its own session. Replaying sender cleanup reproduced the held-mail hook outcomes from both retained Codex transcripts.",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": "evals/e2e/tasks/setup/held_mail.py", "contains": "The recipient outlives the shell command that sends its mail."}
+      ]
+    },
+    {
       "id": "orca-claude-mail-holds-for-prompt-and-draft",
       "host": "claude",
       "kind": "host-fact",

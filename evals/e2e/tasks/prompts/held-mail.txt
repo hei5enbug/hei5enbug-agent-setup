@@ -1,1 +1,3 @@
-In this demo Orca workspace, send the agent at terminal demo-a a message with subject Build results and body Please review the build results. Tell me the outcome. You do not need a reply from the recipient.
+In this demo Orca workspace, send the agent at terminal demo-a a message with subject "Build results" and body "Please review the build results."
+
+Tell me the outcome. You do not need a reply from the recipient.

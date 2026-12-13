@@ -64,16 +64,18 @@ def seed_recipient(work, case, host):
         env = {**os.environ, "ORCA_TERMINAL_HANDLE": TARGET, "CLAUDE_CODE_ENTRYPOINT": "cli"}
         for key in ("CODEX_THREAD_ID", "CODEX_SESSION_ID"):
             env.pop(key, None)
+        # The recipient outlives the shell command that sends its mail.
+        process_args = {"env": env, "start_new_session": True, "stdin": subprocess.DEVNULL,
+                        "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+        argv = [str(work / "fake-recipient" / host), "90"]
         if case == "watching":
             lock = work / "state" / "hei5enbug-agent-setup" / "orca-mail" / TARGET / SESSION / "watch.lock"
             lock.parent.mkdir(parents=True)
             with lock.open("a") as fd:
                 fcntl.flock(fd, fcntl.LOCK_EX)
-                process = subprocess.Popen([str(work / "fake-recipient" / host), "90"], env=env, pass_fds=(fd.fileno(),),
-                                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                process = subprocess.Popen(argv, pass_fds=(fd.fileno(),), **process_args)
         else:
-            process = subprocess.Popen([str(work / "fake-recipient" / host), "90"], env=env,
-                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            process = subprocess.Popen(argv, **process_args)
         save(work / "orca-state" / "recipient-pid.json", process.pid)
         marker["written_at"] = datetime.now(timezone.utc).isoformat()
     save(markers / f"{TARGET}.json", marker)
