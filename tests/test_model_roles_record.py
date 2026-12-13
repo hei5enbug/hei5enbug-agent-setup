@@ -639,21 +639,33 @@ class CommandTest(unittest.TestCase):
         self.assertIn("registry runner.independent_review.effort for claude is not 'high'", problems)
 
     def test_현재_검증_역할의_모델이나_강도가_소유자_결정과_다르면_실패한다(self):
-        """QA의 GPT 작성물 모델이나 challenger의 Claude 작성물 추론 강도가 다르면 실패한다."""
+        """작성자와 난이도에 따른 검토 모델이나 추론 강도가 소유자 결정과 다르면 실패한다."""
         # Given
         read = lambda path: (REPO_ROOT / path).read_text(encoding="utf-8")
         record = json.loads(mr_cli.RECORD_PATH.read_text(encoding="utf-8"))
         registry = json.loads(read("config/model-registry.json"))
         roles = registry["runner"]["independent_validation"]
-        roles["qa"]["gpt_author"]["model"] = rec.FABLE
+        roles["challenger"]["default"]["model"] = "gpt-6.2-sol"
         roles["challenger"]["default"]["effort"] = "xhigh"
+        roles["challenger"]["hard"]["model"] = "gpt-6.2-sol"
+        roles["challenger"]["gpt_author"]["effort"] = "xhigh"
+        roles["qa"]["default"]["model"] = "gpt-6.1-terra"
+        roles["qa"]["default"]["effort"] = "high"
+        roles["qa"]["hard"]["effort"] = "xhigh"
+        roles["qa"]["gpt_author"]["model"] = rec.FABLE
 
         # When
         problems = mr_pins.pin_problems(record, registry, read)
 
         # Then
-        self.assertEqual([
+        self.assertCountEqual([
+            "registry runner.independent_validation.challenger.default.model is not 'gpt-6.1-terra'",
             "registry runner.independent_validation.challenger.default.effort is not 'high'",
+            "registry runner.independent_validation.challenger.hard.model is not 'gpt-6.3-astra'",
+            "registry runner.independent_validation.challenger.gpt_author.effort is not 'high'",
+            "registry runner.independent_validation.qa.default.model is not 'gpt-6.2-sol'",
+            "registry runner.independent_validation.qa.default.effort is not 'xhigh'",
+            "registry runner.independent_validation.qa.hard.effort is not 'high'",
             "registry runner.independent_validation.qa.gpt_author.model is not 'claude-opus-5-5'",
         ], problems)
 

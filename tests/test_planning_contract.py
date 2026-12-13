@@ -33,31 +33,36 @@ class PlanningContractTest(unittest.TestCase):
         self.assertIn("references/design-documents.md", skill)
 
     def test_model_selection_has_one_canonical_source(self):
-        validation = VALIDATION.read_text()
-        mapping = (
-            re.compile(r"\| GPT, any difficulty \| `claude-opus-[\d-]+` \| `claude-opus-[\d-]+` \| `high` \|"),
-            re.compile(r"\| Claude, default \| `gpt-[\d.]+-sol` \| `gpt-[\d.]+-sol` \| `high` \|"),
-        )
-        for row in mapping:
-            self.assertRegex(validation, row)
-        for path in (IMPLEMENTATION, DESIGN):
-            text = path.read_text()
-            self.assertIsNone(re.search(r"claude-fable-|gpt-[\d.]+-(?:sol|terra)|Claude Fable|GPT (?:Sol|Terra)", text))
-
+        """검토자 모델과 추론 강도는 하나의 표에서만 정의한다."""
+        # Given
+        rows = [
+            "| Claude, default | `gpt-6.1-terra` / `high` | `gpt-6.2-sol` / `xhigh` |",
+            "| Claude, hard | `gpt-6.3-astra` / `high` | `gpt-6.3-astra` / `high` |",
+            "| GPT, any difficulty | `claude-opus-5-5` / `high` | `claude-opus-5-5` / `high` |",
+        ]
+        mapping = re.compile(r"^\| (?:Claude, default|Claude, hard|GPT, any difficulty) \|.*$", re.MULTILINE)
         signatures = (
             "exactly one role for the final deliverable",
             "This is one validation pass, not a debate",
         )
-        for root in (REPO_ROOT / "instructions", REPO_ROOT / "skills"):
-            for path in root.rglob("*.md"):
-                if path.name.endswith(".ko.md") or path == VALIDATION:
-                    continue
-                with self.subTest(path=str(path.relative_to(REPO_ROOT))):
-                    text = path.read_text()
-                    for signature in signatures:
-                        self.assertNotIn(signature, text)
-                    for row in mapping:
-                        self.assertIsNone(row.search(text))
+        paths = (
+            path for root in (REPO_ROOT / "instructions", REPO_ROOT / "skills")
+            for path in root.rglob("*.md") if path != VALIDATION and not path.name.endswith(".ko.md")
+        )
+
+        # When
+        validation = VALIDATION.read_text()
+        other_texts = {path: path.read_text() for path in paths}
+
+        # Then
+        self.assertEqual(rows, mapping.findall(validation))
+        for path in (IMPLEMENTATION, DESIGN):
+            self.assertNotRegex(other_texts[path], r"claude-fable-|gpt-[\d.]+-(?:sol|terra|astra)|Claude Fable|GPT (?:Sol|Terra|Astra)")
+        for path, text in other_texts.items():
+            with self.subTest(path=str(path.relative_to(REPO_ROOT))):
+                for signature in signatures:
+                    self.assertNotIn(signature, text)
+                self.assertNotRegex(text, mapping)
 
     def test_validation_is_one_pass_and_read_only(self):
         validation = VALIDATION.read_text()

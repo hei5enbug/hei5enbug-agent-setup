@@ -3,6 +3,7 @@
 import io
 import json
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -108,7 +109,12 @@ def test_both_hosts_get_the_domain_plugin_and_reject_missing_fixture(tmp_path):
     assert [cfg.codex_bin, "plugin", "add", "demo-shop-domain@demo-shop-domain"] == codex_setup[-1]
     assert "나눔 배송" in (Path(domain["path"]) / "skills/domain-glossary/SKILL.md").read_text(encoding="utf-8")
     assert "분할 배송" in (Path(prepared["path"]) / "instructions/development-glossary.md").read_text(encoding="utf-8")
-    assert plan.getvalue().count("domain-fixture/demo-shop-domain") == 2
+    claude_plan, codex_plan = plan.getvalue().split("\n[2] ", 1)
+    assert shlex.join(["--plugin-dir", domain["path"]]) in claude_plan
+    for host_plan, spec in ((claude_plan, source), (codex_plan, target)):
+        domain_path = str(spec.result_dir / "domain-fixture" / "demo-shop-domain")
+        # Claude runs also prepare Codex for any nested Codex sessions.
+        assert shlex.join([cfg.codex_bin, "plugin", "marketplace", "add", domain_path]) in host_plan
     assert missing["status"] == "infra_failed"
     assert no_domain["status"] == "infra_failed"
     assert "required domain glossary fixture is missing" in no_domain["error"]

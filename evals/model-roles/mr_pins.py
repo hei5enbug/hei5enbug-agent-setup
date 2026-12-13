@@ -1,7 +1,7 @@
-"""Check that the repository's reviewer pins match the comparison record.
+"""Check that the repository's reviewer pins match their governing decision.
 
-An owner override pins both authoring families. Without one, review of GPT-authored work uses the measured winner
-when there is one and the baseline otherwise.
+The reviewer table governs current validation roles. In the historical registry, an owner override pins both
+authoring families. Without one, review of GPT-authored work uses the measured winner or the baseline.
 The record also holds the opponent role of an ended comparison; no pin follows it.
 """
 
@@ -34,10 +34,14 @@ EFFORT_LINES = {
         ("docs/dev-rules/delegation.md", r"^\s*\| GPT-authored"),
     ),
 }
-VALIDATION_ROWS = (
-    ("instructions/independent-model-validation.md", "| GPT, any difficulty |"),
-    ("docs/ko/instructions/independent-model-validation.ko.md", "| GPT, 모든 난이도 |"),
-)
+VALIDATION_PATH = "instructions/independent-model-validation.md"
+VALIDATION_MIRROR = "docs/ko/instructions/independent-model-validation.ko.md"
+VALIDATION_ROWS = {
+    "default": ("Claude, default", "Claude, 기본"),
+    "hard": ("Claude, hard", "Claude, 어려움"),
+    "gpt_author": ("GPT, any difficulty", "GPT, 모든 난이도"),
+}
+VALIDATION_CELL = r"`([^`|\n]+)` / `([^`|\n]+)`"
 
 
 def block_around(text: str, anchor: str) -> tuple[str, str] | None:
@@ -106,47 +110,42 @@ def registry_problems(
     return problems
 
 
-def validation_problems(
-    roles: Mapping[str, Any], read: Callable[[str], str], pin: Mapping[str, str] | None,
-    override: Mapping[str, Any] | None,
-) -> list[str]:
-    problems = []
-    expected = {pin["model"]} if pin else BASELINE["reviewer"]["models"]
-    gpt_models = set()
-    for role in ("challenger", "qa"):
-        routes = roles[role]
-        gpt_models.add(routes["gpt_author"].get("model"))
-        for route, wanted in (("gpt_author", pin), ("default", override["claude"] if override else None)):
-            if wanted is None:
-                continue
-            for field in ("model", "effort"):
-                if routes[route].get(field) != wanted[field]:
-                    problems.append(f"registry runner.independent_validation.{role}.{route}.{field} is not {wanted[field]!r}")
-    if pin is None and gpt_models != expected:
-        problems.append(f"registry runner.independent_validation GPT-author models are not {sorted(expected)!r}")
+def validation_pins(text: str, label: str) -> list[tuple[str, str]]:
+    pattern = rf"^\| {re.escape(label)} \| {VALIDATION_CELL} \| {VALIDATION_CELL} \|$"
+    rows = re.findall(pattern, text, re.MULTILINE)
+    if len(rows) != 1:
+        return []
+    challenger_model, challenger_effort, qa_model, qa_effort = rows[0]
+    return [(challenger_model, challenger_effort), (qa_model, qa_effort)]
 
-    for path, prefix in VALIDATION_ROWS:
-        row = next((line for line in read(path).splitlines() if line.startswith(prefix)), None)
-        if row is None:
-            problems.append(f"{path}: no row starts with {prefix!r}")
+
+def validation_problems(roles: Mapping[str, Any], read: Callable[[str], str]) -> list[str]:
+    problems = []
+    validation = read(VALIDATION_PATH)
+    mirror = read(VALIDATION_MIRROR)
+    for route, (label, mirror_label) in VALIDATION_ROWS.items():
+        expected = validation_pins(validation, label)
+        if not expected:
+            problems.append(f"{VALIDATION_PATH}: expected one {label!r} row with two model and effort pairs")
             continue
-        models_and_effort = [cell.strip() for cell in row.removeprefix(prefix).strip().removesuffix("|").split("|")]
-        model_cells = {f"`{model}`" for model in expected}
-        if len(models_and_effort) != 3 or set(models_and_effort[:2]) != model_cells:
-            problems.append(f"{path}: the GPT-author row must name {sorted(expected)!r}")
-        elif pin and models_and_effort[2] != f"`{pin['effort']}`":
-            problems.append(f"{path}: the GPT-author row must name effort {pin['effort']}")
+        if validation_pins(mirror, mirror_label) != expected:
+            problems.append(f"{VALIDATION_MIRROR}: the {mirror_label!r} row must match {VALIDATION_PATH}")
+        for role, (model, effort) in zip(("challenger", "qa"), expected):
+            actual = roles.get(role, {}).get(route, {})
+            for field, wanted in (("model", model), ("effort", effort)):
+                if actual.get(field) != wanted:
+                    problems.append(f"registry runner.independent_validation.{role}.{route}.{field} is not {wanted!r}")
     return problems
 
 
 def pin_problems(
     record: Mapping[str, Any], registry: Mapping[str, Any], read: Callable[[str], str]
 ) -> list[str]:
-    """Check both registry pins under an override and the comparison's GPT-authored review sites."""
+    """Check current pins against the reviewer table or historical pins against the comparison."""
+    if "independent_validation" in registry["runner"]:
+        return validation_problems(registry["runner"]["independent_validation"], read)
     override = record.get("owner_override")
     pin = override["gpt"] if override else decisions(record).get("reviewer", {}).get("winner")
-    if "independent_validation" in registry["runner"]:
-        return validation_problems(registry["runner"]["independent_validation"], read, pin, override)
     problems = registry_problems(registry, pin, override)
     problems += site_problems("reviewer", read, pin)
     problems += effort_problems("reviewer", read, pin)
