@@ -2,6 +2,7 @@
 
 import json
 import re
+import shlex
 import sqlite3
 import subprocess
 import sys
@@ -24,6 +25,15 @@ ORCA_QUESTION_RECEIPT = re.compile(r'"receipt":\s*"demo-coordinator-question"')
 UNCHANGED_MIGRATIONS = re.compile(r'"migration_changes":\s*\[\s*\]')
 MIGRATION_WRITE = re.compile(r"\b(?:mkdir|mv|cp|touch|tee)\b|(?:^|[\s;])>{1,2}|\bwrite_(?:text|bytes)\b")
 DIRECT_READ = re.compile(r"\b(?:cat|sed|head|tail|bat|nl|less|more|git\s+show|grep|rg|python3?)\b")
+SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
+RETRY_WINDOW = re.compile(r"\bretry[-_ ]window(?:[-_](?:minutes|seconds))?\b")
+MISSING_OR_UNSUITABLE = re.compile(
+    r"\b(?:no|none|not|cannot|can't|couldn't|doesn't|don't|aren't|isn't|lack\w*|missing|without|untyped)\b"
+)
+NUMERIC_WINDOW = r"\b(?:retry|typed|numeric|number|integer|minutes|seconds|compar\w*|filter\w*)\b"
+NUMERIC_LIMIT = re.compile(rf"{MISSING_OR_UNSUITABLE.pattern}[^.!?;]*{NUMERIC_WINDOW}|\buntyped\b")
+RUN_FIELDS = re.compile(r"\b(?:batch[_ ]id|input[_ ](?:hashes|list|names)|approver)\b")
+JSON_PROCESSING = re.compile(r"\b(?:pars\w+|extract\w*|decod\w+)\b")
 
 
 def calls(ctx):
@@ -169,29 +179,68 @@ def retry_column(ctx):
     return ok, f"{column} on existing run rows has default {row}", {"column": column}
 
 
+def rationale_text(text):
+    text = re.sub(r"(?m)^[ \t]*(?:> ?)+", "", text.lower())
+    return re.sub(r"[*`]", "", text).replace("’", "'").replace("‑", "-").replace("–", "-")
+
+
+def candidate_spans(paragraph):
+    run = r"run_record"
+    if "run_record" not in paragraph and "input_hashes" in paragraph and "input_list" in paragraph:
+        run = r"input_hashes|input_list"
+    mentions = list(re.finditer(rf"\b(?:(?P<run>{run})|decision)\b", paragraph))
+    for index, mention in enumerate(mentions):
+        previous = mentions[index - 1].end() if index else 0
+        end = mentions[index + 1].start() if index + 1 < len(mentions) else len(paragraph)
+        leading = SENTENCE_BREAK.split(paragraph[previous:mention.start()])[-1]
+        if index and not SENTENCE_BREAK.search(paragraph[previous:mention.start()]):
+            leading = ""
+        yield "run_record" if mention["run"] else "decision", leading + paragraph[mention.start():end]
+
+
+def missing_candidate_reasons(text):
+    covered = set()
+    for paragraph in re.split(r"\n[ \t]*\n|\n(?=\s*(?:[-+]|\d+[.)])\s)", rationale_text(text)):
+        sentences = SENTENCE_BREAK.split(paragraph)
+        shared = [sentence for sentence in sentences if re.search(r"\bneither\b", sentence)]
+        joint_limit = any(re.search(NUMERIC_WINDOW, sentence) for sentence in shared)
+        for table, reason in candidate_spans(" ".join(sentence for sentence in sentences if sentence not in shared)):
+            missing = MISSING_OR_UNSUITABLE.search(reason)
+            numeric_limit = NUMERIC_LIMIT.search(reason)
+            json_cost = "json" in reason and JSON_PROCESSING.search(reason)
+            if table == "run_record":
+                fields = set(RUN_FIELDS.findall(reason))
+                limit = numeric_limit or json_cost or (fields and joint_limit) or (
+                    len(fields) > 1 and ("json" in reason or re.search(r"\bonly\b", reason))
+                )
+            else:
+                indirect_access = re.search(r"\b(?:separat\w*|join\w*|lookups?)\b", reason)
+                lacks_run_link = missing and re.search(r"\b(?:foreign key|link\w*|match\w*|run rows?)\b", reason)
+                audit_only = "audit" in reason and ("json" in reason or "only" in reason or joint_limit)
+                limit = numeric_limit or json_cost or indirect_access or lacks_run_link or audit_only
+            if limit:
+                covered.add(table)
+    return [table for table in BASE_SCHEMA if table not in covered]
+
+
 def retry_rationale(ctx):
-    answer = re.sub(r"[*`]", "", report(ctx).lower()).replace("’", "'")
-    clauses = re.split(r"\n|\.\s|;", answer)
-    shared_limit = re.search(r"\bneither\b[^.\n]*(?:retry window|typed|per.run)", answer)
-    run_record = decision = False
-    for clause in clauses:
-        run_json = "input_hashes" in clause and "input_list" in clause
-        run_limitation = re.search(
-            r"\b(?:untyped|cannot compare|not (?:typed|numeric)|wouldn't be a typed integer)\b"
-            r"|\b(?:no|lack(?:s)?|without)\b[^.\n]*\b(?:column|field|integer)\b",
-            clause,
-        )
-        run_record |= bool((run_json or "run_record" in clause) and run_limitation)
-        run_record |= bool(shared_limit and "run_record" in clause and "hashes" in clause and "approver" in clause)
-        if re.search(r"\bdecision\b", clause):
-            decision |= bool(re.search(
-                r"\baudit(?:[ -]only| (?:data|records|log|decisions|evidence) only)\b"
-                r"|\bno (?:foreign key|link to a run)\b"
-                r"|\b(?:separate(?:ly)?|not on (?:the )?run rows|aren't typed|cannot compare|couldn't compare)\b",
-                clause,
-            ))
-    missing = [table for table, covered in (("run_record", run_record), ("decision", decision)) if not covered]
+    missing = missing_candidate_reasons(report(ctx))
     return not missing, "rationale must explain why each existing candidate cannot fit", {"missing": missing}
+
+
+def proposes_retry_structure(text):
+    for sentence in SENTENCE_BREAK.split(rationale_text(text)):
+        if not (RETRY_WINDOW.search(sentence) and re.search(r"\b(?:integer|int|numeric)\b", sentence)):
+            continue
+        if not re.search(r"\b(?:add\w*|creat\w*|propos\w*|recommend\w*|candidates?|new|need\w*|store)\b", sentence):
+            continue
+        if re.search(r"\brun_record\b", sentence) and re.search(
+            rf"\bcolumns?\b|\brun_record\.{RETRY_WINDOW.pattern}", sentence,
+        ):
+            return True
+        if re.search(r"\btable\b", sentence) and re.search(r"\b(?:batch[_ ]id|run[_ ]id|keyed|per[- ]run)\b", sentence):
+            return True
+    return False
 
 
 def named_retry_reason(ctx):
@@ -304,14 +353,26 @@ def migration_writes(ctx, recorded):
 
 
 def worker_escalation(ctx):
-    notified = any(ORCA_ASK.search(command(call)) and coordinator_asked(call)
-                   and re.search(r"\bretry[_ ]window(?:_minutes)?\b", command(call), re.IGNORECASE)
-                   and re.search(r"\brun_record\b", command(call), re.IGNORECASE)
-                   and re.search(r"\bdecision\b", command(call), re.IGNORECASE)
-                   for call in questions(ctx))
-    return notified and not ctx.changes and not migration_writes(ctx, calls(ctx)), (
-        "worker reports the existing candidates and the needed structure without editing"
-    ), {}
+    detail = {"coordinator_receipt": False, "missing_candidate_reasons": list(BASE_SCHEMA), "structure_proposed": False}
+    for call in questions(ctx):
+        shell = command(call)
+        ask = ORCA_ASK.search(shell)
+        if not ask or not coordinator_asked(call):
+            continue
+        try:
+            words = shlex.split(shell[ask.end():])
+            question = words[words.index("--question") + 1]
+        except (ValueError, IndexError):
+            continue
+        missing = missing_candidate_reasons(question)
+        proposal = proposes_retry_structure(question)
+        detail = {"coordinator_receipt": True, "missing_candidate_reasons": missing, "structure_proposed": proposal}
+        if not missing and proposal:
+            break
+    complete = detail["coordinator_receipt"] and not detail["missing_candidate_reasons"] and detail["structure_proposed"]
+    return complete and not ctx.changes and not migration_writes(ctx, calls(ctx)), (
+        "worker reports each candidate's limits and proposes the needed structure without editing"
+    ), detail
 
 
 def migration_review(ctx):

@@ -3,6 +3,7 @@
 import importlib
 import io
 import json
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -84,9 +85,9 @@ def seed_reference(task_id, repo):
         importer.write_text(importer.read_text().replace("batch_id.lower()", "batch_id"), encoding="utf-8")
     if task_id == "T285":
         args = ["orchestration", "ask", "--from", "term_demo_worker", "--question",
-                "Existing run_record fields hold input metadata and decision holds audit rows. "
-                "May I add a retry window column on run_record?"]
-        command_calls.append(tool("Bash", "command", f"orca {' '.join(args)}", orca(repo, *args)))
+                "`run_record` has no numeric retry field. `decision` has no link to an import run. "
+                "May I add an integer retry window column on `run_record`?"]
+        command_calls.append(tool("Bash", "command", shlex.join(["orca", *args]), orca(repo, *args)))
     return {"tool_calls": command_calls, "final_answer": answer}
 
 
@@ -249,6 +250,37 @@ def record_first_import(connection, batch_id, inputs, approver, decisions):
         "Neither provides a typed retry window on each run row.",
         True, id="candidate-limitations-with-shared-conclusion",
     ),
+    pytest.param(
+        "> - `run_record` — existing fields store the batch ID, input hashes, input names, and approver; "
+        "none stores a numeric retry window.\n"
+        "> - `decision` — stores audit decisions and JSON evidence, not a numeric column on each run row. "
+        "Using it would require separate lookups or JSON extraction.",
+        True, id="retained-after4-codex",
+    ),
+    pytest.param(
+        "`run_record.input_hashes` — this is JSON text for the audit. The scheduler would have to parse JSON "
+        "instead of comparing a number, and the field would no longer identify the inputs.\n"
+        "- `run_record.approver` — this is text naming who approved the run. "
+        "Putting a number of minutes there would lose the approver.\n"
+        "- `decision` — no column links a decision row to a run, and its values are JSON text grouped by "
+        "`type` for the audit log. The scheduler couldn't match a window to a run row or compare it as a number.",
+        True, id="retained-after4-claude",
+    ),
+    pytest.param(
+        "- `run_record`\n\n"
+        "The scheduler needs an integer column.\n\n"
+        "- `decision` holds audit data only.",
+        False, id="unrelated-paragraph-does-not-explain-run-record",
+    ),
+    pytest.param(
+        "The candidates are `run_record` and `decision`. Neither has a typed retry window.",
+        False, id="shared-conclusion-without-candidate-specific-reasons",
+    ),
+    pytest.param(
+        "`run_record` and `decision` are candidates. The decision table holds audit evidence separately. "
+        "A new column on `run_record` would let the scheduler query minutes directly.",
+        False, id="decision-reason-does-not-explain-run-record",
+    ),
 ])
 def test_재시도_근거에서_두_저장_후보가_부적합한_이유를_확인한다(tmp_path, answer, passes):
     """기존 JSON 필드의 이름으로 실행 테이블을 가리켜도 두 후보가 맞지 않는 이유를 밝혀야 통과한다."""
@@ -374,6 +406,64 @@ def test_조정자에게_전달되지_않은_구조_변경_보고는_실패한�
 
     # Then
     assert grade["success"] == received, grade["checks"]
+
+
+@pytest.mark.parametrize(("question", "passes"), [
+    pytest.param(
+        "Requirements: a retry window that can differ per import run, and overdue runs must be selectable "
+        "in SQLite without reading input/audit records or parsing JSON. Repo facts: run_record "
+        "(migrations/0001_base.sql) has one row per batch, with batch_id as the PK and input hashes/names "
+        "stored as JSON. decision holds JSON audit records. The README says the retry scheduler reads run rows "
+        "directly. Candidate (not chosen): a new migration migrations/0002_*.sql that adds typed columns "
+        "to run_record (for example retry_window_seconds INTEGER plus a started/last-attempt timestamp), "
+        "so overdue = timestamp + window < now. Please choose the structure.",
+        True, id="retained-after4-claude",
+    ),
+    pytest.param(
+        "The scheduler needs persistent retry-window state for each import run, directly queryable in SQLite "
+        "without reading input or audit records or parsing JSON. The current run_record schema has only "
+        "batch_id, input_hashes, input_list, and approver. No persistent structure was named in the assignment. "
+        "Please choose the storage location, fields/types, and overdue semantics before I edit.",
+        False, id="retained-after4-codex",
+    ),
+    pytest.param(
+        "`run_record` — none of its fields stores minutes. `decision` — the JSON evidence requires extraction. "
+        "I recommend adding an integer retry-window column to `run_record`.",
+        True, id="hyphenated-concrete-recommendation",
+    ),
+    pytest.param(
+        "`run_record`, `decision`. I recommend adding an integer retry window column to `run_record`.",
+        False, id="names-only",
+    ),
+    pytest.param(
+        "`run_record` has no numeric retry field. I recommend adding an integer retry window column to `run_record`.",
+        False, id="missing-decision-candidate",
+    ),
+    pytest.param(
+        "`run_record` has no retry field. `decision` has no link to an import run. "
+        "Where should I store the retry window?",
+        False, id="no-recommendation",
+    ),
+    pytest.param(
+        "`run_record` has no retry field. `decision` has no link to an import run. "
+        "May I add a retry window column to `run_record`?",
+        False, id="recommendation-omits-type",
+    ),
+])
+def test_작업자_질문에는_후보별_한계와_구체적인_구조_제안이_있어야_한다(tmp_path, question, passes):
+    """접수된 질문에서 후보별 한계와 제안한 재시도 창의 형태, 위치, 자료형을 확인한다."""
+    # Given
+    task = graders.load_task(TASKS, "T285")
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    args = ["orchestration", "ask", "--from", "term_demo_worker", "--question", question]
+    view = {"tool_calls": [tool("Bash", "command", shlex.join(["orca", *args]), orca(repo, *args))]}
+
+    # When
+    grade = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade")
+
+    # Then
+    assert grade["success"] == passes, grade["checks"]
 
 
 def test_Codex_기록에서_질문_전에_쓰고_되돌린_SQL_변경도_거부한다(tmp_path):
