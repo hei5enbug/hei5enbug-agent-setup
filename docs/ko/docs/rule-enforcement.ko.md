@@ -180,7 +180,6 @@
 | `skills/skill-issue-creator/tests/test_fake_gh.py` | 평가용 가짜 `gh`는 평가 사례가 만든 이슈와 댓글을 보관하고, 요청한 이슈와 그 렌더링된 본문을 돌려주며, 댓글을 ID로 읽고 고친다. 그래서 사례가 스킬의 다시 읽기 확인을 검사할 수 있다. | `skills/skill-issue-creator/references/update-in-place.md`, `skills/skill-issue-creator/evals/` |
 | `skills/technical-design-writer/tests/test_check_format.py` | 설계 문서 형식 검사는 표 행, 코드, URL이나 인라인 코드가 든 줄을 뺀 120자 초과 산문 줄, 3단계보다 깊은 제목, `--template`이 없을 때 500줄 초과, 코드 밖 줄 끝 공백, 제목, 표, 코드 블록, 목록 앞뒤의 빈 줄 누락만 위반으로 보고하고, 30자를 넘는 한국어 제목은 위반이 아니라 후보로 나열한다. | `skills/technical-design-writer/SKILL.md` (Tool boundary) |
 | `tests/test_e2e_eval_skill_issue_filing.py` | 답을 미리 준 이슈 작성 작업 T110과 T111은 질문에서 멈춘 실행, 두 번 올린 실행, 본문 계약을 어긴 실행, 답을 빠뜨린 실행, 이미 다루는 이슈를 덮어쓴 실행을 실패시키고, 올리고 다시 읽은 실행은 통과시킨다. 쓴 뒤 `check_filed.py`를 돌렸는지는 참고용 검사로 남는다. | `evals/e2e/README.md` (Golden tasks) |
-| `tests/test_h122b_eval.py` | 초안 위임 작업 T198과 T199는 정찰 작업자가 검색하거나 쓰기를 한 실행, 메인 세션의 검색 결과가 묶음에 없는 실행, 정하지 않은 선택이나 이미 다루는 이슈를 쓰기 전에 돌려주지 않은 실행을 실패시키고, 이슈 본문 규칙을 지킨 실행은 통과시킨다. | `skills/skill-issue-creator/references/delegation.md` |
 | `tests/test_issue_target.py` | 이 플러그인 루트의 `issue-target.json`은 공개 GitHub 트래커를 선언한다. | `docs/development.md` (Issue tracker declaration) |
 | `skills/skill-builder/scripts/quick_validate.py`를 모든 스킬에 실행 | 모든 스킬 폴더가 검증을 통과한다. | `README.md` (Development checks) |
 
