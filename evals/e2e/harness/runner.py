@@ -7,6 +7,7 @@ import shlex
 import shutil
 import sys
 import threading
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -77,7 +78,9 @@ def write_run_files(
         spec.result_dir / "approvals.jsonl", spec.work_dir, spec.repo, roots,
         command.user_env(task, cfg.tasks_root, spec.result_dir)))
     argv = command.build_command(cfg, task, variant, prompt, plugin["path"], spec.result_dir, domain_path)
-    write_json(spec.result_dir / "command.json", {"argv": argv, "cwd": str(spec.repo)})
+    write_json(spec.result_dir / "command.json", {
+        "argv": argv, "cwd": str(spec.repo), "env": codex_host.host_env(spec.result_dir),
+    })
     return argv
 
 
@@ -288,9 +291,9 @@ def analyze(
     return result
 
 
-def collect_records(spec: RunSpec, session_id: str | None, proc: ProcessResult) -> dict[str, Any]:
-    claude = collect.collect_claude(environment.claude_config_dir(), session_id or "", spec.result_dir / "transcripts")
-    codex = collect.collect_codex(environment.codex_home(), spec.work_dir, proc.started_at, proc.ended_at, spec.result_dir / "codex")
+def collect_records(spec: RunSpec, session_id: str | None) -> dict[str, Any]:
+    claude = collect.collect_claude(environment.run_claude_home(spec.result_dir), session_id or "", spec.result_dir / "transcripts")
+    codex = codex_host.copy_rollouts(spec.result_dir)
     return {"claude": claude, "codex": codex}
 
 
@@ -300,7 +303,7 @@ def finish_run(
 ) -> dict[str, Any]:
     events = transcript.read_jsonl(spec.result_dir / "stream.jsonl")
     facts = metrics.stream_facts(events)
-    records = collect_records(spec, facts["session_id"], proc)
+    records = collect_records(spec, facts["session_id"])
     subagents = collect.load_subagents(spec.result_dir / "transcripts" / "subagents")
     calls = transcript.build_tool_calls([*transcript.read_jsonl(spec.result_dir / "transcripts" / "main.jsonl"), *events], subagents)
     calls += codex_calls.codex_tool_calls(collect.load_rollouts(spec.result_dir / "codex", {}))
@@ -375,7 +378,7 @@ def agent_overrides(spec: RunSpec, task: dict[str, Any], variant: dict[str, Any]
     return {
         "TMPDIR": str(agent_tmp), **command.task_environment(task, spec.repo, spec.work_dir),
         **cfg.extra_env, **APPROVAL_GUARD_OFF_ENV, **variant["env"],
-        **(codex_host.host_env(spec.result_dir) if codex else CLAUDE_INSTRUCTION_ENV),
+        **codex_host.host_env(spec.result_dir), **({} if codex else CLAUDE_INSTRUCTION_ENV),
         **(orca if task.get("orca_member_case") else {}),
         "XDG_STATE_HOME": str(spec.work_dir / "state"),
     }
@@ -416,14 +419,14 @@ def execute_run(
         failed = {**run, "status": STATUS_INFRA_FAILED, "error": f"materialize failed: {error}"}
         write_json(spec.result_dir / "run.json", failed)
         return failed
-    if codex:
-        try:
-            setup_args = {"domain_plugin": plugin["domain_plugin"]} if "domain_plugin" in plugin else {}
-            run["setup"] = codex_host.prepare_home(cfg, spec.result_dir, plugin["path"], env, repo=spec.repo, **setup_args)
-        except codex_host.CodexSetupError as error:
-            failed = {**run, "status": STATUS_INFRA_FAILED, "error": f"codex setup failed: {error}"}
-            write_json(spec.result_dir / "run.json", failed)
-            return failed
+    try:
+        setup = prepare_launches(spec, cfg, plugin, env)
+    except (OSError, codex_host.CodexSetupError) as error:
+        failed = {**run, "status": STATUS_INFRA_FAILED, "error": f"isolated host setup failed: {error}"}
+        write_json(spec.result_dir / "run.json", failed)
+        return failed
+    if setup is not None:
+        run["setup"] = setup
     sheet = (task.get("user") or {}).get("sheet")
     if sheet and not scripted_questions(task, cfg):
         resume = (lambda session, reply: codex_host.build_codex_resume(cfg, variant, session, reply)) if codex \
@@ -446,6 +449,29 @@ def execute_run(
     return finish_run(spec, task, run, proc, cfg, interrupt)
 
 
+def prepare_launches(
+    spec: RunSpec, cfg: HarnessConfig, plugin: dict[str, Any], env: dict[str, str],
+) -> dict[str, Any] | None:
+    environment.prepare_claude_home(spec.result_dir)
+    binaries = {"claude": shutil.which(cfg.claude_bin), "codex": shutil.which(cfg.codex_bin)}
+    launch_binaries = dict(binaries)
+    task_path = env.get("PATH", os.defpath)
+    if task_path != os.environ.get("PATH", os.defpath):
+        for host in binaries:
+            if (fixture_bin := shutil.which(host, path=task_path)) and fixture_bin != shutil.which(host):
+                launch_binaries[host] = fixture_bin
+    domain = plugin.get("domain_plugin")
+    paths = tuple(path for path in (plugin["path"], (domain or {}).get("path")) if path)
+    launchers = environment.write_launchers(spec.result_dir, codex_host.host_env(spec.result_dir), launch_binaries, paths)
+    env["PATH"] = os.pathsep.join((str(launchers), task_path))
+    if binaries["codex"] or spec.host == HOST_CODEX:
+        codex_cfg = replace(cfg, codex_bin=binaries["codex"] or cfg.codex_bin)
+        return codex_host.prepare_home(codex_cfg, spec.result_dir, plugin["path"], env, repo=spec.repo,
+                                       domain_plugin=domain, require_auth=spec.host == HOST_CODEX)
+    codex_host.write_zprofile(spec.result_dir / codex_host.ZDOTDIR_NAME, env["PATH"])
+    return None
+
+
 def parse_moment(value: Any) -> datetime | None:
     try:
         return datetime.fromisoformat(str(value))
@@ -465,10 +491,13 @@ def recollect(spec: RunSpec, run: dict[str, Any]) -> dict[str, Any]:
         updated = {**run, "collected": {"codex": copied or previous.get("codex", []), "runner": names or previous.get("runner", [])}}
         write_json(directory / "run.json", updated)
         return updated
-    claude = collect.collect_claude(environment.claude_config_dir(), str(run.get("session_id") or ""), directory / "transcripts")
+    claude = collect.collect_claude(environment.run_claude_home(directory), str(run.get("session_id") or ""), directory / "transcripts")
     events = transcript.read_jsonl(directory / "stream.jsonl")
-    start, end = parse_moment(run.get("started_at")), parse_moment(run.get("ended_at"))
-    codex = collect.collect_codex(environment.codex_home(), spec.work_dir, start, end, directory / "codex") if start and end else []
+    if "CLAUDE_CONFIG_DIR" in environment.recorded_homes(directory):
+        codex = codex_host.copy_rollouts(directory)
+    else:
+        start, end = parse_moment(run.get("started_at")), parse_moment(run.get("ended_at"))
+        codex = collect.collect_codex(environment.codex_home(), spec.work_dir, start, end, directory / "codex") if start and end else []
     calls = transcript.build_tool_calls([*transcript.read_jsonl(directory / "transcripts" / "main.jsonl"), *events],
                                        collect.load_subagents(directory / "transcripts" / "subagents"))
     calls += codex_calls.codex_tool_calls(collect.load_rollouts(directory / "codex", {}))

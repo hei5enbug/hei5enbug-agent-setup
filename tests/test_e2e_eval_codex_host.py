@@ -207,9 +207,12 @@ class DryRunHostsTest(unittest.TestCase):
 
         # then
         lines = out.splitlines()
-        claude = next(line for line in lines if line.startswith(f"{self.bin}/claude -p"))
+        claude = next(line for line in lines if f" {self.bin}/claude -p " in line)
         codex = next(line for line in lines if f" {self.bin}/codex exec " in line or line.startswith(f"{self.bin}/codex exec "))
         self.assertIn("--model claude-opus-5-5 --effort high", claude)
+        for line in (claude, codex):
+            self.assertIn("CODEX_HOME=", line)
+            self.assertIn("CLAUDE_CONFIG_DIR=", line)
         self.assertIn("-m gpt-6.1-sol", codex)
         self.assertIn("model_reasoning_effort=\"high\"", codex)
         plugin = claude.split("--plugin-dir ")[1].split(" ")[0]
@@ -222,7 +225,8 @@ class DryRunHostsTest(unittest.TestCase):
 
         # then
         self.assertIn("T08-baseline-r1", out)
-        self.assertNotIn("codex", out)
+        self.assertNotIn("host=codex", out)
+        self.assertIn("codex plugin marketplace add", out)
         self.assertIn("results/T08/baseline/rep1/settings.json", out)
 
     def test_알_수_없는_호스트는_거부한다(self):

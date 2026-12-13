@@ -6,14 +6,17 @@ import hashlib
 import json
 import os
 import platform
+import shlex
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from .config import INSTALLED_PLUGINS_RECORD, REMOVED_ENV_NAMES, REMOVED_ENV_PREFIX
+from .config import CLAUDE_SETTING_SOURCES, INSTALLED_PLUGINS_RECORD, REMOVED_ENV_NAMES, REMOVED_ENV_PREFIX
+from .matrix import read_json
 
 Runner = Callable[[list[str], Path | None], str | None]
+CLAUDE_HOME_NAME = "claude-home"
 
 
 def claude_config_dir(env: Mapping[str, str] | None = None) -> Path:
@@ -24,6 +27,53 @@ def claude_config_dir(env: Mapping[str, str] | None = None) -> Path:
 def codex_home(env: Mapping[str, str] | None = None) -> Path:
     source = os.environ if env is None else env
     return Path(source.get("CODEX_HOME") or Path.home() / ".codex")
+
+
+def recorded_homes(result_dir: Path) -> dict[str, str]:
+    return (read_json(result_dir / "command.json", {}) or {}).get("env") or {}
+
+
+def run_claude_home(result_dir: Path) -> Path:
+    if "CLAUDE_CONFIG_DIR" in recorded_homes(result_dir):
+        return result_dir / CLAUDE_HOME_NAME
+    return claude_config_dir()
+
+
+def prepare_claude_home(result_dir: Path) -> None:
+    profile = result_dir / CLAUDE_HOME_NAME
+    profile.mkdir(exist_ok=True)
+    source = claude_config_dir().absolute() / ".credentials.json"
+    target = profile / source.name
+    if source.is_file() and not os.path.lexists(target):
+        target.symlink_to(source)
+
+
+def write_launchers(
+    result_dir: Path, homes: Mapping[str, str], binaries: Mapping[str, str | None], plugin_paths: tuple[str, ...],
+) -> Path:
+    launchers = result_dir.absolute() / "bin"
+    launchers.mkdir(exist_ok=True)
+    setup = "\n".join(f"export {key}={shlex.quote(value)}" for key, value in homes.items())
+    path = shlex.quote(str(launchers))
+    for host, binary in binaries.items():
+        if binary is None:
+            continue
+        launcher = launchers / host
+        flags = ""
+        if host == "claude":
+            flags = (
+                'export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1\n'
+                f'export CLAUDE_CODE_PLUGIN_DIRS={shlex.quote(os.pathsep.join(plugin_paths))}\n'
+                f'case "${{1-}}" in ""|-*) set -- --setting-sources {CLAUDE_SETTING_SOURCES} "$@" ;; esac\n'
+            )
+        launcher.write_text(
+            f'#!/bin/sh\n{setup}\n'
+            f'case "${{PATH-}}" in {path}|{path}:*) ;; *) export PATH={path}:"${{PATH:-/usr/bin:/bin}}" ;; esac\n'
+            f'{flags}exec {shlex.quote(os.path.abspath(binary))} "$@"\n',
+            encoding="utf-8",
+        )
+        launcher.chmod(0o755)
+    return launchers
 
 
 def run_command(command: list[str], cwd: Path | None = None) -> str | None:

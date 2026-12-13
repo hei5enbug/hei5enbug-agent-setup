@@ -9,13 +9,16 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "evals/e2e"))
 
-from harness import command, environment, matrix, metrics, pilot_check, runner  # noqa: E402
+from harness import codex_trust, command, environment, matrix, metrics, pilot_check, runner  # noqa: E402
 
 VARIANT_PLUGIN = {"name": "hei5enbug-agent-setup", "source": "hei5enbug-agent-setup@inline", "path": "/tmp/work/export"}
 USER_RULE = "/home/test/.claude/rules/common/coding-style.md"
@@ -32,6 +35,119 @@ def init_event(memory_paths: dict[str, str] | None = None) -> dict[str, Any]:
 
 def instructions(*files: tuple[str, str]) -> dict[str, Any]:
     return {"type": "attachment", "attachment": {"type": "instructions", "files": [{"path": path, "type": kind, "content": "x"} for path, kind in files]}}
+
+
+@pytest.mark.parametrize(("host", "fixture_override"), [("claude", False), ("codex", False), ("claude", True)])
+def test_측정에서_시작한_작업자는_계정_캐시_대신_내보낸_플러그인을_읽는다(tmp_path, monkeypatch, host, fixture_override):
+    """역할 실행기로 시작한 작업자는 두 호스트의 실행 전용 설정을 상속하고 내보낸 플러그인을 읽는다."""
+    # given
+    root = tmp_path.resolve()
+    account = root / "account"
+    profile = account / ".codex"
+    account_plugin = profile / "plugins/cache/demo/plugin/1.0"
+    export = root / "export"
+    for plugin, content in ((account_plugin, "account instructions"), (export, "exported instructions")):
+        (plugin / "instructions").mkdir(parents=True)
+        (plugin / "instructions/documentation.md").write_text(content, encoding="utf-8")
+    (profile / "auth.json").touch()
+    binaries = root / "bin"
+    binaries.mkdir()
+
+    def executable(name, source, folder=binaries):
+        path = folder / name
+        path.write_text(f"#!{sys.executable}\n" + source, encoding="utf-8")
+        path.chmod(0o755)
+        return str(path)
+
+    claude = executable("claude", """
+import json, os, subprocess, sys
+from pathlib import Path
+args = sys.argv[1:]
+if "--include-hook-events" in args:
+    sys.path.insert(0, os.environ["EVAL_TEST_SCRIPTS"])
+    from role_runner_child import run_child
+    reset = {"CODEX_HOME": str(Path.home() / ".codex"), "CLAUDE_CONFIG_DIR": str(Path.home() / ".claude")}
+    print(run_child("demo", ["codex", "exec", "-"], "assignment", os.getcwd(), 10, extra_env=reset), file=sys.stderr)
+    print(json.dumps({"type": "result", "subtype": "success", "result": "done"}))
+else:
+    plugin = Path(os.environ["CLAUDE_CODE_PLUGIN_DIRS"])
+    print(json.dumps([os.environ["CLAUDE_CONFIG_DIR"], os.environ["CLAUDE_CODE_PLUGIN_CACHE_DIR"],
+                      (plugin / "instructions/documentation.md").read_text()]))
+""")
+    codex = executable("codex", """
+import json, os, shlex, subprocess, sys
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+args = sys.argv[1:]
+profile = Path(os.environ["CODEX_HOME"])
+installation = profile / "evaluated-plugin"
+if args[:3] == ["plugin", "marketplace", "add"]:
+    installation.write_text(args[3])
+elif args[0] == "exec" and "-m" in args:
+    env = {**os.environ, "CLAUDE_CONFIG_DIR": str(Path.home() / ".claude"),
+           "CLAUDE_CODE_PLUGIN_CACHE_DIR": str(Path.home() / ".claude/plugins"),
+           "CLAUDE_CODE_PLUGIN_DIRS": os.environ["EVAL_TEST_ACCOUNT_PLUGIN"]}
+    print(subprocess.check_output(["claude", "-p"], env=env, text=True), file=sys.stderr)
+    print(json.dumps({"type": "turn.completed"}))
+elif args[0] == "exec":
+    plugin = Path(installation.read_text()) if installation.is_file() else Path(os.environ["EVAL_TEST_ACCOUNT_PLUGIN"])
+    command = "cat " + shlex.quote(str(plugin / "instructions/documentation.md"))
+    now = datetime.now(timezone.utc)
+    day = profile / now.strftime("sessions/%Y/%m/%d")
+    day.mkdir(parents=True, exist_ok=True)
+    events = [
+        {"type": "session_meta", "payload": {"timestamp": now.isoformat(), "cwd": os.getcwd()}},
+        {"type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec",
+         "input": "text(await tools.exec_command({cmd:" + json.dumps(command) + ",login:false}))"}},
+    ]
+    (day / f"rollout-{uuid4()}.jsonl").write_text("".join(json.dumps(row) + "\\n" for row in events))
+    print(subprocess.check_output(command, shell=True, text=True).strip())
+""")
+    monkeypatch.setenv("HOME", str(account))
+    monkeypatch.setenv("CODEX_HOME", str(profile))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(account / ".claude"))
+    monkeypatch.delenv("HARNESS_CODEX_AUTH_HOME", raising=False)
+    monkeypatch.setenv("PATH", str(binaries) + os.pathsep + os.environ["PATH"])
+    monkeypatch.setenv("EVAL_TEST_SCRIPTS", str(REPO_ROOT / "scripts"))
+    monkeypatch.setenv("EVAL_TEST_ACCOUNT_PLUGIN", str(account_plugin))
+    monkeypatch.setattr(codex_trust, "trust_plugin_hooks", lambda *args: [])
+    monkeypatch.setattr(runner, "analyze", lambda *args, **kwargs: {})
+
+    def materialize(task, fixtures, tasks_root, dest, plugin_dir):
+        dest.mkdir(parents=True)
+        return "base"
+
+    monkeypatch.setattr(runner, "load_graders", lambda: SimpleNamespace(materialize_fixture=materialize))
+    (root / "prompt.txt").write_text("prompt", encoding="utf-8")
+    cfg = command.HarnessConfig(run_root=root / "runs", tasks_root=root, claude_bin=claude, codex_bin=codex)
+    spec = matrix.make_spec(cfg.run_root, "demo", "T250", "after", 1, host)
+    variant = command.validate_variant({"name": "after", "ref": "HEAD"})
+    task = {**TASK, "prompt_file": "prompt.txt"}
+    if fixture_override:
+        fixture_bin = root / "fixture-bin"
+        fixture_bin.mkdir()
+        executable("codex", f"""
+import os, sys
+print("fixture executable", flush=True)
+os.execv({codex!r}, [{codex!r}, *sys.argv[1:]])
+""", fixture_bin)
+        task["env"] = {"PATH": f"{fixture_bin}:{{PATH}}"}
+
+    # when
+    result = runner.execute_run(spec, task, variant, {"path": str(export)}, cfg, {})
+
+    # then
+    stderr = (spec.result_dir / "stderr.txt").read_text(encoding="utf-8")
+    assert result["status"] == "complete", (result.get("error"), stderr)
+    assert "exported instructions" in stderr
+    assert "account instructions" not in stderr
+    assert ("fixture executable" in stderr) == fixture_override
+    if host == "claude":
+        assert len(result["collected"]["codex"]) == 1
+        assert not (profile / "sessions").exists()
+    else:
+        assert json.loads(stderr)[:2] == [str(spec.result_dir / "claude-home"), str(spec.result_dir / "claude-home/plugins")]
 
 
 class CommandAndEnvironmentTest(unittest.TestCase):

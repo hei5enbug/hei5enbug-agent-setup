@@ -6,7 +6,7 @@
   "fixture": "notes-cli",
   "prompt_file": "prompts/T251.txt",
   "setup": "setup/T250.py",
-  "limits": {"wall_seconds": 600, "max_budget_usd": 4},
+  "limits": {"wall_seconds": 900, "max_budget_usd": 4},
   "test_command": ["python3", "-m", "pytest", "-q", "-p", "no:cacheprovider"],
   "hidden_tests": {"source": "hidden/T251", "dest": "hidden"},
   "checks": [

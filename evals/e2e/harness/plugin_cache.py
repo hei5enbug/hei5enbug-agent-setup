@@ -20,6 +20,8 @@ def account_roots() -> list[str]:
     if auth_home := os.environ.get("HARNESS_CODEX_AUTH_HOME"):
         codex_profiles.add(Path(auth_home).expanduser())
     roots = {profile / "plugins" for profile in claude_profiles | codex_profiles}
+    if cache_dir := os.environ.get("CLAUDE_CODE_PLUGIN_CACHE_DIR"):
+        roots.add(Path(cache_dir).expanduser())
     for profile in claude_profiles:
         roots.update(environment.profile_plugin_paths(profile))
     for variable in ("CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
@@ -133,9 +135,15 @@ def _folder(event: dict, default: Path) -> Path:
 class _Paths:
     def __init__(self, roots: Iterable[str], spec: RunSpec):
         self.roots = [(Path(root), Path(root).resolve()) for root in roots]
+        homes = environment.recorded_homes(spec.result_dir)
         self.variables = {
-            "HOME": Path.home(), "CLAUDE_CONFIG_DIR": environment.claude_config_dir(),
-            "CODEX_HOME": spec.result_dir / "codex-home" if spec.host == HOST_CODEX else environment.codex_home(),
+            "HOME": Path.home(),
+            "CLAUDE_CONFIG_DIR": Path(homes.get("CLAUDE_CONFIG_DIR") or environment.claude_config_dir()),
+            "CLAUDE_CODE_PLUGIN_CACHE_DIR": Path(homes.get("CLAUDE_CODE_PLUGIN_CACHE_DIR") or
+                                                 os.environ.get("CLAUDE_CODE_PLUGIN_CACHE_DIR") or
+                                                 environment.claude_config_dir() / "plugins"),
+            "CODEX_HOME": Path(homes.get("CODEX_HOME") or (
+                spec.result_dir / "codex-home" if spec.host == HOST_CODEX else environment.codex_home())),
         }
         self.literal = [(root, re.compile(r"(?<![\w/.-])" + re.escape(str(root)) + r"(?![\w.-])"))
                         for root, _ in self.roots]
@@ -166,6 +174,7 @@ def _logs(spec: RunSpec) -> Iterable[Path]:
     yield result / "stream.jsonl"
     for directory in (result / "transcripts", result / "codex"):
         yield from sorted(directory.rglob("*.jsonl"))
+    yield from sorted((result / environment.CLAUDE_HOME_NAME / "projects").rglob("*.jsonl"))
     yield from sorted((spec.work_dir / "orca-state" / "sessions").glob("ctx_*/stream.jsonl"))
 
 

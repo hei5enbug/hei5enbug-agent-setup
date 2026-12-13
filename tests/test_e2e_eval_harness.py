@@ -1391,7 +1391,8 @@ class ProcessAndRunTest(unittest.TestCase):
         self.variant = command.validate_variant({"name": "baseline", "ref": "HEAD"})
         self.plugin = {"ref": "HEAD", "sha": "abc", "path": "/tmp/p"}
         self.cfg = HarnessConfig(run_root=self.root / "runs", tasks_root=tasks, claude_bin=str(self.fake), sigint_grace=0.3,
-                                 sigterm_grace=0.3, extra_env={"FAKE_OUT": str(self.out)})
+                                 codex_bin=str(self.root / "missing-codex"), sigterm_grace=0.3,
+                                 extra_env={"FAKE_OUT": str(self.out)})
         self.spec = matrix.make_spec(self.cfg.run_root, "c", "T09", "baseline", 1)
         env_patch = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.root / "claude"), "CODEX_HOME": str(self.root / "codex"),
                                                   "ORCA_TERMINAL_HANDLE": "term-1"})

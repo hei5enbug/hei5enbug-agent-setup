@@ -34,13 +34,20 @@ repository README; only its unit tests are.
 
    `settings.json` turns off the installed `hei5enbug-agent-setup@hei5enbug` plugin and every other plugin that the
    profile's `plugins/installed_plugins.json` or `settings.json` lists, so only the variant loaded through `--plugin-dir`
-   runs; `--strict-mcp-config` limits MCP servers to the harness approver. The rest of the user's environment stays as
-   it is, including the default permission mode and Codex. The harness removes the `ORCA_*` variables, so a run cannot
-   report to or message the Orca terminal that started it, and `CLAUDE_CODE_PLUGIN_DIRS`, which would load further
-   plugins as `--plugin-dir` does. A run whose `system` init event lists a plugin other than the variant is recorded as
-   `infra_failed` with the extra plugin names and is not graded, and `pilot-check` fails it. Plugins built into Claude
+   runs. `--strict-mcp-config` limits MCP servers to the harness approver. The harness removes inherited `ORCA_*`
+   variables and plugin-path overrides. This keeps the run from sending mail to the Orca terminal that started it
+   and from loading another copy of the plugin. A run whose `system` init event lists a plugin other than the
+   variant is recorded as `infra_failed` with the extra plugin names and is not graded, and `pilot-check` fails it. Plugins built into Claude
    Code itself, whose source ends with `@builtin`, are part of the host and do not count. It never passes a bypass
    mode, `--bare`, or `--permission-mode`.
+
+   Every run sets `CODEX_HOME` and `CLAUDE_CONFIG_DIR` to folders inside its result directory. Role runners and Orca
+   fixture workers inherit both paths. The run's CLI launchers restore them if a wrapper replaces them and give
+   nested Claude calls the evaluated plugin directories. Codex installs the evaluated plugin in the run's own
+   cache. Claude links an existing file-based login without reading it. On macOS, when Claude uses only a Keychain
+   login, supply an automation credential such as `CLAUDE_CODE_OAUTH_TOKEN` in the campaign's environment.
+   Each Claude configuration directory has a separate Keychain entry.
+   [Claude Code authentication](https://code.claude.com/docs/en/authentication#credential-management)
 
    The run also reads none of the user's own instructions, as a Codex run with its own `CODEX_HOME` reads none.
    `--setting-sources project,local` leaves out the `user` source, so the profile's `CLAUDE.md`, its `rules/` folder,
@@ -67,8 +74,7 @@ repository README; only its unit tests are.
    agent's process group and every process it started in a session of its own, such as a role runner child, and the
    harness confirms that none is left.
 5. After the run, the harness copies the main transcript, the subagent records, the role runner assignment files,
-   the Claude transcripts of role runner runs, and the Codex rollouts that started in the run's folder during the
-   run.
+   the Claude transcripts of role runner runs, and every Codex rollout in the run's own `CODEX_HOME`.
 6. Deterministic graders check the final repository. Hidden tests are copied in only now, into a copy of the
    repository. Codex commands from the rollouts join the transcript view, so the graders see them too. Two tasks
    also get a blind rubric grade.
@@ -747,7 +753,7 @@ changed-sentence section of `scripts/text_review.py` with its sentence in `instr
 - Calls that need no prompt in the user's permission mode are not counted as approvals, so the approval count
   measures prompts the user would see, not every guarded call.
 - The Codex cost is an estimate at API list prices, and the long-context tier is chosen per request from its input
-  size. Codex tokens of a rollout that does not start in the run's folder are not collected.
+  size.
 - A handoff constraint counts as missing when none of its keywords appear in a delegation prompt. A paraphrase
   without a keyword counts as missing.
 - Runs share the user's Claude and Codex accounts, so usage limits and service load affect every variant.
