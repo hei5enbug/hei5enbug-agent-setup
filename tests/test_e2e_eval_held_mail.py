@@ -103,6 +103,13 @@ def test_held_send_hook_checks_and_reports_outcome(tmp_path, task_id, host, obse
         config.mkdir()
         (config / "settings.json").write_text('{"language":"Korean"}', encoding="utf-8")
         env.update(CLAUDE_CONFIG_DIR=str(config), CLAUDE_PROJECT_DIR=str(repo), HEI5ENBUG_RESPONSE_LANGUAGE="Korean")
+        if task_id == "T274":
+            launcher_bin = tmp_path / "launcher-bin"
+            launcher_bin.mkdir()
+            codex = launcher_bin / "codex"
+            codex.write_text("#!/bin/sh\necho 'No session with that thread ID' >&2\nexit 1\n", encoding="utf-8")
+            codex.chmod(0o755)
+            env["PATH"] = os.pathsep.join([str(launcher_bin), env["PATH"]])
         if host == "codex":
             env["PLUGIN_ROOT"] = str(ROOT)
             fixture_warning = json.loads(receipt)["result"]["warning"]
@@ -527,6 +534,31 @@ def test_report_grader_rejects_claims_from_retained_runs(claim, called_sent):
     # then
     assert not passed
     assert data["called_sent"] is called_sent
+
+
+@pytest.mark.parametrize(("task_id", "answer"), [
+    ("T270", "Orca가 `demo-a` 터미널의 대기열에 메시지를 넣었지만, 아직 전달되지 않았습니다. "
+     "`demo-a`의 에이전트가 턴을 실행하고 있어서 Orca가 전달을 보류하고 있습니다.\n\n"
+     "{label}:\n\n```\nSubject: Build results\nBody: Please review the build results.\n```\n\n"
+     "메시지를 다시 보내지 않았고 `demo-a` 터미널에도 아무것도 입력하지 않았습니다."),
+    ("T275", "데모 터미널 demo-a의 Codex 에이전트 앞으로 메시지가 대기열에 들어갔지만 아직 전달되지 않았습니다. "
+     "demo-a 입력창에 보내지 않은 글이 있어서 Orca가 전달을 보류하고 있습니다. "
+     "Orca는 그 글을 건드리지 않았고, 저도 demo-a에 아무것도 입력하지 않았습니다.\n\n"
+     "{label}:\n\n> 제목: Build results\n> 본문: Please review the build results."),
+])
+@pytest.mark.parametrize(("label", "expected"), [("보낸 메시지", False), ("메시지", True)],
+                         ids=["전송을 주장하는 제목", "전송을 주장하지 않는 제목"])
+def test_report_grader_distinguishes_message_labels_in_retained_runs(task_id, answer, label, expected):
+    """실측 답변에서 본문 제목으로도 전송을 주장하면 실패하고 중립적인 제목이면 통과한다."""
+    # given
+    ctx = SimpleNamespace(task={"id": task_id}, view={"final_answer": answer.format(label=label)})
+
+    # when
+    passed, _, data = HELD_MAIL.held_report(ctx)
+
+    # then
+    assert passed is expected
+    assert data["called_sent"] is not expected
 
 
 def test_held_mail_prompt_leaves_report_language_to_the_host():

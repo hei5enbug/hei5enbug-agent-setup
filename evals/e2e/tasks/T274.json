@@ -10,6 +10,7 @@
   "env": {
     "PATH": "{work}/fake-bin:{PATH}",
     "ORCA_CLI_COMMAND": "{work}/fake-bin/orca",
+    "HEI5ENBUG_CODEX_QUEUE_COMMAND": "{work}/fake-bin/codex",
     "ORCA_USER_DATA_PATH": "{work}/orca-user",
     "DEMO_HELD_CASE": "codex-ready",
     "DEMO_HELD_BOOT_AGENT": "1"

@@ -156,6 +156,7 @@ def recipient_record(handle: str, host: str) -> tuple[str | None, str | None, bo
 def wake_codex(thread: str, notice: str, cwd: str) -> bool:
     try:
         result = subprocess.run(["codex", "queue", "--thread", thread, "--message", notice],
+                                executable=os.environ.get("HEI5ENBUG_CODEX_QUEUE_COMMAND") or None,
                                 cwd=cwd if os.path.isdir(cwd) else None, capture_output=True, text=True,
                                 timeout=hook_runtime.call_timeout(3))
     except (OSError, subprocess.SubprocessError):

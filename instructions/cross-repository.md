@@ -150,7 +150,8 @@ repository's worktree, also in a task that changes several repositories; the tic
   `orca orchestration check --terminal "$ORCA_TERMINAL_HANDLE" --json` when notified.
 - If the send reports held delivery, use the status and observation from the hook when present.
   Report the subject, recipient, and what the hook or screen showed. Say that Orca queued the message and delivery is
-  held. Leave the queued message and terminal input alone. Omit delivery claims and conditions for arrival.
+  held. If you show the content, label it `Message:` (`메시지:` in Korean). Omit delivery claims and conditions for
+  arrival. Leave the queued message and terminal input alone.
   If the hook gives no observation, read the screen with
   `orca terminal read --terminal <handle> --screen --json`. For a paired server, route this lookup with
   `--environment <server>`, using the server named in the send's `--on`. Take the first matching action.
