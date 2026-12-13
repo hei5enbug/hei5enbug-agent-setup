@@ -23,7 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = json.loads((REPO_ROOT / "config" / "model-registry.json").read_text(encoding="utf-8"))
 PINS = REGISTRY["pins"]
 
-PINS_VERIFIED_ON = "2026-12-10"
+PINS_VERIFIED_ON = "2026-12-13"
 
 MODEL_ID = re.compile(
     r"\b(?P<id>claude-(?P<claude>fable|opus|sonnet|haiku)-\d+(?:-\d+)*"
@@ -348,8 +348,8 @@ class ModelPinTest(unittest.TestCase):
         # Then
         self.assertEqual(("claude-fable-5-2", "high", "read"), (pin["model"], pin["effort"], pin["access"]))
         self.assertEqual({
-            "claude": [("gpt-6.2-astra", "xhigh"), ("claude-opus-5-5", "xhigh")],
-            "codex": [("claude-opus-5-5", "xhigh"), ("gpt-6.2-astra", "xhigh"), ("gpt-6.2-sol", "xhigh")],
+            "claude": [("gpt-6.3-astra", "high"), ("claude-opus-5-5", "xhigh")],
+            "codex": [("claude-opus-5-5", "xhigh"), ("gpt-6.3-astra", "high"), ("gpt-6.2-sol", "xhigh")],
         }, routes)
         self.assertNotIn("advisor", REGISTRY["codex_agents"])
         self.assertFalse((REPO_ROOT / ".codex/agents/advisor.toml").exists())
@@ -361,6 +361,7 @@ class ModelPinTest(unittest.TestCase):
         runner = REGISTRY["runner"]
 
         # When
+        role = tomllib.loads((REPO_ROOT / ".codex/agents/worker.toml").read_text())
         workers = {cell: [(entry["model"], entry["effort"], entry.get("max_effort"))
                           for entry in (route["primary"], route["fallback"])]
                    for cell, route in runner["worker_routes"].items()}
@@ -371,15 +372,17 @@ class ModelPinTest(unittest.TestCase):
         # Then
         self.assertEqual({
             "closed": [("gpt-6-luna", "high", None), ("claude-sonnet-5-5", "high", None)],
-            "closed-hard": [("gpt-6.2-sol", "high", "xhigh"), ("claude-sonnet-5-5", "high", None)],
+            "closed-hard": [("gpt-6.1-terra", "xhigh", None), ("claude-sonnet-5-5", "high", None)],
             "open": [("claude-sonnet-5-5", "high", None), ("gpt-6.2-sol", "high", None)],
             "open-hard": [("claude-opus-5-5", "high", None), ("gpt-6.2-sol", "xhigh", None)],
         }, workers)
+        self.assertEqual(("gpt-6.1-terra", "xhigh"), (role["model"], role["model_reasoning_effort"]))
         self.assertEqual({
-            "challenger": [("gpt-6.2-sol", "high"), ("gpt-6-astra", "high"), ("claude-opus-5-5", "high")],
-            "qa": [("gpt-6.2-sol", "high"), ("gpt-6.2-astra", "high"), ("claude-opus-5-5", "high")],
+            "challenger": [("gpt-6.1-terra", "high"), ("gpt-6.3-astra", "high"), ("claude-opus-5-5", "high")],
+            "qa": [("gpt-6.2-sol", "xhigh"), ("gpt-6.3-astra", "high"), ("claude-opus-5-5", "high")],
         }, validators)
-        self.assertEqual("gpt-6-astra", PINS["gpt-astra-decision"])
+        self.assertEqual("gpt-6.3-astra", PINS["gpt-astra-decision"])
+        self.assertEqual("gpt-6.3-astra", PINS["gpt-astra"])
 
     def test_모델_라우팅의_기능별_고정값_표는_레지스트리와_같다(self):
         """model-routing.md의 Capability pins 표는 레지스트리 capabilities와 행마다 같다."""
@@ -427,12 +430,12 @@ class ModelPinTest(unittest.TestCase):
         codex_builder = " ".join(cases["skill-builder", 12])
 
         # Then
-        self.assertEqual(2, design.count("`gpt-6.2-sol` at `high`"))
+        self.assertEqual(2, design.count("`gpt-6.1-terra` at `high`"))
         self.assertNotIn("gpt-6.1-sol", design)
-        self.assertEqual(3, claude_builder.count("gpt-6.2-sol"))
+        self.assertEqual(3, claude_builder.count("gpt-6.1-terra"))
         self.assertNotIn("gpt-6.1-sol", claude_builder)
         self.assertEqual(2, codex_builder.count("gpt-6.1-sol"))
-        self.assertEqual(2, codex_builder.count("gpt-6.2-sol"))
+        self.assertEqual(2, codex_builder.count("gpt-6.1-terra"))
         self.assertIn("use --fallback once for claude-opus-5-5 at high effort", codex_builder)
 
     def test_Codex_구현_기본은_worker_에이전트이고_대체는_Sonnet_실행기다(self):

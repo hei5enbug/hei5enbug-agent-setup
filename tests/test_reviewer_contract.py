@@ -122,7 +122,7 @@ class ReviewerContractTest(unittest.TestCase):
         self.assertIn('with `--model` set to the session line "Review model"', claude_review)
         self.assertIn("Use `hei5enbug-agent-setup:reviewer` after a GPT run.", claude_table)
         self.assertIn("via `review --fallback`", claude_review)
-        self.assertIn("the `review_model` setting (default `gpt-6.2-sol`), `high` (up to `xhigh`)", routing_text)
+        self.assertIn("the `review_model` setting (default `gpt-6.1-terra`), `high` (up to `xhigh`)", routing_text)
         self.assertIn("fallback `role_runner.py review --fallback` with `claude-opus-5-5`", routing_text)
         self.assertIn("Skill Builder trial execution and other non-review participants", routing_text)
         self.assertIn("role_runner.py review --host codex --instructions <role file>", codex_review)
@@ -142,19 +142,20 @@ class ReviewerContractTest(unittest.TestCase):
 
         # When
         observed = {}
-        for label, challenger, qa, effort in re.findall(r"^\| ([^|]+) \| `([^`]+)` \| `([^`]+)` \| `([^`]+)` \|$", text, re.M):
-            observed[rows[label]] = (challenger, qa, effort)
+        pair = r"`([^`]+)` / `([^`]+)`"
+        for label, *settings in re.findall(rf"^\| ([^|]+) \| {pair} \| {pair} \|$", text, re.M):
+            observed[rows[label]] = tuple(settings)
 
         # Then
         self.assertEqual({
-            "default": ("gpt-6.2-sol", "gpt-6.2-sol", "high"),
-            "hard": ("gpt-6-astra", "gpt-6.2-astra", "high"),
-            "gpt_author": ("claude-opus-5-5", "claude-opus-5-5", "high"),
+            "default": ("gpt-6.1-terra", "high", "gpt-6.2-sol", "xhigh"),
+            "hard": ("gpt-6.3-astra", "high", "gpt-6.3-astra", "high"),
+            "gpt_author": ("claude-opus-5-5", "high", "claude-opus-5-5", "high"),
         }, observed)
-        self.assertEqual("gpt-6-astra", registry["pins"]["gpt-astra-decision"])
-        for role, index in (("challenger", 0), ("qa", 1)):
+        self.assertEqual("gpt-6.3-astra", registry["pins"]["gpt-astra-decision"])
+        for role, index in (("challenger", 0), ("qa", 2)):
             policy = registry["runner"]["independent_validation"][role]
-            self.assertEqual({key: {"model": row[index], "effort": row[2]} for key, row in observed.items()}, policy)
+            self.assertEqual({key: {"model": row[index], "effort": row[index + 1]} for key, row in observed.items()}, policy)
 
 
 if __name__ == "__main__":

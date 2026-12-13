@@ -250,14 +250,14 @@ def test_중요_변경의_독립_검토는_개별_승인과_실제_설정_확인
     assert "exactly one role for the final deliverable" in text
     assert "exactly once per request, in its final stage after all other work is finished" in text
     assert "also when parallel subagents did the work" in text
-    assert "| Claude, hard | `gpt-6-astra` | `gpt-6.2-astra` | `high` |" in text
-    assert "| GPT, any difficulty | `claude-opus-5-5` | `claude-opus-5-5` | `high` |" in text
+    assert "| Claude, hard | `gpt-6.3-astra` / `high` | `gpt-6.3-astra` / `high` |" in text
+    assert "| GPT, any difficulty | `claude-opus-5-5` / `high` | `claude-opus-5-5` / `high` |" in text
     assert "the `review_model` setting" not in text
     assert "Code that a delegated worker wrote belongs to that worker's model family." in text
     assert "A role runner exit code 3 or 4 means the same." in text
     assert "do not substitute" in text
     assert ".ko.md" not in text
-    assert text.index("| Authoring family and difficulty | Challenger | QA | Effort |") > 0
+    assert text.index("| Authoring family and difficulty | Challenger | QA |") > 0
     assert "verifies the actual model and effort from host records" in text
     assert "Include necessary untracked files" in text
     assert "Do not enable extra billing or change authentication" in text

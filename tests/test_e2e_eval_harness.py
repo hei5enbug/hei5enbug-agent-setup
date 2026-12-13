@@ -1391,7 +1391,8 @@ class ProcessAndRunTest(unittest.TestCase):
         self.variant = command.validate_variant({"name": "baseline", "ref": "HEAD"})
         self.plugin = {"ref": "HEAD", "sha": "abc", "path": "/tmp/p"}
         self.cfg = HarnessConfig(run_root=self.root / "runs", tasks_root=tasks, claude_bin=str(self.fake), sigint_grace=0.3,
-                                 sigterm_grace=0.3, extra_env={"FAKE_OUT": str(self.out)})
+                                 codex_bin=str(self.root / "missing-codex"), sigterm_grace=0.3,
+                                 extra_env={"FAKE_OUT": str(self.out)})
         self.spec = matrix.make_spec(self.cfg.run_root, "c", "T09", "baseline", 1)
         env_patch = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.root / "claude"), "CODEX_HOME": str(self.root / "codex"),
                                                   "ORCA_TERMINAL_HANDLE": "term-1"})
@@ -2022,7 +2023,7 @@ class PluginExportTest(unittest.TestCase):
         return repo
 
     def test_상한_위_모델은_내보낸_폴더에서_상한_안_모델로_바뀌고_바뀐_모델과_수가_기록에_남는다(self):
-        """given 레지스트리, 에이전트, Codex 역할, 스킬, 지침에 fable, astra, terra가 적힌 ref일 때 when 내보내면 then 모두 opus와 sol로 바뀌고 기록에 바뀐 모델과 개수가 남는다."""
+        """내보낼 때 허용된 Terra를 유지하고 상한을 넘는 Fable과 Astra만 대체해 개수를 기록한다."""
         # given
         files = {"config/model-registry.json": '{"a": "claude-fable-5-2", "b": "gpt-6.2-astra", "c": "gpt-6.1-terra", "d": "gpt-6.1-sol"}',
                  "agents/x.md": "---\nmodel: claude-fable-5-2\n---\n", ".codex/agents/y.toml": 'model = "gpt-6.2-astra"\n',
@@ -2038,11 +2039,11 @@ class PluginExportTest(unittest.TestCase):
             texts = [(root / name).read_text(encoding="utf-8") for name in ("agents/x.md", ".codex/agents/y.toml", "skills/s/SKILL.md", "instructions/i.md")]
 
             # then
-            self.assertEqual(registry, '{"a": "claude-opus-5-5", "b": "gpt-5.6-luna", "c": "gpt-6.1-sol", "d": "gpt-6.1-sol"}')
+            self.assertEqual(registry, '{"a": "claude-opus-5-5", "b": "gpt-5.6-luna", "c": "gpt-6.1-terra", "d": "gpt-6.1-sol"}')
             self.assertEqual([plugin_export.MODEL_TOKEN.findall(text) for text in texts],
                              [["claude-opus-5-5"], ["gpt-5.6-luna"], ["gpt-5.6-luna", "claude-opus-5-5"], ["claude-opus-5-5"]])
-            self.assertEqual(exported["cap_transform"]["replaced"], {"claude-fable-5-2": 3, "gpt-6.2-astra": 3, "gpt-6.1-terra": 1})
-            self.assertEqual(exported["cap_transform"]["count"], 7)
+            self.assertEqual(exported["cap_transform"]["replaced"], {"claude-fable-5-2": 3, "gpt-6.2-astra": 3})
+            self.assertEqual(exported["cap_transform"]["count"], 6)
             self.assertRegex(exported["content_digest"], r"^[0-9a-f]{64}$")
             self.assertIn("gpt-6.2-astra", (root / "docs/note.md").read_text(encoding="utf-8"))
 
@@ -2050,7 +2051,7 @@ class PluginExportTest(unittest.TestCase):
         """given 예전 fable과 다른 astra 번호가 적힌 ref일 때 when 내보내면 then 같은 계열의 상한 안 모델로 바뀌고 바뀐 ID별 개수가 남는다."""
         # given
         with tempfile.TemporaryDirectory() as tmp:
-            repo = self.make_repo(tmp, {"config/model-registry.json": '["claude-fable-5-1", "gpt-7-astra", "gpt-6.1-terra"]'})
+            repo = self.make_repo(tmp, {"config/model-registry.json": '["claude-fable-5-1", "gpt-7-astra", "gpt-7-terra"]'})
 
             # when
             exported = plugin_export.export_plugin(repo, Path(tmp) / "runs", "HEAD")
@@ -2058,7 +2059,7 @@ class PluginExportTest(unittest.TestCase):
             # then
             text = (Path(exported["path"]) / "config/model-registry.json").read_text(encoding="utf-8")
             self.assertEqual(text, '["claude-opus-5-5", "gpt-5.6-luna", "gpt-6.1-sol"]')
-            self.assertEqual(exported["cap_transform"]["replaced"], {"claude-fable-5-1": 1, "gpt-6.1-terra": 1, "gpt-7-astra": 1})
+            self.assertEqual(exported["cap_transform"]["replaced"], {"claude-fable-5-1": 1, "gpt-7-terra": 1, "gpt-7-astra": 1})
 
     def test_상한_변환은_일반_검토와_승인이_필요한_검토를_구별한다(self):
         """측정용으로 내보낸 러너는 일반 Sol 검토를 허용하고 지정 검토의 승인 조건은 유지한다."""

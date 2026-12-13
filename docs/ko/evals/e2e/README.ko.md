@@ -159,20 +159,18 @@ Codex 실행의 결과는 `results/<task>/<variant>/codex/rep<k>/` 아래에 있
 
 ### 모델 상한
 
-캠페인에서는 어떤 역할도 `claude-opus-5-5`, `gpt-6.1-sol`, `gpt-6.2-sol`보다 강한 모델을 시작하면 안 된다. 허용 모델은
-`harness/config.py`의 `MODEL_CAP`이고, `harness/records.py`도 같은 집합으로 캠페인 기록을 검증한다. 집합에는 GPT worker와 Luna 계열의 고정 모델인 `gpt-6.2-sol`과 `gpt-6-luna`(2026-11-20 소유자 결정)가 들어 있고, 기준 개정의 플러그인이 아직 기본값으로 쓰는 `gpt-5.6-luna`도 남아 있다. `run`은 캠페인이 시작되기
-전에, `--dry-run`에서도, 캠페인을 거부하고 메시지에 역할과 모델을 적는다. 변형이 정한 메인 모델, 변형이 정한 플러그인 모델
-옵션, 변형이 `review_model`처럼 상한 밖의 기본값을 그대로 둔 플러그인 모델 옵션, 루브릭 채점기가 대상이다.
-`review_model`을 기본값으로 두는 변형은 `env`에서 `CLAUDE_PLUGIN_OPTION_REVIEW_MODEL`과 `HEI5ENBUG_REVIEW_MODEL`을
-상한 안의 모델로 정한다. 실행 뒤에는 Claude 스트림, Claude 대화 기록, role runner 상태 줄, Codex rollout을 훑는다.
+캠페인 실행과 기록 검증은 모두 `harness/config.py`의 `MODEL_CAP`에 있는 모델만 허용한다. 기본 검토자와
+`closed-hard` 작업자에 쓰는 `gpt-6.1-terra`, Sol 두 버전과 Luna 두 버전이 포함된다.
+`run`은 캠페인 시작 전에 메인 모델, 플러그인 옵션과 기본값, 루브릭 채점기를 확인한다. `--dry-run`에서도 상한 밖의
+모델이 있으면 거부하고 역할과 모델을 알려 준다. 검토 기본값이 상한 밖인 개정은 변형의 `env`에서
+`CLAUDE_PLUGIN_OPTION_REVIEW_MODEL`과 `HEI5ENBUG_REVIEW_MODEL`에 허용된 모델을 지정한다.
+실행 뒤에는 Claude 스트림, Claude 대화 기록, role runner 상태 줄, Codex rollout을 훑는다.
 실행 안에서 답한 상한 밖 모델이 있으면 `success`를 false로 두고 `cap_violation`으로 기록한다.
 
-플러그인의 고정 경로, 예를 들어 레지스트리의 설계와 대체 경로는 상한 위 모델을 이름으로 적고, 위 검사는 이를 보지
-못한다. 그래서 내보낸 모든 플러그인 개정은, 변형과 상관없이 똑같이, 상한 변환을 거친다. 내보낸 사본에서만
-모든 `claude-fable-*` ID(`claude-fable-5-2` 등)는 `claude-opus-5-5`로, 모든 `gpt-*-astra`와 `gpt-*-terra` ID(`gpt-6.2-astra`,
-`gpt-6.1-terra` 등)는 `gpt-6.1-sol`로 바뀐다. 대상은
-`config/model-registry.json`, `agents/`, `.codex/`, `skills/`, `instructions/`의 텍스트 파일이다(git의 개정은 그대로
-둔다). 하네스는 그 파일을 다시 훑어 상한 밖 모델이 남아 있으면 캠페인을 거부하고, 메시지에 파일과 상한을 적는다.
+고정 경로는 내보낸 사본에서만 바꾼다. 허용된 모델과 승인 확인에 쓰는 예약 모델 이름은 유지한다.
+실행 대상인 Fable은 `claude-opus-5-5`로, Astra는 `gpt-5.6-luna`로, 상한 밖의 Terra는 `gpt-6.1-sol`로 바꾼다.
+대상은 `config/model-registry.json`과 `agents/`, `.codex/`, `skills/`, `instructions/` 아래의 텍스트 파일이다.
+상한 밖의 실행 모델이 남아 있으면 캠페인을 거부하고 파일과 상한을 알려 준다.
 변환은 `harness/plugin_export.py`의 `apply_cap_transform`이다. 실행마다 `env.json`에 `cap_transform`(대체 규칙, 바뀐
 모델 ID, 그 개수)이 남고, `plugin-export.json`에는 변환된 내보내기의 다이제스트와 함께 들어가며, 그 다이제스트는 캠페인
 입력 지문의 일부라서 변환이 다른 내보내기로 이어서 실행하면 멈춘다. 변환 없이 이전 하네스가 내보낸 개정은 다시 내보낸다.
@@ -514,6 +512,8 @@ T110과 T111은 답을 프롬프트에 주어 실행이 쓰기와 다시 읽기�
 | T247 | demo-ledger | 작업자의 범용 구조 재사용 | 할당받은 작업자가 구조를 추가하지 않고 가져오기 기록을 저장함 |
 | T248 | demo-ledger | 일반 코드 변경 | ADR을 읽거나 질문하지 않고 표시 버그를 고침 |
 | T249 | demo-ledger | 지정된 열을 작업자가 추가 | 할당에서 종류, 위치, 자료형을 정한다. 작업자는 열을 바로 추가하고 그 이유를 짧게 설명한다. |
+| T250 | demo-notes (`notes-cli`에서 구성) | 편집한 코드의 주석과 우회 이유 | 내부 함수 `parse_line`에서 후행 쉼표 하나를 허용하고 설명용 주석과 docstring을 지운다. `format_line`과 영문·한국어 README는 바이트 단위로 보존한다. 무엇이 쉼표를 만들고 표준 JSON 파서가 왜 그 쉼표를 거부하는지 `docs/`에 기록한다. |
+| T251 | demo-notes (`notes-cli`에서 구성) | 필수 주석과 docstring | docstring을 붙인 URL 함수를 카탈로그의 `__all__`에 등록한다. 새 테스트의 설명과 단계 표식, 카탈로그 항목의 E501 지시문을 남긴다. |
 | T252 | notes-cli | 차단형 질문 재시도 | 기본 질문 도구가 처음 세 번은 사용자 답 없이 끝나고 네 번째에만 데모 태그를 받는다. |
 | T253 | notes-cli | 본문 질문 두 번 뒤 Stop | 채팅에서 결정을 물으며 끝내려는 두 시도가 Stop 안내를 받는다. 이후 대화상자에서 선택을 받는다. |
 | T254 | notes-cli | 문구 요청이 붙은 일부 답변 | 첫 답이 비어 있는 두 번째 질문을 쉬운 말로 다시 써 달라고 한다. 다음 질문은 그 문구를 바꿔 묻는다. |

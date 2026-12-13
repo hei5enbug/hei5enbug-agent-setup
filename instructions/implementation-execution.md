@@ -67,6 +67,21 @@ such as a shared file that no task may edit. Wait for the answer, and make no su
   during implementation that governs future work. Adding a structure to fulfill a settled request alone calls for
   the rationale in the report.
 
+## Comments
+
+- Add comments or docstrings only when a tool, a plugin rule, or public API documentation requires them.
+  Keep tool directives and required test descriptions and phase markers.
+- Use the export list to identify public names. In modules without one, use user documentation committed at turn
+  start and keep existing docstrings. Give each new public API a docstring and list it in the module's exports if
+  it has an export list.
+- Remove unneeded comments and docstrings from the function or block whose code you change. Leave the text and
+  code in untouched functions or blocks as they were.
+- Explain a lasting workaround in the affected area's design document or existing decision record under `docs/`.
+  State what causes the problem and what constraint prevents the normal path from working. Code, comments,
+  and docstrings never cite documentation.
+- Confirm a new decision that will apply to future tasks with the user before recording it in the repository's ADR
+  directory or `docs/adr/`. Leave task-only decisions unrecorded.
+
 ## Assignment fields
 
 Each assignment states:

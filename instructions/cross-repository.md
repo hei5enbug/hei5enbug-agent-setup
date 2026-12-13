@@ -46,7 +46,7 @@ repository's worktree, also in a task that changes several repositories; the tic
   | Implementation worker: a bounded change it is told to make and report back | `claude-sonnet-5-5`, `high` | the `codex_worker_model` and `codex_worker_effort` settings; with `auto` or `claude-sonnet-5-5`, the model that [Worker model by difficulty](model-routing.md#worker-model-by-difficulty) gives |
   | Any other session: one that takes over or coordinates work, files an issue, reviews, or whose role is unclear | `claude-opus-5-5`, `high` | the registry `gpt-sol` pin, `high` |
 
-  A session an agent starts never uses `claude-fable-5-2`, `fable`, or `gpt-6.2-astra` unless the user names that
+  A session an agent starts never uses `claude-fable-5-2`, `fable`, or `gpt-6.3-astra` unless the user names that
   model. `--model <id> --effort <level>` carries the pair on the three Orca commands and on a `claude` command. On a
   `codex` command the pair is `-m <id> -c model_reasoning_effort="<level>"`. A plugin hook denies a start that names no
   model or a reserved model without that request. For plugin roles, apply [Astra use](model-routing.md#astra-use).

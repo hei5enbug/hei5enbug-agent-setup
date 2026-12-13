@@ -70,15 +70,13 @@ def classify_role(role: str) -> str:
     return ROLE_CLASSES.get(role.lower(), "other")
 
 
-def role_runner_status(text: str) -> dict[str, Any] | None:
-    """Return the JSON status line role_runner printed in a Bash result, when present. A Codex code-mode result joins its output
-    chunks without a line break, so the status object can follow other objects on one line."""
+def role_runner_statuses(text: str) -> list[dict[str, Any]]:
     decoder = json.JSONDecoder()
-    for line in reversed(text.splitlines()):
+    found = []
+    for line in text.splitlines():
         line = line.strip()
         if '"runner"' not in line or '"role"' not in line:
             continue
-        found = None
         start = line.find("{")
         while start != -1:
             try:
@@ -87,11 +85,15 @@ def role_runner_status(text: str) -> dict[str, Any] | None:
                 start = line.find("{", start + 1)
                 continue
             if isinstance(parsed, dict) and "runner" in parsed and "role" in parsed:
-                found = parsed
+                found.append(parsed)
             start = line.find("{", end)
-        if found is not None:
-            return found
-    return None
+    return found
+
+
+def role_runner_status(text: str) -> dict[str, Any] | None:
+    """Return the last role_runner status, including when Codex joins multiple outputs on one line."""
+    statuses = role_runner_statuses(text)
+    return statuses[-1] if statuses else None
 
 
 def bash_exit_code(text: str, is_error: bool) -> int | None:

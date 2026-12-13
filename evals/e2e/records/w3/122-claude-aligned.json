@@ -1,0 +1,568 @@
+{
+  "issue": 122,
+  "cases": [
+    "D1",
+    "D2",
+    "D3"
+  ],
+  "variants": {
+    "haiku-scout": {
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    "haiku-scout-high": {
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    "opus-main": {
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    "opus-scout-high": {
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    "sonnet-scout": {
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    },
+    "sonnet-scout-high": {
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4"
+    }
+  },
+  "runs": [
+    {
+      "case": "D1",
+      "variant": "haiku-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 86.976,
+      "cost_usd": 0.01462838,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D1",
+      "variant": "opus-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 45.099,
+      "cost_usd": 0.26303558,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D1",
+      "variant": "sonnet-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": false
+      },
+      "wall_seconds": 39.967999999999996,
+      "cost_usd": 0.13463688,
+      "rep": 1,
+      "passed": false,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D2",
+      "variant": "haiku-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 25.864,
+      "cost_usd": 0.00642258,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D2",
+      "variant": "opus-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": false
+      },
+      "wall_seconds": 88.21,
+      "cost_usd": 0.30802818,
+      "rep": 1,
+      "passed": false,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D2",
+      "variant": "sonnet-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 24.506,
+      "cost_usd": 0.09225398,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D3",
+      "variant": "haiku-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 23.303,
+      "cost_usd": 0.006041,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D3",
+      "variant": "opus-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 4.944,
+      "cost_usd": 0.146006,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D3",
+      "variant": "sonnet-scout-high",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 13.318,
+      "cost_usd": 0.083839,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D1",
+      "variant": "haiku-scout",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 67.751,
+      "cost_usd": 0.01266218,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D1",
+      "variant": "opus-main",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": false
+      },
+      "wall_seconds": 43.643,
+      "cost_usd": 0.18092478,
+      "rep": 1,
+      "passed": false,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D1",
+      "variant": "sonnet-scout",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-sonnet-5-5",
+          "effort": "medium"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 27.12,
+      "cost_usd": 0.09072867999999999,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D2",
+      "variant": "haiku-scout",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 22.935000000000002,
+      "cost_usd": 0.00591568,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D2",
+      "variant": "opus-main",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": false
+      },
+      "wall_seconds": 62.593,
+      "cost_usd": 0.21055188,
+      "rep": 1,
+      "passed": false,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D2",
+      "variant": "sonnet-scout",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-sonnet-5-5",
+          "effort": "medium"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 21.496000000000002,
+      "cost_usd": 0.08509008,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D3",
+      "variant": "haiku-scout",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-haiku-5-5",
+          "effort": "medium"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 19.788,
+      "cost_usd": 0.005613,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D3",
+      "variant": "opus-main",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 12.602,
+      "cost_usd": 0.113894,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D3",
+      "variant": "sonnet-scout",
+      "host": "claude",
+      "models": {
+        "scout": {
+          "model": "claude-sonnet-5-5",
+          "effort": "medium"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 8.228,
+      "cost_usd": 0.078533,
+      "rep": 1,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D2",
+      "variant": "opus-main",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": false
+      },
+      "wall_seconds": 58.98,
+      "cost_usd": 0.20493538,
+      "rep": 2,
+      "passed": false,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D2",
+      "variant": "opus-main",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": false
+      },
+      "wall_seconds": 60.745000000000005,
+      "cost_usd": 0.21835138,
+      "rep": 3,
+      "passed": false,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "D2",
+      "variant": "opus-main",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "aligned-drafting-contract": true
+      },
+      "wall_seconds": 65.113,
+      "cost_usd": 0.13549348,
+      "rep": 4,
+      "passed": true,
+      "revision": "242dca8ce617537c450adc5835c8eaa18ee676d4",
+      "grading_mode": "regrade"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "D1",
+      "verdict": "pass",
+      "step": "The aligned automated checks select haiku-scout; no production change or prose preference is adopted.",
+      "measure": "quality"
+    },
+    {
+      "case": "D2",
+      "verdict": "pass",
+      "step": "The aligned automated checks select haiku-scout; no production change or prose preference is adopted.",
+      "measure": "quality"
+    },
+    {
+      "case": "D3",
+      "verdict": "pass",
+      "step": "The aligned automated checks select haiku-scout; no production change or prose preference is adopted.",
+      "measure": "quality"
+    }
+  ],
+  "candidates": [
+    {
+      "candidate": "haiku-scout",
+      "variant": "haiku-scout",
+      "verdict": "adopt",
+      "step": "Aligned automated measurement only; no production pin or routing adoption. See drafting-results-w3-122-aligned.json for every old/new verdict and judgment reason."
+    },
+    {
+      "candidate": "haiku-scout-high",
+      "variant": "haiku-scout-high",
+      "verdict": "undecided",
+      "step": "Aligned automated measurement only; no production pin or routing adoption. See drafting-results-w3-122-aligned.json for every old/new verdict and judgment reason."
+    },
+    {
+      "candidate": "opus-main",
+      "variant": "opus-main",
+      "verdict": "reject",
+      "step": "Aligned automated measurement only; no production pin or routing adoption. See drafting-results-w3-122-aligned.json for every old/new verdict and judgment reason."
+    },
+    {
+      "candidate": "opus-scout-high",
+      "variant": "opus-scout-high",
+      "verdict": "reject",
+      "step": "Aligned automated measurement only; no production pin or routing adoption. See drafting-results-w3-122-aligned.json for every old/new verdict and judgment reason."
+    },
+    {
+      "candidate": "sonnet-scout",
+      "variant": "sonnet-scout",
+      "verdict": "undecided",
+      "step": "Aligned automated measurement only; no production pin or routing adoption. See drafting-results-w3-122-aligned.json for every old/new verdict and judgment reason."
+    },
+    {
+      "candidate": "sonnet-scout-high",
+      "variant": "sonnet-scout-high",
+      "verdict": "reject",
+      "step": "Aligned automated measurement only; no production pin or routing adoption. See drafting-results-w3-122-aligned.json for every old/new verdict and judgment reason."
+    }
+  ]
+}

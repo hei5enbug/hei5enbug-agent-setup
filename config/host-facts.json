@@ -54,6 +54,18 @@
       ]
     },
     {
+      "id": "claude-review-model-options",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "The review_model string field can list fixed options and select one as its default.",
+      "doc_url": "https://code.claude.com/docs/en/plugins/manifest-reference",
+      "quote": "Set `options` on a `userConfig` field to make users pick its value from a fixed list. ... Set `default` to one of the listed values",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": ".claude-plugin/plugin.json", "contains": "\"review_model\": {"}
+      ]
+    },
+    {
       "id": "claude-bash-cleanup-pre-post-id",
       "host": "claude",
       "kind": "host-fact",
@@ -270,7 +282,7 @@
       "statement": "A model or effort set in a custom agent file takes precedence over the spawn value.",
       "doc_url": "https://learn.chatgpt.com/docs/agent-configuration/subagents.md",
       "quote": "If a custom agent file sets `model` or `model_reasoning_effort`, the value in the file takes precedence.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-13",
       "lines": [
         {
           "file": "instructions/codex-agents.md",
@@ -420,6 +432,45 @@
       "lines": [
         {"file": "hooks/hooks.json", "contains": "^request_user_input_async$"},
         {"file": "scripts/question_guard.py", "contains": "The last blocking question returned without a user answer."}
+      ]
+    },
+    {
+      "id": "claude-code-comment-stop-continuation",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "A Claude Code Stop hook can continue the turn with a block decision and a reason.",
+      "doc_url": "https://code.claude.com/docs/en/hooks#stop-decision-control",
+      "quote": "\"block\" prevents Claude from stopping. Omit to allow Claude to stop",
+      "verification_scope": "Installed Claude Code 2.1.346. The plugin launcher and event payload were replayed locally without a model call.",
+      "verified_on": "2026-12-12",
+      "lines": [
+        {"file": "docs/guards.md", "contains": "a `Stop` hook can request a continuation by returning `decision: \"block\"` with a reason."}
+      ]
+    },
+    {
+      "id": "codex-code-comment-stop-continuation",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "A Codex Stop hook can continue the turn with a block decision and a reason.",
+      "doc_url": "https://developers.openai.com/codex/hooks#stop",
+      "quote": "Instead, it tells Codex to continue and automatically creates a new continuation prompt that acts as a new user prompt",
+      "verification_scope": "Official command hook contract checked with Codex CLI 0.177.3 installed. The plugin launcher was replayed locally with the continuation payloads without a model call.",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": "docs/guards.md", "contains": "a `Stop` hook can request a continuation by returning `decision: \"block\"` with a reason."}
+      ]
+    },
+    {
+      "id": "codex-code-comment-continuation-prompt-text",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "The Codex UserPromptSubmit command hook receives the user prompt in the prompt field.",
+      "doc_url": "https://developers.openai.com/codex/hooks#userpromptsubmit",
+      "quote": "User prompt that’s about to be sent",
+      "verification_scope": "Official payload checked with Codex CLI 0.177.3 installed. A continuation prompt matching the Stop reason was replayed through the plugin launcher without a model call.",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": "scripts/code_comment_hook.py", "contains": "event.get(\"prompt\") == state[\"reason\"]"}
       ]
     },
     {

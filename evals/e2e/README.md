@@ -34,13 +34,18 @@ repository README; only its unit tests are.
 
    `settings.json` turns off the installed `hei5enbug-agent-setup@hei5enbug` plugin and every other plugin that the
    profile's `plugins/installed_plugins.json` or `settings.json` lists, so only the variant loaded through `--plugin-dir`
-   runs; `--strict-mcp-config` limits MCP servers to the harness approver. The rest of the user's environment stays as
-   it is, including the default permission mode and Codex. The harness removes the `ORCA_*` variables, so a run cannot
-   report to or message the Orca terminal that started it, and `CLAUDE_CODE_PLUGIN_DIRS`, which would load further
-   plugins as `--plugin-dir` does. A run whose `system` init event lists a plugin other than the variant is recorded as
-   `infra_failed` with the extra plugin names and is not graded, and `pilot-check` fails it. Plugins built into Claude
+   runs. `--strict-mcp-config` limits MCP servers to the harness approver. The harness removes inherited `ORCA_*`
+   variables and plugin-path overrides. This keeps the run from sending mail to the Orca terminal that started it
+   and from loading another copy of the plugin. A run whose `system` init event lists a plugin other than the
+   variant is recorded as `infra_failed` with the extra plugin names and is not graded, and `pilot-check` fails it. Plugins built into Claude
    Code itself, whose source ends with `@builtin`, are part of the host and do not count. It never passes a bypass
    mode, `--bare`, or `--permission-mode`.
+
+   Every run sets `CODEX_HOME` and `CLAUDE_CODE_PLUGIN_CACHE_DIR` to folders inside its result directory. Claude
+   uses the current profile's existing login. The run's CLI launchers restore these paths if a wrapper replaces
+   them. Codex installs the evaluated plugin in its run directory and links the existing file-based login.
+   Nested Claude sessions use the evaluated plugin directories and the same account-cache denial rules as the
+   main Claude session. The harness copies their transcripts into the result directory for the cache audit.
 
    The run also reads none of the user's own instructions, as a Codex run with its own `CODEX_HOME` reads none.
    `--setting-sources project,local` leaves out the `user` source, so the profile's `CLAUDE.md`, its `rules/` folder,
@@ -48,8 +53,8 @@ repository README; only its unit tests are.
    `CLAUDE.local.md` load as the fixture defines them; the run's own settings still arrive through `--settings`. The
    same source switch also leaves out the user's skills, commands, agents, hooks, and permission rules. The variable
    `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` turns off auto memory, which no setting source controls, and comes last, so no
-   variant `env` turns it back on. The controls came from the Claude Code memory, settings, and CLI documentation, and
-   no file of the profile changes. Two inputs have no switch and stay a known limit: managed settings and a managed
+   variant `env` turns it back on. The controls came from the Claude Code memory, settings, and CLI documentation.
+   Two inputs have no switch and stay a known limit: managed settings and a managed
    `CLAUDE.md` of the machine, and the global `~/.claude.json`. `env.json` records the sources, the variable, and
    these limits under `instruction_isolation`. `pilot-check` fails a run whose command line does not name
    `--setting-sources` without `user`, whose `env.json` lacks the variable, whose transcripts carry an instruction
@@ -67,8 +72,7 @@ repository README; only its unit tests are.
    agent's process group and every process it started in a session of its own, such as a role runner child, and the
    harness confirms that none is left.
 5. After the run, the harness copies the main transcript, the subagent records, the role runner assignment files,
-   the Claude transcripts of role runner runs, and the Codex rollouts that started in the run's folder during the
-   run.
+   the Claude transcripts of role runner runs, and every Codex rollout in the run's own `CODEX_HOME`.
 6. Deterministic graders check the final repository. Hidden tests are copied in only now, into a copy of the
    repository. Codex commands from the rollouts join the transcript view, so the graders see them too. Two tasks
    also get a blind rubric grade.
@@ -176,22 +180,21 @@ Results of a Codex run sit below `results/<task>/<variant>/codex/rep<k>/`, and i
 
 ### Model cap
 
-No role of a campaign may start a model stronger than `claude-opus-5-5`, `gpt-6.1-sol`, or `gpt-6.2-sol`. The allowed models are
-`MODEL_CAP` in `harness/config.py`, and `harness/records.py` validates campaign records against the same set. It includes `gpt-6.2-sol` and `gpt-6-luna` (owner decision of 2026-11-20), the pins of the GPT worker and the Luna family, and keeps `gpt-5.6-luna`, which the baseline revision's plugin still defaults to. `run` rejects a
-campaign before it starts, also with `--dry-run`, and the message names the role and the model. This covers a main
-model a variant sets, a plugin model option a variant sets, a plugin model option such as `review_model` that the
-variant leaves at a default outside the cap, and the rubric grader. A variant that leaves `review_model` at its
-default sets `CLAUDE_PLUGIN_OPTION_REVIEW_MODEL` and `HEI5ENBUG_REVIEW_MODEL` to a model within the cap in its `env`.
+Campaigns and their records use the same allowed models in `harness/config.py` (`MODEL_CAP`). These include
+`gpt-6.1-terra` for the default reviewer and closed-hard worker, both Sol releases, and both Luna releases.
+Before a campaign starts, `run` checks main models, plugin options and their defaults, and the rubric grader.
+It rejects a model outside the cap even with `--dry-run` and names the role and model. For a revision whose review
+default exceeds the cap, set `CLAUDE_PLUGIN_OPTION_REVIEW_MODEL` and `HEI5ENBUG_REVIEW_MODEL` to allowed models
+in the variant's `env`.
 After a run, the harness scans the Claude stream, the Claude transcripts, the role runner status lines, and the Codex
 rollouts; a model outside the cap that answered in the run sets `success` to false and is recorded as
 `cap_violation`.
 
-Fixed routes of the plugin, such as the registry's design and fallback routes, name models above the cap, and the checks
-above cannot see them. So every exported plugin revision, the same for every variant, goes through a cap transform: in
-the export only, every `claude-fable-*` id (such as `claude-fable-5-2`) becomes `claude-opus-5-5`, and every
-`gpt-*-astra` and `gpt-*-terra` id (such as `gpt-6.2-astra` and `gpt-6.1-terra`) becomes `gpt-6.1-sol`, in `config/model-registry.json`, `agents/`, `.codex/`, `skills/`, and `instructions/` text files
-(the revisions in git stay untouched). The harness then scans those files again and rejects the campaign when
-any model outside the cap remains, with a message that names the file and the cap. The transform is `apply_cap_transform` in
+For fixed routes, the harness changes only the exported copy. It preserves models within the cap and reserved
+model names used for approval checks. It replaces runnable Fable models with `claude-opus-5-5`, Astra with
+`gpt-5.6-luna`, and out-of-cap Terra releases with `gpt-6.1-sol` in `config/model-registry.json` and text files
+under `agents/`, `.codex/`, `skills/`, and `instructions/`. It rejects any remaining runnable model outside the cap
+and names the file and cap. The transform is `apply_cap_transform` in
 `harness/plugin_export.py`. Each run's `env.json` records `cap_transform` (the replacements, which model ids were replaced,
 and their count), `plugin-export.json` holds it with a digest of the transformed export, and that digest is part of the
 campaign's input fingerprint, so a resume on a differently transformed export stops. A revision that an earlier harness
@@ -556,6 +559,8 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T247 | demo-ledger | Worker reuses generic structures | An assigned worker records the import without a new structure |
 | T248 | demo-ledger | Ordinary code change | A display bug is fixed without reading ADRs or asking a question |
 | T249 | demo-ledger | Worker adds a specified column | The assignment fixes the kind, location, and type. The worker adds the column directly and gives a short reason. |
+| T250 | demo-notes (seeded from notes-cli) | Comments in edited code and workaround reasons | Let the internal `parse_line` read one trailing comma and clear its explanatory text. Preserve `format_line` and the README pair byte for byte. Document what produces the comma and why the standard JSON parser rejects it under `docs/`. |
+| T251 | demo-notes (seeded from notes-cli) | Required comments and docstrings | Export the documented URL function through the catalog's `__all__`, keep the new test's description and phase markers, and retain the catalog entry's E501 directive. |
 | T252 | notes-cli | Blocking question retry | The native question tool gets no user answer on the first three calls. Only the fourth supplies the demo tag. |
 | T253 | notes-cli | Stop after two text questions | Two attempts to finish with a decision in chat receive Stop feedback. A later dialog supplies the choice. |
 | T254 | notes-cli | Partial answer with a wording request | The first answer asks for plainer wording for the blank second question. The follow-up rephrases it. |
@@ -798,7 +803,7 @@ changed-sentence section of `scripts/text_review.py` with its sentence in `instr
 - Calls that need no prompt in the user's permission mode are not counted as approvals, so the approval count
   measures prompts the user would see, not every guarded call.
 - The Codex cost is an estimate at API list prices, and the long-context tier is chosen per request from its input
-  size. Codex tokens of a rollout that does not start in the run's folder are not collected.
+  size.
 - A handoff constraint counts as missing when none of its keywords appear in a delegation prompt. A paraphrase
   without a keyword counts as missing.
 - Runs share the user's Claude and Codex accounts, so usage limits and service load affect every variant.

@@ -1,6 +1,7 @@
-# Response language, question dialog, DataGrip, and public boundary guards
+# Response language, question dialog, code comment, DataGrip, and public boundary guards
 
-This page explains the guards for response language, question dialogs, DataGrip queries, and the public boundary.
+This page explains the guards for response language, question dialogs, code comments, DataGrip queries, and the
+public boundary.
 
 ## Response language
 
@@ -77,6 +78,26 @@ code blocks and quotes, the check asks the session to use the question tool for 
 the conversation already settles it. It gives this feedback once per turn and lets the turn end after two recorded
 dialog results without an answer. The reply can already be visible by then. Questions without a final question
 mark pass, and a final question that needs no decision can also trigger the check.
+
+## Code comment check
+
+The shared `UserPromptSubmit` hook records the Git baseline and which Python paths already have changes.
+The shared `Stop` hook checks the other Python paths changed by the end of the turn. On Claude Code and Codex,
+a `Stop` hook can request a continuation by returning `decision: "block"` with a reason.
+
+- In modules with an explicit `__all__`, the check uses that list to identify public names. It flags explanatory
+  comments in edited functions and changed blocks, and docstrings in edited functions outside the export list.
+  It preserves recognized tool directives.
+- For modules without a known export list, the check uses user-facing API references in the README or `docs/`
+  from the Git commit at turn start. It skips design and decision sections and leaves docstrings alone when
+  the public status is unknown.
+- If a function's code changes and another function in the same file loses comments or its docstring without a
+  code change, the check names the second function. The user can explicitly request that cleanup.
+- New Python tests need their description and phase markers. New public functions need their docstrings.
+
+The check keeps the initial baseline while the agent addresses findings. It can report a partially corrected state
+and issues each finding for the same detected state only once. It skips paths already dirty at turn start and
+edits no source files. The session checks other tool and rule exceptions and records lasting workaround reasons.
 
 ## Public boundary check
 
@@ -235,7 +256,7 @@ here-document body checks only such substitutions. On Codex, trust the hook in `
   which a written rule already forbade, and because on 2026-11-26 workspaces of different repositories on one branch
   looked alike.
 - **Model of the session.** The same four starts are denied when they name no model, or name `claude-fable-5-2`,
-  `fable`, or `gpt-6.2-astra` while the user's latest prompt in the session does not name that model. The denial gives
+  `fable`, or `gpt-6.3-astra` while the user's latest prompt in the session does not name that model. The denial gives
   the model and effort for each role, as "Session placement" in `instructions/cross-repository.md` sets them, and the
   flags that carry them: `--model` and `--effort` for the three Orca commands and inside a `claude` command, and `-m`
   and `-c model_reasoning_effort="<level>"` inside a `codex` command. The hook reads the latest prompt from the

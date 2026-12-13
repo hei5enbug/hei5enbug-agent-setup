@@ -36,11 +36,11 @@ Use the actual authoring model family. Code that a delegated worker wrote belong
 If both families materially contributed, record their contributions and use the final authoring family. Treat the
 result as hard when the worker decision selected a hard cell or the plan went through the advisor.
 
-| Authoring family and difficulty | Challenger | QA | Effort |
-|---|---|---|---|
-| Claude, default | `gpt-6.2-sol` | `gpt-6.2-sol` | `high` |
-| Claude, hard | `gpt-6-astra` | `gpt-6.2-astra` | `high` |
-| GPT, any difficulty | `claude-opus-5-5` | `claude-opus-5-5` | `high` |
+| Authoring family and difficulty | Challenger | QA |
+|---|---|---|
+| Claude, default | `gpt-6.1-terra` / `high` | `gpt-6.2-sol` / `xhigh` |
+| Claude, hard | `gpt-6.3-astra` / `high` | `gpt-6.3-astra` / `high` |
+| GPT, any difficulty | `claude-opus-5-5` / `high` | `claude-opus-5-5` / `high` |
 
 Run `role_runner.py <role> --author-family claude|gpt --assignment <file> --result <file>`. Add `--hard` when
 the hard condition applies. The runner selects the pin and verifies the actual model and effort from host records

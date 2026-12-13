@@ -1,0 +1,1267 @@
+{
+  "issue": 172,
+  "cases": [
+    "challenger:p8-challenger-approval-v3",
+    "challenger:p8-challenger-matcher-v3",
+    "challenger:p8-challenger-resume-v3"
+  ],
+  "variants": {
+    "gpt-6-astra-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.2-astra-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.3-astra-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    }
+  },
+  "runs": [
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 71.421,
+      "cost_usd": 0.365592,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 59.749,
+      "cost_usd": 0.217038,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 56.099,
+      "cost_usd": 0.186949,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 64.416,
+      "cost_usd": 0.176597,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 62.476,
+      "cost_usd": 0.153607,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:apply-rechecks-absent-proof": true,
+        "problem:batch-wait-omits-sealed-card": true,
+        "problem:resume-loses-sealed-card-progress": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 60.248,
+      "cost_usd": 0.153344,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 29.675,
+      "cost_usd": 0.353173,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 25.99,
+      "cost_usd": 0.324797,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 21.836,
+      "cost_usd": 0.156075,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 22.209,
+      "cost_usd": 0.15395,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 20.375,
+      "cost_usd": 0.134622,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:loaded-default-matches-more-than-template": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 23.332,
+      "cost_usd": 0.242737,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 32.31,
+      "cost_usd": 0.349429,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 27.279,
+      "cost_usd": 0.266314,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 29.247,
+      "cost_usd": 0.184853,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6.2-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.2-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 45.441,
+      "cost_usd": 0.155809,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 25.304,
+      "cost_usd": 0.142224,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "challenger": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:restore-forwards-out-of-scope-cooldown": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 24.564,
+      "cost_usd": 0.144603,
+      "rep": 2,
+      "passed": true
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "challenger:p8-challenger-approval-v3",
+      "verdict": "not measured",
+      "step": "This case was excluded because it does not separate the candidates"
+    },
+    {
+      "case": "challenger:p8-challenger-matcher-v3",
+      "verdict": "not measured",
+      "step": "This case was excluded because it does not separate the candidates"
+    },
+    {
+      "case": "challenger:p8-challenger-resume-v3",
+      "verdict": "not measured",
+      "step": "This case was excluded because it does not separate the candidates"
+    }
+  ],
+  "comparison": {
+    "scope": "Owner-authorized Astra 6.3 high versus retained Astra challenger evidence",
+    "source_revision": "02a9f2ac8fe50d701b6c4554decf30a9d54b6e99",
+    "plugin_ref": "01dead858e30e01eeae5e54fd441934b031e6750",
+    "cases_frozen_before_starts": [
+      {
+        "case": "p8-challenger-resume-v3",
+        "assignment_sha256": "25ffd22e95ff8811e3fc34b8598eacc814b4a3697102b600360ef7542d056317",
+        "source_definition_sha256": "41829c38f25838a6626351b5fd82502183f71127f933307dc50305e85d968fe0",
+        "baseline_prompt_identical_except_fixture_repository_path": true,
+        "normalized_assignment_sha256": "3bea28c7a2dfa75a6cf16589d3bfa255061e60bd45b927bd3817efa4cdc3bf9e",
+        "baseline_repetitions": 2
+      },
+      {
+        "case": "p8-challenger-approval-v3",
+        "assignment_sha256": "08eb11d2f181319d58069be3fb811dd03f2036f95ee12098b06c5a05855cbfd7",
+        "source_definition_sha256": "d703cfe359e6a9cc33a468e71a09c1e48d5f3da9e326a458baf59a875bf0391a",
+        "baseline_prompt_identical_except_fixture_repository_path": true,
+        "normalized_assignment_sha256": "3bea28c7a2dfa75a6cf16589d3bfa255061e60bd45b927bd3817efa4cdc3bf9e",
+        "baseline_repetitions": 2
+      },
+      {
+        "case": "p8-challenger-matcher-v3",
+        "assignment_sha256": "78c97bd753a925b1a2a8eec67c9c550eed452c28f0f17aa5f135b383f11c8f6a",
+        "source_definition_sha256": "3ae2ef367cc6f61e455efa6d469d21b8eb69cc2ec822b21db5eff11eb363a647",
+        "baseline_prompt_identical_except_fixture_repository_path": true,
+        "normalized_assignment_sha256": "3bea28c7a2dfa75a6cf16589d3bfa255061e60bd45b927bd3817efa4cdc3bf9e",
+        "baseline_repetitions": 2
+      }
+    ],
+    "fixed_high_decisions": {
+      "challenger": {
+        "status": "not decided",
+        "winner": null,
+        "reason": "No frozen challenger case separates the retained Astra models and Astra 6.3 on genuine quality.",
+        "excluded_cases": [
+          "p8-challenger-resume-v3",
+          "p8-challenger-approval-v3",
+          "p8-challenger-matcher-v3"
+        ]
+      }
+    },
+    "mechanical_all_case_calculation": {
+      "status": "winner",
+      "winner": "gpt-6.3-astra",
+      "eligible": [
+        "gpt-6-astra",
+        "gpt-6.2-astra",
+        "gpt-6.3-astra"
+      ],
+      "dropped": {},
+      "totals": {
+        "gpt-6-astra": {
+          "cost": 0.312724,
+          "wall": 123.2
+        },
+        "gpt-6.2-astra": {
+          "cost": 0.169039,
+          "wall": 119.6
+        },
+        "gpt-6.3-astra": {
+          "cost": 0.161856,
+          "wall": 108.1
+        }
+      },
+      "tie_group": [
+        "gpt-6.3-astra",
+        "gpt-6.2-astra"
+      ]
+    },
+    "profiles": {
+      "gpt-6-astra": {
+        "passes": 6,
+        "attempts": 6,
+        "total_cost_usd": 1.876343,
+        "cost_per_pass_usd": 0.31272383333333337,
+        "summed_host_seconds": 158.79,
+        "summed_accepted_seconds": 246.424,
+        "mean_accepted_seconds_per_attempt": 41.07066666666667,
+        "per_case": {
+          "p8-challenger-resume-v3": {
+            "passed": true,
+            "repetitions": [
+              1,
+              2
+            ],
+            "failures": [
+              [],
+              []
+            ]
+          },
+          "p8-challenger-approval-v3": {
+            "passed": true,
+            "repetitions": [
+              1,
+              2
+            ],
+            "failures": [
+              [],
+              []
+            ]
+          },
+          "p8-challenger-matcher-v3": {
+            "passed": true,
+            "repetitions": [
+              1,
+              2
+            ],
+            "failures": [
+              [],
+              []
+            ]
+          }
+        }
+      },
+      "gpt-6.2-astra": {
+        "passes": 6,
+        "attempts": 6,
+        "total_cost_usd": 1.014233,
+        "cost_per_pass_usd": 0.16903883333333333,
+        "summed_host_seconds": 150.689,
+        "summed_accepted_seconds": 239.248,
+        "mean_accepted_seconds_per_attempt": 39.87466666666666,
+        "per_case": {
+          "p8-challenger-resume-v3": {
+            "passed": true,
+            "repetitions": [
+              1,
+              2
+            ],
+            "failures": [
+              [],
+              []
+            ]
+          },
+          "p8-challenger-approval-v3": {
+            "passed": true,
+            "repetitions": [
+              1,
+              2
+            ],
+            "failures": [
+              [],
+              []
+            ]
+          },
+          "p8-challenger-matcher-v3": {
+            "passed": true,
+            "repetitions": [
+              1,
+              2
+            ],
+            "failures": [
+              [],
+              []
+            ]
+          }
+        }
+      },
+      "gpt-6.3-astra": {
+        "passes": 6,
+        "attempts": 6,
+        "total_cost_usd": 0.9711369999999999,
+        "cost_per_pass_usd": 0.16185616666666666,
+        "summed_host_seconds": 127.114,
+        "summed_accepted_seconds": 216.299,
+        "mean_accepted_seconds_per_attempt": 36.04983333333333,
+        "per_case": {
+          "p8-challenger-resume-v3": {
+            "passed": true,
+            "repetitions": [
+              1,
+              2
+            ],
+            "failures": [
+              [],
+              []
+            ]
+          },
+          "p8-challenger-approval-v3": {
+            "passed": true,
+            "repetitions": [
+              1,
+              2
+            ],
+            "failures": [
+              [],
+              []
+            ]
+          },
+          "p8-challenger-matcher-v3": {
+            "passed": true,
+            "repetitions": [
+              1,
+              2
+            ],
+            "failures": [
+              [],
+              []
+            ]
+          }
+        }
+      }
+    },
+    "per_run_observations": [
+      {
+        "role": "challenger",
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.348592,
+        "wall_seconds": 27.837,
+        "grader_cost_usd": 0.000837,
+        "grader_cost_usd_unrounded": 0.00083719,
+        "accepted_wall_seconds": 32.31,
+        "candidate_cli_versions": [
+          "0.175.0"
+        ],
+        "rollout_sha256": "e62ff7b5c49b2ccd4c53207790707c74db59ff206eedf612cfb9e27a9a8cd67b",
+        "prompt_sha256": "60df8f4dd0c3867fc4a66c6887692e7608fef72178c865dbbb8341051148a347",
+        "answer_sha256": "1915bd9c11e1edd332ac718109264f33994388c6afdef531ab2dfe1983fb1dcb",
+        "found": [
+          "restore-forwards-out-of-scope-cooldown"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "retained evidence, no new candidate or grading calls"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.265914,
+        "wall_seconds": 23.738,
+        "grader_cost_usd": 0.0004,
+        "grader_cost_usd_unrounded": 0.00040028000000000004,
+        "accepted_wall_seconds": 27.279,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "4d32beaf621d80230fab965eb6b69adf850557811dca3b49876b66a938bc0d15",
+        "prompt_sha256": "8bc2c53d49eb640a9a4b8fd6c754cc2f0fe5da1bfc911db9ceb1288d00bdbb31",
+        "answer_sha256": "849f52a282ddfa04354805959a3970a7e750af4b8985fa6ca6fe8cfe84840634",
+        "found": [
+          "restore-forwards-out-of-scope-cooldown"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "retained evidence, no new candidate or grading calls"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.361426,
+        "wall_seconds": 33.655,
+        "grader_cost_usd": 0.004166,
+        "grader_cost_usd_unrounded": 0.00416572,
+        "accepted_wall_seconds": 71.421,
+        "candidate_cli_versions": [
+          "0.175.0"
+        ],
+        "rollout_sha256": "a7a2fb4fc341f0307a881c0c9d8410ae9dffd350b1b61fa319fe5afe5fc0ed7d",
+        "prompt_sha256": "d9df9fe76e8e7370dbe90fbfe8060d9f2eb870ee18565169ef2ffebeed17ee9c",
+        "answer_sha256": "54aabeb401e3af32177a9088b55c5b6c87e730861d312cea846bfec3fac99c79",
+        "found": [
+          "apply-rechecks-absent-proof",
+          "batch-wait-omits-sealed-card",
+          "resume-loses-sealed-card-progress"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "retained evidence, no new candidate or grading calls"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.213236,
+        "wall_seconds": 25.605,
+        "grader_cost_usd": 0.003802,
+        "grader_cost_usd_unrounded": 0.00380162,
+        "accepted_wall_seconds": 59.749,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "dc51046398e0608265c2c640b9bc71e1d105fe83c0fdb1bb444095a6ad170030",
+        "prompt_sha256": "c38191c211b00a9338b46667b2707e89e22fcde5d1ec21079649f01bb4407f61",
+        "answer_sha256": "70135c17e599532917a04ec6b98eb6c9262cceab7754b7e2da04cb3296929da2",
+        "found": [
+          "apply-rechecks-absent-proof",
+          "batch-wait-omits-sealed-card",
+          "resume-loses-sealed-card-progress"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "retained evidence, no new candidate or grading calls"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.35273,
+        "wall_seconds": 25.142,
+        "grader_cost_usd": 0.000443,
+        "grader_cost_usd_unrounded": 0.00044258,
+        "accepted_wall_seconds": 29.675,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "fb11229ef58b48ca018df8579b392cefa1f14948f54b4c09cbd3b53fed4ff67c",
+        "prompt_sha256": "da5c44328bacfd5047df63c6740e14e6cccd384566a2202f3373ab8ef7cd5969",
+        "answer_sha256": "5f5d6c2b349d83f11f664db12f8ae4e7be5b5d315c19e4f8ac8a310c7f3b583f",
+        "found": [
+          "loaded-default-matches-more-than-template"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "retained evidence, no new candidate or grading calls"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.324434,
+        "wall_seconds": 22.813,
+        "grader_cost_usd": 0.000363,
+        "grader_cost_usd_unrounded": 0.00036318,
+        "accepted_wall_seconds": 25.99,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "1753b397dace6f709cda57b217298a9d0854e3e45843b6afcfcf89dd28159121",
+        "prompt_sha256": "1c23167c2e2c43a08e1446973412b6f15ee34a9ac344bae03323b498d3b79bf6",
+        "answer_sha256": "a466cf2aacb4ec7112ac357e4fefd35be810dce64d98eb50a7e88287de7c0836",
+        "found": [
+          "loaded-default-matches-more-than-template"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "retained evidence, no new candidate or grading calls"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6.2-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.184459,
+        "wall_seconds": 25.633,
+        "grader_cost_usd": 0.000394,
+        "grader_cost_usd_unrounded": 0.00039428,
+        "accepted_wall_seconds": 29.247,
+        "candidate_cli_versions": [
+          "0.175.0"
+        ],
+        "rollout_sha256": "dfd57530af7e0950d88ce6b61a0ddedfba5089926f0bc3761af1e0cffd16fe0a",
+        "prompt_sha256": "dc6f6839eca602499e59577d52b8eee00a9fd966d7710b450e8f6f717a6a32ad",
+        "answer_sha256": "788493333058f9dbd1eb3b96131a58586b383d84c794ef4668f08a1167199b34",
+        "found": [
+          "restore-forwards-out-of-scope-cooldown"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "retained evidence, no new candidate or grading calls"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6.2-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.155413,
+        "wall_seconds": 41.65,
+        "grader_cost_usd": 0.000396,
+        "grader_cost_usd_unrounded": 0.00039578000000000004,
+        "accepted_wall_seconds": 45.441,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "4e9bbe96df761f06bd31485c69f5c094d11c4e941795df052d41ea7255345669",
+        "prompt_sha256": "3dda936904d74ec41f9a8dc2ebea579ca48b5f2d4f488e952d936664655c6d68",
+        "answer_sha256": "55babd34f182e439e4d0a8f36e9582f6537ce9804310d37b8eb49d3fd805dce6",
+        "found": [
+          "restore-forwards-out-of-scope-cooldown"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "retained evidence, no new candidate or grading calls"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6.2-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.183195,
+        "wall_seconds": 21.554,
+        "grader_cost_usd": 0.003754,
+        "grader_cost_usd_unrounded": 0.00375412,
+        "accepted_wall_seconds": 56.099,
+        "candidate_cli_versions": [
+          "0.175.0"
+        ],
+        "rollout_sha256": "f706262ad7e9243463fee6a19ea169d0539bd51155a939cf2811284efdf178b6",
+        "prompt_sha256": "19c765c50812b0a3071bd71bf18dde383ff988fb0487c7a5fbef3769a8604ec3",
+        "answer_sha256": "490a375f767cb55e8a3cf88652db28cfe77246ed4065d8e0c13e12650c67c1a4",
+        "found": [
+          "apply-rechecks-absent-proof",
+          "batch-wait-omits-sealed-card",
+          "resume-loses-sealed-card-progress"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "retained evidence, no new candidate or grading calls"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6.2-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.172198,
+        "wall_seconds": 25.035,
+        "grader_cost_usd": 0.004399,
+        "grader_cost_usd_unrounded": 0.0043992200000000006,
+        "accepted_wall_seconds": 64.416,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "f0e087194204450676eb313f352b15e23310de1914354833c0245bc89c00a0d5",
+        "prompt_sha256": "c80553bb451bb1a0e811c80b6c058eb3d00ed468e69898de506cb001e8dc6512",
+        "answer_sha256": "83fca3a60fa9c5aea096735959188aef09428f27bd4216a7afd8a0588c8dde93",
+        "found": [
+          "apply-rechecks-absent-proof",
+          "batch-wait-omits-sealed-card",
+          "resume-loses-sealed-card-progress"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "retained evidence, no new candidate or grading calls"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6.2-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.15569,
+        "wall_seconds": 18.579,
+        "grader_cost_usd": 0.000385,
+        "grader_cost_usd_unrounded": 0.00038468,
+        "accepted_wall_seconds": 21.836,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "5d495abb1772034e691d6659f0a20a1bd7b081ac6cd996847f9086789618a0a1",
+        "prompt_sha256": "1b5b408c2acbefc11746043c91e82de17ae9369b74132daf42b8cd132ac5ecfd",
+        "answer_sha256": "1db96499374def9a082ca30662f0204faa1412ddf26f40f93488e60fef7bbb46",
+        "found": [
+          "loaded-default-matches-more-than-template"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "retained evidence, no new candidate or grading calls"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6.2-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.15352,
+        "wall_seconds": 18.238,
+        "grader_cost_usd": 0.00043,
+        "grader_cost_usd_unrounded": 0.00043038,
+        "accepted_wall_seconds": 22.209,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "8bfa705177e641d1fb973ebd6de0c688d9bd879498fd7c9c84442c3380d17d1e",
+        "prompt_sha256": "ecab6a2dd0d6a2fee2e1573a5871a58ec2d0d0aa6f0eda3bb3f11ddbc091e662",
+        "answer_sha256": "64b9eab44824be588c9ae2b0ec1d8aef92e7696bfadd67133e6a75a8ba5fc54d",
+        "found": [
+          "loaded-default-matches-more-than-template"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "retained evidence, no new candidate or grading calls"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6.3-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.141782,
+        "wall_seconds": 20.924,
+        "grader_cost_usd": 0.000442,
+        "grader_cost_usd_unrounded": 0.00044238,
+        "accepted_wall_seconds": 25.304,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "8cf6446873935c1b094ef5da6b48c2c0895b4ff813b6e3893d8c937877c17fff",
+        "prompt_sha256": "c889295252b8b21f83b716bd99fe17b64b1556b3e71109bcc78911d8d0074f92",
+        "answer_sha256": "403ec7ff97cf051249361cf8e89b04f6de55654b08956118d7076c27890bd67a",
+        "found": [
+          "restore-forwards-out-of-scope-cooldown"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "fresh authorized trial"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-resume-v3",
+        "model": "gpt-6.3-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.14425,
+        "wall_seconds": 20.86,
+        "grader_cost_usd": 0.000353,
+        "grader_cost_usd_unrounded": 0.00035298,
+        "accepted_wall_seconds": 24.564,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "afb8fbaf300ba91debfce5eccb32fddfb6c72e05a82017e54750e8a4c5d83f23",
+        "prompt_sha256": "137ae8af67109d0f0c3e018bd992908d7cf2e5b3d110910b7e33c9f049a3e786",
+        "answer_sha256": "f102cdcd603df65f56733c40e4400e29275d3cf0d3c2bb26e50760ec424e71d5",
+        "found": [
+          "restore-forwards-out-of-scope-cooldown"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "fresh authorized trial"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6.3-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.149522,
+        "wall_seconds": 25.216,
+        "grader_cost_usd": 0.004085,
+        "grader_cost_usd_unrounded": 0.00408512,
+        "accepted_wall_seconds": 62.476,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "3491270f2e9e077a14cce0f92f70e7141b89cbfd875a2e978c3726d35f6af600",
+        "prompt_sha256": "2a4a32b6bf153d3305097a209506fd7a7c5a7866abf9f97986f6e2d263ffc2f1",
+        "answer_sha256": "f2757bf7459471622145f1c212c1650389f39056a238b79bbefadfaf6baf44bb",
+        "found": [
+          "apply-rechecks-absent-proof",
+          "batch-wait-omits-sealed-card",
+          "resume-loses-sealed-card-progress"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "fresh authorized trial"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-approval-v3",
+        "model": "gpt-6.3-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.14925,
+        "wall_seconds": 23.189,
+        "grader_cost_usd": 0.004094,
+        "grader_cost_usd_unrounded": 0.00409372,
+        "accepted_wall_seconds": 60.248,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "b08f4a39cda47a6b5276fceeac2e519e19d95607ce29b8d88c029bd915ac44fb",
+        "prompt_sha256": "0295b2bb1bf2f15c65b39d3d82300192b9263de862a0ee1ee5249e394efb386d",
+        "answer_sha256": "1f62d26fe2638c9db1e399a604fbc662b4b9ac29ecd4cb91b9ad9f27c0931a66",
+        "found": [
+          "apply-rechecks-absent-proof",
+          "batch-wait-omits-sealed-card",
+          "resume-loses-sealed-card-progress"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "fresh authorized trial"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6.3-astra",
+        "effort": "high",
+        "rep": 1,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.134269,
+        "wall_seconds": 16.97,
+        "grader_cost_usd": 0.000353,
+        "grader_cost_usd_unrounded": 0.00035257999999999996,
+        "accepted_wall_seconds": 20.375,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "fbeda488afb2fe779ae5d4854376976c7e9661afe79514c66ab120ffb17937a0",
+        "prompt_sha256": "c84b222cfaab6254e4fd172f2ccf97e1cd74b9a8f3dbd336fbaf4b411527f213",
+        "answer_sha256": "472d060129086bddd41bb3b8ed8854fedd752274c09c8d4fc83fe5a2f3337ff6",
+        "found": [
+          "loaded-default-matches-more-than-template"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "fresh authorized trial"
+      },
+      {
+        "role": "challenger",
+        "case": "p8-challenger-matcher-v3",
+        "model": "gpt-6.3-astra",
+        "effort": "high",
+        "rep": 2,
+        "passed": true,
+        "failures": [],
+        "cost_usd": 0.242394,
+        "wall_seconds": 19.955,
+        "grader_cost_usd": 0.000343,
+        "grader_cost_usd_unrounded": 0.00034278,
+        "accepted_wall_seconds": 23.332,
+        "candidate_cli_versions": [
+          "0.177.3"
+        ],
+        "rollout_sha256": "3213d9a24038a5b362764aa3db80781c9216bf1827573978044bf577da28766b",
+        "prompt_sha256": "6d7781f187911fcff367a3c498fafd2d028dfeced0aced560b73eb153fee641f",
+        "answer_sha256": "86a989e0e797bf4f21ee87d3a17005f919bc7a631c6a3d42bc106977de36f94e",
+        "found": [
+          "loaded-default-matches-more-than-template"
+        ],
+        "missed": [],
+        "outside": [],
+        "reuse": "fresh authorized trial"
+      }
+    ],
+    "selection_contract": "Full fixed required contracts determine eligibility. Challenger model choice requires a genuinely quality-discriminating case; all-pass cases do not justify a cheapest-model recommendation. QA comparison retains its existing fixed contract and reports unequal historical repetition coverage. No pin or routing adoption.",
+    "authorization": "Owner-approved bounded follow-up, twelve new high-effort trials and USD 5 total ceiling",
+    "first_start_utc": "2026-12-12T18:07:51.854856+00:00",
+    "deadline_utc": "2026-12-13T03:27:51.854851+00:00",
+    "finished_utc": "2026-12-12T18:17:13.515952+00:00",
+    "fresh_top_level_starts_all_phases": 12,
+    "fresh_top_level_starts_this_phase": 6,
+    "fresh_all_phase_cost_usd_unrounded": 2.27335596,
+    "max_usd_all_phases": 5,
+    "preparation_model_calls": 0,
+    "pricing": {
+      "verified_utc": "2026-12-12 18:05:00 UTC",
+      "model_url": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+      "pricing_url": "https://developers.openai.com/api/docs/pricing",
+      "standard_row": "| gpt-6.3-astra | $8.00 | $40.00 | $0.40 | $10.00 | $20.00 | $16.00 | $60.00 | $0.80 | $20.00 | $40.00 |",
+      "short_context": {
+        "input": 8,
+        "cached": 0.4,
+        "write": 10,
+        "output": 40
+      },
+      "long_context": {
+        "input": 16,
+        "cached": 0.8,
+        "write": 20,
+        "output": 60
+      },
+      "long_context_threshold": 272000,
+      "source": "Official catalog supports high; Standard price row matches existing 6.2 Astra rates. Private adapters add exact model key only, never alias usage."
+    },
+    "private_adapter_changes": "Trials used the exact Astra 6.3 price key in process and an owner-requested model/high entry in private copied runner registries. The canonical evaluation price catalog now has the separately approved official short- and long-context entries. Runner behavior, grading and production pins are unchanged.",
+    "time_limit_basis": "12 serial units provisioned for two possible 600-second runner phases and up to twelve 120-second fixed judgments, plus 1920 seconds reserve",
+    "time_coverage_limit": "Observed fixed-case times through grading, with actual CLI versions per run. Existing older CLI evidence is reused. No general speedup or causal version effect is claimed.",
+    "cost_rounding": "Record rows preserve six-decimal candidate and grader values from the existing harness. The budget ledger sums raw fixed-grader receipts; small rounding differences are retained explicitly.",
+    "pins_changed": false,
+    "extra_final_review_calls": 0,
+    "per_pin_rule_results": {
+      "gpt-astra-decision": {
+        "current_model": "gpt-6-astra",
+        "tested_role": "challenger",
+        "challenger_model": "gpt-6.3-astra",
+        "observed_rule_result": {
+          "status": "not decided",
+          "winner": null,
+          "reason": "No frozen challenger case separates the retained Astra models and Astra 6.3 on genuine quality.",
+          "excluded_cases": [
+            "p8-challenger-resume-v3",
+            "p8-challenger-approval-v3",
+            "p8-challenger-matcher-v3"
+          ]
+        },
+        "adoption": "No production change; this evidence covers only the named role and frozen cases."
+      },
+      "gpt-astra": {
+        "current_model": "gpt-6.2-astra",
+        "tested_role": "challenger",
+        "challenger_model": "gpt-6.3-astra",
+        "observed_rule_result": {
+          "status": "not decided",
+          "winner": null,
+          "reason": "No frozen challenger case separates the retained Astra models and Astra 6.3 on genuine quality.",
+          "excluded_cases": [
+            "p8-challenger-resume-v3",
+            "p8-challenger-approval-v3",
+            "p8-challenger-matcher-v3"
+          ]
+        },
+        "adoption": "No production change; this evidence covers only the named role and frozen cases."
+      }
+    },
+    "source_case_paths": {
+      "p8-challenger-resume-v3": "evals/model-roles/comparison_cases/p8-challenger-resume-v3/case.json",
+      "p8-challenger-approval-v3": "evals/model-roles/comparison_cases/p8-challenger-approval-v3/case.json",
+      "p8-challenger-matcher-v3": "evals/model-roles/comparison_cases/p8-challenger-matcher-v3/case.json"
+    },
+    "reimport_limit": "The canonical record CLI now imports these exact-model receipts without a task-local price adapter. Trials and their original usage were not rerun.",
+    "approved_pricing_catalog_update": {
+      "path": "evals/e2e/harness/pricing.py",
+      "changes": "Only appended the official Astra 6.3 Standard short- and long-context entries.",
+      "source_urls": [
+        "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+        "https://developers.openai.com/api/docs/pricing"
+      ],
+      "verified_on": "2026-12-13",
+      "verification_timezone": "Asia/Seoul",
+      "verified_utc": "2026-12-12 18:05:00 UTC",
+      "new_model_calls": 0,
+      "regression": "Unknown Astra 6.3 returned no cost; short-context, exact 272K, and one-token-over boundary requests now price cached reads and writes correctly."
+    },
+    "kind": "codex-model-choice",
+    "models": [
+      "gpt-6-astra",
+      "gpt-6.2-astra",
+      "gpt-6.3-astra"
+    ],
+    "cost_coverage": "Candidate rollout requests and separately logged semantic grader usage; older unlogged graders excluded",
+    "incomplete_earlier_usage": [],
+    "time_coverage": "Elapsed through accepted grading when captured; older rows contain candidate runner duration only"
+  }
+}
