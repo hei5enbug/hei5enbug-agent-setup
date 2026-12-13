@@ -1274,6 +1274,19 @@
       ]
     },
     {
+      "id": "codex-exec-verified-question-answer",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "In the observed Codex 0.177.3 Code Mode rollout, the blocking question was nested in an exec custom tool call. The host recorded the accepted answer in a retained_context verified_answer event under the inner exec-* ID before the output for the outer call_* ID.",
+      "doc_url": "https://github.com/openai/codex/blob/rust-v0.177.3/codex-rs/core/src/session/retained_context.rs",
+      "quote": "turn_id: prompt.turn_id, call_id: prompt.call_id, questions,",
+      "verification_scope": "Codex CLI 0.177.3, Guardian approval enabled by default in codex-rs/features/src/lib.rs. The retained original after4 Codex T264 run for issue 200 pairs the app-server item ID in user-log.jsonl with the rollout's verified_answer between custom_tool_call and custom_tool_call_output. The 0.175.0 direct form is covered by codex-reserved-cli-question-answers.",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": "scripts/question_guard.py", "contains": "def verified_exec_answer(entry: dict)"}
+      ]
+    },
+    {
       "id": "orca-terminal-send-agent-mail",
       "host": "both",
       "kind": "host-fact",

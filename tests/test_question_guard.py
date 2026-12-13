@@ -317,3 +317,36 @@ def test_이번_턴의_마지막_질문에_답이_없으면_비동기_질문을_
         assert output.get("permissionDecision") != "deny"
         assert "`request_user_input`" in output["additionalContext"]
         assert "only sends" in output["additionalContext"]
+
+
+@pytest.mark.parametrize("verified", [True, False])
+def test_exec_질문에_실제로_답을_받으면_앞선_미응답을_대체한다(tmp_path, verified):
+    """Codex가 확인한 답이 들어오면 앞선 미응답 때문에 비동기 질문이 차단되지 않는다."""
+    # Given
+    tool = "request_user_input"
+    attempt, result = dialog(tool, 1)
+    result["payload"]["output"] = '{"answers":{}}'
+    retry = codex_item("custom_tool_call", name="exec", call_id="call_demo",
+                       input="text(await tools.message_user__request_user_input(question));")
+    receipt = {"type": "retained_context", "payload": {
+        "type": "verified_answer", "turn_id": "demo-turn", "call_id": "exec-demo",
+        "questions": [{"question": "Which demo tag?", "answer": "Purple"}], "acceptance_order": 2,
+    }}
+    wrapped_result = codex_item("custom_tool_call_output", call_id="call_demo", output=[
+        {"type": "input_text", "text": "Script completed\nOutput:\n"},
+        {"type": "input_text", "text": '{"answers":{"demo":{"answers":["Purple"]}}}'},
+    ])
+    entries = [prompt(tool), attempt, result, retry, *([receipt] if verified else []), wrapped_result]
+    path = tmp_path / "session.jsonl"
+    path.write_text("\n".join(map(json.dumps, entries)) + "\n", encoding="utf-8")
+    payload = {"hook_event_name": "PreToolUse", "tool_name": "request_user_input_async", "transcript_path": str(path)}
+
+    # When
+    response = json.loads(run_event(tmp_path, payload, env={"PLUGIN_ROOT": str(ROOT)}))
+
+    # Then
+    output = response["hookSpecificOutput"]
+    if verified:
+        assert "only sends" in output["additionalContext"]
+    else:
+        assert output["permissionDecision"] == "deny"

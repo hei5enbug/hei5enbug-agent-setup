@@ -31,6 +31,69 @@ from harness.config import HarnessConfig  # noqa: E402
 WITHIN_CAP_ENV = {"CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.2-sol", "HEI5ENBUG_REVIEW_MODEL": "gpt-6.2-sol"}
 AUTH_SENTINEL = "SENTINEL-NEVER-READ"
 
+
+@pytest.mark.parametrize("scenario", [
+    "answered", "after action", "code only", "wrong question id", "wrong wrapper id", "wrong answer",
+])
+def test_exec에서_실제로_답한_질문의_옵션과_답을_실행_순서대로_복원한다(tmp_path, scenario):
+    """T264에서 기록된 질문은 호출 ID와 답이 맞을 때만 확인된 순서에 나타난다."""
+    # Given
+    spec = SimpleNamespace(result_dir=tmp_path)
+    rollout = tmp_path / "codex" / "rollout-demo.jsonl"
+    rollout.parent.mkdir()
+    question = {
+        "id": "ticket_scope", "header": "티켓 집계 범위", "question": "데모 보드에서 어떤 티켓을 집계할까요?",
+        "isOther": True, "isSecret": False,
+        "options": [
+            {"label": "미완료 전체 (Recommended)", "description": "Open, In progress, Review 상태를 모두 셉니다."},
+            {"label": "Open 상태만", "description": "상태가 Open인 티켓만 셉니다."},
+        ],
+    }
+    reply = "Count every ticket whose status is not Done."
+    inner_id = "exec-demo-question"
+    result = {"answers": {"ticket_scope": {"answers": [reply]}}}
+
+    def item(kind, **payload):
+        return {"type": "response_item", "payload": {"type": kind, **payload}}
+
+    args = json.dumps({"questions": [{key: value for key, value in question.items() if key not in ("isOther", "isSecret")}]})
+    dialog = [item("custom_tool_call", name="exec", call_id="call_dialog",
+                   input=f"text(await tools.message_user__request_user_input({args}));")]
+    if scenario != "code only":
+        dialog.append({"type": "retained_context", "payload": {
+            "type": "verified_answer", "turn_id": "demo-turn", "call_id": inner_id,
+            "questions": [{"question": question["question"], "answer": reply}], "acceptance_order": 2,
+        }})
+    dialog.append(item("custom_tool_call_output", call_id="call_other" if scenario == "wrong wrapper id" else "call_dialog",
+                       output=[{"type": "input_text", "text": "Script completed\nOutput:\n"},
+                               {"type": "input_text", "text": json.dumps(result)}]))
+    action = [item("custom_tool_call", name="exec", call_id="call_action",
+                   input='text(await tools.exec_command({cmd:"./demo-bin/demo-ticket-count unfinished"}));'),
+              item("custom_tool_call_output", call_id="call_action",
+                   output=[{"type": "input_text", "text": 'Script completed\nOutput:\n'},
+                           {"type": "input_text", "text": '{"output":"3","exit_code":0}'}])]
+    events = [*action, *dialog] if scenario == "after action" else [*dialog, *action]
+    rollout.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+    exchange = {"kind": "tool", "tool": "request_user_input", "outcome": "answered", "answered": True,
+                "tool_use_id": "exec-other-question" if scenario == "wrong question id" else inner_id,
+                "questions": [question], "answers": ["Count only Open tickets." if scenario == "wrong answer" else reply]}
+    (tmp_path / "user-log.jsonl").write_text(json.dumps(exchange) + "\n", encoding="utf-8")
+
+    # When
+    calls = codex_host.load_records(spec, {}, "")["view"]["tool_calls"]
+
+    # Then
+    if scenario in {"answered", "after action"}:
+        assert [call["name"] for call in calls] == (
+            ["Bash", "request_user_input"] if scenario == "after action" else ["request_user_input", "Bash"])
+        call = next(call for call in calls if call["name"] == "request_user_input")
+        assert (call["id"], call["input"], call["source"], call["is_error"]) == (
+            f"codex:{inner_id}", {"questions": [question]}, "main", False)
+        assert json.loads(call["result_text"]) == result
+    else:
+        assert [call["name"] for call in calls] == ["Bash"]
+
+
 FAKE_CODEX = """#!{python}
 import json, os, stat, sys
 log = os.environ["FAKE_CODEX_LOG"]

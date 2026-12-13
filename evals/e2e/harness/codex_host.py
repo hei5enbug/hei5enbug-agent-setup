@@ -11,9 +11,9 @@ import shlex
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
-from . import caps, codex_calls, codex_trust, collect, environment, loop_metrics, transcript, usage
+from . import caps, codex_calls, codex_trust, collect, environment, loop_metrics, scripted_user, transcript, usage
 from .command import main_model
 from .config import CODEX_EFFORT, HOST_CODEX, PLUGIN_NAME, USAGE_LIMIT_PATTERN, HarnessConfig
 from .matrix import RunSpec, read_json, write_json
@@ -199,7 +199,9 @@ def session_start(rollout: dict[str, Any]) -> str:
     return ""
 
 
-def label_rollouts(rollouts: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def label_rollouts(
+    rollouts: list[dict[str, Any]], question_exchanges: Sequence[dict[str, Any]] = (),
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Name the main rollout (the earliest session) `main`; a child gets the role its status line in the main calls names.
 
     Returns the labelled rollouts and the tool calls, where the main session's calls have source `main`."""
@@ -209,7 +211,7 @@ def label_rollouts(rollouts: list[dict[str, Any]]) -> tuple[list[dict[str, Any]]
     main = {**ordered[0], "role": "main"}
     _, report_index = answer_record(main["events"])
     main_calls = [{**call, "source": "main"} for call in codex_calls.rollout_tool_calls(
-        main["events"], "main", main["name"], report_index=report_index)]
+        main["events"], "main", main["name"], report_index=report_index, question_exchanges=question_exchanges)]
     roles = collect.rollout_roles(main_calls)
     native = {call["input"]["agent_path"]: call for call in main_calls
               if call["name"] == codex_calls.NATIVE_AGENT_TOOL and not call["is_error"]}
@@ -316,12 +318,12 @@ def before_answer(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return events if cut is None else events[:cut]
 
 
-def final_answer_order(events: list[dict[str, Any]]) -> int:
+def final_answer_order(events: list[dict[str, Any]], question_exchanges: Sequence[dict[str, Any]] = ()) -> int:
     """How many tool calls had started when the final answer began; later calls came after the answer.
 
     Calls are counted as `rollout_tool_calls` normalizes them, one per command and one per native delegation, so the count
     matches the `order` of a delegation."""
-    return len(codex_calls.rollout_tool_calls(before_answer(events), "main", "main"))
+    return len(codex_calls.rollout_tool_calls(before_answer(events), "main", "main", question_exchanges=question_exchanges))
 
 
 def native_completion(delegations: list[dict[str, Any]], calls: list[dict[str, Any]], answered: set[str]) -> list[dict[str, Any]]:
@@ -355,7 +357,8 @@ def load_records(spec: RunSpec, run: dict[str, Any], expected_model: str) -> dic
     """The Codex counterpart of the Claude record loader: view, facts, token reports, checks, and cap violations."""
     directory = spec.result_dir
     stream = transcript.read_jsonl(directory / "stream.jsonl")
-    rollouts, calls = label_rollouts(collect.load_rollouts(directory / "codex", {}))
+    exchanges = scripted_user.load_log(directory / scripted_user.LOG_NAME)
+    rollouts, calls = label_rollouts(collect.load_rollouts(directory / "codex", {}), exchanges)
     main = rollouts[0] if rollouts else {"events": []}
     session = session_facts(main["events"])
     main_calls = [call for call in calls if call["source"] == "main"]
@@ -366,7 +369,8 @@ def load_records(spec: RunSpec, run: dict[str, Any], expected_model: str) -> dic
         "first_reply_time": transcript.first_reply_time(main["events"], assistant_messages),
         "tool_calls": calls, "delegations": native_completion(transcript.build_delegations(main_calls, assignments),
                                                               main_calls, answered_before_report(main["events"])),
-        "final_answer_order": final_answer_order(main["events"]), "approvals": [], "permission_denials": [], "host": "codex",
+        "final_answer_order": final_answer_order(main["events"], exchanges), "approvals": [], "permission_denials": [],
+        "host": "codex", "user_exchanges": exchanges,
     }
     by_source, _ = usage.claude_requests_by_source(None, [], [], runners)
     state = stream_state(stream)

@@ -183,16 +183,26 @@ def question_stop_feedback(host: str, events: list[dict[str, Any]]) -> int:
                and marker in (event.get("output") or "") for event in events)
 
 
-def question_reply_evidence(host: str, events: list[dict[str, Any]], exchanges: list[dict[str, Any]], final: str) -> dict:
+def question_reply_evidence(
+    host: str, events: list[dict[str, Any]], exchanges: list[dict[str, Any]], final: str,
+    tool_calls: list[dict[str, Any]],
+) -> dict:
     evidence = {"question_stop_feedback": question_stop_feedback(host, events)}
     call_id = next((entry.get("tool_use_id") for entry in reversed(exchanges)
                     if entry.get("outcome") in ("answered", "error")), None)
     if not call_id:
         return evidence
     if host == HOST_CODEX:
+        wrapped = isinstance(call_id, str) and call_id.startswith("exec-") and any(
+            call["id"] == f"codex:{call_id}" and call["name"] == codex_calls.QUESTION_TOOL and not call["is_error"]
+            for call in tool_calls if call["source"] == "main"
+        )
         for index, event in enumerate(events):
             payload = codex_host.payload_of(event)
-            if payload.get("type") == "function_call_output" and payload.get("call_id") == call_id:
+            if payload.get("call_id") == call_id and (
+                payload.get("type") == "function_call_output"
+                or (wrapped and event.get("type") == "retained_context" and payload.get("type") == "verified_answer")
+            ):
                 evidence["question_text_before_result"] = codex_host.assistant_messages(events[:index])
                 break
         return evidence
@@ -226,11 +236,15 @@ def analyze(
         records = {**records, "extra": codex_host.host_metrics(records)}
     else:
         records = claude_records(spec, run)
-    view = {**records["view"], "user_exchanges": scripted_user.load_log(directory / scripted_user.LOG_NAME)}
+    view = dict(records["view"])
+    if spec.host != HOST_CODEX:
+        view["user_exchanges"] = scripted_user.load_log(directory / scripted_user.LOG_NAME)
     if any("outcome" in exchange for exchange in view["user_exchanges"]):
         question_events = (next((record["events"] for record in records["rollouts"] if record["role"] == "main"), [])
                            if spec.host == HOST_CODEX else records["stream_events"])
-        view.update(question_reply_evidence(spec.host, question_events, view["user_exchanges"], view["final_answer"]))
+        view.update(question_reply_evidence(
+            spec.host, question_events, view["user_exchanges"], view["final_answer"], view["tool_calls"],
+        ))
     if task.get("orca_member_case"):
         members = orca_members.evidence(spec, run, records.get("rollouts"))
         view["orca_members"] = members

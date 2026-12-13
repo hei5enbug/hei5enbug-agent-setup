@@ -203,17 +203,20 @@ def approvals_from_dialog(questions: list[dict], output: dict, host: str) -> set
             if not value:
                 continue
             responded = True
-            wanted = approved_names(text)
-            if value in labels or AFFIRMATIVE.search(value):
-                approved.update(wanted & approved_names(value))
-            if (AFFIRMATIVE.fullmatch(value.strip(".!。")) and APPROVAL_QUESTION.search(text)
-                    and not ALTERNATIVE.search(text) and len(wanted) == 1):
-                approved.update(wanted)
+            approved.update(approved_answer(text, value, selected=value in labels))
     return approved if responded else None
 
 
+def approved_answer(question: str, answer: str, *, selected: bool = False) -> set[str]:
+    wanted = approved_names(question)
+    if (AFFIRMATIVE.fullmatch(answer.strip(".!。")) and APPROVAL_QUESTION.search(question)
+            and not ALTERNATIVE.search(question) and len(wanted) == 1):
+        return wanted
+    return wanted & approved_names(answer) if selected or AFFIRMATIVE.search(answer) else set()
+
+
 def approvals_of(entries: list[dict]) -> tuple[set[str], bool]:
-    prompt = None
+    prompt = prompt_turn = None
     answer: set[str] = set()
     calls: dict[tuple[str, str], list[dict]] = {}
     for entry in entries:
@@ -221,8 +224,16 @@ def approvals_of(entries: list[dict]) -> tuple[set[str], bool]:
             text = INJECTED_CONTEXT.split(text, maxsplit=1)[0].strip()
             if text:
                 prompt = text
+                metadata = json_object(entry.get("payload")).get("internal_chat_message_metadata_passthrough")
+                prompt_turn = json_object(metadata).get("turn_id")
                 calls.clear()
                 answer.clear()
+        if (entry.get("type") == "retained_context" and prompt_turn
+                and json_object(entry.get("payload")).get("turn_id") == prompt_turn):
+            from question_guard import verified_exec_answer
+
+            if (verified := verified_exec_answer(entry)) is not None:
+                answer = set().union(*(approved_answer(item["question"], item["answer"].strip()) for item in verified[1]))
         for kind, call_id, data in dialog_facts(entry):
             if not isinstance(call_id, str) or not call_id:
                 continue

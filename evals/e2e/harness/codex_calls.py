@@ -11,6 +11,7 @@ OUTPUT_TYPES = frozenset({"function_call_output", "local_shell_call_output", "cu
 NATIVE_AGENT_TOOL = "spawn_agent"
 QUESTION_TOOL = "request_user_input"
 ASYNC_QUESTION_TOOL = "request_user_input_async"
+EXEC_QUESTION_TOOL = "message_user__request_user_input"
 FINAL_ANSWER_HEADER = re.compile(r"\AMessage Type: FINAL_ANSWER\s*\nTask name: [^\n]*\nSender: (/root/[^\n]+)\nPayload:\n?(.*)\Z", re.S)
 CHILD_ERROR_PREFIX = "Agent errored:"
 SHELL_WRAPPERS = frozenset({"bash", "sh", "zsh"})
@@ -317,8 +318,76 @@ def _joined_calls(
     return [*calls, *added]
 
 
+def _verified_exchange(
+    exchange: dict[str, Any], receipt: dict[str, Any],
+) -> dict[str, Any] | None:
+    questions, replies = exchange.get("questions"), exchange.get("answers")
+    if not isinstance(questions, list) or not isinstance(replies, list):
+        return None
+    answers, verified = {}, []
+    for question, reply in zip(questions, replies):
+        if not isinstance(reply, str) or not reply.strip():
+            continue
+        if not isinstance(question, dict) or not isinstance(question.get("id"), str):
+            return None
+        text = question.get("question")
+        if not isinstance(text, str) or question["id"] in answers:
+            return None
+        options = question.get("options")
+        if options is not None and not isinstance(options, list):
+            return None
+        for option in options or []:
+            if isinstance(option, dict) and option.get("label") == reply:
+                text += f"\n{reply}: {option.get('description', '')}"
+        verified.append({"question": text, "answer": reply})
+        answers[question["id"]] = {"answers": [reply]}
+    return {"answers": answers} if verified and verified == receipt.get("questions") else None
+
+
+def _wrapped_questions(
+    events: list[dict[str, Any]], exchanges: Iterable[dict[str, Any]], source: str,
+) -> dict[int, dict[str, Any]]:
+    """Place a logged dialog at its matching host receipt inside an unambiguous completed exec call."""
+    logged = {entry["tool_use_id"]: entry for entry in exchanges
+              if entry.get("tool") == QUESTION_TOOL and entry.get("outcome") == "answered"
+              and isinstance(entry.get("tool_use_id"), str) and entry["tool_use_id"].startswith("exec-")}
+    if not logged:
+        return {}
+    active: dict[str, dict[str, Any]] = {}
+    pending: dict[str, dict[int, dict[str, Any]]] = {}
+    found: dict[int, dict[str, Any]] = {}
+    for index, event in enumerate(events):
+        payload = event.get("payload")
+        if not isinstance(payload, dict) or not isinstance(call_id := payload.get("call_id"), str):
+            continue
+        kind = payload.get("type")
+        if event.get("type") == "response_item":
+            if kind == "custom_tool_call" and payload.get("name") == "exec":
+                active[call_id] = payload
+            elif kind == "custom_tool_call_output" and active.pop(call_id, None) is not None:
+                found.update(pending.pop(call_id, {}))
+        if event.get("type") != "retained_context" or kind != "verified_answer" or len(active) != 1:
+            continue
+        outer_id, wrapper = next(iter(active.items()))
+        exchange = logged.get(call_id)
+        if exchange is None or not isinstance(script := wrapper.get("input"), str):
+            continue
+        metadata = wrapper.get("internal_chat_message_metadata_passthrough")
+        if isinstance(metadata, dict) and metadata.get("turn_id") and metadata["turn_id"] != payload.get("turn_id"):
+            continue
+        if (EXEC_QUESTION_TOOL not in {name for name, _ in tool_statements(script)}
+                or (result := _verified_exchange(exchange, payload)) is None):
+            continue
+        pending.setdefault(outer_id, {})[index] = _call(
+            f"codex:{call_id}", QUESTION_TOOL, {"questions": exchange["questions"]}, json.dumps(result), False, source,
+        )
+        del logged[call_id]
+    return found
+
+
 def rollout_tool_calls(
     events: list[dict[str, Any]], role: str, rollout_name: str, *, report_index: int | None = None,
+    question_exchanges: Iterable[dict[str, Any]] = (),
 ) -> list[dict[str, Any]]:
     """Collect shell, patch, agent, and question calls from one rollout.
 
@@ -328,9 +397,12 @@ def rollout_tool_calls(
     outputs = _outputs(events)
     native_results = _native_results(events, outputs, report_index)
     source = f"codex:{role or 'unknown'}"
+    questions = _wrapped_questions(events, question_exchanges, source)
     calls: list[dict[str, Any]] = []
     pending: dict[str, int] = {}
     for position, event in enumerate(events):
+        if position in questions:
+            calls.append(questions[position])
         payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
         if event.get("type") != "response_item" or payload.get("type") not in CALL_TYPES:
             continue

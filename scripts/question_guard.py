@@ -168,9 +168,25 @@ def codex_result(output: object) -> str:
     return "answered" if answered else "unanswered"
 
 
+def verified_exec_answer(entry: dict) -> tuple[str, list[dict]] | None:
+    payload = entry.get("payload")
+    if (entry.get("type") != "retained_context" or not isinstance(payload, dict)
+            or payload.get("type") != "verified_answer"):
+        return None
+    call_id, questions = payload.get("call_id"), payload.get("questions")
+    if not isinstance(call_id, str) or not call_id.startswith("exec-") or not isinstance(questions, list):
+        return None
+    answered = [item for item in questions if isinstance(item, dict)
+                and has_answer(item.get("question")) and has_answer(item.get("answer"))]
+    return (call_id, answered) if answered else None
+
+
 def codex_outcome(entries: list[dict]) -> str | None:
     latest = outcome = None
     for entry in entries:
+        if (verified := verified_exec_answer(entry)) is not None:
+            latest, outcome = verified[0], "answered"
+            continue
         payload = entry.get("payload")
         if entry.get("type") != "response_item" or not isinstance(payload, dict):
             continue

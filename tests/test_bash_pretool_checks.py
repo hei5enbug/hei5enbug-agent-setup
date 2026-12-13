@@ -422,6 +422,42 @@ def test_질문_창에서_나중에_다른_모델을_고르면_이전_승인을_
     assert reasons and "expected cost" in reasons[0]
 
 
+@pytest.mark.parametrize("registered_bash", ["codex"], indirect=True)
+@pytest.mark.parametrize(("answer", "source", "later_prompt", "allowed"), [
+    ("Yes, use claude-fable-5-2", "retained_context", None, True),
+    ("No, do not use claude-fable-5-2", "retained_context", None, False),
+    ("Yes, use claude-fable-5-2", "response_item", None, False),
+    ("Yes, use claude-fable-5-2", "retained_context", "before answer", False),
+    ("Yes, use claude-fable-5-2", "retained_context", "after answer", False),
+])
+def test_확인된_exec_대화에서_명시적으로_승인한_모델의_실행을_허용한다(
+    registered_bash, answer, source, later_prompt, allowed,
+):
+    """Codex에서 확인된 답이 최신 프롬프트의 모델 실행을 명시적으로 승인하면 실행을 허용한다."""
+    # Given
+    host, run = registered_bash
+    question = "Use claude-fable-5-2 once for the quoted estimate?"
+    wrapped = codex_item("custom_tool_call", call_id="call_dialog", name="exec",
+                         input="text(await tools.message_user__request_user_input(question));")
+    receipt = {"type": source, "payload": {
+        "type": "verified_answer", "turn_id": "demo-turn", "call_id": "exec-demo-question",
+        "questions": [{"question": question, "answer": answer}], "acceptance_order": 2,
+    }}
+    first = reserved_prompt(host, NO_MODEL_PROMPT)
+    first["payload"]["internal_chat_message_metadata_passthrough"] = {"turn_id": "demo-turn"}
+    second = reserved_prompt(host, "Classify demo-b.")
+    second["payload"]["internal_chat_message_metadata_passthrough"] = {"turn_id": "new-turn"}
+    entries = [first, wrapped, *([second] if later_prompt == "before answer" else []), receipt]
+    if later_prompt == "after answer":
+        entries.append(second)
+
+    # When
+    reasons = run(RESERVED_CLAUDE, entries)
+
+    # Then
+    assert not reasons if allowed else reasons and "expected cost" in reasons[0]
+
+
 def issue(body: str) -> str:
     return f'gh issue create --repo {PUBLIC_REPO} --title t --body "{body}"'
 
