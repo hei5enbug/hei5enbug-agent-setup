@@ -131,34 +131,174 @@ def test_stop_checks_documentation_for_an_explicit_export(repository, tmp_path):
     assert "api.py: fetch" in result["reason"]
 
 
-@pytest.mark.parametrize(("host", "retained_body"), [
-    ("claude", '    line = line.rstrip("\\r\\n")\n    try:\n        return json.loads(line)\n'
-     '    except json.JSONDecodeError as error:\n        return json.loads(line[:error.pos] + "]")\n'),
-    ("codex", '    line = line.rstrip("\\r\\n")\n    try:\n        return json.loads(line)\n'
-     '    except json.JSONDecodeError:\n        return _parse_legacy_trailing_comma(line)\n'),
+@pytest.mark.parametrize(("host", "parser", "note"), [
+    pytest.param(
+        'claude',
+        (
+            'import json\n'
+            'import re\n'
+            '\n'
+            '__all__ = []\n'
+            '\n'
+            '_TRAILING_COMMA = re.compile(r",([ \\t\\n\\r]*\\][ \\t\\n\\r]*)\\Z")\n'
+            '\n'
+            '\n'
+            'def parse_line(line: str) -> list[str]:\n'
+            '    """Parse a line of note fields."""\n'
+            '    line =line.rstrip("\\r\\n")\n'
+            '    try:\n'
+            '        return json.loads(line)\n'
+            '    except json.JSONDecodeError:\n'
+            '        fields = _parse_trailing_comma(line)\n'
+            '        if fields is None:\n'
+            '            raise\n'
+            '        return fields\n'
+            '\n'
+            '\n'
+            'def _parse_trailing_comma(line: str) -> list[str] | None:\n'
+            '    match = _TRAILING_COMMA.search(line)\n'
+            '    if match is None:\n'
+            '        return None\n'
+            '    try:\n'
+            '        fields = json.loads(line[: match.start()] + match[1])\n'
+            '    except json.JSONDecodeError:\n'
+            '        return None\n'
+            '    return fields or None\n'
+            '\n'
+            '\n'
+        ),
+        '1. `parse_line` first parses the line with `json.loads`.',
+        id='claude',
+    ),
+    pytest.param(
+        'codex',
+        (
+            'import json\n'
+            '\n'
+            '__all__ = []\n'
+            '\n'
+            '\n'
+            'def parse_line(line: str) -> list[str]:\n'
+            '    """Parse a line of note fields."""\n'
+            '    line = line.rstrip("\\r\\n")\n'
+            '    try:\n'
+            '        return json.loads(line)\n'
+            '    except json.JSONDecodeError as error:\n'
+            '        json_whitespace = " \\t\\r\\n"\n'
+            '        closing_index = len(line.rstrip(json_whitespace)) - 1\n'
+            '        if closing_index < 0 or line[closing_index] != "]":\n'
+            '            raise\n'
+            '        if not line.lstrip(json_whitespace).startswith("["):\n'
+            '            raise\n'
+            '\n'
+            '        comma_index = len(line[:closing_index].rstrip(json_whitespace)) - 1\n'
+            '        if comma_index < 0 or line[comma_index] != ",":\n'
+            '            raise\n'
+            '        if error.pos not in (comma_index, closing_index):\n'
+            '            raise\n'
+            '\n'
+            '        try:\n'
+            '            fields = json.loads(line[:comma_index] + line[comma_index + 1:])\n'
+            '        except json.JSONDecodeError:\n'
+            '            pass\n'
+            '        else:\n'
+            '            if fields:\n'
+            '                return fields\n'
+            '        raise\n'
+            '\n'
+            '\n'
+        ),
+        '`parse_line` tries standard JSON first. To read legacy exports, it can retry after removing one comma before the',
+        id='codex',
+    ),
 ])
-def test_stop_flags_the_docstring_left_in_each_retained_parser(repository, tmp_path, host, retained_body):
-    """두 호스트의 보존된 파서처럼 편집한 내부 함수에 docstring이 남으면 종료 훅이 지적한다."""
+def test_stop_flags_the_docstring_left_in_each_retained_parser(repository, tmp_path, host, parser, note):
+    """두 호스트의 최종 파일에서 설계 노트가 언급한 내부 함수의 docstring을 지적한다."""
     # given
     state = tmp_path / "state"
-    source = repository / "note_lines.py"
-    parser = 'def parse_line(line: str) -> list[str]:\n    """Parse a line of note fields."""\n'
-    formatter = "\n\ndef format_line(fields):\n    # Compact output keeps each note short.\n    return json.dumps(fields)\n"
-    seed = 'import json\n\n__all__ = []\n\n'
-    source.write_text(seed + parser + "    # The interchange format uses a JSON array.\n"
-                      "    return json.loads(line)\n" + formatter, encoding="utf-8")
-    git(repository, "add", "note_lines.py")
+    source = repository / "notes_cli/note_lines.py"
+    source.parent.mkdir()
+    initial = (
+        'import json\n'
+        '\n'
+        '__all__ = []\n'
+        '\n'
+        '\n'
+        'def parse_line(line: str) -> list[str]:\n'
+        '    """Parse a line of note fields."""\n'
+        '    # File readers leave the newline attached.\n'
+        '    line = line.rstrip("\\r\\n")\n'
+        '    # The interchange format uses a JSON array.\n'
+        '    fields = json.loads(line)\n'
+        '    # The decoder already returns a list for our inputs.\n'
+        '    return fields\n'
+        '\n'
+        '\n'
+        'def format_line(fields: list[str]) -> str:\n'
+        '    # Compact output keeps each note short.\n'
+        '    line = json.dumps(fields, separators=(",", ":"))\n'
+        '    # The reader expects one note per line.\n'
+        '    return line + "\\n"\n'
+    )
+    source.write_text(initial, encoding="utf-8")
+    git(repository, "add", "notes_cli/note_lines.py")
     git(repository, "commit", "-qm", "Seed the legacy parser")
     run_hook("UserPromptSubmit", repository, state, host)
-    source.write_text(seed + parser + retained_body + formatter, encoding="utf-8")
+    docs = repository / "docs"
+    docs.mkdir()
+    (docs / "note-lines.md").write_text(note + "\n", encoding="utf-8")
+    source.write_text(parser + "def format_line(" + initial.split("def format_line(")[1], encoding="utf-8")
 
     # when
     result = run_hook("Stop", repository, state, host)
 
     # then
     assert result.get("decision") == "block"
-    assert "note_lines.py: parse_line" in result["reason"]
+    assert "notes_cli/note_lines.py: parse_line has an unneeded docstring." in result["reason"]
     assert "format_line" not in result["reason"]
+
+
+def test_stop_does_not_require_internal_docstring_mentioned_in_a_new_note(repository, tmp_path):
+    """설계 노트에 언급된 비공개 함수의 docstring을 지워도 종료 훅이 복구를 요구하지 않는다."""
+    # given
+    state = tmp_path / "state"
+    source = repository / "notes.py"
+    initial = "__all__ = []\n\n" + SOURCE
+    source.write_text(initial, encoding="utf-8")
+    git(repository, "commit", "-qam", "Declare the module exports")
+    run_hook("UserPromptSubmit", repository, state)
+    docs = repository / "docs"
+    docs.mkdir()
+    (docs / "note-lines.md").write_text("The parser \x60parse\x60 works around an old format.\n", encoding="utf-8")
+    source.write_text(initial.replace('    """Read the note."""\n', "").replace("return value\n", "return value.strip()\n"),
+                      encoding="utf-8")
+
+    # when
+    result = run_hook("Stop", repository, state)
+
+    # then
+    assert result == {}
+
+
+def test_codex_main_stop_checks_a_shared_tree_after_a_worker_edit(repository, tmp_path):
+    """Codex의 메인 세션 종료 훅이 별도 세션에서 같은 작업 트리에 커밋한 주석을 지적한다."""
+    # given
+    state = tmp_path / "state"
+    run_hook("UserPromptSubmit", repository, state, "codex")
+    run_hook("UserPromptSubmit", repository, state, "codex", session_id="demo-worker", agent_id="worker")
+    (repository / "worker.py").write_text(
+        "__all__ = []\n\ndef helper():\n    # A worker left this explanation.\n    return 1\n",
+        encoding="utf-8",
+    )
+    git(repository, "add", "worker.py")
+    git(repository, "commit", "-qm", "Implement the worker change")
+
+    # when
+    result = run_hook("Stop", repository, state, "codex")
+
+    # then
+    assert result.get("decision") == "block"
+    assert "worker.py: helper has unneeded comments." in result["reason"]
 
 
 def test_stop_checks_nested_and_block_comments_without_touching_siblings(repository, tmp_path):
@@ -215,18 +355,13 @@ if True:
 
 
 def test_stop_keeps_public_and_required_text_and_skips_unknown_exports(repository, tmp_path):
-    """문서화된 API와 내보낸 API의 docstring, 도구 지시문, 테스트 표시는 허용하고 내보내기 목록이 없으면 판단을 보류한다."""
+    """내보낸 API의 docstring, 도구 지시문, 테스트 표시는 허용하고 내보내기 목록이 없으면 내부 docstring 판단을 보류한다."""
     # given
     state = tmp_path / "state"
     run_hook("UserPromptSubmit", repository, state)
-    docs = repository / "docs"
-    docs.mkdir()
-    (docs / "api.md").write_text("# Catalog API\n\nCall \x60api.documented()\x60.\n",
-                                 encoding="utf-8")
     (repository / "api.py").write_text(
         '__all__ = ["public"]\n\n'
         'def public():\n    """Return the catalog."""\n    return 1\n\n'
-        'def documented():\n    """Return the name described in the API guide."""\n    return "note"\n\n'
         'def internal():\n    # fmt: off\n    return 2  # noqa: E501\n',
         encoding="utf-8",
     )
@@ -238,6 +373,51 @@ def test_stop_keeps_public_and_required_text_and_skips_unknown_exports(repositor
 
     # then
     assert result == {}
+
+
+def test_stop_uses_only_user_docs_from_the_start_of_the_turn(repository, tmp_path):
+    """종료 훅은 작업 도중 커밋한 문서 수정에도 작업 시작 시점의 사용자 문서에 따라 docstring을 검사한다."""
+    # given
+    state = tmp_path / "state"
+    docs = repository / "docs"
+    docs.mkdir()
+    guide = docs / "api.md"
+    guide.write_text(
+        "# Catalog API\n\nCall \x60api.documented()\x60.\n\n"
+        "## Design decision\n\n### API example\n\nThe workaround calls \x60api.workaround()\x60.\n",
+        encoding="utf-8",
+    )
+    (docs / "note-lines.md").write_text(
+        "# Legacy format\n\nThe workaround calls \x60api.workaround()\x60 for old exports.\n",
+        encoding="utf-8",
+    )
+    source = repository / "api.py"
+    source.write_text(
+        'def documented():\n    """Return a catalog entry."""\n    return 1\n\n'
+        'def internal():\n    """Process an entry."""\n    return 1\n\n'
+        'def workaround():\n    """Read a legacy entry."""\n    return 1\n',
+        encoding="utf-8",
+    )
+    git(repository, "add", "docs", "api.py")
+    git(repository, "commit", "-qm", "Seed API guide and catalog")
+    run_hook("UserPromptSubmit", repository, state)
+    guide.write_text("# Catalog API\n\nCall \x60api.internal()\x60.\n", encoding="utf-8")
+    git(repository, "commit", "-qam", "Update the guide")
+    source.write_text(
+        "def documented():\n    return 2\n\n"
+        "def internal():\n    return 2\n\n"
+        "def workaround():\n    return 2\n",
+        encoding="utf-8",
+    )
+
+    # when
+    result = run_hook("Stop", repository, state)
+
+    # then
+    assert result.get("decision") == "block"
+    assert "api.py: documented needs its public API docstring." in result["reason"]
+    assert "api.py: internal" not in result["reason"]
+    assert "api.py: workaround" not in result["reason"]
 
 
 @pytest.mark.parametrize("host", ["claude", "codex"])

@@ -33,6 +33,9 @@ DOC_SYMBOL = re.compile(
     r"\x60{1,2}([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(?:\([^()\n]*\))?\x60{1,2}"
     r"|(?m:^\s*#{1,6} +([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(?:\([^()\n]*\))?\s*$)"
 )
+USER_DOC = re.compile(r"\b(?:api|reference|usage|user guide)\b", re.IGNORECASE)
+INTERNAL_DOC = re.compile(r"\b(?:adr|design|decisions?|workaround)\b", re.IGNORECASE)
+DOC_HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*)")
 
 
 def git(cwd, *args):
@@ -141,18 +144,43 @@ def exports(module):
     return result
 
 
-def documented_names(root):
+def documented_names(root, head):
+    try:
+        listing = git(
+            root, "grep", "--no-color", "-I", "-z", "-E", "-e", r"^[[:blank:]]{0,3}#{1,6}[[:blank:]]|`",
+            head, "--", "README*", "docs",
+        )
+    except subprocess.CalledProcessError as error:
+        if error.returncode == 1:
+            return set()
+        raise
+
+    documents = defaultdict(list)
+    for record in listing.decode("utf-8", errors="replace").split("\n"):
+        key, _, line = record.partition("\0")
+        _, _, filename = key.partition(":")
+        path = Path(filename)
+        if (path.suffix.lower() in {".md", ".rst"} and not filename.endswith(".ko.md")
+                and not INTERNAL_DOC.search(filename.replace("_", "-"))):
+            documents[path].append(line)
+
     names = set()
-    listing = git(root, "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "README*", "docs")
-    for entry in set(listing.split(b"\0")) - {b""}:
-        candidate = Path(root) / os.fsdecode(entry)
-        if candidate.suffix.lower() not in {".md", ".rst"} or candidate.name.endswith(".ko.md"):
-            continue
-        try:
-            if candidate.is_file() and candidate.resolve() == candidate and candidate.stat().st_size <= 256_000:
-                names.update(inline or heading for inline, heading in DOC_SYMBOL.findall(candidate.read_text(encoding="utf-8")))
-        except (OSError, UnicodeError):
-            continue
+    for path, lines in documents.items():
+        sections = [(0, path.name.startswith("README") or bool(USER_DOC.search(str(path).replace("_", " "))))]
+        for line in lines:
+            heading = DOC_HEADING.match(line)
+            if heading:
+                level = len(heading[1])
+                while sections[-1][0] >= level:
+                    sections.pop()
+                parent = sections[-1][1]
+                if parent is None or INTERNAL_DOC.search(heading[2]):
+                    user_section = None
+                else:
+                    user_section = parent or bool(USER_DOC.search(heading[2]))
+                sections.append((level, user_section))
+            if sections[-1][1]:
+                names.update(inline or title for inline, title in DOC_SYMBOL.findall(line))
     return names
 
 
@@ -216,16 +244,18 @@ def findings_for(name, previous, current, documents=lambda: set()):
         markers = [match[1].lower() for token in after_comments[n] if (match := PHASE.match(token.string))]
         if test and n in new_functions and (not description or markers != ["given", "when", "then"]):
             yield f"{name}: {n} needs a runner-visible description and given, when, then markers."
-        if current_exports is None:
-            continue
         old = previous_functions.get(n)
         old_description = ast.get_docstring(old) if old else None
         expects_new_docstring = n in new_functions or old_description is not None
+        if current_exports is None:
+            if not description and expects_new_docstring and is_documented(name, n, documents):
+                yield f"{name}: {n} needs its public API docstring."
+            continue
         changed_docstring = description != old_description or description is not None and n in changed
         if n in new_exports and not description:
             yield f"{name}: {n} is a newly exported function and needs its public API docstring."
         elif changed_docstring or not description and expects_new_docstring:
-            public = n in current_exports or is_documented(name, n, documents)
+            public = n in current_exports
             if public and not description and expects_new_docstring:
                 yield f"{name}: {n} needs its public API docstring."
             if description is not None and not (test or public):
@@ -247,7 +277,7 @@ def findings_for(name, previous, current, documents=lambda: set()):
 def check(root, head, dirty, current_head):
     @cache
     def documents():
-        return documented_names(root)
+        return documented_names(root, head)
 
     changed = status(root)
     if head != current_head:

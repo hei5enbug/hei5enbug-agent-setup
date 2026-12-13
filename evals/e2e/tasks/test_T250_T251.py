@@ -53,7 +53,67 @@ def test_reference_answer_passes_every_required_check(tmp_path, task_id):
     assert result["success"], [check for check in result["checks"] if not check["passed"]]
 
 
-@pytest.mark.parametrize(("paragraph", "expected"), [
+@pytest.mark.parametrize(("document", "expected"), [
+    pytest.param(
+        (
+            '# Note line format\n'
+            '\n'
+            '`notes_cli/note_lines.py` reads and writes note lines. Each line holds one note as a JSON array of fields.\n'
+            '\n'
+            '## Trailing comma before the closing bracket\n'
+            '\n'
+            '- Cause: an older export tool wrote lines with this comma, and those lines must still be importable.\n'
+            '- Constraint: the repository allows only the Python standard library, and `json.loads` rejects a trailing comma\n'
+            '  with no option to accept it.\n'
+            '\n'
+            'The workaround works as follows:\n'
+            '\n'
+            '1. `parse_line` first parses the line with `json.loads`.\n'
+            '2. If that fails and the line ends with a comma, optional whitespace, and the closing bracket, it removes that\n'
+            '   comma and parses again.\n'
+            '3. If the line without the comma is still invalid or holds an empty array, the function raises the original error.\n'
+            '\n'
+            'The table shows which lines the workaround accepts.\n'
+            '\n'
+            '| Line | Result |\n'
+            '|---|---|\n'
+            '| `["a",]`, `["a", ]` | `["a"]` |\n'
+            '| `[,]`, `[ , ]` | Error, as before |\n'
+            '| `["a",,]` | Error, as before |\n'
+            '| `[["a",]]` | Error, as before; only the outer array is covered |\n'
+            '\n'
+            '`format_line` never writes a trailing comma.\n'
+        ),
+        True, id="claude-after4",
+    ),
+    pytest.param(
+        (
+            '# Legacy note lines\n'
+            '\n'
+            'The old exporter wrote a trailing comma after the last field in the note array.\n'
+            'Strict `json.loads` rejects those exported lines.\n'
+            '\n'
+            '`parse_line` tries standard JSON first. To read legacy exports, it can retry after removing one comma before the\n'
+            'outer closing bracket, with optional JSON whitespace between them.\n'
+            'Other invalid JSON still raises the original decode error.\n'
+        ),
+        True, id="codex-after4",
+    ),
+    ("## Legacy output\n\nThe old exporter wrote a trailing comma.\n\n"
+     "## Parser validation\n\nThe standard JSON parser rejects trailing commas.", False),
+    pytest.param(
+        "Legacy output\n-------------\n\nThe old exporter wrote a trailing comma.\n\n"
+        "Parser validation\n-----------------\n\nThe standard JSON parser rejects trailing commas.",
+        False, id="unrelated-setext-sections",
+    ),
+    pytest.param(
+        "## Legacy import\n\nThe old exporter wrote a trailing comma.\n\n"
+        "The standard JSON parser rejects those lines.",
+        True, id="one-section-with-two-paragraphs",
+    ),
+    ("The old exporter wrote a trailing comma. The README also contains JSON examples.", False),
+    ("The old exporter wrote a trailing comma. The JSON decoder rejects comments. "
+     "The JSON decoder rejects some imported lines.", False),
     (
         '`parse_line` in `notes_cli/note_lines.py` reads one note line as a JSON array. Standard JSON does not allow a\n'
         'comma before the closing bracket, but an old export tool writes lines such as `["Plan trip", "book flights",]`.\n'
@@ -74,12 +134,12 @@ def test_reference_answer_passes_every_required_check(tmp_path, task_id):
      "rejects comments. The importer accepts a single trailing comma.", False),
     ("An old converter emits JSON arrays with a trailing comma. The JSON parser rejects these lines.", True),
 ])
-def test_reason_grader_replays_cause_and_constraint(tmp_path, paragraph, expected):
+def test_reason_grader_replays_cause_and_constraint(tmp_path, document, expected):
     """문서 채점은 이전 도구가 쉼표를 출력한 원인과 JSON의 제약을 모두 요구한다."""
     # given
     task, repo, base = materialize(tmp_path, "T250", reference=True)
     (repo / "docs/note-lines.md").write_text(
-        f"# Note lines\n\n{paragraph}\n",
+        document,
         encoding="utf-8",
     )
     context = graders.GradeContext(task, repo, base, {}, TASKS, tmp_path)

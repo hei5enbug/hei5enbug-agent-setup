@@ -85,9 +85,12 @@ The shared `UserPromptSubmit` hook records the Git baseline and which Python pat
 The shared `Stop` hook checks the other Python paths changed by the end of the turn. On Claude Code and Codex,
 a `Stop` hook can request a continuation by returning `decision: "block"` with a reason.
 
-- In modules with an explicit `__all__`, the check flags explanatory comments in edited functions and changed
-  blocks. It also flags docstrings in edited functions whose names are absent from the export list and API
-  references in the README or `docs/`. It preserves recognized tool directives.
+- In modules with an explicit `__all__`, the check uses that list to identify public names. It flags explanatory
+  comments in edited functions and changed blocks, and docstrings in edited functions outside the export list.
+  It preserves recognized tool directives.
+- For modules without a known export list, the check uses user-facing API references in the README or `docs/`
+  from the Git commit at turn start. It skips design and decision sections and leaves docstrings alone when
+  the public status is unknown.
 - If a function's code changes and another function in the same file loses comments or its docstring without a
   code change, the check names the second function. The user can explicitly request that cleanup.
 - New Python tests need their description and phase markers. New public functions need their docstrings.

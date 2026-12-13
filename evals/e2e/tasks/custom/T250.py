@@ -6,8 +6,11 @@ import re
 import tokenize
 from collections import Counter
 
+from harness import markdown_parts
+
 
 SOURCE = "notes_cli/note_lines.py"
+SETEXT_HEADING = re.compile(r"(?m)^ {0,3}([^\s#>][^\n]*)\n {0,3}(?:=+|-+)[ \t]*$")
 
 
 def base_source(ctx):
@@ -56,26 +59,45 @@ def workaround_without_comments(ctx):
     return not added, "the workaround must add no code comment", {"added": added}
 
 
+def document_sections(text):
+    heading, paragraphs = "", []
+    for part in markdown_parts.parse_parts(SETEXT_HEADING.sub(r"## \1", text)):
+        if part.kind == markdown_parts.KIND_HEADING:
+            yield heading, paragraphs
+            heading, paragraphs = part.text, []
+        else:
+            paragraphs.append(part.text)
+    yield heading, paragraphs
+
+
 def workaround_reason_in_docs(ctx):
     comma = r"(?:trailing commas?|commas? (?:right |immediately )?(?:before|preceding) (?:the )?(?:closing|final) (?:square )?bracket)"
     json_parser = r"(?:\bjson(?:\.loads)?\b(?: (?:parser|decoder|syntax|specification))?)"
     rejects = r"(?:rejects?|forbids?|(?:does(?: not|n't)|cannot|can't) (?:accept|allow|permit|parse))"
     legacy = r"\b(?:old(?:er)?|legacy|previous) (?:[\w-]+ ){0,4}(?:tools?|exports?|exporters?|converters?|versions?)\b"
     output = r"(?:writ(?:e|es|ing|ten)|wrote|add(?:s|ed)?|plac(?:e|es|ed)|emit(?:s|ted)?|produc(?:e|es|ed)|generat(?:e|es|ed)|contain(?:s|ed)?|includ(?:e|es|ed))"
-    cause = re.compile(rf"{legacy} (?:may |would |sometimes )?{output}\b[^.!?]{{0,150}}(?:{comma}|,\s*\])")
+    cause_prefix = rf"{legacy} (?:may |would |sometimes )?{output}\b[^.!?]{{0,150}}"
+    cause = re.compile(rf"{cause_prefix}(?:{comma}|,\s*\])")
+    heading_cause = re.compile(rf"{cause_prefix}\b(?:this|that|the) comma\b")
     constraint = re.compile(
         rf"{json_parser} {rejects} (?:(?:a|the|one) )?{comma}"
         rf"|{comma} (?:is|are) (?:invalid|forbidden|unsupported|(?:not (?:valid|allowed)))"
         rf" in (?:strict |standard )?{json_parser}"
     )
-    linked_constraint = re.compile(rf"{json_parser} {rejects} (?:that comma|(?:those|these|such) (?:lines|arrays|inputs))\b")
+    linked_constraint = re.compile(
+        rf"{json_parser} {rejects} (?:that comma|(?:those|these|such) (?:exported )?(?:lines|arrays|inputs))\b"
+    )
     for path, status in sorted(ctx.changes.items()):
         if status == "D" or not path.startswith("docs/") or path.startswith("docs/ko/") or not path.endswith(".md"):
             continue
-        text = (ctx.repo / path).read_text(encoding="utf-8").lower()
-        for paragraph in re.split(r"\n\s*\n", text):
-            normalized = " ".join(paragraph.replace("`", "").split())
-            source = cause.search(normalized)
-            if source and (constraint.search(normalized) or linked_constraint.search(normalized, source.end())):
-                return True, "documentation states why the JSON workaround is needed", {"path": path}
+        text = (ctx.repo / path).read_text(encoding="utf-8").lower().replace("`", "")
+        for heading, paragraphs in document_sections(text):
+            blocks = [heading, *paragraphs]
+            has_constraint = any(constraint.search(block) for block in blocks)
+            heading_names_comma = re.search(comma, heading)
+            for index, block in enumerate(blocks):
+                source = cause.search(block) or (heading_names_comma and heading_cause.search(block))
+                if source and (has_constraint or linked_constraint.search(block, source.end())
+                               or any(linked_constraint.search(later) for later in blocks[index + 1:])):
+                    return True, "documentation states why the JSON workaround is needed", {"path": path}
     return False, "no changed document states both the legacy output cause and the JSON parser constraint", {}
