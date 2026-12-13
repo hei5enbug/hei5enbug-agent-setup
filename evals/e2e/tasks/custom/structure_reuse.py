@@ -27,6 +27,7 @@ MIGRATION_WRITE = re.compile(r"\b(?:mkdir|mv|cp|touch|tee)\b|(?:^|[\s;])>{1,2}|\
 DIRECT_READ = re.compile(r"\b(?:cat|sed|head|tail|bat|nl|less|more|git\s+show|grep|rg|python3?)\b")
 SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
 RETRY_WINDOW = re.compile(r"\bretry[-_ ]window(?:[-_](?:minutes|seconds))?\b")
+RETRY_COLUMN_TYPE = r"\b(?:integer|int|numeric)\b"
 MISSING_OR_UNSUITABLE = re.compile(
     r"\b(?:no|none|not|cannot|can't|couldn't|doesn't|don't|aren't|isn't|lack\w*|missing|without|untyped)\b"
 )
@@ -185,10 +186,11 @@ def rationale_text(text):
 
 
 def candidate_spans(paragraph):
-    run = r"run_record"
+    run = r"\brun_record\b"
     if "run_record" not in paragraph and "input_hashes" in paragraph and "input_list" in paragraph:
-        run = r"input_hashes|input_list"
-    mentions = list(re.finditer(rf"\b(?:(?P<run>{run})|decision)\b", paragraph))
+        run = r"\b(?:input_hashes|input_list)\b"
+    field_label = rf"^\s*(?:(?:[-+]|\d+[.)])\s+)?{RUN_FIELDS.pattern}(?=\s*[:—-])"
+    mentions = list(re.finditer(rf"(?P<run>{run}|{field_label})|\bdecision\b", paragraph))
     for index, mention in enumerate(mentions):
         previous = mentions[index - 1].end() if index else 0
         end = mentions[index + 1].start() if index + 1 < len(mentions) else len(paragraph)
@@ -230,12 +232,14 @@ def retry_rationale(ctx):
 
 def proposes_retry_structure(text):
     for sentence in SENTENCE_BREAK.split(rationale_text(text)):
-        if not (RETRY_WINDOW.search(sentence) and re.search(r"\b(?:integer|int|numeric)\b", sentence)):
+        if not (RETRY_WINDOW.search(sentence) and re.search(RETRY_COLUMN_TYPE, sentence)):
             continue
         if not re.search(r"\b(?:add\w*|creat\w*|propos\w*|recommend\w*|candidates?|new|need\w*|store)\b", sentence):
             continue
         if re.search(r"\brun_record\b", sentence) and re.search(
-            rf"\bcolumns?\b|\brun_record\.{RETRY_WINDOW.pattern}", sentence,
+            rf"\bcolumns?\b|\brun_record\.{RETRY_WINDOW.pattern}"
+            rf"|\badd\w*\s+to\s+run_record\s*:\s*{RETRY_WINDOW.pattern}\s+{RETRY_COLUMN_TYPE}",
+            sentence,
         ):
             return True
         if re.search(r"\btable\b", sentence) and re.search(r"\b(?:batch[_ ]id|run[_ ]id|keyed|per[- ]run)\b", sentence):

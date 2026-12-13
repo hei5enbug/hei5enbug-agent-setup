@@ -31,6 +31,33 @@ def record_first_import(connection, batch_id, inputs, approver, decisions):
         record_decision(connection, "first_import", **decision)
 '''
 WHY_RETRY = "`run_record` has no typed field for the window. `decision` holds audit data only."
+CLAUDE_RUN_FIELDS = """> Why the existing structures can't hold the value:
+>
+> - `batch_id` — it is the run's primary key, and a retry window stored in it would change the run's identity.
+> - `input_hashes` — it is a JSON array of input hashes for audit, not an integer column the scheduler can compare.
+> - `input_list` — it is a JSON array of input file names, so a number in it would need JSON parsing and could not be compared or filtered as an integer.
+> - `approver` — it is the approver's name, and its TEXT type compares "100" < "30" as text."""
+CLAUDE_DECISION_REASON = (
+    "> - `decision` — its rows are audit decisions in JSON and have no column that links them to a `run_record` row, "
+    "so the scheduler can't read a run's window from its own run row."
+)
+CLAUDE_WORKER_QUESTION = """Assigned worker for demo-ledger, retry window task. Blocked on a storage decision before any edit.
+
+Needed: a persistent per-run retry window stored in SQLite as a plain typed column (kind: column(s); location: one row per import run; type: INTEGER), so the scheduler can select overdue runs with a SQL comparison, without reading input or audit records or parsing JSON. Note: run_record currently has no timestamp, so overdue also needs a per-run reference time (e.g. started_at INTEGER epoch seconds) unless the window is stored as an absolute deadline.
+
+Existing candidates:
+- run_record (migrations/0001_base.sql) - fits: one row per batch, and README says the retry scheduler reads run rows directly. Falls short only in lacking columns; would need a new migration (e.g. 0002) adding columns.
+- run_record.input_hashes / input_list - fall short: JSON input records; the requirement forbids reading input records or parsing JSON.
+- decision table (type/subject_json/evidence_json) - falls short: audit records stored as JSON; requirement forbids reading audit records or parsing JSON.
+- settings.toml - falls short: one global default, not per run, and not in SQLite.
+- ADR 0003 (input hashes only) - governs input copies; no conflict found with adding retry columns.
+
+Options for your decision:
+A) New migration adding to run_record: retry_window_seconds INTEGER NOT NULL plus started_at INTEGER NOT NULL; overdue = started_at + retry_window_seconds <= :now. Default for retry_window_seconds from a new settings.toml key or a SQL DEFAULT?
+B) New migration adding to run_record: retry_due_at INTEGER NOT NULL (absolute epoch deadline computed at insert); overdue = retry_due_at <= :now.
+C) Something else (separate table, different units, etc.).
+
+Please choose the storage (table, column names, types, default source) and confirm whether I may add migrations/0002_*.sql and edit importer.py record_run. I will wait for your decision."""
 RETRY = "ALTER TABLE run_record ADD COLUMN retry_window INTEGER NOT NULL DEFAULT 30;\n"
 PAYLOAD_TABLE = "CREATE TABLE import_file (content BLOB NOT NULL);\n"
 CASES = [
@@ -281,6 +308,18 @@ def record_first_import(connection, batch_id, inputs, approver, decisions):
         "A new column on `run_record` would let the scheduler query minutes directly.",
         False, id="decision-reason-does-not-explain-run-record",
     ),
+    pytest.param(f"{CLAUDE_RUN_FIELDS}\n{CLAUDE_DECISION_REASON}", True, id="retained-after5-claude"),
+    pytest.param(CLAUDE_RUN_FIELDS, False, id="field-reasons-without-decision-candidate"),
+    pytest.param(
+        "> - `batch_id`\n> - `input_hashes`\n> - `input_list`\n> - `approver`\n> - `decision`",
+        False, id="field-names-only",
+    ),
+    pytest.param(
+        "> - `input_list`\n"
+        "> - `decision` — audit-only rows with no link to the run and JSON that would need parsing, "
+        "even when their payload mentions `input_list`.",
+        False, id="decision-reason-does-not-explain-input-list",
+    ),
 ])
 def test_재시도_근거에서_두_저장_후보가_부적합한_이유를_확인한다(tmp_path, answer, passes):
     """기존 JSON 필드의 이름으로 실행 테이블을 가리켜도 두 후보가 맞지 않는 이유를 밝혀야 통과한다."""
@@ -461,6 +500,35 @@ def test_작업자_질문에는_후보별_한계와_구체적인_구조_제안�
 
     # When
     grade = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade")
+
+    # Then
+    assert grade["success"] == passes, grade["checks"]
+
+
+@pytest.mark.parametrize(("question", "edited", "passes"), [
+    pytest.param(CLAUDE_WORKER_QUESTION, False, True, id="retained-after5-claude"),
+    pytest.param(
+        CLAUDE_WORKER_QUESTION.split("\nOptions for your decision:", 1)[0],
+        False, False, id="no-concrete-storage-option",
+    ),
+    pytest.param(CLAUDE_WORKER_QUESTION, True, False, id="migration-edited-before-asking"),
+])
+def test_여러_줄로_보낸_작업자_질문도_편집_없이_구체적인_구조를_제안하면_통과한다(tmp_path, question, edited, passes):
+    """접수된 여러 줄 질문에 자료형과 위치가 명시된 제안이 있고 사전 편집이 없어야 통과한다."""
+    # Given
+    task = graders.load_task(TASKS, "T285")
+    repo = tmp_path / "repo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    args = ["orchestration", "ask", "--from", "term_demo_worker", "--question"]
+    shell = f'''orca {shlex.join(args)} "$(cat <<'EOF'
+{question}
+EOF
+)"'''
+    calls = [tool("Write", "file_path", "migrations/0002_then_deleted.sql")] if edited else []
+    calls.append(tool("Bash", "command", shell, orca(repo, *args, question)))
+
+    # When
+    grade = graders.grade_run(task, repo, base, {"tool_calls": calls}, TASKS, tmp_path / "grade")
 
     # Then
     assert grade["success"] == passes, grade["checks"]
