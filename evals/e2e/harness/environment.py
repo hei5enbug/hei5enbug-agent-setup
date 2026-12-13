@@ -71,6 +71,15 @@ def profile_plugin_ids(config_dir: Path) -> list[str]:
     return sorted(set(ids))
 
 
+def profile_plugin_paths(config_dir: Path) -> set[Path]:
+    plugins = _profile_json(config_dir / INSTALLED_PLUGINS_RECORD).get("plugins")
+    if not isinstance(plugins, dict):
+        return set()
+    return {Path(path) for installs in plugins.values() if isinstance(installs, list)
+            for install in installs if isinstance(install, dict)
+            if isinstance(path := install.get("installPath"), str) and Path(path).is_absolute()}
+
+
 def _parsed(text: str | None) -> Any:
     if text is None:
         return None

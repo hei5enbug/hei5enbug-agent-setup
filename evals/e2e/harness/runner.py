@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from . import (
-    caps, codex_calls, codex_host, codex_questions, collect, command, environment, loop_metrics, metrics, orca_members, plugin_export,
-    rubric, scripted_user, transcript, usage, user_turns,
+    caps, codex_calls, codex_host, codex_questions, collect, command, environment, loop_metrics, metrics, orca_members,
+    plugin_cache, plugin_export, rubric, scripted_user, transcript, usage, user_turns,
 )
 from .config import (
     APPROVAL_GUARD_OFF_ENV, CLAUDE_INSTRUCTION_ENV, CODEX_EFFORT, FINISHED_STATUSES, HOST_CODEX, INSTRUCTION_ISOLATION, STATUS_COMPLETE,
@@ -58,12 +58,14 @@ def contamination_error(facts: dict[str, Any], domain_plugin: dict[str, Any] | N
 
 def write_run_files(
     spec: RunSpec, task: dict[str, Any], variant: dict[str, Any], prompt: str, cfg: HarnessConfig, plugin: dict[str, Any],
+    cache_roots: list[str] | None = None,
 ) -> list[str]:
     spec.result_dir.mkdir(parents=True, exist_ok=True)
     (spec.result_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
     settings = command.run_settings(
         variant, environment.profile_plugin_ids(environment.claude_config_dir()), command.ancestor_excludes(spec.repo),
         plugin["path"])
+    settings = plugin_cache.with_claude_denials(settings, plugin_cache.account_roots() if cache_roots is None else cache_roots)
     if scripted_questions(task, cfg):
         hooks = settings.setdefault("hooks", {})
         hooks.setdefault("PostToolUse", []).extend(question_hook(
@@ -300,7 +302,8 @@ def finish_run(
     facts = metrics.stream_facts(events)
     records = collect_records(spec, facts["session_id"], proc)
     subagents = collect.load_subagents(spec.result_dir / "transcripts" / "subagents")
-    calls = transcript.build_view(events, subagents)["tool_calls"]
+    calls = transcript.build_tool_calls([*transcript.read_jsonl(spec.result_dir / "transcripts" / "main.jsonl"), *events], subagents)
+    calls += codex_calls.codex_tool_calls(collect.load_rollouts(spec.result_dir / "codex", {}))
     collect.collect_assignments(calls, spec.result_dir / "assignments", spec.repo)
     records = {**records, "runner": collect.collect_runner_transcripts(calls, spec.result_dir / "transcripts" / "runner")}
     limit = transcript.usage_limit_reason(events)
@@ -322,6 +325,8 @@ def record_and_analyze(
     """Write run.json, analyze the run, and add what analysis found (a cap violation, a grading error) to run.json.
 
     A harness interrupt that stopped or prevented grading records the run as interrupted, so a resume runs it again."""
+    if (roots := finished.get("account_plugin_roots")) and (violation := plugin_cache.audit(spec, roots)):
+        finished = {**finished, "status": STATUS_INFRA_FAILED, "error": violation, "plugin_cache_access": violation}
     write_json(spec.result_dir / "run.json", finished)
     try:
         result = analyze(spec, task, finished, cfg, interrupt=interrupt)
@@ -348,7 +353,7 @@ def finish_codex_run(
     rollouts, calls = codex_host.label_rollouts(collect.load_rollouts(spec.result_dir / "codex", {}))
     main_calls = [call for call in calls if call["source"] == "main"]
     collect.collect_assignments(main_calls, spec.result_dir / "assignments", spec.repo)
-    runner_names = collect.collect_runner_transcripts(main_calls, spec.result_dir / "transcripts" / "runner")
+    runner_names = collect.collect_runner_transcripts(calls, spec.result_dir / "transcripts" / "runner")
     state = codex_host.stream_state(transcript.read_jsonl(spec.result_dir / "stream.jsonl"))
     answered = state["completed"] or any(
         codex_host.payload_of(event).get("type") == "task_complete" for event in (rollouts[0]["events"] if rollouts else []))
@@ -392,7 +397,9 @@ def execute_run(
                   "status": STATUS_INFRA_FAILED, "error": f"plugin setup failed: {error}"}
         write_json(spec.result_dir / "run.json", failed)
         return failed
-    argv = write_codex_run_files(spec, variant, prompt, cfg, plugin, task) if codex else write_run_files(spec, task, variant, prompt, cfg, plugin)
+    cache_roots = plugin_cache.account_roots()
+    argv = (write_codex_run_files(spec, variant, prompt, cfg, plugin, task) if codex
+            else write_run_files(spec, task, variant, prompt, cfg, plugin, cache_roots))
     agent_tmp = spec.work_dir / AGENT_TMP_NAME
     agent_tmp.mkdir(parents=True, exist_ok=True)
     overrides = agent_overrides(spec, task, variant, cfg, agent_tmp)
@@ -401,7 +408,7 @@ def execute_run(
     run: dict[str, Any] = {
         "run_id": spec.run_id, "task": spec.task, "variant": spec.variant, "rep": spec.rep, "plugin": plugin,
         "attempts": prior_attempts(spec) + 1, "base_commit": None, "host": spec.host,
-        "expected_model": command.main_model(variant, spec.host),
+        "expected_model": command.main_model(variant, spec.host), "account_plugin_roots": cache_roots,
     }
     try:
         run["base_commit"] = load_graders().materialize_fixture(task, cfg.fixtures_root, cfg.tasks_root, spec.repo, plugin["path"])
@@ -454,17 +461,19 @@ def recollect(spec: RunSpec, run: dict[str, Any]) -> dict[str, Any]:
         _, calls = codex_host.label_rollouts(collect.load_rollouts(directory / "codex", {}))
         main_calls = [call for call in calls if call["source"] == "main"]
         collect.collect_assignments(main_calls, directory / "assignments", spec.repo)
-        names = collect.collect_runner_transcripts(main_calls, directory / "transcripts" / "runner")
+        names = collect.collect_runner_transcripts(calls, directory / "transcripts" / "runner")
         updated = {**run, "collected": {"codex": copied or previous.get("codex", []), "runner": names or previous.get("runner", [])}}
         write_json(directory / "run.json", updated)
         return updated
     claude = collect.collect_claude(environment.claude_config_dir(), str(run.get("session_id") or ""), directory / "transcripts")
     events = transcript.read_jsonl(directory / "stream.jsonl")
-    calls = transcript.build_view(events, collect.load_subagents(directory / "transcripts" / "subagents"))["tool_calls"]
-    collect.collect_assignments(calls, directory / "assignments", spec.repo)
-    runner_names = collect.collect_runner_transcripts(calls, directory / "transcripts" / "runner")
     start, end = parse_moment(run.get("started_at")), parse_moment(run.get("ended_at"))
     codex = collect.collect_codex(environment.codex_home(), spec.work_dir, start, end, directory / "codex") if start and end else []
+    calls = transcript.build_tool_calls([*transcript.read_jsonl(directory / "transcripts" / "main.jsonl"), *events],
+                                       collect.load_subagents(directory / "transcripts" / "subagents"))
+    calls += codex_calls.codex_tool_calls(collect.load_rollouts(directory / "codex", {}))
+    collect.collect_assignments(calls, directory / "assignments", spec.repo)
+    runner_names = collect.collect_runner_transcripts(calls, directory / "transcripts" / "runner")
     collected = {
         "claude": claude if claude["main"] else previous.get("claude", claude),
         "codex": codex or previous.get("codex", []),

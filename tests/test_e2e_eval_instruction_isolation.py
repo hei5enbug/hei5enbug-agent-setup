@@ -42,6 +42,56 @@ class CommandAndEnvironmentTest(unittest.TestCase):
     def argv(self) -> list[str]:
         return command.build_command(self.cfg, TASK, self.variant, "prompt", "/tmp/p", Path("/tmp/run"))
 
+    def test_Claude는_두_호스트_캐시와_별도_설치_경로의_읽기를_거부한다(self):
+        """생성한 Claude 설정에 두 호스트의 캐시와 별도 설치 경로를 거부하는 규칙이 들어간다."""
+        # given
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            claude = root / ".claude"
+            installed = root / "external-install"
+            (claude / "plugins").mkdir(parents=True)
+            (claude / "plugins" / "installed_plugins.json").write_text(json.dumps({
+                "plugins": {"demo@market": [{"installPath": str(installed)}]},
+            }), encoding="utf-8")
+            spec = matrix.make_spec(root / "runs", "camp", "T250", "after", 1)
+            variant = {**self.variant, "settings": {"permissions": {"deny": ["Bash(rm *)"]}}}
+
+            # when
+            with mock.patch.object(Path, "home", return_value=root), mock.patch.dict(os.environ, {}, clear=True):
+                runner.write_run_files(spec, TASK, variant, "prompt", self.cfg, {"path": str(root / "export")})
+
+            # then
+            denied = json.loads((spec.result_dir / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
+            for cache in (claude / "plugins", root / ".codex/plugins", installed):
+                self.assertIn(f"Read(/{cache}/**)", denied)
+                self.assertIn(f"Bash(*{cache}*)", denied)
+            self.assertIn("Bash(rm *)", denied)
+            self.assertFalse(any(str(root / "export") in rule for rule in denied))
+
+    def test_실행은_캐시_읽기를_발견하면_채점할_수_없는_상태를_기록한다(self):
+        """실행은 Bash에서 계정 캐시를 읽으면 실행 파일과 분석에 인프라 실패를 전달한다."""
+        # given
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cache = root / "account/.codex/plugins"
+            spec = matrix.make_spec(root / "runs", "camp", "T250", "after", 1)
+            spec.result_dir.mkdir(parents=True)
+            call = {"type": "tool_use", "name": "Bash", "input": {"command": f"cat {cache}/rules.md"}}
+            (spec.result_dir / "stream.jsonl").write_text(json.dumps({
+                "type": "assistant", "message": {"content": [call]},
+            }), encoding="utf-8")
+            finished = {"status": "complete", "account_plugin_roots": [str(cache)]}
+
+            # when
+            with mock.patch.object(runner, "analyze", return_value={}) as analyze:
+                result = runner.record_and_analyze(spec, TASK, finished, self.cfg)
+
+            # then
+            self.assertEqual(result["status"], "infra_failed")
+            self.assertIn("plugin cache access", result["plugin_cache_access"])
+            self.assertEqual(analyze.call_args.args[2], result)
+            self.assertEqual(matrix.read_json(spec.result_dir / "run.json"), result)
+
     def overrides(self, variant: dict[str, Any], host: str) -> dict[str, str]:
         spec = matrix.make_spec(Path("/tmp/runs"), "camp", "T13", "after", 1, host)
         return runner.agent_overrides(spec, TASK, variant, self.cfg, Path("/tmp/work/tmp"))
