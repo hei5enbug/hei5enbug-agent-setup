@@ -104,10 +104,10 @@ calls before every edit.
 
 An assigned worker executes its task directly and never acts as a coordinator.
 
-- An assignment names a persistent structure by identifier or by kind, location, and type. Before adding a named
-  structure, read [Reuse check in implementation execution](implementation-execution.md). An unnamed addition is a new design.
-  Before editing, tell the coordinator which persistent structure is needed (kind, location, and type) and why each
-  existing candidate fits or falls short, then wait for its decision. In Orca dispatches, use `orca orchestration ask`.
+- Reuse persistent structures that fit, including generic tables and JSON fields for data or record links. If none fits
+  and the assignment names no addition, ask the coordinator before editing. Explain why each candidate falls short,
+  propose a new design (kind, location, and type), and await the decision. Use `orca orchestration ask` in Orca.
+  Before a named addition (identifier or kind, location, and type), read the [Reuse check](implementation-execution.md).
 - Never prepare a plan, start a planning or design workflow, request plan review or independent validation, or
   start another agent.
 - Edit only the allowed paths, leave protected paths untouched, and preserve changes made by other workers.
