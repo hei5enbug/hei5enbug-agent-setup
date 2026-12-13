@@ -235,7 +235,7 @@ here-document body checks only such substitutions. On Codex, trust the hook in `
   which a written rule already forbade, and because on 2026-11-26 workspaces of different repositories on one branch
   looked alike.
 - **Model of the session.** The same four starts are denied when they name no model, or name `claude-fable-5-2`,
-  `fable`, or `gpt-6.2-astra` while the user's latest prompt in the session does not name that model. The denial gives
+  `fable`, or `gpt-6.3-astra` while the user's latest prompt in the session does not name that model. The denial gives
   the model and effort for each role, as "Session placement" in `instructions/cross-repository.md` sets them, and the
   flags that carry them: `--model` and `--effort` for the three Orca commands and inside a `claude` command, and `-m`
   and `-c model_reasoning_effort="<level>"` inside a `codex` command. The hook reads the latest prompt from the

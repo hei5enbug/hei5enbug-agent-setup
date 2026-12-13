@@ -225,7 +225,7 @@ Codex에서는 `/hooks`에서 이 훅을 신뢰해야 합니다.
   이름을 고정했고 그때도 글로 된 규칙은 이미 이를 금지하고 있었으며, 2026-11-26에 서로 다른 저장소의 작업 공간이 같은
   브랜치에서 구별되지 않았기 때문에 생겼습니다.
 - **세션의 모델.** 같은 네 가지 시작은 모델을 적지 않았거나, 세션에서 사용자의 최신 프롬프트가 그 모델을 정하지
-  않았는데 `claude-fable-5-2`, `fable`, `gpt-6.2-astra`를 적으면 거부합니다. 거부 사유는
+  않았는데 `claude-fable-5-2`, `fable`, `gpt-6.3-astra`를 적으면 거부합니다. 거부 사유는
   `instructions/cross-repository.md`의 "Session placement"가 정한 역할별 모델과 effort, 그리고 그것을 전달하는
   플래그를 알려 줍니다. Orca 명령 세 가지와 `claude` 명령 안에서는 `--model`과 `--effort`, `codex` 명령 안에서는 `-m`과
   `-c model_reasoning_effort="<level>"`입니다. 훅은 Claude Code나 Codex 형식의 기록에서 최신 프롬프트를 읽고 도구 결과,

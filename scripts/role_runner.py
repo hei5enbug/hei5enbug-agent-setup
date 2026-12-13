@@ -387,6 +387,11 @@ def worker_cell_entry(args: argparse.Namespace, host: str) -> dict:
 def resolve(args: argparse.Namespace) -> Run:
     target = args.role
     host = args.host or default_host()
+    if args.user_requested and args.model and args.effort is None:
+        levels = REGISTRY["effort_rules"].get(args.model, ())
+        if len(levels) == 1:
+            args = argparse.Namespace(**vars(args))
+            args.effort = levels[0]
     if target == "advisor" or target == AGENT_TARGET and host == "claude" and args.name == ADVISOR_AGENT:
         return advisor_run(args, host, args.fallback)
     if target in VALIDATION_ROLES:

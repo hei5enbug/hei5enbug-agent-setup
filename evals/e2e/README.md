@@ -176,22 +176,21 @@ Results of a Codex run sit below `results/<task>/<variant>/codex/rep<k>/`, and i
 
 ### Model cap
 
-No role of a campaign may start a model stronger than `claude-opus-5-5`, `gpt-6.1-sol`, or `gpt-6.2-sol`. The allowed models are
-`MODEL_CAP` in `harness/config.py`, and `harness/records.py` validates campaign records against the same set. It includes `gpt-6.2-sol` and `gpt-6-luna` (owner decision of 2026-11-20), the pins of the GPT worker and the Luna family, and keeps `gpt-5.6-luna`, which the baseline revision's plugin still defaults to. `run` rejects a
-campaign before it starts, also with `--dry-run`, and the message names the role and the model. This covers a main
-model a variant sets, a plugin model option a variant sets, a plugin model option such as `review_model` that the
-variant leaves at a default outside the cap, and the rubric grader. A variant that leaves `review_model` at its
-default sets `CLAUDE_PLUGIN_OPTION_REVIEW_MODEL` and `HEI5ENBUG_REVIEW_MODEL` to a model within the cap in its `env`.
+Campaigns and their records use the same allowed models in `harness/config.py` (`MODEL_CAP`). These include
+`gpt-6.1-terra` for the default reviewer and closed-hard worker, both Sol releases, and both Luna releases.
+Before a campaign starts, `run` checks main models, plugin options and their defaults, and the rubric grader.
+It rejects a model outside the cap even with `--dry-run` and names the role and model. For a revision whose review
+default exceeds the cap, set `CLAUDE_PLUGIN_OPTION_REVIEW_MODEL` and `HEI5ENBUG_REVIEW_MODEL` to allowed models
+in the variant's `env`.
 After a run, the harness scans the Claude stream, the Claude transcripts, the role runner status lines, and the Codex
 rollouts; a model outside the cap that answered in the run sets `success` to false and is recorded as
 `cap_violation`.
 
-Fixed routes of the plugin, such as the registry's design and fallback routes, name models above the cap, and the checks
-above cannot see them. So every exported plugin revision, the same for every variant, goes through a cap transform: in
-the export only, every `claude-fable-*` id (such as `claude-fable-5-2`) becomes `claude-opus-5-5`, and every
-`gpt-*-astra` and `gpt-*-terra` id (such as `gpt-6.2-astra` and `gpt-6.1-terra`) becomes `gpt-6.1-sol`, in `config/model-registry.json`, `agents/`, `.codex/`, `skills/`, and `instructions/` text files
-(the revisions in git stay untouched). The harness then scans those files again and rejects the campaign when
-any model outside the cap remains, with a message that names the file and the cap. The transform is `apply_cap_transform` in
+For fixed routes, the harness changes only the exported copy. It preserves models within the cap and reserved
+model names used for approval checks. It replaces runnable Fable models with `claude-opus-5-5`, Astra with
+`gpt-5.6-luna`, and out-of-cap Terra releases with `gpt-6.1-sol` in `config/model-registry.json` and text files
+under `agents/`, `.codex/`, `skills/`, and `instructions/`. It rejects any remaining runnable model outside the cap
+and names the file and cap. The transform is `apply_cap_transform` in
 `harness/plugin_export.py`. Each run's `env.json` records `cap_transform` (the replacements, which model ids were replaced,
 and their count), `plugin-export.json` holds it with a digest of the transformed export, and that digest is part of the
 campaign's input fingerprint, so a resume on a differently transformed export stops. A revision that an earlier harness

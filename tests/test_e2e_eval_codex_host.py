@@ -282,7 +282,7 @@ class ModelCapTest(unittest.TestCase):
         # then
         self.assertIn("main session (Claude Code)", message)
         self.assertIn("claude-fable-5-2", message)
-        self.assertIn("model cap (claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-5.6-luna, gpt-6-luna, gpt-6.1-sol, gpt-6.2-sol)", message)
+        self.assertIn("model cap (claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-5.6-luna, gpt-6-luna, gpt-6.1-sol, gpt-6.1-terra, gpt-6.2-sol)", message)
 
     def test_Codex_메인_모델이_상한_밖이면_역할과_상한을_알리고_거부한다(self):
         """gpt-6.2-astra를 Codex 메인으로 한 변형은 거부된다."""
@@ -294,8 +294,25 @@ class ModelCapTest(unittest.TestCase):
         self.assertIn("gpt-6.2-astra", message)
         self.assertIn("model cap", message)
 
+    def test_기본_변형의_검토는_두_호스트에서_Terra로_실행된다(self):
+        """기본 평가 변형을 내보내도 Claude Code와 Codex의 검토 모델은 Terra로 유지된다."""
+        # Given
+        from harness import plugin_export
+        registry = self.root / "config/model-registry.json"
+        registry.parent.mkdir(exist_ok=True)
+        shutil.copyfile(REPO_ROOT / "config/model-registry.json", registry)
+
+        # When
+        plugin_export.apply_cap_transform(self.root)
+        review = json.loads(registry.read_text())["capabilities"]["review"]
+
+        # Then
+        for host in ("claude", "codex"):
+            self.assertEqual("gpt-6.1-terra", review[host]["primary"]["model"])
+            self.assertEqual("high", review[host]["primary"]["effort"])
+
     def test_review_model을_기본값으로_두면_review_역할은_상한_안이라_거부되지_않는다(self):
-        """매니페스트 기본값 gpt-6.2-sol은 상한 안이므로, 기본값을 그대로 둔 변형은 review 역할로 거부되지 않는다."""
+        """매니페스트 기본값 gpt-6.1-terra는 상한 안이므로, 기본값을 그대로 둔 변형은 review 역할로 거부되지 않는다."""
         # given
         variants = write_variants(self.root, {"probe": {}})
 

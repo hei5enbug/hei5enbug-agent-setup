@@ -1,7 +1,7 @@
 name = "worker"
 description = "Coordinator-assigned implementation task only. Handles bounded repository implementation or debugging and returns changed paths, checks, and blockers. Never coordinates, designs, or widens scope."
-model = "gpt-6.2-sol"
-model_reasoning_effort = "high"
+model = "gpt-6.1-terra"
+model_reasoning_effort = "xhigh"
 sandbox_mode = "workspace-write"
 developer_instructions = """
 Execute only the implementation or debugging task assigned by the coordinating main session. Follow the

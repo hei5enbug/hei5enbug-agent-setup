@@ -2,6 +2,18 @@
   "comment": "Registry of host-capability statements. Add a line here after verifying the statement against the official page; tests/test_host_facts.py fails on an unregistered limitation phrase and on a verified_on older than 30 days.",
   "claims": [
     {
+      "id": "claude-review-model-options",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "The review_model string field can list fixed options and select one as its default.",
+      "doc_url": "https://code.claude.com/docs/en/plugins/manifest-reference",
+      "quote": "Set `options` on a `userConfig` field to make users pick its value from a fixed list. ... Set `default` to one of the listed values",
+      "verified_on": "2026-12-13",
+      "lines": [
+        {"file": ".claude-plugin/plugin.json", "contains": "\"review_model\": {"}
+      ]
+    },
+    {
       "id": "claude-bash-cleanup-pre-post-id",
       "host": "claude",
       "kind": "host-fact",
@@ -218,7 +230,7 @@
       "statement": "A model or effort set in a custom agent file takes precedence over the spawn value.",
       "doc_url": "https://learn.chatgpt.com/docs/agent-configuration/subagents.md",
       "quote": "If a custom agent file sets `model` or `model_reasoning_effort`, the value in the file takes precedence.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-13",
       "lines": [
         {
           "file": "instructions/codex-agents.md",

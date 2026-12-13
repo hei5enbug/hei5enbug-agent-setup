@@ -49,7 +49,7 @@
   | 구현 worker: 맡은 한정된 변경을 하고 보고하는 세션 | `claude-sonnet-5-5`, `high` | `codex_worker_model`과 `codex_worker_effort` 설정. `auto`나 `claude-sonnet-5-5`이면 [난이도별 worker 모델](model-routing.ko.md#worker-model-by-difficulty)이 정하는 모델 |
   | 그 밖의 세션: 일을 넘겨받거나 조정하고, 이슈를 등록하고, 검토하거나, 역할이 불분명한 세션 | `claude-opus-5-5`, `high` | 레지스트리의 `gpt-sol` 핀, `high` |
 
-  에이전트가 시작하는 세션은 사용자가 그 모델을 정하지 않는 한 `claude-fable-5-2`, `fable`, `gpt-6.2-astra`를 쓰지
+  에이전트가 시작하는 세션은 사용자가 그 모델을 정하지 않는 한 `claude-fable-5-2`, `fable`, `gpt-6.3-astra`를 쓰지
   않는다. `--model <id> --effort <level>`이 Orca 명령 세 가지와 `claude` 명령에서 그 쌍을 전달한다. `codex`
   명령에서는 `-m <id> -c model_reasoning_effort="<level>"`이다. 플러그인 훅은 모델을 빠뜨리거나 사용자 요청 없이 예약된 모델을 적은
   세션 시작을 거부한다. 플러그인 역할은 [Astra 사용](model-routing.ko.md#astra-사용)을 따른다.

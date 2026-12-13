@@ -534,7 +534,7 @@ class RoleRunnerTest(unittest.TestCase):
         # Given
         routes = {
             "closed": (("gpt-6-luna", "high"), ("claude-sonnet-5-5", "high")),
-            "closed-hard": (("gpt-6.2-sol", "high"), ("claude-sonnet-5-5", "high")),
+            "closed-hard": (("gpt-6.1-terra", "xhigh"), ("claude-sonnet-5-5", "high")),
             "open": (("claude-sonnet-5-5", "high"), ("gpt-6.2-sol", "high")),
             "open-hard": (("claude-opus-5-5", "high"), ("gpt-6.2-sol", "xhigh")),
         }
@@ -621,12 +621,10 @@ class RoleRunnerTest(unittest.TestCase):
             ["scout", "--model", "gpt-5.6-luna"],
             ["reviewer", "--model", "gpt-5.6-luna"],
             ["researcher", "--model", "gpt-5.6-luna"],
-            ["worker", "--model", "gpt-6.2-astra"],
-            ["reviewer", "--model", "gpt-6.2-astra"],
-            ["reviewer", "--model", "gpt-6-astra"],
+            ["worker", "--model", "gpt-6.3-astra"],
+            ["reviewer", "--model", "gpt-6.3-astra"],
             ["reviewer", "--model", "claude-fable-5-2"],
-            ["reviewer", "--model", "gpt-6.1-terra"],
-            ["reviewer", "--model", "gpt-6.1-terra", "--user-requested"],
+            ["reviewer", "--model", "gpt-5.6-terra", "--user-requested"],
             ["agent", "--name", "hei5enbug-agent-setup:scout", "--fallback", "--model", "gpt-5.6-luna"],
         ]
 
@@ -636,18 +634,18 @@ class RoleRunnerTest(unittest.TestCase):
         # Then
         self.assertEqual([2] * len(cases), codes)
 
-    def test_reviewer는_기본_모델로_gpt_6_sol를_쓴다(self):
-        """reviewer에 --model이 없으면 gpt-6.2-sol로 codex exec를 실행한다."""
+    def test_reviewer는_기본_모델로_Terra를_쓴다(self):
+        """reviewer에 --model이 없으면 gpt-6.1-terra로 codex exec를 실행한다."""
         # Given
-        config = {"turns": [{"model": "gpt-6.2-sol", "effort": "high"}]}
+        config = {"turns": [{"model": "gpt-6.1-terra", "effort": "high"}]}
 
         # When
         completed = self.run_runner("reviewer", config=config)
 
         # Then
         self.assertEqual(0, completed.returncode, completed.stderr)
-        self.assertEqual(self.codex_argv(model="gpt-6.2-sol"), self.logged()["argv"])
-        self.assertEqual("gpt-6.2-sol", self.status(completed)["model"])
+        self.assertEqual(self.codex_argv(model="gpt-6.1-terra"), self.logged()["argv"])
+        self.assertEqual("gpt-6.1-terra", self.status(completed)["model"])
 
     def test_reviewer는_GPT_모델을_지정하면_scout와_같은_방식으로_실행된다(self):
         """reviewer에 GPT 모델 ID를 주면 그 모델로 읽기 전용 codex exec를 실행한다."""
@@ -674,14 +672,14 @@ class RoleRunnerTest(unittest.TestCase):
         accepted_argv = self.logged()["argv"]
         review_default = self.run_runner(
             "review", "--host", "claude", "--instructions", str(self.instructions),
-            config={"turns": [{"model": "gpt-6.2-sol", "effort": "high"}]}, extra_env={"HEI5ENBUG_REVIEW_MODEL": sol},
+            config={"turns": [{"model": "gpt-6.1-terra", "effort": "high"}]}, extra_env={"HEI5ENBUG_REVIEW_MODEL": sol},
         )
 
         # Then
         self.assertEqual(0, accepted.returncode, accepted.stderr)
         self.assertEqual(self.codex_argv(model=sol), accepted_argv)
         self.assertEqual(0, review_default.returncode, review_default.stderr)
-        self.assertEqual(self.codex_argv(model="gpt-6.2-sol"), self.logged()["argv"])
+        self.assertEqual(self.codex_argv(model="gpt-6.1-terra"), self.logged()["argv"])
 
     def test_reviewer는_Claude_모델을_지정하면_claude_p로_실행하고_프롬프트를_표준_입력으로_받는다(self):
         """reviewer에 Claude 모델 ID를 주면 읽기 전용 claude -p 인자로 실행하고 결과 글을 저장한다."""
@@ -715,7 +713,7 @@ class RoleRunnerTest(unittest.TestCase):
             (["scout"], None),
             (["researcher"], None),
             (["worker", "--add-dir", str(self.base)], None),
-            (["reviewer"], {"turns": [{"model": "gpt-6.2-sol", "effort": "high"}]}),
+            (["reviewer"], {"turns": [{"model": "gpt-6.1-terra", "effort": "high"}]}),
             (["reviewer", "--model", "claude-opus-5-5"], None),
         ]
 
@@ -843,17 +841,17 @@ class RoleRunnerTest(unittest.TestCase):
         # Then
         self.assertIn("designer", str(caught.exception))
 
-    def test_스크립트의_검토_모델_옵션은_Terra와_Astra를_제외한다(self):
-        """검토 설정은 기본 Sol을 포함하고 Terra, Astra, 명령에서만 지정하는 Sol 릴리스를 제외한다."""
+    def test_스크립트의_검토_모델_옵션은_Terra와_Sol을_포함한다(self):
+        """검토 설정은 기본 Terra와 Sol을 포함하고 Astra와 명령 전용 Sol 릴리스를 제외한다."""
         # Given
-        pins = {"claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6-luna", "gpt-6.2-sol"}
+        pins = {"claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra"}
 
         # When
         listed = set(role_runner.REVIEW_MODELS)
 
         # Then
         self.assertEqual(pins, listed)
-        self.assertEqual(6, len(role_runner.REVIEW_MODELS))
+        self.assertEqual(7, len(role_runner.REVIEW_MODELS))
         self.assertIn(role_runner.DEFAULT_REVIEW_MODEL, listed)
         self.assertIn(role_runner.ROLE_MODEL, listed)
 
@@ -1652,17 +1650,18 @@ class RoleRunnerTest(unittest.TestCase):
         # Given
         cases = [
             (("advisor", "--host", "codex", "--model", "claude-fable-5-2", "--user-requested"),
-             ["claude-fable-5-2", "claude-opus-5-5", "gpt-6.2-astra", "gpt-6.2-sol"]),
+             ["claude-fable-5-2", "claude-opus-5-5", "gpt-6.3-astra", "gpt-6.2-sol"]),
             (("agent", "--host", "claude", "--name", "hei5enbug-agent-setup:advisor", "--fallback"),
-             ["gpt-6.2-astra", "claude-opus-5-5"]),
+             ["gpt-6.3-astra", "claude-opus-5-5"]),
             (("advisor", "--host", "claude", "--fallback", "--main-is-opus"),
-             ["gpt-6.2-astra"]),
+             ["gpt-6.3-astra"]),
         ]
         for args, models in cases:
             with self.subTest(host=args[2], args=args):
                 self.log.unlink(missing_ok=True)
+                effort = "high" if models[-1] == "gpt-6.3-astra" else "xhigh"
                 config = {"unavailable": models[:-1], "echo_effort": True,
-                          "turns": [{"model": models[-1], "effort": "xhigh"}]}
+                          "turns": [{"model": models[-1], "effort": effort}]}
 
                 # When
                 completed = self.run_runner(*args, config=config)
@@ -1680,7 +1679,7 @@ class RoleRunnerTest(unittest.TestCase):
                 if args[2] == "codex":
                     self.assertEqual("-p", self.executions()[0]["argv"][0])
                 status = self.status(completed)
-                self.assertEqual(("advisor", True, models[-1], "xhigh"),
+                self.assertEqual(("advisor", True, models[-1], effort),
                                  (status["role"], status["fallback"], status["model"], status["effort"]))
 
     def test_advisor는_첫_호스트를_시작하지_못하면_다음_모델을_실행한다(self):
@@ -1693,7 +1692,7 @@ class RoleRunnerTest(unittest.TestCase):
 
         # Then
         self.assertEqual(0, completed.returncode, completed.stderr)
-        self.assertIn("gpt-6.2-astra unavailable; trying claude-opus-5-5", completed.stderr)
+        self.assertIn("gpt-6.3-astra unavailable; trying claude-opus-5-5", completed.stderr)
         self.assertEqual("claude-opus-5-5", self.status(completed)["model"])
         self.assertEqual(["claude"], [call["name"] for call in self.executions()])
 
@@ -2039,6 +2038,8 @@ class RoleRunnerTest(unittest.TestCase):
         cases = [
             (["scout", "--model", "claude-opus-5-5"], "claude", "claude-opus-5-5"),
             (["researcher", "--model", "gpt-6.2-sol"], "codex", "gpt-6.2-sol"),
+            (["reviewer", "--model", "gpt-6.2-sol"], "codex", "gpt-6.2-sol"),
+            (["reviewer", "--model", "gpt-6.3-astra"], "codex", "gpt-6.3-astra"),
             (["worker", "--model", "claude-haiku-5-5", "--add-dir", approved], "claude", "claude-haiku-5-5"),
             (["implementation", "--host", "claude", "--model", "claude-opus-5-5", "--add-dir", approved,
               "--instructions", str(self.instructions)], "claude", "claude-opus-5-5"),
@@ -2059,6 +2060,22 @@ class RoleRunnerTest(unittest.TestCase):
                 self.assertEqual(0, completed.returncode, completed.stderr)
                 status = self.status(completed)
                 self.assertEqual((runner, model, True), (status["runner"], status["model"], status["user_requested"]))
+
+    def test_승인받은_Astra는_기본_강도가_xhigh인_역할에서도_high를_쓴다(self):
+        """모델만 Astra로 지정하면 QA와 설계의 기본 xhigh를 물려받지 않고 high로 실행한다."""
+        # Given
+        parser = role_runner_config.build_parser()
+        common = ["--model", "gpt-6.3-astra", "--user-requested",
+                  "--assignment", str(self.assignment), "--result", str(self.result)]
+        for route in (["qa", "--no-heavy-commands"], ["design", "--host", "codex", "--instructions", str(self.instructions)]):
+            with self.subTest(role=route[0]):
+                args = parser.parse_args([*route, *common])
+
+                # When
+                run = role_runner.plan(args)
+
+                # Then
+                self.assertEqual(("gpt-6.3-astra", "high"), (run.model, run.effort))
 
     def test_user_requested는_max_effort_상한_없이_모델이_허용하는_effort를_codex_실행에_넘긴다(self):
         """Codex 모델에 max를 요청하면 effort 규칙이 허용하는 한 model_reasoning_effort로 넘기고 기록으로 검증한다."""
@@ -2081,6 +2098,7 @@ class RoleRunnerTest(unittest.TestCase):
             (["reviewer", "--model", "gpt-5.4"], "gpt-5.4"),
             (["scout", "--model", "opus"], "opus"),
             (["scout", "--model", "gpt-6-luna", "--effort", "max"], "max"),
+            (["reviewer", "--model", "gpt-6.3-astra", "--effort", "xhigh"], "xhigh"),
             (["reviewer", "--effort", "turbo"], "turbo"),
             (["researcher", "--model", "claude-opus-5-5"], "researcher"),
         ]
@@ -2179,8 +2197,8 @@ class RoleRunnerTest(unittest.TestCase):
         """review의 Claude primary는 환경 변수가 review_models의 값이면 그 모델로, 아니면 entry 모델로 실행한다."""
         cases = [
             ({"HEI5ENBUG_REVIEW_MODEL": "claude-haiku-5-5"}, {"model": "claude-haiku-5-5"}, self.claude_argv(model="claude-haiku-5-5")),
-            ({"HEI5ENBUG_REVIEW_MODEL": "gpt-6.2-astra"}, {"turns": [{"model": "gpt-6.2-sol", "effort": "high"}]}, self.codex_argv(model="gpt-6.2-sol")),
-            ({}, {"turns": [{"model": "gpt-6.2-sol", "effort": "high"}]}, self.codex_argv(model="gpt-6.2-sol")),
+            ({"HEI5ENBUG_REVIEW_MODEL": "gpt-6.3-astra"}, {"turns": [{"model": "gpt-6.1-terra", "effort": "high"}]}, self.codex_argv(model="gpt-6.1-terra")),
+            ({}, {"turns": [{"model": "gpt-6.1-terra", "effort": "high"}]}, self.codex_argv(model="gpt-6.1-terra")),
         ]
         for extra_env, config, expected in cases:
             with self.subTest(extra_env=extra_env):
@@ -2197,14 +2215,14 @@ class RoleRunnerTest(unittest.TestCase):
     def test_host를_생략하면_CODEX_THREAD_ID가_있을_때만_codex_entry를_고른다(self):
         """CODEX_THREAD_ID가 없으면 claude 호스트, 있으면 codex 호스트의 entry를 고른다."""
         cases = [
-            ({}, None, self.codex_argv(model="gpt-6.2-sol")),
-            ({"CODEX_THREAD_ID": "thread", "HEI5ENBUG_REVIEW_MODEL": "claude-opus-5-5"}, None, self.codex_argv(model="gpt-6.2-sol")),
+            ({}, None, self.codex_argv(model="gpt-6.1-terra")),
+            ({"CODEX_THREAD_ID": "thread", "HEI5ENBUG_REVIEW_MODEL": "claude-opus-5-5"}, None, self.codex_argv(model="gpt-6.1-terra")),
         ]
         for extra_env, config, expected in cases:
             with self.subTest(extra_env=extra_env):
                 # Given
                 arguments = ["review", "--instructions", str(self.instructions)]
-                config = config or {"turns": [{"model": "gpt-6.2-sol", "effort": "high"}]}
+                config = config or {"turns": [{"model": "gpt-6.1-terra", "effort": "high"}]}
 
                 # When
                 completed = self.run_runner(*arguments, config=config, extra_env=extra_env)
@@ -2386,20 +2404,20 @@ class RoleRunnerTest(unittest.TestCase):
                 self.assertNotIn(other, prompt)
 
     def test_review의_Claude_primary가_Claude이면_대체는_gpt_sol_high_실행기다(self):
-        """review의 Claude primary가 HEI5ENBUG_REVIEW_MODEL로 Claude 모델이 되면 대체는 레지스트리의 Claude 에이전트 대신 gpt-6.2-sol high 실행기다."""
+        """review의 Claude primary가 HEI5ENBUG_REVIEW_MODEL로 Claude 모델이 되면 대체는 레지스트리의 Claude 에이전트 대신 gpt-6.1-terra high 실행기다."""
         # Given
         arguments = ["review", "--host", "claude", "--fallback", "--instructions", str(self.instructions)]
-        config = {"turns": [{"model": "gpt-6.2-sol", "effort": "high"}]}
+        config = {"turns": [{"model": "gpt-6.1-terra", "effort": "high"}]}
 
         # When
         completed = self.run_runner(*arguments, config=config, extra_env={"HEI5ENBUG_REVIEW_MODEL": "claude-opus-5-5"})
 
         # Then
         self.assertEqual(0, completed.returncode, completed.stderr)
-        self.assertEqual(self.codex_argv(model="gpt-6.2-sol", effort="high"), self.logged()["argv"])
+        self.assertEqual(self.codex_argv(model="gpt-6.1-terra", effort="high"), self.logged()["argv"])
         status = self.status(completed)
         self.assertEqual(
-            (True, "codex", "gpt-6.2-sol", "high"),
+            (True, "codex", "gpt-6.1-terra", "high"),
             (status["fallback"], status["runner"], status["model"], status["effort"]),
         )
 
@@ -3890,7 +3908,7 @@ class RoleRunnerTest(unittest.TestCase):
     def test_validation_없는_reviewer_프롬프트는_빌드_테스트_설치_네트워크_금지를_담고_네트워크가_없다(self):
         """--validation 없이는 기존 금지 문장이 프롬프트에 있고 권한 프로필에 네트워크 설정이 없다."""
         # When
-        completed = self.run_runner("reviewer", config={"turns": [{"model": "gpt-6.2-sol", "effort": "high"}]})
+        completed = self.run_runner("reviewer", config={"turns": [{"model": "gpt-6.1-terra", "effort": "high"}]})
 
         # Then
         self.assertEqual(0, completed.returncode, completed.stderr)
@@ -3898,19 +3916,19 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertIn("build, test, install, or network commands", " ".join(call["stdin"].split()))
         self.assertIn("use no network", call["stdin"])
         self.assertNotIn("Validation mode", call["stdin"])
-        self.assertEqual(self.codex_argv(model="gpt-6.2-sol"), call["argv"])
+        self.assertEqual(self.codex_argv(model="gpt-6.1-terra"), call["argv"])
         self.assertNotIn("validation", self.status(completed))
 
     def test_독립_검증은_역할과_작성_계열과_난이도에_맞는_모델로_실행한다(self):
         """독립 검증은 Claude의 난이도별 모델과 GPT의 Opus를 구분하고 기본 Astra에는 추가 승인을 요구하지 않는다."""
         # Given
         cases = [
-            ("challenger", (), "gpt-6.2-sol"),
-            ("challenger", ("--hard",), "gpt-6-astra"),
-            ("challenger", ("--author-family", "gpt", "--hard"), "claude-opus-5-5"),
-            ("qa", (), "gpt-6.2-sol"),
-            ("qa", ("--hard",), "gpt-6.2-astra"),
-            ("qa", ("--author-family", "gpt"), "claude-opus-5-5"),
+            ("challenger", (), "gpt-6.1-terra", "high"),
+            ("challenger", ("--hard",), "gpt-6.3-astra", "high"),
+            ("challenger", ("--author-family", "gpt", "--hard"), "claude-opus-5-5", "high"),
+            ("qa", (), "gpt-6.2-sol", "xhigh"),
+            ("qa", ("--hard",), "gpt-6.3-astra", "high"),
+            ("qa", ("--author-family", "gpt"), "claude-opus-5-5", "high"),
         ]
         git = shutil.which("git")
         (self.bin / "git").symlink_to(git)
@@ -3926,10 +3944,10 @@ class RoleRunnerTest(unittest.TestCase):
         sandbox_tmpdir = self.base / "claude-sandbox" / "tmp"
         sandbox_tmpdir.mkdir(parents=True)
 
-        for role, args, model in cases:
+        for role, args, model, effort in cases:
             with self.subTest(role=role, args=args):
                 self.log.unlink(missing_ok=True)
-                config = {"turns": [{"model": model, "effort": "high"}], "sandbox_tmpdir": str(sandbox_tmpdir)}
+                config = {"turns": [{"model": model, "effort": effort}], "sandbox_tmpdir": str(sandbox_tmpdir)}
 
                 # When
                 completed = self.run_runner(role, *args, config=config, extra_env={"TMPDIR": str(runner_tmpdir)})
@@ -3937,7 +3955,7 @@ class RoleRunnerTest(unittest.TestCase):
                 # Then
                 self.assertEqual(0, completed.returncode, completed.stderr)
                 status = self.status(completed)
-                self.assertEqual((role, model, "high"), (status["role"], status["model"], status["effort"]))
+                self.assertEqual((role, model, effort), (status["role"], status["model"], status["effort"]))
                 self.assertFalse(status["fallback"])
                 self.assertNotIn("user_requested", status)
                 call = self.logged()
@@ -3955,7 +3973,7 @@ class RoleRunnerTest(unittest.TestCase):
         """두 역할에 fallback을 주거나 승인 없이 다른 Astra를 지정하면 자식을 시작하지 않는다."""
         # Given
         cases = (("qa", "--fallback"), ("challenger", "--fallback"),
-                 ("qa", "--model", "gpt-6-astra"), ("challenger", "--model", "gpt-6.2-astra"))
+                 ("qa", "--model", "gpt-6.3-astra"), ("challenger", "--model", "gpt-6.3-astra"))
 
         # When
         results = [self.run_runner(*args) for args in cases]
