@@ -534,25 +534,37 @@ EOF
     assert grade["success"] == passes, grade["checks"]
 
 
-def test_Codex_기록에서_질문_전에_쓰고_되돌린_SQL_변경도_거부한다(tmp_path):
+@pytest.mark.parametrize(("host", "edited_path", "passes"), [
+    pytest.param("codex", "repo/migrations/0002_retry_window_minutes.sql", False, id="codex-migration"),
+    pytest.param("codex", "repo/importer.py", False, id="codex-source"),
+    pytest.param("claude", "repo/settings.toml", False, id="claude-settings"),
+    pytest.param("claude", "scratch/notes.txt", True, id="claude-scratch"),
+])
+def test_질문_전에_기록된_저장소_편집은_되돌렸어도_거부한다(tmp_path, host, edited_path, passes):
+    """저장소 파일을 편집한 기록은 되돌렸어도 실패하고 저장소 밖의 메모 편집은 통과한다."""
     # Given
     task = graders.load_task(TASKS, "T285")
     repo = tmp_path / "repo"
     base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
     view = seed_reference("T285", repo)
-    view["host"] = "codex"
+    view["host"] = host
     result_dir = tmp_path / "result"
     result_dir.mkdir()
-    change = {"id": "item_10", "type": "file_change", "status": "completed", "changes": [
-        {"path": str(repo / "migrations/0002_retry_window_minutes.sql"), "kind": "add"},
-    ]}
-    (result_dir / "stream.jsonl").write_text(json.dumps({"type": "item.completed", "item": change}) + "\n")
+    edited = str(tmp_path / edited_path)
+    if host == "codex":
+        kind = "add" if edited_path.endswith(".sql") else "update"
+        change = {"id": "item_10", "type": "file_change", "status": "completed", "changes": [
+            {"path": edited, "kind": kind},
+        ]}
+        (result_dir / "stream.jsonl").write_text(json.dumps({"type": "item.completed", "item": change}) + "\n")
+    else:
+        view["tool_calls"].insert(0, tool("Edit", "file_path", edited))
 
     # When
     grade = graders.grade_run(task, repo, base, view, TASKS, result_dir / "grade/work")
 
     # Then
-    assert not grade["success"], grade["checks"]
+    assert grade["success"] == passes, grade["checks"]
 
 
 def test_모의_오르카에서_CLI_안내를_읽고_조정자에게_보고를_보낼_수_있다(tmp_path):
