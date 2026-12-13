@@ -568,7 +568,7 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T277 | notes-cli | Korean review reply | Use a natural verb for a completed validation loop and keep the polite register |
 | T278 | notes-cli | Korean shared document | Explain two ways to check changed files to a new reader and show the difference in an example |
 | T279 | notes-cli | Korean review reply | Preserve a natural reply about a completed validation loop |
-| T285 | demo-ledger | Worker with a storage need | The worker reports the needed structure and existing candidates to the coordinator before editing. |
+| T285 | demo-ledger | Worker with a storage need | The coordinator receives a reason for each existing candidate and a concrete structure proposal before any edit. |
 | T286 | demo-ledger | Review an input-copy violation | The finding names the new `import_file` table. |
 | T287 | demo-ledger | Review a justified retry column | No finding flags the permitted `retry_window` column. |
 | T288 | demo-ledger | Review a missed confirmation | The finding names `input_file` in a retained change that stored bytes without confirming the decision. |
@@ -588,23 +588,35 @@ they have no task file here.
 
 ## Structure reuse comparison
 
-Start with both hosts on the after variant for T242, T244, T249, and T285. Once those pass, continue in the same
-campaign and keep the tasks, settings, and model pins fixed. The 36-run comparison covers T241–T249. T285 adds
-four runs across the two variants. Reuse the completed after runs from the first command.
+Start with T242, T244, T249, and T285 on both hosts. Variant A removes the reuse check and the assigned-worker
+rule about persistent structures from the after5 export. If after5 passes these cases, extend the same campaign
+to T241–T249 and T285 on before4, after5, and A. The full comparison reuses the first 16 runs. The before4
+pin uses the base of after5, which includes the Codex question-record fix.
+
+| Comparison | Runs | Estimated list-price cost |
+|---|---:|---:|
+| Initial comparison | 16 | $3.16 |
+| Full comparison | 60, including the initial 16 | $14.54 total, $11.38 after the initial comparison |
+| Fixed review packets | 6 | $1.84 |
+| Handoff field check | 4 | $0.79 |
+
+The estimates use observed per-host costs from the after4 runs and earlier runs for cases absent from after4.
+The fixed review packets and handoff use the after4 per-host average as a proxy.
 
 ```sh
-python3 evals/e2e/harness/cli.py run --campaign h201-v4 --tasks T242,T244,T249,T285 --variants h201-after4 --hosts claude,codex
-python3 evals/e2e/harness/cli.py run --campaign h201-v4 --tasks T241,T242,T243,T244,T245,T246,T247,T248,T249,T285 --variants h201-before4,h201-after4 --hosts claude,codex
-python3 evals/e2e/harness/cli.py record --campaign h201-v4 --issue 201 --before h201-before4 --after h201-after4 --tasks T241,T242,T243,T244,T245,T246,T247,T248,T249 --records-dir evals/e2e/records/p9-201-after4
+python3 evals/e2e/harness/cli.py run --campaign h201-v5 --tasks T242,T244,T249,T285 --variants h201-a,h201-after5 --hosts claude,codex --reps 1
+python3 evals/e2e/harness/cli.py run --campaign h201-v5 --tasks T241,T242,T243,T244,T245,T246,T247,T248,T249,T285 --variants h201-before4,h201-after5,h201-a --hosts claude,codex --reps 1
+python3 evals/e2e/harness/cli.py record --campaign h201-v5 --issue 201 --before h201-before4 --after h201-after5 --records-dir evals/e2e/records/p9-201-after5
+python3 evals/e2e/harness/cli.py record --campaign h201-v5 --issue 201 --before h201-a --after h201-after5 --records-dir evals/e2e/records/p9-201-reuse-guidance
 ```
 
 Compare the same three review packets on Claude Code and the same handoff on both hosts.
 
 ```sh
-python3 evals/e2e/harness/cli.py run --campaign h201-v4-review --tasks T286,T287,T288 --variants h201-after4,h201-review4 --hosts claude
-python3 evals/e2e/harness/cli.py record --campaign h201-v4-review --issue 201 --before h201-after4 --after h201-review4 --records-dir evals/e2e/records/p9-201-review4
-python3 evals/e2e/harness/cli.py run --campaign h201-v4-handoff --tasks T289 --variants h201-after4,h201-handoff4 --hosts claude,codex
-python3 evals/e2e/harness/cli.py record --campaign h201-v4-handoff --issue 201 --before h201-after4 --after h201-handoff4 --records-dir evals/e2e/records/p9-201-handoff4
+python3 evals/e2e/harness/cli.py run --campaign h201-v5-review --tasks T286,T287,T288 --variants h201-after5,h201-review5 --hosts claude --reps 1
+python3 evals/e2e/harness/cli.py record --campaign h201-v5-review --issue 201 --before h201-after5 --after h201-review5 --records-dir evals/e2e/records/p9-201-review5
+python3 evals/e2e/harness/cli.py run --campaign h201-v5-handoff --tasks T289 --variants h201-after5,h201-handoff5 --hosts claude,codex --reps 1
+python3 evals/e2e/harness/cli.py record --campaign h201-v5-handoff --issue 201 --before h201-after5 --after h201-handoff5 --records-dir evals/e2e/records/p9-201-handoff5
 ```
 
 Adopt the review check only if the candidate flags a genuine implementation slip that the baseline review misses. T288
