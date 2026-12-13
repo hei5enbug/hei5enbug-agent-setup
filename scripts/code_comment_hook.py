@@ -54,6 +54,11 @@ def status(cwd):
     return {os.fsdecode(record[3:]) for record in result.split(b"\0") if record}
 
 
+def inside_work_tree(cwd):
+    folder = Path(cwd)
+    return any((candidate / ".git").exists() for candidate in (folder, *folder.parents))
+
+
 def repository(cwd):
     root, head = git(cwd, "rev-parse", "--show-toplevel", "HEAD").rstrip(b"\n").rsplit(b"\n", 1)
     return os.fsdecode(root), head.decode("ascii")
@@ -304,7 +309,7 @@ def check(root, head, dirty, current_head):
 def handle(event):
     session = session_key(event.get("session_id"))
     cwd = event.get("cwd")
-    if not session or not isinstance(cwd, str) or not hook_runtime.is_main_session(event):
+    if not session or not isinstance(cwd, str) or not hook_runtime.is_main_session(event) or not inside_work_tree(cwd):
         return
     path = state_dir().parent / "code-comments" / f"{session}.json"
     state = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
