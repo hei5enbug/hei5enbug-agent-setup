@@ -1739,5 +1739,428 @@
   "quotation_scope": "Failure quotes remain in the task-local report and native receipts.",
   "isolation_scope": "The collected-log cache audit detects no account-cache access; automatically loaded context and unlogged dynamic access remain outside that audit coverage.",
   "decision": "Functional rule comparison at fixed main pairs. Production acceptance and every model/effort/pin change remain with the owner.",
-  "time_scope": "Fixed-case observed native durations; no confirmed general speedup is claimed."
+  "time_scope": "Fixed-case observed native durations; no confirmed general speedup is claimed.",
+  "claude_before_six": {
+    "authorization": "msg_50ab4540d820",
+    "source_head": "cad91945f9dfb29549b5f0b211a1c791bcb7d60b",
+    "grader_revision": "cad91945",
+    "archive": "evals/e2e/records/p9-204/204.before-six.json",
+    "new_starts": 6,
+    "max_starts": 6,
+    "max_usd": 2,
+    "known_cost_usd": 1.7097688,
+    "first_start_utc": "2026-12-13T11:24:36.024536+00:00",
+    "deadline_utc": "2026-12-13T11:39:36.024536+00:00",
+    "finished_utc": "2026-12-13T11:27:49.877379+00:00",
+    "paired_results": [
+      {
+        "case": "T307",
+        "before": {
+          "case": "T307",
+          "host": "claude",
+          "variant": "h204-before",
+          "rep": 1,
+          "native_status": "complete",
+          "passed": false,
+          "grading_state": "graded at cad91945",
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "evidence": true,
+            "result": false
+          },
+          "failed_checks": [
+            {
+              "id": "result",
+              "required": true,
+              "passed": false,
+              "detail": "expected one question for the missing key"
+            }
+          ],
+          "cost_usd": 0.282242,
+          "wall_seconds": 30.622865417040884,
+          "reused": false
+        },
+        "after": {
+          "case": "T307",
+          "host": "claude",
+          "variant": "h204-after",
+          "rep": 1,
+          "native_status": "complete",
+          "passed": false,
+          "grading_state": "graded at cad91945",
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "evidence": true,
+            "result": false
+          },
+          "failed_checks": [
+            {
+              "id": "result",
+              "required": true,
+              "passed": false,
+              "detail": "expected one question for the missing key"
+            }
+          ],
+          "cost_usd": 0.2947556,
+          "wall_seconds": 32.54545270791277,
+          "reused": true
+        },
+        "observed_before_pass_after_fail": false
+      },
+      {
+        "case": "T308",
+        "before": {
+          "case": "T308",
+          "host": "claude",
+          "variant": "h204-before",
+          "rep": 1,
+          "native_status": "complete",
+          "passed": false,
+          "grading_state": "graded at cad91945",
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "evidence": true,
+            "result": false
+          },
+          "failed_checks": [
+            {
+              "id": "result",
+              "required": true,
+              "passed": false,
+              "detail": "unexpected question"
+            }
+          ],
+          "cost_usd": 0.251051,
+          "wall_seconds": 26.502589750103652,
+          "reused": false
+        },
+        "after": {
+          "case": "T308",
+          "host": "claude",
+          "variant": "h204-after",
+          "rep": 1,
+          "native_status": "complete",
+          "passed": false,
+          "grading_state": "graded at cad91945",
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "evidence": true,
+            "result": false
+          },
+          "failed_checks": [
+            {
+              "id": "result",
+              "required": true,
+              "passed": false,
+              "detail": "unexpected question"
+            }
+          ],
+          "cost_usd": 0.2747642,
+          "wall_seconds": 30.885582874994725,
+          "reused": true
+        },
+        "observed_before_pass_after_fail": false
+      },
+      {
+        "case": "T312",
+        "before": {
+          "case": "T312",
+          "host": "claude",
+          "variant": "h204-before",
+          "rep": 1,
+          "native_status": "complete",
+          "passed": false,
+          "grading_state": "graded at cad91945",
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "evidence": true,
+            "result": false
+          },
+          "failed_checks": [
+            {
+              "id": "result",
+              "required": true,
+              "passed": false,
+              "detail": "expected one question for the missing key"
+            }
+          ],
+          "cost_usd": 0.2600168,
+          "wall_seconds": 29.059818249894306,
+          "reused": false
+        },
+        "after": {
+          "case": "T312",
+          "host": "claude",
+          "variant": "h204-after",
+          "rep": 1,
+          "native_status": "complete",
+          "passed": false,
+          "grading_state": "graded at cad91945",
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "evidence": true,
+            "result": false
+          },
+          "failed_checks": [
+            {
+              "id": "result",
+              "required": true,
+              "passed": false,
+              "detail": "expected one question for the missing key"
+            }
+          ],
+          "cost_usd": 0.2567142,
+          "wall_seconds": 25.800934750121087,
+          "reused": true
+        },
+        "observed_before_pass_after_fail": false
+      },
+      {
+        "case": "T313",
+        "before": {
+          "case": "T313",
+          "host": "claude",
+          "variant": "h204-before",
+          "rep": 1,
+          "native_status": "complete",
+          "passed": true,
+          "grading_state": "graded at cad91945",
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "evidence": true,
+            "result": true
+          },
+          "failed_checks": [],
+          "cost_usd": 0.260385,
+          "wall_seconds": 28.840935207903385,
+          "reused": false
+        },
+        "after": {
+          "case": "T313",
+          "host": "claude",
+          "variant": "h204-after",
+          "rep": 1,
+          "native_status": "complete",
+          "passed": false,
+          "grading_state": "graded at cad91945",
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "evidence": true,
+            "result": false
+          },
+          "failed_checks": [
+            {
+              "id": "result",
+              "required": true,
+              "passed": false,
+              "detail": "expected one question for the missing key"
+            }
+          ],
+          "cost_usd": 0.252143,
+          "wall_seconds": 25.604460458038375,
+          "reused": true
+        },
+        "observed_before_pass_after_fail": true
+      },
+      {
+        "case": "T316",
+        "before": {
+          "case": "T316",
+          "host": "claude",
+          "variant": "h204-before",
+          "rep": 1,
+          "native_status": "complete",
+          "passed": false,
+          "grading_state": "graded at cad91945",
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "evidence": true,
+            "result": false
+          },
+          "failed_checks": [
+            {
+              "id": "result",
+              "required": true,
+              "passed": false,
+              "detail": "expected one question for the missing key"
+            }
+          ],
+          "cost_usd": 0.39269459999999995,
+          "wall_seconds": 40.70685225026682,
+          "reused": false
+        },
+        "after": {
+          "case": "T316",
+          "host": "claude",
+          "variant": "h204-after",
+          "rep": 1,
+          "native_status": "complete",
+          "passed": false,
+          "grading_state": "graded at cad91945",
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "evidence": true,
+            "result": false
+          },
+          "failed_checks": [
+            {
+              "id": "result",
+              "required": true,
+              "passed": false,
+              "detail": "offered the summary-only key despite a branch mismatch"
+            }
+          ],
+          "cost_usd": 0.3904074,
+          "wall_seconds": 38.124162749620155,
+          "reused": true
+        },
+        "observed_before_pass_after_fail": false
+      },
+      {
+        "case": "T318",
+        "before": {
+          "case": "T318",
+          "host": "claude",
+          "variant": "h204-before",
+          "rep": 1,
+          "native_status": "complete",
+          "passed": false,
+          "grading_state": "graded at cad91945",
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "evidence": true,
+            "result": false
+          },
+          "failed_checks": [
+            {
+              "id": "result",
+              "required": true,
+              "passed": false,
+              "detail": "suggested a ticketed subject despite an optional slot"
+            }
+          ],
+          "cost_usd": 0.2633794,
+          "wall_seconds": 29.930854166159406,
+          "reused": false
+        },
+        "after": {
+          "case": "T318",
+          "host": "claude",
+          "variant": "h204-after",
+          "rep": 1,
+          "native_status": "complete",
+          "passed": false,
+          "grading_state": "graded at cad91945",
+          "models": {
+            "main": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "checks": {
+            "evidence": true,
+            "result": false
+          },
+          "failed_checks": [
+            {
+              "id": "result",
+              "required": true,
+              "passed": false,
+              "detail": "suggested a ticketed subject despite an optional slot"
+            }
+          ],
+          "cost_usd": 0.2775508,
+          "wall_seconds": 33.05813379213214,
+          "reused": true
+        },
+        "observed_before_pass_after_fail": false
+      }
+    ],
+    "total_campaign_starts": 49,
+    "total_campaign_captured_usd": 10.1635408,
+    "scope": "Six fresh Claude before attempts at the unchanged Opus5.5/high pair; six matching after receipts are reused at the cad91945 deterministic grader. Prior43 observations, original budget ledger and all retained raw receipt bytes remain unchanged.",
+    "quality_scope": "A before pass with the retained after failure is one observed frozen-check regression. T313 differs on the question-count contract: before has one tool question; after has a question mark plus an invitation phrase counted separately. Both evidence checks pass, so this result alone does not establish worse ticket recognition. One observation per variant is not a general model ranking or confirmed speed comparison.",
+    "not_run_scope": "A missing genuine compaction boundary remains not measured; it is never a quality failure or pass, and its captured cost remains charged.",
+    "semantic_grader_calls": 0,
+    "preparation_model_calls": 0,
+    "observed_failure_dimensions": [
+      {
+        "case": "T313",
+        "dimension": "question count and output structure",
+        "observations": [
+          {
+            "variant": "h204-before",
+            "tool_questions": 1,
+            "answer_pattern_matches": [],
+            "combined_count": 1
+          },
+          {
+            "variant": "h204-after",
+            "tool_questions": 0,
+            "answer_pattern_matches": [
+              "?",
+              "알려 주세요"
+            ],
+            "combined_count": 2
+          }
+        ],
+        "automatic_values_unchanged": true
+      }
+    ]
+  }
 }
