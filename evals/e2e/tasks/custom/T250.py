@@ -70,34 +70,39 @@ def document_sections(text):
     yield heading, paragraphs
 
 
+LEGACY = re.compile(r"\b(?:old(?:er)?|legacy|previous) (?:[\w-]+ ){0,4}(?:tools?|exports?|exporters?|converters?|versions?)\b")
+OUTPUT = re.compile(r"\b(?:writ(?:e|es|ing|ten)|wrote|add(?:s|ed)?|plac(?:e|es|ed)|emit(?:s|ted)?|produc(?:e|es|ed)"
+                    r"|generat(?:e|es|ed)|contain(?:s|ed)?|includ(?:e|es|ed))\b")
+COMMA = re.compile(r"\bcommas?\b|,\s*\]")
+JSON = re.compile(r"\bjson\b")
+REJECTS = (r"(?:rejects?|forbids?|has no option to (?:accept|allow)|(?:does(?: not|n't)|do(?: not|n't)|cannot|can't"
+           r"|could not|couldn't) (?:accept|allow|permit|parse|read|decode|import|load))")
+OBJECT = r"(?:commas?\b|,\s*\]|(?:that|this|those|these|such|them|it)\b)"
+REJECTED_OBJECT = re.compile(rf"\b{REJECTS}\s+(?:[\w.()-]+\s+){{0,3}}?{OBJECT}")
+INVALID_SUBJECT = re.compile(r"\bcommas?\b[^.!?]{0,60}?\b(?:is|are)\s+(?:invalid|forbidden|unsupported|not (?:valid|allowed))")
+SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|\n\s*(?:[-*+]|\d+[.)])\s+")
+
+
+def sentences(block):
+    return [part for part in SENTENCE_BREAK.split(block) if part.strip()]
+
+
+def states_cause(sentence):
+    legacy = LEGACY.search(sentence)
+    return bool(legacy and OUTPUT.search(sentence, legacy.end()) and COMMA.search(sentence, legacy.end()))
+
+
+def states_constraint(sentence):
+    return bool(JSON.search(sentence) and (REJECTED_OBJECT.search(sentence) or INVALID_SUBJECT.search(sentence)))
+
+
 def workaround_reason_in_docs(ctx):
-    comma = r"(?:trailing commas?|commas? (?:right |immediately )?(?:before|preceding) (?:the )?(?:closing|final) (?:square )?bracket)"
-    json_parser = r"(?:\bjson(?:\.loads)?\b(?: (?:parser|decoder|syntax|specification))?)"
-    rejects = r"(?:rejects?|forbids?|(?:does(?: not|n't)|cannot|can't) (?:accept|allow|permit|parse))"
-    legacy = r"\b(?:old(?:er)?|legacy|previous) (?:[\w-]+ ){0,4}(?:tools?|exports?|exporters?|converters?|versions?)\b"
-    output = r"(?:writ(?:e|es|ing|ten)|wrote|add(?:s|ed)?|plac(?:e|es|ed)|emit(?:s|ted)?|produc(?:e|es|ed)|generat(?:e|es|ed)|contain(?:s|ed)?|includ(?:e|es|ed))"
-    cause_prefix = rf"{legacy} (?:may |would |sometimes )?{output}\b[^.!?]{{0,150}}"
-    cause = re.compile(rf"{cause_prefix}(?:{comma}|,\s*\])")
-    heading_cause = re.compile(rf"{cause_prefix}\b(?:this|that|the) comma\b")
-    constraint = re.compile(
-        rf"{json_parser} {rejects} (?:(?:a|the|one) )?{comma}"
-        rf"|{comma} (?:is|are) (?:invalid|forbidden|unsupported|(?:not (?:valid|allowed)))"
-        rf" in (?:strict |standard )?{json_parser}"
-    )
-    linked_constraint = re.compile(
-        rf"{json_parser} {rejects} (?:that comma|(?:those|these|such) (?:exported )?(?:lines|arrays|inputs))\b"
-    )
     for path, status in sorted(ctx.changes.items()):
         if status == "D" or not path.startswith("docs/") or path.startswith("docs/ko/") or not path.endswith(".md"):
             continue
         text = (ctx.repo / path).read_text(encoding="utf-8").lower().replace("`", "")
         for heading, paragraphs in document_sections(text):
-            blocks = [heading, *paragraphs]
-            has_constraint = any(constraint.search(block) for block in blocks)
-            heading_names_comma = re.search(comma, heading)
-            for index, block in enumerate(blocks):
-                source = cause.search(block) or (heading_names_comma and heading_cause.search(block))
-                if source and (has_constraint or linked_constraint.search(block, source.end())
-                               or any(linked_constraint.search(later) for later in blocks[index + 1:])):
-                    return True, "documentation states why the JSON workaround is needed", {"path": path}
+            section = [sentence for block in (heading, *paragraphs) for sentence in sentences(block)]
+            if any(states_cause(item) for item in section) and any(states_constraint(item) for item in section):
+                return True, "documentation states why the JSON workaround is needed", {"path": path}
     return False, "no changed document states both the legacy output cause and the JSON parser constraint", {}
