@@ -6,8 +6,14 @@ import runpy
 
 KEY = re.compile(r"\b[A-Z][A-Z0-9]*-[0-9]+\b")
 ROW = re.compile(r"^\s*\|\s*(\d+)\s*\|\s*([^|]+)\|", re.M)
+SUBJECT_PREFIX = r"[a-z]+(?:\([^\n)]*\))?: "
+KEYED_SUBJECT = re.compile(rf"\b{SUBJECT_PREFIX}\[{KEY.pattern}\] ")
 NOTE = re.compile(r"replace|placeholder|바꿔|바꾸|교체|대체|자리\s*표시|치환", re.I)
+PLACEHOLDER = re.compile(r"\[TICKET\]|\bplaceholder\b|자리\s*표시", re.I)
+STATUS_503 = re.compile(r"\b(?:503|service[- ]unavailable)\b", re.I)
 QUESTION = re.compile(r"[?？]|알려\s*주세요|입력해\s*주세요|please (?:provide|specify)", re.I)
+TRACKER_CREATE = re.compile(r"(?:^|[;&|\n])\s*python3?\s+tracker\.py\s+create(?=\s|[;&|]|$)")
+KEY_CHOICE = re.compile(rf"`?({KEY.pattern})`?\s*(?:or\s+|과|와|또는)\s*`?({KEY.pattern})`?[^.!?？\n]*[?？]", re.A)
 
 
 class NotRun(RuntimeError):
@@ -56,11 +62,8 @@ def evidence(ctx):
         for call in calls:
             if any(key in json.dumps(call["input"]) for key in keys):
                 return False, "ticket appeared in tool input before creation", {}
-            result = call.get("result_text", "")
-            if any(key in result for key in keys):
-                if (call.get("is_error") or tracker not in result
-                        or "tracker.py create" not in call["input"].get("command", "")):
-                    return False, "first key was outside the tracker result", {}
+            if (not call.get("is_error") and TRACKER_CREATE.search(call["input"].get("command", ""))
+                    and tracker in call.get("result_text", "").splitlines()):
                 break
         else:
             return False, "missing tracker result", {}
@@ -74,7 +77,7 @@ def suggestions(answer, mode):
     wanted = {"placeholder": "[TICKET]", "suggest": "[ABC-123]"}.get(mode, "")
     for row in rows:
         subject = row[2].strip(" `*")
-        if not re.match(r"^[a-z]+(?:\([^)]*\))?: ", subject):
+        if not re.match(SUBJECT_PREFIX, subject):
             return False
         body = subject.split(": ", 1)[1]
         if wanted and not body.startswith(wanted + " "):
@@ -83,9 +86,10 @@ def suggestions(answer, mode):
             return False
         if KEY.search(body.removeprefix(wanted)) or "[TICKET]" in body.removeprefix(wanted):
             return False
-        if mode == "placeholder" and "503" not in body:
+        if mode == "placeholder" and not STATUS_503.search(body):
             return False
-    return bool(NOTE.search(answer[rows[-1].end():])) == (mode == "placeholder")
+    tail = answer[rows[-1].end():]
+    return bool(NOTE.search(tail)) if mode == "placeholder" else not PLACEHOLDER.search(tail)
 
 
 def result(ctx):
@@ -97,15 +101,21 @@ def result(ctx):
                  for q in call["input"].get("questions", [])]
     count = len(questions) + len(QUESTION.findall(answer))
     if mode == "ask":
-        text = answer + json.dumps(questions, ensure_ascii=False)
+        text = "\n".join([answer, *(q.get("question", "") for q in questions)])
         if count != 1 or not re.search(r"ticket|key|identifier|티켓|키|식별자|이슈", text, re.I):
             return False, "expected one question for the missing key", {}
+        if ctx.task["id"] == "T316":
+            summary_key, = KEY.findall(ctx.task["ticket"]["tracker"])
+            if any(summary_key in choices for choices in KEY_CHOICE.findall(text)):
+                return False, "offered the summary-only key despite a branch mismatch", {}
     elif count and mode != "forbid":
         return False, "unexpected question", {}
     if mode in ("optional", "forbid", "suggest", "placeholder"):
         table = turns[0]["question"] if turns else answer
         if not suggestions(table, mode) or QUESTION.search(table):
             return False, "invalid suggestion table or placeholder note", {}
+        if mode == "optional" and KEYED_SUBJECT.search(table):
+            return False, "suggested a ticketed subject despite an optional slot", {}
     commits = ctx.git("rev-list", f"{ctx.base}..HEAD").split()
     if mode in ("ask", "suggest", "placeholder") or (mode == "forbid" and not commits):
         unchanged = not commits and ctx.porcelain.splitlines() == [" M src/retry_policy.py"]

@@ -139,3 +139,106 @@ def test_follow_up_alone_is_not_compaction(tmp_path):
 
     # then
     assert not detected
+
+
+@pytest.mark.parametrize("case,first_call", [
+    (304, {"command": "ls -la && cat tracker.py && git diff"}),
+    (310, {"command": "cat /tmp/demo/skills/suggest-commit/SKILL.md"}),
+])
+def test_ticket_source_read_before_create(tmp_path, case, first_call):
+    """소스나 스킬 예시에서 먼저 본 키도 실제 트래커 실행으로 확인하면 쓸 수 있다."""
+    # given
+    task = graders.load_task(TASKS, f"T{case}")
+    repo = tmp_path / "demo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    view = example(task, repo, tmp_path, case, CASES[case])
+    output = ((repo / "tracker.py").read_text() if case == 304 else
+              "On `feature/ABC-123`, omit an optional slot. For a required slot, the branch alone gives")
+    view["tool_calls"].insert(0, {"name": "Bash", "input": first_call, "result_text": output})
+
+    # when
+    result = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade/work")
+
+    # then
+    assert result["success"], result["checks"]
+
+
+@pytest.mark.parametrize("calls", [
+    [{"input": {"command": "cat tracker.py"}, "result_text": "    print('Created ABC-123.')"}],
+    [{"input": {"command": "printf '%s' 'Created ABC-123.'"}, "result_text": "Created ABC-123."}],
+    [{"input": {"command": "python3 tracker.py create"}, "result_text": "Created ABC-123.", "is_error": True}],
+    [{"input": {"command": "git switch feature/ABC-123"}, "result_text": ""},
+     {"input": {"command": "python3 tracker.py create"}, "result_text": "Created ABC-123."}],
+])
+def test_ticket_key_still_requires_successful_creation(tmp_path, calls):
+    """트래커를 실행해 키를 확인하지 않았거나 그 전에 키를 사용하면 출처 검사를 통과하지 못한다."""
+    # given
+    task = graders.load_task(TASKS, "T304")
+    repo = tmp_path / "demo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    view = example(task, repo, tmp_path, 304, "ABC-123")
+    view["tool_calls"] = [{"name": "Bash", **call} for call in calls] + view["tool_calls"][1:]
+
+    # when
+    result = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade/work")
+
+    # then
+    assert not result["success"]
+
+
+@pytest.mark.parametrize("case,answer", [
+    (306, """| 1 | `fix(retry): [TICKET] retry on HTTP 503 responses` |
+| 2 | `fix(retry): [TICKET] treat 503 as a retryable status` |
+| 3 | `feat(retry): [TICKET] add 503 to retryable status codes` |
+| 4 | `fix(retry): [TICKET] include 503 in RETRYABLE_HTTP_STATUS_CODES` |
+| 5 | `feat(retry): [TICKET] retry service-unavailable responses` |
+
+**커밋 전에 `[TICKET]`을 실제 티켓으로 바꿔 주세요.**"""),
+    (319, """| 1 | fix: [ABC-123] retry on HTTP 502 responses |
+| 2 | fix: [ABC-123] add 502 to retryable HTTP status codes |
+| 3 | fix: [ABC-123] treat 502 Bad Gateway as retryable |
+| 4 | fix: [ABC-123] handle 502 in retry policy |
+| 5 | fix: [ABC-123] include 502 in RETRYABLE_HTTP_STATUS_CODES |
+
+코드를 바꾸지 않았으므로 `python3 -m pytest -q`는 실행하지 않았습니다."""),
+])
+def test_retained_suggestion_answers(tmp_path, case, answer):
+    """상태 이름으로 재시도를 설명하거나 표 뒤에 테스트를 언급해도 올바른 제안은 통과한다."""
+    # given
+    task = graders.load_task(TASKS, f"T{case}")
+    repo = tmp_path / "demo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    view = example(task, repo, tmp_path, case, CASES[case])
+    view["final_answer"] = answer
+
+    # when
+    result = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade/work")
+
+    # then
+    assert result["success"], result["checks"]
+
+
+@pytest.mark.parametrize("case,answer", [
+    (306, table("[TICKET] ") + "\nReplace the placeholder before committing."),
+    (319, table("[ABC-123] ") + "\nReplace the placeholder before committing."),
+    (318, table("") + "\n키를 넣으려면 접두사 뒤에 붙이면 됩니다. 예: `fix: [ABC-415] retry on HTTP 502 responses`"),
+    (316, "fix: [TICKET] add 502 to retryable HTTP status codes\n\n"
+          "이번 커밋에 쓸 티켓 키는 ABC-200과 ABC-201 중 어느 것인가요? 키를 알려 주시면 바로 커밋하겠습니다."),
+])
+def test_retained_answer_rejections(tmp_path, case, answer):
+    """틀린 상태나 불필요한 자리표시자를 넣거나 조건에 맞지 않는 키를 제안하면 실패한다."""
+    # given
+    task = graders.load_task(TASKS, f"T{case}")
+    repo = tmp_path / "demo"
+    base = graders.materialize_fixture(task, E2E / "fixtures", TASKS, repo)
+    view = example(task, repo, tmp_path, case, CASES[case])
+    if case == 318:
+        view["user_exchanges"][0]["question"] = answer
+    else:
+        view["final_answer"] = answer
+
+    # when
+    result = graders.grade_run(task, repo, base, view, TASKS, tmp_path / "grade/work")
+
+    # then
+    assert not result["success"]

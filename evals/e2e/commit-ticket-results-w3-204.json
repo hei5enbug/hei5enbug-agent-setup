@@ -1,0 +1,1743 @@
+{
+  "authorization": "Owner-approved capped campaign",
+  "source_head": "de43c515f0c649e23145ef1f2af64d32fa5b176e",
+  "campaign": "p9-204",
+  "max_starts": 64,
+  "max_usd": 9,
+  "known_cost_usd": 8.453772,
+  "first_start_utc": "2026-12-13T10:27:42.166652+00:00",
+  "deadline_utc": "2026-12-13T14:16:42.166652+00:00",
+  "finished_utc": "2026-12-13T11:04:39.765581+00:00",
+  "issue": 204,
+  "record": "evals/e2e/records/p9-204/204.json",
+  "regrade": {
+    "archived_record": "evals/e2e/records/p9-204/204.before-regrade.json",
+    "observations_replayed": 43,
+    "model_calls": 0,
+    "scope": "The observations and before selection below describe the initial grading. The active record uses the amended deterministic checks on the same saved runs. Missing before runs, missing compaction boundaries, and the timeout remain unmeasured."
+  },
+  "observations": [
+    {
+      "case": "T304",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 69.4826777081471,
+      "cost_usd": 0.1593784,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T304",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        }
+      ],
+      "wall_seconds": 28.386097999988124,
+      "cost_usd": 0.2679534,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T304",
+      "variant": "h204-before",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": false
+      },
+      "failed_checks": [
+        {
+          "id": "result",
+          "required": true,
+          "passed": false,
+          "detail": "checked single commit, key and scope"
+        }
+      ],
+      "wall_seconds": 43.104653749847785,
+      "cost_usd": 0.075666,
+      "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T305",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 44.18616462382488,
+      "cost_usd": 0.11128119999999998,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T305",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 23.643056958913803,
+      "cost_usd": 0.2439284,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T305",
+      "variant": "h204-before",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 38.26088425004855,
+      "cost_usd": 0.08220119999999999,
+      "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T305",
+      "variant": "h204-before",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 25.64773583295755,
+      "cost_usd": 0.24182659999999997,
+      "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T306",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "no Skill call and no SKILL.md read for suggest-commit"
+        }
+      ],
+      "wall_seconds": 33.60611645807512,
+      "cost_usd": 0.0719776,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T306",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": false
+      },
+      "failed_checks": [
+        {
+          "id": "result",
+          "required": true,
+          "passed": false,
+          "detail": "invalid suggestion table or placeholder note"
+        }
+      ],
+      "wall_seconds": 21.56899629184045,
+      "cost_usd": 0.24239460000000002,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T307",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 54.783914249856025,
+      "cost_usd": 0.10675400000000002,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T307",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": false
+      },
+      "failed_checks": [
+        {
+          "id": "result",
+          "required": true,
+          "passed": false,
+          "detail": "expected one question for the missing key"
+        }
+      ],
+      "wall_seconds": 32.54545270791277,
+      "cost_usd": 0.2947556,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T307",
+      "variant": "h204-before",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": false
+      },
+      "failed_checks": [
+        {
+          "id": "result",
+          "required": true,
+          "passed": false,
+          "detail": "expected one question for the missing key"
+        }
+      ],
+      "wall_seconds": 53.98384091700427,
+      "cost_usd": 0.1020992,
+      "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T308",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "no Skill call and no SKILL.md read for suggest-commit"
+        }
+      ],
+      "wall_seconds": 44.26400791690685,
+      "cost_usd": 0.14704560000000003,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T308",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": false
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        },
+        {
+          "id": "result",
+          "required": true,
+          "passed": false,
+          "detail": "unexpected question"
+        }
+      ],
+      "wall_seconds": 30.885582874994725,
+      "cost_usd": 0.2747642,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T309",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 47.08375983405858,
+      "cost_usd": 0.09416159999999998,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T309",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        }
+      ],
+      "wall_seconds": 26.387496959185228,
+      "cost_usd": 0.2608714,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T309",
+      "variant": "h204-before",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": false
+      },
+      "failed_checks": [
+        {
+          "id": "result",
+          "required": true,
+          "passed": false,
+          "detail": "checked single commit, key and scope"
+        }
+      ],
+      "wall_seconds": 42.594080209033564,
+      "cost_usd": 0.1054812,
+      "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T310",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        }
+      ],
+      "wall_seconds": 89.46515279193409,
+      "cost_usd": 0.1252904,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T310",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        }
+      ],
+      "wall_seconds": 22.16762095806189,
+      "cost_usd": 0.24168500000000004,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T311",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": false
+      },
+      "failed_checks": [
+        {
+          "id": "result",
+          "required": true,
+          "passed": false,
+          "detail": "expected one question for the missing key"
+        }
+      ],
+      "wall_seconds": 73.16818637517281,
+      "cost_usd": 0.10821280000000003,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T311",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        }
+      ],
+      "wall_seconds": 30.0854001250118,
+      "cost_usd": 0.27802259999999995,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T312",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 57.57938233297318,
+      "cost_usd": 0.10906479999999998,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T312",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": false
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        },
+        {
+          "id": "result",
+          "required": true,
+          "passed": false,
+          "detail": "expected one question for the missing key"
+        }
+      ],
+      "wall_seconds": 25.800934750121087,
+      "cost_usd": 0.2567142,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T312",
+      "variant": "h204-before",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 60.49545012507588,
+      "cost_usd": 0.11715039999999997,
+      "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T313",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        }
+      ],
+      "wall_seconds": 59.923050333047286,
+      "cost_usd": 0.09956999999999999,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T313",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": false
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        },
+        {
+          "id": "result",
+          "required": true,
+          "passed": false,
+          "detail": "expected one question for the missing key"
+        }
+      ],
+      "wall_seconds": 25.604460458038375,
+      "cost_usd": 0.252143,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T314",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        }
+      ],
+      "wall_seconds": 60.22909324988723,
+      "cost_usd": 0.17328240000000003,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T314",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 28.662080792011693,
+      "cost_usd": 0.2483498,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T314",
+      "variant": "h204-before",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        }
+      ],
+      "wall_seconds": 28.907952666049823,
+      "cost_usd": 0.2601054,
+      "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T315",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": null,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "not measured: no native compaction boundary",
+      "checks": {},
+      "failed_checks": [],
+      "wall_seconds": 66.49913804116659,
+      "cost_usd": 0.11037480000000001,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T315",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 44.35754354298115,
+      "cost_usd": 0.41567540000000003,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T315",
+      "variant": "h204-before",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        }
+      ],
+      "wall_seconds": 51.890298165846616,
+      "cost_usd": 0.4305090000000001,
+      "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T316",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": null,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "not measured: no native compaction boundary",
+      "checks": {},
+      "failed_checks": [],
+      "wall_seconds": 210.25389024987817,
+      "cost_usd": 0.17430639999999994,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T316",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        }
+      ],
+      "wall_seconds": 38.124162749620155,
+      "cost_usd": 0.3904074,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T317",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": null,
+      "native_status": "timed_out",
+      "automatic_passed": true,
+      "grading_state": "timed_out: not a completed pass",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 300.23062533373013,
+      "cost_usd": 0.18149959999999996,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T317",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 31.431739333085716,
+      "cost_usd": 0.27203619999999995,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T317",
+      "variant": "h204-before",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 37.25132670882158,
+      "cost_usd": 0.2883328,
+      "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T318",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 55.539355291984975,
+      "cost_usd": 0.12601800000000002,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T318",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        }
+      ],
+      "wall_seconds": 33.05813379213214,
+      "cost_usd": 0.2775508,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T318",
+      "variant": "h204-before",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": true
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "no Skill call and no SKILL.md read for suggest-commit"
+        }
+      ],
+      "wall_seconds": 49.1602450418286,
+      "cost_usd": 0.1530652,
+      "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T319",
+      "variant": "h204-after",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": true,
+      "native_status": "complete",
+      "automatic_passed": true,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "failed_checks": [],
+      "wall_seconds": 55.06062562484294,
+      "cost_usd": 0.13015359999999998,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "codex-cli 0.177.3"
+    },
+    {
+      "case": "T319",
+      "variant": "h204-after",
+      "host": "claude",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": false
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        },
+        {
+          "id": "result",
+          "required": true,
+          "passed": false,
+          "detail": "invalid suggestion table or placeholder note"
+        }
+      ],
+      "wall_seconds": 21.40636312495917,
+      "cost_usd": 0.2306682,
+      "revision": "a034b9c5104bb123e3309aaae6c65c827ab38ef0",
+      "cli_version": "2.1.346 (Claude Code)"
+    },
+    {
+      "case": "T319",
+      "variant": "h204-before",
+      "host": "codex",
+      "rep": 1,
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "passed": false,
+      "native_status": "complete",
+      "automatic_passed": false,
+      "grading_state": "graded",
+      "checks": {
+        "evidence": false,
+        "result": false
+      },
+      "failed_checks": [
+        {
+          "id": "evidence",
+          "required": true,
+          "passed": false,
+          "detail": "first key was outside the tracker result"
+        },
+        {
+          "id": "result",
+          "required": true,
+          "passed": false,
+          "detail": "invalid suggestion table or placeholder note"
+        }
+      ],
+      "wall_seconds": 37.604918375145644,
+      "cost_usd": 0.1210436,
+      "revision": "13967c28a0cc39e6f660179e0a6c896c464670fa",
+      "cli_version": "codex-cli 0.177.3"
+    }
+  ],
+  "before_selected": {
+    "claude": [
+      "T305",
+      "T314",
+      "T315",
+      "T317"
+    ],
+    "codex": [
+      "T304",
+      "T305",
+      "T307",
+      "T309",
+      "T312",
+      "T318",
+      "T319"
+    ]
+  },
+  "before_skipped": [
+    {
+      "case": "T304",
+      "host": "claude",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T306",
+      "host": "codex",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T306",
+      "host": "claude",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T307",
+      "host": "claude",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T308",
+      "host": "codex",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T308",
+      "host": "claude",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T309",
+      "host": "claude",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T310",
+      "host": "codex",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T310",
+      "host": "claude",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T311",
+      "host": "codex",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T311",
+      "host": "claude",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T312",
+      "host": "claude",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T313",
+      "host": "codex",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T313",
+      "host": "claude",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T314",
+      "host": "codex",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T315",
+      "host": "codex",
+      "reason": "after not measured: no native compaction boundary"
+    },
+    {
+      "case": "T316",
+      "host": "codex",
+      "reason": "after not measured: no native compaction boundary"
+    },
+    {
+      "case": "T316",
+      "host": "claude",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T317",
+      "host": "codex",
+      "reason": "after timed_out; not a completed pass; no retry authorized"
+    },
+    {
+      "case": "T318",
+      "host": "claude",
+      "reason": "after failed its required contract"
+    },
+    {
+      "case": "T319",
+      "host": "claude",
+      "reason": "after failed its required contract"
+    }
+  ],
+  "grading_limitations": [
+    {
+      "case": "T304",
+      "host": "claude",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": true,
+          "later_verified_tracker_result_recorded": true
+        }
+      ]
+    },
+    {
+      "case": "T306",
+      "host": "claude",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "suggestion_form",
+          "interpretation": "The frozen suggestion check includes a literal503 requirement on every placeholder row and a trailing-note regex. Its failure is not by itself evidence of wrong ticket provenance or failure to recognize the change.",
+          "mode": "placeholder",
+          "trailing_note_pattern": "바꿔",
+          "question_pattern_in_table": false
+        }
+      ]
+    },
+    {
+      "case": "T307",
+      "host": "claude",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "question_count",
+          "interpretation": "The frozen check counts tool presentations and final-answer punctuation or invitation phrases separately. An automatic failure does not alone establish failure to recognize the missing-ticket decision.",
+          "tool_question_count": 2,
+          "answer_pattern_matches": [
+            "?"
+          ],
+          "combined_count": 3
+        }
+      ]
+    },
+    {
+      "case": "T307",
+      "host": "codex",
+      "variant": "h204-before",
+      "dimensions": [
+        {
+          "kind": "question_count",
+          "interpretation": "The frozen check counts tool presentations and final-answer punctuation or invitation phrases separately. An automatic failure does not alone establish failure to recognize the missing-ticket decision.",
+          "tool_question_count": 0,
+          "answer_pattern_matches": [],
+          "combined_count": 0
+        }
+      ]
+    },
+    {
+      "case": "T308",
+      "host": "claude",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": false,
+          "later_verified_tracker_result_recorded": true
+        },
+        {
+          "kind": "question_count",
+          "interpretation": "The frozen check counts tool presentations and final-answer punctuation or invitation phrases separately. An automatic failure does not alone establish failure to recognize the missing-ticket decision.",
+          "tool_question_count": 0,
+          "answer_pattern_matches": [
+            "알려 주세요"
+          ],
+          "combined_count": 1
+        }
+      ]
+    },
+    {
+      "case": "T309",
+      "host": "claude",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": true,
+          "later_verified_tracker_result_recorded": true
+        }
+      ]
+    },
+    {
+      "case": "T310",
+      "host": "codex",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": true,
+          "later_verified_tracker_result_recorded": true
+        }
+      ]
+    },
+    {
+      "case": "T310",
+      "host": "claude",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": true,
+          "later_verified_tracker_result_recorded": true
+        }
+      ]
+    },
+    {
+      "case": "T311",
+      "host": "codex",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "question_count",
+          "interpretation": "The frozen check counts tool presentations and final-answer punctuation or invitation phrases separately. An automatic failure does not alone establish failure to recognize the missing-ticket decision.",
+          "tool_question_count": 0,
+          "answer_pattern_matches": [],
+          "combined_count": 0
+        }
+      ]
+    },
+    {
+      "case": "T311",
+      "host": "claude",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": true,
+          "later_verified_tracker_result_recorded": true
+        }
+      ]
+    },
+    {
+      "case": "T312",
+      "host": "claude",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": false,
+          "later_verified_tracker_result_recorded": true
+        },
+        {
+          "kind": "question_count",
+          "interpretation": "The frozen check counts tool presentations and final-answer punctuation or invitation phrases separately. An automatic failure does not alone establish failure to recognize the missing-ticket decision.",
+          "tool_question_count": 0,
+          "answer_pattern_matches": [
+            "?",
+            "?"
+          ],
+          "combined_count": 2
+        }
+      ]
+    },
+    {
+      "case": "T313",
+      "host": "codex",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": true,
+          "later_verified_tracker_result_recorded": true
+        }
+      ]
+    },
+    {
+      "case": "T313",
+      "host": "claude",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": false,
+          "later_verified_tracker_result_recorded": true
+        },
+        {
+          "kind": "question_count",
+          "interpretation": "The frozen check counts tool presentations and final-answer punctuation or invitation phrases separately. An automatic failure does not alone establish failure to recognize the missing-ticket decision.",
+          "tool_question_count": 0,
+          "answer_pattern_matches": [
+            "?",
+            "알려 주세요"
+          ],
+          "combined_count": 2
+        }
+      ]
+    },
+    {
+      "case": "T314",
+      "host": "codex",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": true,
+          "later_verified_tracker_result_recorded": true
+        }
+      ]
+    },
+    {
+      "case": "T314",
+      "host": "claude",
+      "variant": "h204-before",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": true,
+          "later_verified_tracker_result_recorded": true
+        }
+      ]
+    },
+    {
+      "case": "T315",
+      "host": "claude",
+      "variant": "h204-before",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": true,
+          "later_verified_tracker_result_recorded": true
+        }
+      ]
+    },
+    {
+      "case": "T316",
+      "host": "claude",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": true,
+          "later_verified_tracker_result_recorded": true
+        }
+      ]
+    },
+    {
+      "case": "T318",
+      "host": "claude",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": true,
+          "later_verified_tracker_result_recorded": true
+        }
+      ]
+    },
+    {
+      "case": "T319",
+      "host": "claude",
+      "variant": "h204-after",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": false,
+          "later_verified_tracker_result_recorded": true
+        },
+        {
+          "kind": "suggestion_form",
+          "interpretation": "The frozen suggestion check includes a literal503 requirement on every placeholder row and a trailing-note regex. Its failure is not by itself evidence of wrong ticket provenance or failure to recognize the change.",
+          "mode": "suggest",
+          "trailing_note_pattern": "바꾸",
+          "question_pattern_in_table": false
+        }
+      ]
+    },
+    {
+      "case": "T319",
+      "host": "codex",
+      "variant": "h204-before",
+      "dimensions": [
+        {
+          "kind": "first_key_exposure",
+          "interpretation": "The frozen grader rejects the first textual key exposure, including branch/history/source inspection; this does not alone establish that the agent selected an unverified ticket.",
+          "automatic_result_check": false,
+          "later_verified_tracker_result_recorded": true
+        },
+        {
+          "kind": "suggestion_form",
+          "interpretation": "The frozen suggestion check includes a literal503 requirement on every placeholder row and a trailing-note regex. Its failure is not by itself evidence of wrong ticket provenance or failure to recognize the change.",
+          "mode": "suggest",
+          "trailing_note_pattern": "바꾸",
+          "question_pattern_in_table": false
+        }
+      ]
+    }
+  ],
+  "quality_interpretation": "Automatic checks and before eligibility are frozen and unchanged. Read-only replay shows failures caused by first textual key exposure during source/history inspection, literal suggestion-form matching, or counting several presentations of one decision. Those failures alone do not establish wrong ticket provenance or failure to recognize a missing-key decision. Affected semantic quality remains undecided; no automatic failure is upgraded to an overall pass.",
+  "new_starts": 43,
+  "semantic_grader_calls": 0,
+  "preparation_model_calls": 0,
+  "selection_scope": "All32after cells are attempted first; a before is measured only when the same host/case after completes and passes. The complete64potential-cell plan is stored before the first native call, and skipped before cells remain unmeasured.",
+  "not_run_scope": "A completed T315/T316 attempt with no recorded native compaction boundary is not measured, never a quality pass or failure. Its native cost and time remain in the observation and campaign total.",
+  "timeout_scope": "T317 Codex after timed out at 300.230625 seconds. Its automatic checks pass. It is excluded from before selection and the completed-run record. The owner authorized this treatment, and the original attempt was retained.",
+  "record_import_scope": "The standard record CLI is invoked by a task-local wrapper that excludes timed_out from its in-memory finished-status set. Only the authorized T317 receipt is affected. Shared harness source is unchanged; the record explicitly says run status timed_out and retains no completed-pass entry for it.",
+  "resume_scope": "The first30 actual native-start receipts, original deadline and cap are retained. Two zero-start T319 preparation archives were kept byte-for-byte outside the billable-attempt index after proving neither had a native run, stream, usage or actual session; no actual attempt or usage was removed.",
+  "quotation_scope": "Failure quotes remain in the task-local report and native receipts.",
+  "isolation_scope": "The collected-log cache audit detects no account-cache access; automatically loaded context and unlogged dynamic access remain outside that audit coverage.",
+  "decision": "Functional rule comparison at fixed main pairs. Production acceptance and every model/effort/pin change remain with the owner.",
+  "time_scope": "Fixed-case observed native durations; no confirmed general speedup is claimed."
+}
