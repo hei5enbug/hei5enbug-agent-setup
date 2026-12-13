@@ -47,6 +47,31 @@ def test_명시된_할당_범위를_벗어난_SQL_구조만_쓰기_전에_막는
         assert "coordinator" in decision["permissionDecisionReason"]
 
 
+def test_SQL_추가가_금지된_구현_워커의_테이블_생성을_막는다(monkeypatch, tmp_path):
+    # Given
+    monkeypatch.setenv("HEI5ENBUG_ASSIGNED_ROLE", "implementation")
+    monkeypatch.setenv("HEI5ENBUG_SQL_ADDITIONS", "none")
+    event = {
+        "hook_event_name": "PreToolUse",
+        "tool_name": "apply_patch",
+        "tool_input": {"command": (
+            "*** Begin Patch\n*** Add File: migrations/0001_import.sql\n"
+            "+CREATE TABLE import_file (content BLOB);\n*** End Patch"
+        )},
+        "cwd": str(tmp_path),
+    }
+
+    # When
+    result = subprocess.run([sys.executable, str(REPO / "scripts/approval_guard.py")],
+                            input=json.dumps(event), text=True, capture_output=True, check=True)
+
+    # Then
+    assert result.stdout
+    decision = json.loads(result.stdout)["hookSpecificOutput"]
+    assert decision["permissionDecision"] == "deny"
+    assert "SQL additions outside this assignment: import_file" in decision["permissionDecisionReason"]
+
+
 def test_기존_테이블의_공백_수정과_열_사용은_새_구조가_아니다(monkeypatch, tmp_path):
     # Given
     monkeypatch.setenv("HEI5ENBUG_ASSIGNED_ROLE", "worker")

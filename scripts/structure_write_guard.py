@@ -94,7 +94,8 @@ def tool_additions(event: dict) -> set[str]:
 
 def denial(event: dict) -> str | None:
     scope = os.environ.get(SCOPE_ENV, "")
-    if not scope or os.environ.get("HEI5ENBUG_ASSIGNED_ROLE") not in {"worker", "hei5enbug-agent-setup:worker"}:
+    role = os.environ.get("HEI5ENBUG_ASSIGNED_ROLE")
+    if not scope or role not in {"worker", "hei5enbug-agent-setup:worker", "implementation"}:
         return None
     if event.get("hook_event_name") != "PreToolUse":
         return None

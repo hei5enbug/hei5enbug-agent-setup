@@ -22,6 +22,7 @@ from approval_state_store import session_key, state_dir
 
 SCRIPT = "code_comment_hook.py"
 PHASE = re.compile(r"#\s*(given|when|then)\b", re.IGNORECASE)
+HANGUL = re.compile(r"[가-힣ᄀ-ᇿ㄰-㆏]")
 DIRECTIVE = re.compile(
     r"#(?:!|:|\s*(?:noqa\b|nosec\b|type:|pyright:|mypy:|pylint:|ruff:|flake8:|fmt:|isort:|pragma:|"
     r"yapf:|coding[:=]|-\*-.*coding[:=]|SPDX-(?:License-Identifier|FileCopyrightText):|"
@@ -247,7 +248,9 @@ def findings_for(name, previous, current, documents=lambda: set()):
         description = ast.get_docstring(function)
         test = test_file and function.name.startswith("test_")
         markers = [match[1].lower() for token in after_comments[n] if (match := PHASE.match(token.string))]
-        if test and n in new_functions and (not description or markers != ["given", "when", "then"]):
+        if test and n in new_functions and (
+            markers != ["given", "when", "then"] or not (description or HANGUL.search(function.name))
+        ):
             yield f"{name}: {n} needs a runner-visible description and given, when, then markers."
         old = previous_functions.get(n)
         old_description = ast.get_docstring(old) if old else None

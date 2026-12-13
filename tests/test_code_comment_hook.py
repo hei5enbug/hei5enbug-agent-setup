@@ -98,6 +98,27 @@ def test_stop_checks_edited_python_files(repository, tmp_path, drop_render_comme
         assert result == {}
 
 
+@pytest.mark.parametrize("then_marker", ["    # then\n", ""])
+def test_한국어_이름이_있는_새_테스트도_단계_표식이_모두_있어야_통과한다(repository, tmp_path, then_marker):
+    # given
+    state = tmp_path / "state"
+    run_hook("UserPromptSubmit", repository, state)
+    test_source = TEST_SOURCE.replace("test_parse", "test_문자열의_공백을_정리한다")
+    test_source = test_source.replace('    """문자열의 공백을 정리한다."""\n', "")
+    test_source = test_source.replace("    # then\n", then_marker)
+    (repository / "test_notes.py").write_text(test_source, encoding="utf-8")
+
+    # when
+    result = run_hook("Stop", repository, state)
+
+    # then
+    if then_marker:
+        assert result == {}
+    else:
+        assert result["decision"] == "block"
+        assert "given, when, then markers" in result["reason"]
+
+
 def test_stop_ignores_preexisting_edits(repository, tmp_path):
     """작업을 시작하기 전에 수정된 파일은 종료 훅이 건드리지 않는다."""
     # given

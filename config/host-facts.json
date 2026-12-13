@@ -578,7 +578,8 @@
       "verification_scope": "Official command hook contract checked with Codex CLI 0.177.3 installed. The plugin launcher was replayed locally with the continuation payloads without a model call.",
       "verified_on": "2026-12-13",
       "lines": [
-        {"file": "docs/guards.md", "contains": "a `Stop` hook can request a continuation by returning `decision: \"block\"` with a reason."}
+        {"file": "docs/guards.md", "contains": "a `Stop` hook can request a continuation by returning `decision: \"block\"` with a reason."},
+        {"file": "docs/guards.md", "contains": "On Codex, it returns `decision: \"block\"` to request a continuation."}
       ]
     },
     {
@@ -604,7 +605,8 @@
       "verification_scope": "Official Stop input lists stop_hook_active. Installed version 2.1.345. The native consecutive-continuation cap still applies.",
       "verified_on": "2026-12-11",
       "lines": [
-        {"file": "scripts/question_guard.py", "contains": "\"hookEventName\": \"Stop\", \"additionalContext\": reason"}
+        {"file": "scripts/question_guard.py", "contains": "\"hookEventName\": \"Stop\", \"additionalContext\": reason"},
+        {"file": "docs/guards.md", "contains": "On Claude Code, the hook returns `additionalContext` with the feedback."}
       ]
     },
     {
