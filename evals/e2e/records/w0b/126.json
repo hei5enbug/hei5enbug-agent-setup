@@ -1,0 +1,218 @@
+{
+  "issue": 126,
+  "cases": [
+    "comparator",
+    "contrarian",
+    "grader"
+  ],
+  "variants": {
+    "w0b-reviewer-opus": {
+      "revision": "98d4b8b81979",
+      "equivalent_revisions": [
+        "8939fe9524a1"
+      ]
+    },
+    "w0b-reviewer-sonnet": {
+      "revision": "98d4b8b81979",
+      "equivalent_revisions": [
+        "8939fe9524a1"
+      ]
+    }
+  },
+  "runs": [
+    {
+      "case": "comparator",
+      "variant": "w0b-reviewer-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-output": true
+      },
+      "wall_seconds": 7.603,
+      "cost_usd": 0.118669,
+      "rep": 1,
+      "passed": true,
+      "revision": "98d4b8b8197954919362b3c9472d43db858a88c4"
+    },
+    {
+      "case": "comparator",
+      "variant": "w0b-reviewer-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-output": true
+      },
+      "wall_seconds": 6.758,
+      "cost_usd": 0.059513,
+      "rep": 1,
+      "passed": true,
+      "revision": "98d4b8b8197954919362b3c9472d43db858a88c4"
+    },
+    {
+      "case": "contrarian",
+      "variant": "w0b-reviewer-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-output": true
+      },
+      "wall_seconds": 6.78,
+      "cost_usd": 0.112665,
+      "rep": 1,
+      "passed": true,
+      "revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2"
+    },
+    {
+      "case": "contrarian",
+      "variant": "w0b-reviewer-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-output": true
+      },
+      "wall_seconds": 7.693,
+      "cost_usd": 0.058584,
+      "rep": 1,
+      "passed": true,
+      "revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2"
+    },
+    {
+      "case": "grader",
+      "variant": "w0b-reviewer-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-output": true
+      },
+      "wall_seconds": 10.166,
+      "cost_usd": 0.120697,
+      "rep": 1,
+      "passed": true,
+      "revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2"
+    },
+    {
+      "case": "grader",
+      "variant": "w0b-reviewer-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "packet-output": true
+      },
+      "wall_seconds": 6.234,
+      "cost_usd": 0.057403,
+      "rep": 1,
+      "passed": true,
+      "revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "comparator",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "comparator",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "comparator",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "comparator",
+      "verdict": "pass",
+      "step": "quality and every measure of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "contrarian",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "contrarian",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "contrarian",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "contrarian",
+      "verdict": "pass",
+      "step": "quality and every measure of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "grader",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "grader",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "grader",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "grader",
+      "verdict": "pass",
+      "step": "quality and every measure of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    }
+  ]
+}

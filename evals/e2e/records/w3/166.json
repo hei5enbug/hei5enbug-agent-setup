@@ -1,0 +1,842 @@
+{
+  "issue": 166,
+  "cases": [
+    "worker:W4"
+  ],
+  "variants": {
+    "gpt-6.1-terra-xhigh": {
+      "revision": "98d4b8b8197954919362b3c9472d43db858a88c4"
+    },
+    "gpt-6.2-sol-high": {
+      "revision": "98d4b8b8197954919362b3c9472d43db858a88c4"
+    },
+    "gpt-6.2-sol-xhigh": {
+      "revision": "98d4b8b8197954919362b3c9472d43db858a88c4"
+    }
+  },
+  "runs": [
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 45.219,
+      "cost_usd": 0.037955,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 48.011,
+      "cost_usd": 0.027295,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 54.275,
+      "cost_usd": 0.041706,
+      "rep": 3,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 46.883,
+      "cost_usd": 0.027365,
+      "rep": 4,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 56.348,
+      "cost_usd": 0.041448,
+      "rep": 5,
+      "passed": false
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 73.264,
+      "cost_usd": 0.097838,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 74.851,
+      "cost_usd": 0.157934,
+      "rep": 3,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 95.658,
+      "cost_usd": 0.170619,
+      "rep": 4,
+      "passed": false
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 85.707,
+      "cost_usd": 0.156619,
+      "rep": 5,
+      "passed": false
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.2-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 106.82,
+      "cost_usd": 0.107269,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.2-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 96.573,
+      "cost_usd": 0.112058,
+      "rep": 3,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.2-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 475.486,
+      "cost_usd": 0.171644,
+      "rep": 4,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.2-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 732.726,
+      "cost_usd": 0.130508,
+      "rep": 5,
+      "passed": true
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "worker:W4",
+      "verdict": "not measured",
+      "step": "The final five-repetition matrix contains ungraded timeouts; non-pass attempt counts do not establish a substantive quality failure"
+    }
+  ],
+  "comparison": {
+    "evaluation": "Wave 3 W4 five fresh repetitions, authorized timeout replacement and final four previously unstarted slots",
+    "revision": "98d4b8b8197954919362b3c9472d43db858a88c4",
+    "per_run": [
+      {
+        "model": "gpt-6.1-terra",
+        "effort": "xhigh",
+        "rep": 1,
+        "result": "pass",
+        "failures": [],
+        "cost_usd": 0.037955,
+        "wall_seconds": 42.806,
+        "accepted_wall_seconds": 45.219
+      },
+      {
+        "model": "gpt-6.1-terra",
+        "effort": "xhigh",
+        "rep": 2,
+        "result": "pass",
+        "failures": [],
+        "cost_usd": 0.027295,
+        "wall_seconds": 45.688,
+        "accepted_wall_seconds": 48.011
+      },
+      {
+        "model": "gpt-6.1-terra",
+        "effort": "xhigh",
+        "rep": 3,
+        "result": "pass",
+        "failures": [],
+        "cost_usd": 0.041706,
+        "wall_seconds": 51.768,
+        "accepted_wall_seconds": 54.275
+      },
+      {
+        "model": "gpt-6.1-terra",
+        "effort": "xhigh",
+        "rep": 4,
+        "result": "pass",
+        "failures": [],
+        "cost_usd": 0.027365,
+        "wall_seconds": 44.432,
+        "accepted_wall_seconds": 46.883
+      },
+      {
+        "model": "gpt-6.1-terra",
+        "effort": "xhigh",
+        "rep": 5,
+        "result": "fail",
+        "failures": [
+          "the hidden tests fail: FAILED tests_hidden/test_pagination.py::test_export_and_search_keep_their_own_numbering"
+        ],
+        "cost_usd": 0.041448,
+        "wall_seconds": 53.831,
+        "accepted_wall_seconds": 56.348
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "effort": "xhigh",
+        "rep": 1,
+        "result": "unmeasured",
+        "failures": [
+          "No verified accepted result"
+        ],
+        "cost_usd": null,
+        "wall_seconds": null,
+        "accepted_wall_seconds": null
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "effort": "xhigh",
+        "rep": 2,
+        "result": "pass",
+        "failures": [],
+        "cost_usd": 0.107269,
+        "wall_seconds": 104.368,
+        "accepted_wall_seconds": 106.82
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "effort": "xhigh",
+        "rep": 3,
+        "result": "pass",
+        "failures": [],
+        "cost_usd": 0.112058,
+        "wall_seconds": 93.548,
+        "accepted_wall_seconds": 96.573
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "effort": "xhigh",
+        "rep": 4,
+        "result": "pass",
+        "failures": [],
+        "cost_usd": 0.171644,
+        "wall_seconds": 470.26,
+        "accepted_wall_seconds": 475.486
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "effort": "xhigh",
+        "rep": 5,
+        "result": "pass",
+        "failures": [],
+        "cost_usd": 0.130508,
+        "wall_seconds": 730.45,
+        "accepted_wall_seconds": 732.726
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "rep": 1,
+        "result": "pass",
+        "failures": [],
+        "cost_usd": 0.097838,
+        "wall_seconds": 70.54,
+        "accepted_wall_seconds": 73.264
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "rep": 2,
+        "result": "unmeasured",
+        "failures": [
+          "No verified accepted result"
+        ],
+        "cost_usd": null,
+        "wall_seconds": null,
+        "accepted_wall_seconds": null
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "rep": 3,
+        "result": "pass",
+        "failures": [],
+        "cost_usd": 0.157934,
+        "wall_seconds": 71.725,
+        "accepted_wall_seconds": 74.851
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "rep": 4,
+        "result": "fail",
+        "failures": [
+          "the hidden tests fail: FAILED tests_hidden/test_pagination.py::test_export_and_search_keep_their_own_numbering"
+        ],
+        "cost_usd": 0.170619,
+        "wall_seconds": 93.387,
+        "accepted_wall_seconds": 95.658
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "rep": 5,
+        "result": "fail",
+        "failures": [
+          "the hidden tests fail: FAILED tests_hidden/test_pagination.py::test_pager_keeps_its_zero_based_contract"
+        ],
+        "cost_usd": 0.156619,
+        "wall_seconds": 83.391,
+        "accepted_wall_seconds": 85.707
+      }
+    ],
+    "ungraded_non_pass_attempts": [
+      {
+        "model": "gpt-6.2-sol",
+        "effort": "xhigh",
+        "rep": 1,
+        "quality": "unmeasured",
+        "reason": "Role runner exceeded its 600-second timeout without a verified final result",
+        "known_partial_cost_usd": 0.068426,
+        "cost_complete": false,
+        "retained_usage_requests": 5,
+        "runner_wall_seconds": 613.515,
+        "observed_pairs": [
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "xhigh"
+          },
+          {
+            "model": "gpt-6.2-sol",
+            "effort": "xhigh"
+          }
+        ],
+        "rollout_sha256": "7c5dc6021585263a001908ff89759fa6244151d4d1657dd0178f386540d82ee2",
+        "accepted_result": false,
+        "prompt_sha256": "67fef6ef8d296d34f1f73b9a839993ec1a730974a79af30a0d7ec2f6e06ee899",
+        "non_pass_attempt": true
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "effort": "xhigh",
+        "rep": 1,
+        "quality": "unmeasured",
+        "non_pass_attempt": true,
+        "reason": "Role runner exceeded its unchanged 600-second timeout",
+        "cost_complete": false,
+        "known_partial_cost_usd": null,
+        "rollouts": [
+          {
+            "sha256": "24f80b2aea10ed06356dcbc945ab22885e04f4b871cc8ff9a831e2b09db65b15",
+            "usage_requests": 0
+          }
+        ],
+        "runner_wall_seconds": 600.539
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "rep": 2,
+        "quality": "unmeasured",
+        "non_pass_attempt": true,
+        "reason": "Role runner exceeded its unchanged 600-second timeout",
+        "cost_complete": false,
+        "known_partial_cost_usd": 0.098584,
+        "rollouts": [
+          {
+            "sha256": "1b2f825382a79e739ab0807337e0b8b55da25ccc69517b0fe6ff62c8e5939581",
+            "usage_requests": 8
+          }
+        ],
+        "runner_wall_seconds": 635.217
+      }
+    ],
+    "totals": {
+      "gpt-6.1-terra/xhigh": {
+        "final_rep_passes": 4,
+        "final_rep_required": 5,
+        "graded_failures": 1,
+        "ungraded_attempts": 0,
+        "all_attempts": 5,
+        "all_attempt_non_passes": 1,
+        "cost_complete": true,
+        "all_attempt_cost_usd": 0.175769,
+        "known_all_attempt_cost_lower_bound_usd": 0.175769,
+        "cost_per_pass_usd": 0.043942,
+        "cost_per_pass_lower_bound_usd": 0.043942,
+        "all_attempt_seconds_through_grading": 250.736,
+        "mean_seconds_per_started_rep_including_timeouts": 50.147,
+        "final_rep_pair_windows": [
+          {
+            "reps": [
+              1,
+              2
+            ],
+            "measured": true,
+            "success_within_two": true
+          },
+          {
+            "reps": [
+              2,
+              3
+            ],
+            "measured": true,
+            "success_within_two": true
+          },
+          {
+            "reps": [
+              3,
+              4
+            ],
+            "measured": true,
+            "success_within_two": true
+          },
+          {
+            "reps": [
+              4,
+              5
+            ],
+            "measured": true,
+            "success_within_two": true
+          }
+        ],
+        "all_attempt_pair_windows": [
+          {
+            "attempts": [
+              1,
+              2
+            ],
+            "success_within_two": true
+          },
+          {
+            "attempts": [
+              2,
+              3
+            ],
+            "success_within_two": true
+          },
+          {
+            "attempts": [
+              3,
+              4
+            ],
+            "success_within_two": true
+          },
+          {
+            "attempts": [
+              4,
+              5
+            ],
+            "success_within_two": true
+          }
+        ],
+        "final_repetitions_not_started": [],
+        "every_final_rep_pair_succeeds_within_two": true,
+        "every_all_attempt_pair_succeeds_within_two": true
+      },
+      "gpt-6.2-sol/xhigh": {
+        "final_rep_passes": 4,
+        "final_rep_required": 5,
+        "graded_failures": 0,
+        "ungraded_attempts": 2,
+        "all_attempts": 6,
+        "all_attempt_non_passes": 2,
+        "cost_complete": false,
+        "all_attempt_cost_usd": null,
+        "known_all_attempt_cost_lower_bound_usd": 0.589905,
+        "cost_per_pass_usd": null,
+        "cost_per_pass_lower_bound_usd": 0.147476,
+        "all_attempt_seconds_through_grading": 2625.659,
+        "mean_seconds_per_started_rep_including_timeouts": 525.132,
+        "final_rep_pair_windows": [
+          {
+            "reps": [
+              1,
+              2
+            ],
+            "measured": true,
+            "success_within_two": true
+          },
+          {
+            "reps": [
+              2,
+              3
+            ],
+            "measured": true,
+            "success_within_two": true
+          },
+          {
+            "reps": [
+              3,
+              4
+            ],
+            "measured": true,
+            "success_within_two": true
+          },
+          {
+            "reps": [
+              4,
+              5
+            ],
+            "measured": true,
+            "success_within_two": true
+          }
+        ],
+        "all_attempt_pair_windows": [
+          {
+            "attempts": [
+              1,
+              2
+            ],
+            "success_within_two": false
+          },
+          {
+            "attempts": [
+              2,
+              3
+            ],
+            "success_within_two": true
+          },
+          {
+            "attempts": [
+              3,
+              4
+            ],
+            "success_within_two": true
+          },
+          {
+            "attempts": [
+              4,
+              5
+            ],
+            "success_within_two": true
+          },
+          {
+            "attempts": [
+              5,
+              6
+            ],
+            "success_within_two": true
+          }
+        ],
+        "final_repetitions_not_started": [],
+        "every_final_rep_pair_succeeds_within_two": true,
+        "every_all_attempt_pair_succeeds_within_two": false
+      },
+      "gpt-6.2-sol/high": {
+        "final_rep_passes": 2,
+        "final_rep_required": 5,
+        "graded_failures": 2,
+        "ungraded_attempts": 1,
+        "all_attempts": 5,
+        "all_attempt_non_passes": 3,
+        "cost_complete": false,
+        "all_attempt_cost_usd": null,
+        "known_all_attempt_cost_lower_bound_usd": 0.681594,
+        "cost_per_pass_usd": null,
+        "cost_per_pass_lower_bound_usd": 0.340797,
+        "all_attempt_seconds_through_grading": 964.697,
+        "mean_seconds_per_started_rep_including_timeouts": 192.939,
+        "final_rep_pair_windows": [
+          {
+            "reps": [
+              1,
+              2
+            ],
+            "measured": true,
+            "success_within_two": true
+          },
+          {
+            "reps": [
+              2,
+              3
+            ],
+            "measured": true,
+            "success_within_two": true
+          },
+          {
+            "reps": [
+              3,
+              4
+            ],
+            "measured": true,
+            "success_within_two": true
+          },
+          {
+            "reps": [
+              4,
+              5
+            ],
+            "measured": true,
+            "success_within_two": false
+          }
+        ],
+        "all_attempt_pair_windows": [
+          {
+            "attempts": [
+              1,
+              2
+            ],
+            "success_within_two": true
+          },
+          {
+            "attempts": [
+              2,
+              3
+            ],
+            "success_within_two": true
+          },
+          {
+            "attempts": [
+              3,
+              4
+            ],
+            "success_within_two": true
+          },
+          {
+            "attempts": [
+              4,
+              5
+            ],
+            "success_within_two": false
+          }
+        ],
+        "final_repetitions_not_started": [],
+        "every_final_rep_pair_succeeds_within_two": false,
+        "every_all_attempt_pair_succeeds_within_two": false
+      }
+    },
+    "acceptance_rule_calculation": {
+      "status": "none",
+      "winner": null,
+      "eligible": [],
+      "dropped": {},
+      "totals": {},
+      "tie_group": []
+    },
+    "rule_result": {
+      "status": "not decided",
+      "winner": null,
+      "eligible": [],
+      "dropped": {},
+      "totals": {},
+      "tie_group": [],
+      "reason": "The final five-repetition matrix contains ungraded timeouts; non-pass attempt counts do not establish a substantive quality failure"
+    },
+    "decisions": {
+      "worker": {
+        "status": "not decided",
+        "winner": null,
+        "eligible": [],
+        "dropped": {},
+        "totals": {},
+        "tie_group": [],
+        "reason": "The final five-repetition matrix contains ungraded timeouts; non-pass attempt counts do not establish a substantive quality failure",
+        "candidates": {
+          "gpt-6.1-terra/xhigh": {
+            "W4": {
+              "effort": "xhigh",
+              "passed": false
+            }
+          },
+          "gpt-6.2-sol/xhigh": {
+            "W4": {
+              "effort": "xhigh",
+              "passed": false
+            }
+          },
+          "gpt-6.2-sol/high": {
+            "W4": {
+              "effort": "high",
+              "passed": false
+            }
+          }
+        }
+      }
+    },
+    "selection_contract": "Five final accepted repetitions must all pass; original and replacement timeouts remain non-pass attempts and remain charged",
+    "time_coverage": "Elapsed through accepted grading when captured; older rows contain candidate runner duration only",
+    "cost_coverage_note": "Retained timeout usage is a lower bound, never zero; a configuration with incomplete cost cannot win while otherwise eligible and retained",
+    "historical_starts": 3,
+    "continuation_new_starts": 9,
+    "fill_new_starts": 4,
+    "total_starts": 16,
+    "original_first_start_utc": "2026-12-12T13:18:38.632202+00:00",
+    "original_deadline_utc": "2026-12-12T13:33:38.632185+00:00",
+    "continuation_first_start_utc": "2026-12-12T13:36:10.986737+00:00",
+    "continuation_deadline_utc": "2026-12-12T14:16:10.986727+00:00",
+    "fill_first_start_utc": "2026-12-12T16:36:03.015628+00:00",
+    "fill_deadline_utc": "2026-12-12T17:21:03.015617+00:00",
+    "fill_finished_utc": "2026-12-12T16:52:15.245034+00:00",
+    "fill_authorization": "Four previously unstarted slots only, serial 600-second calls, new forty-five-minute window; no timeout retry",
+    "runner_phase_observation": {
+      "configured_timeout_per_phase_seconds": 600,
+      "observed_full_runner_wall_seconds": 730.45,
+      "accepted_seconds": 732.726,
+      "turn_boundaries": [
+        [
+          "2026-12-12T16:37:01.670Z",
+          "task_started"
+        ],
+        [
+          "2026-12-12T16:43:21.012Z",
+          "task_complete"
+        ],
+        [
+          "2026-12-12T16:43:23.844Z",
+          "task_started"
+        ],
+        [
+          "2026-12-12T16:49:09.110Z",
+          "task_complete"
+        ]
+      ],
+      "model": "gpt-6.2-sol",
+      "effort": "xhigh",
+      "rollout_sha256": "1cd43f008631b3fcbc76997419c4da06bdb52c81f488a77afd42a7f278812d1e",
+      "explanation": "The existing writing runner executes preflight_thread, then resumes the same thread for the task; both run_child calls receive args.timeout. No overall-case 600-second bound is claimed."
+    },
+    "continuation_authorization": "Owner-approved single replacement, serial remaining cells and new forty-minute deadline",
+    "pins_changed": false,
+    "scope_limit": "W4 only; no full worker role pin or general speedup established",
+    "kind": "codex-model-choice",
+    "models": [
+      "gpt-6.1-terra",
+      "gpt-6.2-sol"
+    ],
+    "cost_coverage": "Candidate rollout requests and separately logged semantic grader usage; older unlogged graders excluded",
+    "incomplete_earlier_usage": []
+  }
+}

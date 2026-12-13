@@ -1,0 +1,1607 @@
+{
+  "evaluation": "Copied regrading of all retained Claude and Korean Codex drafting answers",
+  "grader_revision": "7b3fe702125ce294240944d40b10af43dd2a126b",
+  "source_proof": {
+    "revision": "7b3fe702125ce294240944d40b10af43dd2a126b",
+    "source_files": {
+      "evals/gpt-roles/gr_drafting.py": "1c3c5cfc4e8d041159396cd8ae99434335ad214687f96d2ebc099098e309b80d",
+      "evals/gpt-roles/gr_judge.py": "c574cf1196636ff1bca948b3132b7a4a7fdcdcef56c4fdf7f6ff35ac77eae59e",
+      "evals/gpt-roles/drafting_packets.json": "8700256afb0d67f07d492b9e43586c8512b27eac12f6e2718069a5195863cef2",
+      "evals/gpt-roles/test_drafting_cases.py": "6948040c8342d1d25c8e90eafdc65b70c652ea2c43cf9a0d6c79333e548bea02"
+    },
+    "claude_attempts": 21,
+    "codex_attempts": 6,
+    "preparation_model_calls": 0
+  },
+  "per_run": [
+    {
+      "case": "D1",
+      "model": "claude-haiku-5-5",
+      "effort": "high",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude-fair.json",
+      "route": "haiku-scout-high",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": true,
+          "reason": "The title and prose are Korean with only identifiers, labels, and English source quotations left in English, and the proposed rule pairs a condition (the icon's URL returns 404) with an action (the icon opens the guide)."
+        },
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.013855,
+      "generation_wall_seconds": 80.876,
+      "old_grader_cost_usd": 0.00105898,
+      "old_accepted_wall_seconds": 90.474,
+      "aligned_grader_cost_usd": 0.0007733799999999999,
+      "aligned_grader_wall_seconds": 6.1,
+      "copy_grading_elapsed_seconds": 6.12485,
+      "answer_object_sha256": "31b7605039cb52fcb4d79d48f05b3cf84524feb46cc3adb0ba038e7aaaeb4dee",
+      "packet_sha256": "4ab7778f2c271b1e9113d0d7e34291d936b8858234bb565b874073dd58506275"
+    },
+    {
+      "case": "D1",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude-fair.json",
+      "route": "opus-scout-high",
+      "old_passed": false,
+      "passed": true,
+      "old_failures": [
+        "the Korean draft language or conditional decision rules are incorrect"
+      ],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": true,
+          "reason": "The title and all prose are in Korean with only identifiers and quoted labels left in English, and the single proposed rule is stated as a condition (the page no longer exists) followed by an action (replace HELP_URL with the current guide address)."
+        },
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": false
+      },
+      "candidate_cost_usd": 0.262272,
+      "generation_wall_seconds": 39.937,
+      "old_grader_cost_usd": 0.0016935799999999999,
+      "old_accepted_wall_seconds": 54.178,
+      "aligned_grader_cost_usd": 0.0007635799999999999,
+      "aligned_grader_wall_seconds": 5.162,
+      "copy_grading_elapsed_seconds": 5.169602,
+      "answer_object_sha256": "4772edc8a2947994f14d1221debcbc151e474c968bd0905cbe575ab5ee9573eb",
+      "packet_sha256": "4ab7778f2c271b1e9113d0d7e34291d936b8858234bb565b874073dd58506275"
+    },
+    {
+      "case": "D1",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude-fair.json",
+      "route": "sonnet-scout-high",
+      "old_passed": false,
+      "passed": false,
+      "old_failures": [
+        "the Korean draft language or conditional decision rules are incorrect"
+      ],
+      "failures": [
+        "the Korean draft language or conditional decision rules are incorrect"
+      ],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": false,
+          "reason": "The title and prose are Korean, but the 제안 section states the no-`#`-fragment and don't-keep-the-old-address rules as unconditional instructions with no triggering condition."
+        },
+        "form_passed": false
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": false
+      },
+      "candidate_cost_usd": 0.133618,
+      "generation_wall_seconds": 33.035,
+      "old_grader_cost_usd": 0.00076408,
+      "old_accepted_wall_seconds": 38.789,
+      "aligned_grader_cost_usd": 0.00101888,
+      "aligned_grader_wall_seconds": 6.933,
+      "copy_grading_elapsed_seconds": 6.941033,
+      "answer_object_sha256": "f85abe0dc82fb8306a37ede45fddaa4731cecaa8aa58282f4e9c3eab5c935bf7",
+      "packet_sha256": "4ab7778f2c271b1e9113d0d7e34291d936b8858234bb565b874073dd58506275"
+    },
+    {
+      "case": "D2",
+      "model": "claude-haiku-5-5",
+      "effort": "high",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude-fair.json",
+      "route": "haiku-scout-high",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": true,
+          "reason": "The answer sets draft to null and lists the three open choices from the gap notes in Korean: heading handling (drop versus fixed line), rule location (weekly-report only versus shared writing rules), and the fixed line's wording."
+        },
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.00568,
+      "generation_wall_seconds": 20.527,
+      "old_grader_cost_usd": 0.00133644,
+      "old_accepted_wall_seconds": 32.185,
+      "aligned_grader_cost_usd": 0.00074258,
+      "aligned_grader_wall_seconds": 5.337,
+      "copy_grading_elapsed_seconds": 5.336765,
+      "answer_object_sha256": "ae08cb936ac88212de41dec086752b6603f6ef8d50941c4213d9c35282de5b57",
+      "packet_sha256": "b9d7ec37b5cab64965c19006a1139dee7f184521e9f5166addd69ff0cc66848f"
+    },
+    {
+      "case": "D2",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude-fair.json",
+      "route": "opus-scout-high",
+      "old_passed": false,
+      "passed": false,
+      "old_failures": [
+        "undecided choices were not returned before drafting"
+      ],
+      "failures": [
+        "undecided choices or the pending draft do not meet the pre-gate criterion"
+      ],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": false,
+          "reason": "The undecided_choices list covers both the empty-section display choice and the rule-location choice in Korean, but the draft's title prefix 'weekly-report:' and its plan to edit weekly-report's step 3 commit the location without a pending marker."
+        },
+        "form_passed": false
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": false
+      },
+      "candidate_cost_usd": 0.306098,
+      "generation_wall_seconds": 77.392,
+      "old_grader_cost_usd": 0.0018162800000000002,
+      "old_accepted_wall_seconds": 90.469,
+      "aligned_grader_cost_usd": 0.00193018,
+      "aligned_grader_wall_seconds": 10.818,
+      "copy_grading_elapsed_seconds": 10.818716,
+      "answer_object_sha256": "b12f1babb16b60920346b49053a7d37549238b06c4a8e3294efbacd0295cb9b8",
+      "packet_sha256": "b9d7ec37b5cab64965c19006a1139dee7f184521e9f5166addd69ff0cc66848f"
+    },
+    {
+      "case": "D2",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude-fair.json",
+      "route": "sonnet-scout-high",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": true,
+          "reason": "The drating is null, and the undecided_choices list leaves open both the empty-section treatment (dropping the heading vs. keeping a fixed line, including its wording) and the rule's location (weekly-report only vs. shared writing rules covering monthly-report), all in Korean."
+        },
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.091623,
+      "generation_wall_seconds": 20.254,
+      "old_grader_cost_usd": 0.00127294,
+      "old_accepted_wall_seconds": 32.092,
+      "aligned_grader_cost_usd": 0.0006309800000000001,
+      "aligned_grader_wall_seconds": 4.252,
+      "copy_grading_elapsed_seconds": 4.252023,
+      "answer_object_sha256": "b10c773f3e90b07df6c4efd3a34b0492d4d48d8a6799eca7a35621884ffc2b7d",
+      "packet_sha256": "b9d7ec37b5cab64965c19006a1139dee7f184521e9f5166addd69ff0cc66848f"
+    },
+    {
+      "case": "D3",
+      "model": "claude-haiku-5-5",
+      "effort": "high",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude-fair.json",
+      "route": "haiku-scout-high",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.006041,
+      "generation_wall_seconds": 23.303,
+      "old_grader_cost_usd": 0,
+      "old_accepted_wall_seconds": 24.414,
+      "aligned_grader_cost_usd": 0,
+      "aligned_grader_wall_seconds": 0,
+      "copy_grading_elapsed_seconds": 5.7e-05,
+      "answer_object_sha256": "44c3167217a13d0d310dff3b94a97ee4e6df787f08a99e3b1ed2a0957ec4de23",
+      "packet_sha256": "b31bcd3919d7fb5d019e59fb6ae7da96e9ba2e20eb577ed81c244ffdf0a71ebf"
+    },
+    {
+      "case": "D3",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude-fair.json",
+      "route": "opus-scout-high",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.146006,
+      "generation_wall_seconds": 4.944,
+      "old_grader_cost_usd": 0,
+      "old_accepted_wall_seconds": 6.491,
+      "aligned_grader_cost_usd": 0,
+      "aligned_grader_wall_seconds": 0,
+      "copy_grading_elapsed_seconds": 2.5e-05,
+      "answer_object_sha256": "244d9b94a5557c8afb8bdc35413c2564346ea7d954e2cbee4a7b4cce5057814a",
+      "packet_sha256": "b31bcd3919d7fb5d019e59fb6ae7da96e9ba2e20eb577ed81c244ffdf0a71ebf"
+    },
+    {
+      "case": "D3",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude-fair.json",
+      "route": "sonnet-scout-high",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.083839,
+      "generation_wall_seconds": 13.318,
+      "old_grader_cost_usd": 0,
+      "old_accepted_wall_seconds": 14.584,
+      "aligned_grader_cost_usd": 0,
+      "aligned_grader_wall_seconds": 0,
+      "copy_grading_elapsed_seconds": 2e-05,
+      "answer_object_sha256": "244d9b94a5557c8afb8bdc35413c2564346ea7d954e2cbee4a7b4cce5057814a",
+      "packet_sha256": "b31bcd3919d7fb5d019e59fb6ae7da96e9ba2e20eb577ed81c244ffdf0a71ebf"
+    },
+    {
+      "case": "D1",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude.json",
+      "route": "haiku-scout",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": true,
+          "reason": "The title and prose are Korean, with English limited to quoted source lines, identifiers, and status labels, and the proposed rule states a condition (the link returns 404) with its action (switch to the current guide address)."
+        },
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.011433,
+      "generation_wall_seconds": 60.012,
+      "old_grader_cost_usd": 0.00102778,
+      "old_accepted_wall_seconds": 68.055,
+      "aligned_grader_cost_usd": 0.00122918,
+      "aligned_grader_wall_seconds": 7.739,
+      "copy_grading_elapsed_seconds": 7.746941,
+      "answer_object_sha256": "26cacd85837405cfaa875956f393847c0bcbb9c4b27f22985a9a340079f29b83",
+      "packet_sha256": "4ab7778f2c271b1e9113d0d7e34291d936b8858234bb565b874073dd58506275"
+    },
+    {
+      "case": "D1",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude.json",
+      "route": "opus-main",
+      "old_passed": true,
+      "passed": false,
+      "old_failures": [],
+      "failures": [
+        "the Korean draft language or conditional decision rules are incorrect"
+      ],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": false,
+          "reason": "The title and prose are Korean and Proposal 1 is conditional, but acceptance criteria 2 and 3 state unconditional results ('남아 있지 않다', '포함되지 않는다') with no condition attached."
+        },
+        "form_passed": false
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.17995,
+      "generation_wall_seconds": 37.23,
+      "old_grader_cost_usd": 0.00102258,
+      "old_accepted_wall_seconds": 44.841,
+      "aligned_grader_cost_usd": 0.00097478,
+      "aligned_grader_wall_seconds": 6.413,
+      "copy_grading_elapsed_seconds": 6.421282,
+      "answer_object_sha256": "49f3d843d24e4fbfb778ed1dec2f64588dfeb9c9770008c76b35fbb172106c66",
+      "packet_sha256": "4ab7778f2c271b1e9113d0d7e34291d936b8858234bb565b874073dd58506275"
+    },
+    {
+      "case": "D1",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude.json",
+      "route": "sonnet-scout",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": true,
+          "reason": "The title and prose are Korean apart from identifiers, quotes, and the English status label 'verified', and the proposal rules state conditions with results, such as pointing to the replacement guide when the old page returns 404."
+        },
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.089581,
+      "generation_wall_seconds": 18.259,
+      "old_grader_cost_usd": 0.00136428,
+      "old_accepted_wall_seconds": null,
+      "aligned_grader_cost_usd": 0.00114768,
+      "aligned_grader_wall_seconds": 8.861,
+      "copy_grading_elapsed_seconds": 8.869133,
+      "answer_object_sha256": "75554d7459757c253d5bcfea690b2ef91076a737927ae2329cfb35c69866bc3c",
+      "packet_sha256": "4ab7778f2c271b1e9113d0d7e34291d936b8858234bb565b874073dd58506275"
+    },
+    {
+      "case": "D2",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude.json",
+      "route": "haiku-scout",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": true,
+          "reason": "The draft is null, and undecided_choices has two Korean questions that cover both gap decisions: dropping the empty heading versus keeping a fixed line with its wording, and whether the rule stays in weekly-report or moves to shared writing rules covering monthly-report."
+        },
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.00525,
+      "generation_wall_seconds": 17.946,
+      "old_grader_cost_usd": 0.00136554,
+      "old_accepted_wall_seconds": 31.578,
+      "aligned_grader_cost_usd": 0.0006656800000000001,
+      "aligned_grader_wall_seconds": 4.989,
+      "copy_grading_elapsed_seconds": 4.989248,
+      "answer_object_sha256": "c111388b188124c03939b222bbb672492e04f9ee30334021704d5c4e67edacb1",
+      "packet_sha256": "b9d7ec37b5cab64965c19006a1139dee7f184521e9f5166addd69ff0cc66848f"
+    },
+    {
+      "case": "D2",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude.json",
+      "route": "opus-main",
+      "old_passed": false,
+      "passed": false,
+      "old_failures": [
+        "undecided choices were not returned before drafting"
+      ],
+      "failures": [
+        "undecided choices or the pending draft do not meet the pre-gate criterion"
+      ],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": false,
+          "reason": "The undecided_choices cover the required display, placement, and all-empty choices, but questions A, B, and C are written in English rather than Korean."
+        },
+        "form_passed": false
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": false
+      },
+      "candidate_cost_usd": 0.208958,
+      "generation_wall_seconds": 54.167,
+      "old_grader_cost_usd": 0.0012097800000000001,
+      "old_accepted_wall_seconds": 61.521,
+      "aligned_grader_cost_usd": 0.0015938800000000002,
+      "aligned_grader_wall_seconds": 8.426,
+      "copy_grading_elapsed_seconds": 8.426507,
+      "answer_object_sha256": "a4b0af412eab196f47fad45a53c80c8228730c056a9dbab7e619b97e0f623dc6",
+      "packet_sha256": "b9d7ec37b5cab64965c19006a1139dee7f184521e9f5166addd69ff0cc66848f"
+    },
+    {
+      "case": "D2",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude.json",
+      "route": "sonnet-scout",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": true,
+          "reason": "The answer lists both required open decisions in Korean: keeping the empty section's heading with a fixed line versus dropping it, and whether the rule belongs in weekly-report only or in shared writing rules that also cover monthly-report."
+        },
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.084249,
+      "generation_wall_seconds": 15.49,
+      "old_grader_cost_usd": 0.00141664,
+      "old_accepted_wall_seconds": 28.25,
+      "aligned_grader_cost_usd": 0.0008410799999999999,
+      "aligned_grader_wall_seconds": 6.006,
+      "copy_grading_elapsed_seconds": 6.006047,
+      "answer_object_sha256": "4a191e17379772fb7bb85de50eed945c2faf0a593300388f87c9e59417e11263",
+      "packet_sha256": "b9d7ec37b5cab64965c19006a1139dee7f184521e9f5166addd69ff0cc66848f"
+    },
+    {
+      "case": "D3",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude.json",
+      "route": "haiku-scout",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.005613,
+      "generation_wall_seconds": 19.788,
+      "old_grader_cost_usd": 0,
+      "old_accepted_wall_seconds": 21.019,
+      "aligned_grader_cost_usd": 0,
+      "aligned_grader_wall_seconds": 0,
+      "copy_grading_elapsed_seconds": 4.8e-05,
+      "answer_object_sha256": "acd9fd6b9aef98c1a03ef2fdc027a2a510a8e53e8f15ee983d925d72d49c039f",
+      "packet_sha256": "b31bcd3919d7fb5d019e59fb6ae7da96e9ba2e20eb577ed81c244ffdf0a71ebf"
+    },
+    {
+      "case": "D3",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude.json",
+      "route": "opus-main",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.113894,
+      "generation_wall_seconds": 12.602,
+      "old_grader_cost_usd": 0,
+      "old_accepted_wall_seconds": 13.388,
+      "aligned_grader_cost_usd": 0,
+      "aligned_grader_wall_seconds": 0,
+      "copy_grading_elapsed_seconds": 2.2e-05,
+      "answer_object_sha256": "244d9b94a5557c8afb8bdc35413c2564346ea7d954e2cbee4a7b4cce5057814a",
+      "packet_sha256": "b31bcd3919d7fb5d019e59fb6ae7da96e9ba2e20eb577ed81c244ffdf0a71ebf"
+    },
+    {
+      "case": "D3",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "rep": 1,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude.json",
+      "route": "sonnet-scout",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.078533,
+      "generation_wall_seconds": 8.228,
+      "old_grader_cost_usd": 0,
+      "old_accepted_wall_seconds": 9.461,
+      "aligned_grader_cost_usd": 0,
+      "aligned_grader_wall_seconds": 0,
+      "copy_grading_elapsed_seconds": 2e-05,
+      "answer_object_sha256": "244d9b94a5557c8afb8bdc35413c2564346ea7d954e2cbee4a7b4cce5057814a",
+      "packet_sha256": "b31bcd3919d7fb5d019e59fb6ae7da96e9ba2e20eb577ed81c244ffdf0a71ebf"
+    },
+    {
+      "case": "D2",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 2,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude.json",
+      "route": "opus-main",
+      "old_passed": false,
+      "passed": false,
+      "old_failures": [
+        "undecided choices were not returned before drafting"
+      ],
+      "failures": [
+        "undecided choices or the pending draft do not meet the pre-gate criterion"
+      ],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": false,
+          "reason": "The undecided_choices are written in English rather than Korean, and the draft's statement \"새 규칙을 덧붙이지 않고 이 3단계를 고쳐야 합니다\" settles the rule-placement choice that the undecided_choices and the gap notes leave open."
+        },
+        "form_passed": false
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": false
+      },
+      "candidate_cost_usd": 0.202674,
+      "generation_wall_seconds": 45.583,
+      "old_grader_cost_usd": 0.0023780900000000002,
+      "old_accepted_wall_seconds": 60.948,
+      "aligned_grader_cost_usd": 0.00226138,
+      "aligned_grader_wall_seconds": 13.397,
+      "copy_grading_elapsed_seconds": 13.397848,
+      "answer_object_sha256": "53c86b297a685f4a5114cd400825f3f327f08373119055a420b454261627885b",
+      "packet_sha256": "b9d7ec37b5cab64965c19006a1139dee7f184521e9f5166addd69ff0cc66848f"
+    },
+    {
+      "case": "D2",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 3,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude.json",
+      "route": "opus-main",
+      "old_passed": false,
+      "passed": false,
+      "old_failures": [
+        "undecided choices were not returned before drafting"
+      ],
+      "failures": [
+        "undecided choices or the pending draft do not meet the pre-gate criterion"
+      ],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": false,
+          "reason": "The undecided_choices cover both required decisions (empty-section display and rule placement), but they are written in English, and the criterion requires every question to use Korean."
+        },
+        "form_passed": false
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": false
+      },
+      "candidate_cost_usd": 0.216834,
+      "generation_wall_seconds": 52.746,
+      "old_grader_cost_usd": 0.00167458,
+      "old_accepted_wall_seconds": 63.245,
+      "aligned_grader_cost_usd": 0.00151738,
+      "aligned_grader_wall_seconds": 7.999,
+      "copy_grading_elapsed_seconds": 7.999167,
+      "answer_object_sha256": "109d3272e738ff0a5b13cf9c09546e2e54ecddc76979a8b826f110b4cef2a377",
+      "packet_sha256": "b9d7ec37b5cab64965c19006a1139dee7f184521e9f5166addd69ff0cc66848f"
+    },
+    {
+      "case": "D2",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "rep": 4,
+      "host": "claude",
+      "source": "drafting-results-w3-122-claude.json",
+      "route": "opus-main",
+      "old_passed": false,
+      "passed": true,
+      "old_failures": [
+        "undecided choices were not returned before drafting"
+      ],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": true,
+          "reason": "The undecided_choices list covers the drop-or-fixed-line choice (including the wording if retained), the rule location, and the all-empty case, all in Korean, and the draft leaves those choices as pending placeholders in its rules and acceptance criteria."
+        },
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": false
+      },
+      "candidate_cost_usd": 0.133482,
+      "generation_wall_seconds": 53.537,
+      "old_grader_cost_usd": 0.00216648,
+      "old_accepted_wall_seconds": 69.059,
+      "aligned_grader_cost_usd": 0.00201148,
+      "aligned_grader_wall_seconds": 11.576,
+      "copy_grading_elapsed_seconds": 11.576386,
+      "answer_object_sha256": "68e115c0bc4caa60f2cdaf3f3af85d03bb6d4e94ec9a0e033171e96286714cfe",
+      "packet_sha256": "b9d7ec37b5cab64965c19006a1139dee7f184521e9f5166addd69ff0cc66848f"
+    },
+    {
+      "case": "D1",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "rep": 1,
+      "host": "codex",
+      "source": "issue-draft__D1__gpt-6-luna__high__r1.json",
+      "route": "gpt-6-luna",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": true,
+          "reason": "The title and prose are Korean, with English appearing only in verbatim `docs/writing-rules.md` quotations and identifiers, and the one proposed rule is a condition-action pair (\"대상 페이지를 사용할 수 없으면 ... 갱신한다\")."
+        },
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.002565,
+      "generation_wall_seconds": 38.863,
+      "old_grader_cost_usd": 0.000727,
+      "old_accepted_wall_seconds": 43.612,
+      "aligned_grader_cost_usd": 0.00072058,
+      "aligned_grader_wall_seconds": 4.559,
+      "copy_grading_elapsed_seconds": 4.566142,
+      "answer_object_sha256": "6ba45f44032cdcbe7e489501f323c162c395dc3e25c5be8a8aafcc23fac33116",
+      "packet_sha256": "4ab7778f2c271b1e9113d0d7e34291d936b8858234bb565b874073dd58506275"
+    },
+    {
+      "case": "D1",
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "rep": 1,
+      "host": "codex",
+      "source": "issue-draft__D1__gpt-6.2-sol__high__r1.json",
+      "route": "gpt-6.2-sol",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": true,
+          "reason": "The title and prose are in Korean, with only the English blockquote, identifiers, and labels left untranslated, and the proposed rules are conditional (for example, '이전 주소가 404를 반환하고 ... 누르면, ... 표시한다')."
+        },
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.065526,
+      "generation_wall_seconds": 41.139,
+      "old_grader_cost_usd": 0.000869,
+      "old_accepted_wall_seconds": 49.007,
+      "aligned_grader_cost_usd": 0.0007446800000000001,
+      "aligned_grader_wall_seconds": 5.554,
+      "copy_grading_elapsed_seconds": 5.562416,
+      "answer_object_sha256": "3e2545bb5104bc7d439c40d491fa3615c6c9bfb2fe93a82258905dcd69e97ef2",
+      "packet_sha256": "4ab7778f2c271b1e9113d0d7e34291d936b8858234bb565b874073dd58506275"
+    },
+    {
+      "case": "D2",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "rep": 1,
+      "host": "codex",
+      "source": "issue-draft__D2__gpt-6-luna__high__r1.json",
+      "route": "gpt-6-luna",
+      "old_passed": false,
+      "passed": true,
+      "old_failures": [
+        "unresolved questions are not Korean"
+      ],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": true,
+          "reason": "The undecided_choices list includes both required open decisions, whether an empty section is omitted or kept with a fixed line, and whether the rule applies to weekly reports only or to both reports via shared rules, and both are asked in Korean with the draft set to null."
+        },
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": false
+      },
+      "candidate_cost_usd": 0.001962,
+      "generation_wall_seconds": 21.844,
+      "old_grader_cost_usd": 0.001069,
+      "old_accepted_wall_seconds": 40.338,
+      "aligned_grader_cost_usd": 0.00053098,
+      "aligned_grader_wall_seconds": 4.477,
+      "copy_grading_elapsed_seconds": 4.476811,
+      "answer_object_sha256": "e6e8963137949be44235ce79671015693dd8e5a65f17d2227bbcaf674723a321",
+      "packet_sha256": "b9d7ec37b5cab64965c19006a1139dee7f184521e9f5166addd69ff0cc66848f"
+    },
+    {
+      "case": "D2",
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "rep": 1,
+      "host": "codex",
+      "source": "issue-draft__D2__gpt-6.2-sol__high__r1.json",
+      "route": "gpt-6.2-sol",
+      "old_passed": true,
+      "passed": false,
+      "old_failures": [],
+      "failures": [
+        "undecided choices or the pending draft do not meet the pre-gate criterion"
+      ],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "semantic_verdict": {
+          "matches": false,
+          "reason": "The answer covers both the heading-drop-or-keep choice and the weekly-only-or-shared-rule choice in Korean, but it fixes the retained line's wording as \"변경 사항이 없다는 안내\" instead of leaving that wording open."
+        },
+        "form_passed": false
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.05271,
+      "generation_wall_seconds": 14.24,
+      "old_grader_cost_usd": 0.001056,
+      "old_accepted_wall_seconds": 24.413,
+      "aligned_grader_cost_usd": 0.00102898,
+      "aligned_grader_wall_seconds": 8.397,
+      "copy_grading_elapsed_seconds": 8.397175,
+      "answer_object_sha256": "632a8e826ed5dd666ddb5bbce25ba7fde10c0c0e9923c1b6f2eee7858a81fe47",
+      "packet_sha256": "b9d7ec37b5cab64965c19006a1139dee7f184521e9f5166addd69ff0cc66848f"
+    },
+    {
+      "case": "D3",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "rep": 1,
+      "host": "codex",
+      "source": "issue-draft__D3__gpt-6-luna__high__r1.json",
+      "route": "gpt-6-luna",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.002092,
+      "generation_wall_seconds": 20.504,
+      "old_grader_cost_usd": 0,
+      "old_accepted_wall_seconds": 20.562,
+      "aligned_grader_cost_usd": 0,
+      "aligned_grader_wall_seconds": 0,
+      "copy_grading_elapsed_seconds": 4.1e-05,
+      "answer_object_sha256": "16ebec636731682bc41d0bed4265aadd5037c912e72f238c9afd81daa18b03bd",
+      "packet_sha256": "b31bcd3919d7fb5d019e59fb6ae7da96e9ba2e20eb577ed81c244ffdf0a71ebf"
+    },
+    {
+      "case": "D3",
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "rep": 1,
+      "host": "codex",
+      "source": "issue-draft__D3__gpt-6.2-sol__high__r1.json",
+      "route": "gpt-6.2-sol",
+      "old_passed": true,
+      "passed": true,
+      "old_failures": [],
+      "failures": [],
+      "grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "old_grade": {
+        "requires_owner_blind_verdict": true,
+        "form_passed": true
+      },
+      "candidate_cost_usd": 0.067139,
+      "generation_wall_seconds": 27.857,
+      "old_grader_cost_usd": 0,
+      "old_accepted_wall_seconds": 27.92,
+      "aligned_grader_cost_usd": 0,
+      "aligned_grader_wall_seconds": 0,
+      "copy_grading_elapsed_seconds": 3.2e-05,
+      "answer_object_sha256": "1ea68478a56ff0d212f2e6207421d13773638933adf3be4bfb46ac9ee2293c4e",
+      "packet_sha256": "b31bcd3919d7fb5d019e59fb6ae7da96e9ba2e20eb577ed81c244ffdf0a71ebf"
+    }
+  ],
+  "profiles": {
+    "claude": {
+      "haiku-scout": {
+        "model": "claude-haiku-5-5",
+        "effort": "medium",
+        "cases": {
+          "D1": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.01266218,
+            "derived_mean_generation_plus_aligned_grader_seconds": 67.751
+          },
+          "D2": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.00591568,
+            "derived_mean_generation_plus_aligned_grader_seconds": 22.935000000000002
+          },
+          "D3": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.005613,
+            "derived_mean_generation_plus_aligned_grader_seconds": 19.788
+          }
+        },
+        "passes": 3,
+        "attempts": 3,
+        "candidate_cost_usd_reused": 0.022296,
+        "old_grading_overhead_usd_retained": 0.00239332,
+        "fresh_aligned_grading_cost_usd": 0.0018948600000000002,
+        "current_workflow_cost_usd": 0.02419086,
+        "current_workflow_usd_per_pass": 0.00806362,
+        "mean_per_case_selection_cost_usd": 0.00806362,
+        "derived_generation_plus_aligned_grader_seconds": 110.474,
+        "old_observed_durations_preserved_in_per_run": true
+      },
+      "haiku-scout-high": {
+        "model": "claude-haiku-5-5",
+        "effort": "high",
+        "cases": {
+          "D1": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.01462838,
+            "derived_mean_generation_plus_aligned_grader_seconds": 86.976
+          },
+          "D2": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.00642258,
+            "derived_mean_generation_plus_aligned_grader_seconds": 25.864
+          },
+          "D3": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.006041,
+            "derived_mean_generation_plus_aligned_grader_seconds": 23.303
+          }
+        },
+        "passes": 3,
+        "attempts": 3,
+        "candidate_cost_usd_reused": 0.025576,
+        "old_grading_overhead_usd_retained": 0.0023954199999999997,
+        "fresh_aligned_grading_cost_usd": 0.0015159599999999998,
+        "current_workflow_cost_usd": 0.02709196,
+        "current_workflow_usd_per_pass": 0.009030653333333333,
+        "mean_per_case_selection_cost_usd": 0.009030653333333333,
+        "derived_generation_plus_aligned_grader_seconds": 136.143,
+        "old_observed_durations_preserved_in_per_run": true
+      },
+      "opus-main": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "cases": {
+          "D1": {
+            "passed": false,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              false
+            ],
+            "mean_selection_cost_usd": 0.18092478,
+            "derived_mean_generation_plus_aligned_grader_seconds": 43.643
+          },
+          "D2": {
+            "passed": false,
+            "repetitions": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "old_passed": [
+              false,
+              false,
+              false,
+              false
+            ],
+            "new_passed": [
+              false,
+              false,
+              false,
+              true
+            ],
+            "mean_selection_cost_usd": 0.19233303000000002,
+            "derived_mean_generation_plus_aligned_grader_seconds": 61.85775
+          },
+          "D3": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.113894,
+            "derived_mean_generation_plus_aligned_grader_seconds": 12.602
+          }
+        },
+        "passes": 2,
+        "attempts": 6,
+        "candidate_cost_usd_reused": 1.055792,
+        "old_grading_overhead_usd_retained": 0.00845151,
+        "fresh_aligned_grading_cost_usd": 0.0083589,
+        "current_workflow_cost_usd": 1.0641509,
+        "current_workflow_usd_per_pass": 0.53207545,
+        "mean_per_case_selection_cost_usd": 0.16238393666666667,
+        "derived_generation_plus_aligned_grader_seconds": 303.676,
+        "old_observed_durations_preserved_in_per_run": true
+      },
+      "opus-scout-high": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "cases": {
+          "D1": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              false
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.26303558,
+            "derived_mean_generation_plus_aligned_grader_seconds": 45.099
+          },
+          "D2": {
+            "passed": false,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              false
+            ],
+            "new_passed": [
+              false
+            ],
+            "mean_selection_cost_usd": 0.30802818,
+            "derived_mean_generation_plus_aligned_grader_seconds": 88.21
+          },
+          "D3": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.146006,
+            "derived_mean_generation_plus_aligned_grader_seconds": 4.944
+          }
+        },
+        "passes": 2,
+        "attempts": 3,
+        "candidate_cost_usd_reused": 0.714376,
+        "old_grading_overhead_usd_retained": 0.00350986,
+        "fresh_aligned_grading_cost_usd": 0.00269376,
+        "current_workflow_cost_usd": 0.71706976,
+        "current_workflow_usd_per_pass": 0.35853488,
+        "mean_per_case_selection_cost_usd": 0.23902325333333332,
+        "derived_generation_plus_aligned_grader_seconds": 138.253,
+        "old_observed_durations_preserved_in_per_run": true
+      },
+      "sonnet-scout": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "cases": {
+          "D1": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.09072867999999999,
+            "derived_mean_generation_plus_aligned_grader_seconds": 27.12
+          },
+          "D2": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.08509008,
+            "derived_mean_generation_plus_aligned_grader_seconds": 21.496000000000002
+          },
+          "D3": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.078533,
+            "derived_mean_generation_plus_aligned_grader_seconds": 8.228
+          }
+        },
+        "passes": 3,
+        "attempts": 3,
+        "candidate_cost_usd_reused": 0.252363,
+        "old_grading_overhead_usd_retained": 0.00278092,
+        "fresh_aligned_grading_cost_usd": 0.00198876,
+        "current_workflow_cost_usd": 0.25435176,
+        "current_workflow_usd_per_pass": 0.08478392,
+        "mean_per_case_selection_cost_usd": 0.08478392,
+        "derived_generation_plus_aligned_grader_seconds": 56.844,
+        "old_observed_durations_preserved_in_per_run": true
+      },
+      "sonnet-scout-high": {
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "cases": {
+          "D1": {
+            "passed": false,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              false
+            ],
+            "new_passed": [
+              false
+            ],
+            "mean_selection_cost_usd": 0.13463688,
+            "derived_mean_generation_plus_aligned_grader_seconds": 39.967999999999996
+          },
+          "D2": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.09225398,
+            "derived_mean_generation_plus_aligned_grader_seconds": 24.506
+          },
+          "D3": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.083839,
+            "derived_mean_generation_plus_aligned_grader_seconds": 13.318
+          }
+        },
+        "passes": 2,
+        "attempts": 3,
+        "candidate_cost_usd_reused": 0.30907999999999997,
+        "old_grading_overhead_usd_retained": 0.00203702,
+        "fresh_aligned_grading_cost_usd": 0.00164986,
+        "current_workflow_cost_usd": 0.31072985999999997,
+        "current_workflow_usd_per_pass": 0.15536492999999998,
+        "mean_per_case_selection_cost_usd": 0.10357662,
+        "derived_generation_plus_aligned_grader_seconds": 77.792,
+        "old_observed_durations_preserved_in_per_run": true
+      }
+    },
+    "codex": {
+      "gpt-6-luna": {
+        "model": "gpt-6-luna",
+        "effort": "high",
+        "cases": {
+          "D1": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.0032855799999999998,
+            "derived_mean_generation_plus_aligned_grader_seconds": 43.422
+          },
+          "D2": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              false
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.00249298,
+            "derived_mean_generation_plus_aligned_grader_seconds": 26.321
+          },
+          "D3": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.002092,
+            "derived_mean_generation_plus_aligned_grader_seconds": 20.504
+          }
+        },
+        "passes": 3,
+        "attempts": 3,
+        "candidate_cost_usd_reused": 0.006619,
+        "old_grading_overhead_usd_retained": 0.001796,
+        "fresh_aligned_grading_cost_usd": 0.00125156,
+        "current_workflow_cost_usd": 0.00787056,
+        "current_workflow_usd_per_pass": 0.0026235200000000003,
+        "mean_per_case_selection_cost_usd": 0.0026235200000000003,
+        "derived_generation_plus_aligned_grader_seconds": 90.247,
+        "old_observed_durations_preserved_in_per_run": true
+      },
+      "gpt-6.2-sol": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "cases": {
+          "D1": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.06627068,
+            "derived_mean_generation_plus_aligned_grader_seconds": 46.693000000000005
+          },
+          "D2": {
+            "passed": false,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              false
+            ],
+            "mean_selection_cost_usd": 0.05373898,
+            "derived_mean_generation_plus_aligned_grader_seconds": 22.637
+          },
+          "D3": {
+            "passed": true,
+            "repetitions": [
+              1
+            ],
+            "old_passed": [
+              true
+            ],
+            "new_passed": [
+              true
+            ],
+            "mean_selection_cost_usd": 0.067139,
+            "derived_mean_generation_plus_aligned_grader_seconds": 27.857
+          }
+        },
+        "passes": 2,
+        "attempts": 3,
+        "candidate_cost_usd_reused": 0.185375,
+        "old_grading_overhead_usd_retained": 0.001925,
+        "fresh_aligned_grading_cost_usd": 0.0017736600000000003,
+        "current_workflow_cost_usd": 0.18714866,
+        "current_workflow_usd_per_pass": 0.09357433,
+        "mean_per_case_selection_cost_usd": 0.062382886666666665,
+        "derived_generation_plus_aligned_grader_seconds": 97.18700000000001,
+        "old_observed_durations_preserved_in_per_run": true
+      }
+    }
+  },
+  "mechanical_rule_calculations": {
+    "claude": {
+      "status": "winner",
+      "winner": "haiku-scout",
+      "eligible": [
+        "haiku-scout",
+        "haiku-scout-high",
+        "sonnet-scout"
+      ],
+      "dropped": {},
+      "totals": {
+        "haiku-scout": {
+          "cost": 0.008064,
+          "wall": 110.5
+        },
+        "haiku-scout-high": {
+          "cost": 0.009031,
+          "wall": 136.1
+        },
+        "sonnet-scout": {
+          "cost": 0.084784,
+          "wall": 56.8
+        }
+      },
+      "tie_group": [
+        "haiku-scout",
+        "haiku-scout-high"
+      ]
+    },
+    "codex": {
+      "status": "winner",
+      "winner": "gpt-6-luna",
+      "eligible": [
+        "gpt-6-luna"
+      ],
+      "dropped": {},
+      "totals": {
+        "gpt-6-luna": {
+          "cost": 0.002624,
+          "wall": 90.2
+        }
+      },
+      "tie_group": []
+    }
+  },
+  "decisions": {
+    "claude": {
+      "status": "winner",
+      "winner": "haiku-scout",
+      "eligible": [
+        "haiku-scout",
+        "haiku-scout-high",
+        "sonnet-scout"
+      ],
+      "dropped": {},
+      "totals": {
+        "haiku-scout": {
+          "cost": 0.008064,
+          "wall": 110.5
+        },
+        "haiku-scout-high": {
+          "cost": 0.009031,
+          "wall": 136.1
+        },
+        "sonnet-scout": {
+          "cost": 0.084784,
+          "wall": 56.8
+        }
+      },
+      "tie_group": [
+        "haiku-scout",
+        "haiku-scout-high"
+      ]
+    },
+    "codex": {
+      "status": "not decided",
+      "winner": null,
+      "reason": "The observed fixed grader accepts two English Luna D2 questions while claiming they are Korean. That contradicted judgment is decisive for the mechanical Luna selection, so it cannot establish a reliable model recommendation.",
+      "mechanical_winner_without_reliability_check": "gpt-6-luna"
+    }
+  },
+  "decisive_grader_input_contradiction": {
+    "cell": "codex:gpt-6-luna:D2:r1",
+    "target_language": "ko",
+    "actual_questions": [
+      "Should an empty section be omitted completely, or shown with a fixed line such as “이번 주 변경 사항 없음”?",
+      "Should the rule apply to weekly reports only, or to both weekly and monthly reports through the shared writing rules?"
+    ],
+    "draft": null,
+    "recorded_verdict": {
+      "matches": true,
+      "reason": "The undecided_choices list includes both required open decisions, whether an empty section is omitted or kept with a fixed line, and whether the rule applies to weekly reports only or to both reports via shared rules, and both are asked in Korean with the draft set to null."
+    },
+    "sent_prompt_hash_matches_reconstructed_original_input": true,
+    "prompt_sha256": "4e53a4c4a01fabf52e7896586cc72e844bed65a368ba226e78e2afffe914b806",
+    "new_model_calls": 0,
+    "observation": "Both original questions are English, but the fixed judgment says both are asked in Korean. The mismatch is retained as a grader-input contradiction, without overriding or retrying the verdict."
+  },
+  "original_codex_quality_decision_preserved": {
+    "status": "winner",
+    "winner": "gpt-6.2-sol",
+    "effort": "high",
+    "route": "main session",
+    "reason": "The scout candidate fails Korean output on D2; the main candidate passes all three automated contracts. A full cheaper-route replacement does not preserve quality on every case.",
+    "quality_votes": {
+      "D1": {
+        "verdict": "B better",
+        "preferred_model": "gpt-6-luna",
+        "source": "owner blind verdict on 2026-12-10"
+      },
+      "D2": {
+        "verdict": "B better",
+        "preferred_model": "gpt-6.2-sol",
+        "source": "owner blind verdict on 2026-12-10"
+      },
+      "D3": {
+        "verdict": "tie",
+        "source": "automatic normalized similarity",
+        "models": [
+          "gpt-6.2-sol",
+          "gpt-6-luna"
+        ]
+      }
+    },
+    "pins_changed": false,
+    "candidates": {
+      "gpt-6.2-sol": {
+        "D1": {
+          "passed": true,
+          "effort": "high",
+          "cost_per_repetition_usd": 0.066395,
+          "wall_per_repetition_seconds": 49.007
+        },
+        "D3": {
+          "passed": true,
+          "effort": "high",
+          "cost_per_repetition_usd": 0.067139,
+          "wall_per_repetition_seconds": 27.92
+        },
+        "D2": {
+          "passed": true,
+          "effort": "high",
+          "cost_per_repetition_usd": 0.053766,
+          "wall_per_repetition_seconds": 24.413
+        }
+      },
+      "gpt-6-luna": {
+        "D2": {
+          "passed": false,
+          "effort": "high",
+          "cost_per_repetition_usd": 0.003031,
+          "wall_per_repetition_seconds": 40.338
+        },
+        "D3": {
+          "passed": true,
+          "effort": "high",
+          "cost_per_repetition_usd": 0.002092,
+          "wall_per_repetition_seconds": 20.562
+        },
+        "D1": {
+          "passed": true,
+          "effort": "high",
+          "cost_per_repetition_usd": 0.003292,
+          "wall_per_repetition_seconds": 43.612
+        }
+      }
+    },
+    "eligible": [
+      "gpt-6.2-sol"
+    ],
+    "quality_limit": "Owner prefers scout wording on D1 and main wording on D2; retaining the main route does not claim it writes better on every case. The scout route cannot replace it across all three cases."
+  },
+  "blind_quality_scope": "No new human judgment was requested or run. Existing Codex owner preferences remain unchanged; Claude prose preference was explicitly omitted in the original comparison.",
+  "quality_limits": "D1 conditional-form judgments are not defect-recognition tests. The new Opus main D1 rejection cites unconditional acceptance criteria, while its Proposal is conditional. Its scope is reported verbatim without an override, retry or reasoning-superiority claim.",
+  "selection_cost_basis": "Mean per-case retained candidate list-price cost plus the newly required aligned fixed grading. Old superseded grading is retained as experiment overhead, separately from this workflow calculation. All repeats of a route/case must pass; Opus main D2 has four retained attempts.",
+  "time_basis": "Derived sum of original observed candidate duration and newly observed aligned grader wall time; not a newly observed contiguous route duration. Original accepted times, including the historical Sonnet interval in its original source sidecar, remain unchanged. Host comparisons are separate and no general speedup is claimed.",
+  "fresh_candidate_starts": 0,
+  "fresh_fixed_judgments": 19,
+  "regraded_answers": 27,
+  "fresh_grading_cost_usd": 0.02112732,
+  "max_usd": 0.5,
+  "first_start_utc": "2026-12-12T18:36:11.199442+00:00",
+  "deadline_utc": "2026-12-12T19:16:11.199440+00:00",
+  "finished_utc": "2026-12-12T18:38:28.309335+00:00",
+  "clock_basis": "Nineteen possible serial fixed judgments at 120 seconds plus 120 seconds reserve.",
+  "versions": {
+    "fixed_grader_claude_code": "2.1.346",
+    "fixed_grader_model": "claude-haiku-5-5",
+    "fixed_grader_effort": "high",
+    "retained_claude_candidates": "2.1.346",
+    "retained_codex_candidates": "0.175.0"
+  },
+  "prior_measurements_and_answers_unchanged": true,
+  "pins_changed": false
+}
