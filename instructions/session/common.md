@@ -13,12 +13,9 @@
 
 Choose an owner before substantial work.
 
-- Handle short answers, known-path lookups, tightly dependent work, implementation that changes at most two files,
-  and integration fixes in the main session.
+- Main owns short answers, known-path lookup, tightly dependent work and integration fixes.
 - Delegate investigation of more than three files or a long log as independent questions run together; never
   redo it yourself.
-- Always delegate implementation that changes more than two files to the implementation worker on every host, never
-  in the main session.
 - Use parallel subagents at any step, including in skills, when more efficient with little or no quality loss or
   the user asks. Skip greetings, status checks, and single small edits. Parallelize only work with independent resources.
   Explicit user and skill assignments take precedence. When the user's own words, not pasted or quoted

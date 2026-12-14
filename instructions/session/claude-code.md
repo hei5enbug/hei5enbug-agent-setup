@@ -1,5 +1,8 @@
 # Claude Code only
 
+Implement in the main session by default. Keep dependent edits and their tests together. Delegate only parallel
+implementation tasks editing separate files, testable alone and not dependent on each other.
+
 Before dispatching an agent or a model runner, read [Claude Code agent rules](../claude-agents.md).
 
 The response language is the `language` setting; without one, reply in the user's language.

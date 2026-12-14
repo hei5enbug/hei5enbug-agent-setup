@@ -10,9 +10,9 @@ Classify a delegated task by both its purpose and where its output will go.
 | Work | Route |
 |---|---|
 | Main-owned work | Follow [session ownership rules](session/common.md). |
-| Implementation that edits the actual repository or skill | Follow the host's implementation execution rules and pinned implementation role. |
+| Implementation that edits the actual repository or skill | Follow the host session's implementation ownership rule. |
 | UI code, visual design, diagrams or images, or technical design drafting | Use the `design` capability, except the kinds the host session file assigns to the main session. |
-| Implementation that edits the actual repository or skill, or external tool work such as issue trackers and pull request services | Use the `implementation` capability. |
+| Delegated implementation, or external tool work such as issue trackers and pull request services | Use the `implementation` capability. |
 | Bounded local evidence gathering | Use the host's scout role when delegation is authorized and worthwhile. |
 | Exploration of an open or under-defined problem | Follow [the advisor route](model-routing.md#advisor). |
 | Public, read-only research | Use the `investigation` capability only when its public tools are available and its pinned settings are verified. Otherwise, continue in the main session. |
@@ -91,7 +91,7 @@ Astra always uses `gpt-6.3-astra` at `high`.
 
 ## Worker model by difficulty
 
-After applying the main-session rule for at most two tightly dependent files and offering the advisor for unclear
+After applying the host's implementation ownership rule and offering the advisor for unclear
 requirements, classify each assignment in order.
 
 1. Closed spec means the assignment states the exact edit, runnable checks cover it fully, and the worker chooses

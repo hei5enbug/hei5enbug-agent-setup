@@ -55,12 +55,15 @@ def test_두_호스트는_가벼운_위임_기준과_검토_연결만_항상_받
     """두 호스트의 시작 문맥은 상황별 위임·대체 처리·검토 연결을 포함하고 상세 절차는 지연 로딩한다."""
     # Given
     expected = [
-        "tightly dependent work, implementation that changes at most two files, and integration fixes in the main session",
-        "Always delegate implementation that changes more than two files to the implementation worker on every host",
+        "Main owns short answers, known-path lookup, tightly dependent work and integration fixes",
         "except the kinds the host session file assigns to the main session",
         "Delegate investigation of more than three files or a long log as independent questions run together",
         "Use parallel subagents at any step, including in skills, when more efficient with little or no quality loss or the user asks.",
         "Parallelize only work with independent resources",
+        'Before the first parallel launch, read "Parallel runs"',
+        "Ask once before launch if the planned peak exceeds the memory recommendation and the user gave no choice",
+        "Explicit user and skill assignments take precedence",
+        "Send UI code, visual design, and diagram work to the host's designer route",
         "Before acting, recording a rule or brief, or answering, check for plausible readings with different effects.",
         "Labels or permission alone do not settle scope.",
         "If context settles the reading, state it in one line.",
@@ -78,6 +81,17 @@ def test_두_호스트는_가벼운_위임_기준과_검토_연결만_항상_받
     # Then
     normalized = " ".join(rendered.split())
     assert all(phrase in normalized for phrase in expected)
+    assert "Always delegate implementation that changes more than two files" not in normalized
+    if host == "claude":
+        assert "Implement in the main session by default" in normalized
+        assert "Keep dependent edits and their tests together" in normalized
+        assert "Delegate only parallel implementation tasks editing separate files, testable alone and not dependent on each other" in normalized
+        assert "share no edits or prerequisites" not in normalized
+        assert "changes to at most two files" not in normalized
+    else:
+        assert "Implement changes to at most two files in the main session" in normalized
+        assert "Delegate larger changes to the implementation worker" in normalized
+        assert "Implement in the main session by default" not in normalized
     assert len(rendered.encode()) <= context.MAX_CONTEXT_BYTES
     assert "## Scheduling" not in rendered
     assert "## Reviewer selection" not in rendered
@@ -116,6 +130,9 @@ def test_공유_모델_라우팅은_위임_때_읽고_시작_문맥에는_본문
     assert "Other dispatches need only this file." in host_text
     assert "in the last case, apply its effective-settings checks first" in host_text
     assert "The execution host remains the same" in route_text
+    assert "After applying the host's implementation ownership rule" in route_text
+    assert "main-session rule for at most two tightly dependent files" not in route_text
+    assert "Delegated implementation, or external tool work" in route_text
     assert "For independent validation, follow" in route_text
     assert "## Keep role settings fixed" not in rendered
 
