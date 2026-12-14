@@ -30,7 +30,11 @@ def test_작업자_평가에는_다섯_기준과_숨은_검사가_있다():
     initial = [graders.load_task(TASKS, f"T{number}") for number in range(194, 198)]
     follow_up = [graders.load_task(TASKS, task_id) for task_id in OPEN_HARD]
 
+    measured = {path.stem for path in TASKS.glob("T*.json") if json.loads(path.read_text()).get("worker_criteria")}
+
     # then
+    assert len(measured) <= 10
+    assert measured == {task["id"] for task in initial + follow_up}
     assert {task["measurement_case"] for task in initial} == expected_cases
     assert {label for task in initial for label in task["worker_criteria"]} == expected_criteria
     assert {task["id"]: task["measurement_case"] for task in follow_up} == OPEN_HARD
