@@ -129,12 +129,12 @@ If this fallback also fails, is unavailable, or stops on a usage limit, stop del
 
 ## Browser fact lookups
 
-When the Aside Browser Tasks skill directs delegation, give `browser-reader` one read-only factual question, the
-selected recipe, the exact output fields, and the plugin source directory. In Claude Code, spawn
-`hei5enbug-agent-setup:browser-reader` at its definition's pin. In Codex, spawn `browser-reader` with `gpt-6-luna`
-and `high` and without the main conversation history. Verify the pin using the host's agent rules.
+In Claude Code, the main session runs the selected skill recipe for a text-only fact lookup itself and starts no
+reader subagent. In Codex, give `browser-reader` one read-only factual question, the selected recipe, the exact
+output fields, and the plugin source directory, and spawn it with `gpt-6-luna` and `high` and without the main
+conversation history. Verify the pin using the host's agent rules.
 
-- If the role is unavailable, run the selected skill recipe in the main session.
+- If the Codex role is unavailable, run the selected skill recipe in the main session.
 - Keep screenshots, visual or layout judgments, writes, and questions to the user in the main session.
 - Relay only the requested facts and source URLs. If the reader reports a failed lookup, relay the failure and
   its diagnostic lines instead of giving an answer.
