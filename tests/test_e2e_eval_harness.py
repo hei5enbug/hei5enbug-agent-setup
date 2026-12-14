@@ -2067,6 +2067,7 @@ class PluginExportTest(unittest.TestCase):
         code = """
 import argparse
 import json
+from unittest.mock import patch
 from role_runner_config import REGISTRY, UsageError
 from role_runner_validate import validate_request
 
@@ -2079,8 +2080,9 @@ def validate(model, approved):
     return None
 
 gated = REGISTRY['pins']['gpt-astra']
-print(json.dumps([validate('gpt-6.1-sol', False), validate('gpt-6.2-sol', False),
-                  validate(gated, False), validate(gated, True)]))
+with patch('plugin_toggles.host_catalog', return_value=({gated: {}}, None)):
+    print(json.dumps([validate('gpt-6.1-sol', False), validate('gpt-6.2-sol', False),
+                      validate(gated, False), validate(gated, True)]))
 """
         with tempfile.TemporaryDirectory() as tmp:
             exported = plugin_export.export_plugin(REPO_ROOT, Path(tmp), "HEAD")
