@@ -30,6 +30,7 @@ ROLE_SOURCE_PREFIX = "codex-"
 DEFAULT_MARKETPLACE = "hei5enbug"
 SETUP_TIMEOUT_SECONDS = 180.0
 SETUP_TAIL = 400
+NONINTERACTIVE_APPROVAL = ("-c", 'approval_policy="never"')
 APPROVAL_HANDLING = (
     "codex exec runs with approval_policy never and the danger-full-access sandbox, the same as the owner's Codex "
     "setting, so the plugin's Claude routes reach the network and the Claude config folder; no approver stands in, "
@@ -55,7 +56,7 @@ def build_codex_command(cfg: HarnessConfig, variant: dict[str, Any], prompt: str
     """The agent command. The prompt follows `--`, so a prompt that starts with a dash is not read as an option."""
     return [
         cfg.codex_bin, "exec", "--json", "-m", main_model(variant, HOST_CODEX), "-c", f'model_reasoning_effort="{CODEX_EFFORT}"',
-        "--dangerously-bypass-hook-trust", "-s", "danger-full-access", "-C", str(repo), "--", prompt,
+        "--dangerously-bypass-hook-trust", *NONINTERACTIVE_APPROVAL, "-s", "danger-full-access", "-C", str(repo), "--", prompt,
     ]
 
 
@@ -65,7 +66,7 @@ def build_codex_resume(cfg: HarnessConfig, variant: dict[str, Any], session_id: 
     return [
         cfg.codex_bin, "exec", "resume", "--json", "-m", main_model(variant, HOST_CODEX), "-c",
         f'model_reasoning_effort="{CODEX_EFFORT}"', "-c", 'sandbox_mode="danger-full-access"',
-        "--dangerously-bypass-hook-trust", session_id, reply,
+        "--dangerously-bypass-hook-trust", *NONINTERACTIVE_APPROVAL, session_id, reply,
     ]
 
 

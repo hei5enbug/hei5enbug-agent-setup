@@ -1820,6 +1820,21 @@
           "contains": "\"--strict-mcp-config\" not in options"
         }
       ]
+    },
+    {
+      "id": "codex-evaluation-approval-policy",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "The isolated non-interactive Codex evaluation uses the documented never approval policy.",
+      "doc_url": "https://developers.openai.com/codex/config-reference/",
+      "quote": "use `on-request` for interactive runs or `never` for non-interactive runs.",
+      "verified_on": "2026-12-14",
+      "lines": [
+        {
+          "file": "evals/e2e/harness/codex_host.py",
+          "contains": "NONINTERACTIVE_APPROVAL ="
+        }
+      ]
     }
   ]
 }

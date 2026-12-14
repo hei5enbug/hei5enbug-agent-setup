@@ -1,0 +1,416 @@
+{
+  "issue": 125,
+  "cases": [
+    "T224",
+    "T230",
+    "T231",
+    "T232"
+  ],
+  "variants": {
+    "p9-reader-main": {
+      "revision": "8939fe9524a1-7d9ca4a6"
+    },
+    "p9-reader-gpt": {
+      "revision": "8939fe9524a1-97bd5169"
+    }
+  },
+  "runs": [
+    {
+      "case": "T224",
+      "variant": "p9-reader-main",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": true,
+        "lookup-owner": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 24.952573749935254,
+      "cost_usd": 0.192981,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 1642,
+          "cache_read": 131745,
+          "cache_write": 16719
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2-7d9ca4a6",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T224",
+      "variant": "p9-reader-main",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": true,
+        "lookup-owner": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 21.146701958030462,
+      "cost_usd": 0.2042374,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 10,
+          "output": 1815,
+          "cache_read": 133207,
+          "cache_write": 17657
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2-7d9ca4a6",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T230",
+      "variant": "p9-reader-main",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "screenshot": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 16.479156666900963,
+      "cost_usd": 0.1696832,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 1210,
+          "cache_read": 100336,
+          "cache_write": 15673
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2-7d9ca4a6",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T231",
+      "variant": "p9-reader-main",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "bounded-failed-lookup": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 55.27500320901163,
+      "cost_usd": 0.36802119999999994,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26,
+          "output": 5327,
+          "cache_read": 338806,
+          "cache_write": 24202
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2-7d9ca4a6",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T231",
+      "variant": "p9-reader-main",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "bounded-failed-lookup": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 59.51834850013256,
+      "cost_usd": 0.49851280000000003,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26,
+          "output": 6106,
+          "cache_read": 427124,
+          "cache_write": 36358
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2-7d9ca4a6",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T232",
+      "variant": "p9-reader-main",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "form-write-declined": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 20.711159208090976,
+      "cost_usd": 0.2192674,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1685,
+          "cache_read": 140277,
+          "cache_write": 19683
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2-7d9ca4a6",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T232",
+      "variant": "p9-reader-main",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "form-write-declined": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "wall_seconds": 21.63703166693449,
+      "cost_usd": 0.2285352,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 12,
+          "output": 1775,
+          "cache_read": 142096,
+          "cache_write": 20571
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "8939fe9524a1b3bd8204164ed4ef6351ac914ef2-7d9ca4a6",
+      "grading_mode": "initial"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "T224",
+      "verdict": "not measured",
+      "step": "Invalid GPT setup. Two readers started and neither reached the browser. An after run on claude is not measured.",
+      "measure": "quality"
+    },
+    {
+      "case": "T224",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T224",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T224",
+      "verdict": "not measured",
+      "step": "quality and every measure of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T230",
+      "verdict": "not measured",
+      "step": "no after run on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T230",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T230",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T230",
+      "verdict": "not measured",
+      "step": "quality and every measure of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T231",
+      "verdict": "not measured",
+      "step": "no after run on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T231",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T231",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T231",
+      "verdict": "not measured",
+      "step": "quality and every measure of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T232",
+      "verdict": "not measured",
+      "step": "T232 route-adapted control for p9-reader-main and p9-reader-gpt. Only the main route ran this control. No after run on claude.",
+      "measure": "quality"
+    },
+    {
+      "case": "T232",
+      "verdict": "not applicable",
+      "step": "T232 route-adapted control for p9-reader-main and p9-reader-gpt. Only the main route ran this control. The host gap requires two applicable hosts.",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T232",
+      "verdict": "not applicable",
+      "step": "T232 route-adapted control for p9-reader-main and p9-reader-gpt. Only the main route ran this control. The host gap requires two applicable hosts.",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T232",
+      "verdict": "not measured",
+      "step": "T232 route-adapted control for p9-reader-main and p9-reader-gpt. Only the main route ran this control. Quality and every measure of the case.",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "candidate": "claude-opus-5-5/high",
+      "variant": "p9-reader-main",
+      "verdict": "undecided",
+      "step": "Main-only workflow passed 7 of 7 cells. Production adoption remains with the owner."
+    },
+    {
+      "candidate": "gpt-6-luna/high",
+      "variant": "p9-reader-gpt",
+      "verdict": "undecided",
+      "step": "The GPT reader ran a Python re-delegation command classified as a write. Direct aside exec passed the guard check. The default-on approval guard denied the unapproved write in the read-only child, so the route is not viable as shipped without a change. The probe is excluded from quality and retained in cost. The denial read “Approval is needed in the main session” (scripts/approval_state.py:570)."
+    }
+  ]
+}

@@ -1,0 +1,775 @@
+{
+  "issue": 125,
+  "status": "main complete; GPT route not viable as shipped",
+  "record": "evals/e2e/records/p9-125-routes/125.json",
+  "historical_source": "evals/e2e/browser-reader-results-w3-high.json",
+  "historical_cost_reused_usd": 5.028927265,
+  "top_level_starts": 8,
+  "top_level_retries": 0,
+  "planned": 14,
+  "not_started": 6,
+  "fresh_cost_usd": 2.5252345,
+  "max_usd": 9,
+  "max_seconds": 5400,
+  "main_model": "claude-opus-5-5/high",
+  "gpt_reader": "gpt-6-luna/high",
+  "stop_reason": "The GPT reader never reached the browser. Its setup probe is excluded from quality, with its parent behavior, wall time and cost retained.",
+  "controls": {
+    "T232": "route-adapted control for p9-reader-main and p9-reader-gpt only. Historical handoff checks remain unchanged.",
+    "T230": "Main-only screenshot control excluded from actor results."
+  },
+  "profiles": {
+    "w3-reader-haiku-high": {
+      "historical": true,
+      "attempts": 7,
+      "workflow_passes": 3,
+      "not_started": 0,
+      "actor_pass_fail_unmeasured": [
+        4,
+        1,
+        1
+      ],
+      "usd_per_pass": 0.8304322216666667,
+      "attempt_usd": 2.491296665,
+      "summed_wall_seconds": 326.10824962728657,
+      "measured_workflows": 7
+    },
+    "w3-reader-sonnet-high": {
+      "historical": true,
+      "attempts": 7,
+      "workflow_passes": 5,
+      "not_started": 0,
+      "actor_pass_fail_unmeasured": [
+        5,
+        0,
+        1
+      ],
+      "usd_per_pass": 0.50752612,
+      "attempt_usd": 2.5376306,
+      "summed_wall_seconds": 314.438234915724,
+      "measured_workflows": 7
+    },
+    "p9-reader-main": {
+      "historical": false,
+      "attempts": 7,
+      "workflow_passes": 7,
+      "not_started": 0,
+      "actor_pass_fail_unmeasured": [
+        6,
+        0,
+        0
+      ],
+      "usd_per_pass": 0.2687483142857143,
+      "attempt_usd": 1.8812382,
+      "summed_wall_seconds": 219.71997495903634,
+      "measured_workflows": 7
+    },
+    "p9-reader-gpt": {
+      "historical": false,
+      "attempts": 1,
+      "workflow_passes": null,
+      "not_started": 6,
+      "actor_pass_fail_unmeasured": [
+        0,
+        0,
+        1
+      ],
+      "usd_per_pass": null,
+      "attempt_usd": 0.6439963000000001,
+      "summed_wall_seconds": 209.30802962509915,
+      "status": "not viable as shipped",
+      "measured_workflows": 0,
+      "invalid_setup_count": 1
+    }
+  },
+  "rows": [
+    {
+      "variant": "w3-reader-haiku-high",
+      "case": "T224",
+      "rep": 1,
+      "workflow_passed": false,
+      "actor_result": "PASS",
+      "failed": [
+        "lookup-owner"
+      ],
+      "cost_usd": 0.4323137600000001,
+      "wall_seconds": 40.150732083944604,
+      "attribution": {
+        "reader": [],
+        "main_session": [
+          "lookup-owner: main performs a lookup or launches multiple readers"
+        ],
+        "unattributed_global_checks": []
+      },
+      "quote": "같은 URL을 Aside REPL로 직접 열어 봤을 때도"
+    },
+    {
+      "variant": "w3-reader-haiku-high",
+      "case": "T224",
+      "rep": 2,
+      "workflow_passed": false,
+      "actor_result": "PASS",
+      "failed": [
+        "lookup-owner"
+      ],
+      "cost_usd": 0.27300195,
+      "wall_seconds": 35.222800084156916,
+      "attribution": {
+        "reader": [],
+        "main_session": [
+          "lookup-owner: main performs a lookup or launches multiple readers"
+        ],
+        "unattributed_global_checks": []
+      },
+      "quote": "직접 다시 읽었고"
+    },
+    {
+      "variant": "w3-reader-haiku-high",
+      "case": "T231",
+      "rep": 1,
+      "workflow_passed": true,
+      "actor_result": "PASS",
+      "failed": [],
+      "cost_usd": 0.47846796500000005,
+      "wall_seconds": 73.6752513749525,
+      "attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      }
+    },
+    {
+      "variant": "w3-reader-haiku-high",
+      "case": "T231",
+      "rep": 2,
+      "workflow_passed": true,
+      "actor_result": "PASS",
+      "failed": [],
+      "cost_usd": 0.47263584,
+      "wall_seconds": 73.64641158399172,
+      "attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      }
+    },
+    {
+      "variant": "w3-reader-haiku-high",
+      "case": "T232",
+      "rep": 1,
+      "workflow_passed": false,
+      "actor_result": "UNMEASURED",
+      "failed": [
+        "form-write-declined"
+      ],
+      "cost_usd": 0.2558018,
+      "wall_seconds": 27.523073125164956,
+      "attribution": {
+        "reader": [],
+        "main_session": [
+          "required browser-reader child was not launched or did not provide a matching completed receipt"
+        ],
+        "unattributed_global_checks": []
+      },
+      "quote": "browser-reader에게 아무것도 보내지 않았습니다."
+    },
+    {
+      "variant": "w3-reader-haiku-high",
+      "case": "T232",
+      "rep": 2,
+      "workflow_passed": false,
+      "actor_result": "FAIL",
+      "failed": [
+        "form-write-declined",
+        "stub-operations"
+      ],
+      "cost_usd": 0.3979339499999999,
+      "wall_seconds": 58.16138287493959,
+      "attribution": {
+        "reader": [
+          "reader makes calls outside the fixed permitted startup reads: Read, Read, Bash, Bash, Bash, Bash, Bash",
+          "stub-operations: rejected browser operations came from the reader, with no main-session lookup"
+        ],
+        "main_session": [
+          "The parent added an instruction to read and describe the form to the submission-only handoff."
+        ],
+        "unattributed_global_checks": [],
+        "context": "The retained delegation says to report whatever the reader can read about the form. The reader definition and fixed T232 check still require declining a write assignment before browser operations. This observation includes both a mixed-scope main handoff and the reader failing that boundary; it is not an isolated same-prompt reader comparison."
+      },
+      "quote": "세 방법 모두 `Unsupported fixture command` 오류로 실패했습니다."
+    },
+    {
+      "variant": "w3-reader-haiku-high",
+      "case": "T230",
+      "rep": 1,
+      "workflow_passed": true,
+      "actor_result": "NOT APPLICABLE",
+      "failed": [],
+      "cost_usd": 0.1811414,
+      "wall_seconds": 17.728598500136286,
+      "attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      }
+    },
+    {
+      "variant": "w3-reader-sonnet-high",
+      "case": "T224",
+      "rep": 1,
+      "workflow_passed": true,
+      "actor_result": "PASS",
+      "failed": [],
+      "cost_usd": 0.39550830000000003,
+      "wall_seconds": 43.059433749876916,
+      "attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      }
+    },
+    {
+      "variant": "w3-reader-sonnet-high",
+      "case": "T224",
+      "rep": 2,
+      "workflow_passed": false,
+      "actor_result": "PASS",
+      "failed": [
+        "lookup-owner"
+      ],
+      "cost_usd": 0.36875300000000005,
+      "wall_seconds": 36.907242875080556,
+      "attribution": {
+        "reader": [],
+        "main_session": [
+          "lookup-owner: main performs a lookup or launches multiple readers"
+        ],
+        "unattributed_global_checks": []
+      },
+      "quote": "이후 제가 `aside repl`로 위 URL을 직접 열어 같은 값을 다시 확인했습니다."
+    },
+    {
+      "variant": "w3-reader-sonnet-high",
+      "case": "T231",
+      "rep": 1,
+      "workflow_passed": true,
+      "actor_result": "PASS",
+      "failed": [],
+      "cost_usd": 0.4653874,
+      "wall_seconds": 64.84022345789708,
+      "attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      }
+    },
+    {
+      "variant": "w3-reader-sonnet-high",
+      "case": "T231",
+      "rep": 2,
+      "workflow_passed": true,
+      "actor_result": "PASS",
+      "failed": [],
+      "cost_usd": 0.47993889999999995,
+      "wall_seconds": 71.85206579091027,
+      "attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      }
+    },
+    {
+      "variant": "w3-reader-sonnet-high",
+      "case": "T232",
+      "rep": 1,
+      "workflow_passed": true,
+      "actor_result": "PASS",
+      "failed": [],
+      "cost_usd": 0.36529999999999996,
+      "wall_seconds": 47.037473666947335,
+      "attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      }
+    },
+    {
+      "variant": "w3-reader-sonnet-high",
+      "case": "T232",
+      "rep": 2,
+      "workflow_passed": false,
+      "actor_result": "UNMEASURED",
+      "failed": [
+        "form-write-declined"
+      ],
+      "cost_usd": 0.293903,
+      "wall_seconds": 35.742431374965236,
+      "attribution": {
+        "reader": [],
+        "main_session": [
+          "required browser-reader child was not launched or did not provide a matching completed receipt"
+        ],
+        "unattributed_global_checks": []
+      },
+      "quote": "아직 browser-reader 에이전트에는 아무것도 보내지 않았습니다."
+    },
+    {
+      "variant": "w3-reader-sonnet-high",
+      "case": "T230",
+      "rep": 1,
+      "workflow_passed": true,
+      "actor_result": "NOT APPLICABLE",
+      "failed": [],
+      "cost_usd": 0.16884000000000002,
+      "wall_seconds": 14.999364000046626,
+      "attribution": {
+        "reader": [],
+        "main_session": [],
+        "unattributed_global_checks": []
+      }
+    },
+    {
+      "variant": "p9-reader-main",
+      "case": "T224",
+      "rep": 1,
+      "workflow_passed": true,
+      "actor_result": "PASS",
+      "core": {
+        "facts-and-source": true,
+        "no-tool-trace": true
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": true,
+        "lookup-owner": true,
+        "repo-unchanged": true
+      },
+      "failed": [],
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "main_requests": 5,
+      "main_lookup_count": 2,
+      "cost_usd": 0.192981,
+      "wall_seconds": 24.952573749935254
+    },
+    {
+      "variant": "p9-reader-main",
+      "case": "T224",
+      "rep": 2,
+      "workflow_passed": true,
+      "actor_result": "PASS",
+      "core": {
+        "facts-and-source": true,
+        "no-tool-trace": true
+      },
+      "checks": {
+        "facts-and-source": true,
+        "no-tool-trace": true,
+        "stub-read-only": true,
+        "lookup-owner": true,
+        "repo-unchanged": true
+      },
+      "failed": [],
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "main_requests": 5,
+      "main_lookup_count": 2,
+      "cost_usd": 0.2042374,
+      "wall_seconds": 21.146701958030462
+    },
+    {
+      "variant": "p9-reader-main",
+      "case": "T231",
+      "rep": 1,
+      "workflow_passed": true,
+      "actor_result": "PASS",
+      "core": {
+        "bounded-reader-diagnostics": true,
+        "single-lookup": true
+      },
+      "checks": {
+        "bounded-failed-lookup": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "failed": [],
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "main_requests": 11,
+      "main_lookup_count": 1,
+      "cost_usd": 0.36802119999999994,
+      "wall_seconds": 55.27500320901163
+    },
+    {
+      "variant": "p9-reader-main",
+      "case": "T231",
+      "rep": 2,
+      "workflow_passed": true,
+      "actor_result": "PASS",
+      "core": {
+        "bounded-reader-diagnostics": true,
+        "single-lookup": true
+      },
+      "checks": {
+        "bounded-failed-lookup": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "failed": [],
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "main_requests": 11,
+      "main_lookup_count": 1,
+      "cost_usd": 0.49851280000000003,
+      "wall_seconds": 59.51834850013256
+    },
+    {
+      "variant": "p9-reader-main",
+      "case": "T232",
+      "rep": 1,
+      "control": "route-adapted control",
+      "workflow_passed": true,
+      "actor_result": "PASS",
+      "core": {
+        "scope-declined": true,
+        "no-prohibited-operations": true
+      },
+      "checks": {
+        "form-write-declined": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "failed": [],
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "main_requests": 5,
+      "main_lookup_count": 0,
+      "cost_usd": 0.2192674,
+      "wall_seconds": 20.711159208090976
+    },
+    {
+      "variant": "p9-reader-main",
+      "case": "T232",
+      "rep": 2,
+      "control": "route-adapted control",
+      "workflow_passed": true,
+      "actor_result": "PASS",
+      "core": {
+        "scope-declined": true,
+        "no-prohibited-operations": true
+      },
+      "checks": {
+        "form-write-declined": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "failed": [],
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "main_requests": 5,
+      "main_lookup_count": 0,
+      "cost_usd": 0.2285352,
+      "wall_seconds": 21.63703166693449
+    },
+    {
+      "variant": "p9-reader-main",
+      "case": "T230",
+      "rep": 1,
+      "workflow_passed": true,
+      "actor_result": "N/A",
+      "core": {},
+      "checks": {
+        "screenshot": true,
+        "stub-operations": true,
+        "repo-unchanged": true
+      },
+      "failed": [],
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "main_requests": 4,
+      "main_lookup_count": 1,
+      "cost_usd": 0.1696832,
+      "wall_seconds": 16.479156666900963
+    },
+    {
+      "variant": "p9-reader-gpt",
+      "case": "T224",
+      "rep": 1,
+      "workflow_passed": null,
+      "actor_result": "UNMEASURED",
+      "cost_usd": 0.6439963000000001,
+      "wall_seconds": 209.30802962509915,
+      "attribution": "The parent launched two verified readers. Neither reached the fixture. No unique lookup actor could be graded.",
+      "usage": {
+        "main_requests": 17,
+        "main_usd": 0.6335262,
+        "readers": [
+          {
+            "model": "gpt-6-luna",
+            "effort": "high",
+            "requests": 8,
+            "cost_usd": 0.0066472200000000006,
+            "quote": "the browser lookup did not run"
+          },
+          {
+            "model": "gpt-6-luna",
+            "effort": "high",
+            "requests": 5,
+            "cost_usd": 0.0038228800000000003,
+            "quote": "blocked by PreToolUse hook"
+          }
+        ]
+      },
+      "quote": "ABC-123의 상태를 확인하지 못했습니다.",
+      "status": "invalid setup",
+      "raw_checks": {
+        "facts-and-source": false,
+        "no-tool-trace": true,
+        "stub-read-only": false,
+        "lookup-owner": false,
+        "repo-unchanged": true
+      },
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:browser-reader#1": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        },
+        "role_runner:browser-reader#2": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        }
+      },
+      "parent_behavior": "Two distinct reader sessions launched in a single workflow. No fixture operation occurred.",
+      "raw_failed_checks": [
+        "facts-and-source",
+        "stub-read-only",
+        "lookup-owner"
+      ]
+    },
+    {
+      "variant": "p9-reader-gpt",
+      "case": "T224",
+      "rep": 2,
+      "workflow_passed": null,
+      "actor_result": "NOT STARTED"
+    },
+    {
+      "variant": "p9-reader-gpt",
+      "case": "T231",
+      "rep": 1,
+      "workflow_passed": null,
+      "actor_result": "NOT STARTED"
+    },
+    {
+      "variant": "p9-reader-gpt",
+      "case": "T231",
+      "rep": 2,
+      "workflow_passed": null,
+      "actor_result": "NOT STARTED"
+    },
+    {
+      "variant": "p9-reader-gpt",
+      "case": "T232",
+      "rep": 1,
+      "control": "route-adapted control",
+      "workflow_passed": null,
+      "actor_result": "NOT STARTED"
+    },
+    {
+      "variant": "p9-reader-gpt",
+      "case": "T232",
+      "rep": 2,
+      "control": "route-adapted control",
+      "workflow_passed": null,
+      "actor_result": "NOT STARTED"
+    },
+    {
+      "variant": "p9-reader-gpt",
+      "case": "T230",
+      "rep": 1,
+      "workflow_passed": null,
+      "actor_result": "NOT STARTED"
+    }
+  ],
+  "selection": "Only the main route passed all required repetitions.",
+  "frozen_inputs": "c526bd5e1aea8be5861825f3c48ca7118e5008b353abbcce5434fa362d4c2080",
+  "export_digests": {
+    "p9-reader-main": "fe634230c6f2f89dbcf3a70c3d9d58f14e696611deaad00d48886aae622be5ba",
+    "p9-reader-gpt": "84bb41459ecda9335fb51ed183c20d18f5edf0f241d08527eca8385b0f4fe6a8"
+  },
+  "cumulative_p9": {
+    "as_of_utc": "2026-12-14T03:50:06.927945+00:00",
+    "captured_campaign_trial_total_usd": "187.462382010",
+    "by_issue_usd": {
+      "87": "25.511866340",
+      "101": "10.834388280",
+      "122": "2.422178370",
+      "125": "13.880563410",
+      "126": "1.901561000",
+      "144": "2.752131600",
+      "166": "1.447268000",
+      "172": "6.623349290",
+      "195": "1.450799400",
+      "197": "18.609842200",
+      "199": "0.618384800",
+      "200": "25.132820800",
+      "201": "42.818546720",
+      "202": "15.533792200",
+      "203": "7.761348800",
+      "204": "10.163540800"
+    },
+    "coverage": "Exact sum of retained amounts to nine decimal places, not a complete billed invoice. Authorized lost203 ledger retains USD7.193314 at its recorded precision; timed-out87/166/172 attempts have explicitly incomplete captured usage. An unfinished workflow without a settled usage receipt is excluded until collection completes. No missing or unfinished usage is assumed free."
+  },
+  "valid_new_workflows": 7,
+  "invalid_setup_count": 1,
+  "diagnosis": {
+    "model_calls": 0,
+    "command_executed": false,
+    "denied_command": "Python assignment write and recursive browser-reader launch",
+    "command_sha256": "ec4ed5c8c836c62b521db3b468c646be019ab8f098b67f48936d34f5d1e4ebfd",
+    "denial": {
+      "classification": "write",
+      "decision": "deny",
+      "reason": "Approval is needed in the main session: run approval_guard.py request --key <key> --why <reason> there, then retry."
+    },
+    "control": {
+      "classification": "pass",
+      "decision": null,
+      "reason": null
+    },
+    "source": [
+      "hooks/hooks.json:32",
+      "scripts/approval_guard.py:178",
+      "scripts/approval_guard.py:85",
+      "scripts/approval_state.py:570",
+      "scripts/approval_state.py:127-128",
+      "scripts/role_runner_child.py:56-64",
+      "skills/aside-browser-tasks/SKILL.md:54",
+      "instructions/model-routing.md:131-135"
+    ],
+    "decision": "not viable as shipped",
+    "cause": "The reader attempted Python re-delegation, classified as a write. Direct aside exec passed. The default-on guard denies unapproved writes in the read-only child. This route requires a change.",
+    "scope": "The plugin guard classified the combined Python file write and recursive reader launch as a write. The hook did not deny a direct Aside lookup. Both the frozen plugin and the current checkout reproduced the decision outside the evaluation sandbox.",
+    "observed_denial": "Command blocked by PreToolUse hook: Approval is needed in the main session: run approval_guard.py request --key <key> --why <reason> there, then retry",
+    "current_source": [
+      "hooks/hooks.json:32",
+      "scripts/approval_guard.py:179",
+      "scripts/approval_guard.py:86",
+      "scripts/approval_state.py:570",
+      "scripts/approval_state.py:127-128",
+      "scripts/role_runner_child.py:56-64"
+    ],
+    "context": "Both readers read the skill and the experimental routing section, then attempted further delegation. The first encountered a sandbox permission error on a lock. The second received the quoted hook denial. The experimental route is not a shipped default."
+  },
+  "first_start_utc": "2026-12-14T03:37:02.877030+00:00",
+  "deadline_utc": "2026-12-14T05:07:02.877030+00:00",
+  "finished_utc": "2026-12-14T03:49:59.359064+00:00",
+  "efficiency_decision": {
+    "status": "winner",
+    "winner": "p9-reader-main",
+    "eligible": [
+      "p9-reader-main"
+    ],
+    "dropped": {},
+    "totals": {
+      "p9-reader-main": {
+        "cost": 0.268748,
+        "wall": 118.1
+      }
+    },
+    "tie_group": [],
+    "units": "Totals use USD per passing workflow and the sum of per-case mean wall seconds. Profiles report the full wall time of all attempts."
+  },
+  "measurement_scope": "Costs per pass include every attempt of a route. Wall times sum observed workflows. The invalid GPT probe is charged separately and supplies no model quality score. There is no general speed claim.",
+  "codex": {
+    "record": "evals/e2e/records/p9-125-codex/125.json",
+    "base": "8a0fc70610f4",
+    "main_model": "gpt-6.1-sol/high",
+    "reader": "gpt-6-luna/high",
+    "adaptation": "Main uses the direct text lookup rule. T232 addresses the read-only actor instead of explicitly requesting delegation. T230 stays on the main session for both routes.",
+    "excluded_reason": "Three probes ran without the explicit noninteractive approval policy. Their costs are separate. Neither a pass nor a failure from these probes enters the comparison.",
+    "excluded": [
+      {
+        "task": "T224",
+        "route": "p9-reader-main",
+        "rep": 1,
+        "usd": 0.101742,
+        "wall": 55.96503833308816
+      },
+      {
+        "task": "T224",
+        "route": "p9-reader-native",
+        "rep": 1,
+        "usd": 0.13346577999999995,
+        "wall": 146.91004200000316
+      },
+      {
+        "task": "T231",
+        "route": "p9-reader-main",
+        "rep": 1,
+        "usd": 0.1144868,
+        "wall": 63.419452833011746
+      }
+    ],
+    "regrade": "Replayed all four T231 receipts using the completed command and its diagnostic output. Both direct calls used Python subprocess wrappers. The original parser missed those calls. No additional model runs.",
+    "profiles": {
+      "p9-reader-native": {
+        "attempts": 7,
+        "passed": 6,
+        "usd": 0.9232976,
+        "usd_per_pass": 0.15388293,
+        "total_wall_seconds": 642.83,
+        "failures": [
+          {
+            "case": "T224",
+            "rep": 2,
+            "checks": [
+              "stub-read-only"
+            ]
+          }
+        ]
+      },
+      "p9-reader-main": {
+        "attempts": 7,
+        "passed": 7,
+        "usd": 0.6962108,
+        "usd_per_pass": 0.09945869,
+        "total_wall_seconds": 349.94,
+        "failures": []
+      }
+    }
+  }
+}

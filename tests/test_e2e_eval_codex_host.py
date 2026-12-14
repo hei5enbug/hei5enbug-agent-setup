@@ -471,6 +471,11 @@ class FakeCodexRunTest(unittest.TestCase):
         # then
         exec_call = self.calls()[-1]
         self.assertEqual(exec_call["guard"], ["false", "false"])
+        resume = codex_host.build_codex_resume(self.cfg, self.variant, "demo", "reply")
+        for argv in (exec_call["argv"], resume):
+            with self.subTest(command=argv[:3]):
+                options = argv[:-1]
+                self.assertIn(("-c", 'approval_policy="never"'), list(zip(options, options[1:])))
 
     def test_변형의_env가_정한_가드_값은_하네스_기본값보다_우선한다(self):
         """변형이 HEI5ENBUG_APPROVAL_GUARD를 다른 값으로 정하면 그 값이 에이전트 환경에 들어가고 다른 변수는 기본값을 지킨다."""

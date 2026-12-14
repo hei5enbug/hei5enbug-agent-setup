@@ -129,15 +129,13 @@ If this fallback also fails, is unavailable, or stops on a usage limit, stop del
 
 ## Browser fact lookups
 
-In Claude Code, the main session runs the selected skill recipe for a text-only fact lookup itself and starts no
-reader subagent. In Codex, give `browser-reader` one read-only factual question, the selected recipe, the exact
-output fields, and the plugin source directory, and spawn it with `gpt-6-luna` and `high` and without the main
-conversation history. Verify the pin using the host's agent rules.
+For text-only fact lookups directed by the Aside Browser Tasks skill, the main session is the read-only lookup
+actor and runs the selected skill recipe itself. Do not start a browser-reader or any other reader subagent.
+Keep this lookup route read-only. Screenshots, visual or layout judgments, writes, and questions to the user
+stay in the main session as before.
 
-- If the Codex role is unavailable, run the selected skill recipe in the main session.
-- Keep screenshots, visual or layout judgments, writes, and questions to the user in the main session.
-- Relay only the requested facts and source URLs. If the reader reports a failed lookup, relay the failure and
-  its diagnostic lines instead of giving an answer.
+Relay only the requested facts and source URLs. If the lookup fails, relay the failure and its diagnostic lines
+instead of giving an answer.
 
 ## Skill review and execution
 
