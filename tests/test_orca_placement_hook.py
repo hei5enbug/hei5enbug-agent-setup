@@ -1017,6 +1017,38 @@ class SessionModelRuleTest(unittest.TestCase):
         self.assertIn("`gpt-6-astra`", no_transcript)
         self.assertIn("`gpt-6-astra`", other_family)
 
+    def test_질문_창에서_Astra를_고른_답은_최신_프롬프트에_이름이_없어도_시작을_허용한다(self):
+        """직접 CLI 실행과 같이, 최신 프롬프트 뒤 질문 창에서 그 모델을 고른 답은 승인이고 다른 답이나 부정은 승인이 아니다."""
+        # Given
+        astra = "orca orchestration worker-start --worktree id:demo --agent codex --model gpt-6.3-astra --effort high --json"
+        question = "Start the takeover session on gpt-6.3-astra high?"
+        options = [{"label": "Start on gpt-6.3-astra high"}, {"label": "Stop the measurement"}]
+
+        def dialog(answer: str) -> list[dict]:
+            item = {"question": question, "options": options}
+            call = {"type": "tool_use", "id": "call-1", "name": "AskUserQuestion", "input": {"questions": [item]}}
+            result = {"type": "tool_result", "tool_use_id": "call-1", "content": "The user answered."}
+            return [
+                {"type": "assistant", "message": {"role": "assistant", "content": [call]}},
+                {"type": "user", "message": {"role": "user", "content": [result]},
+                 "toolUseResult": {"questions": [item], "answers": {question: answer}}},
+            ]
+
+        prompt = self.claude_prompt("You have 1 orchestration message. Run the check.")
+        approved = self.transcript(prompt, *dialog("Start on gpt-6.3-astra high"))
+        declined = self.transcript(prompt, *dialog("Stop the measurement"))
+        refused = self.transcript(self.claude_prompt("do not use Astra for this"))
+
+        # When
+        allowed = self.reason_of(self.run_start(astra, approved))
+        other = self.reason_of(self.run_start(astra, declined))
+        negated = self.reason_of(self.run_start(astra, refused))
+
+        # Then
+        self.assertIsNone(allowed)
+        self.assertIn("`gpt-6.3-astra`", other)
+        self.assertIn("`gpt-6.3-astra`", negated)
+
     def test_모델과_effort를_적은_시작과_시작이_아닌_명령은_허용한다(self):
         """M7과 M8: Opus와 Sol로 정한 시작은 허용하고, 에이전트를 시작하지 않는 오르카 명령은 전과 같이 허용한다."""
         # Given

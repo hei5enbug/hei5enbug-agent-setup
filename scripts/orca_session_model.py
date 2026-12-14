@@ -1,8 +1,9 @@
-"""The model rule of an Orca session start: name a model, and never Fable or Astra unless the user's latest prompt names it.
+"""The model rule of an Orca session start: name a model, and never Fable or Astra unless the user approved it.
 
 `orca_placement_hook.py` finds the model each session start names and asks `denial` whether the start may run. The
-user's latest prompt comes from the transcript of the event, in either host's format; when the transcript holds no
-readable prompt, no model counts as named by the user.
+approval is the one `reserved_cli_model.approvals` reads for direct CLI runs: the user's latest prompt names the model
+without negating it, or a question-UI answer after that prompt selects it. When the transcript holds no readable
+prompt, no model counts as approved.
 """
 
 from __future__ import annotations
@@ -19,7 +20,8 @@ NOT_A_PROMPT = (
 )
 REASON = (
     "Blocked: this session start {problem}. A session an agent starts names its model and effort by its role and "
-    "never runs on Fable or Astra unless the user names that model in their latest prompt. Implementation worker, a "
+    "never runs on Fable or Astra unless the user names that model in their latest prompt or approves it through the "
+    "question UI. Implementation worker, a "
     "bounded change it is told to make and report back: `{claude_worker}` at `high` in Claude Code, and {codex_worker} "
     "in Codex. Any other session, one that takes over or coordinates work, files an issue, reviews, or whose role is "
     "unclear: `{claude_other}` at `high` in Claude Code, and `{codex_other}` at `high` in Codex. Pass `--model <id> "
@@ -69,24 +71,6 @@ def user_prompt_of(entry: dict) -> str | None:
     return text if real_prompt(text) else None
 
 
-def latest_prompt_of(entries: list[dict]) -> tuple[str | None, bool]:
-    """Return the newest real user prompt in the entries, in either transcript format, and whether it was found."""
-    for entry in reversed(entries):
-        if text := user_prompt_of(entry):
-            return text, True
-    return None, False
-
-
-def latest_prompt(event: dict) -> str | None:
-    """Return the user's latest prompt from the event's transcript, or None when it cannot be read."""
-    from language_guard import resolve_from_tail
-
-    try:
-        return resolve_from_tail(event.get("transcript_path"), latest_prompt_of)
-    except OSError:
-        return None
-
-
 def codex_worker_text(registry: dict) -> str:
     """The Codex family member of the worker table, or an explicitly configured GPT worker model."""
     import plugin_toggles
@@ -112,15 +96,17 @@ def reason(problem: str) -> str:
 
 def denial(models: list[str | None], event: dict) -> str | None:
     """Return why a session start may not run, given the model each start names (None for none), or None when it may."""
-    prompt: list[str | None] = []
+    approved: list[set[str]] = []
     for model in models:
         if model is None:
             return reason("names no model")
         family = reserved_family(model)
         if family is None:
             continue
-        if not prompt:
-            prompt.append(latest_prompt(event))
-        if not prompt_names(prompt[0], family):
-            return reason(f"names `{model}`, which the user's latest prompt does not name")
+        if not approved:
+            from reserved_cli_model import approvals
+
+            approved.append(approvals(event))
+        if family not in approved[0]:
+            return reason(f"names `{model}`, which the user's latest prompt or question answer does not approve")
     return None

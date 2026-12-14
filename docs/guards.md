@@ -263,10 +263,12 @@ here-document body checks only such substitutions. On Codex, trust the hook in `
   which a written rule already forbade, and because on 2026-11-26 workspaces of different repositories on one branch
   looked alike.
 - **Model of the session.** The same four starts are denied when they name no model, or name `claude-fable-5-2`,
-  `fable`, or `gpt-6.3-astra` while the user's latest prompt in the session does not name that model. The denial gives
+  `fable`, or `gpt-6.3-astra` that the user has not approved: the latest prompt in the session does not name that
+  model without negating it, and no question-UI answer after that prompt selects it, the same approval that "Reserved
+  CLI models" reads. The denial gives
   the model and effort for each role, as "Session placement" in `instructions/cross-repository.md` sets them, and the
   flags that carry them: `--model` and `--effort` for the three Orca commands and inside a `claude` command, and `-m`
-  and `-c model_reasoning_effort="<level>"` inside a `codex` command. The hook reads the latest prompt from the
+  and `-c model_reasoning_effort="<level>"` inside a `codex` command. The hook reads the latest prompt and dialog from the
   transcript, in Claude Code or Codex format, and skips tool results, compaction summaries, and injected context; when
   it cannot read it, Fable and Astra count as not named. The memory and placement denies take precedence when both
   apply. A start that the user types or makes in the Orca window is not a tool call, so the hook never sees it. The
