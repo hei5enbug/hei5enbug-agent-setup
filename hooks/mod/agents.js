@@ -130,7 +130,7 @@ function replacedAgentResult(result) {
   const record = isRecord(result.result) ? result.result : {};
   return {
     result: { ...record, content: [{ type: "text", text: RESULT_WARNING }] },
-    context: [RESULT_WARNING],
+    context: [...(Array.isArray(result.context) ? result.context : []), RESULT_WARNING],
   };
 }
 
@@ -197,6 +197,14 @@ async function resumedPin($, e) {
   return earlier === undefined ? undefined : { model: earlier.model, effort: earlier.effort };
 }
 
+function modelUnavailable(error, model) {
+  if (typeof error !== "string") return false;
+  const escaped = model.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const name = `(?<![\\w.@:/-])${escaped}(?![\\w.@:/-])`;
+  return new RegExp(`${name}['\"\x60]?\\s+(?:(?:is|was)\\s+)?(?:not found|not available|unavailable|does not exist)\\b`, "i").test(error)
+    || new RegExp(`\\b(?:unknown|unavailable)\\s+model\\s+['\"\x60]?${name}`, "i").test(error);
+}
+
 async function pinSpawn($, e, next, unrecorded, options) {
   const table = await claudeRolePins($);
   const reason = table.denials.get(e.subagentType) ?? prefixReason(table, e.subagentType);
@@ -204,28 +212,37 @@ async function pinSpawn($, e, next, unrecorded, options) {
   const pinned = table.pins.get(e.subagentType);
   if (pinned === undefined) return next(e);
   const policy = e.subagentType === WORKER_AGENT ? await workerPolicy($, options) : undefined;
-  if (policy?.setting === "codex") {
-    return { deny: "implementation_worker=codex selects GPT. Use the implementation role runner with --worker-cell." };
-  }
   const declared = policy === undefined ? pinned : { ...pinned, primary: policy.pin };
-  if (await consumeRetryNotice($, e.subagentType)) {
-    if (policy?.setting === "claude") {
-      return { deny: `${e.subagentType} failed model verification. Stop the delegation and report the cause.` };
+  const registry = await modelRegistry($);
+  const kept = await resumedPin($, e);
+  const request = kept === undefined ? await sessionRequest($) : NO_REQUEST;
+  const requested = kept === undefined ? requestedPin(registry, e.model, request, declared.primary) : undefined;
+  const explicitOverride = requested !== undefined && request.models.includes(requested.model);
+  if (!explicitOverride && (policy?.setting === "codex" || policy?.setting === "sol")) {
+    return { deny: `implementation_worker=${policy.setting} selects GPT. Use the implementation role runner with --worker-cell.` };
+  }
+  if (!explicitOverride && policy !== undefined && !["auto", "claude", "codex", "sol", "haiku", "sonnet", "opus", "fable"].includes(policy.setting)
+      && !policy.setting.startsWith("claude-")) {
+    return { deny: `Cannot use implementation_worker ${policy.setting}; stop and correct the fixed model option.` };
+  }
+  if ((policy === undefined || !explicitOverride) && await consumeRetryNotice($, e.subagentType)) {
+    if (policy !== undefined && policy.setting !== "auto") {
+      return { deny: `${e.subagentType} failed model verification on fixed route ${policy.setting}. Stop and report the cause; retry only the same model or change the option explicitly.` };
     }
-    if (policy !== undefined && !["haiku", "sonnet", "opus", "sol"].includes(policy.setting)) {
+    if (policy !== undefined) {
       return { deny: `${e.subagentType} failed model verification. Inspect partial work and take the same worker cell's fallback.` };
     }
     return { deny: fallbackDenial($.plugin.root, e.subagentType, declared.access) };
   }
-  const registry = await modelRegistry($);
-  const kept = await resumedPin($, e);
-  const requested = kept === undefined ? requestedPin(registry, e.model, await sessionRequest($), declared.primary) : undefined;
   const called = requested === undefined && policy !== undefined ? await workerCallPin($, registry, policy, e) : {};
   if (called.deny !== undefined) return { deny: called.deny };
   const pin = kept ?? requested ?? called.pin ?? declared.primary;
-  const callEffort = callEffortFor(registry, callEfforts.get(e.tool_use_id), pin);
   const result = await next({ ...e, model: pin.model });
+  if (policy !== undefined && policy.setting !== "auto" && modelUnavailable(result.deny, pin.model)) {
+    return { deny: `${result.deny}. Stop and report the fixed model ${pin.model}; retry only that model or change the option explicitly.` };
+  }
   if (result.deny !== undefined || result.agentId === undefined) return result;
+  const callEffort = callEffortFor(registry, callEfforts.get(e.tool_use_id), pin);
   const carried = callEffort ?? (await carriedCallEffort($, registry, result.agentId, pin));
   try {
     await recordRole($, {
@@ -296,6 +313,9 @@ export function registerRolePinning(on, options) {
     }
     if (result.deny !== undefined) return result;
     const entry = await findByToolUse($, e.tool_use_id);
+    if (entry?.retryNotice !== undefined) {
+      result = { ...result, context: [...(Array.isArray(result.context) ? result.context : []), entry.retryNotice] };
+    }
     if (result.isError === true) {
       if (entry !== undefined) await markMismatch($, entry.agentId);
       return result;

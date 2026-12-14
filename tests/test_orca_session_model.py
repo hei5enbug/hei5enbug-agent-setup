@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import sys
@@ -13,6 +14,8 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import orca_session_model  # noqa: E402
+import plugin_toggles  # noqa: E402
+import reserved_cli_model  # noqa: E402
 
 REGISTRY = json.loads((REPO_ROOT / "config" / "model-registry.json").read_text(encoding="utf-8"))
 MODEL_VARIABLE = "HEI5ENBUG_CODEX_WORKER_MODEL"
@@ -28,13 +31,178 @@ class CodexWorkerRowTest(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, environment, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
+        catalog = {model: {"supported_reasoning_levels": [{"effort": "high"}, {"effort": "xhigh"}]}
+                   for model in ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra")}
+        patcher = mock.patch.object(plugin_toggles, "host_catalog", return_value=(catalog, None))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def row(self, **settings: str) -> str:
         with mock.patch.dict(os.environ, settings):
             return orca_session_model.codex_worker_text(REGISTRY)
 
-    def test_auto와_Sonnet_경로는_난이도별_모델을_알리고_고정_모델은_그_모델만_알린다(self):
-        """auto와 claude-sonnet-5-5는 각 작업 칸의 모델과 강도를 알리고, 고정 설정은 지정한 모델과 강도만 알린다."""
+    def test_이전_사용자_요청은_이후_알림이_와도_Astra_시작을_허용한다(self):
+        """나중의 알림이 이전 사용자의 모델 요청을 지우지 않는다."""
+        # Given
+        path = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "transcript.jsonl"
+        prompts = ["Use Astra for workers", *["You have 1 orchestration message."] * 3]
+        path.write_text("\n".join(json.dumps({"type": "user", "message": {"content": text}}) for text in prompts))
+
+        # When
+        denial = orca_session_model.denial(["gpt-6.3-astra"], {"transcript_path": str(path)})
+
+        # Then
+        self.assertIsNone(denial)
+
+    def test_전역_옵션만으로는_Astra_세션을_허용하지_않는다(self):
+        """일반 세션은 전역 옵션에 모델이 있어도 사용자 승인이 필요하다."""
+        # Given
+        environment = {MODEL_VARIABLE: "gpt-6.3-astra"}
+
+        # When
+        with mock.patch.dict(os.environ, environment):
+            denial = orca_session_model.denial(["gpt-6.3-astra"], {"transcript_path": None})
+
+        # Then
+        self.assertIn("gpt-6.3-astra", denial)
+
+    def test_인용이나_부정은_이전_요청으로_인정하지_않는다(self):
+        """인용, 주입 메시지, 부정문에는 예약 모델의 승인을 주지 않는다."""
+        # Given
+        path = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "transcript.jsonl"
+        prompts = ['Do not use Astra', '> Use Astra', '<environment_context>Use Astra</environment_context>']
+        path.write_text("\n".join(json.dumps({"type": "user", "message": {"content": text}}) for text in prompts))
+
+        # When
+        denial = orca_session_model.denial(["gpt-6.3-astra"], {"transcript_path": str(path)})
+
+        # Then
+        self.assertIn("gpt-6.3-astra", denial)
+
+    def test_나중의_명시적_취소는_이전_Astra_요청을_철회한다(self):
+        """이전 사용 요청 이후의 명시적 취소는 예약 모델을 다시 차단한다."""
+        # Given
+        path = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "transcript.jsonl"
+        prompts = ["Use Astra for workers", "Do not use Astra anymore"]
+        path.write_text("\n".join(json.dumps({"type": "user", "message": {"content": text}}) for text in prompts))
+
+        # When
+        denial = orca_session_model.denial(["gpt-6.3-astra"], {"transcript_path": str(path)})
+
+        # Then
+        self.assertIn("gpt-6.3-astra", denial)
+
+    def test_명시적인_요청과_철회를_모델별로_구분한다(self):
+        """질문과 단순 언급은 승인하지 않고 혼합 요청과 철회 및 재승인을 모델별로 처리한다."""
+        # Given
+        cases = [
+            (["Fable"], set(), set()),
+            (["What is Fable?"], set(), set()),
+            (["Use Sonnet, Fable is also available"], set(), set()),
+            (["Fable 쓰지 마"], set(), {"fable"}),
+            (["Do not use Astra or Fable"], set(), {"astra", "fable"}),
+            (["Fable 써도 돼?"], set(), set()),
+            (["Fable을 사용해 주세요"], {"fable"}, set()),
+            (["Astra 말고 Fable 써줘"], {"fable"}, {"astra"}),
+            (["Use Astra instead of Fable"], {"astra"}, {"fable"}),
+            (["Use Fable rather than Astra"], {"fable"}, {"astra"}),
+            (["Astra 대신 Fable 써줘"], {"fable"}, {"astra"}),
+            (["Use Fable, but do not use Astra"], {"fable"}, {"astra"}),
+            (["Fable 승인 취소, Astra 써줘"], {"astra"}, {"fable"}),
+            (["Could you use Fable for this?"], {"fable"}, set()),
+            (["Please explain how to use Fable"], set(), set()),
+            (["Use Fable and explain the result"], {"fable"}, set()),
+            (["Fable 써줘 그리고 결과 알려줘"], {"fable"}, set()),
+            (["Use Fable", "Fable approval is revoked"], set(), {"fable"}),
+            (["Use Fable", "Fable is unapproved"], set(), {"fable"}),
+            (["Use Fable", "Fable is disallowed"], set(), {"fable"}),
+            (["Fable 빼고 Astra 써줘"], {"astra"}, {"fable"}),
+            (["Use Fable", "Fable 승인 취소"], set(), {"fable"}),
+            (["Use Fable", "Fable 승인 취소", "Use Fable again"], {"fable"}, set()),
+            (['"Use Fable" is an example'], set(), set()),
+        ]
+        path = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "transcript.jsonl"
+        for prompts, expected, revoked in cases:
+            with self.subTest(prompts=prompts):
+                entries = [{"type": "user", "message": {"content": text}} for text in prompts]
+                path.write_text("\n".join(map(json.dumps, entries)), encoding="utf-8")
+                # When
+                result, seen = reserved_cli_model.approvals_of(entries)
+                withdrawn = reserved_cli_model.revoked_families({"transcript_path": str(path)})
+                # Then
+                self.assertTrue(seen)
+                self.assertEqual(result, expected)
+                self.assertEqual(withdrawn, revoked)
+
+    def test_전역_옵션은_명시적으로_철회한_승인을_복원하지_않는다(self):
+        """취소 이후 전역 옵션이 같아도 일반 세션을 차단하고 명시적 재승인만 허용한다."""
+        # Given
+        path = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "transcript.jsonl"
+        path.write_text("\n".join(json.dumps({"type": "user", "message": {"content": text}})
+                                  for text in ["Use Astra", "Astra 승인 취소"]))
+        # When
+        with mock.patch.dict(os.environ, {MODEL_VARIABLE: "gpt-6.3-astra"}):
+            denial = orca_session_model.denial(["gpt-6.3-astra"], {"transcript_path": str(path)})
+        # Then
+        self.assertIn("gpt-6.3-astra", denial)
+
+    def test_직접_CLI도_전역_옵션만으로_예약_모델을_허용하지_않는다(self):
+        """다른 역할의 전역 모델 설정은 직접 CLI 실행의 승인이 아니다."""
+        # Given
+        event = {"tool_input": {"command": "claude -p --model claude-fable-5-2 test"}}
+        output = io.StringIO()
+        # When
+        with mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))), \
+             mock.patch.object(sys, "stdout", output), \
+             mock.patch.dict(os.environ, {"CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": "claude-fable-5-2"}):
+            reserved_cli_model.main()
+        # Then
+        self.assertIn("Direct", output.getvalue())
+
+    def test_사용_정책을_정하는_답은_모델_자체의_승인이나_금지가_아니다(self):
+        """모델 사용 정책을 묻는 질문에 답해도 모델별 실행 권한은 달라지지 않는다."""
+        # Given
+        question = "Astra와 Fable 사용 조건을 어떻게 정할까요?\n허가 없이 실행 / 먼저 확인"
+        entries = [
+            {"type": "user", "message": {"content": "Use Astra"}},
+            {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "q",
+                "name": "AskUserQuestion", "input": {"questions": [{"question": question}]}}]}},
+            {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "q"}]},
+             "toolUseResult": {"answers": {question: "먼저 확인"}}},
+        ]
+
+        # When
+        approved, _, refused = reserved_cli_model.consent_of(iter(entries))
+
+        # Then
+        self.assertEqual(approved, {"astra"})
+        self.assertEqual(refused, set())
+
+    def test_확인된_질문_거절과_이후_재승인을_철회_탐지기에_반영한다(self):
+        """확인된 질문에 거절하면 이전 승인을 철회하고 이후 사용 요청은 다시 승인한다."""
+        # Given
+        question = "Use Astra once?"
+        entries = [
+            {"type": "user", "message": {"content": "Use Astra"}},
+            {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "q1",
+                "name": "AskUserQuestion", "input": {"questions": [{"question": question}]}}]}},
+            {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "q1"}]},
+             "toolUseResult": {"answers": {question: "No"}}},
+        ]
+        path = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "transcript.jsonl"
+        path.write_text("\n".join(map(json.dumps, entries)), encoding="utf-8")
+        # When
+        declined = reserved_cli_model.revoked_families({"transcript_path": str(path)})
+        entries.append({"type": "user", "message": {"content": "Use Astra again"}})
+        path.write_text("\n".join(map(json.dumps, entries)), encoding="utf-8")
+        reapproved = reserved_cli_model.revoked_families({"transcript_path": str(path)})
+        # Then
+        self.assertEqual(declined, {"astra"})
+        self.assertEqual(reapproved, set())
+        self.assertEqual(reserved_cli_model.approvals_of(entries)[0], {"astra"})
+
+    def test_auto만_난이도별_모델을_알리고_고정_모델은_그_모델만_알린다(self):
+        """자동 설정만 작업별 후보를 안내하고 고정한 Claude 모델 대신 GPT를 제안하지 않는다."""
         # Given
         luna = "gpt-6-luna"
         sol = "gpt-6.2-sol"
@@ -48,11 +216,13 @@ class CodexWorkerRowTest(unittest.TestCase):
 
         # Then
         self.assertEqual(default, auto)
-        for text in (auto, sonnet):
-            self.assertIn(f"closed: `{luna}` at `high`", text)
-            self.assertIn(f"open: `{sol}` at `high`", text)
-            self.assertIn(f"closed-hard: `{terra_model}` at `xhigh`", text)
-            self.assertIn(f"open-hard: `{sol}` at `xhigh`", text)
+        self.assertIn("`claude-sonnet-5-5`", sonnet)
+        self.assertNotIn(luna, sonnet)
+        self.assertNotIn(sol, sonnet)
+        self.assertIn(f"closed: `{luna}` at `high`", auto)
+        self.assertIn(f"open: `{sol}` at `high`", auto)
+        self.assertIn(f"closed-hard: `{terra_model}` at `xhigh`", auto)
+        self.assertIn(f"open-hard: `{sol}` at `xhigh`", auto)
         self.assertIn(f"`{terra_model}` at `xhigh`", terra)
         self.assertNotIn(luna, terra)
         self.assertNotIn(sol, terra)

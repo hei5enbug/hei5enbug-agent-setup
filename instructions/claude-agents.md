@@ -142,9 +142,9 @@ Apply the failure column when a worker fails, is unavailable, or stops on a usag
 |---|---|---|
 | `auto` | Choose the primary from [Worker model by difficulty](model-routing.md#worker-model-by-difficulty). Spawn the plugin worker on `sonnet` or `opus` for a Claude model. For GPT, use the implementation runner with `--worker-cell`. | Use the fallback for the same cell. |
 | `claude` | Spawn the plugin worker on the cell's Claude model. | Stop delegation and report the cause. |
-| `codex` | Use the implementation runner with `--worker-cell` for the cell's GPT model or the fixed GPT setting. | Follow the [fixed GPT fallback](model-routing.md#worker-model-by-difficulty) with the same runner and cell. |
-| `haiku`, `sonnet`, `opus` | Spawn the plugin worker with the named model. | Use the [Sol worker](claude-agents.md#sol-worker). |
-| `sol` | Use the [Sol worker](claude-agents.md#sol-worker). | Continue unfinished work with the plugin worker on `sonnet`. |
+| `codex` | Use the implementation runner with `--worker-cell` for the cell's GPT model or the fixed GPT setting. | Stop delegation and report the cause. |
+| `haiku`, `sonnet`, `opus`, or a Claude model ID | Spawn the plugin worker with the named model. | Stop delegation and report the cause. |
+| `sol` or a GPT model ID | Use the [Sol worker command](claude-agents.md#sol-worker) with the configured model. | Stop delegation and report the cause. |
 
 `hei5enbug-agent-setup:designer` still takes UI code, visual design, and diagram work, except the kinds the Claude Code
 session file assigns to the main session. Never use any other implementation agent.
@@ -165,7 +165,7 @@ session file assigns to the main session. Never use any other implementation age
   response came from another model or carried no model evidence: the run's later turns are refused, and the mod blocks
   tool calls from a subagent that answered on another model. A failed run's result is replaced by a warning, and the
   next spawn of that role is denied once before later spawns use the primary pin again. For an automatic worker,
-  use the same cell's fallback. The `claude` route stops and reports the cause. Other roles get the runner command. A run whose Agent call returns an error,
+  use the same cell's fallback. A fixed worker stops and reports the cause. Other roles get the runner command. A run whose Agent call returns an error,
   or whose final turn ends in an error, is marked failed the same way, but its error result is kept.
   Once per session, check only forced-model and effort limits: `CLAUDE_CODE_SUBAGENT_MODEL`,
   `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, effort overrides such as `CLAUDE_CODE_EFFORT_LEVEL`, and effort caps such as
@@ -190,9 +190,9 @@ session file assigns to the main session. Never use any other implementation age
 ### Sol worker
 
 - Write the assignment, with the usual assignment fields, to a file and run
-  `python3 <Source directory>/scripts/role_runner.py implementation --fallback --instructions
+  `python3 <Source directory>/scripts/role_runner.py implementation --host claude --worker-cell <cell> --instructions
   <Source directory>/agents/worker.md --assignment <file> --result <file>` from the folder that holds the allowed
-  paths. It runs the pinned Sol fallback with write access to that folder.
+  paths. It runs the selected GPT model with write access to that folder.
 - Add `--add-dir <dir>` only for a directory outside that folder that the task must write. The approval guard asks
   for the session write approval once.
 - Pass the heavy check commands with `--remote-plan <file>` as [Child runs](remote-compute.md#child-runs) says.

@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from plugin_toggles import model_problem
+
 from role_runner_agents import accepts_add_dir, runner_for
 from role_runner_config import (
     ADVISOR_AGENT, AGENT_TARGET, CAPABILITIES, REGISTRY, REVIEWER_MODELS, ROLES, SIMPLE_DESIGN, VALIDATION_ROLES,
@@ -74,7 +76,7 @@ def validate_request(args: argparse.Namespace, target: str) -> None:
         raise UsageError("--user-requested needs the --model or --effort the user named")
     if args.model is None:
         return
-    if is_worker_choice(args, target):
+    if is_worker_choice(args, target) and not args.user_requested:
         return
     if target == "design" and not args.fallback and args.model in SIMPLE_DESIGN:
         return
@@ -93,11 +95,11 @@ def validate_request(args: argparse.Namespace, target: str) -> None:
             target == AGENT_TARGET and args.name in ("reviewer", "hei5enbug-agent-setup:reviewer")
         ):
             models = (*models, terra)
-    if args.model not in models:
-        if args.user_requested:
-            raise UsageError(
-                f"--model {args.model} is not a model this runner can run ({', '.join(models)}); no fallback ran"
-            )
+    if args.user_requested:
+        problem = model_problem(args.model, args.effort)
+        if problem:
+            raise UsageError(f"--model {args.model} is not available: {problem}; no fallback ran")
+    elif args.model not in models:
         raise UsageError(f"--model must be one of: {', '.join(models)}")
     if target == "researcher" and runner_for(args.model) == "claude":
         raise UsageError(f"--model {args.model} cannot run the researcher role, which needs web search; no fallback ran")

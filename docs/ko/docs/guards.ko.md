@@ -247,26 +247,28 @@ Codex에서는 `/hooks`에서 이 훅을 신뢰해야 합니다.
   이름을 고정했고 그때도 글로 된 규칙은 이미 이를 금지하고 있었으며, 2026-11-26에 서로 다른 저장소의 작업 공간이 같은
   브랜치에서 구별되지 않았기 때문에 생겼습니다.
 - **세션의 모델.** 같은 네 가지 시작은 모델을 적지 않았거나, 사용자가 승인하지 않은 `claude-fable-5-2`, `fable`,
-  `gpt-6.3-astra`를 적으면 거부합니다. 승인은 세션의 최신 프롬프트가 그 모델을 부정 없이 적었거나, 그 프롬프트 뒤
-  질문 UI 답이 그 모델을 고른 경우이며, "예약 CLI 모델"이 읽는 승인과 같습니다. 거부 사유는
+  `gpt-6.3-astra`를 적으면 거부합니다. 승인 기준은 아래의 "예약 CLI 모델"과 같습니다. 거부 사유는
   `instructions/cross-repository.md`의 "Session placement"가 정한 역할별 모델과 effort, 그리고 그것을 전달하는
   플래그를 알려 줍니다. Orca 명령 세 가지와 `claude` 명령 안에서는 `--model`과 `--effort`, `codex` 명령 안에서는 `-m`과
-  `-c model_reasoning_effort="<level>"`입니다. 훅은 Claude Code나 Codex 형식의 기록에서 최신 프롬프트와 대화 상자를 읽고 도구 결과,
-  압축 요약, 주입된 맥락은 건너뛰며, 읽을 수 없으면 Fable과 Astra는 정하지 않은 것으로 칩니다. 메모리와 배치 거부가
+  `-c model_reasoning_effort="<level>"`입니다. 훅은 두 호스트의 기록에서 도구 결과, 압축 요약, 주입된 맥락을
+  건너뜁니다. 메모리와 배치 거부가
   함께 해당하면 그쪽이 우선합니다. 사용자가 직접 입력하거나 Orca 창에서 만드는 시작은 도구 호출이 아니므로 훅이 보지
   못합니다. 플러그인의 역할 실행기와 플러그인 에이전트는 세션 시작이 아니며 고정된 모델을 유지합니다. 2026-11-17에 한
   세션이 모델 없이 이슈를 새 Claude Code 세션에 넘겼고 호스트가 그 세션을 `claude-fable-5-2`로 시작했기 때문에
   생겼습니다.
-- **메모리 부족.** 사용 가능한 메모리가 `session_memory_min_mb` 옵션(기본값 2048 MB)보다 적으면 Orca를 통해
-  에이전트 세션을 시작하는 명령을 거부합니다. 에이전트는 컴퓨터가 스왑을 쓰게 만드는 대신 세션을 대기열에 넣고
-  다른 세션이 끝난 뒤에 시작합니다. 대상은 `--agent`가 있는 `orca worktree create`,
-  `orca orchestration worker-start`, `orca agent launch`, `--command`가 `cd '<path>' &&` 같은 앞부분
-  뒤에서라도 `claude`나 `codex`를 실행하는 `orca terminal create`이며, 명령 치환 안에서도 검사하지만 작은따옴표
-  안이나 이스케이프된 `$` 뒤는 검사하지 않습니다. 다른 명령에는 적용하지 않습니다. 둘 이상이 적용되면 배치 거부가
-  우선합니다. 사용 가능한 메모리는 macOS에서는 memory-pressure의 여유 비율에 물리 메모리를 곱한 값, Linux에서는
-  `MemAvailable` 값이며, 대상 명령을 찾은 뒤에만 읽습니다. 1초 안에 읽을 수 없거나 다른 플랫폼이면 명령을
-  허용합니다. 옵션을 `0`, `off`, `false`, `no`로 설정하면 규칙이 꺼지고, 값이 0 이상의 정수가 아니면 2048을
-  사용합니다. Codex에서는 `HEI5ENBUG_SESSION_MEMORY_MIN_MB`를 설정합니다.
+- **메모리 부족.** 훅은 Orca 에이전트 세션을 시작할 대상의 가용 메모리를 `session_memory_min_mb` 옵션과 비교한다.
+  기본값은 2048 MB다. 대상은 `--agent`가 있는 `orca worktree create`, `orca orchestration worker-start`,
+  `orca agent launch`, `claude`나 `codex`를 실행하는 `orca terminal create` 또는 `terminal send`이며 명령 치환도
+  포함한다. 시작 명령에 `--help`나 `-h`가 있으면 세션을 시작하지 않으므로 메모리와 모델을 모두 검사하지 않는다.
+  둘 이상이 적용되면 배치 거부가 우선한다. 로컬 가용 메모리는 macOS에서 memory-pressure의 여유 비율에 물리
+  메모리를 곱하고 Linux에서 `MemAvailable`을 읽는다. 로컬 측정값을 읽지 못하면 시작을 허용한다. 로컬 메모리가
+  부족하면 페어링 환경을 확인해 여유가 있는 환경을 메모리가 많은 순서로 알려 주고 묻지 않고 시작하라고 지시한다.
+  `worker-start`에는 `--on "<name>"`을, 다른 명령에는 `--environment "<name>"`을 쓴다. 여유를 확인한 환경이 없으면
+  막힌 작업을 알리고 메모리를 반복 조회하지 않고 독립적인 작업을 계속한다. 페어링 대상은 로컬 대신 해당 환경의 가용 메모리를 검사하며,
+  읽은 값이 기준 미만일 때만 환경과 양을 알려 주고 거부한다. 대상을 찾거나 읽을 수 없으면 허용하고, SSH 대상은
+  메모리 검사 없이 허용한다. 페어링 대상은 병렬로 읽고 완료된 결과를 보존하며 훅 기한 0.5초 전에 기다리기를 멈춘다.
+  옵션을 `0`, `off`, `false`, `no`로 설정하면 규칙이 꺼지고 잘못된 값이면 2048을 사용한다. Codex에서는
+  `HEI5ENBUG_SESSION_MEMORY_MIN_MB`를 설정한다.
 
 ## Orca 터미널 입력
 
@@ -496,8 +498,9 @@ Orca 배치, Orca 터미널 입력, 예약 CLI 모델 순으로 검사합니다.
   디스패처는 `--model`, `-m`, `-c model=`, `--config model=`로 Fable이나 Astra를 고르는 `claude`와 `codex` 직접 호출을
   검사합니다. 단순한 셸 래퍼, `sh -c`와 `bash -c`, 명령 치환, 따옴표 없는 here-document 안의 치환도 검사합니다. 모델 이름을
   데이터로만 쓰는 경우와 다른 모델을 고르거나 모델 옵션이 없는 호출은 허용합니다. 플러그인의 `role_runner.py`는 자체 승인
-  검사를 유지합니다. 최신 실제 프롬프트가 부정 없는 문장에서 그 모델을 언급하거나, 모델을 언급한 질문에 대한 최신 질문 UI
-  답이 그 모델을 받아들이고 그 뒤에 실제 프롬프트가 없어야 합니다. 거부할 때는 `instructions/model-routing.md`의 작업 경로를
+  검사를 유지합니다. 직접 호출이나 새 세션에는 해당 모델을 써 달라는 명시적 요청이나 확인된 승인이 필요합니다.
+  모델에 관한 질문은 승인으로 보지 않습니다. 사용자가 금지하면 다시 허용할 때까지 이전 승인도 무효입니다.
+  거부할 때는 `instructions/model-routing.md`의 작업 경로를
   알려 주고, 모델과 실행 횟수, 예상 비용을 호스트 질문 UI로 물으라고 안내합니다.
 Orca 배치 훅은 `EnterWorktree`용 등록을 따로 유지하고, `scripts/hook_python.sh`는 `ORCA_TERMINAL_HANDLE`이
 설정되지 않았거나 비어 있으면 인터프리터를 고르기 전에 `orca_status_hook.py`에 대해 0으로 끝납니다.

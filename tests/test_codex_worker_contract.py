@@ -22,8 +22,8 @@ def implementation_section() -> str:
 
 
 class CodexWorkerContractTest(unittest.TestCase):
-    def test_고정_GPT가_실패하면_부분_diff를_확인하고_같은_칸의_Claude로_이어간다(self):
-        """고정 GPT가 실패하면 부분 diff를 확인하고 같은 칸의 Claude로 이어 가며, 대체도 실패하면 원인을 보고한다."""
+    def test_고정_모델이_실패하면_부분_변경을_확인하고_원인을_알린다(self):
+        """고정 모델이 실패하면 부분 변경을 확인하고 원인과 대안을 알리며 자동으로 모델을 전환하지 않는다."""
         # Given
         expected = (
             "[implementation delegation rules](implementation-delegation.md)",
@@ -31,22 +31,20 @@ class CodexWorkerContractTest(unittest.TestCase):
             "use its primary and fallback for the assignment",
             "spawn the plugin `worker` with the explicit model and effort",
             "--host codex --worker-cell <cell>",
-            "[fixed GPT fallback](model-routing.md#worker-model-by-difficulty)",
-            "role_runner.py implementation --host codex --worker-cell <cell> --fallback",
-            "If fixed Sonnet fails, use the cell's GPT member once.",
+            "For a fixed worker, stop and report the cause and alternatives if it fails.",
         )
         routing = (REPO_ROOT / "instructions/model-routing.md").read_text(encoding="utf-8")
 
         # When
         section = implementation_section()
-        fixed_gpt = " ".join(routing.split("The fixed GPT fallback applies", 1)[1].split("##", 1)[0].split())
+        failure = " ".join(routing.split("## Worker model by difficulty")[1].split("## Browser fact")[0].split())
 
         # Then
         for phrase in expected:
             self.assertIn(phrase, section)
-        self.assertIn("worker fails, is unavailable, or stops on a usage limit, stop it and inspect its partial diff", fixed_gpt)
-        self.assertIn("same `--worker-cell` and `--fallback` to select that cell's Claude model and effort", fixed_gpt)
-        self.assertIn("If this fallback also fails, is unavailable, or stops on a usage limit, stop delegation and report the cause", fixed_gpt)
+        self.assertIn("Only `auto` may switch models on failure", failure)
+        self.assertIn("inspect partial changes and report the cause and alternatives", failure)
+        self.assertNotIn("If fixed Sonnet fails, use", section)
 
     def test_Codex_worker와_designer_정의는_세션_지침이나_할당의_규칙을_따른다(self):
         """worker와 designer 정의는 연결된 파일이 아니라 세션 지침이나 할당에 있는 Assigned workers 규칙을 따른다."""

@@ -20,7 +20,7 @@ PIPE_DRAIN_SECONDS = 5
 GUARD_SWITCHES = tuple(variable_name("approval_guard", host) for host in ("codex", "claude"))
 MODEL_UNAVAILABLE = re.compile(
     r"\b(?:model_not_found|model_unavailable|(?:unknown|unavailable) model)\b"
-    r"|\bmodel(?: ['\"`]?(?:claude|gpt)-[\w.:-]+['\"`]?)? "
+    r"|\bmodel(?: ['\"`]?(?:claude|gpt)-[^\s'\"`]+['\"`]?)? "
     r"(?:(?:(?:is|was) )?(?:unavailable|unknown|missing|not (?:available|supported|found|accessible))|does not exist)\b"
     r"|\bselected model \([^\r\n)]+\)\. It may not exist\b",
     re.IGNORECASE,

@@ -20,10 +20,21 @@ NEGATION = re.compile(
     r"않|아니|안(?:\s|돼|됨|되)|말(?:아|고|라|자|기|것)|마(?:세요|십시오|시오|\b)|금지|빼(?:고|줘|세요)|제외|거절",
     re.IGNORECASE,
 )
+REQUEST = re.compile(
+    r"\b(?:use|run|launch|start|select|choose|approve|invoke)\b|"
+    r"사용(?:해|하|하여|하자|해주세요|합니다)|실행(?:해|하|시켜|해주세요|하세요)|"
+    r"(?:써|쓰)(?:줘|주세요|라|자|세요)", re.IGNORECASE,
+)
+QUESTION_REQUEST = re.compile(r"\b(?:can|could|would|will) you\b", re.IGNORECASE)
+EXPLANATION = re.compile(r"\b(?:what|why|how|explain|describe|meaning|whether)\b|무엇|뭐야|뭐죠|어떤|알려|설명", re.IGNORECASE)
+WITHDRAWAL = re.compile(r"취소|철회|중단|금지|거절|말고|대신|말아|마세요|(?:쓰|하|되)지\s*마|않|아니|빼(?:고|줘|세요)|제외|안(?:\s|돼|됨|되)|"
+                        r"\b(?:no|not|never|without|avoid(?:ed)?|declin(?:e|ed)|den(?:y|ied)|reject(?:ed)?|refus(?:e|ed)|skip(?:ped)?|forbid|forbidden|unapproved|"
+                        r"disallow(?:ed)?|cannot|stop(?:ped)?|revoke[ds]?|withdrawn?|cancel(?:led|ed)?|instead of|rather than)\b|n['’]t\b", re.I)
 AFFIRMATIVE = re.compile(r"^(?:yes|okay|ok|approved|approve|go ahead|use|run)\b|^(?:예|네|승인|진행|사용)", re.I)
 APPROVAL_QUESTION = re.compile(r"\b(?:use|run|approve)\b|승인|사용|실행", re.I)
 ALTERNATIVE = re.compile(r"\b(?:or|versus|vs)\b|아니면|또는", re.I)
 INJECTED_CONTEXT = re.compile(r"<(?:hook_prompt|environment_context|system-reminder|user_instructions)\b")
+INLINE_QUOTE = re.compile(r'''"[^"\n]*"|'[^'\n]*' ''', re.VERBOSE)
 MODEL_OPTIONS = frozenset({"--model", "-m"})
 CONFIG_OPTIONS = frozenset({"--config", "-c"})
 VALUE_OPTIONS = {
@@ -138,15 +149,87 @@ def invocations(command: str) -> Iterator[tuple[str, str, str]]:
                             yield program, model, family
 
 
+def unquoted(text: str) -> str:
+    lines = []
+    fence = None
+    pasted = False
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        marker = stripped[:3]
+        if marker in ("```", "~~~"):
+            if fence is None:
+                fence = marker
+            elif marker == fence:
+                fence = None
+            continue
+        if fence or stripped.startswith(">"):
+            continue
+        if "<pasted_content" in line:
+            pasted = True
+        if pasted:
+            if "</pasted_content>" in line or "/>" in line:
+                pasted = False
+            continue
+        lines.append(INLINE_QUOTE.sub(" ", line))
+    return "\n".join(lines)
+
+
+def consent_changes(text: str) -> tuple[set[str], set[str]]:
+    approved: set[str] = set()
+    revoked: set[str] = set()
+    parts = re.split(f"({SENTENCES.pattern})", unquoted(text))
+    for sentence, ending in zip(parts[::2], [*parts[1::2], ""]):
+        matches = list(re.finditer(r"(?<![a-z])(?:fable|astra)(?![a-z])", sentence, re.I))
+        if not matches:
+            continue
+        positive = bool(REQUEST.search(sentence))
+        if ending in {"?", "？"} and not QUESTION_REQUEST.search(sentence):
+            positive = False
+        if len(matches) > 1 and ALTERNATIVE.search(sentence) and not WITHDRAWAL.search(sentence):
+            positive = False
+        prior_denied = False
+        for index, match in enumerate(matches):
+            start = matches[index - 1].end() if index else 0
+            end = matches[index + 1].start() if index + 1 < len(matches) else len(sentence)
+            prefix = sentence[start:match.start()]
+            suffix = sentence[match.end():end]
+            prefix = re.split(r",|;|\bbut\b|그리고|그런데|말고|대신|빼고", prefix, flags=re.I)[-1]
+            suffix = re.split(r",|;|\bbut\b|\binstead of\b|\brather than\b|그리고|그런데", suffix, flags=re.I)[0]
+            denied = bool(WITHDRAWAL.search(prefix) or WITHDRAWAL.search(suffix))
+            if index and prior_denied and re.fullmatch(r"\s*(?:or|nor|또는|과|와|,|and)\s*", prefix, re.I):
+                denied = True
+            family = match.group().casefold()
+            if denied:
+                revoked.add(family)
+                approved.discard(family)
+            elif positive:
+                context = prefix + " " + suffix
+                verb = REQUEST.search(context)
+                explanation = EXPLANATION.search(context)
+                if not verb or (explanation and explanation.start() < verb.start()):
+                    continue
+                approved.add(family)
+                revoked.discard(family)
+            prior_denied = denied
+    return approved, revoked
+
+
+def update_names(named: set[str], text: str) -> None:
+    accepted, rejected = consent_changes(text)
+    named.difference_update(rejected)
+    named.update(accepted)
+
+
 def approved_names(text: str) -> set[str]:
-    named = set()
-    for sentence in SENTENCES.split(text):
-        families = {family for family in RESERVED if prompt_names(sentence, family)}
-        if NEGATION.search(sentence):
-            named.difference_update(families)
-        else:
-            named.update(families)
-    return named
+    return consent_changes(text)[0]
+
+
+def question_names(text: str) -> set[str]:
+    text = unquoted(text.partition("\n")[0])
+    if re.search(r"어떻게|조건|정책|규칙|방식|판단|\b(?:policy|rules?|when|how|what)\b", text, re.I):
+        return set()
+    _, denied = consent_changes(text)
+    return {family for family in RESERVED if prompt_names(text, family)} - denied
 
 
 def json_object(value: object) -> dict:
@@ -208,32 +291,59 @@ def approvals_from_dialog(questions: list[dict], output: dict, host: str) -> set
 
 
 def approved_answer(question: str, answer: str, *, selected: bool = False) -> set[str]:
-    wanted = approved_names(question)
+    wanted = question_names(question)
     if (AFFIRMATIVE.fullmatch(answer.strip(".!。")) and APPROVAL_QUESTION.search(question)
             and not ALTERNATIVE.search(question) and len(wanted) == 1):
         return wanted
-    return wanted & approved_names(answer) if selected or AFFIRMATIVE.search(answer) else set()
+    result = approved_names(answer)
+    if selected and APPROVAL_QUESTION.search(question):
+        result |= {family for family in wanted if prompt_names(unquoted(answer), family)
+                   and family not in consent_changes(answer)[1]}
+    return result
 
 
-def approvals_of(entries: list[dict]) -> tuple[set[str], bool]:
-    prompt = prompt_turn = None
-    answer: set[str] = set()
+def consent_of(entries: Iterator[dict]) -> tuple[set[str], bool, set[str]]:
+    prompt_turn = None
+    named: set[str] = set()
+    revoked: set[str] = set()
+    seen = False
     calls: dict[tuple[str, str], list[dict]] = {}
+
+    def apply(text: str) -> None:
+        accepted, rejected = consent_changes(text)
+        named.difference_update(rejected)
+        revoked.difference_update(accepted)
+        named.update(accepted)
+        revoked.update(rejected)
+
+    def answer_question(question: str, answer: str, *, selected: bool = False) -> None:
+        accepted = approved_answer(question, answer, selected=selected)
+        asked = question_names(question) if APPROVAL_QUESTION.search(question) else set()
+        named.difference_update(asked)
+        if re.match(r"^(?:no\b|deny\b|decline\b|reject\b|아니|거절|금지|취소|사용하지|실행하지)", answer, re.I):
+            revoked.update(asked - accepted)
+        revoked.difference_update(accepted)
+        named.update(accepted)
+        _, rejected = consent_changes(answer)
+        named.difference_update(rejected)
+        revoked.update(rejected)
+
     for entry in entries:
         if text := user_prompt_of(entry):
             text = INJECTED_CONTEXT.split(text, maxsplit=1)[0].strip()
             if text:
-                prompt = text
+                seen = True
+                apply(text)
                 metadata = json_object(entry.get("payload")).get("internal_chat_message_metadata_passthrough")
                 prompt_turn = json_object(metadata).get("turn_id")
                 calls.clear()
-                answer.clear()
         if (entry.get("type") == "retained_context" and prompt_turn
                 and json_object(entry.get("payload")).get("turn_id") == prompt_turn):
             from question_guard import verified_exec_answer
 
             if (verified := verified_exec_answer(entry)) is not None:
-                answer = set().union(*(approved_answer(item["question"], item["answer"].strip()) for item in verified[1]))
+                for item in verified[1]:
+                    answer_question(item["question"], item["answer"].strip())
         for kind, call_id, data in dialog_facts(entry):
             if not isinstance(call_id, str) or not call_id:
                 continue
@@ -243,19 +353,52 @@ def approvals_of(entries: list[dict]) -> tuple[set[str], bool]:
             if phase == "call":
                 calls[key] = list(objects(output.get("questions")))
             elif questions := calls.pop(key, None):
-                current = approvals_from_dialog(questions, output, host)
-                if current is not None:
-                    answer = current
-    return approved_names(prompt or "") | answer, prompt is not None
+                answers = json_object(output.get("answers"))
+                for question in questions:
+                    text = question.get("question")
+                    answer_key = question.get("id") if host == "codex" else text
+                    if not isinstance(text, str) or not isinstance(answer_key, str):
+                        continue
+                    answer = answers.get(answer_key)
+                    choices = json_object(answer).get("answers") if host == "codex" else [answer]
+                    labels = [item.get("label") for item in objects(question.get("options"))]
+                    if isinstance(choices, list):
+                        for choice in choices:
+                            if isinstance(choice, str) and choice.strip():
+                                answer_question(text, choice.strip(), selected=choice.strip() in labels)
+    return named, seen, revoked
+
+
+def approvals_of(entries: list[dict]) -> tuple[set[str], bool]:
+    named, seen, _ = consent_of(iter(entries))
+    return named, seen
+
+
+def transcript_consent(event: dict) -> tuple[set[str], bool, set[str]]:
+    try:
+        path = event.get("transcript_path")
+        if not isinstance(path, str) or not path:
+            return set(), False, set()
+        def entries():
+            with open(path, encoding="utf-8", errors="replace") as stream:
+                for line in stream:
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(entry, dict):
+                        yield entry
+        return consent_of(entries())
+    except (HookTimeout, OSError, ValueError):
+        return set(), False, set()
 
 
 def approvals(event: dict) -> set[str]:
-    from language_guard import resolve_from_tail
+    return transcript_consent(event)[0]
 
-    try:
-        return resolve_from_tail(event.get("transcript_path"), approvals_of) or set()
-    except (HookTimeout, OSError, ValueError):
-        return set()
+
+def revoked_families(event: dict) -> set[str]:
+    return transcript_consent(event)[2]
 
 
 def main() -> int:

@@ -46,7 +46,7 @@ GPT Luna는 `gpt-6-luna`와 `high` 또는 `xhigh`로만 명시적으로 고정�
 | 공개 researcher | 웹 검색을 쓰는 `role_runner.py researcher`로 `gpt-6-luna`, `high`(최대 `xhigh`) | 웹 검색을 쓰는 `role_runner.py researcher`로 `gpt-6-luna`, `high`(최대 `xhigh`). 대체 경로는 웹 검색과 가져오기 도구를 가진 `scout`(`claude-sonnet-5-5`, `medium`) |
 | Designer(`design` 기능) | `role_runner.py design`으로 `claude-opus-5-5`, `xhigh`. 대체는 `designer`의 `gpt-6.2-sol`, `xhigh` | `designer`로 `claude-opus-5-5`, `xhigh`. 대체는 `role_runner.py design --fallback`의 `gpt-6.2-sol`, `xhigh` |
 | Skill Builder 시험 실행 및 기타 비검토 참여자 | `gpt-6.1-sol`, `xhigh` | `claude-opus-5-5`, `high` |
-| 스킬 검토 역할(검토 페르소나, grader, comparator, analyzer) | `role_runner.py review`로 `gpt-6.1-terra`, `high`(최대 `xhigh`). 대체는 `role_runner.py review --fallback`의 `claude-opus-5-5`, `high`(최대 `xhigh`) | `role_runner.py review`가 `review_model` 설정(기본 `gpt-6.1-terra`)을 `high`(최대 `xhigh`)로 쓴다. 대체는 기능 표를 따른다. |
+| 스킬 검토 역할 (검토 관점, 채점, 비교, 분석) | `role_runner.py review`에 `review_model` 설정 (기본값 `gpt-6.1-terra`), `high` (최대 `xhigh`); 대체는 `role_runner.py review --fallback`의 `claude-opus-5-5`, `high` (최대 `xhigh`) | `role_runner.py review`에 `review_model` 설정 (기본값 `gpt-6.1-terra`), `high` (최대 `xhigh`); 대체는 기능 표 참고 |
 
 단순한 설계 관련 수정은 메인 세션이 설계를 생략하거나 `design --model`로 `claude-sonnet-5-5`(`high`) 또는 `gpt-6.1-terra`(`xhigh`)를 선택할 수 있다.
 
@@ -61,13 +61,14 @@ GPT Luna는 `gpt-6-luna`와 `high` 또는 `xhigh`로만 명시적으로 고정�
 
 ## Astra 사용
 
-Astra는 항상 `gpt-6.3-astra`를 `high`로 실행한다.
+기본 Astra 고정값은 `gpt-6.3-astra`, `high`다.
 
-- 독립 검증에 고정된 Astra 실행과 advisor 대체 목록의 Astra 실행에는 모델 승인이 필요 없다. 그 밖의 Astra 또는 Fable
-  실행은 매번 Claude Code의 `AskUserQuestion`이나 Codex의 자유 입력 `request_user_input`으로 승인받는다.
-  advisor를 제안할 때는 Fable 고정값을 알린다. [사용자에게 묻기](asking-the-user.ko.md)를 따르고
-  역할 실행기에 `--user-requested`를 넘긴다.
-  이 승인 규칙은 `claude`와 `codex` CLI를 직접 실행할 때도 적용된다.
+사용자가 Astra나 Fable 사용을 명시적으로 금지하면 모델이 고정돼 있어도 다시 허용할 때까지 쓰지 않는다.
+플러그인 스킬이나 서브에이전트가 해당 단계에 모델 하나만 지정했다면 그대로 쓴다.
+CLI 직접 실행이나 새 세션에는 해당 모델을 써 달라는 명시적 요청이나 확인된 승인이 필요하다.
+모델을 언급하거나 질문한 것만으로는 승인한 것이 아니다. 선택이 모호하면 [사용자에게 묻기](asking-the-user.ko.md)에 따라
+Claude Code의 `AskUserQuestion`이나 Codex의 `request_user_input`으로 먼저 묻는다.
+사용자가 명시적으로 선택한 경우에만 `--user-requested`를 넘긴다.
 
 ## Advisor
 
@@ -113,15 +114,9 @@ Astra는 항상 `gpt-6.3-astra`를 `high`로 실행한다.
 [자식 실행](remote-compute.ko.md#자식-실행)에 따라 `--remote-plan <file>`로 넘긴다. 실패한 기본 실행을 멈추고
 부분 결과를 확인한 뒤 `--fallback`을 넘긴다.
 
-`claude` 경로는 해당 작업 칸의 Claude 모델을 쓴다. 작업자가 실패하거나 실행할 수 없거나 사용량 한도로 멈추면
-위임을 중단하고 원인을 보고한다. `codex` 경로는 해당 작업 칸의 GPT 모델이나 설정에서 지정한 GPT 모델로 시작한다.
-고정한 모델과 사고 강도는 자동 선택보다 우선한다.
-
-고정 GPT 대체 규칙은 Claude Code의 `codex` 경로와 Codex의 고정 GPT 모델에 적용한다. GPT 작업자가 실패하거나
-실행할 수 없거나 사용량 한도로 멈추면 작업자를 중지하고 [실패와 복구](implementation-delegation.ko.md#실패와-복구)에
-따라 부분 diff를 확인한다. 구현 실행기에 남은 작업을 넘길 때 같은 `--worker-cell`과 `--fallback`을 지정해 해당 작업 칸의
-Claude 모델과 사고 강도를 선택한다. 대체 작업자도 실패하거나 실행할 수 없거나 사용량 한도로 멈추면 위임을 중단하고
-원인을 보고한다.
+실패 후 다른 모델로 전환할 수 있는 설정은 `auto`뿐이다. 고정 설정이면 지정한 계열이나 모델을 쓴다.
+작업자가 실패하거나 사용할 수 없거나 사용량 한도에 도달하면 위임을 멈추고 변경한 부분을 확인한 뒤 원인과 대안을 알린다.
+사용자가 이번 실행에 명시적으로 요청한 모델이 우선한다.
 
 ## 브라우저에서 사실 조회
 
@@ -176,7 +171,7 @@ Skill Builder의 시험 실행과 기타 비검토 참여자는 표에 나온 �
 | language | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) |
 | review | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high` (`reviewer`) | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) |
 
-Claude Code의 `review` 기본 항목은 기본 모델 대신 `review_model` 설정을 쓴다. 이 기본 항목이 Claude 모델로 정해지면
-Claude Code의 `review` 대체 항목은 `reviewer` 항목 대신 역할 실행기로 `gpt-6.1-terra` / `high`(최대 `xhigh`)를 실행한다. `(runner)`로
-표시한 항목은 역할 실행기로 실행하고, 에이전트 이름으로 표시한 항목은 그 플러그인 에이전트를 고정된 모델과 사고 강도로
-실행한다.
+`review` 기본 경로는 기본 모델 대신 `review_model` 설정을 쓴다. Claude Code 기본 경로가 Claude 모델이면
+Claude Code `review` 대체는 `reviewer` 항목 대신 역할 실행기의 `gpt-6.1-terra` / `high` (최대 `xhigh`)다.
+`(runner)`로 표시된 항목은 역할 실행기로 실행하고 에이전트 이름이 표시된 항목은 해당 플러그인 에이전트를
+고정된 모델과 사고 강도로 실행한다.

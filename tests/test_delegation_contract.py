@@ -57,9 +57,10 @@ def test_두_호스트는_가벼운_위임_기준과_검토_연결만_항상_받
     expected = [
         "Main owns short answers, known-path lookup, tightly dependent work and integration fixes",
         "except the kinds the host session file assigns to the main session",
-        "Delegate investigation of more than three files or a long log as independent questions run together",
-        "Use parallel subagents at any step, including in skills, when more efficient with little or no quality loss or the user asks.",
-        "Parallelize only work with independent resources",
+        "Implement in the main session by default. Keep dependent edits and tests together.",
+        "Prefer native subagents for independent verification or parallel work with separate files and checks.",
+        "Start a separate Orca session only on user request or when another execution environment is required.",
+        "Use parallel subagents only with independent resources",
         'Before the first parallel launch, read "Parallel runs"',
         "Ask once before launch if the planned peak exceeds the memory recommendation and the user gave no choice",
         "Explicit user and skill assignments take precedence",
@@ -82,16 +83,10 @@ def test_두_호스트는_가벼운_위임_기준과_검토_연결만_항상_받
     normalized = " ".join(rendered.split())
     assert all(phrase in normalized for phrase in expected)
     assert "Always delegate implementation that changes more than two files" not in normalized
-    if host == "claude":
-        assert "Implement in the main session by default" in normalized
-        assert "Keep dependent edits and their tests together" in normalized
-        assert "Delegate only parallel implementation tasks editing separate files, testable alone and not dependent on each other" in normalized
-        assert "share no edits or prerequisites" not in normalized
-        assert "changes to at most two files" not in normalized
-    else:
-        assert "Implement changes to at most two files in the main session" in normalized
-        assert "Delegate larger changes to the implementation worker" in normalized
-        assert "Implement in the main session by default" not in normalized
+    assert "Implement changes to at most two files" not in normalized
+    assert "Delegate larger changes to the implementation worker" not in normalized
+    assert "Delegate investigation of more than three files" not in normalized
+    assert "Delegate only parallel implementation tasks" not in normalized
     assert len(rendered.encode()) <= context.MAX_CONTEXT_BYTES
     assert "## Scheduling" not in rendered
     assert "## Reviewer selection" not in rendered
@@ -302,7 +297,7 @@ def test_중요_변경의_독립_검토는_개별_승인과_실제_설정_확인
 
 
 def test_Astra와_Fable의_실행_승인은_기본_예외를_구분한다():
-    """지정한 독립 검증과 advisor 대체는 자동이며 그 밖의 Astra와 Fable은 실행마다 승인받는다."""
+    """사용자 금지가 고정 모델보다 우선하며 모델 선택이 모호하면 먼저 묻는다."""
     # Given
     routing = (REPO / "instructions/model-routing.md").read_text()
 
@@ -310,12 +305,25 @@ def test_Astra와_Fable의_실행_승인은_기본_예외를_구분한다():
     text = " ".join(routing.split("## Astra use")[1].split("## Advisor")[0].split())
 
     # Then
-    assert "pinned Astra runs in independent validation" in text
-    assert "Astra steps in the advisor fallback lists need no model approval" in text
-    assert "approval for every other Astra or Fable run" in text
+    assert "explicit refusal overrides" in text
+    assert "exactly one model" in text
+    assert "A mention or a question" in text
+    assert "ask before running it" in text
     assert "`AskUserQuestion` or Codex `request_user_input`" in text
     assert "`--user-requested`" in text
-    assert "The approval rule also covers direct `claude` and `codex` CLI runs." in text
     advisor = " ".join(routing.split("## Advisor")[1].split("## Worker model by difficulty")[0].split())
     assert "advisor for open problems" in advisor
     assert "researcher or scout to gather evidence or classify records under a settled rule" in advisor
+
+
+def test_메모리_부족으로_세션이_막혀도_독립_작업을_계속한다():
+    """시작할 다른 세션이 없어도 막힌 작업만 알리고 독립 작업을 계속하며 메모리를 반복 조회하지 않는다."""
+    # Given
+    placement = " ".join((REPO / "instructions/cross-repository.md").read_text().split())
+    groups = " ".join((REPO / "instructions/orca-groups.md").read_text().split())
+
+    # When / Then
+    assert "Report only the blocked task and continue independent work. Do not poll memory." in placement
+    assert "follow the low-memory rule" in groups
+    assert "start it after another session of this task finishes" not in placement
+    assert "start it after another member finishes" not in groups

@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import subprocess
 from collections.abc import Mapping, Sequence
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -39,6 +42,72 @@ def host_settings_mode() -> str:
 
 
 CODEX_WORKER_KEYS = ("codex_worker_model", "codex_worker_effort")
+
+
+@lru_cache(maxsize=1)
+def host_catalog() -> tuple[dict, str | None]:
+    """Read the listed Codex models once per process, or report why the catalog is unavailable."""
+    from hook_runtime import call_timeout
+
+    try:
+        result = subprocess.run(["codex", "debug", "models"], capture_output=True, text=True,
+                                timeout=call_timeout(4), check=False)
+        if result.returncode:
+            return {}, "the Codex model catalog command failed"
+        data = json.loads(result.stdout)
+        models = data.get("models") if isinstance(data, dict) else None
+        if not isinstance(models, list):
+            return {}, "the Codex model catalog is malformed"
+        return {item["slug"]: item for item in models if isinstance(item, dict)
+                and isinstance(item.get("slug"), str) and item.get("visibility") == "list"}, None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {}, "the Codex model catalog could not be read"
+
+
+def model_problem(model: object, effort: str | None = None) -> str | None:
+    """Return why a host model or its reasoning effort is unavailable, or None when accepted."""
+    if not isinstance(model, str):
+        return "the value is not a model name"
+    if model in ("opus", "sonnet", "haiku", "fable") or re.fullmatch(r"claude-\S+", model):
+        return None
+    if not model:
+        return "the value is not a model name"
+    catalog, problem = host_catalog()
+    if problem:
+        return problem
+    entry = catalog.get(model)
+    if entry is None:
+        return "the Codex model catalog does not list it"
+    registry = json.loads((ROOT / "config" / "model-registry.json").read_text(encoding="utf-8"))
+    levels = registry["effort_rules"].get(model)
+    if levels is None:
+        if model in registry["pins"].values():
+            levels = registry["efforts"]
+        else:
+            supported = entry.get("supported_reasoning_levels")
+            if not isinstance(supported, list):
+                return "the Codex model catalog has no readable reasoning levels"
+            levels = [level.get("effort") for level in supported if isinstance(level, dict)]
+    if effort is not None and effort not in levels:
+        return f"the effort {effort} is not allowed for this model"
+    return None
+
+
+def model_setting(key: str, value: str | None = None) -> tuple[str, str | None]:
+    """Resolve a model option against the host, with a notice when its value is ignored."""
+    manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["userConfig"]
+    default = manifest[key]["default"]
+    if value is None:
+        value = option_value(key)
+        if not value:
+            saved, _ = saved_options((key,))
+            value = saved.get(key, "")
+            if isinstance(value, str):
+                value = value.strip().lower()
+    if not value:
+        return default, None
+    problem = model_problem(value)
+    return (default, f"Ignored {key} {ascii(value)[:80]}: {problem}; using {default}.") if problem else (value, None)
 
 
 def saved_options(keys: tuple[str, ...]) -> tuple[dict, str | None]:
@@ -85,14 +154,12 @@ def service_tier_setting() -> str | None:
 
 
 def valid_worker_pair(model: object, effort: object) -> bool:
-    """Whether the Codex pair is in the manifest option lists and allowed by the registry effort rules."""
+    """Whether the worker pair is offered by its host and uses an allowed effort."""
     manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["userConfig"]
-    registry = json.loads((ROOT / "config" / "model-registry.json").read_text(encoding="utf-8"))
     model_key, effort_key = CODEX_WORKER_KEYS
     return (
-        model in manifest[model_key]["options"]
-        and effort in manifest[effort_key]["options"]
-        and effort in registry["effort_rules"].get(model, [effort])
+        effort in manifest[effort_key]["options"]
+        and (model == "auto" or model_problem(model, effort) is None)
     )
 
 
@@ -107,10 +174,9 @@ def worker_setting(host: str = "codex") -> tuple[str, str, str | None]:
     """Resolve the Codex worker model and effort from the manifest, with an optional notice for an ignored value.
 
     Each key comes from its HEI5ENBUG_ variable, its active Claude plugin option on Claude, or the saved options.
-    An invalid value or pair resets both keys to the manifest defaults; a broken settings file ignores only the saved keys.
+    An invalid fixed model stays selected and reports why to stop; a broken settings file ignores only the saved keys.
     """
     manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["userConfig"]
-    registry = json.loads((ROOT / "config" / "model-registry.json").read_text(encoding="utf-8"))
     keys = CODEX_WORKER_KEYS
     defaults = tuple(manifest[key]["default"] for key in keys)
     values: dict = {}
@@ -128,13 +194,15 @@ def worker_setting(host: str = "codex") -> tuple[str, str, str | None]:
                 values[key] = saved[key].strip().lower() if isinstance(saved[key], str) else saved[key]
     note = f"Ignored the saved worker settings: {problem}; using defaults." if problem else None
     pair = [values.get(key, default) for key, default in zip(keys, defaults)]
-    for key, value in zip(keys, pair):
-        if value not in manifest[key]["options"]:
-            return *defaults, f"Ignored {key} {ascii(value)[:40]}; using defaults."
-    if host == "claude" and pair[0] not in ("auto", *registry["runner"]["worker_models"]):
-        return *defaults, f"Ignored {keys[0]} {pair[0]} for the GPT worker; using defaults."
-    if pair[1] not in registry["effort_rules"].get(pair[0], [pair[1]]):
-        return *defaults, f"Ignored {keys[0]} {pair[0]} at {pair[1]}, which is not allowed; using defaults."
+    if pair[1] not in manifest[keys[1]]["options"]:
+        if isinstance(pair[0], str) and pair[0] != "auto":
+            return pair[0], defaults[1], f"Cannot use {keys[0]} {ascii(pair[0])[:40]} at {ascii(pair[1])[:40]}; stop and correct the effort."
+        return *defaults, f"Ignored {keys[1]} {ascii(pair[1])[:40]}; using defaults."
+    problem = None if pair[0] == "auto" else model_problem(pair[0], pair[1])
+    if problem:
+        if isinstance(pair[0], str) and pair[0] != "auto":
+            return pair[0], pair[1], f"Cannot use {keys[0]} {ascii(pair[0])[:40]} at {pair[1]}: {problem}; stop and correct the option."
+        return *defaults, f"Ignored {keys[0]} {ascii(pair[0])[:40]} at {pair[1]}: {problem}; using defaults."
     return pair[0], pair[1], note
 
 

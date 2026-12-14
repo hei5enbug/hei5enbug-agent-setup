@@ -131,7 +131,7 @@ def handle(event, host):
     tool = event.get("tool_name")
     tool_use_id = event.get("tool_use_id")
     if name == "UserPromptSubmit":
-        approval_state.reset_request_counts(host, session)
+        approval_state.reset_request_counts(host, session, expire_grants=not event.get("agent_id"))
         output = approval_state.approve_prompt(host, session, event.get("prompt"))
         lines = [line for line in (approval_state.hooks_warning(host, session), _machine_load_line(host, event)) if line]
         if lines:
@@ -188,9 +188,18 @@ def handle(event, host):
         return None
     if name == "PreToolUse":
         _record_risk(host, session, tool_use_id, tool, outcome)
-        if outcome.kind in ("write", "always"):
-            skill = approval_state_grants.matching_skill(host, session, tool, tool_input, command_text, _cwd(event)) \
-                if _grantable_call(tool, tool_input) else None
+    if name in ("PreToolUse", "PermissionRequest") and outcome.kind in ("write", "always") and _grantable_call(tool, tool_input):
+        held = approval_state.held_grants(host, session)
+        once = approval_state_grants.matching_once(host, event, tool, tool_input, command_text, _cwd(event),
+                                                   outcome, held, allow_new=name == "PreToolUse")
+        if once is not None:
+            if name == "PermissionRequest":
+                return approval_state.permission_allow()
+            _record_source(host, session, tool_use_id, outcome, once)
+            return approval_state.pre_output("allow", f"Approved once by the skill {once}: {approval_state.describe(outcome)}") \
+                if host == "claude" else None
+        if name == "PreToolUse":
+            skill = approval_state_grants.matching_skill(host, session, tool, tool_input, command_text, _cwd(event), held)
             if skill is not None:
                 _record_source(host, session, tool_use_id, outcome, skill)
                 return approval_state.pre_output("allow", f"Approved by the skill {skill}: {approval_state.describe(outcome)}") \

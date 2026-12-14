@@ -6,17 +6,20 @@ guard protects from the agent. The `grant` command is decided by the PreToolUse 
 event's agent and the transcript; the command itself only prints the report the hook stored. Grants live in the
 session's own state file, and `approval_state.held_grants` adds a linked parent session's grants.
 """
+import hashlib
 import json
 import os
 import re
+import shlex
 import sys
 import time
 from pathlib import Path
+from dataclasses import replace
 from typing import Mapping, NamedTuple, Optional
 
 import approval_state
 from approval_state_declared import grant_values, keep_verdict, match_command, match_mcp, merge_grants
-from approval_state_entries import Entry
+from approval_state_entries import Entry, rules_of
 from guard_paths import _resolved
 from guard_proof import _plugin_cache_dirs
 from guard_self import GUARD_ENTRY, RequestParser
@@ -297,8 +300,309 @@ def denial(host: str, session, event: Mapping) -> Optional[str]:
     return None
 
 
+def _has_once(entry: Entry) -> bool:
+    try:
+        return bool({"once_key", "once_id"} & set(rules_of(entry)))
+    except ValueError:
+        return True
+
+
+def _once_entries(entries: list) -> list:
+    kept = []
+    for entry in entries:
+        try:
+            rules = rules_of(entry)
+        except ValueError:
+            continue
+        if "once_key" not in rules or not rules["once_key"].grant:
+            continue
+        if any(rule.grant and name not in {"once_key", "once_id"} for name, rule in rules.items()):
+            continue
+        if entry.destructive != bool(rules.get("once_id") and rules["once_id"].grant):
+            continue
+        kept.append(entry if entry.is_mcp else replace(entry, extra_options=False))
+    return kept
+
+
+def _read_events(path: object) -> list:
+    if not isinstance(path, str) or not path:
+        return []
+    try:
+        with open(path, encoding="utf-8") as stream:
+            rows = [json.loads(line) for line in stream if line.strip()]
+    except (OSError, ValueError):
+        return []
+    return rows if all(isinstance(row, dict) for row in rows) else []
+
+
+def _host_read(row: dict, session: str) -> Optional[tuple]:
+    payload = row.get("payload")
+    if row.get("type") != "event_msg" or not isinstance(payload, dict):
+        return None
+    item = payload.get("item")
+    if (payload.get("type") != "item_completed" or payload.get("thread_id") != session
+            or not isinstance(item, dict) or item.get("type") != "CommandExecution"
+            or item.get("status") != "completed" or type(item.get("exit_code")) is not int or item["exit_code"] != 0):
+        return None
+    command = item.get("command")
+    if not isinstance(command, list) or len(command) != 3 or command[:2] != ["/bin/zsh", "-lc"]:
+        return None
+    try:
+        words = shlex.split(command[2])
+    except (ValueError, TypeError):
+        return None
+    if len(words) != 2 or words[0] != "cat" or not Path(words[1]).is_absolute():
+        return None
+    return Path(words[1]), item.get("aggregated_output")
+
+
+def _codex_loaded(rows: list, path: Path, session: str) -> bool:
+    calls = {}
+    try:
+        expected = path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    for row in rows:
+        if row.get("isSidechain") or row.get("isMeta") or row.get("isCompactSummary"):
+            continue
+        if (observed := _host_read(row, session)) is not None and observed == (path, expected):
+            return True
+        if row.get("type") != "response_item" or not isinstance(row.get("payload"), dict):
+            continue
+        item = row["payload"]
+        call_id = item.get("call_id")
+        if not isinstance(call_id, str) or not call_id:
+            continue
+        if item.get("type") == "function_call" and item.get("name") == "exec_command":
+            try:
+                arguments = json.loads(item.get("arguments", ""))
+                words = shlex.split(arguments.get("cmd", ""))
+            except (ValueError, TypeError, AttributeError):
+                continue
+            if len(words) == 2 and words[0] == "cat" and Path(words[1]) == path:
+                calls[call_id] = True
+        elif item.get("type") == "function_call_output" and calls.pop(call_id, False):
+            try:
+                output = json.loads(item.get("output", ""))
+            except (ValueError, TypeError):
+                continue
+            metadata = output.get("metadata") if isinstance(output, dict) else None
+            if (not item.get("is_error") and isinstance(output, dict) and not output.get("error")
+                    and not output.get("is_error") and isinstance(metadata, dict) and metadata.get("exit_code") == 0
+                    and output.get("output") == expected):
+                return True
+    return False
+
+
+def _codex_skill_path(rows: list, plugin: str, skill: str, session: str) -> Optional[Path]:
+    cache = (Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "plugins" / "cache").resolve()
+    found = set()
+    for row in rows:
+        if row.get("isSidechain") or row.get("isMeta") or row.get("isCompactSummary"):
+            continue
+        try:
+            observed = _host_read(row, session)
+            item = row.get("payload")
+            if observed is not None:
+                path = observed[0]
+            elif (row.get("type") == "response_item" and isinstance(item, dict)
+                  and item.get("type") == "function_call" and item.get("name") == "exec_command"):
+                words = shlex.split(json.loads(item.get("arguments", "")).get("cmd", ""))
+                path = Path(words[1]) if len(words) == 2 and words[0] == "cat" else None
+            else:
+                continue
+            parts = path.resolve().relative_to(cache).parts if path and path.is_absolute() else ()
+        except (OSError, ValueError, TypeError, AttributeError):
+            continue
+        if (len(parts) == 6 and parts[1] == plugin and parts[3:] == ("skills", skill, "SKILL.md")
+                and _codex_loaded(rows, path, session)):
+            found.add(path.resolve())
+    return next(iter(found)) if len(found) == 1 else None
+
+
+def _valid_selection(question: object, answer: object, label: str, target: str, ids: list) -> bool:
+    if not isinstance(question, str) or not isinstance(answer, str):
+        return False
+    if not re.search(r"(?<![\w.-])" + re.escape(label) + r"(?![\w.:-])", question):
+        return False
+    if not re.search(r"(?<![\w.-])" + re.escape(target) + r"(?![\w.-])", question):
+        return False
+    choices = {f"{target} 교체 승인", f"Approve {target} replacement"}
+    choices |= {f"{target} 교체 승인 ({kind})" for kind in ("배포 포함", "배포 제외")}
+    selected = re.sub(r" \((?:Recommended|추천|권장)\)$", "", answer)
+    if selected not in choices:
+        return False
+    matches = re.findall(r"(?:삭제\s*ID|Delete\s+IDs?)\s*\[([^\]]*)\]", question, re.I)
+    if len(matches) > 1 or (ids and not matches):
+        return False
+    parts = matches[0].split(",") if matches and matches[0].strip() else []
+    if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", part.strip()) for part in parts):
+        return False
+    listed = [item.strip() for item in parts]
+    return len(listed) == len(set(listed)) and set(ids) <= set(listed)
+
+
+def _once_proof(host: str, event: Mapping, rows: list, label: str, target: str, ids: list) -> Optional[tuple]:
+    from question_guard import codex_result, current_claude_turn, current_codex_turn, verified_exec_answer
+    from reserved_cli_model import dialog_facts, json_object, user_prompt_of
+
+    if not rows or approval_state.session_key(event.get("session_id")) is None:
+        return None
+    if host == "codex":
+        meta = rows[0].get("payload") if rows[0].get("type") == "session_meta" else None
+        if (not isinstance(meta, dict) or meta.get("id") != event.get("session_id")
+                or meta.get("source") not in ("cli", "vscode")):
+            return None
+        turn, complete = current_codex_turn(rows)
+    elif host == "claude":
+        if (not any(row.get("sessionId") == event.get("session_id") for row in rows)
+                or any(row.get("sessionId") not in (None, event.get("session_id")) for row in rows)):
+            return None
+        starts, success = {}, set()
+        for row in rows:
+            if row.get("isSidechain") or row.get("isMeta") or row.get("isCompactSummary"):
+                continue
+            content = json_object(row.get("message")).get("content")
+            for block in content if isinstance(content, list) else ():
+                if not isinstance(block, dict):
+                    continue
+                if row.get("type") == "assistant" and block.get("type") == "tool_use" and block.get("name") == "Skill":
+                    if json_object(block.get("input")).get("skill") == label:
+                        starts[block.get("id")] = True
+                elif row.get("type") == "user" and block.get("type") == "tool_result" and not block.get("is_error"):
+                    success.add(block.get("tool_use_id"))
+        if not set(starts) & success:
+            return None
+        turn, complete = current_claude_turn(rows)
+    else:
+        return None
+    if not complete:
+        return None
+    pending = None
+    result = None
+    turn_id = next((row["payload"].get("turn_id") for row in reversed(rows)
+                    if row.get("type") == "event_msg" and isinstance(row.get("payload"), dict)
+                    and row["payload"].get("type") == "task_started"), None)
+    for row in turn:
+        if row.get("isSidechain") or row.get("isMeta") or row.get("isCompactSummary"):
+            continue
+        if user_prompt_of(row):
+            pending = result = None
+        payload = row.get("payload")
+        if row.get("type") == "event_msg" and isinstance(payload, dict) and payload.get("type") == "task_started":
+            turn_id = payload.get("turn_id")
+        if host == "codex" and turn_id and isinstance(payload, dict) and payload.get("turn_id") == turn_id:
+            verified = verified_exec_answer(row)
+            if verified:
+                question = verified[1][0].get("question") if len(verified[1]) == 1 else None
+                result = (verified[0], bool(re.search(r"\bCleanup only\b|정리만", question, re.I))) if (
+                    _valid_selection(question, verified[1][0].get("answer"), label, target, ids)) else None
+        for kind, call_id, data in dialog_facts(row):
+            if not kind.startswith(host + "_") or not isinstance(call_id, str) or not call_id:
+                continue
+            if kind.endswith("_call"):
+                questions = json_object(data).get("questions")
+                pending = (call_id, questions) if isinstance(questions, list) and len(questions) == 1 else None
+                result = None
+            elif pending and pending[0] == call_id:
+                if host == "codex" and codex_result(data) != "answered":
+                    pending = None
+                    continue
+                question = pending[1][0]
+                if not isinstance(question, dict) or question.get("multiSelect") is True:
+                    pending = None
+                    continue
+                answers = json_object(json_object(data).get("answers"))
+                key = question.get("id") if host == "codex" else question.get("question")
+                if not isinstance(key, str) or not key:
+                    pending = None
+                    continue
+                choice = answers.get(key)
+                choices = json_object(choice).get("answers") if host == "codex" else [choice]
+                options = question.get("options")
+                labels = [option.get("label") for option in options if isinstance(option, dict)] if isinstance(options, list) else []
+                normalized = lambda value: re.sub(r" \((?:Recommended|추천|권장)\)$", "", value) if isinstance(value, str) else None
+                if (set(answers) == {key} and isinstance(choices, list) and len(choices) == 1
+                        and normalized(choices[0]) in [normalized(label) for label in labels]
+                        and _valid_selection(question.get("question"), choices[0], label, target, ids)):
+                    result = (call_id, bool(re.search(r"\bCleanup only\b|정리만", question["question"], re.I)))
+                pending = None
+    return result
+
+
+def decide_once(host: str, event: Mapping, request: Invocation, cwd: str) -> Verdict:
+    session = event.get("session_id")
+    values = request.values
+    if (host not in ("claude", "codex") or approval_state.session_key(session) is None
+            or approval_state.parent_session() or event.get("agent_id")):
+        return Verdict(False, "One-operation grants require a known main session; use ordinary approval.")
+    if (set(values) - {"once_key", "once_id", "once_add"} or len(values.get("once_key", [])) != 1
+            or ("once_add" in values and values["once_add"] != ["no"])):
+        return Verdict(False, "Invalid one-operation grant values; use ordinary approval.")
+    target, ids = values["once_key"][0], values.get("once_id", [])
+    if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", target)
+            or len(ids) != len(set(ids)) or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", item) for item in ids)
+            or (values.get("once_add") == ["no"] and not ids)):
+        return Verdict(False, "Invalid target or deletion IDs; use ordinary approval.")
+    plugin, skill = split_skill(request.skill)
+    if not plugin:
+        return Verdict(False, "One-operation grants require plugin:skill; use ordinary approval.")
+    try:
+        rows = _read_events(event.get("transcript_path"))
+        if host == "codex":
+            skill_path = _codex_skill_path(rows, plugin, skill, session)
+            if skill_path is None:
+                raise ValueError("installed skill load is unavailable")
+            plugin_root = skill_path.parents[2]
+            declaration = plugin_root / DECLARATION
+            if not declaration.resolve().is_relative_to(plugin_root):
+                raise ValueError("declaration is outside the loaded plugin")
+            raws = read_declaration(declaration).get(skill)
+            if raws is None:
+                raise ValueError("loaded plugin does not declare the skill")
+            owner = plugin
+        else:
+            owner, raws = declared_entries(plugin, skill)
+            candidates = [(name, path) for name, path in declaration_files(plugin) if name == owner]
+            if len(candidates) != 1:
+                raise ValueError("installed plugin identity is ambiguous")
+            skill_path = candidates[0][1].parent / "skills" / skill / "SKILL.md"
+            if not skill_path.is_file() or not skill_path.resolve().is_relative_to(candidates[0][1].parent.resolve()):
+                raise ValueError("installed skill path is unavailable")
+        label = f"{owner}:{skill}"
+        proof = _once_proof(host, event, rows, label, target, ids)
+        kept, ignored = _keep(label, raws, cwd)
+        kept = _once_entries(kept)
+        requested = {"once_key": [target], "once_id": ids}
+        accepted = grant_values(kept, requested)
+        if not proof or not kept or accepted.refused or accepted.accepted.get("once_key") != (target,):
+            raise ValueError("approval, scope, or declaration could not be verified")
+        if ids and set(accepted.accepted.get("once_id", ())) != set(ids):
+            raise ValueError("deletion IDs could not be verified")
+    except (ValueError, OSError) as error:
+        return Verdict(False, f"One-operation grant denied: {error}; use ordinary approval.")
+    digest = hashlib.sha256(proof[0].encode("utf-8")).hexdigest()
+    record_key = f"{label}#once#{digest}"
+    record = {"plugin": owner, "skill": skill, "at": time.time(), "entries": [entry_to_json(e) for e in kept],
+              "values": {"once_key": [target], "once_id": ids,
+                         "__once_used": ["add"] if values.get("once_add") == ["no"] or proof[1] else [], "__once_inflight": []},
+              "report": f"Recorded one-operation grant for {label}, target {target}."}
+
+    def register(data):
+        if any(key.endswith("#once#" + digest) for key in data["grants"]):
+            return False
+        approval_state._expire_once_grants(data, label)
+        data["grants"][record_key] = record
+        return True
+    if not approval_state._mutate(host, session, register):
+        return Verdict(False, "That answer already granted an operation; use ordinary approval.")
+    return Verdict(True, record["report"])
+
+
 def decide_grant(host: str, event: Mapping, request: Invocation) -> Verdict:
     session, cwd = event.get("session_id"), event.get("cwd") if isinstance(event.get("cwd"), str) else os.getcwd()
+    if any(name in request.values for name in ("once_key", "once_id", "once_add")):
+        return decide_once(host, event, request, cwd)
     reason = denial(host, session, event)
     if reason:
         return Verdict(False, f"The grant of {request.skill} was denied and nothing was granted. {reason}")
@@ -313,6 +617,7 @@ def decide_grant(host: str, event: Mapping, request: Invocation) -> Verdict:
         return Verdict(False, f"The grant of {request.skill} was denied and nothing was granted: {error}.")
     label = f"{owner}:{skill}"
     kept, ignored = _keep(label, raws, cwd)
+    kept = [entry for entry in kept if not _has_once(entry)]
     result = grant_values(kept, request.values)
     held = approval_state.session_grants(host, session).get(label, {}).get("values", {})
     merged = merge_grants(held, result.accepted)
@@ -335,18 +640,22 @@ def decide(name: str, host: str, event: Mapping, request: Invocation):
     return approval_state.pre_output("allow" if verdict.allow else "deny", verdict.reason)
 
 
-def matching_skill(host: str, session, tool: str, tool_input, command: Optional[str], cwd: str) -> Optional[str]:
+def matching_skill(host: str, session, tool: str, tool_input, command: Optional[str], cwd: str, held=None) -> Optional[str]:
     """The `<plugin>:<skill>` whose kept entry the write (a Bash command) or MCP call matches, else None. A session with
     no grant costs no classification."""
-    held = approval_state.held_grants(host, session)
+    held = approval_state.held_grants(host, session) if held is None else held
     if not held:
         return None
     entries, grants = [], {}
     for label, record in held.items():
+        if "#once#" in label:
+            continue
         grants[label] = {name: tuple(values) for name, values in record["values"].items()}
         for raw in record["entries"]:
             try:
-                entries.append(entry_from_json(label, raw))
+                entry = entry_from_json(label, raw)
+                if not _has_once(entry):
+                    entries.append(entry)
             except ValueError:
                 continue
     if command is not None:
@@ -354,6 +663,57 @@ def matching_skill(host: str, session, tool: str, tool_input, command: Optional[
     else:
         found = match_mcp(tool, tool_input, entries, grants, cwd)
     return found.skill if found else None
+
+
+def matching_once(host: str, event: Mapping, tool: str, tool_input, command: Optional[str], cwd: str,
+                  outcome, held: Mapping, *, allow_new: bool) -> Optional[str]:
+    """Consume a main session's matching one-operation entry under the approval state lock."""
+    session, tool_id = event.get("session_id"), event.get("tool_use_id")
+    if (approval_state.session_key(session) is None or approval_state.parent_session() or event.get("agent_id")
+            or not isinstance(tool_id, str) or not tool_id or tool == "mcp__datagrip__execute_sql_query"):
+        return None
+    if not any("#once#" in key for key in held):
+        return None
+    if outcome.critical or outcome.kind not in ("write", "always"):
+        return None
+    stamp = approval_state._once_flight(tool_id, tool, tool_input)
+
+    def consume(data):
+        for record_key, record in data["grants"].items():
+            if "#once#" not in record_key:
+                continue
+            values = record["values"]
+            if stamp in values.get("__once_inflight", []):
+                return f"{record['plugin']}:{record['skill']}"
+            if not allow_new:
+                continue
+            target = values.get("once_key", [])
+            if len(target) != 1:
+                continue
+            label = f"{record['plugin']}:{record['skill']}"
+            for raw in record["entries"]:
+                try:
+                    entry = entry_from_json(label, raw)
+                except ValueError:
+                    continue
+                if entry.destructive != (outcome.kind == "always"):
+                    continue
+                if entry.is_mcp and (not isinstance(tool_input, Mapping) or set(tool_input) != set(entry.arguments)):
+                    continue
+                slots = [(f"delete:{value}", [value]) for value in values.get("once_id", [])] if entry.destructive else [("add", [])]
+                for slot, ids in slots:
+                    if slot in values.get("__once_used", []):
+                        continue
+                    grants = {label: {"once_key": target, "once_id": ids}}
+                    found = (match_command(command, [entry], grants, cwd) if command is not None
+                             else match_mcp(tool, tool_input, [entry], grants, cwd))
+                    if found is None:
+                        continue
+                    values.setdefault("__once_used", []).append(slot)
+                    values.setdefault("__once_inflight", []).append(stamp)
+                    return label
+        return None
+    return approval_state._mutate(host, session, consume)
 
 
 def run_cli(verb: str, args: list, environ=None) -> int:
@@ -371,10 +731,11 @@ def run_cli(verb: str, args: list, environ=None) -> int:
     host, _, session = (link or "").partition(":")
     held = approval_state.session_grants(host, session) if session else {}
     plugin, skill = split_skill(request.skill)
-    for label, record in held.items():
-        if record["skill"] == skill and plugin in (None, record["plugin"]):
-            print(record["report"])
-            return 0
+    records = [record for record in held.values()
+               if record["skill"] == skill and plugin in (None, record["plugin"])]
+    if records:
+        print(max(records, key=lambda record: record["at"])["report"])
+        return 0
     print(f"No grant of {request.skill} was recorded: the guard did not run for this call, or it is off.",
           file=sys.stderr)
     return 1

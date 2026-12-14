@@ -745,3 +745,515 @@ def test_Codex에서도_선언한_비운영_DataGrip_쓰기는_묻지_않고_운
     assert decision_of(undeclared_pre) == "deny"
     assert production_permission is None
     assert undeclared_permission is None
+
+
+ONCE_ADD = "mcp__demo__create_item"
+ONCE_ALTERNATIVE_ADD = "mcp__demo__add_item"
+ONCE_DELETE = "mcp__demo__delete_item"
+ONCE_ENTRIES = [
+    {"tool": ONCE_ADD, "arguments": {"key": "<once_key:@grant>", "value": "new"}},
+    {"tool": ONCE_ALTERNATIVE_ADD, "arguments": {"key": "<once_key:@grant>", "value": "new"}},
+    {"tool": ONCE_DELETE, "arguments": {"key": "<once_key:@grant>", "id": "<once_id:@grant>"}, "destructive": True},
+]
+
+
+def once_plugin(base, host):
+    if host == "claude":
+        root = declare(base, ONCE_ENTRIES)
+    else:
+        root = base / "codex-home/plugins/cache/example" / PLUGIN / "1.0.0"
+        root.mkdir(parents=True)
+        (root / "approval-grants.json").write_text(json.dumps({"skills": {SKILL: {"entries": ONCE_ENTRIES}}}))
+        registry = base / "codex-home/plugins/installed_plugins.json"
+        registry.write_text(json.dumps({"plugins": {f"{PLUGIN}@example": [{"installPath": str(root)}]}}))
+    skill = root / "skills" / SKILL / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("# demo-run\nUse the declared operation.\n")
+    return skill
+
+
+def once_evidence(host, skill_path, *, target="ABC-123", answer=None, call_id="question-1", ids=("111", "222")):
+    question = f"Replace {target} using {LABEL}? Delete IDs [{', '.join(ids)}]."
+    choice = answer or f"Approve {target} replacement"
+    options = [{"label": choice}, {"label": "Cancel"}]
+    if host == "claude":
+        return [{"type": "user", "sessionId": "s1", "message": {"role": "user", "content": "Proceed with the task."}},
+                {**SKILL_CALL, "sessionId": "s1"},
+                {"type": "user", "sessionId": "s1", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "loaded"}]}},
+                {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": call_id,
+                 "name": "AskUserQuestion", "input": {"questions": [{"question": question, "options": options}]}}]}},
+                {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": call_id}]},
+                 "toolUseResult": {"answers": {question: choice}}}]
+    return [
+        {"type": "session_meta", "payload": {"id": "s1", "source": "cli"}},
+        {"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Proceed with the task."}]}},
+        {"type": "response_item", "payload": {"type": "function_call", "call_id": "read-1", "name": "exec_command",
+         "arguments": json.dumps({"cmd": f"cat {skill_path}"})}},
+        {"type": "response_item", "payload": {"type": "function_call_output", "call_id": "read-1",
+         "output": json.dumps({"output": skill_path.read_text(), "metadata": {"exit_code": 0}})}},
+        {"type": "response_item", "payload": {"type": "function_call", "name": "request_user_input", "call_id": call_id,
+         "arguments": json.dumps({"questions": [{"id": "choice", "question": question, "options": options}]})}},
+        {"type": "response_item", "payload": {"type": "function_call_output", "call_id": call_id,
+         "output": json.dumps({"answers": {"choice": {"answers": [choice]}}})}},
+    ]
+
+
+def once_call(host, tool, arguments, *, tool_id="call-one", name="PreToolUse", **extra):
+    event = {"hook_event_name": name, "tool_name": tool, "session_id": "s1", "tool_use_id": tool_id,
+             "tool_input": arguments, **extra}
+    return guard.handle(event, host)
+
+
+def allowed_once(host, result):
+    return result is None if host == "codex" else decision_of(result) == "allow"
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_검증된_승인은_대상별_추가_한_번과_지정한_삭제만_허용한다(home, fake_bin, host):
+    """각 호스트에서 확인된 승인만 같은 대상의 추가 한 번과 지정한 삭제 각각 한 번을 허용한다."""
+    # given
+    skill = once_plugin(home, host)
+    path = transcript(home, *once_evidence(host, skill))
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111 --value once_id=222"
+    # when
+    granted_once = run(command, home, host=host, transcript_path=str(path))
+    wrong = once_call(host, ONCE_ADD, {"key": "ABC-999", "value": "new"}, tool_id="wrong")
+    extra = once_call(host, ONCE_ADD, {"key": "ABC-123", "value": "new", "id": "777"}, tool_id="extra")
+    add = once_call(host, ONCE_ADD, {"key": "ABC-123", "value": "new"}, tool_id="add")
+    duplicate_add = once_call(host, ONCE_ALTERNATIVE_ADD, {"key": "ABC-123", "value": "new"}, tool_id="add2")
+    delete = once_call(host, ONCE_DELETE, {"key": "ABC-123", "id": "111"}, tool_id="delete1")
+    repeated = once_call(host, ONCE_DELETE, {"key": "ABC-123", "id": "111"}, tool_id="delete2")
+    other_delete = once_call(host, ONCE_DELETE, {"key": "ABC-123", "id": "222"}, tool_id="delete3")
+    unknown = once_call(host, ONCE_DELETE, {"key": "ABC-123", "id": "333"}, tool_id="delete4")
+    # then
+    assert decision_of(granted_once) == "allow"
+    assert not allowed_once(host, wrong)
+    assert not allowed_once(host, extra)
+    assert allowed_once(host, add)
+    assert not allowed_once(host, duplicate_add)
+    assert allowed_once(host, delete)
+    assert not allowed_once(host, repeated)
+    assert allowed_once(host, other_delete)
+    assert not allowed_once(host, unknown)
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_같은_답을_재사용하거나_승인하지_않은_삭제_ID를_추가할_수_없다(home, fake_bin, host):
+    """같은 응답은 한 번만 등록하고 질문에 없는 삭제 ID는 승인에 포함하지 않는다."""
+    # given
+    skill = once_plugin(home, host)
+    path = transcript(home, *once_evidence(host, skill, ids=("111",)))
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111"
+    # when
+    first = run(command, home, host=host, transcript_path=str(path))
+    replay = run(command, home, host=host, transcript_path=str(path))
+    changed = run(command + " --value once_id=999", home, host=host, transcript_path=str(path))
+    # then
+    assert decision_of(first) == "allow"
+    assert not allowed_once(host, replay)
+    assert not allowed_once(host, changed)
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+@pytest.mark.parametrize("change", ["missing_answer", "wrong_target", "wrong_skill", "negative", "missing_load", "child", "extra_key"])
+def test_증거가_불완전하거나_범위가_다르면_일회_승인을_부여하지_않는다(home, fake_bin, host, change):
+    """응답, 대상, 스킬, 주 세션 또는 인자 범위를 확인하지 못하면 일회 승인을 부여하지 않는다."""
+    # given
+    skill = once_plugin(home, host)
+    evidence = once_evidence(host, skill, target="XYZ-999" if change == "wrong_target" else "ABC-123",
+                             answer="No" if change == "negative" else None, ids=("111",))
+    if change == "missing_answer":
+        evidence.pop()
+    if change == "missing_load":
+        evidence = [evidence[0], *evidence[2:]] if host == "claude" else [*evidence[:2], *evidence[4:]]
+    if change == "wrong_skill":
+        evidence = [json.loads(json.dumps(entry).replace(LABEL, "other-plugin:other-skill")) for entry in evidence]
+    path = transcript(home, *evidence)
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111"
+    if change == "extra_key":
+        command += " --value other=value"
+    # when
+    result = run(command, home, host=host, transcript_path=str(path), **({"agent_id": "child"} if change == "child" else {}))
+    # then
+    assert not allowed_once(host, result)
+    assert not allowed_once(host, once_call(host, ONCE_ADD, {"key": "ABC-123", "value": "new"}))
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_삭제만_승인하면_추가를_허용하지_않는다(home, fake_bin, host):
+    """삭제 전용 승인으로는 추가하지 못하며 지정된 삭제만 한 번 허용한다."""
+    # given
+    skill = once_plugin(home, host)
+    path = transcript(home, *once_evidence(host, skill, ids=("111",)))
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111 --value once_add=no"
+    # when
+    result = run(command, home, host=host, transcript_path=str(path))
+    add = once_call(host, ONCE_ADD, {"key": "ABC-123", "value": "new"}, tool_id="add")
+    delete = once_call(host, ONCE_DELETE, {"key": "ABC-123", "id": "111"}, tool_id="delete")
+    # then
+    assert decision_of(result) == "allow"
+    assert not allowed_once(host, add)
+    assert allowed_once(host, delete)
+
+
+def test_일반_스킬_grant는_일회_선언을_자동으로_허용하지_않는다(home, fake_bin):
+    """일반 세션 grant만으로는 대상별 일회 선언이 활성화되지 않는다."""
+    # given
+    declare(home, ONCE_ENTRIES)
+    # when
+    granted(home)
+    result = once_call("claude", ONCE_ADD, {"key": "ABC-123", "value": "new"})
+    # then
+    assert not allowed_once("claude", result)
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+@pytest.mark.parametrize("choice", ["ABC-123 교체 승인", "ABC-123 교체 승인 (배포 포함)",
+                                    "ABC-123 교체 승인 (배포 제외)", "Approve ABC-123 replacement (Recommended)"])
+def test_정해진_교체_선택지만_승인으로_인정한다(home, fake_bin, host, choice):
+    """정해진 교체 승인 선택지는 허용하고 배포 작업은 별도 승인으로 남긴다."""
+    # given
+    skill = once_plugin(home, host)
+    path = transcript(home, *once_evidence(host, skill, answer=choice))
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111"
+    # when
+    result = run(command, home, host=host, transcript_path=str(path))
+    # then
+    assert decision_of(result) == "allow"
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_다음_프롬프트와_새_승인은_이전_미사용_범위를_끝낸다(home, fake_bin, host):
+    """다음 사용자 프롬프트나 새 승인 뒤에는 이전 승인의 미사용 작업을 실행하지 않는다."""
+    # given
+    skill = once_plugin(home, host)
+    path = transcript(home, *once_evidence(host, skill))
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111"
+    assert decision_of(run(command, home, host=host, transcript_path=str(path))) == "allow"
+    # when
+    guard.handle({"hook_event_name": "UserPromptSubmit", "session_id": "s1", "prompt": "Continue."}, host)
+    stale = once_call(host, ONCE_ADD, {"key": "ABC-123", "value": "new"}, tool_id="stale")
+    replay = run(command, home, host=host, transcript_path=str(path))
+    updated = transcript(home, *once_evidence(host, skill, call_id="question-2"))
+    second = run(command, home, host=host, transcript_path=str(updated))
+    # then
+    assert not allowed_once(host, stale)
+    assert decision_of(replay) == "deny"
+    assert decision_of(second) == "allow"
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_PermissionRequest는_PreToolUse_없이_소비하지_않고_종료된_도구_ID는_재사용하지_않는다(home, fake_bin, host):
+    """사전 검사 없는 권한 요청은 일회 사용을 소비하지 않고 완료한 도구 ID는 재승인하지 않는다."""
+    # given
+    skill = once_plugin(home, host)
+    path = transcript(home, *once_evidence(host, skill))
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111"
+    assert decision_of(run(command, home, host=host, transcript_path=str(path))) == "allow"
+    arguments = {"key": "ABC-123", "value": "new"}
+    # when
+    early = once_call(host, ONCE_ADD, arguments, tool_id="add", name="PermissionRequest")
+    pre = once_call(host, ONCE_ADD, arguments, tool_id="add")
+    permission = once_call(host, ONCE_ADD, arguments, tool_id="add", name="PermissionRequest")
+    once_call(host, ONCE_ADD, arguments, tool_id="add", name="PostToolUse")
+    repeated = once_call(host, ONCE_ADD, arguments, tool_id="add")
+    # then
+    assert not (early and early.get("hookSpecificOutput", {}).get("decision", {}).get("behavior") == "allow")
+    assert allowed_once(host, pre)
+    assert permission["hookSpecificOutput"]["decision"]["behavior"] == "allow"
+    assert not allowed_once(host, repeated)
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_새_승인은_이전_승인의_미사용_삭제를_무효화한다(home, fake_bin, host):
+    """같은 대상의 새 승인 후에는 이전 승인에만 있던 삭제 ID를 사용할 수 없다."""
+    # given
+    skill = once_plugin(home, host)
+    path = transcript(home, *once_evidence(host, skill))
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123"
+    first = run(command + " --value once_id=111", home, host=host, transcript_path=str(path))
+    newer = transcript(home, *once_evidence(host, skill, call_id="question-2"))
+    # when
+    second = run(command + " --value once_id=222", home, host=host, transcript_path=str(newer))
+    prior = once_call(host, ONCE_DELETE, {"key": "ABC-123", "id": "111"}, tool_id="old")
+    current = once_call(host, ONCE_DELETE, {"key": "ABC-123", "id": "222"}, tool_id="new")
+    # then
+    assert decision_of(first) == decision_of(second) == "allow"
+    assert not allowed_once(host, prior)
+    assert allowed_once(host, current)
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_같은_추가와_삭제는_서로_다른_명령과_도구에서_중복되지_않는다(home, fake_bin, host):
+    """동등한 명령과 도구가 한 추가 슬롯과 각 삭제 ID 슬롯을 함께 사용한다."""
+    # given
+    skill = once_plugin(home, host)
+    root = skill.parents[2]
+    entries = ONCE_ENTRIES + [
+        {"command": "curl -X POST https://api.dev.example.com/<once_key:@grant>", "extra_options": False},
+        {"command": "curl -X DELETE https://api.dev.example.com/<once_key:@grant>/<once_id:@grant>",
+         "destructive": True, "extra_options": False},
+    ]
+    (root / "approval-grants.json").write_text(json.dumps({"skills": {SKILL: {"entries": entries}}}))
+    path = transcript(home, *once_evidence(host, skill, ids=("111",)))
+    grant = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111"
+    assert decision_of(run(grant, home, host=host, transcript_path=str(path))) == "allow"
+    # when
+    add = run("curl -X POST https://api.dev.example.com/ABC-123", home, host=host, tool_use_id="add-shell")
+    another_add = once_call(host, ONCE_ADD, {"key": "ABC-123", "value": "new"}, tool_id="add-mcp")
+    delete = once_call(host, ONCE_DELETE, {"key": "ABC-123", "id": "111"}, tool_id="delete-mcp")
+    another_delete = run("curl -X DELETE https://api.dev.example.com/ABC-123/111", home, host=host, tool_use_id="delete-shell")
+    # then
+    assert allowed_once(host, add)
+    assert not allowed_once(host, another_add)
+    assert allowed_once(host, delete)
+    assert not allowed_once(host, another_delete)
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_삭제_목록의_일부만_받아도_나머지를_허용하지_않는다(home, fake_bin, host):
+    """사용자가 승인한 삭제 목록의 일부만 요청하면 그 일부만 한 번 허용한다."""
+    # given
+    skill = once_plugin(home, host)
+    path = transcript(home, *once_evidence(host, skill))
+    grant = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111 --value once_add=no"
+    # when
+    result = run(grant, home, host=host, transcript_path=str(path))
+    accepted = once_call(host, ONCE_DELETE, {"key": "ABC-123", "id": "111"}, tool_id="one")
+    omitted = once_call(host, ONCE_DELETE, {"key": "ABC-123", "id": "222"}, tool_id="two")
+    # then
+    assert decision_of(result) == "allow"
+    assert allowed_once(host, accepted)
+    assert not allowed_once(host, omitted)
+
+
+def test_Codex_캐시의_정확한_로드_경로는_설치_목록_없이도_증거가_된다(home, fake_bin):
+    """Codex 설치 목록이 없어도 실제로 읽은 캐시 버전의 선언만 사용한다."""
+    # given
+    skill = once_plugin(home, "codex")
+    (home / "codex-home/plugins/installed_plugins.json").unlink()
+    path = transcript(home, *once_evidence("codex", skill, ids=()))
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123"
+    # when
+    result = run(command, home, host="codex", transcript_path=str(path))
+    # then
+    assert decision_of(result) == "allow"
+
+
+@pytest.mark.parametrize("mode", ["valid", "wrong_thread", "failed", "partial", "wrong_command", "unfinished"])
+def test_Codex_완료된_명령_이벤트는_동일_세션의_정확한_읽기만_인정한다(home, fake_bin, mode):
+    """호스트 명령 이벤트는 성공한 전체 파일 읽기와 메인 세션이 일치할 때만 증거가 된다."""
+    # given
+    skill = once_plugin(home, "codex")
+    (home / "codex-home/plugins/installed_plugins.json").unlink()
+    rows = once_evidence("codex", skill, ids=())
+    item = {"type": "CommandExecution", "command": ["/bin/zsh", "-lc", f"cat {skill}"],
+            "status": "completed", "aggregated_output": skill.read_text(), "exit_code": 0}
+    payload = {"type": "item_completed", "thread_id": "s1", "turn_id": "turn-one", "item": item}
+    if mode == "wrong_thread":
+        payload["thread_id"] = "child"
+    elif mode == "failed":
+        item["exit_code"] = 1
+    elif mode == "partial":
+        item["aggregated_output"] = "partial"
+    elif mode == "wrong_command":
+        item["command"][2] += " ; true"
+    elif mode == "unfinished":
+        item["status"] = "in_progress"
+    path = transcript(home, *rows[:2], {"type": "event_msg", "payload": payload}, *rows[4:])
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123"
+    # when
+    result = run(command, home, host="codex", transcript_path=str(path))
+    # then
+    assert decision_of(result) == ("allow" if mode == "valid" else "deny")
+
+
+@pytest.mark.parametrize("mode", ["unpaired", "automatic", "summary", "child", "extra_id", "stale_turn"])
+def test_Codex_불확실한_원문과_자식_세션은_승인으로_쓰지_않는다(home, fake_bin, mode):
+    """연결되지 않은 응답, 자동 처리, 요약, 자식 세션, 추가 ID 또는 오래된 응답은 거부한다."""
+    # given
+    skill = once_plugin(home, "codex")
+    rows = once_evidence("codex", skill, ids=("111",))
+    if mode == "unpaired":
+        rows[-1]["payload"]["call_id"] = "different"
+    elif mode == "automatic":
+        output = json.loads(rows[-1]["payload"]["output"])
+        output["automatic"] = True
+        rows[-1]["payload"]["output"] = json.dumps(output)
+    elif mode == "summary":
+        rows[2]["isCompactSummary"] = True
+    elif mode == "child":
+        rows[0]["payload"]["source"] = {"subagent": {"thread_spawn": {"parent_thread_id": "main"}}}
+    elif mode == "extra_id":
+        rows[-2]["payload"]["arguments"] = rows[-2]["payload"]["arguments"].replace("[111]", "[999]")
+    else:
+        rows.append({"type": "response_item", "payload": {"type": "message", "role": "user",
+                     "content": [{"type": "input_text", "text": "Do not proceed."}]}})
+    path = transcript(home, *rows)
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111"
+    # when
+    result = run(command, home, host="codex", transcript_path=str(path))
+    # then
+    assert decision_of(result) == "deny"
+
+
+def test_Codex_검증된_exec_응답은_같은_턴의_한_질문만_인정한다(home, fake_bin):
+    """같은 메인 턴의 검증된 exec 응답은 허용하고 다른 턴의 응답은 거부한다."""
+    # given
+    skill = once_plugin(home, "codex")
+    rows = once_evidence("codex", skill, ids=("111",))[:-2]
+    rows.append({"type": "event_msg", "payload": {"type": "task_started", "turn_id": "turn-one"}})
+    receipt = {"type": "retained_context", "payload": {"type": "verified_answer", "turn_id": "turn-one",
+               "call_id": "exec-question", "questions": [{"question": f"Replace ABC-123 using {LABEL}? Delete IDs [111].",
+                                                                "answer": "Approve ABC-123 replacement"}]}}
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111"
+    # when
+    wrong = transcript(home, *rows, {**receipt, "payload": {**receipt["payload"], "turn_id": "other"}})
+    denied = run(command, home, host="codex", transcript_path=str(wrong))
+    path = transcript(home, *rows, receipt)
+    accepted = run(command, home, host="codex", transcript_path=str(path))
+    # then
+    assert decision_of(denied) == "deny"
+    assert decision_of(accepted) == "allow"
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_삭제_ID_목록이_없거나_질문_밖에만_있으면_승인하지_않는다(home, fake_bin, host):
+    """질문의 전용 삭제 ID 목록에 없는 번호는 승인하지 않는다."""
+    # given
+    skill = once_plugin(home, host)
+    rows = once_evidence(host, skill, ids=("111",))
+    question = f"Replace ABC-123 using {LABEL}? Delete IDs [111]."
+    rows = [json.loads(json.dumps(entry).replace(question, f"Replace ABC-123 using {LABEL}? Existing record 111."))
+            for entry in rows]
+    path = transcript(home, *rows)
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111"
+    # when
+    result = run(command, home, host=host, transcript_path=str(path))
+    # then
+    assert decision_of(result) == "deny"
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_연결된_자식과_에이전트는_메인_세션의_일회_승인을_쓸_수_없다(home, fake_bin, host, monkeypatch):
+    """메인의 일회 승인은 명시된 자식 에이전트나 연결된 하위 세션에 전파되지 않는다."""
+    # given
+    skill = once_plugin(home, host)
+    path = transcript(home, *once_evidence(host, skill, ids=()))
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123"
+    assert decision_of(run(command, home, host=host, transcript_path=str(path))) == "allow"
+    # when
+    agent = once_call(host, ONCE_ADD, {"key": "ABC-123", "value": "new"}, tool_id="child", agent_id="agent-1")
+    monkeypatch.setenv("HEI5ENBUG_PARENT_SESSION", f"{host}:s1")
+    linked = once_call(host, ONCE_ADD, {"key": "ABC-123", "value": "new"}, tool_id="linked")
+    monkeypatch.delenv("HEI5ENBUG_PARENT_SESSION")
+    main = once_call(host, ONCE_ADD, {"key": "ABC-123", "value": "new"}, tool_id="main")
+    # then
+    assert not allowed_once(host, agent)
+    assert not allowed_once(host, linked)
+    assert allowed_once(host, main)
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_동시에_요청한_추가는_잠금_안에서_한_번만_소비된다(home, fake_bin, host):
+    """서로 다른 도구 ID의 동시 추가 요청 중 하나만 일회 승인을 얻는다."""
+    # given
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    skill = once_plugin(home, host)
+    path = transcript(home, *once_evidence(host, skill, ids=()))
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123"
+    assert decision_of(run(command, home, host=host, transcript_path=str(path))) == "allow"
+    barrier = Barrier(4)
+
+    def attempt(index):
+        barrier.wait()
+        result = once_call(host, ONCE_ADD, {"key": "ABC-123", "value": "new"}, tool_id=f"parallel-{index}")
+        return allowed_once(host, result)
+
+    # when
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        outcomes = list(pool.map(attempt, range(4)))
+    # then
+    assert outcomes.count(True) == 1
+
+
+def test_Codex_일반_스킬_grant는_계속_거부한다(home, fake_bin):
+    """Codex의 일반 세션 범위 스킬 승인은 이번 일회 승인으로 활성화되지 않는다."""
+    # given
+    skill = once_plugin(home, "codex")
+    path = transcript(home, *once_evidence("codex", skill, ids=()))
+    # when
+    result = run(f"python3 {GUARD_PATH} grant --skill {LABEL}", home, host="codex", transcript_path=str(path))
+    # then
+    assert decision_of(result) == "deny"
+
+
+def test_일회_승인_사전_호출도_위험_기록을_남긴다(home, fake_bin):
+    """일회 승인으로 통과한 쓰기도 원래 위험 기록과 스킬 출처를 남긴다."""
+    # given
+    skill = once_plugin(home, "claude")
+    path = transcript(home, *once_evidence("claude", skill, ids=()))
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123"
+    assert decision_of(run(command, home, transcript_path=str(path))) == "allow"
+    # when
+    result = once_call("claude", ONCE_ADD, {"key": "ABC-123", "value": "new"}, tool_id="risk-id")
+    # then
+    calls = {item["id"]: item for item in json.loads(approval_state.risk_path("claude", "s1").read_text())["calls"]}
+    assert decision_of(result) == "allow"
+    assert "risk-id" in calls
+    assert LABEL in calls["risk-id"]["source"]
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_일회_추가_비활성_선택은_선언_값으로_저장하지_않는다(home, fake_bin, host):
+    """삭제 전용 좁히기 선택을 선언된 승인 값으로 저장하거나 확장하지 않는다."""
+    # given
+    skill = once_plugin(home, host)
+    path = transcript(home, *once_evidence(host, skill, ids=("111",)))
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111 --value once_add=no"
+    # when
+    result = run(command, home, host=host, transcript_path=str(path))
+    records = approval_state.session_grants(host, "s1")
+    # then
+    assert decision_of(result) == "allow"
+    assert all("once_add" not in record["values"] for record in records.values())
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_도구_ID가_없으면_일회_승인을_소비하지_않는다(home, fake_bin, host):
+    """호출을 사전 검사와 완료에 연결할 ID가 없으면 일회 승인 대신 일반 검사를 따른다."""
+    # given
+    skill = once_plugin(home, host)
+    path = transcript(home, *once_evidence(host, skill, ids=()))
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123"
+    assert decision_of(run(command, home, host=host, transcript_path=str(path))) == "allow"
+    # when
+    unknown = once_call(host, ONCE_ADD, {"key": "ABC-123", "value": "new"}, tool_id=None)
+    known = once_call(host, ONCE_ADD, {"key": "ABC-123", "value": "new"}, tool_id="known")
+    # then
+    assert not allowed_once(host, unknown)
+    assert allowed_once(host, known)
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+@pytest.mark.parametrize("marker", ["Cleanup only", "정리만"])
+def test_정리만_승인한_질문은_추가_슬롯을_활성화하지_않는다(home, fake_bin, host, marker):
+    """승인 질문이 정리 전용이라고 밝히면 추가 없이 승인된 삭제만 허용한다."""
+    # given
+    skill = once_plugin(home, host)
+    rows = once_evidence(host, skill, ids=("111",))
+    original = f"Replace ABC-123 using {LABEL}? Delete IDs [111]."
+    revised = f"{marker}: {original}"
+    rows = [json.loads(json.dumps(row).replace(original, revised)) for row in rows]
+    path = transcript(home, *rows)
+    command = f"python3 {GUARD_PATH} grant --skill {LABEL} --value once_key=ABC-123 --value once_id=111"
+    # when
+    result = run(command, home, host=host, transcript_path=str(path))
+    add = once_call(host, ONCE_ADD, {"key": "ABC-123", "value": "new"}, tool_id="add")
+    delete = once_call(host, ONCE_DELETE, {"key": "ABC-123", "id": "111"}, tool_id="delete")
+    # then
+    assert decision_of(result) == "allow"
+    assert not allowed_once(host, add)
+    assert allowed_once(host, delete)

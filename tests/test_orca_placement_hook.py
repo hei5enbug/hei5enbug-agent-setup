@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -40,7 +41,8 @@ STUB_DIRECTORY = tempfile.mkdtemp(prefix="orca-stub-")
 atexit.register(shutil.rmtree, STUB_DIRECTORY, True)
 STUB = Path(STUB_DIRECTORY) / "orca"
 STUB.write_text(
-    '#!/bin/sh\nif [ "$2" = list ] && [ -n "$ORCA_STUB_LIST" ]; then cat "$ORCA_STUB_LIST"; exit 0; fi\n'
+    '#!/bin/sh\nif [ -n "$ORCA_MEMORY_STUB" ]; then exec "$ORCA_MEMORY_STUB" "$@"; fi\n'
+    'if [ "$2" = list ] && [ -n "$ORCA_STUB_LIST" ]; then cat "$ORCA_STUB_LIST"; exit 0; fi\n'
     'if [ -n "$ORCA_STUB_JSON" ]; then cat "$ORCA_STUB_JSON"; else exit 1; fi\n'
 )
 STUB.chmod(0o755)
@@ -48,14 +50,15 @@ STUB.chmod(0o755)
 
 def run_hook(
     stdin: str, memory_mb: str | None = ENOUGH_MB, option: str | None = None, orca_terminal: bool = False,
-    orca_json: str | None = None, orca_list: str | None = None,
+    orca_json: str | None = None, orca_list: str | None = None, env_extra: dict | None = None,
 ) -> subprocess.CompletedProcess[str]:
     env = {
         key: value
         for key, value in os.environ.items()
-        if key not in {MEMORY_ENV, OPTION_ENV, "PLUGIN_ROOT", "ORCA_TERMINAL_HANDLE", "ORCA_STUB_JSON", "ORCA_STUB_LIST"}
+        if key not in {MEMORY_ENV, OPTION_ENV, "PLUGIN_ROOT", "ORCA_TERMINAL_HANDLE", "ORCA_STUB_JSON", "ORCA_STUB_LIST", "HEI5ENBUG_HOOK_STARTED_AT", "ORCA_MEMORY_STUB"}
     }
     env["PATH"] = f"{STUB_DIRECTORY}{os.pathsep}{env.get('PATH', '')}"
+    env.update(env_extra or {})
     env[MEMORY_ENV] = "unknown" if memory_mb is None else memory_mb
     if option is not None:
         env[OPTION_ENV] = option
@@ -184,6 +187,8 @@ MODELED_START_COMMANDS = {
     "substitution in an unquoted here-document": "cat > /tmp/work/x.md <<EOF\n'$(orca agent launch --agent claude --model claude-opus-5-5 --effort high --json)'\nEOF",
 }
 NOT_START_COMMANDS = [
+    "orca orchestration worker-start --help",
+    "orca orchestration worker-start -h",
     "orca worktree set --worktree id:demo-repo::/tmp/work --agent claude --json",
     "orca worktree create --repo id:demo-repo --name x --parent-worktree active --json",
     "orca terminal create --worktree active --command zsh --json",
@@ -205,10 +210,9 @@ class SessionMemoryGateTest(unittest.TestCase):
         self.assertEqual(output["permissionDecision"], "deny")
         reason = output["permissionDecisionReason"]
         self.assertIn(f"{available} MB of memory is available, below the {threshold} MB", reason)
-        self.assertIn(f"Read `{SCRIPTS.parent / 'instructions' / 'remote-compute.md'}` before waiting.", reason)
-        self.assertIn("never poll memory", reason)
-        self.assertIn("orca-session-cleanup", reason)
-        self.assertIn("session_memory_min_mb", reason)
+        self.assertIn("Report only the blocked task and continue independent work. Do not poll memory.", reason)
+        self.assertNotIn("waiting for memory", reason)
+        self.assertNotIn("running session or worker", reason)
 
     def assert_allowed(self, result: subprocess.CompletedProcess[str]) -> None:
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -281,6 +285,7 @@ class SessionMemoryGateTest(unittest.TestCase):
                 with (patch.dict(os.environ, {MEMORY_ENV: "1500"}),
                       patch.object(sys, "stdin", io.StringIO(bash_event(command))),
                       patch.object(orca_placement_hook.subprocess, "run") as child,
+                      patch("orca_placement_memory._read", return_value={}),
                       contextlib.redirect_stdout(output)):
                     code = orca_placement_hook.main()
 
@@ -1094,8 +1099,8 @@ class SessionModelRuleTest(unittest.TestCase):
                 # Then
                 self.assertIn(expected, reason)
 
-    def test_사용자의_최신_프롬프트만_보고_도구_결과와_요약과_Codex_주입_메시지는_프롬프트로_세지_않는다(self):
-        """이전 프롬프트의 Fable은 효력이 없고, 도구 결과·압축 요약·Codex 주입 메시지의 Fable은 건너뛰며, Codex 기록의 최신 프롬프트도 읽는다."""
+    def test_사용자의_이전_프롬프트도_보고_도구_결과와_요약과_Codex_주입_메시지는_건너뛴다(self):
+        """이전 프롬프트의 Fable도 허용하며 도구 결과·압축 요약·Codex 주입 메시지는 건너뛴다."""
         # Given
         command = "orca agent launch --agent claude --worktree id:demo --model fable --effort high --json"
         earlier = self.transcript(
@@ -1116,10 +1121,10 @@ class SessionModelRuleTest(unittest.TestCase):
         results = [self.reason_of(self.run_start(command, path)) for path in (earlier, skipped, codex_named, codex_unnamed)]
 
         # Then
-        self.assertIn("`fable`", results[0])
+        self.assertIsNone(results[0])
         self.assertIsNone(results[1])
         self.assertIsNone(results[2])
-        self.assertIn("`fable`", results[3])
+        self.assertIsNone(results[3])
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -1196,3 +1201,177 @@ class SessionStartFlagsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TargetMemoryTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.stub = self.root / "orca-memory"
+        self.stub.write_text("""#!/usr/bin/env python3
+import json, os, sys, time
+config = json.loads(os.environ['ORCA_MEMORY_CONFIG'])
+args = sys.argv[1:]
+with open(os.environ['ORCA_MEMORY_LOG'], 'a') as log:
+    log.write(json.dumps(args) + '\\n')
+if args[:2] == ['environment', 'list']:
+    value = config.get('environments')
+elif args[:2] == ['diagnostics', 'memory']:
+    target = args[args.index('--environment') + 1]
+    value = config.get('memory', {}).get(target)
+    if isinstance(value, dict) and 'delay' in value:
+        time.sleep(value['delay'])
+        value = value.get('value')
+    if type(value) is int:
+        value = {'host': {'availableMemory': value * 1024 * 1024}}
+elif args[:2] == ['terminal', 'show']:
+    value = {'terminal': config.get('terminal', {})}
+else:
+    value = None
+if value is None:
+    sys.exit(1)
+print(json.dumps({'ok': True, 'result': value}))
+""", encoding="utf-8")
+        self.stub.chmod(0o755)
+        self.log = self.root / "calls"
+        self.rows = [
+            {"id": "id-a", "name": "demo-a", "runtimeId": "demo-server"},
+            {"id": "id-b", "name": "demo-b", "runtimeId": "other-server"},
+        ]
+
+    def run_case(self, command, memory=None, rows=None, deadline=False, terminal=None):
+        config = {"memory": memory or {}, "environments": {"environments": self.rows if rows is None else rows},
+                  "terminal": terminal or {}}
+        env = {"ORCA_MEMORY_STUB": str(self.stub), "ORCA_MEMORY_CONFIG": json.dumps(config),
+               "ORCA_MEMORY_LOG": str(self.log)}
+        if deadline:
+            env["HEI5ENBUG_HOOK_STARTED_AT"] = str(time.time() - 0.9)
+        result = run_hook(bash_event(command), memory_mb="900", env_extra=env)
+        calls = [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
+        return result, calls
+
+    def test_원격_대상의_여유_메모리로만_시작을_판단한다(self):
+        """원격 worker는 로컬 부족과 무관하게 대상의 메모리로 허용하거나 거부한다."""
+        command = "orca orchestration worker-start --on demo-a --model claude-sonnet-5-5 --effort high"
+        for amount in (8192, 1000):
+            with self.subTest(amount=amount):
+                # given
+                self.log.unlink(missing_ok=True)
+                # when
+                result, calls = self.run_case(command, {"demo-a": amount, "id-a": amount})
+                # then
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if amount == 8192:
+                    self.assertEqual(result.stdout, "")
+                else:
+                    self.assertIn("demo-a", result.stdout)
+                    self.assertIn("1000 MB", result.stdout)
+                    self.assertIn("Report only the blocked task and continue independent work. Do not poll memory.", result.stdout)
+                self.assertEqual(sum(call[:2] == ["diagnostics", "memory"] for call in calls), 1)
+
+    def test_원격_읽기_실패와_기한_초과는_시작을_허용한다(self):
+        """원격 측정이 실패하거나 기한을 넘으면 시간 안에 시작을 허용한다."""
+        command = "orca orchestration worker-start --on demo-a --model claude-sonnet-5-5 --effort high"
+        for reading in (None, {"delay": 3, "value": 1000}, {"host": {"availableMemory": True}}):
+            with self.subTest(reading=reading):
+                # given
+                start = time.monotonic()
+                # when
+                result, _ = self.run_case(command, {"demo-a": reading}, deadline=True)
+                # then
+                self.assertEqual(result.stdout, "")
+                self.assertLess(time.monotonic() - start, 2.3)
+
+    def test_로컬_명시와_원격_터미널의_기준을_각각_적용한다(self):
+        """local은 로컬 메모리로, 원격 terminal create는 대상 메모리로 판정한다."""
+        commands = [("orca orchestration worker-start --on local --model claude-sonnet-5-5", 8192, False),
+                    ("orca terminal create --environment demo-a --command 'claude --model claude-sonnet-5-5'", 8192, True),
+                    ("orca terminal create --environment demo-a --command 'claude --model claude-sonnet-5-5'", 1000, False)]
+        for command, amount, allowed in commands:
+            with self.subTest(command=command, amount=amount):
+                # given
+                # when
+                result, _ = self.run_case(command, {"demo-a": amount, "id-a": amount})
+                # then
+                self.assertEqual(result.stdout == "", allowed)
+
+    def test_로컬_부족이면_기한_내에_응답한_충분한_환경만_안내한다(self):
+        """느린 환경이 있어도 응답한 충분한 환경과 worker 경로를 안내한다."""
+        # given
+        rows = self.rows + [{"id": "id-c", "name": "demo-c", "runtimeId": "slow"}]
+        command = "orca orchestration worker-start --model claude-sonnet-5-5"
+        memory = {"demo-a": 8192, "id-a": 8192, "demo-b": 1000, "id-b": 1000,
+                  "demo-c": {"delay": 3, "value": 8192}, "id-c": {"delay": 3, "value": 8192}}
+        # when
+        result, _ = self.run_case(command, memory, rows=rows, deadline=True)
+        # then
+        reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn('demo-a', reason)
+        self.assertIn('8192 MB', reason)
+        self.assertIn('--on \"demo-a\"', reason)
+        self.assertNotIn('demo-b', reason)
+        self.assertNotIn('demo-c', reason)
+
+    def test_원격에_여유가_없거나_목록을_읽지_못하면_막힌_작업만_알린다(self):
+        """적합한 페어링 환경이 없으면 다른 세션의 종료를 기다리지 않고 막힌 작업만 알린다."""
+        for rows in (self.rows, [], "malformed"):
+            # given
+            # when
+            result, _ = self.run_case("orca orchestration worker-start --model claude-sonnet-5-5", {"id-a": 1000}, rows=rows)
+            # then
+            self.assertIn("Report only the blocked task and continue independent work. Do not poll memory.", result.stdout)
+            self.assertNotIn("waiting for memory", result.stdout)
+
+    def test_런타임_호스트와_작업_트리와_터미널을_환경으로_해석한다(self):
+        """runtimeId가 일치하는 환경의 메모리를 확인하고 일치하지 않으면 허용한다."""
+        commands = [
+            "orca worktree create --host runtime:demo-server --project demo --name x --parent-worktree folder:demo --agent claude --model claude-sonnet-5-5",
+            "orca agent launch --worktree 'identity:runtime:demo-server|demo::/tmp/demo' --agent claude --model claude-sonnet-5-5",
+            "orca terminal send --terminal term_demo-a --text 'claude --model claude-sonnet-5-5' --enter",
+        ]
+        for command in commands:
+            for amount, rows, allowed in ((8192, self.rows, True), (1000, self.rows, False), (1000, [], True)):
+                with self.subTest(command=command, amount=amount, rows=rows):
+                    # given
+                    terminal = {"handle": "term_demo-a", "executionHostId": "runtime:demo-server"}
+                    # when
+                    result, _ = self.run_case(command, {"demo-a": amount, "id-a": amount}, rows=rows, terminal=terminal)
+                    # then
+                    self.assertEqual(result.stdout == "", allowed, result.stdout)
+
+    def test_원격과_SSH_시작은_로컬_메모리를_읽지_않는다(self):
+        """원격 대상은 로컬 측정 없이 검사하고 SSH는 페어링 조회도 하지 않는다."""
+        commands = ("orca orchestration worker-start --on demo-a --model claude-sonnet-5-5",
+                    "orca agent launch --host ssh:demo --agent claude --model claude-sonnet-5-5",
+                    "orca agent launch --worktree 'identity:ssh:demo|repo::/tmp/demo' --agent claude --model claude-sonnet-5-5")
+        for command in commands:
+            with self.subTest(command=command):
+                # given
+                output = io.StringIO()
+                # when
+                with (patch.object(sys, "stdin", io.StringIO(bash_event(command))),
+                      patch.object(session_memory, "available_mb", side_effect=AssertionError("local read")),
+                      patch("orca_placement_memory._read", return_value={}) as read,
+                      contextlib.redirect_stdout(output)):
+                    code = orca_placement_hook.main()
+                # then
+                self.assertEqual(code, 0)
+                self.assertEqual(output.getvalue(), "")
+                if "ssh:demo" in command:
+                    read.assert_not_called()
+
+    def test_동일한_대상은_한번만_읽고_충분한_환경은_메모리순으로_안내한다(self):
+        """반복 대상은 중복 측정하지 않고 대안은 가용 메모리가 많은 순서로 표시한다."""
+        # given
+        command = ("orca agent launch --environment demo-a --agent claude --model claude-sonnet-5-5; "
+                   "orca agent launch --environment demo-a --agent claude --model claude-sonnet-5-5; "
+                   "orca orchestration worker-start --model claude-sonnet-5-5")
+        # when
+        result, calls = self.run_case(command, {"id-a": 8192, "id-b": 10000})
+        # then
+        reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertLess(reason.index("demo-b"), reason.index("demo-a"))
+        reads = [call for call in calls if call[:2] == ["diagnostics", "memory"]]
+        self.assertEqual(len(reads), 2)
+        self.assertEqual(len({call[3] for call in reads}), 2)

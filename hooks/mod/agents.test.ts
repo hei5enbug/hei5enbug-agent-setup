@@ -1,6 +1,6 @@
 import { expect, mock, test } from "claude-code/testing";
 import { enabled } from "./register.js";
-import { resetClaudeRolePins } from "./registry.js";
+import { resetClaudeRolePins, userRequest } from "./registry.js";
 
 const WORKER = "hei5enbug-agent-setup:worker";
 const SCOUT = "hei5enbug-agent-setup:scout";
@@ -27,6 +27,188 @@ const REGISTRY = JSON.stringify({
     "hei5enbug-agent-setup:reviewer": { role: "reviewer", model: "claude-opus-5-5", effort: "high", access: "read" },
   },
   effort_rules: { "gpt-5.6-luna": ["high", "xhigh"] },
+});
+
+test("사용자가 이름을 적은 새 Claude 모델을 그 요청에서 인식하고 부정문은 건너뛴다", () => {
+  // given
+  const registry = JSON.parse(REGISTRY);
+
+  // when
+  const requested = userRequest(registry, "use claude-demo-9 for this");
+  const denied = userRequest(registry, "do not use claude-demo-9");
+  const versioned = userRequest(registry, "use claude-demo-9@v1 for this");
+
+  // then
+  expect(requested.models).toEqual(["claude-demo-9"]);
+  expect(denied.models).toEqual([]);
+  expect(versioned.models).toEqual(["claude-demo-9@v1"]);
+});
+
+test("명시한 Claude 모델을 찾지 못하면 자동 모델로 재시도하지 않고 중단을 알린다", { options: { implementation_worker: "claude-demo-9" } }, async ($, on) => {
+  // given
+  environment(on);
+  const received = [];
+  on("agent.spawn", (_$, e) => { received.push(e.model); return { deny: `Model ${e.model} not found` }; });
+
+  // when
+  const result = await $.agent.spawn(spawnInput(WORKER));
+
+  // then
+  expect(received).toEqual(["claude-demo-9"]);
+  expect(result.deny).toContain("claude-demo-9");
+  expect(result.deny.toLowerCase()).toContain("stop");
+});
+
+test("고정 모델이 다른 모델로 답하면 다음 시작에서 다른 계열 대체 대신 중단을 알린다", { options: { implementation_worker: "opus" } }, async ($, on) => {
+  // given
+  environment(on, { [SESSION]: [entry("agent-old", { agent: WORKER, model: "claude-opus-5-5", mismatch: true })] });
+  on("agent.spawn", (_$, e) => ({ model: e.model, agentId: "agent-next" }));
+
+  // when
+  const result = await $.agent.spawn(spawnInput(WORKER));
+
+  // then
+  expect(result.deny.toLowerCase()).toContain("stop");
+  expect(result.deny).not.toContain("role_runner.py");
+});
+
+test("사용할 수 없는 고정 Codex 모델은 자동 Claude worker로 시작하지 않는다", { options: { implementation_worker: "codex-demo-hidden" } }, async ($, on) => {
+  // given
+  environment(on);
+  const received = workerSink(on);
+  on("process.run", () => ({ value: { exitCode: 0, stdout: JSON.stringify({ models: [] }), stderr: "" } }));
+
+  // when
+  const result = await $.agent.spawn(spawnInput(WORKER));
+
+  // then
+  expect(received).toEqual([]);
+  expect(result.deny).toContain("codex-demo-hidden");
+  expect(result.deny.toLowerCase()).toContain("stop");
+});
+
+test("고정 Codex 경로에서도 사용자가 직접 요청한 다른 모델은 그 실행에 적용한다", { options: { implementation_worker: "codex" } }, async ($, on) => {
+  // given
+  const data = environment(on);
+  const received = workerSink(on);
+  on("prompt.submit", (_$, e) => ({ text: e.text }));
+  await $.prompt.submit({ text: "use opus for this", origin: { kind: "composer" } });
+
+  // when
+  const result = await $.agent.spawn(spawnInput(WORKER, { model: "opus" }));
+
+  // then
+  expect(result.agentId).toBe("agent-1");
+  expect(received).toEqual(["claude-opus-5-5"]);
+  expect(data.roles[SESSION][0]).toEqual(expect.objectContaining({ model: "claude-opus-5-5", requested: true }));
+});
+
+test("설정한 Claude 모델의 다른 시작 실패는 기본 경로 재시도를 안내하지 않는다", { options: { implementation_worker: "claude-demo-9" } }, async ($, on) => {
+  // given
+  environment(on);
+  const received = [];
+  const error = "Model claude-demo-9 failed: network failure";
+  on("agent.spawn", (_$, e) => { received.push(e.model); return { deny: error }; });
+
+  // when
+  const result = await $.agent.spawn(spawnInput(WORKER));
+
+  // then
+  expect(received).toEqual(["claude-demo-9"]);
+  expect(result.deny).toBe(error);
+});
+
+test("다른 모델의 미존재 오류에 설정 모델 이름이 있어도 재시도하지 않는다", { options: { implementation_worker: "claude-demo-9" } }, async ($, on) => {
+  // given
+  environment(on);
+  const received = [];
+  const error = "Model claude-demo-99 not found while using claude-demo-9";
+  on("agent.spawn", (_$, e) => { received.push(e.model); return { deny: error }; });
+
+  // when
+  const result = await $.agent.spawn(spawnInput(WORKER));
+
+  // then
+  expect(received).toEqual(["claude-demo-9"]);
+  expect(result.deny).toBe(error);
+});
+
+test("사용자가 해당 모델을 직접 요청하면 미존재 오류를 재시도하지 않는다", { options: { implementation_worker: "claude-demo-9" } }, async ($, on) => {
+  // given
+  environment(on);
+  const received = [];
+  on("prompt.submit", (_$, e) => ({ text: e.text }));
+  on("agent.spawn", (_$, e) => { received.push(e.model); return { deny: "Model claude-demo-9 not found" }; });
+  await $.prompt.submit({ text: "use claude-demo-9 for this", origin: { kind: "composer" } });
+
+  // when
+  const result = await $.agent.spawn(spawnInput(WORKER, { model: "claude-demo-9" }));
+
+  // then
+  expect(received).toEqual(["claude-demo-9"]);
+  expect(result.deny).toContain("Model claude-demo-9 not found");
+});
+
+test("호출에서 모델을 생략해도 사용자가 모델을 직접 요청했다면 재시도하지 않는다", { options: { implementation_worker: "claude-demo-9" } }, async ($, on) => {
+  // given
+  environment(on);
+  const received = [];
+  on("prompt.submit", (_$, e) => ({ text: e.text }));
+  on("agent.spawn", (_$, e) => { received.push(e.model); return { deny: "Model claude-demo-9 not found" }; });
+  await $.prompt.submit({ text: "use claude-demo-9 for this", origin: { kind: "composer" } });
+
+  // when
+  const result = await $.agent.spawn(spawnInput(WORKER));
+
+  // then
+  expect(received).toEqual(["claude-demo-9"]);
+  expect(result.deny).toContain("Model claude-demo-9 not found");
+});
+
+test("설정 모델이 기본 모델과 같으면 미존재 오류를 재시도하지 않는다", { options: { implementation_worker: "claude-haiku-5-5" } }, async ($, on) => {
+  // given
+  environment(on);
+  const received = [];
+  on("agent.spawn", (_$, e) => { received.push(e.model); return { deny: `Model ${e.model} not found` }; });
+
+  // when
+  const result = await $.agent.spawn(spawnInput(WORKER));
+
+  // then
+  expect(received).toEqual([WORKER_PINNED]);
+  expect(result.deny).toContain(`Model ${WORKER_PINNED} not found`);
+});
+
+test("이어 가는 worker의 모델 미존재 오류는 새 모델로 재시도하지 않는다", { options: { implementation_worker: "claude-demo-9" } }, async ($, on) => {
+  // given
+  environment(on, { [SESSION]: [entry("agent-old", { agent: WORKER, model: "claude-demo-9" })] });
+  const received = [];
+  on("agent.spawn", (_$, e) => { received.push(e.model); return { deny: "Model claude-demo-9 not found" }; });
+
+  // when
+  const result = await $.agent.spawn(spawnInput(WORKER, { resume: { agentId: "agent-old" } }));
+
+  // then
+  expect(received).toHaveLength(1);
+  expect(result.deny).toContain("Model claude-demo-9 not found");
+});
+
+test("목록에 있는 새 접두사의 Codex 모델은 역할 실행기 경로로 보낸다", { options: { implementation_worker: "codex-demo-new" } }, async ($, on) => {
+  // given
+  environment(on);
+  const calls = [];
+  on("process.run", (_$, e) => {
+    calls.push(e.argv);
+    return { value: { exitCode: 0, stdout: JSON.stringify({ models: [{ slug: "codex-demo-new", visibility: "list" }] }), stderr: "" } };
+  });
+  on("agent.spawn", (_$, e) => ({ model: e.model, agentId: "agent-1" }));
+
+  // when
+  const result = await $.agent.spawn(spawnInput(WORKER));
+
+  // then
+  expect(result.deny).toContain("Use the implementation role runner");
+  expect(calls).toHaveLength(1);
 });
 const MANIFEST = JSON.stringify({
   userConfig: {
@@ -553,7 +735,7 @@ test("대체 고정이 없는 역할도 첫 고정 실패 뒤의 시작을 한 �
   expect(received).toEqual([PINNED, PINNED]);
 });
 
-test("쓰기 접근 에이전트의 대체 안내는 --add-dir과 --mcp 지침을 덧붙이고 읽기 접근 에이전트의 안내에는 덧붙이지 않는다", { options: { implementation_worker: "haiku" } }, async ($, on) => {
+test("고정 worker는 중단하고 읽기 전용 scout는 기존 대체 안내를 유지한다", { options: { implementation_worker: "haiku" } }, async ($, on) => {
   // given
   environment(on);
   let spawned = 0;
@@ -572,9 +754,8 @@ test("쓰기 접근 에이전트의 대체 안내는 --add-dir과 --mcp 지침�
   const reader = await $.agent.spawn(spawnInput(SCOUT, { tool_use_id: "toolu_reader_2" }));
 
   // then
-  expect(writer.deny).toContain(`--name ${WORKER} --fallback`);
-  expect(writer.deny).toContain("--add-dir <dir>");
-  expect(writer.deny).toContain("--mcp");
+  expect(writer.deny).toContain("Stop and report the cause");
+  expect(writer.deny).not.toContain("role_runner.py");
   expect(reader.deny).toContain(`--name ${SCOUT} --fallback`);
   expect(reader.deny).not.toContain("--mcp");
 });
@@ -589,7 +770,7 @@ test("Claude 경로의 구현 작업자는 고정에 실패하면 대체 실행 
 
   // then
   expect(spawn.agentId).toBeUndefined();
-  expect(spawn.deny).toContain("Stop the delegation and report the cause");
+  expect(spawn.deny).toContain("Stop and report the cause");
   expect(spawn.deny).not.toContain("role_runner.py");
 });
 
@@ -1181,7 +1362,7 @@ test("Codex 고정 경로는 Claude 작업자 대신 역할 실행기를 안내�
   expect(spawn.deny).toContain("--worker-cell");
 });
 
-for (const setting of [undefined, "auto", "claude", "sol", "unknown"]) {
+for (const setting of [undefined, "auto", "claude"]) {
   test(`implementation_worker가 ${setting}이면 worker는 haiku, fable, GPT 모델과 알 수 없는 모델 호출을 거부한다`, { options: { implementation_worker: setting } }, async ($, on) => {
     // given
     const data = environment(on);

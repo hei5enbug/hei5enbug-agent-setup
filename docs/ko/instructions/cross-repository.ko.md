@@ -46,16 +46,15 @@
 
   | 새 세션의 역할 | Claude Code | Codex |
   |---|---|---|
-  | 구현 worker: 맡은 한정된 변경을 하고 보고하는 세션 | `claude-sonnet-5-5`, `high` | `codex_worker_model`과 `codex_worker_effort` 설정. `auto`나 `claude-sonnet-5-5`이면 [난이도별 worker 모델](model-routing.ko.md#worker-model-by-difficulty)이 정하는 모델 |
+  | 구현 worker: 맡은 한정된 변경을 하고 보고하는 세션 | `claude-sonnet-5-5`, `high` | `codex_worker_model`과 `codex_worker_effort` 설정. `auto`이면 [난이도별 worker 모델](model-routing.ko.md#worker-model-by-difficulty)이 정하는 모델 |
   | 그 밖의 세션: 일을 넘겨받거나 조정하고, 이슈를 등록하고, 검토하거나, 역할이 불분명한 세션 | `claude-opus-5-5`, `high` | 레지스트리의 `gpt-sol` 핀, `high` |
 
-  에이전트가 시작하는 세션은 사용자가 그 모델을 정하지 않는 한 `claude-fable-5-2`, `fable`, `gpt-6.3-astra`를 쓰지
-  않는다. `--model <id> --effort <level>`이 Orca 명령 세 가지와 `claude` 명령에서 그 쌍을 전달한다. `codex`
-  명령에서는 `-m <id> -c model_reasoning_effort="<level>"`이다. 플러그인 훅은 모델을 빠뜨리거나 사용자 요청 없이 예약된 모델을 적은
-  세션 시작을 거부한다. 플러그인 역할은 [Astra 사용](model-routing.ko.md#astra-사용)을 따른다.
-- 플러그인이 메모리 부족으로 세션 시작을 거부하면 기다리기 전에 [원격 연산](remote-compute.ko.md)을 읽는다.
-  그래도 인수인계가 기다려야 하면 메모리 대기 상태로 기록하고, 이 작업의 다른 세션이 끝나거나 정리된 뒤에 시작한다.
-  메모리를 폴링하지 않는다.
+  Fable 또는 Astra로 새 세션을 시작하려면 사용자의 명시적 요청이나 확인된 승인이 필요하다.
+  세 Orca 명령과 `claude` 명령에는 `--model <id> --effort <level>`로 이 쌍을 전달한다.
+  `codex` 명령에는 `-m <id> -c model_reasoning_effort="<level>"`를 쓴다. 플러그인 훅은 모델을 지정하지 않거나
+  이러한 요청 없이 예약 모델을 지정한 시작을 차단한다. 플러그인 역할에는 [Astra 사용](model-routing.ko.md#astra-use)을 적용한다.
+- 플러그인이 메모리 부족으로 세션 시작을 거부하면 [원격 연산](remote-compute.ko.md)을 따른다. 적합한 환경에
+  여유가 없으면 막힌 작업만 알리고 독립적인 작업을 계속한다. 메모리를 반복 조회하지 않는다.
 - Orca가 해당 저장소의 workspace를 나열하지 않으면 부모를 지정해 worktree를 만든 뒤
   `orca worktree set --worktree id:<worktree id> --no-parent --json`을 실행한다.
   플러그인 훅이 최상위 worktree 생성을 거부한다.

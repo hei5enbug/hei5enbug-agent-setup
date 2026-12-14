@@ -603,11 +603,11 @@ class ModelPinTest(unittest.TestCase):
         routes = {"auto", "claude", "codex", "sol"}
 
         # When
-        outside_models = [value for value in options["codex_worker_model"]["options"] if value not in models | {"auto"}]
+        outside_models = [key for key in ("codex_worker_model", "review_model") if "options" in options[key]]
         outside_efforts = [
             value for key in ("worker_effort", "codex_worker_effort") for value in options[key]["options"] if value not in efforts
         ]
-        outside_routes = [value for value in options["implementation_worker"]["options"] if value not in aliases | routes]
+        outside_routes = ["implementation_worker"] if "options" in options["implementation_worker"] else []
         defaults = {
             "claude": (options["implementation_worker"]["default"], options["worker_effort"]["default"]),
             "codex": (options["codex_worker_model"]["default"], options["codex_worker_effort"]["default"]),
@@ -617,14 +617,9 @@ class ModelPinTest(unittest.TestCase):
         self.assertEqual(([], [], []), (outside_models, outside_efforts, outside_routes))
         self.assertEqual(("auto", "high"), defaults["codex"])
         self.assertNotIn("worker_model", options)
-        self.assertIn("opus", options["implementation_worker"]["options"])
         for host, (model, effort) in defaults.items():
             with self.subTest(host=host):
                 self.assertIn(effort, REGISTRY["effort_rules"].get(model, efforts))
-        for model in options["codex_worker_model"]["options"]:
-            for effort in options["codex_worker_effort"]["options"]:
-                with self.subTest(model=model, effort=effort):
-                    self.assertIn(effort, REGISTRY["effort_rules"].get(model, efforts))
 
     def test_call_models는_고정_Claude_모델이고_에이전트_정의_모델을_포함한다(self):
         """call_models는 호출이 넘길 수 있는 고정 Claude 모델 목록이며 에이전트 정의의 모델과 레지스트리 항목의 모델을 포함한다."""

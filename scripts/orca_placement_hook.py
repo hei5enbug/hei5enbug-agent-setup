@@ -31,8 +31,8 @@ import sys
 from dataclasses import dataclass
 
 import hook_runtime
+import orca_placement_memory
 import orca_session_model
-import session_memory
 from required_checks_hook import ASSIGNMENT, WRAPPERS, command_of, segments_of
 
 ORCA_PROGRAMS = frozenset({"orca", "orca-dev", "orca-ide"})
@@ -58,12 +58,7 @@ REASON = (
 )
 MEMORY_REASON = (
     "Blocked: {available} MB of memory is available, below the {threshold} MB this plugin keeps free before "
-    "starting another agent session. Read `{reference}` before waiting. Do not retry the local start now. "
-    "Record the session as waiting for memory, in the root's "
-    "status table when it belongs to a group, and continue work that needs no new session. Start it after a "
-    "running session or worker of this task finishes or is cleaned up; never poll memory. When nothing of this "
-    "task is running, tell the user in one line and suggest the orca-session-cleanup skill to free memory. The user can "
-    "lower `session_memory_min_mb`."
+    "starting another agent session. " + orca_placement_memory.BLOCKED_TASK_GUIDANCE
 )
 PARENT_REASON = (
     "Blocked: this worktree's parent belongs to another repository. Every worktree goes under its own repository's "
@@ -151,6 +146,11 @@ def agent_command_model(words: list[str]) -> str | None:
 
 def started_models(arguments: list[str], pair: list[str]) -> list[str | None]:
     """Return the model each agent session this command starts names, None for a session that names none."""
+    for token in arguments:
+        if token == "--" or token.startswith("#"):
+            break
+        if token in {"--help", "-h"}:
+            return []
     if pair in (["orchestration", "worker-start"], ["agent", "launch"]) or (
         pair == ["worktree", "create"] and option_after(arguments, "--agent") is not None
     ):
@@ -215,24 +215,36 @@ def remote_execution_host(host: object) -> bool:
     return bool(identifier and kind in {"ssh", "runtime"} and host != "runtime:unresolved-owner")
 
 
-def remote_launch(arguments: list[str]) -> bool:
-    """Identify a different execution machine from the command's explicit routing information."""
+def launch_target(arguments: list[str], execution_host: object = None) -> tuple[str, str]:
+    """Return the kind and value of the machine that will run the session."""
     comment = next((index for index, token in enumerate(arguments) if token.startswith("#")), len(arguments))
     arguments = arguments[:comment]
-    environment = routing_value(arguments, "--environment")
-    if environment and environment.casefold() != "local":
-        return True
+    for flag in ("--on", "--environment"):
+        value = routing_value(arguments, flag)
+        if value and value.casefold() != "local":
+            return "environment", value
     host = routing_value(arguments, "--host")
-    if host and host.casefold() not in {"local", "this machine"}:
-        return True
     workspace = routing_value(arguments, "--worktree")
-    if not workspace.startswith("identity:"):
-        return False
-    owner, separator, worktree = workspace.removeprefix("identity:").partition("|")
-    return bool(separator and worktree and remote_execution_host(owner))
+    if not host and workspace.startswith("identity:"):
+        owner, separator, worktree = workspace.removeprefix("identity:").partition("|")
+        if separator and worktree:
+            host = owner
+    if not remote_execution_host(host) and remote_execution_host(execution_host):
+        host = execution_host
+    if remote_execution_host(host):
+        kind, _, value = host.partition(":")
+        return kind, value
+    if host and host.casefold() not in {"local", "this machine", "runtime:unresolved-owner"}:
+        return "ssh", host
+    return "local", ""
 
 
-def session_launches(segments: list[list[str]]) -> list[tuple[bool, list[str | None]]]:
+def remote_launch(arguments: list[str]) -> bool:
+    """Identify a different execution machine from the command's explicit routing information."""
+    return launch_target(arguments)[0] != "local"
+
+
+def session_launches(segments: list[list[str]]) -> list[tuple[tuple[str, str], list[str | None]]]:
     launches = []
     for tokens in segments:
         arguments = orca_arguments(tokens) or []
@@ -243,21 +255,8 @@ def session_launches(segments: list[list[str]]) -> list[tuple[bool, list[str | N
         target = terminal_send_target(arguments) if pair == ["terminal", "send"] else {}
         if target.get("agentIdentity"):
             continue
-        remote = remote_launch(arguments) or remote_execution_host(target.get("executionHostId"))
-        launches.append((remote, models))
+        launches.append((launch_target(arguments, target.get("executionHostId")), models))
     return launches
-
-
-def memory_reason() -> str | None:
-    from parallel_limit import REMOTE_COMPUTE_REFERENCE, memory_threshold_mb
-
-    threshold = memory_threshold_mb()
-    if threshold == 0:
-        return None
-    available = session_memory.available_mb()
-    if available is None or available >= threshold:
-        return None
-    return MEMORY_REASON.format(available=available, threshold=threshold, reference=REMOTE_COMPUTE_REFERENCE)
 
 
 @dataclass
@@ -692,7 +691,7 @@ def main() -> int:
         deny(PARENT_REASON)
         return 0
     launches = session_launches(segments)
-    reason = memory_reason() if any(not remote for remote, _ in launches) else None
+    reason = orca_placement_memory.memory_reason([target for target, _ in launches], MEMORY_REASON) if launches else None
     if reason is None:
         reason = next((r for r in (completed_denial(tokens, cwd) for tokens in segments) if r), None)
     if reason is None:

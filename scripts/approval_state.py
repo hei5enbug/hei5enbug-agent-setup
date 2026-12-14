@@ -367,12 +367,24 @@ def _count_request(data, keys):
     return True
 
 
-def reset_request_counts(host, session):
+def _expire_once_grants(data, label=None):
+    for key, record in data["grants"].items():
+        if "#once#" not in key or (label is not None and not key.startswith(label + "#once#")):
+            continue
+        values = record["values"]
+        values["__once_used"] = list(dict.fromkeys([*values.get("__once_used", []), "add",
+                                                    *("delete:" + item for item in values.get("once_id", []))]))
+        values["__once_inflight"] = []
+
+
+def reset_request_counts(host, session, expire_grants=True):
     if parent_session() or session_key(session) is None:
         return
 
     def change(data):
         data["request_counts"].clear()
+        if expire_grants:
+            _expire_once_grants(data)
     _mutate(host, session, change)
 
 
@@ -512,6 +524,11 @@ def permission_digest(tool_name, tool_input) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
+def _once_flight(tool_id, tool_name, tool_input):
+    text = json.dumps([tool_id, tool_name, tool_input], sort_keys=True, default=str)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def split_outcome(outcome: Outcome):
     """Return (every-time keys, session keys) that a call needs before it may proceed."""
     if outcome.kind in ("always", "sensitive"):
@@ -647,6 +664,12 @@ def after_call(host: str, session_id, outcome: Outcome, tool_use_id=None, tool_n
         return
 
     def change(data):
+        if tool_id and tool_name is not None:
+            stamp = _once_flight(tool_id, tool_name, tool_input)
+            for label, record in data["grants"].items():
+                if "#once#" in label:
+                    values = record["values"]
+                    values["__once_inflight"] = [item for item in values.get("__once_inflight", []) if item != stamp]
         for key in keys:
             data["request_counts"].pop(key, None)
         asked = _asked_entry(data, tool_id, request_id)

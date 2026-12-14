@@ -28,9 +28,10 @@ def context(monkeypatch, value=None):
     ("", "Implementation worker route: Auto (`auto`)."),
     ("auto", "Implementation worker route: Auto (`auto`)."),
     (" AUTO ", "Implementation worker route: Auto (`auto`)."),
-    ("bogus", "Implementation worker route: Auto (`auto`)."),
+    ("bogus", "Implementation worker route: `bogus` (unavailable; stop)."),
     (" Claude ", "Implementation worker route: Claude (`claude`)."),
     ("sonnet", "Implementation worker route: Sonnet (`sonnet`)."),
+    ("opus", "Implementation worker route: Opus (`opus`)."),
     ("codex", "Implementation worker route: Codex (`codex`)."),
     (" HaIku ", "Implementation worker route: Haiku (`haiku`)."),
     ("sol", "Implementation worker route: Sol (`sol`)."),
@@ -57,8 +58,8 @@ def test_codex_세션에는_구현_경로_줄이_없다(monkeypatch):
     assert "Implementation worker route" not in text
 
 
-def test_매니페스트는_auto를_기본으로_하는_일곱_경로를_선언한다():
-    """매니페스트는 모든 기존 경로와 Claude 전용 경로를 제공하고 기본값은 auto다."""
+def test_매니페스트는_기존_경로와_호스트_모델_ID를_받고_auto를_기본으로_한다():
+    """기존 경로를 계속 안내하되 새 모델 ID 입력을 고정 목록으로 막지 않는다."""
     # Given
     path = REPO_ROOT / ".claude-plugin" / "plugin.json"
 
@@ -68,7 +69,12 @@ def test_매니페스트는_auto를_기본으로_하는_일곱_경로를_선언�
     # Then
     assert option["type"] == "string"
     assert option["default"] == "auto"
-    assert set(option["options"]) == {"auto", "claude", "codex", "haiku", "sol", "sonnet", "opus"}
-    assert "claude stops on worker failure" in option["description"]
-    assert "codex starts with GPT and falls back to the same cell's Claude model" in option["description"]
+    assert "options" not in option
+    assert "model ID" in option["description"]
+    for route in ("auto", "claude", "codex", "haiku", "sol", "sonnet", "opus"):
+        assert re.search(rf"\b{route}\b", option["description"])
+    assert "Only auto switches models" in option["description"]
+    routes = (REPO_ROOT / "instructions/claude-agents.md").read_text(encoding="utf-8")
+    codex = next(line for line in routes.splitlines() if line.startswith("| `codex` |"))
+    assert "GPT model" in codex and "Stop delegation" in codex and "fallback" not in codex
     assert option["description"].isascii()

@@ -26,9 +26,11 @@ parallel limit, and [Orca worktree status](orca-worktree-status.md#cleanup-when-
 
 ## Automatic placement
 
-- Coding agent sessions stay local under the existing [launch guard and waiting rule](cross-repository.md#session-placement).
-  Use a remote host for a session only when the user's words name that host. For any user-named remote placement,
-  discover that host and verify its inputs and workspace before preparing it.
+- When a separate coding agent session is needed under the [delegation rules](session/common.md#delegation), start it
+  locally unless the user names a remote host or the work needs another execution environment. If the
+  [launch guard](cross-repository.md#session-placement) denies a local start for low memory and names a paired
+  environment with room, start the session there now without asking. For any user-named remote placement, discover
+  that host and verify its inputs and workspace before preparing it.
 - For each command and discovered host with room, verify the exact commit in the target clone against a fetchable ref, or
   determine that a push is needed. Confirm a file channel when Git cannot deliver all files or when moving active
   work. Confirm a temporary execution workspace and the required tools or a way to install them. Verify that the
@@ -108,8 +110,11 @@ parallel limit, and [Orca worktree status](orca-worktree-status.md#cleanup-when-
 
 ## Route and prepare
 
-- For a paired server, use its `--environment <name or id>` on every Orca command. Discover its exact clone and
-  workspace with `orca repo list` and `orca worktree list` on that environment.
+- For a paired server, use `--on "<environment name>"` with `orca orchestration worker-start`, and
+  `--environment <name or id>` with other Orca commands. `worker-start` rejects `--environment` with
+  `consumer_fenced` when the Run coordinator is not bound to that environment. When a memory denial names a paired server,
+  retry the same `worker-start` with `--on` as the very next command. Skip discovery for this retry. For other placements, find the
+  clone and workspace with `orca repo list` and `orca worktree list` on that environment.
 - For SSH, select the ready project with `orca project setups --host ssh:<id>` and create its child worktree with
   `orca worktree create --project <project> --host ssh:<id>` when needed. Use
   `orca terminal create --worktree <exact SSH workspace selector>` so its shell runs on the SSH host.
@@ -138,7 +143,7 @@ parallel limit, and [Orca worktree status](orca-worktree-status.md#cleanup-when-
 
 - Start the command in the prepared directory in a terminal the session opened. For a new agent session, follow
   [session placement](cross-repository.md#session-placement) on the chosen host with the prepared directory and
-  runtime. If the launch guard refuses it, report the refusal and follow the waiting rule there. Read shell output
+  runtime. If the launch guard refuses it, report the refusal and follow the low-memory rule there. Read shell output
   with `orca terminal read` using the same route. Capture the exit status and page with
   the returned cursor if output spans reads. Collect the requested result and retrieve files over the confirmed
   channel when authorized.

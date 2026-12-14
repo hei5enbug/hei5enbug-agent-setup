@@ -25,15 +25,13 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
   `orca worktree create --repo id:<repoId> --name <branch> --base-branch <base> --parent-worktree
   id:<repoId>::<clone path> --reference <issue link> --json`, apply step 4 of cross-repository work, confirm the branch
   in `orca worktree list`, and set the display name. Start the member once its branch is final.
-- Use the coordinator's native implementation subagent when the change is bounded, the coordinator can verify it in
-  the same session, and the host allows that subagent to run on the member's model and effort with read and write
-  access to the worktree. Follow [First terminal of a worktree used outside Orca terminals](cross-repository.md#first-terminal-of-a-worktree-used-outside-orca-terminals)
+- When using the coordinator's native implementation subagent for a member, follow
+  [First terminal of a worktree used outside Orca terminals](cross-repository.md#first-terminal-of-a-worktree-used-outside-orca-terminals)
   before launch. Set the model and effort on the launch and name the worktree in the assignment. Give the subagent no
   agent terminal. The coordinator relays its questions, contracts, and results through the Run under the coordinator's
   identity.
-- Start an Orca worker session when the member must continue after the coordinator ends, must wait across days,
-  the user must watch or answer in that session, no allowed native subagent can start or reach the worktree, or
-  low memory requires a remote host. Start it as a worker of the Run so it can ask and report:
+- Start an Orca worker session only when the user requests it or the work requires another execution environment.
+  Start it as a worker of the Run so it can ask and report:
   `orca orchestration worker-start --worktree path:<worktree path> --agent <host> --model <id> --effort <level>
   --run <run id> --task-title "<ticket key> <repository>" --spec-file <brief file> --json`, with the brief written as
   step 6 of cross-repository work does. A member makes a bounded change and reports through the Run, so `<id>` and
@@ -44,10 +42,9 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
   the Run.
 - Start a member only when it can finish its part without waiting on another member. When its part needs a contract,
   schema, API, or decision that another member has not shared in the Run yet, record that dependency in the status
-  table. Create its worktree and start its work only once the item is shared in the Run. Start members without such a
-  dependency together. When the plugin denies a start for low memory, read [remote compute](remote-compute.md)
-  before waiting. If the member still needs to wait for memory, list it as waiting for memory and start it after
-  another member finishes or is cleaned up, never polling memory.
+  table. Create its worktree and start its work only once the item is shared in the Run. When working in parallel,
+  start members without such a dependency together. When low memory denies a start, follow the low-memory rule in
+  [Session placement](cross-repository.md#session-placement).
 - When the user names an Orca folder workspace to group a ticket's worktrees, that folder is the parent instead of the
   repository's workspace: `--parent-worktree folder:<id>` on `orca worktree create`, or on `orca worktree set` for an
   existing worktree. Without that naming, use the repository's own workspace.

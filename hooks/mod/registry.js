@@ -48,7 +48,18 @@ async function pluginManifest($) {
 }
 
 const WORKER_AGENT = "hei5enbug-agent-setup:worker";
-const FIXED_WORKER_ALIASES = ["haiku", "sonnet", "opus"];
+const FIXED_WORKER_ALIASES = ["haiku", "sonnet", "opus", "fable"];
+
+async function listedCodexModel($, model) {
+  try {
+    const result = await $.process.run(["codex", "debug", "models"], { timeoutMs: 4000 });
+    if (result.exitCode !== 0) return false;
+    const parsed = JSON.parse(result.stdout);
+    return Array.isArray(parsed.models) && parsed.models.some((item) => item?.visibility === "list" && item.slug === model);
+  } catch {
+    return false;
+  }
+}
 
 async function configuredWorkerEffort($, registry, effort, model) {
   if (typeof effort !== "string") return undefined;
@@ -66,14 +77,16 @@ export async function workerPolicy($, options) {
   const registry = await modelRegistry($);
   const entry = registry.claude_agents[WORKER_AGENT];
   const setting = typeof options?.implementation_worker === "string" ? options.implementation_worker.trim().toLowerCase() : "auto";
-  const fixed = FIXED_WORKER_ALIASES.includes(setting) ? claudeModelId(registry, setting) : undefined;
+  const fixed = FIXED_WORKER_ALIASES.includes(setting) || setting.startsWith("claude-") ? claudeModelId(registry, setting) : undefined;
+  const route = ["auto", "claude", "codex", "haiku", "sol", "sonnet", "opus", "fable"].includes(setting);
+  const codex = !route && fixed === undefined && await listedCodexModel($, setting);
   const model = fixed ?? entry.model;
   const effort = (await configuredWorkerEffort($, registry, options?.worker_effort, model)) ?? entry.effort;
   return {
     models: fixed === undefined ? (entry.call_models ?? [entry.model]) : [fixed],
     pin: { model, effort },
     fallbackEffort: entry.effort,
-    setting,
+    setting: codex ? "codex" : setting,
   };
 }
 
@@ -232,7 +245,7 @@ function claudeAliases(registry) {
 export function claudeModelId(registry, value) {
   if (typeof value !== "string") return undefined;
   const name = value.trim().toLowerCase();
-  if (Object.values(registry.pins).includes(name) && name.startsWith(CLAUDE_PREFIX)) return name;
+  if (/^claude-\S+$/.test(name)) return name;
   const pinned = registry.pins[`${CLAUDE_PREFIX}${name}`];
   return typeof pinned === "string" && pinned.startsWith(CLAUDE_PREFIX) ? pinned : undefined;
 }
@@ -241,12 +254,14 @@ function namedIn(text, words, boundary) {
   return words.filter((word) => new RegExp(`${boundary.before}${escaped(word)}${boundary.after}`, "i").test(text));
 }
 
-const ID_BOUNDARY = { before: "(?<![\\w.-])", after: "(?![\\w-]|\\.\\d)" };
 const WORD_BOUNDARY = { before: "(?<![\\w-])", after: "(?![\\w-])" };
 
 export function userRequest(registry, text) {
-  const body = textWithoutQuotes(typeof text === "string" ? text : "");
-  const ids = namedIn(body, Object.values(registry.pins), ID_BOUNDARY);
+  const body = textWithoutQuotes(typeof text === "string" ? text : "")
+    .split(/(?:[!?。\n]|(?<!\w)\.(?!\w))/)
+    .filter((sentence) => !/\b(?:no|not|never|without|avoid|deny|reject|refuse|skip|instead of)\b|n['’]t\b|않|아니|금지|제외/i.test(sentence))
+    .join(" ");
+  const ids = [...body.matchAll(/(?<![\w.-])claude-[a-z0-9][a-z0-9._:@/-]*/gi)].map((match) => match[0].replace(/[.,;:!?]+$/, "").toLowerCase());
   const aliases = namedIn(body, claudeAliases(registry), WORD_BOUNDARY).map((alias) => registry.pins[`${CLAUDE_PREFIX}${alias}`]);
   const models = [...new Set([...ids, ...aliases])].filter((model) => model.startsWith(CLAUDE_PREFIX));
   const efforts = namedIn(body, registry.efforts ?? [], WORD_BOUNDARY);

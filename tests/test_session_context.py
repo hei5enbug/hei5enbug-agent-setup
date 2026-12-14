@@ -269,6 +269,18 @@ class SessionContextTest(unittest.TestCase):
         )
         script.chmod(0o755)
 
+    def install_fake_catalog(self):
+        script = self.bin / "codex"
+        levels = [{"effort": "high"}, {"effort": "xhigh"}]
+        catalog = {"models": [
+            {"slug": "gpt-6.2-sol", "visibility": "list", "supported_reasoning_levels": levels},
+            {"slug": "gpt-demo-new", "visibility": "list", "supported_reasoning_levels": levels},
+            {"slug": "gpt-demo-hidden", "visibility": "hide", "supported_reasoning_levels": levels},
+        ]}
+        script.write_text(f"#!{sys.executable}\nimport sys\n"
+                          f"print({json.dumps(json.dumps(catalog))}) if sys.argv[1:3] == ['debug', 'models'] else sys.exit(1)\n")
+        script.chmod(0o755)
+
     def disabled_hooks_home(self, name="settings Codex home"):
         codex_home = self.base / name
         config = codex_home / "config.toml"
@@ -916,8 +928,27 @@ class SessionContextTest(unittest.TestCase):
         self.assertEqual(context.count("Implementation worker route:"), 1)
         self.assertLess(len(context.encode("utf-8")), 9000)
 
-    def test_알_수_없는_옵션은_Auto_경로를_알린다(self):
-        """알 수 없는 구현 worker 옵션은 기본 Auto 경로 한 줄을 담는다."""
+    def test_구현_모델_ID에_맞는_호출_방법을_알린다(self):
+        """개별 모델 ID를 지정하면 기본 경로로 잘못 호출하지 않도록 실행 방법도 알려 준다."""
+        # Given
+        self.install_fake_catalog()
+        cases = (("gpt-demo-new", "implementation runner with `--worker-cell`"),
+                 ("claude-demo-9", "plugin worker"))
+        for model, method in cases:
+            with self.subTest(model=model):
+                env = {"CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": model}
+
+                # When
+                context = self.context(self.run_hook("claude", extra_env=env))
+
+                # Then
+                route = next(line for line in context.splitlines() if line.startswith("Implementation worker route:"))
+                self.assertIn(f"`{model}`", route)
+                self.assertIn(method, route)
+                self.assertLessEqual(len(context.encode()), session_context.MAX_CONTEXT_BYTES)
+
+    def test_알_수_없는_고정_옵션은_자동_경로_대신_중단을_알린다(self):
+        """알 수 없는 구현 모델을 자동 경로로 바꾸지 않고 중단을 알린다."""
         # Given
         extra_env = {"CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": "unknown"}
 
@@ -925,7 +956,8 @@ class SessionContextTest(unittest.TestCase):
         context = self.context(self.run_hook("claude", extra_env=extra_env))
 
         # Then
-        self.assertIn("Implementation worker route: Auto (`auto`).", context)
+        self.assertIn("Implementation worker route: `unknown` (unavailable; stop).", context)
+        self.assertIn("Cannot use implementation_worker 'unknown'", context)
         self.assertEqual(context.count("Implementation worker route:"), 1)
         self.assertLess(len(context.encode("utf-8")), 9000)
 
@@ -1034,6 +1066,7 @@ class SessionContextTest(unittest.TestCase):
     def test_Claude_세션은_검토_모델_설정값_한_줄을_담는다(self):
         """review_model 옵션이 비면 기본 gpt-6.1-terra, 정규화한 허용 ID면 그 값을 한 줄로 담는다."""
         # Given
+        self.install_fake_catalog()
         cases = {
             None: "gpt-6.1-terra",
             "": "gpt-6.1-terra",
@@ -1053,6 +1086,80 @@ class SessionContextTest(unittest.TestCase):
                 self.assertEqual(context.count("Review model:"), 1)
                 self.assertLess(len(context.encode("utf-8")), session_context.MAX_CONTEXT_BYTES)
 
+    def test_Claude_세션은_목록의_새_Codex_worker_모델과_effort를_알린다(self):
+        """Claude 세션은 명시한 새 Codex 모델과 사고 강도를 무시 알림 없이 표시한다."""
+        # Given
+        self.install_fake_catalog()
+        env = {"CLAUDE_PLUGIN_OPTION_CODEX_WORKER_MODEL": "gpt-demo-new",
+               "CLAUDE_PLUGIN_OPTION_CODEX_WORKER_EFFORT": "xhigh"}
+
+        # When
+        context = self.context(self.run_hook("claude", extra_env=env))
+
+        # Then
+        self.assertIn("Codex worker model: `gpt-demo-new` at `xhigh`.", context)
+        self.assertNotIn("Ignored codex_worker_model", context)
+        self.assertLessEqual(len(context.encode("utf-8")), session_context.MAX_CONTEXT_BYTES)
+
+    def test_Claude_세션은_숨겨진_Codex_worker_모델과_중단_이유를_알린다(self):
+        """Claude 세션은 숨겨진 고정 모델을 유지하고 중단 이유를 표시한다."""
+        # Given
+        self.install_fake_catalog()
+        env = {"CLAUDE_PLUGIN_OPTION_CODEX_WORKER_MODEL": "gpt-demo-hidden"}
+
+        # When
+        context = self.context(self.run_hook("claude", extra_env=env))
+
+        # Then
+        self.assertIn("Codex worker model: `gpt-demo-hidden` at `high`.", context)
+        self.assertIn("Cannot use codex_worker_model 'gpt-demo-hidden'", context)
+        self.assertIn("does not list it", context)
+        self.assertLessEqual(len(context.encode("utf-8")), session_context.MAX_CONTEXT_BYTES)
+
+    def test_Claude_세션은_Codex_목록_조회_실패를_알린다(self):
+        """명시한 모델을 목록에서 확인할 수 없으면 그 모델과 조회 실패를 표시한다."""
+        # Given
+        self.install_fake_codex()
+        env = {"CLAUDE_PLUGIN_OPTION_CODEX_WORKER_MODEL": "gpt-demo-new"}
+
+        # When
+        context = self.context(self.run_hook("claude", extra_env=env))
+
+        # Then
+        self.assertIn("Codex worker model: `gpt-demo-new` at `high`.", context)
+        self.assertIn("Cannot use codex_worker_model 'gpt-demo-new'", context)
+        self.assertIn("catalog command failed", context)
+        self.assertLessEqual(len(context.encode("utf-8")), session_context.MAX_CONTEXT_BYTES)
+
+    def test_Claude_세션은_Codex_worker_옵션이_없으면_기본_출력을_추가하지_않는다(self):
+        """명시한 설정이 없을 때는 Codex worker 조회와 표시를 추가하지 않는다."""
+        # Given
+        import plugin_toggles
+
+        # When
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.base)}, clear=True), \
+                mock.patch.object(plugin_toggles, "worker_setting") as worker_setting:
+            context = session_context.render_claude_settings()
+
+        # Then
+        worker_setting.assert_not_called()
+        self.assertNotIn("Codex worker model:", context)
+
+    def test_Claude_세션은_기본_Codex_worker_옵션을_주입받아도_조회하지_않는다(self):
+        """호스트가 기본 모델과 강도를 전달해도 조회와 표시를 추가하지 않는다."""
+        # Given
+        import plugin_toggles
+        env = {"CLAUDE_CONFIG_DIR": str(self.base), "CLAUDE_PLUGIN_OPTION_CODEX_WORKER_MODEL": "auto",
+               "CLAUDE_PLUGIN_OPTION_CODEX_WORKER_EFFORT": "high"}
+
+        # When
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(plugin_toggles, "worker_setting") as worker_setting:
+            context = session_context.render_claude_settings()
+
+        # Then
+        worker_setting.assert_not_called()
+        self.assertNotIn("Codex worker model:", context)
+
     def test_허용_목록에_없는_검토_모델은_기본값으로_바꾼다(self):
         """알 수 없는 review_model 값은 기본 gpt-6.1-terra 한 줄로 안전하게 바뀐다."""
         # Given
@@ -1063,7 +1170,7 @@ class SessionContextTest(unittest.TestCase):
 
         # Then
         self.assertIn("Review model: `gpt-6.1-terra`.", context)
-        self.assertNotIn("gpt-9-unknown", context)
+        self.assertIn("Ignored review_model 'gpt-9-unknown'", context)
 
     def test_검토_모델_선택지는_모델_고정값_일곱_개와_같다(self):
         """review_model 선택지와 기본값은 role_runner의 허용 모델과 같고 최신 고정 ID로만 이뤄진다."""
@@ -1080,7 +1187,7 @@ class SessionContextTest(unittest.TestCase):
         # Then
         self.assertEqual(set(session_context.REVIEW_MODELS), set(pins.PINS.values()) - {pins.PINS[key] for key in ("gpt-sol", "gpt-astra", "gpt-astra-decision")})
         self.assertEqual(session_context.REVIEW_MODELS, role_runner.REVIEW_MODELS)
-        self.assertEqual(configured["options"], list(session_context.REVIEW_MODELS))
+        self.assertNotIn("options", configured)
         self.assertEqual(configured["default"], session_context.DEFAULT_REVIEW_MODEL)
         self.assertEqual(session_context.DEFAULT_REVIEW_MODEL, role_runner.DEFAULT_REVIEW_MODEL)
 
@@ -1531,6 +1638,7 @@ class SessionContextTest(unittest.TestCase):
     def test_Codex_세션은_저장된_옵션의_Codex_worker_모델을_알린다(self):
         """Codex 세션 컨텍스트는 Claude 사용자 설정에 저장된 Codex worker 값을 담고, 환경 변수가 있으면 그 값이 이긴다."""
         # Given
+        self.install_fake_catalog()
         config = self.base / "claude config"
         self.write_json(config / "settings.json", {"pluginConfigs": {"hei5enbug-agent-setup@hei5enbug": {"options": {
             "codex_worker_model": "gpt-6.2-sol", "codex_worker_effort": "high"}}}})
@@ -1549,6 +1657,7 @@ class SessionContextTest(unittest.TestCase):
     def test_Codex_세션_시작은_알린_worker_쌍을_그_세션_기록으로_남긴다(self):
         """세션 id가 있으면 알린 gpt-6.2-sol과 high를 상태 폴더의 worker-settings 기록에 남기고 Claude 설정 파일은 쓰지 않는다."""
         # Given
+        self.install_fake_catalog()
         config = self.base / "claude config"
         self.write_json(config / "settings.json", {"pluginConfigs": {"hei5enbug-agent-setup@hei5enbug": {"options": {
             "codex_worker_model": "gpt-6.2-sol", "codex_worker_effort": "high"}}}})
@@ -1563,6 +1672,21 @@ class SessionContextTest(unittest.TestCase):
         self.assertIn("Codex worker model: `gpt-6.2-sol` at `high`.\n", self.context(result))
         self.assertEqual({"model": "gpt-6.2-sol", "effort": "high"}, json.loads(record.read_text(encoding="utf-8")))
         self.assertEqual(before, (config / "settings.json").read_bytes())
+
+    def test_Codex_세션은_사용할_수_없는_고정_모델을_허용_기록에_남기지_않는다(self):
+        """목록에 없는 고정 모델은 중단을 알리고 유효한 작업자 쌍으로 기록하지 않는다."""
+        # Given
+        self.install_fake_catalog()
+        payload = json.dumps({"hook_event_name": "SessionStart", "source": "startup", "session_id": "session-invalid"})
+        env = {"HEI5ENBUG_CODEX_WORKER_MODEL": "gpt-demo-hidden"}
+        record = self.base / "state" / "hei5enbug-agent-setup" / "worker-settings" / "codex-session-invalid.json"
+
+        # When
+        result = self.run_hook("codex", payload=payload, extra_env=env)
+
+        # Then
+        self.assertIn("Cannot use codex_worker_model 'gpt-demo-hidden'", self.context(result))
+        self.assertFalse(record.exists())
 
     def test_Codex_세션_시작은_상태_폴더에_쓸_수_없어도_컨텍스트를_정상_출력한다(self):
         """XDG_STATE_HOME이 일반 파일을 가리켜 기록이 실패해도 SessionStart는 성공하고 worker 모델을 알린다."""

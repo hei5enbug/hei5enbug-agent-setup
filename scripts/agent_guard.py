@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import built_in_agents  # noqa: E402
 import hook_runtime  # noqa: E402
 from approval_state import recorded_worker_pair  # noqa: E402
-from plugin_toggles import automatic_gpt_workers, detect_host, enabled, valid_worker_pair, worker_setting  # noqa: E402
+from plugin_toggles import automatic_gpt_workers, detect_host, enabled, model_problem, option_value, valid_worker_pair, worker_setting  # noqa: E402
 
 
 CODEX_BUILT_INS = {"default", "explorer"}
@@ -27,7 +27,6 @@ LUNA_EFFORTS = tuple(REGISTRY["effort_rules"][LUNA_MODEL])
 LUNA_EFFORT_TEXT = " or ".join(f"`{effort}`" for effort in LUNA_EFFORTS)
 LUNA_DENIAL = f"GPT Luna assignments must use `{LUNA_MODEL}` with {LUNA_EFFORT_TEXT}."
 AUTO_WORKER = "auto"
-CLAUDE_WORKER_ROUTE = REGISTRY["pins"]["claude-sonnet"]
 AUTO_WORKER_MODELS = automatic_gpt_workers(REGISTRY)
 
 
@@ -169,8 +168,9 @@ def allowed_efforts(entry: dict) -> list[str]:
 
 
 def worker_models(setting: str) -> tuple[str, ...]:
-    """Return the GPT models a worker spawn may use: both for `auto` and the Sonnet route (its fallback), else the configured one."""
-    return AUTO_WORKER_MODELS if setting in (AUTO_WORKER, CLAUDE_WORKER_ROUTE) else (setting,)
+    if setting == AUTO_WORKER:
+        return AUTO_WORKER_MODELS
+    return () if setting.startswith("claude-") else (setting,)
 
 
 def pinned_pairs(name: str, home: Path, session=None) -> tuple[list[dict] | None, str | None]:
@@ -183,11 +183,16 @@ def pinned_pairs(name: str, home: Path, session=None) -> tuple[list[dict] | None
         if recorded is not None and valid_worker_pair(*recorded):
             setting, effort = recorded
         else:
-            setting, effort, _ = worker_setting()
+            setting, effort, notice = worker_setting()
+            if notice and notice.startswith("Cannot use"):
+                return [], notice
         pairs = []
         for model in worker_models(setting):
             entry = {**REGISTRY["codex_agents"][name], "model": model, "effort": effort}
-            pairs.extend({**entry, "effort": level} for level in allowed_efforts(entry))
+            levels = allowed_efforts(entry)
+            if model not in REGISTRY["pins"].values():
+                levels = [level for level in levels if model_problem(model, level) is None]
+            pairs.extend({**entry, "effort": level} for level in levels)
         return pairs, None
     if name in REGISTRY["codex_agents"]:
         entry = REGISTRY["codex_agents"][name]
@@ -224,6 +229,10 @@ def pin_denial(name: str, tool_input: dict, home: Path, directories: list[Path],
     requested = (tool_input.get("model"), tool_input.get("reasoning_effort"))
     if any(requested == (pair["model"], pair["effort"]) for pair in pairs):
         return role_file_denial(name, requested, directories)
+    if name == "worker" and not pairs:
+        return "Run the fixed Claude worker with the implementation runner. Do not switch models."
+    if name == "worker" and len({pair["model"] for pair in pairs}) == 1:
+        return f"Use the fixed worker {pairs[0]['model']} with its configured effort. Do not switch models."
     allowed = " or ".join(f"`{pair['model']}` with `{pair['effort']}`" for pair in pairs)
     return (
         f"`{name}` assignments must use {allowed}. A fallback is the other model family and cannot be spawned in Codex; "
@@ -239,11 +248,22 @@ def unusable_denial(name: str, unusable: list[str]) -> str:
     )
 
 
+def _reserved_denial(event: dict, model: object) -> str | None:
+    if isinstance(model, str) and any(name in model.casefold() for name in ("astra", "fable")):
+        from reserved_cli_model import revoked_families
+
+        if any(family in model.casefold() for family in revoked_families(event)):
+            return "The user prohibited this model. Stop this assignment until the user explicitly permits it."
+    return None
+
+
 def denial(event: dict) -> str | None:
     tool_input = event.get("tool_input")
     if not isinstance(tool_input, dict):
         return None
     model = tool_input.get("model")
+    if reason := _reserved_denial(event, model):
+        return reason
     if isinstance(model, str) and model.startswith("gpt-") and model.endswith("-luna"):
         if model != LUNA_MODEL:
             return LUNA_DENIAL
@@ -271,7 +291,15 @@ def claude_denial(event: dict) -> str | None:
     tool_input = event.get("tool_input")
     if isinstance(tool_input, dict) and built_in_agents.is_denied(tool_input):
         return built_in_agents.DENIAL
-    return None
+    if not isinstance(tool_input, dict):
+        return None
+    name = tool_input.get("subagent_type")
+    if not isinstance(name, str):
+        return None
+    model = tool_input.get("model")
+    if not model and name == "hei5enbug-agent-setup:worker":
+        model = option_value("implementation_worker")
+    return _reserved_denial(event, model or REGISTRY["claude_agents"].get(name, {}).get("model"))
 
 
 def main() -> int:

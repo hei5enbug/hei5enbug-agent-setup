@@ -28,14 +28,12 @@ workspace 아래에 두며, 다른 저장소의 worktree 아래에는 절대 두
   `orca worktree create --repo id:<repoId> --name <branch> --base-branch <base> --parent-worktree
   id:<repoId>::<clone path> --reference <issue link> --json`. 다른 저장소 작업의 4단계를 적용한 뒤
   `orca worktree list`에서 브랜치를 확인하고 표시 이름을 설정한다. 브랜치가 확정된 뒤 구성원의 작업을 시작한다.
-- 변경 범위가 한정되어 조정자가 같은 세션에서 검증할 수 있고, 호스트가 구성원의 모델과 effort로 worktree를 읽고 쓸 수
-  있는 네이티브 구현 서브에이전트 실행을 허용하면 그 서브에이전트에 맡긴다. 실행 전에
+- 구성원 작업에 조정자의 내장 구현 서브에이전트를 사용할 때는 실행 전에
   [Orca 터미널 밖에서 작업할 worktree의 첫 터미널](cross-repository.ko.md#orca-터미널-밖에서-작업할-worktree의-첫-터미널)
   규칙을 따른다. 실행할 때 모델과 effort를 지정하고, 배정에 worktree를 명시한다. 에이전트 터미널은 열지 않는다.
   조정자가 자신의 이름으로 서브에이전트의 질문, 계약, 결과를 Run에 전달한다.
-- 구성원이 조정 세션이 끝난 뒤에도 작업을 계속하거나 며칠에 걸쳐 기다려야 할 때, 사용자가 그 세션을 지켜보거나 답해야
-  할 때, 허용된 네이티브 서브에이전트를 시작할 수 없거나 그 서브에이전트가 worktree에 접근할 수 없을 때, 메모리 부족으로
-  원격 호스트가 필요할 때는 Orca worker 세션을 시작한다. 질문과 보고를 할 수 있도록 Run의 worker로 시작한다.
+- 사용자가 요청하거나 작업에 다른 실행 환경이 필요할 때만 Orca worker 세션을 시작한다. 질문과 보고를 할 수 있도록
+  Run의 worker로 시작한다.
   `orca orchestration worker-start --worktree path:<worktree path> --agent <host> --model <id> --effort <level>
   --run <run id> --task-title "<ticket key> <repository>" --spec-file <brief file> --json`을 사용하고, 다른 저장소
   작업의 6단계대로 작업 요약을 쓴다. 구성원은 한정된 변경을 하고 Run으로 보고하므로 `<id>`와 `<level>`은
@@ -45,10 +43,8 @@ workspace 아래에 두며, 다른 저장소의 worktree 아래에는 절대 두
   인수인계하며, Run을 통해 조정자에게 알린다.
 - 다른 구성원을 기다리지 않고 자신의 부분을 끝낼 수 있을 때만 구성원을 시작한다. 다른 구성원이 Run에 아직 공유하지 않은
   계약, 스키마, API, 결정이 필요하면 상태 표에 기다리는 항목을 적는다. 그 항목이 Run에 공유된 뒤에만 worktree를
-  만들고 작업을 시작한다. 그런 의존성이 없는 구성원은 함께 시작한다.
-  플러그인이 메모리 부족으로 시작을 거부하면 기다리기 전에 [원격 연산](remote-compute.ko.md)을 읽는다. 그래도 구성원이
-  메모리를 기다려야 하면 메모리 대기 상태로 적고, 다른 구성원이 끝나거나 정리된 뒤에 시작한다. 메모리를 폴링하지
-  않는다.
+  만들고 작업을 시작한다. 병렬로 작업할 때는 그런 의존성이 없는 구성원을 함께 시작한다. 메모리 부족으로 시작이
+  거부되면 [세션 위치](cross-repository.ko.md#세션-위치)의 메모리 부족 규칙을 따른다.
 - 사용자가 티켓의 worktree를 묶을 Orca 폴더 workspace를 정하면, 저장소의 workspace 대신 그 폴더가 부모다.
   `orca worktree create`에, 이미 있는 worktree에는 `orca worktree set`에 `--parent-worktree folder:<id>`를 쓴다.
   사용자가 정하지 않았으면 저장소 자신의 workspace를 쓴다.

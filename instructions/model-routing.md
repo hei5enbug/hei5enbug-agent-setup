@@ -46,7 +46,7 @@ Use these production settings unless a separately approved comparison qualifies 
 | Public researcher | `role_runner.py researcher` with `gpt-6-luna`, `high` (up to `xhigh`), web search | `role_runner.py researcher` with `gpt-6-luna`, `high` (up to `xhigh`), web search; fallback `scout` with `claude-sonnet-5-5`, `medium`, which has web search and fetch tools |
 | Designer (`design` capability) | `role_runner.py design` with `claude-opus-5-5`, `xhigh`; fallback `designer` with `gpt-6.2-sol`, `xhigh` | `designer` agent with `claude-opus-5-5`, `xhigh`; fallback `role_runner.py design --fallback` with `gpt-6.2-sol`, `xhigh` |
 | Skill Builder trial execution and other non-review participants | `gpt-6.1-sol`, `xhigh` | `claude-opus-5-5`, `high` |
-| Skill review role (review persona, grader, comparator, analyzer) | `role_runner.py review` with `gpt-6.1-terra`, `high` (up to `xhigh`); fallback `role_runner.py review --fallback` with `claude-opus-5-5`, `high` (up to `xhigh`) | `role_runner.py review` with the `review_model` setting (default `gpt-6.1-terra`), `high` (up to `xhigh`); see the capability table for fallback |
+| Skill review role (review persona, grader, comparator, analyzer) | `role_runner.py review` with the `review_model` setting (default `gpt-6.1-terra`), `high` (up to `xhigh`); fallback `role_runner.py review --fallback` with `claude-opus-5-5`, `high` (up to `xhigh`) | `role_runner.py review` with the `review_model` setting (default `gpt-6.1-terra`), `high` (up to `xhigh`); see the capability table for fallback |
 
 For a simple design-related edit, the main session may skip design or run `design --model` with `claude-sonnet-5-5` (`high`) or `gpt-6.1-terra` (`xhigh`).
 
@@ -62,13 +62,14 @@ under the existing service-access rules.
 
 ## Astra use
 
-Astra always uses `gpt-6.3-astra` at `high`.
+The default Astra pin is `gpt-6.3-astra` at `high`.
 
-- The pinned Astra runs in independent validation and the Astra steps in the advisor fallback lists need no
-  model approval. Get the user's approval for every other Astra or Fable run through Claude Code
-  `AskUserQuestion` or Codex `request_user_input` with free-text input. Name the Fable pin when offering the
-  advisor. Follow [asking the user](asking-the-user.md), then pass `--user-requested` to the runner.
-  The approval rule also covers direct `claude` and `codex` CLI runs.
+A user's explicit refusal overrides even a fixed Astra or Fable model until the user permits it again.
+When a plugin skill or subagent specifies exactly one model for the step, use that model without asking.
+For a direct CLI call or a new session, require an explicit request or verified approval for that model.
+A mention or a question about a model grants nothing. If the choice is unclear, ask before running it through
+Claude Code `AskUserQuestion` or Codex `request_user_input` under [asking the user](asking-the-user.md).
+Pass `--user-requested` only for an explicit user choice.
 
 ## Advisor
 
@@ -117,15 +118,9 @@ with the assignment and result files. For a Claude runner, pass each permitted e
 Pass the heavy check commands with `--remote-plan <file>` as [Child runs](remote-compute.md#child-runs) says.
 Pass `--fallback` after stopping the failed primary and inspecting its partial work.
 
-The `claude` route uses the cell's Claude model. If it fails, is unavailable, or stops on a usage limit, stop
-delegation and report the cause. The `codex` route starts with the cell's GPT model or the configured GPT model.
-Fixed model and effort settings take precedence over automatic selection.
-
-The fixed GPT fallback applies to the `codex` route in Claude Code and to fixed GPT models in Codex. If the GPT
-worker fails, is unavailable, or stops on a usage limit, stop it and inspect its partial diff under
-[Failure and recovery](implementation-delegation.md#failure-and-recovery). Give the remaining work to the
-implementation runner with the same `--worker-cell` and `--fallback` to select that cell's Claude model and effort.
-If this fallback also fails, is unavailable, or stops on a usage limit, stop delegation and report the cause.
+Only `auto` may switch models on failure. Use the selected family or exact model for a fixed setting.
+If that worker fails, is unavailable or reaches its usage limit, stop delegation, inspect partial changes
+and report the cause and alternatives. A model the user explicitly requests for this run takes precedence.
 
 ## Browser fact lookups
 
@@ -184,7 +179,7 @@ The runner's mechanics are in [Claude Code agents](claude-agents.md#role-runner)
 | language | `gpt-6.1-terra` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) | `gpt-6.1-terra` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) |
 | review | `gpt-6.1-terra` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (`reviewer`) | `gpt-6.1-terra` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) |
 
-The Claude Code `review` primary uses the `review_model` setting in place of its default model. When that primary
+The `review` primary uses the `review_model` setting in place of its default model. When the Claude Code primary
 resolves to a Claude model, the Claude Code `review` fallback is `gpt-6.1-terra` / `high` (up to `xhigh`) through the
 role runner instead of the `reviewer` entry. An entry marked `(runner)` runs through the role runner, and an entry
 marked with an agent name runs that plugin agent on its pinned model and effort.

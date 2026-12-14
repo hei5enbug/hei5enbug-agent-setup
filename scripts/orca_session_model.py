@@ -1,8 +1,8 @@
 """The model rule of an Orca session start: name a model, and never Fable or Astra unless the user approved it.
 
 `orca_placement_hook.py` finds the model each session start names and asks `denial` whether the start may run. The
-approval is the one `reserved_cli_model.approvals` reads for direct CLI runs: the user's latest prompt names the model
-without negating it, or a question-UI answer after that prompt selects it. When the transcript holds no readable
+approval is the one `reserved_cli_model.approvals` reads for direct CLI runs: an explicit user request or a
+verified question-UI answer. When the transcript holds no readable
 prompt, no model counts as approved.
 """
 
@@ -20,8 +20,7 @@ NOT_A_PROMPT = (
 )
 REASON = (
     "Blocked: this session start {problem}. A session an agent starts names its model and effort by its role and "
-    "never runs on Fable or Astra unless the user names that model in their latest prompt or approves it through the "
-    "question UI. Implementation worker, a "
+    "never runs on Fable or Astra without an explicit user request or verified approval for that family. Implementation worker, a "
     "bounded change it is told to make and report back: `{claude_worker}` at `high` in Claude Code, and {codex_worker} "
     "in Codex. Any other session, one that takes over or coordinates work, files an issue, reviews, or whose role is "
     "unclear: `{claude_other}` at `high` in Claude Code, and `{codex_other}` at `high` in Codex. Pass `--model <id> "
@@ -72,11 +71,10 @@ def user_prompt_of(entry: dict) -> str | None:
 
 
 def codex_worker_text(registry: dict) -> str:
-    """The Codex family member of the worker table, or an explicitly configured GPT worker model."""
     import plugin_toggles
 
     model, effort, _ = plugin_toggles.worker_setting()
-    if model not in ("auto", registry["pins"]["claude-sonnet"]):
+    if model != "auto":
         return f"`{model}` at `{effort}` (the `codex_worker_model` and `codex_worker_effort` settings)"
     return ", ".join(
         f"{cell}: `{entry['model']}` at `{entry['effort']}`"
@@ -108,5 +106,5 @@ def denial(models: list[str | None], event: dict) -> str | None:
 
             approved.append(approvals(event))
         if family not in approved[0]:
-            return reason(f"names `{model}`, which the user's latest prompt or question answer does not approve")
+            return reason(f"names `{model}`, which no explicit user request or verified answer approves")
     return None

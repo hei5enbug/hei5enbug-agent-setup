@@ -450,7 +450,7 @@ declaration behaves as described above.
 
 ### The declaration file
 
-A plugin ships one `approval-grants.json` at its root. The guard reads it only from the version that the running Claude
+A plugin ships one `approval-grants.json` at its root. For ordinary grants, the guard reads the version that the running Claude
 Code installation lists as installed in `installed_plugins.json` (under `$CLAUDE_CONFIG_DIR/plugins`, or
 `~/.claude/plugins`), because installed plugin code is what the guard protects from the agent. A rolled-back plugin
 therefore applies its older declaration, and a plugin that file does not list, or a copy only in another host's cache,
@@ -495,6 +495,26 @@ JSON object accepts an inline JSON object with exactly the example's keys at eve
 example's or is accepted by a placeholder written as a JSON string. An extra or missing key, a different type, a
 repeated key, and a value read from a file such as `@body.json` never match.
 
+### One replacement
+
+A main session in Claude Code or Codex can group one addition and a list of deletions for one target.
+The installed skill must declare the target as `<once_key:@grant>` and each deletion ID as `<once_id:@grant>`.
+Keep these entries separate from ordinary session grants.
+
+1. Ask once in the host dialog. Include the full `plugin:skill` name, the target, the planned changes and the
+   list of eligible IDs, such as `Delete IDs [11,12]`. Use `Approve ABC-123 replacement` for target `ABC-123`.
+2. After approval, check the author and stored content every time. Omit IDs that must remain. Run the command below with a separate
+   `--value once_id=<id>` for each approved deletion. Add `--value once_add=no` for cleanup without an addition.
+
+```bash
+python3 <plugin root>/scripts/approval_guard.py grant --skill demo:replace --value once_key=ABC-123 --value once_id=11
+```
+
+The guard checks the skill start and the answer against the main session transcript. On Codex it uses the declaration
+beside the installed skill that the session read. Each approved write is available once. A worker cannot inherit the
+grant and the same answer cannot renew it. Unused permissions expire at the next user prompt or replacement grant
+for the same skill. If the guard cannot verify the scope, use ordinary approval for each write.
+
 ### Grant, deny, and link
 
 The skill runs the grant command after it starts:
@@ -510,9 +530,9 @@ ignored with the reason, the values granted, and any value refused. Running it a
 kept entries and adds values. A value on an entry's `never` list is refused and reported, and the rest of the grant is
 recorded.
 
-The hook grants only when all of these hold; otherwise it denies the call and grants nothing:
+These conditions apply to ordinary session grants.
 
-- The host is Claude Code, because the check needs its transcript. Codex is denied.
+- The host is Claude Code. On Codex, the guard limits each grant to the single replacement described above.
 - The call comes from the main session: no `agent_id` on the event, so it is not a subagent, and no
   `HEI5ENBUG_PARENT_SESSION`, so it is not a worker or child.
 - The main thread of the session's transcript shows that the skill started, by a command the user typed or by a `Skill`
@@ -579,7 +599,7 @@ kept entry behaves as before.
 The guard checks that the skill started in the main session and that the write matches a kept entry. It relies on the
 declaring plugin for two things: the skill starts only on the user's request or approval, and no entry accepts or is
 granted a production target. A grant is a guardrail on top of the user's approval of the skill, not a security boundary.
-The kept entries and granted values last until the session ends, and a skill the user did not start never gets them.
+Ordinary grants last until the session ends, and a skill the user did not start never gets them.
 
 ## Protected state and code
 

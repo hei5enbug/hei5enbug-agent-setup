@@ -263,28 +263,29 @@ here-document body checks only such substitutions. On Codex, trust the hook in `
   which a written rule already forbade, and because on 2026-11-26 workspaces of different repositories on one branch
   looked alike.
 - **Model of the session.** The same four starts are denied when they name no model, or name `claude-fable-5-2`,
-  `fable`, or `gpt-6.3-astra` that the user has not approved: the latest prompt in the session does not name that
-  model without negating it, and no question-UI answer after that prompt selects it, the same approval that "Reserved
-  CLI models" reads. The denial gives
+  `fable`, or `gpt-6.3-astra` without the approval described under "Reserved CLI models". The denial gives
   the model and effort for each role, as "Session placement" in `instructions/cross-repository.md` sets them, and the
   flags that carry them: `--model` and `--effort` for the three Orca commands and inside a `claude` command, and `-m`
-  and `-c model_reasoning_effort="<level>"` inside a `codex` command. The hook reads the latest prompt and dialog from the
-  transcript, in Claude Code or Codex format, and skips tool results, compaction summaries, and injected context; when
-  it cannot read it, Fable and Astra count as not named. The memory and placement denies take precedence when both
+  and `-c model_reasoning_effort="<level>"` inside a `codex` command. The hook skips tool results,
+  compaction summaries, and injected context in both hosts' transcripts. The memory and placement denies take precedence when both
   apply. A start that the user types or makes in the Orca window is not a tool call, so the hook never sees it. The
   plugin's role runner and plugin agents are not session starts, and their pinned models stay. It exists because on
   2026-11-17 a session handed an issue to a new Claude Code session with no model, and the host started it on
   `claude-fable-5-2`.
-- **Low memory.** A command that starts an agent session through Orca is denied when the available memory is below the
-  `session_memory_min_mb` option, 2048 MB by default, so the agent queues the session and starts it after another one
-  finishes instead of pushing the machine into swap. It covers `orca worktree create` with `--agent`,
-  `orca orchestration worker-start`, `orca agent launch`, and `orca terminal create` whose `--command` runs `claude`
-  or `codex`, also after a prefix such as `cd '<path>' &&`, and it checks inside a command substitution but not
-  inside single quotes or after an escaped `$`; nothing else is gated. The placement denies take precedence when both
-  apply. Available memory comes from the macOS memory-pressure free percentage times physical memory, or from
-  `MemAvailable` on Linux, and is read only after such a command is found. When it cannot be read within one second,
-  or on another platform, the command is allowed. Set the option to `0`, `off`, `false`, or `no` to turn the rule off;
-  a value that is not a non-negative integer uses 2048. On Codex, set `HEI5ENBUG_SESSION_MEMORY_MIN_MB`.
+- **Low memory.** The hook checks available memory on the target of an Orca agent session start against
+  `session_memory_min_mb`, 2048 MB by default. It covers `orca worktree create` with `--agent`,
+  `orca orchestration worker-start`, `orca agent launch`, and `orca terminal create` or `terminal send` that runs
+  `claude` or `codex`, including command substitutions. A start command with `--help` or `-h` starts nothing and gets
+  neither a memory nor a model check. Placement denials take precedence when both apply.
+  Local memory comes from the macOS memory-pressure free percentage times physical memory, or Linux `MemAvailable`;
+  an unreadable local reading allows the start. When local memory is low, the hook checks paired environments and
+  names those with room, most memory first, and directs the agent to start there without asking: `--on "<name>"` for
+  `worker-start`, or `--environment "<name>"` for other commands. If none reports enough memory, the agent reports
+  the blocked task and continues independent work without polling. It checks a paired target's available memory instead of local memory, denying only a readable result
+  below the threshold and naming the environment and amount. An unresolved or unreadable target passes; SSH targets
+  pass without a memory check. It reads paired targets concurrently, retains finished results, and stops waiting
+  0.5 seconds before the hook deadline. Set the option to `0`, `off`, `false`, or `no` to turn the rule off; an
+  invalid value uses 2048. On Codex, set `HEI5ENBUG_SESSION_MEMORY_MIN_MB`.
 
 ## Orca terminal send
 
@@ -547,8 +548,9 @@ The reminder and notice text of the checks that pass is merged into one answer.
   `--model`, `-m`, `-c model=`, or `--config model=`. It checks simple shell wrappers, `sh -c` and `bash -c`,
   command substitutions, and substitutions in unquoted here-documents. It allows model names used as data and calls
   that select another model or have no model option. The plugin's `role_runner.py` keeps its own approval checks.
-  The latest real prompt must name the model in a sentence without a negation, or the latest question UI answer
-  must accept that model in reply to a question that names it, with no later real prompt. A denial gives the
+  A direct call or new session requires an explicit user request or verified approval for the model.
+  A question about a model grants nothing. A refusal overrides earlier permission until the user allows it again.
+  A denial gives the
   work routes in `instructions/model-routing.md` and asks for the model, number of runs, and expected cost in
   the host question UI.
 

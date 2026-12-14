@@ -7,6 +7,7 @@ import tomllib
 from pathlib import Path
 
 import agent_guard
+from plugin_toggles import model_problem
 from role_runner_config import AGENT_TARGET, REGISTRY, ROOT, WEB_TOOLS, WRITING_CAPABILITIES, Run, UsageError
 from role_runner_evidence import claude_home, codex_home
 from role_runner_prompt import without_frontmatter
@@ -17,7 +18,7 @@ def default_host() -> str:
 
 
 def runner_for(model: str) -> str:
-    return "claude" if model.startswith("claude-") else "codex"
+    return "claude" if model.startswith("claude-") or model in ("opus", "sonnet", "haiku", "fable") else "codex"
 
 
 def accepts_add_dir(target: str) -> bool:
@@ -137,13 +138,16 @@ def allowed_efforts(entry: dict, model: str) -> list[str]:
     lowest = entry["effort"]
     highest = entry.get("max_effort") or lowest
     rule = REGISTRY["effort_rules"].get(model)
-    return [level for level in levels[levels.index(lowest) : levels.index(highest) + 1] if rule is None or level in rule]
+    return [level for level in levels[levels.index(lowest) : levels.index(highest) + 1]
+            if (rule is None or level in rule) and (model in REGISTRY["pins"].values()
+                or runner_for(model) == "claude" or model_problem(model, level) is None)]
 
 
 def requested_efforts(model: str) -> list[str]:
     """Return every registry level the model's effort rule allows, with no entry range, for an effort the user named."""
     rule = REGISTRY["effort_rules"].get(model)
-    return [level for level in REGISTRY["efforts"] if rule is None or level in rule]
+    return [level for level in REGISTRY["efforts"] if (rule is None or level in rule)
+            and (model in REGISTRY["pins"].values() or runner_for(model) == "claude" or model_problem(model, level) is None)]
 
 
 def chosen_effort(requested: str | None, entry: dict, model: str, user_requested: bool = False) -> str:
@@ -157,7 +161,12 @@ def chosen_effort(requested: str | None, entry: dict, model: str, user_requested
             raise UsageError(f"{effort} is not an effort {model} allows ({', '.join(allowed)}); no fallback ran")
         return effort
     if requested is None:
-        return entry["effort"]
+        effort = entry["effort"]
+        if model not in REGISTRY["pins"].values() and runner_for(model) == "codex":
+            problem = model_problem(model, effort)
+            if problem:
+                raise UsageError(f"{effort} is not an effort {model} allows: {problem}; no fallback ran")
+        return effort
     allowed = allowed_efforts(entry, model)
     if requested not in allowed:
         raise UsageError(f"--effort {requested} is not allowed for {model}: use {' or '.join(allowed)}")

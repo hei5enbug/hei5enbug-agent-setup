@@ -138,9 +138,9 @@ worker가 실패하거나, 사용할 수 없거나, 사용량 한도로 중단�
 |---|---|---|
 | `auto` | [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델)에서 기본값을 고른다. Claude는 플러그인 worker를 `sonnet` 또는 `opus`로 시작한다. GPT는 구현 실행기에 `--worker-cell`을 넘긴다. | 같은 작업 칸의 대체 경로를 쓴다. |
 | `claude` | 같은 작업 칸의 Claude 모델로 플러그인 worker를 시작한다. | 위임을 멈추고 원인을 보고한다. |
-| `codex` | 구현 실행기에 `--worker-cell`을 넘겨 같은 작업 칸의 GPT 모델이나 고정 모델을 쓴다. | 같은 실행기와 작업 칸을 사용해 [고정 GPT 대체 규칙](model-routing.ko.md#난이도별-worker-모델)을 따른다. |
-| `haiku`, `sonnet`, `opus` | 지정된 모델로 플러그인 worker를 시작한다. | [Sol worker](#sol-worker)를 쓴다. |
-| `sol` | [Sol worker](#sol-worker)를 쓴다. | 플러그인 worker를 `sonnet`으로 시작해 남은 작업을 이어 간다. |
+| `codex` | 구현 실행기에 `--worker-cell`을 넘겨 해당 작업의 GPT 모델이나 고정한 GPT 모델을 쓴다. | 위임을 멈추고 원인을 알린다. |
+| `haiku`, `sonnet`, `opus` 또는 Claude 모델 ID | 지정한 모델로 플러그인 작업자를 시작한다. | 위임을 멈추고 원인을 알린다. |
+| `sol` 또는 GPT 모델 ID | 지정한 모델로 [Sol 작업자 명령](#sol-worker)을 실행한다. | 위임을 멈추고 원인을 알린다. |
 
 `hei5enbug-agent-setup:designer`가 맡는다. Claude Code 세션 파일이
 메인 세션에 맡긴 작업은 예외다. 구현에 그 밖의 에이전트를 쓰지 않는다.
@@ -157,7 +157,7 @@ worker가 실패하거나, 사용할 수 없거나, 사용량 한도로 중단�
   등록된 플러그인 mod의 `prompt.submit` 훅이 역할 고정 활성 상태를 확인한 것이다. mod는 서브에이전트 요청마다 레지스트리와 설치된 플러그인이 선언한
   `model-roles.json`에서 각 역할의 모델과 사고 강도를 고정한다. 다른 모델이 응답했거나 모델 증거가 없는 실행은 실패로 처리되어
   그 뒤의 턴이 거절되고, mod는 다른 모델로 응답한 서브에이전트의 도구 호출을 막는다. 실패한 실행의 결과는 경고로 바뀌고, 그 역할의
-  다음 시작은 한 번 거부된다. 그 뒤에는 해당 역할의 기본 고정 설정을 다시 쓴다. `claude` 구현 경로의 거부 메시지는
+  다음 시작은 한 번 거부된다. 그 뒤에는 해당 역할의 기본 고정 설정을 다시 쓴다. 자동 작업자라면 같은 작업 칸의 대체 모델을 쓴다. 고정한 작업자의 거부 메시지는
   위임을 중단하고 원인을 보고하라고 안내한다. 그 밖의 경로에서는 역할 실행기의 대체 명령을 안내한다. Agent 호출이 오류를
   반환했거나 마지막 턴이 오류로 끝난 실행도 같은 방식으로 실패로 기록하되, 그 오류 결과는 그대로 둔다. 세션당 한 번만 환경 변수와 모든
   설정 파일에서 강제 모델과 사고 강도 한도(`CLAUDE_CODE_SUBAGENT_MODEL`, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`,
@@ -182,8 +182,8 @@ worker가 실패하거나, 사용할 수 없거나, 사용량 한도로 중단�
 ### Sol worker
 
 - 일반 할당 항목을 파일로 준비하고 허용 경로가 있는 폴더에서
-  `python3 <Source directory>/scripts/role_runner.py implementation --fallback --instructions
-  <Source directory>/agents/worker.md --assignment <file> --result <file>`을 실행한다. 고정된 Sol 모델이
+  `python3 <Source directory>/scripts/role_runner.py implementation --host claude --worker-cell <cell> --instructions
+  <Source directory>/agents/worker.md --assignment <file> --result <file>`을 실행한다. 지정한 GPT 모델이
   해당 폴더에 쓸 수 있다.
 - 작업이 써야 하는 해당 폴더 밖 디렉터리에만 `--add-dir <dir>`을 붙인다. 승인 가드는 세션 쓰기 승인을 한 번 묻는다.
 - 무거운 확인 명령은 [자식 실행](remote-compute.ko.md#자식-실행)에 따라 `--remote-plan <file>`로 넘긴다.

@@ -63,7 +63,7 @@ Seven boolean features can be turned off, and each defaults to on. The implement
 and efforts, the review model, the host settings mode, the minimum free memory for starting an agent session
 (`session_memory_min_mb`), the idle session memory sweep (`memory_resume`), the request caps (`request_run_cap` and `request_retry_cap`), the hook Python interpreter, and the plugins refreshed with this one (`refresh_plugins`)
 are string options in Claude Code. Choose a route from the implementation worker table for the
-route; an unset or unrecognized value uses `auto`, where the main session picks the worker per assignment. Choose
+route; an unset value uses `auto`, where the main session picks the worker per assignment. Choose
 `apply` or `report` for the host settings mode; an unset or unrecognized value uses `apply`. It decides whether
 `SessionStart` may change allowlisted host settings; see [Host settings](#host-settings). The review model runs skill
 review roles at `high`, or at `xhigh` under the effort rule in [model
@@ -77,7 +77,7 @@ The Claude Code `worker` agent runs at `worker_effort`, on the model the main se
 reports the effort as `Worker agent effort: <effort>.` Codex has
 no plugin settings UI, so its session hook reads `codex_worker_model` and `codex_worker_effort` read-only from Claude
 Code's saved settings (`pluginConfigs` in `~/.claude/settings.json`, or under `CLAUDE_CONFIG_DIR`). The environment
-variables override them, and an invalid value falls back to the defaults with a one-line notice. The session context
+variables override them. An invalid fixed choice stops delegation and gives the reason. The session context
 reports them as `Codex worker model: <model> at <effort>.` They apply from the next Codex session, and reading them
 never writes Codex or Claude settings. Only the allowlisted changes in [Host settings](#host-settings) write settings.
 
@@ -88,11 +88,11 @@ never writes Codex or Claude settings. Only the allowlisted changes in [Host set
 | Risk labels on tool calls | `risk_highlight` | Not applicable |
 | Work board for subagents, runner jobs, e2e campaigns, and long Bash calls (collapsed by default) | `work_board` | Not applicable |
 | Secret redaction in tool results | `secret_redaction` | Not applicable |
-| Implementation worker route | `implementation_worker` (`auto`, `claude`, `codex`, `haiku`, `sol`, `sonnet`, or `opus`) | Not applicable |
+| Implementation worker route | `implementation_worker` (a route name or a model ID the host offers) | Not applicable |
 | Claude Code worker effort | `worker_effort` (default `high`) | Not applicable |
-| Codex worker model and effort | `codex_worker_model` (`auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, or `claude-sonnet-5-5`, default `auto`) and `codex_worker_effort` (`high` or `xhigh`, default `high`) | `HEI5ENBUG_CODEX_WORKER_MODEL` and `HEI5ENBUG_CODEX_WORKER_EFFORT` |
+| Codex worker model and effort | `codex_worker_model` (`auto` or a model ID the host offers, default `auto`) and `codex_worker_effort` (`high` or `xhigh`, default `high`) | `HEI5ENBUG_CODEX_WORKER_MODEL` and `HEI5ENBUG_CODEX_WORKER_EFFORT` |
 | Codex service tier | `codex_service_tier` (`default` or `fast`, default `default`) | `HEI5ENBUG_CODEX_SERVICE_TIER` |
-| Review model | `review_model` (a pinned model ID, default `gpt-6.1-terra`). Selecting `claude-fable-5-2` requires user approval for each run. | Not applicable |
+| Review model | `review_model` (a model ID the host offers, default `gpt-6.1-terra`). | Not applicable |
 | Response language guard | `language_guard` | `HEI5ENBUG_LANGUAGE_GUARD` |
 | DataGrip query guard | `datagrip_guard` | `HEI5ENBUG_DATAGRIP_GUARD` |
 | Approval guard | `approval_guard` | `HEI5ENBUG_APPROVAL_GUARD` |
@@ -167,21 +167,22 @@ settings and lets an environment variable override it. A change applies from the
 
 | Host | Option | Values | Default | Effect |
 |---|---|---|---|---|
-| Claude Code | `implementation_worker` | `auto`, `claude`, `haiku`, `sonnet`, `opus`, `codex`, `sol` | `auto` | `auto` follows [the worker table](../instructions/model-routing.md#worker-model-by-difficulty). `claude` stops delegation on worker failure. `codex` starts with GPT and falls back to the same cell's Claude model. `haiku`, `sonnet`, `opus`, and `sol` fix the primary model. |
-| Codex and Claude Code’s `codex` route | `codex_worker_model` | `auto`, `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, or `claude-sonnet-5-5` (in Codex) | `auto` | `auto` uses the worker table within the configured route. A fixed value sets the primary model. A fixed GPT model falls back to the same cell's Claude model. |
+| Claude Code | `implementation_worker` | `auto`, `claude`, `haiku`, `sonnet`, `opus`, `codex`, `sol`, or a model ID the host offers | `auto` | `auto` follows [the worker table](../instructions/model-routing.md#worker-model-by-difficulty). A model ID takes precedence over `codex_worker_model`. |
+| Codex and Claude Code’s `codex` route | `codex_worker_model` | `auto` or a model ID the host offers | `auto` | A fixed value selects that model. |
 | Codex and Claude Code’s `codex` route | `codex_worker_effort` | `high`, `xhigh` | `high` | Sets the runner’s effort or the lowest effort for a Codex worker spawn. |
 
-Before this setting, the Codex implementation worker ran Claude Sonnet through the role runner, and the GPT worker
-was only its fallback. A Codex user who saved `gpt-6-luna` or `gpt-6.2-sol` keeps that model as a fixed worker, now the
-first route. A user who saved nothing, or an unrecognized value, gets `auto`. A user who wants the earlier Claude route
-sets `claude-sonnet-5-5`.
+Both hosts keep related edits and tests in the main session. Use a subagent for an independent check or a task
+that can run in parallel with separate files and tests. The settings above apply when the main session delegates.
 
-The Claude Code `worker` uses the model the main session passes per call. The plugin ignores the old `worker_model`
-setting. Users without a saved route get `auto`. Set `implementation_worker` to `haiku`, `sonnet`, or `opus` to keep
-one of those models as the primary. A saved `claude-fable-5-2` has no equivalent.
+Only `auto` switches models after an implementation failure. When you select a family or a model, the agent stops
+that assignment and reports the cause and alternatives. An explicit choice for one run overrides the saved setting.
+The plugin checks GPT model IDs and effort levels against the Codex catalog. It accepts Claude model IDs starting
+with `claude-` and host aliases. If the selected implementation model is unavailable, the plugin reports it.
+For reviews, an unavailable Claude model at startup triggers one retry with the default review model.
 
-The hard independent validation presets and the advisor's Astra fallback steps run without model approval by default.
-Every other Astra or Fable run requires approval for that run. See [model routing](../instructions/model-routing.md#astra-use).
+A plugin skill or subagent can use Astra or Fable without asking when it specifies exactly one model for that step.
+An explicit refusal takes precedence until you permit that model again. When the choice is unclear, the agent asks.
+Direct CLI calls and new sessions require an explicit request or verified approval.
 
 ## Codex automatic settings
 

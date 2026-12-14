@@ -63,12 +63,7 @@ This section adds only the Codex worker integration.
 - Read [Worker model by difficulty](model-routing.md#worker-model-by-difficulty). Under `codex_worker_model=auto`,
   use its primary and fallback for the assignment. For GPT, spawn the plugin `worker` with the explicit model
   and effort. Pass the chosen model and the effort from that line explicitly for fixed settings. For Claude, run the implementation command with `--host codex --worker-cell <cell>`.
-- When the session line names a fixed GPT model, use the [fixed GPT fallback](model-routing.md#worker-model-by-difficulty)
-  on failure. Run `role_runner.py implementation --host codex --worker-cell <cell> --fallback
-  --instructions <Source directory>/agents/worker.md --add-dir <dir> --assignment <file> --result <file>`.
-- When the session line names fixed `claude-sonnet-5-5`, run Sonnet first with
-  `role_runner.py implementation --host codex --fallback --instructions <Source directory>/agents/worker.md
-  --add-dir <dir> --assignment <file> --result <file>`. If fixed Sonnet fails, use the cell's GPT member once.
+- For a fixed worker, stop and report the cause and alternatives if it fails. Never switch models.
 - Pass each `role_runner.py implementation`, `worker`, or `agent --name worker` run its heavy check commands with `--remote-plan <file>` as
   [Child runs](remote-compute.md#child-runs) says.
 - Full-history forks inherit the parent model and effort and reject overrides. Never spawn a worker that way;

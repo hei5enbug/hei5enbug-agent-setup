@@ -16,9 +16,9 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import codex_hook_trust  # noqa: E402
-from plugin_toggles import automatic_gpt_workers, option_value, service_tier_setting, worker_setting  # noqa: E402
+from plugin_toggles import automatic_gpt_workers, claude_worker_effort, model_problem, model_setting, option_value, service_tier_setting, worker_setting  # noqa: E402
 from role_runner_agents import agent_run, chosen_effort, default_host, runner_for  # noqa: E402
-from role_runner_child import child_environment, codex_mcp_off, guard_switch_off, host_run_error, kill_group, run_child  # noqa: E402
+from role_runner_child import MODEL_UNAVAILABLE, child_environment, codex_mcp_off, guard_switch_off, host_run_error, kill_group, run_child  # noqa: E402
 from role_runner_command import claude_command, claude_tools, codex_command, sandbox_for  # noqa: E402
 from role_runner_config import (  # noqa: E402
     ADVISOR_AGENT, ADVISOR_FALLBACKS, AGENT_TARGET, CAPABILITIES, CODEX_HOOKS_MESSAGE, DEFAULT_REVIEW_MODEL, EXIT_EVIDENCE, EXIT_OK,
@@ -325,10 +325,13 @@ def status(run: Run | None, verified: bool, evidence: dict, code: int) -> str:
 
 
 def capability_model(target: str, host: str) -> str:
-    """Return the model a capability's primary runs: its entry model, or the review_model setting when that names a listed model."""
+    """Return the configured review model for a review primary, or its entry model."""
     entry = CAPABILITIES[target][host]["primary"]
-    if entry.get("setting") == "review_model" and os.environ.get(REVIEW_MODEL_ENV) in REVIEW_MODELS:
-        return os.environ[REVIEW_MODEL_ENV]
+    if target == "review":
+        model, notice = model_setting("review_model", option_value("review_model") or os.environ.get(REVIEW_MODEL_ENV))
+        if notice:
+            print(f"role_runner: {notice}", file=sys.stderr)
+        return model
     return entry["model"]
 
 
@@ -341,7 +344,10 @@ def capability_fallback(target: str, host: str, primary: str) -> dict:
 
 def default_reviewer_model() -> str:
     model = option_value("review_model") or os.environ.get(REVIEW_MODEL_ENV)
-    return model if model in REVIEW_MODELS else DEFAULT_REVIEW_MODEL
+    model, notice = model_setting("review_model", model)
+    if notice:
+        print(f"role_runner: {notice}", file=sys.stderr)
+    return model
 
 
 def advisor_run(args: argparse.Namespace, host: str, fallback: bool) -> Run:
@@ -380,21 +386,35 @@ def validation_run(args: argparse.Namespace) -> Run:
 
 def worker_cell_entry(args: argparse.Namespace, host: str) -> dict:
     route = WORKER_ROUTES[args.worker_cell]
-    setting = option_value("implementation_worker") if host == "claude" else "auto"
+    setting = (option_value("implementation_worker") or "auto") if host == "claude" else "auto"
+    codex_model, codex_effort, notice = worker_setting(host) if host == "codex" or setting == "codex" else ("auto", "high", None)
+    if notice and notice.startswith("Cannot use"):
+        raise UsageError(notice)
     if args.fallback:
-        if setting == "claude":
-            raise UsageError("implementation_worker=claude does not permit a cross-family fallback")
-        if setting == "codex" or (host == "codex" and worker_setting("codex")[0] in WORKER_MODELS):
-            return next(entry for entry in route.values() if runner_for(entry["model"]) == "claude")
+        fixed = setting if setting != "auto" else codex_model
+        if fixed != "auto":
+            raise UsageError(f"The worker route {fixed} is fixed; stop and report the failure, or request a new model explicitly; no fallback ran")
+        return route["fallback"]
+    if host == "codex" and codex_model != "auto":
+        return {"model": codex_model, "effort": codex_effort, "max_effort": REGISTRY["runner"]["max_effort"]}
     if setting == "codex":
-        model, effort, notice = worker_setting("claude")
-        if notice:
-            print(f"role_runner: {notice}", file=sys.stderr)
-        if model != "auto":
-            return {"model": model, "effort": effort, "max_effort": REGISTRY["runner"]["max_effort"]}
+        if codex_model != "auto":
+            if runner_for(codex_model) != "codex":
+                raise UsageError(f"implementation_worker=codex conflicts with configured model {codex_model}; stop and choose a Codex model")
+            return {"model": codex_model, "effort": codex_effort, "max_effort": REGISTRY["runner"]["max_effort"]}
     if setting in ("claude", "codex"):
         return next(entry for entry in route.values() if runner_for(entry["model"]) == setting)
-    return route["fallback" if args.fallback else "primary"]
+    if setting != "auto":
+        model = REGISTRY["pins"].get(f"claude-{setting}", REGISTRY["pins"]["gpt-sol-worker"] if setting == "sol" else setting)
+        problem = model_problem(model)
+        if problem:
+            raise UsageError(f"Cannot use implementation_worker {setting}: {problem}; stop and correct the option")
+        if runner_for(model) == "claude":
+            effort, _ = claude_worker_effort()
+            return {"model": model, "effort": effort, "max_effort": effort}
+        gpt = next(entry for entry in route.values() if runner_for(entry["model"]) == "codex")
+        return {**gpt, "model": model}
+    return route["primary"]
 
 
 def resolve(args: argparse.Namespace) -> Run:
@@ -411,31 +431,43 @@ def resolve(args: argparse.Namespace) -> Run:
         return validation_run(args)
     if target == AGENT_TARGET:
         if host == "claude" and args.name == "hei5enbug-agent-setup:worker":
-            setting = option_value("implementation_worker")
-            if setting == "claude":
-                raise UsageError("implementation_worker=claude does not permit a cross-family fallback")
-            if setting == "codex":
-                raise UsageError("implementation_worker=codex fallback requires implementation --worker-cell <cell> --fallback")
-        if host == "codex" and args.name == "worker" and worker_setting("codex")[0] in WORKER_MODELS:
-            raise UsageError("A fixed GPT worker fallback requires implementation --host codex --worker-cell <cell> --fallback")
+            setting = option_value("implementation_worker") or "auto"
+            if setting != "auto" and not (args.user_requested and args.model):
+                raise UsageError(f"The worker route {setting} is fixed; stop and report the failure; no fallback ran")
+        if host == "codex" and args.name == "worker":
+            configured, _, notice = worker_setting("codex")
+            if not (args.user_requested and args.model) and (configured != "auto" or notice and notice.startswith("Cannot use")):
+                raise UsageError(f"The worker model {configured} is fixed; stop and report the failure; no fallback ran")
         return agent_run(args, host)
     if target in ROLES:
         model = args.model or (default_reviewer_model() if target == "reviewer" else ROLE_MODEL)
         entry = ROLE_ENTRY
-        if target == "worker" and (
-            args.host == "claude"
-            or (args.host is None and default_host() == "claude" and option_value("implementation_worker") == "codex")
-        ):
-            setting, effort, notice = worker_setting("claude")
-            if notice:
+        if target == "worker" and (host == "codex" or args.host == "claude"
+                                   or (args.host is None and default_host() == "claude" and option_value("implementation_worker") == "codex")):
+            setting, effort, notice = worker_setting(host)
+            override = bool(args.user_requested and args.model)
+            route = (option_value("implementation_worker") or "auto") if host == "claude" else "auto"
+            if route not in ("auto", "codex") and not override:
+                chosen = REGISTRY["pins"].get(f"claude-{route}", REGISTRY["pins"]["gpt-sol-worker"] if route == "sol" else route)
+                if route == "claude" or runner_for(chosen) != "codex":
+                    raise UsageError(f"The worker route {route} is fixed; stop and use the selected Claude model")
+                problem = model_problem(chosen)
+                if problem:
+                    raise UsageError(f"Cannot use implementation_worker {route}: {problem}; stop and correct the option")
+                setting, effort, notice = chosen, REGISTRY["runner"]["effort"], None
+            if notice and not (override and notice.startswith("Cannot use")):
                 print(f"role_runner: {notice}", file=sys.stderr)
+                if notice.startswith("Cannot use"):
+                    raise UsageError(notice)
             if setting == "auto":
                 choices = automatic_gpt_workers(REGISTRY)
-                if args.model not in choices and not (args.user_requested and args.model):
+                if host == "claude" and args.model not in choices and not (args.user_requested and args.model):
                     raise UsageError(f"codex_worker_model=auto requires --model {' or '.join(choices)} for this assignment")
             elif not args.user_requested or args.model is None:
                 if args.model not in (None, setting):
                     raise UsageError(f"codex_worker_model={setting} fixes the worker model; omit --model or pass {setting}")
+                if host == "claude" and runner_for(setting) != "codex":
+                    raise UsageError(f"The Codex worker route conflicts with configured model {setting}; stop and choose a Codex model")
                 model = setting
             entry = {**entry, "effort": effort}
         return Run(
@@ -451,11 +483,13 @@ def resolve(args: argparse.Namespace) -> Run:
             writing=True, add_dirs=tuple(args.add_dirs), resume=args.resume, instructions=Path(args.instructions), mcp=args.mcp,
         )
     if target == "implementation" and host == "claude" and args.fallback:
-        setting = option_value("implementation_worker")
-        if setting == "claude":
-            raise UsageError("implementation_worker=claude does not permit a cross-family fallback")
-        if setting == "codex":
-            raise UsageError("implementation_worker=codex fallback requires --worker-cell")
+        setting = option_value("implementation_worker") or "auto"
+        if setting != "auto" and not (args.user_requested and args.model):
+            raise UsageError(f"The worker route {setting} is fixed; stop and report the failure; no fallback ran")
+    if target == "implementation" and host == "codex" and args.fallback and not (args.user_requested and args.model):
+        setting, _, notice = worker_setting("codex")
+        if setting != "auto" or notice and notice.startswith("Cannot use"):
+            raise UsageError(f"The worker model {setting} is fixed; stop and report the failure; no fallback ran")
     primary = capability_model(target, host)
     entry = capability_fallback(target, host, primary) if args.fallback else CAPABILITIES[target][host]["primary"]
     if target == "design" and not args.fallback and args.model in SIMPLE_DESIGN:
@@ -494,16 +528,41 @@ def chosen_service_tier(args: argparse.Namespace, run: Run) -> str | None:
         raise UsageError(str(error)) from error
 
 
+def _model_refusals() -> set[str]:
+    from approval_state_store import session_key
+    from reserved_cli_model import revoked_families
+    from role_runner_child import parent_session
+    from role_runner_evidence import claude_home, find_rollout
+
+    host, _, session = (parent_session(os.environ) or "").partition(":")
+    if not session_key(session):
+        return set()
+    if host == "codex":
+        path = find_rollout(session)
+    elif host == "claude":
+        path = next((claude_home() / "projects").glob(f"*/{session}.jsonl"), None)
+    else:
+        path = None
+    return revoked_families({"transcript_path": str(path)}) if path else set()
+
+
 def plan(args: argparse.Namespace) -> Run:
     validate(args)
     run = replace(resolve(args), user_requested=args.user_requested)
-    hard_pin = VALIDATION_ROLES.get(run.role, {}).get("hard", {})
-    standing_astra = "astra" in run.model and (
-        run.model == hard_pin.get("model") or run.role == "advisor" and run.fallback
-    )
-    requested_model = args.model or run.model
-    if premium(requested_model) and not (standing_astra or (args.user_requested and args.model)):
-        raise UsageError(f"{requested_model} requires --user-requested with the user's approval for this run")
+    alias = REGISTRY["pins"].get(f"claude-{run.model}")
+    if alias:
+        run = replace(run, model=alias)
+    if premium(run.model) or any(premium(entry["model"]) for entry in run.alternatives):
+        refused = _model_refusals()
+        if any(family in run.model for family in refused):
+            raise UsageError(f"The user prohibited {run.model}. Stop until the user permits it again.")
+        if refused:
+            run = replace(run, alternatives=tuple(entry for entry in run.alternatives
+                                                 if not any(family in entry["model"] for family in refused)))
+    if premium(run.model) and args.model and not args.user_requested:
+        hard_pin = VALIDATION_ROLES.get(run.role, {}).get("hard", {})
+        if run.model != hard_pin.get("model"):
+            raise UsageError(f"{run.model} requires --user-requested with the user's approval for this run")
     run = replace(run, service_tier=chosen_service_tier(args, run))
     if run.runner == "claude" and not run.writing and run.resume is not None and not is_uuid(run.resume):
         raise UsageError("--resume for a read-only Claude run must name the session id (a UUID) that a previous run reported")
@@ -536,6 +595,14 @@ def settle_pair(pair: argparse.Namespace, run: Run, root: Path, cwd: str) -> tup
         try:
             evidence = execute(pair, run, root, cwd)
         except RunnerError as error:
+            if run.target in ("review", "reviewer") and not run.user_requested and run.runner == "claude":
+                configured, _ = model_setting("review_model", option_value("review_model") or os.environ.get(REVIEW_MODEL_ENV))
+                configured = REGISTRY["pins"].get(f"claude-{configured}", configured)
+                if (configured == run.model and run.model in str(error) and MODEL_UNAVAILABLE.search(str(error))
+                        and run.model != DEFAULT_REVIEW_MODEL):
+                    print(f"role_runner: Ignored review_model {run.model}: {error}; trying {DEFAULT_REVIEW_MODEL}", file=sys.stderr)
+                    run = replace(run, runner=runner_for(DEFAULT_REVIEW_MODEL), model=DEFAULT_REVIEW_MODEL)
+                    continue
             if error.evidence.get("model_unavailable") or error.evidence.get("start_failed"):
                 entry = next(alternatives, None)
                 if entry is not None:

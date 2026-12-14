@@ -33,6 +33,13 @@ class WorkerSettingTest(unittest.TestCase):
         )
         patcher.start()
         self.addCleanup(patcher.stop)
+        plugin_toggles.host_catalog.cache_clear()
+        self.addCleanup(plugin_toggles.host_catalog.cache_clear)
+        catalog = {"models": [{"slug": model, "visibility": "list", "supported_reasoning_levels": [{"effort": "high"}, {"effort": "xhigh"}]}
+                              for model in ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra")]}
+        process = mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout=json.dumps(catalog)))
+        process.start()
+        self.addCleanup(process.stop)
 
     def save(self, options, key=PLUGIN_KEY):
         (self.config / "settings.json").write_text(
@@ -43,18 +50,83 @@ class WorkerSettingTest(unittest.TestCase):
         model, effort, notice = plugin_toggles.worker_setting("codex")
         return (model, effort), notice
 
+    def test_호스트가_제공하는_새_GPT_모델과_강도를_받는다(self):
+        """호스트 목록에 있는 새 모델과 강도를 고정 목록이 거부하지 않는다."""
+        # Given
+        self.save({"codex_worker_model": "gpt-demo-new", "codex_worker_effort": "xhigh"})
+        catalog = {"models": [{"slug": "gpt-demo-new", "visibility": "list", "supported_reasoning_levels": [{"effort": "high"}, {"effort": "xhigh"}]}]}
+
+        # When
+        with mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout=json.dumps(catalog))):
+            pair, notice = self.resolve()
+
+        # Then
+        self.assertEqual(("gpt-demo-new", "xhigh"), pair)
+        self.assertIsNone(notice)
+
+    def test_숨겨진_모델이나_읽을_수_없는_목록은_고정_모델을_유지하고_중단을_알린다(self):
+        """숨겨진 모델이나 목록 조회 실패는 고른 모델을 자동 경로로 바꾸지 않는다."""
+        # Given
+        catalog = {"models": [{"slug": "gpt-demo-hidden", "visibility": "hide", "supported_reasoning_levels": []}]}
+        outputs = [("gpt-demo-hidden", mock.Mock(returncode=0, stdout=json.dumps(catalog))),
+                   ("gpt-demo-new", mock.Mock(returncode=1, stdout=""))]
+
+        # When
+        outcomes = []
+        for model, result in outputs:
+            self.save({"codex_worker_model": model})
+            plugin_toggles.host_catalog.cache_clear()
+            with mock.patch("subprocess.run", return_value=result):
+                outcomes.append(self.resolve())
+
+        # Then
+        for (model, _), (pair, notice) in zip(outputs, outcomes):
+            self.assertEqual((model, "high"), pair)
+            self.assertIn(model, notice)
+            self.assertIn("stop", notice.lower())
+
+    def test_목록에_있는_GPT_접두사_없는_모델도_받는다(self):
+        """호스트가 새 접두사의 모델을 추가해도 고정 접두사 때문에 거부하지 않는다."""
+        # Given
+        self.save({"codex_worker_model": "codex-demo-new", "codex_worker_effort": "xhigh"})
+        catalog = {"models": [{"slug": "codex-demo-new", "visibility": "list", "supported_reasoning_levels": [{"effort": "xhigh"}]}]}
+
+        # When
+        with mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout=json.dumps(catalog))):
+            pair, notice = self.resolve()
+
+        # Then
+        self.assertEqual(("codex-demo-new", "xhigh"), pair)
+        self.assertIsNone(notice)
+
+    def test_정식_Claude_모델_이름의_버전_접미사를_받는다(self):
+        """호스트가 정식 Claude 모델 이름에 버전 접미사를 사용해도 선택한다."""
+        # Given
+        self.save({"codex_worker_model": "claude-demo-9@v1"})
+
+        # When
+        with mock.patch("subprocess.run") as process:
+            pair, notice = self.resolve()
+
+        # Then
+        self.assertEqual(("claude-demo-9@v1", "high"), pair)
+        self.assertIsNone(notice)
+        process.assert_not_called()
+
     def test_Codex는_저장된_설정이_없으면_매니페스트_기본값을_알림_없이_쓴다(self):
         """settings.json이 없으면 기본값인 auto와 high를 알림 없이 돌려준다."""
         # Given
         settings = self.config / "settings.json"
 
         # When
-        pair, notice = self.resolve()
+        with mock.patch("subprocess.run") as process:
+            pair, notice = self.resolve()
 
         # Then
         self.assertFalse(settings.exists())
         self.assertEqual(CODEX_DEFAULT, pair)
         self.assertIsNone(notice)
+        process.assert_not_called()
 
     def test_Codex는_저장된_옵션의_모델과_effort를_쓴다(self):
         """pluginConfigs의 hei5enbug-agent-setup@ 항목에 저장된 gpt-6.2-sol과 high를 돌려준다."""
@@ -80,8 +152,8 @@ class WorkerSettingTest(unittest.TestCase):
         self.assertEqual(("gpt-6.1-terra", "xhigh"), pair)
         self.assertIsNone(notice)
 
-    def test_Codex는_terra와_목록_밖_medium_쌍이면_기본값과_알림을_돌려준다(self):
-        """terra에 목록 밖 effort medium을 저장하면 두 키 모두 기본값으로 되돌리고 알림을 남긴다."""
+    def test_Codex는_terra와_목록_밖_medium_쌍이면_고정_모델과_중단을_알린다(self):
+        """terra에 허용되지 않은 effort를 지정해도 모델은 유지하고 중단을 알린다."""
         # Given
         self.save({"codex_worker_model": "gpt-6.1-terra", "codex_worker_effort": "medium"})
 
@@ -89,8 +161,9 @@ class WorkerSettingTest(unittest.TestCase):
         pair, notice = self.resolve()
 
         # Then
-        self.assertEqual(CODEX_DEFAULT, pair)
+        self.assertEqual(("gpt-6.1-terra", "high"), pair)
         self.assertIn("medium", notice)
+        self.assertIn("stop", notice)
 
     def test_Codex는_마켓플레이스_이름이_달라도_플러그인_접두사가_같으면_저장값을_쓴다(self):
         """키가 hei5enbug-agent-setup@로 시작하면 마켓플레이스 이름과 무관하게 읽는다."""
@@ -118,8 +191,8 @@ class WorkerSettingTest(unittest.TestCase):
         # Then
         self.assertEqual([((model, "xhigh"), None) for model in saved], results)
 
-    def test_gpt_6_1_terra는_high와_xhigh에서만_고정_모델로_받고_medium이면_기본값과_알림을_돌려준다(self):
-        """저장된 gpt-6.1-terra는 high와 xhigh에서 알림 없이 돌려주고, medium은 허용되지 않아 기본값과 알림을 돌려준다."""
+    def test_gpt_6_1_terra는_high와_xhigh에서_받고_medium이면_고정_모델과_중단을_알린다(self):
+        """Terra는 high와 xhigh를 받고 medium이면 모델을 유지하면서 중단을 알린다."""
         # Given / When
         accepted = []
         for effort in ("high", "xhigh"):
@@ -130,8 +203,8 @@ class WorkerSettingTest(unittest.TestCase):
 
         # Then
         self.assertEqual([((("gpt-6.1-terra", effort)), None) for effort in ("high", "xhigh")], accepted)
-        self.assertEqual(CODEX_DEFAULT, refused)
-        self.assertIsNotNone(notice)
+        self.assertEqual(("gpt-6.1-terra", "high"), refused)
+        self.assertIn("stop", notice)
 
     def test_Codex는_환경_변수가_저장된_값보다_우선한다(self):
         """HEI5ENBUG_CODEX_WORKER_MODEL이 있으면 저장된 모델을 덮고, 없는 키는 저장된 값을 쓴다."""
@@ -185,19 +258,18 @@ class WorkerSettingTest(unittest.TestCase):
         for command in commands:
             self.assertIn('model_reasoning_effort="high"', command)
 
-    def test_Claude의_Codex_경로는_medium을_무시하고_기본값을_쓴다(self):
-        """Terra에 medium을 지정하면 auto와 high로 돌아가고 무시한 값을 알린다."""
+    def test_Claude의_Codex_경로는_잘못된_effort에서_자동_대체하지_않는다(self):
+        """Terra에 medium을 지정하면 자동 모델을 실행하지 않고 중단한다."""
         # Given
         self.save({"codex_worker_model": "gpt-6.1-terra", "codex_worker_effort": "medium"})
 
         # When
-        with mock.patch("sys.stderr") as stderr:
-            command = self.worker_command("worker", "--host", "claude", "--model", "gpt-6.2-sol")
+        with mock.patch("sys.stderr"), self.assertRaises(role_runner.UsageError) as failure:
+            self.worker_command("worker", "--host", "claude", "--model", "gpt-6.2-sol")
 
         # Then
-        self.assertEqual("gpt-6.2-sol", command[command.index("-m") + 1])
-        self.assertIn('model_reasoning_effort="high"', command)
-        self.assertIn("medium", stderr.write.call_args_list[0].args[0])
+        self.assertIn("medium", str(failure.exception))
+        self.assertIn("stop", str(failure.exception))
 
     def test_Sol_경로는_Codex_worker_옵션이_있어도_Sol과_high를_쓴다(self):
         """Sol 경로는 Codex worker 설정이 Terra와 xhigh여도 Sol과 high로 실행한다."""
@@ -236,8 +308,8 @@ class WorkerSettingTest(unittest.TestCase):
         self.assertEqual(("gpt-6.2-sol", "xhigh"), pair)
         self.assertIsNone(notice)
 
-    def test_Codex는_목록에_없는_저장_모델이면_기본값과_값을_적은_알림을_돌려준다(self):
-        """저장된 모델이 매니페스트 목록에 없으면 두 키 모두 기본값으로 되돌리고 무시한 값을 알림에 적는다."""
+    def test_Codex는_목록에_없는_저장_모델을_유지하고_중단을_알린다(self):
+        """목록에 없는 저장 모델을 자동 모델로 바꾸지 않고 중단을 알린다."""
         # Given
         self.save({"codex_worker_model": "gpt-4.1-mini", "codex_worker_effort": "high"})
 
@@ -245,7 +317,7 @@ class WorkerSettingTest(unittest.TestCase):
         pair, notice = self.resolve()
 
         # Then
-        self.assertEqual(CODEX_DEFAULT, pair)
+        self.assertEqual(("gpt-4.1-mini", "high"), pair)
         self.assertIn("codex_worker_model", notice)
         self.assertIn("gpt-4.1-mini", notice)
 
@@ -395,8 +467,8 @@ class WorkerSettingTest(unittest.TestCase):
         self.assertIn("worker_effort", notice)
         self.assertIn("ultra", notice)
 
-    def test_effort_규칙이_허용하지_않는_쌍은_기본값과_알림을_돌려준다(self):
-        """레지스트리 effort_rules가 막는 모델과 effort 조합은 두 키 모두 기본값으로 되돌린다."""
+    def test_effort_규칙이_허용하지_않는_쌍은_선택한_값과_중단을_알린다(self):
+        """레지스트리가 막는 조합은 선택한 모델을 유지하고 중단을 알린다."""
         # Given
         rules = {"gpt-6.2-sol": ["high"]}
         registry = json.loads((REPO_ROOT / "config" / "model-registry.json").read_text(encoding="utf-8"))
@@ -412,7 +484,7 @@ class WorkerSettingTest(unittest.TestCase):
             pair, notice = self.resolve()
 
         # Then
-        self.assertEqual(CODEX_DEFAULT, pair)
+        self.assertEqual(("gpt-6.2-sol", "xhigh"), pair)
         self.assertIn("not allowed", notice)
 
 

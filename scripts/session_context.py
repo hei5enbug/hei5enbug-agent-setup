@@ -156,7 +156,7 @@ def render_claude_settings(effort: str | None = None, notice: str | None = None)
         effort, notice = plugin_toggles.claude_worker_effort()
     suffix = f" ({notice})" if notice else ""
     option = plugin_toggles.option_value("implementation_worker")
-    route = {
+    route_names = {
         "auto": "Auto (`auto`)",
         "claude": "Claude (`claude`)",
         "codex": "Codex (`codex`)",
@@ -164,14 +164,39 @@ def render_claude_settings(effort: str | None = None, notice: str | None = None)
         "sol": "Sol (`sol`)",
         "sonnet": "Sonnet (`sonnet`)",
         "opus": "Opus (`opus`)",
-    }.get(option, "Auto (`auto`)")
-    review = plugin_toggles.option_value("review_model")
-    if review not in REVIEW_MODELS:
-        review = DEFAULT_REVIEW_MODEL
+    }
+    route_notice = None
+    if option in route_names or not option:
+        route = route_names.get(option, route_names["auto"])
+    else:
+        problem = plugin_toggles.model_problem(option)
+        if problem:
+            route = f"`{option}` (unavailable; stop)"
+            route_notice = f"Cannot use implementation_worker {ascii(option)[:80]}: {problem}; stop and correct the option."
+        elif option == "fable" or option.startswith("claude-"):
+            route = f"`{option}` via the plugin worker (fixed; stop on failure)"
+        else:
+            route = f"`{option}` via the implementation runner with `--worker-cell` (fixed; stop on failure)"
+    review, review_notice = plugin_toggles.model_setting("review_model")
+    notes = " ".join(note for note in (route_notice, review_notice) if note)
+    configured = False
+    for key, default in (("codex_worker_model", "auto"), ("codex_worker_effort", "high")):
+        value = (os.environ.get(plugin_toggles.variable_name(key, "codex"), "").strip().lower()
+                 or os.environ.get(plugin_toggles.variable_name(key, "claude"), "").strip().lower())
+        configured = configured or value not in ("", default)
+    worker = ""
+    if configured:
+        model, codex_effort, worker_notice = plugin_toggles.worker_setting("claude")
+        worker = f"Codex worker model: `{model}` at `{codex_effort}`."
+        if worker_notice:
+            worker += f" ({worker_notice})"
+        worker += "\n"
     return (
         f"Implementation worker route: {route}.\n"
         f"Worker agent effort: `{effort}`.{suffix}\n"
-        f"Review model: `{review}`.\n"
+        + worker
+        + f"Review model: `{review}`.\n"
+        + (f"{notes}\n" if notes else "")
     )
 
 
@@ -217,6 +242,9 @@ def render_context(root: Path, host: str, kind: str = "main") -> str:
                 f"\nCodex worker model: `{model}` at `{effort}`.{suffix}\n"
                 f"Response language: {language_guard.codex_language()}.\n"
             )
+            _, review_notice = plugin_toggles.model_setting("review_model")
+            if review_notice:
+                context += f"{review_notice}\n"
         else:
             effort, notice = plugin_toggles.claude_worker_effort()
             suffix = f" ({notice})" if notice else ""
@@ -577,7 +605,9 @@ def record_codex_worker(session) -> None:
     import approval_state
     import plugin_toggles
 
-    model, effort, _ = plugin_toggles.worker_setting()
+    model, effort, notice = plugin_toggles.worker_setting()
+    if notice and notice.startswith("Cannot use"):
+        return
     approval_state.record_worker_pair("codex", session, model, effort)
 
 

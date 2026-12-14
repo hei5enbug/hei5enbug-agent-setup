@@ -1148,7 +1148,23 @@
       "lines": [
         {
           "file": "instructions/remote-compute.md",
-          "contains": "For a paired server, use its `--environment <name or id>`"
+          "contains": "`--environment <name or id>` with other Orca commands"
+        }
+      ]
+    },
+    {
+      "id": "orca-worker-server-selection",
+      "host": "both",
+      "kind": "host-fact",
+      "statement": "Orca routes a worker to a paired server with --on while keeping its Run on the coordinating server.",
+      "doc_url": "local evidence: orca help orchestration worker-start",
+      "quote": "--on selects only the worker server; the Run and this command remain on the current Orca server.",
+      "min_version": "1.4.308",
+      "verified_on": "2026-12-14",
+      "lines": [
+        {
+          "file": "instructions/remote-compute.md",
+          "contains": "use `--on \"<environment name>\"` with `orca orchestration worker-start`"
         }
       ]
     },

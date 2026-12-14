@@ -27,13 +27,22 @@ class AgentGuardTest(unittest.TestCase):
         self.project.mkdir()
         self.state = self.base / "state"
         self.session_id = None
+        self.bin = self.base / "bin"
+        self.bin.mkdir()
+        levels = [{"effort": "high"}, {"effort": "xhigh"}]
+        catalog = {"models": [{"slug": model, "visibility": "list", "supported_reasoning_levels": levels}
+                              for model in ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra")] + [
+            {"slug": "codex-demo-high", "visibility": "list", "supported_reasoning_levels": [{"effort": "high"}]}]}
+        executable = self.bin / "codex"
+        executable.write_text(f"#!{sys.executable}\nprint({json.dumps(json.dumps(catalog))})\n")
+        executable.chmod(0o755)
 
     def decide(self, host: str, tool_input, event_name: str = "PreToolUse", **extra_env: str) -> str | None:
         output = self.output(host, tool_input, event_name, **extra_env)
         return None if output is None else output["permissionDecision"]
 
     def hook_env(self, host: str, **extra_env: str) -> dict[str, str]:
-        env = {"PATH": os.environ.get("PATH", ""), "CLAUDE_CONFIG_DIR": str(self.claude_home),
+        env = {"PATH": f"{self.bin}{os.pathsep}{os.environ.get('PATH', '')}", "CLAUDE_CONFIG_DIR": str(self.claude_home),
                "CODEX_HOME": str(self.codex_home), "CLAUDE_PROJECT_DIR": str(self.project),
                "XDG_STATE_HOME": str(self.state), **extra_env}
         if host == "codex":
@@ -42,6 +51,8 @@ class AgentGuardTest(unittest.TestCase):
 
     def output(self, host: str, tool_input, event_name: str = "PreToolUse", **extra_env: str) -> dict | None:
         event = {"hook_event_name": event_name, "tool_name": "Agent", "cwd": str(self.project), "tool_input": tool_input}
+        if hasattr(self, "transcript"):
+            event["transcript_path"] = str(self.transcript)
         if self.session_id:
             event["session_id"] = self.session_id
         result = subprocess.run([sys.executable, str(GUARD)], input=json.dumps(event), env=self.hook_env(host, **extra_env),
@@ -229,6 +240,19 @@ class AgentGuardTest(unittest.TestCase):
         self.assertEqual(["deny", None, None, "deny"], decisions["high"])
         self.assertEqual(["deny", "deny", None, "deny"], decisions["xhigh"])
 
+    def test_새_Codex_모델은_목록에서_지원하는_effort만_허용한다(self):
+        """고정 목록에 없는 high 전용 모델은 xhigh 작업자 시작을 거부한다."""
+        # Given
+        self.write(self.codex_home / "agents" / "worker.toml", 'name = "worker"\n')
+        self.save_worker_options({"codex_worker_model": "codex-demo-high", "codex_worker_effort": "high"})
+
+        # When
+        decisions = [self.decide("codex", {"agent_type": "worker", "model": "codex-demo-high", "reasoning_effort": effort})
+                     for effort in ("high", "xhigh")]
+
+        # Then
+        self.assertEqual([None, "deny"], decisions)
+
     def test_Codex_browser_reader는_고정_쌍만_허용한다(self):
         """브라우저 조회 역할은 Luna high로만 시작할 수 있다."""
         # Given
@@ -370,7 +394,7 @@ class AgentGuardTest(unittest.TestCase):
         self.assertEqual([None, None, "deny"], decisions)
 
     def start_codex_session(self, session_id: str, **extra_env: str) -> None:
-        env = {"PATH": os.environ.get("PATH", ""), "CLAUDE_CONFIG_DIR": str(self.claude_home),
+        env = {"PATH": f"{self.bin}{os.pathsep}{os.environ.get('PATH', '')}", "CLAUDE_CONFIG_DIR": str(self.claude_home),
                "CODEX_HOME": str(self.codex_home), "XDG_STATE_HOME": str(self.state),
                "PLUGIN_ROOT": str(REPO_ROOT), **extra_env}
         event = {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(self.project), "session_id": session_id}
@@ -465,8 +489,8 @@ class AgentGuardTest(unittest.TestCase):
         # Then
         self.assertEqual({"gpt-6-luna": ["gpt-6-luna"], "gpt-6.2-sol": ["gpt-6.2-sol"]}, allowed)
 
-    def test_Codex_worker는_Sonnet_경로_설정이면_GPT_대체_worker_두_모델만_허용하고_Claude_모델은_거부한다(self):
-        """claude-sonnet-5-5 설정은 Sonnet을 실행기로 돌리므로 worker 스폰은 대체용 두 GPT 모델만 허용하고 Sonnet 스폰은 거부한다."""
+    def test_Codex_worker는_Claude를_고정하면_다른_모델로_전환하지_않는다(self):
+        """Claude 모델을 고정하면 실행기를 사용하고 Codex에서 GPT 작업자로 대체하지 않는다."""
         # Given
         self.write(self.codex_home / "agents" / "worker.toml", (REPO_ROOT / "standalone-agents/codex-worker.toml").read_text())
         self.save_worker_options({"codex_worker_model": "claude-sonnet-5-5", "codex_worker_effort": "high"})
@@ -476,9 +500,25 @@ class AgentGuardTest(unittest.TestCase):
 
         # Then
         self.assertEqual(
-            {("gpt-6-luna", "high"): None, ("gpt-6.2-sol", "high"): None, ("claude-sonnet-5-5", "high"): "deny"},
+            {("gpt-6-luna", "high"): "deny", ("gpt-6.2-sol", "high"): "deny", ("claude-sonnet-5-5", "high"): "deny"},
             decisions,
         )
+
+    def test_고정한_Fable도_사용자가_금지하면_시작하지_않는다(self):
+        """사용자 금지는 지정한 Fable 작업자보다 우선한다."""
+        # Given
+        self.transcript = self.base / "history.jsonl"
+        self.write(self.transcript, json.dumps({"type": "user", "message": {"role": "user", "content": "Do not use Fable."}}))
+        call = {"subagent_type": "hei5enbug-agent-setup:worker", "model": "claude-fable-5-2"}
+
+        # When
+        decisions = [self.decide("claude", call),
+                     self.decide("claude", {"subagent_type": "hei5enbug-agent-setup:advisor"}),
+                     self.decide("claude", {"subagent_type": "hei5enbug-agent-setup:worker"},
+                                 CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER="claude-fable-5-2")]
+
+        # Then
+        self.assertEqual(["deny"] * 3, decisions)
 
     def test_Claude에서는_worker_설정_값과_무관하게_훅이_출력하지_않는다(self):
         """Codex worker 설정이 auto여도 Claude 호스트의 에이전트 호출에는 훅 출력이 없다."""
@@ -541,8 +581,8 @@ class AgentGuardTest(unittest.TestCase):
         self.assertIsNone(override)
         self.assertEqual("deny", saved)
 
-    def test_Codex_worker는_저장값이_잘못되면_기본_쌍만_허용한다(self):
-        """저장된 모델이 목록에 없으면 auto로 돌아가 Luna와 Sol, Terra를 허용하고 저장된 값은 거부한다."""
+    def test_Codex_worker는_저장값이_잘못되면_다른_모델로_바꾸지_않는다(self):
+        """저장된 모델을 사용할 수 없으면 다른 모델로 전환하지 않고 설정을 고칠 때까지 위임을 막는다."""
         # Given
         self.write(self.codex_home / "agents" / "worker.toml", 'name = "worker"\n')
         self.save_worker_options({"codex_worker_model": "gpt-4.1-mini", "codex_worker_effort": "high"})
@@ -551,8 +591,8 @@ class AgentGuardTest(unittest.TestCase):
         decisions = self.worker_decisions(("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-4.1-mini"), ("high",))
 
         # Then
-        self.assertEqual({("gpt-6-luna", "high"): None, ("gpt-6.2-sol", "high"): None,
-                          ("gpt-6.1-terra", "high"): None, ("gpt-4.1-mini", "high"): "deny"}, decisions)
+        self.assertEqual({("gpt-6-luna", "high"): "deny", ("gpt-6.2-sol", "high"): "deny",
+                          ("gpt-6.1-terra", "high"): "deny", ("gpt-4.1-mini", "high"): "deny"}, decisions)
 
     def test_Codex_worker_역할_파일이_다른_쌍을_고정하면_저장된_쌍도_기존_메시지로_거부한다(self):
         """사용자가 고친 worker.toml이 다른 쌍을 고정하면 저장된 쌍으로 spawn해도 역할 파일 메시지로 거부한다."""

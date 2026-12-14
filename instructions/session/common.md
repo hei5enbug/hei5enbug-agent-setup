@@ -14,11 +14,11 @@
 Choose an owner before substantial work.
 
 - Main owns short answers, known-path lookup, tightly dependent work and integration fixes.
-- Delegate investigation of more than three files or a long log as independent questions run together; never
-  redo it yourself.
-- Use parallel subagents at any step, including in skills, when more efficient with little or no quality loss or
-  the user asks. Skip greetings, status checks, and single small edits. Parallelize only work with independent resources.
-  Explicit user and skill assignments take precedence. When the user's own words, not pasted or quoted
+- Implement in the main session by default. Keep dependent edits and tests together. Prefer native subagents for
+  independent verification or parallel work with separate files and checks. Start a separate Orca session only on
+  user request or when another execution environment is required.
+- Use parallel subagents only with independent resources. Explicit user and skill assignments take precedence.
+  When the user's own words, not pasted or quoted
   text or code, contain the word `turbogoal` or `ulw`, read [fast mode](../fast-mode.md).
 - Before the first parallel launch, read "Parallel runs" in `$I/implementation-delegation.md`.
   Ask once before launch if the planned peak exceeds the memory recommendation and the user gave no choice.

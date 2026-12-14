@@ -256,7 +256,7 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
         self.assertEqual(options["implementation_worker"]["type"], "string")
         self.assertEqual(options["review_model"]["type"], "string")
         self.assertEqual(options["review_model"]["default"], "gpt-6.1-terra")
-        self.assertEqual(set(options["review_model"]["options"]), set(session_context.REVIEW_MODELS))
+        self.assertNotIn("options", options["review_model"])
         self.assertNotIn("sonnet-worker", options["role_pinning"]["description"])
         self.assertIn("routine reads without approval", options["approval_guard"]["description"])
         self.assertIn(
@@ -311,8 +311,8 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         self.assertNotIn("model-config", section)
         self.assertIsNone(re.search(r"gpt-\d", CLAUDE_AGENTS.read_text(encoding="utf-8")))
 
-    def test_Claude_전용_경로는_실패하면_멈추고_Codex는_같은_칸에서_대체한다(self):
-        """Claude 전용 경로는 실패하면 멈추고, 자동 경로와 Codex 경로는 같은 작업 칸에서 대체한다."""
+    def test_자동_경로만_대체하고_명시한_경로는_실패하면_멈춘다(self):
+        """자동 경로만 같은 작업 칸에서 대체하고 Claude와 Codex 고정 경로는 중단한다."""
         # Given
         text = CLAUDE_AGENTS.read_text(encoding="utf-8")
 
@@ -325,9 +325,8 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         self.assertIn("fails, is unavailable, or stops on a usage limit", text)
         self.assertIn("fallback for the same cell", failure_column["`auto`"])
         self.assertIn("Stop delegation and report the cause", failure_column["`claude`"])
-        self.assertIn("[fixed GPT fallback](model-routing.md#worker-model-by-difficulty)", failure_column["`codex`"])
-        self.assertIn("with the same runner and cell", failure_column["`codex`"])
-        self.assertIn("on `sonnet`", failure_column["`sol`"])
+        self.assertIn("Stop delegation and report the cause", failure_column["`codex`"])
+        self.assertIn("| `sol` or a GPT model ID |", text)
         self.assertIn("with `--worker-cell`", text)
         self.assertNotIn("codex exec", implementation_section())
 
@@ -551,7 +550,7 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         self.assertIn("`role_runner.py agent --name <name> --fallback`", fallback)
         self.assertIn("On runner exit 3 or 4, continue in the main conversation.", fallback)
         self.assertIn("is denied once, and the denial names the runner fallback command", text)
-        self.assertIn("The `claude` route stops and reports the cause.", implementation_section())
+        self.assertIn("A fixed worker stops and reports the cause.", implementation_section())
         self.assertNotIn("fallback pin", text)
         self.assertNotIn("is denied when there is none", text)
 

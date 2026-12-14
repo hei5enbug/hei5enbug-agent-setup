@@ -63,8 +63,7 @@
     "implementation_worker": {
       "type": "string",
       "title": "Implementation worker",
-      "description": "Route implementation by spec closure and difficulty. auto uses both families. claude stops on worker failure. codex starts with GPT and falls back to the same cell's Claude model. haiku, sonnet, opus, and sol fix the primary model.",
-      "options": ["auto", "claude", "codex", "haiku", "sol", "sonnet", "opus"],
+      "description": "Choose auto, claude, codex, haiku, sol, sonnet, opus, or a model ID the host offers. Only auto switches models after a failure. A fixed route or model stops and reports the cause.",
       "default": "auto"
     },
     "worker_effort": {
@@ -77,8 +76,7 @@
     "codex_worker_model": {
       "type": "string",
       "title": "Codex worker model",
-      "description": "Worker model in Codex and on the codex route in Claude Code. auto uses spec closure and difficulty. A model name fixes the primary; Set claude-sonnet-5-5 for the fixed Claude route in Codex. Codex reads the setting at session start. HEI5ENBUG_CODEX_WORKER_MODEL overrides it.",
-      "options": ["auto", "gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra", "claude-sonnet-5-5"],
+      "description": "Worker model in Codex and on the codex route in Claude Code: auto or a model ID the host offers. auto uses spec closure and difficulty. Codex reads this at session start. HEI5ENBUG_CODEX_WORKER_MODEL overrides it.",
       "default": "auto"
     },
     "codex_worker_effort": {
@@ -98,8 +96,7 @@
     "review_model": {
       "type": "string",
       "title": "Review model",
-      "description": "Model for skill review roles at high, up to xhigh. GPT models run through codex exec and Claude models through claude -p. Selecting claude-fable-5-2 requires user approval for each run.",
-      "options": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra"],
+      "description": "A model ID the host offers for skill review roles at high, up to xhigh. GPT models run through codex exec and Claude models through claude -p. Selecting claude-fable-5-2 requires user approval for each run.",
       "default": "gpt-6.1-terra"
     },
     "language_guard": {

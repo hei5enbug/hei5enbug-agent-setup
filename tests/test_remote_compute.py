@@ -661,7 +661,7 @@ def test_SSH_출력을_읽으려면_작업_트리_대신_터미널_핸들이_필
     assert "requires --terminal" in str(error.value)
 
 
-def test_메모리_부족으로_대기하기_전에_원격_실행_규칙을_읽는다():
+def test_세션_시작이_메모리_부족으로_막히면_원격_실행과_차단_규칙을_따른다():
     # given
     instructions = ROOT / "instructions"
 
@@ -679,7 +679,9 @@ def test_메모리_부족으로_대기하기_전에_원격_실행_규칙을_읽�
         "If the peak exceeds the memory recommendation, read [remote compute](remote-compute.md)"
         " and combine any questions." in guidance["implementation-delegation.md"]
     )
-    for name in ("cross-repository.md", "orca-groups.md"):
-        assert "read [remote compute](remote-compute.md) before waiting" in guidance[name]
+    assert "follow [remote compute](remote-compute.md)" in guidance["cross-repository.md"]
+    assert "follow the low-memory rule in [Session placement](cross-repository.md#session-placement)" in guidance["orca-groups.md"]
+    assert "Report only the blocked task and continue independent work. Do not poll memory." in guidance["cross-repository.md"]
+    assert "names a paired environment with room, start the session there now without asking" in guidance["remote-compute.md"]
     assert "orca-worktree-status.md#cleanup-when-the-task-ends" in guidance["remote-compute.md"]
     assert "Keep any workspace with unpushed work" in guidance["remote-compute.md"]

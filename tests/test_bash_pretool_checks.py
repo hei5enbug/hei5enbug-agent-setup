@@ -392,15 +392,15 @@ def test_최신_프롬프트는_같은_문장에서_모델_사용을_부정하�
     ("yes", "Use claude-fable-5-2 once?", None, True),
     ("yes, use claude-fable-5-2", "Use claude-fable-5-2 once?", None, True),
     ("Use Sonnet", "Use claude-fable-5-2 once?", None, False),
-    ("yes, use claude-fable-5-2", "Use claude-fable-5-2 once?", "Classify demo-b.", False),
-    ("yes, use claude-fable-5-2", "Which task should run?", None, False),
+    ("yes, use claude-fable-5-2", "Use claude-fable-5-2 once?", "Classify demo-b.", True),
+    ("yes, use claude-fable-5-2", "Which task should run?", None, True),
     ("No, do not use claude-fable-5-2", "Use claude-fable-5-2 once?", None, False),
     ("No", "Use claude-fable-5-2 once?", None, False),
 ])
-def test_질문_창에서_모델을_명시한_최신_답변이_실행을_승인하면_통과한다(
+def test_질문_창에서_모델을_명시한_답변이_실행을_승인하면_통과한다(
     registered_bash, answer, question, later_prompt, allowed,
 ):
-    """모델을 지정한 질문의 선택지나 자유 입력 답변이 승인하고 그 뒤에 프롬프트가 없으면 통과한다."""
+    """모델을 지정한 질문의 선택지나 자유 입력 답변이 승인하면 이후 프롬프트가 있어도 통과한다."""
     # Given
     host, run = registered_bash
     entries = [reserved_prompt(host, NO_MODEL_PROMPT), *reserved_dialog(host, answer, question)]
@@ -430,7 +430,7 @@ def test_질문_창에서_나중에_다른_모델을_고르면_이전_승인을_
     ("No, do not use claude-fable-5-2", "retained_context", None, False),
     ("Yes, use claude-fable-5-2", "response_item", None, False),
     ("Yes, use claude-fable-5-2", "retained_context", "before answer", False),
-    ("Yes, use claude-fable-5-2", "retained_context", "after answer", False),
+    ("Yes, use claude-fable-5-2", "retained_context", "after answer", True),
 ])
 def test_확인된_exec_대화에서_명시적으로_승인한_모델의_실행을_허용한다(
     registered_bash, answer, source, later_prompt, allowed,
@@ -593,3 +593,17 @@ def test_엔터워크트리_입력은_합친_훅_없이_오르카_배치_훅_자
     # then
     output = json.loads(result.stdout)["hookSpecificOutput"]
     assert result.returncode == 0 and output["permissionDecision"] == "deny"
+
+
+@pytest.mark.parametrize(("prompt", "allowed"), [
+    ("Fable", False), ("What is Fable?", False), ("Fable 써도 돼?", False),
+    ("Fable 사용해 주세요", True), ("Astra 말고 Fable 써줘", True),
+])
+def test_직접_CLI는_사용을_명확히_요청한_모델만_실행한다(registered_bash, prompt, allowed):
+    """이름이나 질문만으로 허용하지 않고 명확한 사용 요청만 허용한다."""
+    # Given
+    host, run = registered_bash
+    # When
+    reasons = run(RESERVED_CLAUDE, [reserved_prompt(host, prompt)])
+    # Then
+    assert bool(reasons) is not allowed
