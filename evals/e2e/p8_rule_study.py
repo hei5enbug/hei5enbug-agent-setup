@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import subprocess
 from pathlib import Path
 
-from harness import rule_groups
+from harness import rule_groups, verdict
 
 ROOT = Path(__file__).resolve().parents[2]
 REVISION = "01dead858e30e01eeae5e54fd441934b031e6750"
@@ -77,6 +78,144 @@ def disposition(mapped: list[str], stock: dict[str, bool | None], plugin: dict[s
     return "not yet measured", "Codex removal runs are eligible; both runs and the other host remain necessary", True
 
 
+def _required_checks(task_id: str) -> set[str] | None:
+    if task_id not in TASKS:
+        return None
+    try:
+        definition = json.loads((ROOT / "evals/e2e/tasks" / f"{task_id}.json").read_text())
+        return {check["id"] for check in definition["checks"] if check["required"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _attempts(rows: object, tasks: dict[str, set[str]], baseline: bool) -> tuple[str, dict]:
+    if not isinstance(rows, list):
+        return "missing", {}
+    collected = {task: {host: [] for host in verdict.HOSTS} for task in tasks}
+    seen = set()
+    failed, missing = False, False
+    for row in rows:
+        if not isinstance(row, dict):
+            return "missing", {}
+        if baseline and row.get("variant") != "p8-plugin":
+            continue
+        case, host, rep = row.get("case"), row.get("host"), row.get("rep")
+        if case not in tasks:
+            if baseline:
+                continue
+            return "missing", {}
+        if host not in verdict.HOSTS or type(rep) is not int or rep < 1 or (case, host, rep) in seen:
+            return "missing", {}
+        seen.add((case, host, rep))
+        checks, passed = row.get("checks"), row.get("passed")
+        if passed is False or (isinstance(checks, dict) and any(checks.get(key) is False for key in tasks[case])):
+            failed = True
+        if (("measured" in row and row["measured"] is not True) or type(passed) is not bool or not isinstance(checks, dict)
+                or any(type(checks.get(key)) is not bool for key in tasks[case])
+                or any((value := verdict.number(row.get(measure))) is None or not math.isfinite(value)
+                       for measure in verdict.MEASURES)):
+            missing = True
+        collected[case][host].append(row)
+    for task in tasks:
+        host_reps = [{row["rep"] for row in collected[task][host]} for host in verdict.HOSTS]
+        if host_reps[0] != host_reps[1] or any(not ({1} if baseline else {1, 2}) <= reps for reps in host_reps):
+            missing = True
+    if failed and (not baseline or not missing):
+        return "failed", collected
+    return ("missing" if missing else "ok"), collected
+
+
+def evaluate_both_hosts(record: dict) -> list[dict]:
+    """Return group decisions from recorded checks and attempts without changing the record or task files."""
+    groups = record["comparison"]["groups"]
+    results = [dict(group) for group in groups]
+    eligible = []
+    for index, group in enumerate(groups):
+        result = results[index]
+        result["eligible_removal_both_hosts"] = False
+        mapped = group.get("mapped_checks")
+        if not isinstance(mapped, list) or not mapped:
+            result.update(verdict="kept as unmeasured", reason="No required check maps to this group")
+            continue
+        if (any(not isinstance(key, str) or key.count(":") != 1 for key in mapped)
+                or len(set(mapped)) != len(mapped)):
+            result.update(verdict="not yet measured", reason="A mapped check is invalid")
+            continue
+        names = {key.split(":", 1)[0] for key in mapped}
+        if len(names) > 3:
+            result.update(verdict="not yet measured", reason="Mapped checks span more than three tasks")
+            continue
+        if not isinstance(group.get("dependencies"), list):
+            result.update(verdict="not yet measured", reason="Dependency evidence is missing")
+            continue
+        if group["dependencies"]:
+            result.update(verdict="kept as needed", reason="Another rule, hook, or script relies on this group")
+            continue
+        tasks = {name: _required_checks(name) for name in names}
+        if any(required is None for required in tasks.values()) or any(
+            check not in tasks[task] for task, check in (key.split(":", 1) for key in mapped)
+        ):
+            result.update(verdict="not yet measured", reason="A mapped required check is unknown")
+            continue
+        stock_maps = [group.get(f"stock_{host}") for host in verdict.HOSTS]
+        if any(isinstance(values, dict) and any(values.get(key) is False for key in mapped) for values in stock_maps):
+            result.update(verdict="kept as needed", reason="A mapped check fails stock on a host")
+            continue
+        if any(not isinstance(group.get(f"{side}_{host}"), dict) for side in ("stock", "plugin")
+               for host in verdict.HOSTS):
+            result.update(verdict="not yet measured", reason="A mapped baseline check is missing")
+            continue
+        values = [group[f"{side}_{host}"].get(key) for side in ("stock", "plugin")
+                  for host in verdict.HOSTS for key in mapped]
+        if any(type(value) is not bool for value in values):
+            result.update(verdict="not yet measured", reason="A mapped baseline check is missing")
+            continue
+        if type(group.get("bytes")) is not int or group["bytes"] < 0:
+            result.update(verdict="not yet measured", reason="The group size is missing")
+            continue
+        eligible.append((index, tasks))
+    variant_groups = {}
+    for index, _ in eligible:
+        rows = groups[index].get("removal_runs")
+        names = {row.get("variant") for row in rows if isinstance(row, dict) and isinstance(row.get("variant"), str)} if isinstance(rows, list) else set()
+        if len(names) == 1:
+            variant_groups.setdefault(next(iter(names)), []).append(index)
+    eligible.sort(key=lambda entry: (-groups[entry[0]]["bytes"], str(groups[entry[0]].get("slug", ""))))
+    for order, (index, tasks) in enumerate(eligible):
+        result, group = results[index], groups[index]
+        if order >= 10:
+            result.update(verdict="not yet measured", reason="Only the ten largest eligible groups are compared")
+            continue
+        result["eligible_removal_both_hosts"] = True
+        rows = group.get("removal_runs")
+        variants = {row.get("variant") for row in rows if isinstance(row, dict) and isinstance(row.get("variant"), str)} if isinstance(rows, list) else set()
+        if (len(variants) != 1 or len(rows) == 0
+                or any(not isinstance(row, dict) or not isinstance(row.get("variant"), str) for row in rows)
+                or next(iter(variants), "") in {"", "p8-plugin", "p8-stock"}
+                or len(variant_groups.get(next(iter(variants), ""), [])) != 1):
+            result.update(verdict="not yet measured", reason="Removal attempts do not identify one unique removal variant")
+            continue
+        state, after = _attempts(group.get("removal_runs"), tasks, baseline=False)
+        if state == "failed":
+            result.update(verdict="kept as needed", reason="A required removal check failed")
+            continue
+        before_state, before = _attempts(record.get("runs"), tasks, baseline=True)
+        if state != "ok" or before_state == "missing":
+            result.update(verdict="not yet measured", reason="Complete distinct attempts on both hosts are required")
+            continue
+        compared = [verdict.case_verdict({"id": task, "before": before[task], "after": after[task]}) for task in tasks]
+        if any(item["quality"]["verdict"] == verdict.FAIL
+               or any(measure["verdict"] == verdict.FAIL for measure in item["measures"]) for item in compared):
+            result.update(verdict="kept as needed", reason="A host comparison failed")
+            continue
+        if any(item["quality"]["verdict"] != verdict.PASS
+               or any(measure["verdict"] != verdict.PASS for measure in item["measures"]) for item in compared):
+            result.update(verdict="not yet measured", reason="The host comparison needs more or different evidence")
+            continue
+        result.update(verdict="removed", reason="All required checks and both host-gap comparisons pass")
+    return results
+
+
 def build(run_root: Path, campaign: str, write_task_rules: bool = False) -> dict:
     texts = {name: subprocess.check_output(["git", "show", f"{REVISION}:{name}"], cwd=ROOT, text=True)
              for name in rule_groups.SESSION_FILES}
@@ -131,9 +270,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-root", type=Path, default=ROOT / "evals/.p8-runs/e2e")
     parser.add_argument("--campaign", default="p8-101")
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--both-host-record", type=Path, help="evaluate an existing record without changing it")
     parser.add_argument("--write-task-rules", action="store_true")
     args = parser.parse_args()
+    if args.both_host_record:
+        if args.out or args.write_task_rules:
+            parser.error("--both-host-record is read-only and cannot use --out or --write-task-rules")
+        record = json.loads(args.both_host_record.read_text(encoding="utf-8"))
+        print(json.dumps(evaluate_both_hosts(record), ensure_ascii=False, indent=2))
+        return
+    if not args.out:
+        parser.error("--out is required for the Codex study build")
     result = build(args.run_root, args.campaign, args.write_task_rules)
     args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps({"groups": len(result["groups"]),
