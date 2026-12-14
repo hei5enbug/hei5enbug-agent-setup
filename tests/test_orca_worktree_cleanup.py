@@ -273,6 +273,21 @@ def test_제거하면_사용자에게_한_줄을_먼저_보이고_다음_프롬�
     assert "Orca cleanup" not in json.dumps(again.output)
 
 
+def test_조정_세션이_실행에_묶여_있어도_Dispatch를_전체_범위로_읽어_병합된_워크트리를_지운다(world):
+    # given
+    wt = world.r1()
+    state = world.state()
+    state["bound_run"] = "run_demo"
+    state["bound_cwd"] = str(world.repo)
+    world.save_state(state)
+    world.env["ORCA_WORKTREE_ID"] = "demo-a::/tmp/work/repo"
+    # when
+    world.end_turn()
+    # then
+    assert not world.present(wt)
+    assert "dispatch" not in world.reasons().values()
+
+
 def test_워커의_터미널이_열려_있으면_작업이_끝나_보여도_아무것도_닫거나_지우지_않는다(world):
     # given
     wt = world.r1()

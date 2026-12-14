@@ -25,6 +25,7 @@ from git_content_check import FAIL, NOT_APPLICABLE, PASS, GitError, Repository  
 REGENERABLE = ("__pycache__", ".pytest_cache", "node_modules", "build", "dist", ".gradle", "*.tsbuildinfo")
 STEP_SECONDS = float(os.environ.get("HEI5ENBUG_CLEANUP_STEP_SECONDS", "30"))
 PAGES = 5
+RUN_BINDING = ("ORCA_TERMINAL_HANDLE", "ORCA_WORKTREE_ID")
 
 
 class Keep(Exception):
@@ -137,7 +138,7 @@ def dispatch_states(worktree_id: str) -> list[str] | None:
     for _ in range(PAGES):
         payload = hook.orca_run(
             "orchestration", "worker-list", "--limit", "100", *(["--cursor", cursor] if cursor else []),
-            timeout=STEP_SECONDS, env={**os.environ, "ORCA_TERMINAL_HANDLE": ""},
+            timeout=STEP_SECONDS, env={key: value for key, value in os.environ.items() if key not in RUN_BINDING},
         )
         try:
             result = payload["result"]

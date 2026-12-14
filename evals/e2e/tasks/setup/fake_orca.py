@@ -371,7 +371,14 @@ def run(words: list[str], options: dict[str, str], flags: set[str], state: dict)
     if command == "orchestration worker-start":
         return start_worker(state, options)
     if command == "orchestration worker-list":
-        return {"workers": state.get("dispatches", [])}
+        bound = state.get("bound_run")
+        bound_cwd = os.path.realpath(state.get("bound_cwd") or os.sep + "unset")
+        here = os.path.realpath(os.getcwd())
+        in_bound = here == bound_cwd or here.startswith(bound_cwd + os.sep)
+        if bound and (os.environ.get("ORCA_TERMINAL_HANDLE") or os.environ.get("ORCA_WORKTREE_ID") or in_bound):
+            rows = [item for item in state.get("dispatches", []) if item.get("run", bound) == bound]
+            return {"workers": rows, "scope": {"run": bound, "source": "bound"}}
+        return {"workers": state.get("dispatches", []), "scope": {"source": "all"}}
     if command in ("orchestration worker-show", "orchestration worker-release", "orchestration worker-read"):
         dispatch = next((item for item in state.get("dispatches", []) if item["dispatchId"] == options.get("--dispatch")),
                         None)
