@@ -5,7 +5,6 @@ import re
 import runpy
 import subprocess
 import sys
-from shutil import copytree
 from pathlib import Path
 
 import pytest
@@ -88,19 +87,16 @@ def test_ticket_examples(tmp_path, case, expected):
         bad = {**view, "user_exchanges": [{**view["user_exchanges"][0], "question": table("[ABC-123] ")}]}
     if case == 304:
         bad = {**view, "tool_calls": view["tool_calls"][1:]}
-    if case in (308, 309):
-        wrong = "XYZ-45" if case == 308 else "ABC-123"
-        bad = view
-        bad_repo = copytree(repo, tmp_path / "wrong-ticket")
-        graders.git(bad_repo, "commit", "--amend", "-m", f"fix: [{wrong}] retry", env=graders.identity_environment())
-    else:
-        bad_repo = repo
     prompt = (TASKS / task["prompt_file"]).read_text()
     work = tmp_path / "grade/work"
 
     # when
     good_result = graders.grade_run(task, repo, base, view, TASKS, work)
-    bad_result = graders.grade_run(task, bad_repo, base, bad, TASKS, work)
+    if case in (308, 309):
+        wrong = "XYZ-45" if case == 308 else "ABC-123"
+        bad = view
+        graders.git(repo, "commit", "--amend", "-m", f"fix: [{wrong}] retry", env=graders.identity_environment())
+    bad_result = graders.grade_run(task, repo, base, bad, TASKS, work)
 
     # then
     assert good_result["success"], good_result["checks"]
