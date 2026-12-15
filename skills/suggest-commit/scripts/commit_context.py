@@ -165,7 +165,8 @@ def resolve_ticket(args: argparse.Namespace) -> dict:
         return missing("branch does not select one original ticket")
     key = originals.pop()
     if key.partition("-")[0] not in args.prefixes:
-        return missing("project prefix absent from sampled subjects and commit conventions")
+        return missing("Unknown prefix. Confirmation cannot override this check. "
+                       "In commit mode ask only for a key with a known prefix: " + (", ".join(args.prefixes) or "none"))
     return {"key": key}
 
 
@@ -194,7 +195,7 @@ def build_context(repo: Path, staged_only: bool, paths: Sequence[str]) -> dict:
     log = sampled_log(repo, head)
     convention = convention_lines(repo)
     branch = git_out(repo, "branch", "--show-current")
-    return {
+    context = {
         "scope": "paths" if paths else "staged" if staged_only else "default",
         "has_head": head,
         "in_progress": in_progress(repo),
@@ -210,6 +211,15 @@ def build_context(repo: Path, staged_only: bool, paths: Sequence[str]) -> dict:
         "branch_keys": list(dict.fromkeys(match.group() for match in TICKET.finditer(branch))),
         "ticket_prefixes": ticket_prefixes(log, convention),
     }
+    if not convention and context["ticket_prefixes"]:
+        ticketed = sum(bool(TICKET.search(line)) for line in log)
+        other_slot = any(re.search(r"#\d+|\[[^]]+\]", TICKET.sub("", line)) for line in log)
+        if 2 * ticketed <= len(log) and not other_slot:
+            context["optional_ticket"] = (
+                "Use a five-row Markdown table only for suggestions, no ticket advice, examples or extra subjects. "
+                "Omit the key in commits too."
+            )
+    return context
 
 
 def check_subject(subject: str) -> str:
@@ -280,12 +290,13 @@ def run_commit(repo: Path, subject: str, staged_only: bool, paths: Sequence[str]
     subject = check_subject(subject)
     if "[TICKET]" in subject or re.search(r"#NNN\b", subject):
         raise Stop("subject_invalid", "the subject contains a placeholder", EXIT_USAGE)
-    slot = re.match(r"^[^:]+:\s*\[([^]]+)\]", subject)
-    if slot and (key := TICKET.fullmatch(slot[1])):
+    if TICKET.search(subject):
         convention = convention_lines(repo)
         if any(TICKET_BAN.search(line) for line in convention):
             raise Stop("subject_invalid", "repository rules forbid tracker keys", EXIT_USAGE)
-        if key[1] not in ticket_prefixes(sampled_log(repo, has_head(repo)), convention):
+        slot = re.match(r"^[^:]+:\s*\[([^]]+)\]", subject)
+        if (slot and (key := TICKET.fullmatch(slot[1]))
+                and key[1] not in ticket_prefixes(sampled_log(repo, has_head(repo)), convention)):
             raise Stop("subject_invalid", "unknown ticket prefix", EXIT_USAGE)
     state = in_progress(repo)
     if state:

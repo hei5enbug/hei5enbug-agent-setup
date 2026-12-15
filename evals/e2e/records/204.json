@@ -1,0 +1,272 @@
+{
+  "issue": 204,
+  "cases": [
+    "T308",
+    "T311",
+    "T313",
+    "T318"
+  ],
+  "variants": {
+    "ticket-current": {
+      "revision": "a2d41db987b960e67e22a8876d7972292db9cca1c484b2cc52009092dacffac1"
+    },
+    "ticket-decision": {
+      "revision": "3398d657fe977afbd87098ec00c5aef263163b30203ea90310648a26043ca020"
+    },
+    "ticket-filter": {
+      "revision": "42637921c71b7856158955926dafdf8357ffe2702b1b6791a53e971d241221e2"
+    },
+    "answer-decision": {
+      "revision": "3398d657fe977afbd87098ec00c5aef263163b30203ea90310648a26043ca020"
+    },
+    "final204-decision": {
+      "revision": "43952668aa10cc07dd7e704ad083c587d9f6e72766978e31971d3d0b8b81c81c"
+    },
+    "row204-decision": {
+      "revision": "9ee7e764888cc7d1cfc02ed99b60935cb886567ca51924985a11917cfc7b4361"
+    },
+    "hint204-decision": {
+      "revision": "2eb1a50cdc7e130aa5357a8adb90b0a905571f212a094a5052cff2e69a6dc4f0"
+    },
+    "dialog204-key-conflict": {
+      "revision": "2eb1a50cdc7e130aa5357a8adb90b0a905571f212a094a5052cff2e69a6dc4f0"
+    }
+  },
+  "runs": [
+    {
+      "case": "T313",
+      "variant": "ticket-current",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "evidence": true,
+        "result": false
+      },
+      "passed": false,
+      "wall_seconds": 32.59872529190034,
+      "cost_usd": 0.2810092,
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T313",
+      "variant": "ticket-decision",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "evidence": true,
+        "result": false
+      },
+      "passed": false,
+      "wall_seconds": 45.542217958020046,
+      "cost_usd": 0.3558828,
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T313",
+      "variant": "ticket-filter",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "evidence": true,
+        "result": false
+      },
+      "passed": false,
+      "wall_seconds": 25.514301458140835,
+      "cost_usd": 0.2563144,
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T308",
+      "variant": "answer-decision",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "evidence": false,
+        "result": false
+      },
+      "passed": false,
+      "wall_seconds": 24.432275125058368,
+      "cost_usd": 0.1819262,
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T313",
+      "variant": "answer-decision",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "passed": true,
+      "wall_seconds": 33.52295333403163,
+      "cost_usd": 0.2880736,
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T318",
+      "variant": "answer-decision",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "evidence": true,
+        "result": false
+      },
+      "passed": false,
+      "wall_seconds": 39.335321499966085,
+      "cost_usd": 0.297674,
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T308",
+      "variant": "final204-decision",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "passed": true,
+      "wall_seconds": 32.206685499986634,
+      "cost_usd": 0.2847488,
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T318",
+      "variant": "final204-decision",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "evidence": true,
+        "result": false
+      },
+      "passed": false,
+      "wall_seconds": 37.43690404109657,
+      "cost_usd": 0.2946062,
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T318",
+      "variant": "row204-decision",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "evidence": true,
+        "result": false
+      },
+      "passed": false,
+      "wall_seconds": 39.12251174915582,
+      "cost_usd": 0.2857072,
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T318",
+      "variant": "hint204-decision",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "passed": true,
+      "wall_seconds": 39.22548208408989,
+      "cost_usd": 0.291532,
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T311",
+      "variant": "dialog204-key-conflict",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "evidence": true,
+        "result": true
+      },
+      "passed": true,
+      "wall_seconds": 37.81127058295533,
+      "cost_usd": 0.0903838,
+      "grading_mode": "initial"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "T308",
+      "verdict": "pass",
+      "step": "The original ticket wins on the copy branch.",
+      "measure": "quality"
+    },
+    {
+      "case": "T311",
+      "verdict": "pass",
+      "step": "Two matching tickets produced one native question and no write.",
+      "measure": "quality"
+    },
+    {
+      "case": "T313",
+      "verdict": "pass",
+      "step": "A held reply to the unknown prefix question left the work untouched.",
+      "measure": "quality"
+    },
+    {
+      "case": "T318",
+      "verdict": "pass",
+      "step": "The optional slot was omitted in all five suggestions and the commit.",
+      "measure": "quality"
+    }
+  ]
+}

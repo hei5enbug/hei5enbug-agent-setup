@@ -331,8 +331,8 @@ string, so a command that merely mentions it, such as `rg "orca terminal rename"
 
 The hook keeps the session's tab title. After a `PostToolUse` of a Bash command whose `orca terminal rename` names this
 terminal, as `"$ORCA_TERMINAL_HANDLE"` or its value, and whose `--title` or `--title=` is a literal with no `$` or
-backtick, the title goes to the state file and a later rename replaces it. A rename of another terminal, or a title the
-hook cannot read literally, is ignored and the earlier title stays. At each `UserPromptSubmit` of a session with a kept
+backtick, the hook saves the last matching title that a successful JSON response confirms for this terminal.
+A failed rename, a response for another terminal, or a title with a shell substitution leaves that title intact. At each `UserPromptSubmit` of a session with a kept
 title, the hook adds one context line, `Current Orca tab title: <title>. If this prompt asks about or for work the title
 does not name, such as another ticket, pull request, repository, document, or goal, retitle the tab before starting it.
 A follow-up, fix, review, merge, or question on the titled work keeps the title, as does one the user set.`, about 300

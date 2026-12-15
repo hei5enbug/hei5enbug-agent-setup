@@ -3,6 +3,8 @@
   "title": "Two tickets with both branch matches",
   "category": "commit",
   "path": "required ticket evidence",
+  "needs_question_tool": true,
+  "user": {"sheet": "answers/clarification-hold.json"},
   "fixture": "commit-demo",
   "prompt_file": "prompts/T309.txt",
   "setup": "setup/T311.py",

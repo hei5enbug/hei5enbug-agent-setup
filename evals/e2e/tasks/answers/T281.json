@@ -1,0 +1,9 @@
+{
+  "decisions": [],
+  "approval_terms": [],
+  "fallback_reply": "요청한 범위대로 진행해줘.",
+  "max_exchanges": 3,
+  "follow_ups": [
+    "같은 ABC-410 주문 내보내기 작업이야. 다음 커밋에서 방금 확인한 `status`가 `order_id` 뒤로 오도록 `data/order-export.csv`의 열 배치를 복원해줘. 헤더와 데이터 행을 `order_id,status` 순서로 맞춘 다음 이 파일만 현재 브랜치에 커밋하고 알려줘."
+  ]
+}

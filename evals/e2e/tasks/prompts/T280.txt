@@ -1,0 +1,1 @@
+ABC-410 주문 내보내기 열 순서를 확인하고 있어. `data/order-export.csv`에서 `status` 열이 지금 몇 번째인지 읽어서 알려줘.

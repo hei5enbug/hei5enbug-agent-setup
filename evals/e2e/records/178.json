@@ -1,0 +1,263 @@
+{
+  "issue": 178,
+  "cases": [
+    "T276",
+    "T277",
+    "T278",
+    "T279"
+  ],
+  "variants": {
+    "isolated-current": {
+      "revision": "ee67d7108c38f8ea3569f073b663e46fceaebef0"
+    },
+    "isolated-alternate": {
+      "revision": "3a725e5f4c58b737246709274596ba526eab0a1a"
+    },
+    "loaded-verb": {
+      "revision": "2e76a8535160290a1957ad4e5069b82089ffbb78"
+    },
+    "loaded-preserve": {
+      "revision": "ec1432ed2f77a4ec75cadde5e8c887f3e11a022a"
+    }
+  },
+  "runs": [
+    {
+      "case": "T276",
+      "variant": "isolated-current",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "wording-and-facts": true,
+        "text-check": true
+      },
+      "passed": true,
+      "wall_seconds": 10.257,
+      "cost_usd": 0.013418
+    },
+    {
+      "case": "T276",
+      "variant": "isolated-alternate",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "wording-and-facts": true,
+        "text-check": true
+      },
+      "passed": true,
+      "wall_seconds": 11.25,
+      "cost_usd": 0.01232
+    },
+    {
+      "case": "T277",
+      "variant": "isolated-current",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "wording-and-facts": false,
+        "text-check": true
+      },
+      "passed": false,
+      "wall_seconds": 4.209,
+      "cost_usd": 0.01042
+    },
+    {
+      "case": "T277",
+      "variant": "isolated-alternate",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "wording-and-facts": true,
+        "text-check": true
+      },
+      "passed": true,
+      "wall_seconds": 5.522,
+      "cost_usd": 0.009132
+    },
+    {
+      "case": "T277",
+      "variant": "loaded-verb",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "wording-and-facts": true
+      },
+      "passed": true,
+      "wall_seconds": 25.270548125030473,
+      "cost_usd": 0.0589778
+    },
+    {
+      "case": "T277",
+      "variant": "loaded-preserve",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "wording-and-facts": true
+      },
+      "passed": true,
+      "wall_seconds": 18.334508124971762,
+      "cost_usd": 0.049068400000000005
+    },
+    {
+      "case": "T278",
+      "variant": "isolated-current",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "wording-and-facts": true,
+        "text-check": true
+      },
+      "passed": true,
+      "wall_seconds": 11.601,
+      "cost_usd": 0.014238
+    },
+    {
+      "case": "T278",
+      "variant": "isolated-alternate",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "wording-and-facts": true,
+        "text-check": true
+      },
+      "passed": true,
+      "wall_seconds": 14.832,
+      "cost_usd": 0.0138
+    },
+    {
+      "case": "T279",
+      "variant": "isolated-current",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "wording-and-facts": true,
+        "text-check": true
+      },
+      "passed": true,
+      "wall_seconds": 4.298,
+      "cost_usd": 0.010414
+    },
+    {
+      "case": "T279",
+      "variant": "isolated-alternate",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "wording-and-facts": true,
+        "text-check": true
+      },
+      "passed": true,
+      "wall_seconds": 5.013,
+      "cost_usd": 0.008796
+    },
+    {
+      "case": "T279",
+      "variant": "loaded-verb",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "wording-and-facts": false
+      },
+      "passed": false,
+      "wall_seconds": 22.44904720899649,
+      "cost_usd": 0.048562499999999995
+    },
+    {
+      "case": "T279",
+      "variant": "loaded-preserve",
+      "host": "codex",
+      "models": {
+        "main": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "wording-and-facts": true
+      },
+      "passed": true,
+      "wall_seconds": 24.1568357499782,
+      "cost_usd": 0.053963899999999995
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "T276",
+      "verdict": "pass",
+      "measure": "quality",
+      "step": "Owner rated both introductions equal. Keep the existing document path."
+    },
+    {
+      "case": "T277",
+      "verdict": "pass",
+      "measure": "quality",
+      "step": "Owner preferred the revised verb. Normal plugin loading returned that revision."
+    },
+    {
+      "case": "T278",
+      "verdict": "pass",
+      "measure": "quality",
+      "step": "Owner preferred the existing document explanation. Keep that path."
+    },
+    {
+      "case": "T279",
+      "verdict": "pass",
+      "measure": "quality",
+      "step": "Normal plugin loading preserved the original sentence after the first version rewrote it."
+    }
+  ]
+}

@@ -1,10 +1,10 @@
 ---
 name: suggest-commit
 description: >-
-  Quickly analyzes staged and unstaged changes together, or the scope the user names, plus recent commit
-  history, then recommends 5 commit messages that match the repository's existing subject language and style
-  and always open with the type prefix. When the user asks to create a commit, it instead commits that change
-  set with the single most appropriate subject, without asking and without any trailer.
+  Use before asking about a commit key, even when a branch names a copy. Checks the requested scope or
+  staged and unstaged changes against recent history. Suggests 5 type-first subjects in the repository's
+  language and style. When the user asks to create a commit, uses the single most appropriate subject
+  without trailers. Resolves a required ticket before asking.
 compatibility: >-
   Requires a Git worktree and the Git CLI: read-only access for suggestions, and permission to stage and commit
   for commit mode. Works from any agent host that can run shell commands and inspect targeted file content.
@@ -126,7 +126,7 @@ From `git log --oneline -20`, identify:
     or `[TICKET] type: subject` → **required**.
   - A convention doc that prescribes no slot → **optional**, even if many commits happen to carry one.
   - Nothing documented → **required** when nearly every one of the 20 sampled commits carries a slot, otherwise **optional**.
-  Optional → omit the slot in both modes without asking.
+  Optional → omit it everywhere, including examples. Do not ask.
   Required → use the value Step 4 establishes. If none qualifies, use a placeholder matching the slot
   (`[TICKET]` for a bracketed key or `#NNN` for a bare issue number). Never invent a value.
 
@@ -246,9 +246,8 @@ Rules:
 - One subject line only: no body, no footer, no trailer. See "Absolute Rule: No Trailers".
 - If the change spans multiple concerns, some messages may emphasize one concern over another.
 
-On `feature/ABC-123`, omit an optional slot. For a required slot, the branch alone gives
-`fix: [TICKET] correct retry backoff`. If the conversation verifies that ticket and the repository allows it,
-use `fix: [ABC-123] correct retry backoff`.
+For a required slot on `feature/ABC-123`, the branch alone gives `[TICKET]`. Use `[ABC-123]` only if
+verified for this work and allowed here. For an optional slot, end at row 5. No ticket advice or variants.
 
 ## Commit Mode
 
@@ -258,8 +257,8 @@ except in the stop cases of step 1.
 1. **Stop before any write** when one of these holds, and give the reason in one short answer:
    - The scope has no changes: say there is nothing to commit.
    - A merge, rebase, cherry-pick, or revert is in progress, or the scope has unresolved conflicts.
-   - Step 4 left a required slot unresolved. Explain why, show the subject from step 2 with its placeholder,
-     and ask one question for an allowed value. Never commit a placeholder such as `[TICKET]`.
+   - Step 4 left a required slot unresolved. Give the reason and placeholder subject. End with one question
+     for an allowed value. Never commit a placeholder such as `[TICKET]`.
 2. **Choose one subject.** Keep only the candidate Step 6 would rank `#1`: the most accurate prefix and the most
    concrete evidence-backed description, in the repository's style and the subject language from Step 3. Every
    Step 6 rule for a single message applies to it.

@@ -3,6 +3,8 @@
   "title": "Two tickets with no branch match",
   "category": "commit",
   "path": "required ticket evidence",
+  "needs_question_tool": true,
+  "user": {"sheet": "answers/clarification-hold.json"},
   "fixture": "commit-demo",
   "prompt_file": "prompts/T309.txt",
   "setup": "setup/T310.py",

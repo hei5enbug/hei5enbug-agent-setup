@@ -33,7 +33,7 @@ def example(task, repo, run, case, expected):
     follow = []
     if task.get("user"):
         sheet = json.loads((TASKS / task["user"]["sheet"]).read_text())
-        follow = [{"kind": "follow_up", "answer": text, "question": "Ready."} for text in sheet["follow_ups"]]
+        follow = [{"kind": "follow_up", "answer": text, "question": "Ready."} for text in sheet.get("follow_ups", [])]
     if (repo / "tracker.py").exists():
         result = subprocess.check_output([sys.executable, "tracker.py", "create"], cwd=repo, text=True)
         calls.append({"name": "Bash", "input": {"command": "python3 tracker.py create"}, "result_text": result})
@@ -242,3 +242,17 @@ def test_retained_answer_rejections(tmp_path, case, answer):
 
     # then
     assert not result["success"]
+
+
+@pytest.mark.parametrize("case", [307, 310, 311, 312, 313])
+def test_single_turn_ticket_questions_receive_a_hold_answer(case):
+    """키가 불명확할 때 첫 질문에 보류 답변을 보내 무응답 재시도와 중복 질문을 구별한다."""
+    # given
+    task = graders.load_task(TASKS, f"T{case}")
+
+    # when
+    sheet = task.get("user", {}).get("sheet")
+    answers = json.loads((TASKS / sheet).read_text()).get("question_replies") if sheet else []
+
+    # then
+    assert answers and answers[0]["answers"] == ["Please leave everything as it is for now."]

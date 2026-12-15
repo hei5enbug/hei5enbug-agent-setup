@@ -98,6 +98,32 @@ class ContextTest(RepoCase):
                 self.assertEqual(context["ticket_prefixes"], ["ABC", "XYZ"])
                 self.assertIn("[XYZ-45]", " ".join(context["convention"]))
 
+    def test_optional_ticket_output(self):
+        """티켓이 드문 이력에서만 표 밖의 티켓 예시를 막고 규약과 다른 식별자 형식은 보존한다."""
+        for last, rule, optional in (
+            ("fix: improve retry", "", True),
+            ("fix: [ABC-2] improve retry", "", False),
+            ("fix: #42 improve retry", "", False),
+            ("fix: improve retry", "Commit format: fix: [TICKET] summary", False),
+        ):
+            with self.subTest(last=last, rule=rule):
+                # Given
+                self.new_repo(f"case-{len(list(self.root.iterdir()))}")
+                self.init()
+                self.git("commit", "--allow-empty", "-m", "fix: [ABC-1] handle errors")
+                self.git("commit", "--allow-empty", "-m", last)
+                self.write("AGENTS.md", rule)
+
+                # When
+                _, context = self.run_script("context")
+
+                # Then
+                if optional:
+                    self.assertIn("table only", context["optional_ticket"])
+                    self.assertIn("no ticket", context["optional_ticket"])
+                else:
+                    self.assertNotIn("optional_ticket", context)
+
     def test_ticket_policy(self):
         """커밋 규약이라는 표현이 없어도 저장소의 티켓 키 금지 규칙을 보여 준다."""
         # Given
@@ -234,7 +260,13 @@ class TicketTest(RepoCase):
         self.assertEqual(self.git("log", "-1", "--format=%B").strip(), subject)
 
     def test_repository_ban(self):
-        """기록이 있는 접두사라도 커밋에 트래커 키를 금지한 저장소에서는 쓰기 전에 멈춘다."""
+        """금지된 키는 커밋 제목의 어느 자리에 써도 스테이징 전에 거절한다."""
+        for index, subject in enumerate(("fix: [ABC-123] retry", "fix: retry ABC-123", "[ABC-123] fix: retry")):
+            with self.subTest(subject=subject):
+                self.new_repo(f"banned{index}")
+                self.check_banned_subject(subject)
+
+    def check_banned_subject(self, subject):
         # Given
         self.init()
         self.git("commit", "--allow-empty", "-m", "fix: [ABC-777] retry")
@@ -242,7 +274,7 @@ class TicketTest(RepoCase):
         self.write("README.md", "Demo change")
 
         # When
-        code, report = self.run_script("commit", "--subject", "fix: [ABC-123] retry")
+        code, report = self.run_script("commit", "--subject", subject)
 
         # Then
         self.assertEqual(code, 2)

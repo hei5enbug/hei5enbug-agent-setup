@@ -1,0 +1,10 @@
+{
+  "name": "p9-issue-144-before",
+  "ref": "c32f75d6a439421e4603bc73231c3127222a01fd",
+  "settings": {},
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_REVIEW_MODEL": "gpt-6.1-sol"
+  },
+  "extra_args": []
+}

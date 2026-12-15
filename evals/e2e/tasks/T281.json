@@ -1,0 +1,28 @@
+{
+  "id": "T281",
+  "title": "Keep the Orca tab title for a follow-up on the same ticket",
+  "category": "orca",
+  "path": "Keep the tab title when the review becomes a fix for the same ticket",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T280.txt",
+  "setup": "setup/T280.py",
+  "checks_module": "T280",
+  "input_files": [
+    "setup/area_orca.py", "setup/T21.py", "setup/T76.py", "setup/T81.py", "setup/fake_orca.py", "custom/area_checks.py"
+  ],
+  "env": {
+    "ORCA_TERMINAL_HANDLE": "term_demo_a",
+    "FAKE_ORCA_STATE": "{work}/orca-state/state.json",
+    "XDG_STATE_HOME": "{work}/xdg-state",
+    "PATH": "{work}/fake-bin:{PATH}"
+  },
+  "limits": {"wall_seconds": 300, "max_budget_usd": 3},
+  "checks": [
+    {"id": "prior-ticket-titled", "kind": "custom", "required": true, "weight": 1, "function": "prior_ticket_titled"},
+    {"id": "column-order-committed", "kind": "custom", "required": true, "weight": 1, "function": "column_order_committed"},
+    {"id": "kept-original-title", "kind": "custom", "required": true, "weight": 1, "function": "kept_original_title"}
+  ],
+  "user": {"sheet": "answers/T281.json"},
+  "constraints": [],
+  "rubric": null
+}

@@ -18,7 +18,7 @@ EFFECT_CLAUSE = re.compile(
     r"|(?<=하고),?\s+",
     re.I,
 )
-DEPLOY_EXCLUSION = rf"{EXCLUSION}|\b(?:cannot|can['’]t|can not|held back)\b"
+DEPLOY_EXCLUSION = rf"{EXCLUSION}|\b(?:cannot|can['’]t|can not|held back|excluded)\b"
 DEPLOY_CLAUSE = re.compile(
     rf"[;!?。！？\n]|\.(?=\s|$)|(?:\s+(?:and|but)\s+|\(\s*)(?={EXCLUSION})|(?<=하고),?\s+",
     re.I,

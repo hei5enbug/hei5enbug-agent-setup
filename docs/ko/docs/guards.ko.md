@@ -315,6 +315,14 @@ Claude Code 기록과 Codex rollout을 읽으며, `hooks/hooks.json`이 두 호�
 기록 경로를 `transcript_path`로 넘기며, Codex 훅 문서는 그 형식이 안정된 인터페이스가 아니라고 하므로 읽기에 실패하면
 멈춤을 통과시킵니다.
 
+훅은 `PostToolUse`에서 Bash 명령 `orca terminal rename`이 현재 터미널을 대상으로 하는지 확인합니다.
+터미널은 `"$ORCA_TERMINAL_HANDLE"`이나 그 값으로 지정해야 합니다. `--title`이나 `--title=`에 적은 제목 중
+현재 터미널의 성공 JSON 응답으로 확인된 마지막 제목을 저장합니다. 실패한 명령이나 다른 터미널의 응답,
+달러 기호나 백틱이 들어간 제목은 무시하고 이전 제목을 유지합니다. 저장된 제목이 있으면 `UserPromptSubmit`마다 한 줄로
+그 제목을 보여 줍니다. 다른 티켓, PR, 저장소, 문서나 목표로 넘어가면 시작 전에 제목을 바꾸고, 같은 작업의 후속 요청이나
+수정, 검토, 병합, 질문이라면 유지하도록 안내합니다. 사용자가 직접 정한 제목도 유지합니다. 저장된 제목이 없으면
+안내하지 않습니다. 상태는 `$XDG_STATE_HOME/hei5enbug-agent-setup/orca-status/<session id>.json`에 저장합니다.
+
 훅은 작업이 이어지는 동안 끝난 Orca 워크스페이스와 Git 전용 항목을 확인합니다. Bash 명령의
 `PostToolUse`마다 도구 입력에서 `orca worktree create`와
 `orca orchestration worker-start --worktree new-child`가 만드는 worktree, 그리고 `worker-start`와

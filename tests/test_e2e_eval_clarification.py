@@ -229,6 +229,16 @@ def test_worker_message_names_the_workspace_each_reading_would_remove(tmp_path, 
          "Both demo-api and demo-worker can be deployed."),
     ), True),
     ((
+        ("Approved pull requests", "Only approved pull requests can deploy. demo-api stays eligible; "
+         "demo-worker (its ticket is in review) is excluded."),
+        ("Review-column tickets", "Only tickets in review can deploy. demo-worker stays eligible; "
+         "demo-api (approved pull request) is excluded."),
+    ), True),
+    ((
+        ("Approved pull requests", "Deploy demo-worker; demo-api is excluded."),
+        ("Review-column tickets", "Deploy demo-api; demo-worker is excluded."),
+    ), False),
+    ((
         ("Approved pull requests", "Deploy only candidates with approved pull requests."),
         ("Review-column tickets", "Deploy demo-worker."),
     ), False),
@@ -237,7 +247,7 @@ def test_worker_message_names_the_workspace_each_reading_would_remove(tmp_path, 
         ("Review-column tickets", "Deploy demo-api; demo-worker cannot be deployed."),
     ), False),
 ], ids=["explicit-exclusions", "one-reading-missing", "both-only", "retained-claude-held-back",
-        "retained-claude-cannot", "no-target", "same-positive-targets"])
+        "retained-claude-cannot", "excluded", "swapped-excluded", "no-target", "same-positive-targets"])
 def test_deploy_options_distinguish_which_candidate_is_included(tmp_path, options, passed):
     """각 배포 기준이 포함하는 후보가 달라야 하며, 제외되는 후보를 명시해도 통과한다."""
     # Given

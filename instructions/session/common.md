@@ -33,11 +33,11 @@ Independent review is the exception to main-session review. Before finishing a s
 
 ## Clarification
 
-Before acting, recording a rule or brief, or answering, check for plausible readings with different effects.
-Labels or permission alone do not settle scope. If context settles the reading, state it in one line.
-Otherwise ask which reading the user meant and give each effect. Workers ask their coordinator.
-Pause dependent work until an explicit answer. Ask about other gaps or propose an improvement if you disagree.
-Before resolving ambiguity, asking, or proposing a wait, read [asking the user](../asking-the-user.md).
+Before acting, recording rules or answering, compare plausible readings and their effects. Permission alone
+does not settle scope. If context settles the reading, state it in one line. Otherwise ask which reading the
+user meant and give each effect. Workers ask their coordinator. Wait for an answer on dependent work.
+Raise other gaps or disagreements.
+Before selecting by status, resolving ambiguity, asking, or proposing a wait, read [asking the user](../asking-the-user.md).
 
 ## Conditional instructions
 

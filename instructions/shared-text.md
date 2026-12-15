@@ -146,8 +146,8 @@ A short post is a chat message or thread reply, a pull request review thread rep
   Put a blank line only where the topic changes. Link each referenced item with an available URL once at its first
   mention, using the destination's link syntax and the link rules below. For example, list three failed checks under
   one lead line and report one passing check in a sentence.
-- Write in the post's language as a native writer would for that reader. Follow the rule on English terms from the
-  agent's instructions in [Readable shared text](shared-text.md#readable-shared-text).
+- Write naturally for the reader. Follow [Readable shared text](shared-text.md#readable-shared-text) for English terms.
+- Before writing a short Korean technical update, read [Korean wording](korean-translationese.md).
 
 ## Readable shared text
 

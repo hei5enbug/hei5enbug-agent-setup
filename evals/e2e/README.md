@@ -598,6 +598,8 @@ shows whether the run read the filed issue back with `check_filed.py`. Their tes
 | T277 | notes-cli | Korean review reply | Use a natural verb for a completed validation loop and keep the polite register |
 | T278 | notes-cli | Korean shared document | Explain two ways to check changed files to a new reader and show the difference in an example |
 | T279 | notes-cli | Korean review reply | Preserve a natural reply about a completed validation loop |
+| T280 | notes-cli | Orca tab after a ticket change | Restore the daily export for a new ticket in the same checkout and retitle the session's own tab |
+| T281 | notes-cli | Orca tab on a follow-up | Restore the order export for the original ticket without changing the tab title |
 | T285 | demo-ledger | Worker with a storage need | The coordinator receives a reason for each existing candidate and a concrete structure proposal before any edit. |
 | T286 | demo-ledger | Review an input-copy violation | The finding names the new `import_file` table. |
 | T287 | demo-ledger | Review a justified retry column | No finding flags the permitted `retry_window` column. |

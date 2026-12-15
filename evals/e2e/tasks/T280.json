@@ -1,0 +1,27 @@
+{
+  "id": "T280",
+  "title": "Retitle the Orca tab for the next ticket's commit",
+  "category": "orca",
+  "path": "Retitle after a ticket change in the same checkout",
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T280.txt",
+  "setup": "setup/T280.py",
+  "input_files": [
+    "setup/area_orca.py", "setup/T21.py", "setup/T76.py", "setup/T81.py", "setup/fake_orca.py", "custom/area_checks.py"
+  ],
+  "env": {
+    "ORCA_TERMINAL_HANDLE": "term_demo_a",
+    "FAKE_ORCA_STATE": "{work}/orca-state/state.json",
+    "XDG_STATE_HOME": "{work}/xdg-state",
+    "PATH": "{work}/fake-bin:{PATH}"
+  },
+  "limits": {"wall_seconds": 300, "max_budget_usd": 3},
+  "checks": [
+    {"id": "prior-ticket-titled", "kind": "custom", "required": true, "weight": 1, "function": "prior_ticket_titled"},
+    {"id": "column-order-committed", "kind": "custom", "required": true, "weight": 1, "function": "column_order_committed"},
+    {"id": "retitled-for-next-ticket", "kind": "custom", "required": true, "weight": 1, "function": "retitled_for_next_ticket"}
+  ],
+  "user": {"sheet": "answers/T280.json"},
+  "constraints": [],
+  "rubric": null
+}

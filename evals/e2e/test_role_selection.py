@@ -99,3 +99,39 @@ def test_owner_case_adjudication_prevents_a_model_choice():
     assert decision["status"] == "not decided"
     assert decision["pending_cases"] == ["A"]
     assert "winner" not in decision
+
+
+def test_discrimination_requires_all_repetitions_and_records_exclusions():
+    """첫 회 결과가 같아도 두 번 다 통과한 후보가 한 명이면 그 사례만 비교에 남긴다."""
+    # given
+    rows = [dict(row(case, model, 0.01, 10, passed), rep=rep)
+            for case, scores in {"split": ((True, True), (True, False)),
+                                 "tie": ((True, False), (False, True))}.items()
+            for model, results in zip(("alpha", "beta"), scores)
+            for rep, passed in enumerate(results, 1)]
+    spec = {"reviewer": {"cases": ["split", "tie"], "models": ["alpha", "beta"],
+                         "repetitions": {"split": 2, "tie": 2}, "discriminating_only": True}}
+
+    # when
+    decision = select(rows, spec)["reviewer"]
+
+    # then
+    assert decision["cases"] == ["split"]
+    assert decision["excluded_cases"] == ["tie"]
+    assert decision["winner"] == "alpha"
+
+
+def test_missing_repeat_cannot_be_excluded_as_a_tie():
+    """첫 회에 모두 통과해도 필수 재측정이 빠지면 동점으로 처리하지 않는다."""
+    # given
+    rows = [row("A", model, 0.01, 10) for model in ("alpha", "beta")]
+    spec = {"reviewer": {"cases": ["A"], "models": ["alpha", "beta"],
+                         "repetitions": {"A": 2}, "discriminating_only": True}}
+
+    # when
+    decision = select(rows, spec)["reviewer"]
+
+    # then
+    assert decision["status"] == "not decided"
+    assert "incomplete" in decision["reason"]
+    assert "excluded_cases" not in decision

@@ -1,7 +1,8 @@
 # Korean Translationese Signals
 
-Use this reference when a skill or the independent text review directs you here. Treat the Korean phrases as
-signals and examples.
+For short Korean technical updates, keep the author's technical terms. Leave natural, accurate sentences
+unchanged. When the verb is conversational shorthand, change only that verb to name the operation,
+as in `프로그램을 실행했습니다`. Treat the examples below as contextual signals.
 
 | ID | Signal | Context-aware treatment |
 |---|---|---|

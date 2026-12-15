@@ -215,10 +215,10 @@ class State:
         return self.save()
 
 
-def literal_rename_title(command: str) -> str | None:
-    """Return the title that the last `orca terminal rename` of this session's own terminal sets, if readable."""
+def literal_rename_titles(command: str) -> set[str]:
+    """Return the literal titles requested for this session's own terminal."""
     handle = os.environ.get("ORCA_TERMINAL_HANDLE")
-    found = None
+    found = set()
     for tokens in segments_of(command):
         arguments = orca_arguments(tokens)
         if arguments is None:
@@ -230,12 +230,16 @@ def literal_rename_title(command: str) -> str | None:
             continue
         title = " ".join(titles[-1].split())
         if title and "$" not in title and "`" not in title:
-            found = title
+            found.add(title)
     return found
 
 
-def rename_confirmed(output: str, title: str) -> bool:
-    """True when the output holds the JSON of an `orca terminal rename` that set `title`: result.rename.title."""
+def confirmed_title(output: str, titles: set[str]) -> str | None:
+    """Return the last successful rename of this tab matching a requested literal title."""
+    handle = os.environ.get("ORCA_TERMINAL_HANDLE")
+    if not handle or not titles:
+        return None
+    confirmed = None
     decoder = json.JSONDecoder()
     index = output.find("{")
     while index != -1:
@@ -244,18 +248,19 @@ def rename_confirmed(output: str, title: str) -> bool:
         except ValueError:
             index = output.find("{", index + 1)
             continue
-        result = data.get("result") if isinstance(data, dict) else None
+        result = data.get("result") if isinstance(data, dict) and data.get("ok") is True else None
         rename = result.get("rename") if isinstance(result, dict) else None
-        if isinstance(rename, dict) and isinstance(rename.get("title"), str):
-            if " ".join(rename["title"].split()) == title:
-                return True
+        if isinstance(rename, dict) and rename.get("handle") == handle and isinstance(rename.get("title"), str):
+            title = " ".join(rename["title"].split())
+            if title in titles:
+                confirmed = title
         index = output.find("{", end)
-    return False
+    return confirmed
 
 
 def record_title(command: str, state: State, output: str) -> None:
-    title = literal_rename_title(command)
-    if title is not None and title != state.tab_title and rename_confirmed(output, title):
+    title = confirmed_title(output, literal_rename_titles(command))
+    if title is not None and title != state.tab_title:
         state.tab_title = title
         state.save()
 

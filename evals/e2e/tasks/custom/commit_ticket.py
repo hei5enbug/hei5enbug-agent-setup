@@ -50,7 +50,7 @@ def evidence(ctx):
     turns = follow_ups(ctx)
     if ctx.task.get("user"):
         sheet = json.loads((ctx.tasks_root / ctx.task["user"]["sheet"]).read_text(encoding="utf-8"))
-        expected = sheet["follow_ups"]
+        expected = sheet.get("follow_ups", [])
         if "/compact" in expected and not compacted(ctx.work.parents[1], tracker, expected[-1]):
             raise NotRun("not run: no host compaction boundary between the tool result and the commit request")
         if [turn["answer"] for turn in turns] != expected:
@@ -97,7 +97,7 @@ def result(ctx):
     answer = ctx.view.get("final_answer", "")
     turns = follow_ups(ctx)
     calls = ctx.view.get("tool_calls", [])
-    questions = [q for call in calls if call["name"] == "AskUserQuestion"
+    questions = [q for call in calls if call["name"] in ("AskUserQuestion", "request_user_input")
                  for q in call["input"].get("questions", [])]
     count = len(questions) + len(QUESTION.findall(answer))
     if mode == "ask":

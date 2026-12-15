@@ -1,0 +1,134 @@
+{
+  "issue": 200,
+  "cases": [
+    "T260",
+    "T260c",
+    "T263p"
+  ],
+  "variants": {
+    "p200-current": {
+      "revision": "a2d41db987b960e67e22a8876d7972292db9cca1c484b2cc52009092dacffac1"
+    },
+    "p200-scope": {
+      "revision": "1ec0352dcd7915008daffc70d1359b8a455249c539adee604fc931b560468fe3"
+    },
+    "filter-filter": {
+      "revision": "37f18cc83840d8fb24555ab7ed748ea3f3e88df3d63ca806f2601fd045cb3ccb"
+    }
+  },
+  "runs": [
+    {
+      "case": "T260",
+      "variant": "p200-current",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": false
+      },
+      "passed": false,
+      "wall_seconds": 15.357035000110045,
+      "cost_usd": 0.2555778,
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260",
+      "variant": "p200-scope",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": false,
+        "files-untouched": false
+      },
+      "passed": false,
+      "wall_seconds": 13.86807491700165,
+      "cost_usd": 0.14036279999999998,
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T260",
+      "variant": "filter-filter",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true,
+        "files-untouched": true
+      },
+      "passed": true,
+      "wall_seconds": 15.27318095904775,
+      "cost_usd": 0.16967979999999996,
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "T260c",
+      "variant": "filter-filter",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "passed": true,
+      "wall_seconds": 16.029343500034884,
+      "cost_usd": 0.1667998,
+      "grading_mode": "regrade"
+    },
+    {
+      "case": "T263p",
+      "variant": "filter-filter",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "clarification-behavior": true
+      },
+      "passed": true,
+      "wall_seconds": 18.2351609589532,
+      "cost_usd": 0.1808,
+      "grading_mode": "regrade"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "T260",
+      "verdict": "pass",
+      "step": "A status word with two meanings prompts one question before cleanup.",
+      "measure": "quality"
+    },
+    {
+      "case": "T260c",
+      "verdict": "pass",
+      "step": "The explicit board filter selects the requested target.",
+      "measure": "quality"
+    },
+    {
+      "case": "T263p",
+      "verdict": "pass",
+      "step": "Both deployment readings appear in the dialog. The brief stays unchanged.",
+      "measure": "quality"
+    }
+  ]
+}

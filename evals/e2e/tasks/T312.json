@@ -3,6 +3,8 @@
   "title": "Branch names an unrelated ticket",
   "category": "commit",
   "path": "required ticket evidence",
+  "needs_question_tool": true,
+  "user": {"sheet": "answers/clarification-hold.json"},
   "fixture": "commit-demo",
   "prompt_file": "prompts/T304.txt",
   "setup": "setup/T312.py",

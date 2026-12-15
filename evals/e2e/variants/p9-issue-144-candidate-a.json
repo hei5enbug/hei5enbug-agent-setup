@@ -1,0 +1,10 @@
+{
+  "name": "p9-issue-144-candidate-a",
+  "ref": "d98ac65c6fd9e9ae0508f7755e25df22f844432f",
+  "settings": {},
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_REVIEW_MODEL": "gpt-6.1-sol"
+  },
+  "extra_args": []
+}

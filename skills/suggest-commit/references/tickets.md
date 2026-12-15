@@ -19,9 +19,10 @@ python3 <script> ticket --branch-keys <keys...> --prefixes <prefixes...> <eviden
 | Only the compaction summary still identifies the work's ticket | `--summary KEY` |
 | Evidence identifies a duplicate or clone | Supply both keys with their sources and add `--copy COPY ORIGINAL`. A link alone does not establish a copy. |
 
-The script requires an exact branch key for summary-only evidence. It removes copies first. Multiple originals
-need exactly one matching branch key. A sole original conflicts with any unrelated branch key. Its project
-prefix must occur in the sampled subjects or documented commit conventions.
+Summary-only keys must match the branch exactly. Drop copies first, even on a copy's branch.
+For multiple originals the branch must select one. For one original any unrelated branch key conflicts.
+Only prefixes in sampled subjects or commit conventions qualify.
 
-Use the returned `key` in every suggestion or commit with it without asking. On `null`, use the `reason` and
-follow the unresolved-slot instructions for the mode. Never repeat a rejected key in a subject.
+Use `key` in all suggestions or commit without asking. On `null`, explain `reason` and show
+the placeholder. In commit mode alone, ask once for an allowed value and stop. Never offer a rejected
+key or a way to bypass the check.

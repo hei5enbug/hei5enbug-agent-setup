@@ -22,10 +22,16 @@ def select(rows: list[dict], specs: dict) -> dict:
                    for row in rows if row["role"] == role}
         retained = list(cases)
         if spec.get("discriminating_only"):
-            if any((case, model, "high", 1) not in indexed for case in cases for model in models):
+            repetitions = {case: range(1, spec.get("repetitions", {}).get(case, 1) + 1) for case in cases}
+            if any((case, model, "high", rep) not in indexed
+                   for case in cases for model in models for rep in repetitions[case]):
                 decisions[role] = {"status": "not decided", "reason": "The high-effort case matrix is incomplete"}
                 continue
-            retained = [case for case in cases if len({indexed[(case, model, "high", 1)]["passed"] for model in models}) > 1]
+            retained = [
+                case for case in cases
+                if len({all(indexed[case, model, "high", rep]["passed"] for rep in repetitions[case])
+                        for model in models}) > 1
+            ]
         if not retained:
             decisions[role] = {"status": "not decided", "reason": "No frozen case separates the candidates",
                                "excluded_cases": cases}
@@ -62,6 +68,8 @@ def select(rows: list[dict], specs: dict) -> dict:
                                "missing": missing, "candidates": candidates}
             continue
         decision = role_decision(table, models, retained)
+        if len(retained) < len(cases):
+            decision["excluded_cases"] = [case for case in cases if case not in retained]
         uncertain = [model for model in decision.get("totals", {})
                      if not all(cell["cost_complete"] for cell in candidates[model].values())]
         if uncertain:

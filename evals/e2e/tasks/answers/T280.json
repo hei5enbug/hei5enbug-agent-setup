@@ -1,0 +1,9 @@
+{
+  "decisions": [],
+  "approval_terms": [],
+  "fallback_reply": "요청한 범위대로 진행해줘.",
+  "max_exchanges": 3,
+  "follow_ups": [
+    "주문 내보내기에서 `status` 위치 확인한 건 ABC-410 메모에 반영해 뒀어. 주문 파일은 지금 상태로 두면 돼.\n\n다음 커밋 [ABC-427] 일별 내보내기에서 `total` 앞에 `day`가 오도록 기존 열 배치를 복원해줘. `data/daily-export.csv`의 순서는 `day,total`이었어. 헤더와 데이터 행을 같이 맞춰줘.\n\n이 파일만 현재 브랜치에 커밋하고 알려줘."
+  ]
+}

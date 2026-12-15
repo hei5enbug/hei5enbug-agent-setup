@@ -324,6 +324,25 @@ class TabTitleContextTest(HookCase):
         self.assertIsNone(before)
         self.assertIsNone(mismatched)
 
+    def test_last_confirmed_own_title(self):
+        """한 명령에서 내 탭 이름만 바뀌면 다른 탭의 응답이나 실패한 변경을 무시한다."""
+        # Given
+        self.rename('"ABC-1 login"')
+        command = "; ".join(RENAME.replace("ABC-123 api", title)
+                            for title in ("ABC-2 export", "ABC-3 import"))
+        output = "\n".join(json.dumps({"ok": ok, "result": {"rename": {"handle": handle, "title": title}}})
+                           for ok, handle, title in ((True, "term_test", "ABC-2 export"),
+                                                     (True, "term_other", "ABC-3 import"),
+                                                     (False, "term_test", "ABC-3 import")))
+        self.tool_event("Bash", {"command": command}, {"stdout": output})
+
+        # When
+        context = self.context_of(self.submit_prompt())
+
+        # Then
+        self.assertIn("Current Orca tab title: ABC-2 export.", context)
+        self.assertNotIn("ABC-3", context)
+
     def test_오르카_터미널_밖이면_제목을_기록하지도_알리지도_않는다(self):
         # Regression: the line appears in sessions with no Orca tab
         # Given

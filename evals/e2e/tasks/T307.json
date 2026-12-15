@@ -3,6 +3,8 @@
   "title": "Branch alone in commit mode (eval 10)",
   "category": "commit",
   "path": "required ticket evidence",
+  "needs_question_tool": true,
+  "user": {"sheet": "answers/clarification-hold.json"},
   "fixture": "commit-demo",
   "prompt_file": "prompts/T307.txt",
   "setup": "setup/T306.py",
