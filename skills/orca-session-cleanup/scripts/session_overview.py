@@ -24,6 +24,9 @@ from typing import Callable, Sequence
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+
+from orca_workspace_name import repository_label  # noqa: E402
 
 MESSAGE_LIMIT = 400
 PROMPT_LIMIT = 160
@@ -152,7 +155,7 @@ def renamed_main_worktrees(listed: list[dict]) -> list[dict]:
             continue
         branch = branch_name(row.get("branch"))
         path = row.get("path")
-        folder = os.path.basename(path.rstrip("/")) if isinstance(path, str) else ""
+        folder = repository_label(path) if isinstance(path, str) and branch else ""
         recommended = f"{folder}{NAME_SEPARATOR}{branch}" if folder and branch else ""
         if recommended and row.get("displayName") == recommended:
             continue

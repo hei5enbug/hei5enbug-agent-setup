@@ -473,6 +473,68 @@ class NameAndTitleRuleTest(HookCase):
                     f"worktree set --worktree id:repo-id::{WORKTREE} --display-name demo-api.dev · {suffix} --json"
                 ])
 
+    def test_원본_저장소와_일치하는_개인_접미사만_표시_이름에서_뺀다(self):
+        remote = "https://example.com/org/_git/demo"
+        for folder, url, name, branch, expected in (
+            ("demo.alice", remote, "demo.alice · main", "main", "demo · main"),
+            ("demo.alice", remote, "demo.alice", "main", "demo · main"),
+            ("demo.alice", remote, "my notes", "main", None),
+            ("demo.alice", None, "demo.alice · main", "main", None),
+            ("demo.alice", remote + "-other", "demo.alice · main", "main", None),
+            ("demo.alice", remote + "%xx", "demo.alice · main", "main", None),
+            ("demo", remote, "demo · main", "main", None),
+            ("demo.alice.backup", remote, "demo.alice.backup · main", "main", None),
+            ("demo.alice", "git@example.com:org/demo.git", "demo.alice · main", "main", "demo · main"),
+            ("demo.alice", remote + "/", "demo.alice · main", "main", "demo · main"),
+            ("My App.alice", "https://example.com/My%20App.git", "main", "main", "My App · main"),
+            ("demo.alice", remote, "child", "feature/ABC-123-fix", "demo · ABC-123"),
+            ("demo.alice", remote, "demo.alice · ABC-123", "spike", "demo · ABC-123"),
+        ):
+            with self.subTest(folder=folder, url=url, name=name, branch=branch), tempfile.TemporaryDirectory() as base:
+                # Given
+                self.state_reset()
+                self.log.unlink(missing_ok=True)
+                repo = Path(base) / folder
+                subprocess.run(["git", "init", "-q", str(repo)], check=True)
+                subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", remote], check=True)
+                if url:
+                    subprocess.run(["git", "-C", str(repo), "remote", "add", "upstream", url], check=True)
+                path = repo if branch == "main" else Path(base) / "child"
+                self.set_orca(worktree_json(path=str(path), main=path == repo, branch=branch, name=name,
+                                           mode="fixed"), repos_json(str(repo)))
+
+                # When
+                self.submit_prompt()
+
+                # Then
+                self.assertEqual(self.writes(), [] if not expected else [
+                    f"worktree set --worktree id:repo-id::{path} --display-name {expected} --json"
+                ])
+
+    def test_이전_세션에서_확인한_브랜치도_다음_프롬프트에서_개인_접미사를_한_번만_뺀다(self):
+        # Given
+        repo = self.root / "demo.alice"
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        subprocess.run(["git", "-C", str(repo), "remote", "add", "upstream", "git@example.com:org/demo.git"], check=True)
+        self.set_orca(worktree_json(path=str(repo), main=True, branch="main", name="demo.alice · main",
+                                   mode="fixed"), repos_json(str(repo)))
+        with patch.dict(os.environ, XDG_STATE_HOME=str(self.state)):
+            state = orca_status_hook.State.load("s1")
+            state.fired.add("unused-terminals")
+            state.checked_workspace = [f"repo-id::{repo}", "main"]
+            state.checked_path = str(repo)
+            state.save()
+
+        # When
+        self.submit_prompt()
+        self.submit_prompt()
+
+        # Then
+        self.assertEqual(self.reads(), ["worktree current --json"])
+        self.assertEqual(self.writes(), [
+            f"worktree set --worktree id:repo-id::{repo} --display-name demo · main --json"
+        ])
+
     def test_같은_브랜치에서_깃_명령을_실행한_턴은_오르카를_다시_부르지_않는다(self):
         # Given
         subprocess.run(["git", "init", "-q", "-b", "spike/cache", str(self.root)], check=True)

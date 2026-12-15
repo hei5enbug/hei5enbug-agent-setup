@@ -17,8 +17,12 @@ The hook sets `--display-name "<repository folder> · <suffix>"` at the first pr
 after a turn that ran `git checkout`, `git switch`, `git commit`, or `git branch`. Set the name at the first file
 change if it still needs one, and when the work moves to another ticket or branch.
 
-- `<repository folder>` is the last path component of the repository's path in `orca repo list --json`, unchanged. A
-  child worktree uses its repository's folder, not its own.
+- For every worktree, start with the repository folder from `orca repo list --json`. Use the repository name from
+  that clone's `upstream` remote only when the folder is exactly that name, a dot, and one nonempty component
+  without a dot. Read only `upstream`. Decode the last nonempty URL path segment (after the colon for scp syntax)
+  and strip one trailing `.git`. Keep the folder name if the URL is missing, unreadable, or invalid.
+- On the next prompt, update the old folder prefix once, keeping any ticket key. Compare default names against
+  the actual worktree folder.
 - `<suffix>` is the task's ticket key, or the current branch when the task has no ticket. In a main clone it is always
   the current branch, because several sessions share the clone and a ticket key would name only one session's task.
 - Change an automatic name, a name in this format, the name this session last set, or a fixed name equal to the

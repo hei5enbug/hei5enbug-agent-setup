@@ -33,6 +33,7 @@ from dataclasses import dataclass
 import hook_runtime
 import orca_placement_memory
 import orca_session_model
+from orca_workspace_name import repository_label
 from required_checks_hook import ASSIGNMENT, WRAPPERS, command_of, segments_of
 
 ORCA_PROGRAMS = frozenset({"orca", "orca-dev", "orca-ide"})
@@ -463,7 +464,7 @@ def main_clone_records(selector: str, cwd: str) -> list[dict]:
 def allowed_main_clone_name(record: dict) -> str | None:
     """Return `<repository folder> · <current branch>` of a main clone, or None when it has no branch or path."""
     path, branch = record.get("path"), branch_name(record.get("branch"))
-    folder = os.path.basename(path.rstrip("/")) if isinstance(path, str) else ""
+    folder = repository_label(path) if isinstance(path, str) and branch else ""
     return f"{folder}{NAME_SEPARATOR}{branch}" if folder and branch else None
 
 

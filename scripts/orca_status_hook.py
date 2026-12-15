@@ -47,6 +47,7 @@ import language_guard  # noqa: E402
 import orca_cleanup_state  # noqa: E402
 import orca_terminal_cleanup  # noqa: E402
 from orca_cleanup_state import option_values  # noqa: E402
+from orca_workspace_name import repository_label  # noqa: E402
 from orca_placement_hook import NAME_SEPARATOR, branch_name, orca_arguments  # noqa: E402
 from orca_terminal_records import (  # noqa: E402
     close_recorded, keep_mentioned_terminals, owned_record, record_terminal, response_text, result_record, worktree_record,
@@ -61,7 +62,7 @@ BRANCH_TICKET = re.compile(rf"(?<![A-Za-z0-9]){TICKET_KEY.pattern}(?![A-Za-z0-9]
 UNSAFE_IN_NAME = re.compile(r'["$`\\]')
 READ_TIMEOUT_SECONDS = 3
 STATE_SUBDIRECTORY = "orca-status"
-UNUSED_TERMINALS = "unused-terminals"
+FIRST_PROMPT = "upstream-workspace-name"
 TAB_TITLE_LINE = (
     "Current Orca tab title: {title}. If this prompt asks about or for work the title does not name, such as another "
     "ticket, pull request, repository, document, or goal, retitle the tab before starting it. "
@@ -290,14 +291,14 @@ def set_name_command(worktree: dict, name: str) -> str | None:
         return None
 
 
-def repository_folder(worktree: dict, run: orca_terminal_cleanup.Run) -> str | None:
+def repository_path(worktree: dict, run: orca_terminal_cleanup.Run) -> str | None:
     repos = result_record(run("repo", "list"), "repos")
     if not isinstance(repos, list) or not worktree.get("repoId"):
         return None
     for repo in repos:
         if isinstance(repo, dict) and repo.get("id") == worktree["repoId"]:
             path = repo.get("path")
-            return os.path.basename(path.rstrip("/")) if isinstance(path, str) else None
+            return path if isinstance(path, str) else None
     return None
 
 
@@ -337,16 +338,23 @@ def update_name(worktree: dict, run: orca_terminal_cleanup.Run, *,
     default = worktree.get("displayNameMode") == "automatic" or name.casefold() in defaults
     if not default and NAME_SEPARATOR not in name:
         return None
-    folder = repository_folder(worktree, run)
+    repo = repository_path(worktree, run)
+    if not repo:
+        return None
+    folder = repository_label(repo)
     if not folder:
         return None
-    prefix = folder + NAME_SEPARATOR
+    ticket = None
     if not default:
-        suffix = name.removeprefix(prefix)
-        if suffix == name or not suffix or TICKET_KEY.fullmatch(suffix):
+        original = os.path.basename(repo.rstrip("/"))
+        suffix = next((name.removeprefix(label + NAME_SEPARATOR) for label in (original, folder)
+                       if name.startswith(label + NAME_SEPARATOR)), None)
+        if not suffix:
             return None
-    ticket = BRANCH_TICKET.search(branch) if not worktree.get("isMainWorktree") else None
-    new_name = prefix + (ticket[0] if ticket else branch)
+        ticket = TICKET_KEY.fullmatch(suffix)
+    if not ticket and not worktree.get("isMainWorktree"):
+        ticket = BRANCH_TICKET.search(branch)
+    new_name = folder + NAME_SEPARATOR + (ticket[0] if ticket else branch)
     if name == new_name:
         return None
     selector = f"id:{worktree['id']}"
@@ -593,7 +601,12 @@ def handle_stop(event: dict, state: State) -> dict | None:
 
 def first_prompt(state: State) -> str | None:
     handle = os.environ.get("ORCA_TERMINAL_HANDLE")
-    if not handle or state.path is None or UNUSED_TERMINALS in state.fired or not state.mark(UNUSED_TERMINALS):
+    if not handle or state.path is None or FIRST_PROMPT in state.fired:
+        return None
+    migrated = "unused-terminals" in state.fired
+    if migrated:
+        state.checked_workspace = None
+    if not state.mark(FIRST_PROMPT):
         return None
     listing = []
 
@@ -604,7 +617,8 @@ def first_prompt(state: State) -> str | None:
             listing.append(orca_run(*arguments, timeout=timeout))
         return listing[0]
 
-    orca_terminal_cleanup.close_unused(run, handle)
+    if not migrated:
+        orca_terminal_cleanup.close_unused(run, handle)
     naming = naming_runner()
     return check_current_name(state, naming, terminals=lambda: run("terminal", "list"))
 

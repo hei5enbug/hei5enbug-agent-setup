@@ -244,6 +244,24 @@ class RenamedMainCase(unittest.TestCase):
         )
         self.assertEqual(["demo-web \u00b7 main"], [row["recommended_name"] for row in single["renamed_main_worktrees"]])
 
+    def test_포크의_기존_이름에만_원본_저장소_이름을_권장한다(self):
+        with tempfile.TemporaryDirectory() as base:
+            # Given
+            repo = Path(base) / "demo.alice"
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "remote", "add", "upstream", "https://example.com/demo.git"],
+                           check=True)
+            previous = self.listed("demo.alice", path=str(repo), isMainWorktree=True, displayName="demo.alice · main",
+                                   displayNameMode="fixed", branch="refs/heads/main")
+            current = dict(previous, displayName="demo · main")
+
+            # When
+            rows = overview.renamed_main_worktrees([previous, current])
+
+            # Then
+            self.assertEqual([(row["display_name"], row["recommended_name"]) for row in rows],
+                             [("demo.alice · main", "demo · main")])
+
     def test_고정_이름_주_워크트리가_없으면_빈_목록이다(self) -> None:
         # given
         fake = standard_fake()

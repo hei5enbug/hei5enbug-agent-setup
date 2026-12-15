@@ -719,6 +719,19 @@ class MainCloneRenameGateTest(unittest.TestCase):
         self.assert_allowed(f'orca worktree set --worktree path:{MAIN_CLONE} --display-name="{allowed}" --json')
         self.assert_allowed(f'orca worktree set --worktree path:{MAIN_CLONE} --comment c --display-name "{allowed}"')
 
+    def test_포크의_주_클론에_원본_저장소_이름을_허용한다(self):
+        # Given
+        repo = self.root / "demo.alice"
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        subprocess.run(["git", "-C", str(repo), "remote", "add", "upstream", "https://example.com/demo.git"], check=True)
+        record = listed(str(repo), True, "demo.alice · main", "main")
+
+        # When
+        allowed = orca_placement_hook.allowed_main_clone_name(record)
+
+        # Then
+        self.assertEqual(allowed, "demo · main")
+
     def test_메인_클론이_다른_브랜치에_있으면_그_브랜치로_된_이름만_허용한다(self):
         # Regression: a name that follows the branch is judged against main
         # Given
