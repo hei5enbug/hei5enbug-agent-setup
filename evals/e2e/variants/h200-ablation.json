@@ -1,6 +1,6 @@
 {
   "name": "h200-ablation",
-  "ref": "5f0f2d7bdd2943b562826910b89eb0358be78eb8",
+  "ref": "6e7ae88b502c00364788c582e2ea070df7b27095",
   "remove": [
     {"file": "instructions/session/common.md", "heading": "## Clarification"},
     {"file": "instructions/asking-the-user.md", "start": "Read this before asking the user anything"},

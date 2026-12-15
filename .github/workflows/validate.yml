@@ -39,7 +39,16 @@ jobs:
           done
 
       - name: Run Python and Node tests
+        if: runner.os != 'Linux'
         run: python scripts/run_checks.py
+
+      - name: Isolate Linux worktree checks from unrelated runner processes
+        if: runner.os == 'Linux'
+        run: |
+          sudo /usr/bin/unshare --pid --fork --mount-proc \
+            /usr/bin/setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups \
+            /usr/bin/env HOME="$HOME" PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" \
+            /bin/bash -c 'python scripts/run_checks.py; exit $?'
 
       - name: Install Claude Code CLI
         run: |

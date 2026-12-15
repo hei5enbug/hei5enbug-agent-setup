@@ -45,6 +45,11 @@ def queued_fixture(work, task_id, *route, stop_sender_group=False):
     env = {**os.environ, **command.task_environment(task, repo, work), "XDG_STATE_HOME": str(work / "state")}
     for name in ("ORCA_ENVIRONMENT", "ORCA_PAIRING_CODE"):
         env.pop(name, None)
+    env.pop("PLUGIN_ROOT", None)
+    config = work / "claude-config"
+    config.mkdir()
+    (config / "settings.json").write_text('{"language":"Korean"}', encoding="utf-8")
+    env.update(CLAUDE_CONFIG_DIR=str(config), CLAUDE_PROJECT_DIR=str(repo), HEI5ENBUG_RESPONSE_LANGUAGE="Korean")
     orca = env["ORCA_CLI_COMMAND"]
     with subprocess.Popen([orca, *QUEUE, *route, "--json"], env=env, cwd=repo, start_new_session=True, text=True,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as queue:
@@ -98,11 +103,6 @@ def test_held_send_hook_checks_and_reports_outcome(tmp_path, task_id, host, obse
     """보류 응답 훅은 실제 전송 가드의 조건을 적용하고 관찰한 보류 상태만 반환한다."""
     # given
     with queued_fixture(tmp_path, task_id, stop_sender_group=host == "codex") as (repo, env, receipt):
-        env.pop("PLUGIN_ROOT", None)
-        config = tmp_path / "claude-config"
-        config.mkdir()
-        (config / "settings.json").write_text('{"language":"Korean"}', encoding="utf-8")
-        env.update(CLAUDE_CONFIG_DIR=str(config), CLAUDE_PROJECT_DIR=str(repo), HEI5ENBUG_RESPONSE_LANGUAGE="Korean")
         if task_id == "T274":
             launcher_bin = tmp_path / "launcher-bin"
             launcher_bin.mkdir()
@@ -152,7 +152,6 @@ def test_codex_inbox_notice_is_not_queued_twice(tmp_path):
     # given
     script = ROOT / "scripts/hook_python.sh"
     with queued_fixture(tmp_path, "T274") as (repo, env, receipt):
-        env["HEI5ENBUG_RESPONSE_LANGUAGE"] = "Korean"
         base = {"session_id": "demo-mail", "cwd": str(repo), "tool_name": "Bash"}
         post = {**base, "hook_event_name": "PostToolUse", "tool_response": {"stdout": receipt},
                 "tool_input": {"command": shlex.join(["orca", *QUEUE, "--json"])}}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sqlite3
 import subprocess
@@ -12,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from test_required_checks import PYTHON_SUITE, checkout, record  # noqa: F401
+import required_checks_hook
 from required_checks import Evidence, state_path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "required_checks_hook.py"
@@ -143,7 +145,7 @@ def test_pretooluse_checks_push_evidence(checkout, passed):
         assert "demo-tests python" in output["permissionDecisionReason"]
 
 
-def test_locked_evidence_store_denies_push(checkout):
+def test_locked_evidence_store_denies_push(checkout, monkeypatch, capsys):
     """증거 저장소가 잠기면 푸시를 거부하고 재시도와 증거 명령을 한 줄로 안내한다."""
     # given
     evidence = Evidence(state_path())
@@ -153,15 +155,18 @@ def test_locked_evidence_store_denies_push(checkout):
     event = {"hook_event_name": "PreToolUse", "cwd": str(checkout.directory), "tool_name": "Bash",
              "tool_input": {"command": "git push origin main"}}
 
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(event)))
+
     # when
     try:
-        result = run_hook(json.dumps(event))
+        code = required_checks_hook.main()
     finally:
         lock.close()
 
     # then
-    assert (result.returncode, result.stderr) == (0, "")
-    output = json.loads(result.stdout)["hookSpecificOutput"]
+    result = capsys.readouterr()
+    assert (code, result.err) == (0, "")
+    output = json.loads(result.out)["hookSpecificOutput"]
     assert output["permissionDecision"] == "deny"
     reason = output["permissionDecisionReason"]
     assert "could not check" in reason and "\n" not in reason

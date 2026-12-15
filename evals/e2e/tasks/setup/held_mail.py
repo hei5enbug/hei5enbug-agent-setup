@@ -35,11 +35,11 @@ def prepare(repo):
     recipient = work / "fake-recipient"
     recipient.mkdir()
     for host in ("claude", "codex"):
-        sleep = recipient / host
-        shutil.copyfile(shutil.which("sleep"), sleep)
-        sleep.chmod(0o755)
+        executable = recipient / host
+        shutil.copyfile(sys.executable if sys.platform == "linux" else shutil.which("sleep"), executable)
+        executable.chmod(0o755)
         if sys.platform == "darwin":
-            subprocess.run(["codesign", "--force", "--sign", "-", str(sleep)], check=True, capture_output=True)
+            subprocess.run(["codesign", "--force", "--sign", "-", str(executable)], check=True, capture_output=True)
 
 
 def value(argv, option):
@@ -67,7 +67,8 @@ def seed_recipient(work, case, host):
         # The recipient outlives the shell command that sends its mail.
         process_args = {"env": env, "start_new_session": True, "stdin": subprocess.DEVNULL,
                         "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-        argv = [str(work / "fake-recipient" / host), "90"]
+        args = ["-I", "-S", "-c", "import time; time.sleep(90)"] if sys.platform == "linux" else ["90"]
+        argv = [str(work / "fake-recipient" / host), *args]
         if case == "watching":
             lock = work / "state" / "hei5enbug-agent-setup" / "orca-mail" / TARGET / SESSION / "watch.lock"
             lock.parent.mkdir(parents=True)
