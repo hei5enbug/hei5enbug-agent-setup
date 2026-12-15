@@ -166,7 +166,7 @@ class FixtureCase(unittest.TestCase):
         self.git(folder, "init", "-q")
         self.write(folder / "tracked.txt", 100)
         self.git(folder, "add", "tracked.txt")
-        self.git(folder, "commit", "-q", "-m", "demo")
+        self.git(folder, "-c", "maintenance.auto=false", "commit", "-q", "-m", "demo")
         if dirty:
             self.write(folder / "untracked.txt", 100)
 
