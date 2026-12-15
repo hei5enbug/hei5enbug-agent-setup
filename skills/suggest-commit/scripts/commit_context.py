@@ -28,6 +28,7 @@ CONVENTION_LIMIT = 10
 UNTRACKED_LIMIT = 50
 CONVENTION_FILES = ("AGENTS.md", "CONTRIBUTING.md", ".github/CONTRIBUTING.md", "CLAUDE.md", ".gitmessage")
 TICKET = re.compile(r"(?<!\w)([A-Z][A-Z0-9]*)-[0-9]+(?!\w)")
+TECHNICAL_TERM = re.compile(r"UTF-(?:8|16|32)|SHA-(?:1|224|256|384|512)|ISO-8601|HTTP-[123]|PEP-8")
 TICKET_RULE = re.compile(
     r"\[TICKET\]|(?:ticket|tracker|issue (?:key|number)).*(?:commit|subject)|"
     r"(?:commit|subject).*(?:ticket|tracker|issue (?:key|number))|(?:티켓|이슈).*커밋|커밋.*(?:티켓|이슈)", re.IGNORECASE)
@@ -126,6 +127,11 @@ def lines(text: str) -> list[str]:
     return [line for line in text.splitlines() if line]
 
 
+def subject_keys(text: str) -> list[re.Match[str]]:
+    return [match for match in TICKET.finditer(text)
+            if not TECHNICAL_TERM.fullmatch(match[0]) or text[:match.start()].endswith("[")]
+
+
 def convention_lines(repo: Path) -> list[str]:
     found: list[str] = []
     for name in CONVENTION_FILES:
@@ -135,13 +141,13 @@ def convention_lines(repo: Path) -> list[str]:
         for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             convention = CONVENTION_PATTERN.search(line)
             if (TICKET_BAN.search(line) or TICKET_RULE.search(line)
-                    or (convention and (len(found) < CONVENTION_LIMIT or TICKET.search(line)))):
+                    or (convention and (len(found) < CONVENTION_LIMIT or subject_keys(line)))):
                 found.append(f"{name}:{number}:{line}")
     return found
 
 
 def ticket_prefixes(log: Sequence[str], convention: Sequence[str]) -> list[str]:
-    return sorted({prefix for line in (*log, *convention) for prefix in TICKET.findall(line)})
+    return sorted({key[1] for line in (*log, *convention) for key in subject_keys(line)})
 
 
 def resolve_ticket(args: argparse.Namespace) -> dict:
@@ -212,7 +218,7 @@ def build_context(repo: Path, staged_only: bool, paths: Sequence[str]) -> dict:
         "ticket_prefixes": ticket_prefixes(log, convention),
     }
     if not convention and context["ticket_prefixes"]:
-        ticketed = sum(bool(TICKET.search(line)) for line in log)
+        ticketed = sum(bool(subject_keys(line)) for line in log)
         other_slot = any(re.search(r"#\d+|\[[^]]+\]", TICKET.sub("", line)) for line in log)
         if 2 * ticketed <= len(log) and not other_slot:
             context["optional_ticket"] = (
@@ -290,7 +296,7 @@ def run_commit(repo: Path, subject: str, staged_only: bool, paths: Sequence[str]
     subject = check_subject(subject)
     if "[TICKET]" in subject or re.search(r"#NNN\b", subject):
         raise Stop("subject_invalid", "the subject contains a placeholder", EXIT_USAGE)
-    if TICKET.search(subject):
+    if subject_keys(subject):
         convention = convention_lines(repo)
         if any(TICKET_BAN.search(line) for line in convention):
             raise Stop("subject_invalid", "repository rules forbid tracker keys", EXIT_USAGE)

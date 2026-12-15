@@ -81,7 +81,7 @@ class ContextTest(RepoCase):
         """브랜치에서 온전한 키만 한 번씩 뽑고 접두사는 최근 제목과 뒤쪽 규약에서도 찾는다."""
         # Given
         self.init()
-        self.git("commit", "--allow-empty", "-m", "fix: [ABC-777] retry ABC-778")
+        self.git("commit", "--allow-empty", "-m", "fix: [ABC-777] retry ABC-778 with ISO-8601, HTTP-2 and PEP-8")
         self.write("AGENTS.md", "Commit format note.\n" * 11 + "Commit format: fix: [XYZ-45] summary\n")
         for branch, keys in (("main", []), ("feature/ABC-123", ["ABC-123"]),
                              ("feature/ABC-123-ABC-124", ["ABC-123", "ABC-124"]),
@@ -259,9 +259,26 @@ class TicketTest(RepoCase):
         self.assertEqual((code, report["status"]), (0, "committed"))
         self.assertEqual(self.git("log", "-1", "--format=%B").strip(), subject)
 
+    def test_technical_terms_in_banned_repository(self):
+        """티켓 금지 저장소에서도 기술 용어를 설명에 쓰고 실제 제목 그대로 커밋한다."""
+        # Given
+        self.init()
+        self.write("AGENTS.md", "Never include tracker keys in commits.\n")
+        self.write("README.md", "Demo change")
+        subject = "fix: handle UTF-8 BOM and SHA-256 checks"
+
+        # When
+        code, report = self.run_script("commit", "--subject", subject)
+
+        # Then
+        self.assertEqual((code, report["status"]), (0, "committed"))
+        self.assertEqual(self.git("log", "-1", "--format=%s").strip(), subject)
+
     def test_repository_ban(self):
         """금지된 키는 커밋 제목의 어느 자리에 써도 스테이징 전에 거절한다."""
-        for index, subject in enumerate(("fix: [ABC-123] retry", "fix: retry ABC-123", "[ABC-123] fix: retry")):
+        subjects = ("fix: [ABC-123] retry", "fix: retry ABC-123", "[ABC-123] fix: retry",
+                    "fix: handle UTF-8 in ABC-123", "fix: [UTF-8] retry", "fix: retry UTF-123")
+        for index, subject in enumerate(subjects):
             with self.subTest(subject=subject):
                 self.new_repo(f"banned{index}")
                 self.check_banned_subject(subject)
