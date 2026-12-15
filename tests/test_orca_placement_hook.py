@@ -15,7 +15,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 SCRIPT = SCRIPTS / "orca_placement_hook.py"
@@ -1301,12 +1301,40 @@ print(json.dumps({'ok': True, 'result': value}))
         # given
         rows = self.rows + [{"id": "id-c", "name": "demo-c", "runtimeId": "slow"}]
         command = "orca orchestration worker-start --model claude-sonnet-5-5"
-        memory = {"demo-a": 8192, "id-a": 8192, "demo-b": 1000, "id-b": 1000,
-                  "demo-c": {"delay": 3, "value": 8192}, "id-c": {"delay": 3, "value": 8192}}
+        output = io.StringIO()
+        slow = Mock()
+        slow.poll.return_value = None
+
+        def launch(argv, *, stdout, **kwargs):
+            if argv[1:3] == ["environment", "list"]:
+                result = {"environments": rows}
+            else:
+                target = argv[argv.index("--environment") + 1]
+                if target == "id-c":
+                    return slow
+                mb = {"id-a": 8192, "id-b": 1000}[target]
+                result = {"host": {"availableMemory": mb * 1024 * 1024}}
+            json.dump({"result": result}, stdout)
+            process = Mock(returncode=0)
+            process.poll.return_value = 0
+            return process
+
         # when
-        result, _ = self.run_case(command, memory, rows=rows, deadline=True)
+        with (patch.object(sys, "stdin", io.StringIO(bash_event(command))),
+              patch.object(session_memory, "available_mb", return_value=900),
+              patch("orca_placement_memory.memory_threshold_mb", return_value=2048),
+              patch("orca_placement_memory.subprocess.Popen", side_effect=launch),
+              patch("orca_placement_memory.hook_runtime.remaining", return_value=1.0),
+              patch("orca_placement_memory.time") as clock,
+              contextlib.redirect_stdout(output)):
+            clock.monotonic.return_value = 0.0
+            clock.sleep.side_effect = lambda seconds: setattr(clock.monotonic, "return_value",
+                                                             clock.monotonic.return_value + seconds)
+            orca_placement_hook.main()
+
         # then
-        reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+        slow.kill.assert_called_once_with()
+        reason = json.loads(output.getvalue())["hookSpecificOutput"]["permissionDecisionReason"]
         self.assertIn('demo-a', reason)
         self.assertIn('8192 MB', reason)
         self.assertIn('--on \"demo-a\"', reason)

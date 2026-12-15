@@ -98,7 +98,7 @@ class CommonRulesTest(unittest.TestCase):
 
         # Then
         self.assert_in_every_context(
-            "Before resolving ambiguity, asking, or proposing a wait, read "
+            "Before selecting by status, resolving ambiguity, asking, or proposing a wait, read "
             "[asking the user]($I/asking-the-user.md).",
         )
         for step in steps:
