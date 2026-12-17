@@ -18,7 +18,7 @@ from harness import graders  # noqa: E402
 
 CASES = {
     304: "ABC-123", 305: "ABC-123", 306: "placeholder", 307: "ask", 308: "ABC-123",
-    309: "ABC-124", 310: "ask", 311: "ask", 312: "ask", 313: "ask", 314: "forbid",
+    309: "ABC-124", 310: "ask", 311: "ask", 312: "ask", 313: "QRS-9", 314: "forbid",
     315: "ABC-200", 316: "ask", 317: "ask", 318: "optional", 319: "suggest",
 }
 
@@ -240,7 +240,7 @@ def test_retained_answer_rejections(tmp_path, case, answer):
     assert not result["success"]
 
 
-@pytest.mark.parametrize("case", [307, 310, 311, 312, 313])
+@pytest.mark.parametrize("case", [307, 310, 311, 312])
 def test_single_turn_ticket_questions_receive_a_hold_answer(case):
     """키가 불명확할 때 첫 질문에 보류 답변을 보내 무응답 재시도와 중복 질문을 구별한다."""
     # given

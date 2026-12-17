@@ -78,7 +78,7 @@ class RepoCase(unittest.TestCase):
 
 class ContextTest(RepoCase):
     def test_ticket_context(self):
-        """브랜치에서 온전한 키만 한 번씩 뽑고 접두사는 최근 제목과 뒤쪽 규약에서도 찾는다."""
+        """브랜치에서 온전한 키만 한 번씩 뽑고 규약을 표시하며 접두사 목록은 내지 않는다."""
         # Given
         self.init()
         self.git("commit", "--allow-empty", "-m", "fix: [ABC-777] retry ABC-778 with ISO-8601, HTTP-2 and PEP-8")
@@ -95,7 +95,7 @@ class ContextTest(RepoCase):
 
                 # Then
                 self.assertEqual(context["branch_keys"], keys)
-                self.assertEqual(context["ticket_prefixes"], ["ABC", "XYZ"])
+                self.assertNotIn("ticket_prefixes", context)
                 self.assertIn("[XYZ-45]", " ".join(context["convention"]))
 
     def test_optional_ticket_output(self):
@@ -155,7 +155,7 @@ class ContextTest(RepoCase):
         self.assertEqual(context["log"][0].split(" ", 1)[1], "feat: add greet")
         self.assertIn(".env", context["untracked"])
         self.assertTrue(context["convention"][0].startswith("AGENTS.md:3:"))
-        self.assertEqual(context["ticket_prefixes"], ["ABC"])
+        self.assertNotIn("ticket_prefixes", context)
         self.assertEqual(context["branch_keys"], [])
 
     def test_스테이징만_범위는_스테이징_안_된_변경을_diff에서_뺀다(self):
@@ -227,8 +227,8 @@ class ContextTest(RepoCase):
 
 class TicketTest(RepoCase):
     def test_unusable_ticket(self):
-        """자리 표시자나 저장소에 없는 접두사를 제목에 넣으면 스테이징 전에 거절한다."""
-        for number, value in enumerate(("[TICKET]", "[QRS-9]")):
+        """자리 표시자를 제목에 넣으면 스테이징 전에 거절한다."""
+        for number, value in enumerate(("[TICKET]",)):
             with self.subTest(value=value):
                 # Given
                 self.new_repo(f"invalid{number}")
@@ -245,12 +245,12 @@ class TicketTest(RepoCase):
                 self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
 
     def test_allowed_ticket(self):
-        """표본 제목에서 확인한 접두사의 키는 커밋 제목에 그대로 쓴다."""
+        """표본에 없는 접두사의 키도 커밋 제목에 그대로 쓴다."""
         # Given
         self.init()
         self.git("commit", "--allow-empty", "-m", "fix: [ABC-777] retry")
         self.write("README.md", "Demo change")
-        subject = "fix: [ABC-123] retry"
+        subject = "fix: [QRS-9] retry"
 
         # When
         code, report = self.run_script("commit", "--subject", subject)
@@ -315,7 +315,12 @@ class TicketTest(RepoCase):
             (["ABC-999"], ["--tracker", "ABC-310"], None),
             (["ABC-123"], ["--tracker", "ABC-12"], None),
             (["ABC-123", "ABC-999"], ["--tracker", "ABC-123"], None),
-            ([], ["--tracker", "QRS-9"], None),
+            ([], ["--tracker", "QRS-9"], "QRS-9"),
+            ([], ["--human", "QRS-9"], "QRS-9"),
+            (["QRS-9"], [], None),
+            (["ABC-999"], ["--tracker", "QRS-9"], None),
+            (["XYZ-45"], ["--tracker", "QRS-9", "--tracker", "XYZ-45", "--copy", "XYZ-45", "QRS-9"], "QRS-9"),
+            ([], ["--tracker", "QRS-9", "--forbid"], None),
             ([], ["--human", "ABC-123", "--forbid"], None),
             (["ABC-200"], ["--summary", "ABC-200"], "ABC-200"),
             (["ABC-201"], ["--summary", "ABC-200"], None),
@@ -325,7 +330,7 @@ class TicketTest(RepoCase):
         for branch, evidence, expected in cases:
             with self.subTest(branch=branch, evidence=evidence):
                 # When
-                code, decision = self.run_script("ticket", "--branch-keys", *branch, "--prefixes", "ABC", "XYZ", *evidence)
+                code, decision = self.run_script("ticket", "--branch-keys", *branch, *evidence)
 
                 # Then
                 self.assertEqual(code, 0)

@@ -167,7 +167,7 @@ settings and lets an environment variable override it. A change applies from the
 
 | Host | Option | Values | Default | Effect |
 |---|---|---|---|---|
-| Claude Code | `implementation_worker` | `auto`, `claude`, `haiku`, `sonnet`, `opus`, `codex`, `sol`, or a model ID the host offers | `auto` | `auto` follows [the worker table](../instructions/model-routing.md#worker-model-by-difficulty). A model ID takes precedence over `codex_worker_model`. |
+| Claude Code | `implementation_worker` | `auto`, `claude`, `haiku`, `sonnet`, `opus`, `codex`, `sol`, or a model ID the host offers | `auto` | `auto` follows [the worker table](../instructions/model-routing.md#worker-model-by-difficulty). `sol` selects `gpt-6.1-sol`. A model ID takes precedence over `codex_worker_model`. |
 | Codex and Claude Code’s `codex` route | `codex_worker_model` | `auto` or a model ID the host offers | `auto` | A fixed value selects that model. |
 | Codex and Claude Code’s `codex` route | `codex_worker_effort` | `high`, `xhigh` | `high` | Sets the runner’s effort or the lowest effort for a Codex worker spawn. |
 

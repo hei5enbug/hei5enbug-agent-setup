@@ -36,7 +36,7 @@ class PlanningContractTest(unittest.TestCase):
         """검토자 모델과 추론 강도는 하나의 표에서만 정의한다."""
         # Given
         rows = [
-            "| Claude, default | `gpt-6.1-terra` / `high` | `gpt-6.2-sol` / `xhigh` |",
+            "| Claude, default | `gpt-6.1-terra` / `high` | `gpt-6.1-sol` / `high` |",
             "| Claude, hard | `gpt-6.3-astra` / `high` | `gpt-6.3-astra` / `high` |",
             "| GPT, any difficulty | `claude-opus-5-5` / `high` | `claude-opus-5-5` / `high` |",
         ]

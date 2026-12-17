@@ -132,7 +132,7 @@ def handle(event, host):
     tool_use_id = event.get("tool_use_id")
     if name == "UserPromptSubmit":
         approval_state.reset_request_counts(host, session, expire_grants=not event.get("agent_id"))
-        output = approval_state.approve_prompt(host, session, event.get("prompt"))
+        output = None if event.get("agent_id") else approval_state.approve_prompt(host, session, event.get("prompt"))
         lines = [line for line in (approval_state.hooks_warning(host, session), _machine_load_line(host, event)) if line]
         if lines:
             if output is None:
@@ -151,7 +151,7 @@ def handle(event, host):
         elif name == "PreToolUse" and host == "claude" and enabled("datagrip_guard"):
             outcome = _classify_safely(lambda: _datagrip().classify_query(event.get("tool_input")), tool)
             _record_risk(host, session, tool_use_id, tool, outcome)
-            skill = _datagrip().granted_skill(host, session, event.get("tool_input")) \
+            skill = _datagrip().granted_skill(host, session, event.get("tool_input"), outcome) \
                 if outcome.kind in ("write", "always") else None
             if skill is not None:
                 _record_source(host, session, tool_use_id, outcome, skill)
@@ -188,8 +188,18 @@ def handle(event, host):
         return None
     if name == "PreToolUse":
         _record_risk(host, session, tool_use_id, tool, outcome)
-    if name in ("PreToolUse", "PermissionRequest") and outcome.kind in ("write", "always") and _grantable_call(tool, tool_input):
-        held = approval_state.held_grants(host, session)
+    if name in ("PreToolUse", "PermissionRequest") and outcome.kind in ("write", "always"):
+        held, plans = approval_state.held_entries(host, session)
+        plan = approval_state_grants.matching_skill(host, session, tool, tool_input, command_text, _cwd(event),
+                                                   plans, plan_outcome=outcome)
+        if plan is not None:
+            if name == "PermissionRequest":
+                return approval_state.permission_allow()
+            approval_state.record_risk(host, session, tool_use_id, outcome, plan)
+            return approval_state.pre_output("allow", f"Approved in the plan for {plan}: {approval_state.describe(outcome)}") \
+                if host == "claude" else None
+        if held and not _grantable_call(tool, tool_input):
+            held = {}
         once = approval_state_grants.matching_once(host, event, tool, tool_input, command_text, _cwd(event),
                                                    outcome, held, allow_new=name == "PreToolUse")
         if once is not None:

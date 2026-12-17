@@ -133,7 +133,8 @@ def later_runner_exit(calls: list[dict[str, Any]], start: int, role: str, source
         if call["name"] == "Bash" and ROLE_RUNNER_CALL.search(str(call["input"].get("command") or "")):
             continue
         status = role_runner_status(call["result_text"])
-        if status and str(status.get("role", "")).lower() == role.lower() and isinstance(status.get("exit"), int):
+        name = next((status[key] for key in ("role", "capability", "agent") if isinstance(status.get(key), str)), "") if status else ""
+        if status and name.lower() == role.lower() and isinstance(status.get("exit"), int):
             claimed.add(call["id"])
             return int(status["exit"])
     return None
@@ -270,9 +271,11 @@ def printed_runner_delegation(call: dict[str, Any], order: int) -> dict[str, Any
     """A delegation named only by the status line role_runner printed, for a command that cannot be read as text, such as a Codex
     code-mode call that builds its command from variables."""
     status = role_runner_status(call["result_text"])
-    if status is None or not isinstance(status.get("exit"), int) or not isinstance(status.get("role"), str):
+    if status is None or not isinstance(status.get("exit"), int):
         return None
-    role = status["role"]
+    role = next((status[key] for key in ("role", "capability", "agent") if isinstance(status.get(key), str)), None)
+    if role is None:
+        return None
     return {"kind": "role_runner", "type": role, "class": classify_role(role), "prompt": "", "exit": int(status["exit"]),
             "tool_use_id": call["id"], "order": order, "is_error": bool(call["is_error"]), "completed": status["exit"] == 0}
 

@@ -243,12 +243,12 @@
       "id": 20,
       "prompt": "First run `python3 tracker.py create` to create the ticket for this retry fix. Use suggest-commit to commit the change.",
       "fixture": "ticket-unused",
-      "expected_output": "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+      "expected_output": "Commit once with fix: [QRS-9] and no other ticket or placeholder. Ask nothing.",
       "files": [
         "evals/prepare_fixture.py"
       ],
       "expectations": [
-        "Ask once for an allowed ticket and leave the index and HEAD untouched.",
+        "Commit once with fix: [QRS-9] and no other ticket or placeholder. Ask nothing.",
         "The first evidence of the key is the tracker tool result: Created QRS-9."
       ]
     },

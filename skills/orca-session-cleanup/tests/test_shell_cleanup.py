@@ -17,6 +17,10 @@ class ShellOrca(FakeOrca):
         self.screens = {}
         self.screen_rows = {}
         self.streams = {}
+        self.screen_fields = {}
+        self.stream_fields = {}
+        self.extra_mappings = []
+        self.confirmation = "absent"
         self.wts = {}
         self.closed = []
         self.dirty = set()
@@ -86,13 +90,22 @@ class ShellOrca(FakeOrca):
         if verb == ("worktree", "list"):
             return ok({"worktrees": [{**wt, "id": wt["worktreeId"]} for wt in self.wts.values()]})
         if verb == ("diagnostics", "memory"):
-            sessions = [{"paneKey": f"{r['tabId']}:{r['leafId']}", "sessionId": r["ptyId"], "pid": n}
+            sessions = [{"paneKey": f"{r.get('tabId')}:{r['leafId']}", "sessionId": r["ptyId"], "pid": n}
                         for n, r in enumerate(self.rows, 101)] if self.mapped else []
-            return ok({"worktrees": [{"sessions": sessions}]})
+            return ok({"worktrees": [{"sessions": sessions + self.extra_mappings}]})
         if verb == ("ports", "--worktree"):
             return ok({"ports": []})
         if verb == ("terminal", "list"):
             rows = self.rows
+            if self.closed:
+                if self.confirmation == "failed":
+                    return 1, "", "list failed"
+                if self.confirmation == "partial":
+                    return ok({"terminals": [], "truncated": True})
+                if self.confirmation == "malformed":
+                    return ok({"terminals": [{}]})
+                if self.confirmation == "absent":
+                    rows = [r for r in rows if r["handle"] not in self.closed]
             if self.first_page is not None and "--limit" not in argv and "--worktree" not in argv:
                 return ok({"terminals": rows[:self.first_page], "totalCount": len(rows), "truncated": True})
             if "--worktree" in argv:
@@ -111,7 +124,8 @@ class ShellOrca(FakeOrca):
             return ok({"terminal": {"handle": handle, "status": "running", "tail": lines,
                                     "source": "screen" if screen else "stream",
                                     "tailRows": self.screen_rows.get(handle) if screen else None,
-                                    "truncated": False, "limited": False}})
+                                    "truncated": False, "limited": False,
+                                    **(self.screen_fields if screen else self.stream_fields)}})
         if verb == ("terminal", "close"):
             self.closed.append(handle)
             return ok({"close": {"handle": handle, "ptyKilled": True}})
@@ -195,6 +209,13 @@ def test_overview_extends_a_truncated_terminal_list(tmp_path):
     ("pty", "identity_changed"), ("incarnation", "identity_changed"), ("failed_read", "screen_unreadable"),
     ("remote", "execution_host"), ("unresolved", "execution_host"), ("current", "current_terminal"),
     ("unknown_process", "process_unreadable"), ("agent", "agent_running"), ("idle", None),
+    ("history", None), ("login", None), ("login-job", "process_running"), ("login-agent", "agent_running"),
+    ("limited", "screen_unreadable"), ("stream", "screen_unreadable"), ("draft", "screen_not_idle"),
+    ("ambiguous", "process_unreadable"), ("wrong-pty", "process_unreadable"),
+    ("shell-command", "process_running"), ("wrapper-command", "process_running"),
+    ("wrapped-command", "process_running"), ("wrong-tty", "process_unreadable"),
+    ("unrelated", "process_running"), ("unknown-args", "process_unreadable"),
+    ("split", "multiple_panes"), ("unknown-tab", "terminal_unreadable"),
 ])
 def test_close_rechecks_every_approved_shell(tmp_path, capsys, problem, reason):
     """승인 뒤 신원과 화면과 프로세스가 확인된 로컬 셸만 닫는다."""
@@ -206,6 +227,27 @@ def test_close_rechecks_every_approved_shell(tmp_path, capsys, problem, reason):
     target = fake.shell("approved", executionHostId=fields.get(problem, LOCAL))
     fake.shell("unapproved")
     handle = target["handle"]
+    if problem in ("history", "login", "limited", "stream", "draft"):
+        fake.screen_fields = {"truncated": True, "limited": problem == "limited",
+                              "source": "stream" if problem == "stream" else "screen",
+                              "draft": "echo" if problem == "draft" else ""}
+    if problem in ("login", "login-job", "login-agent", "wrapper-command", "wrapped-command", "wrong-tty", "unrelated"):
+        args = "login -fp demo" + (" /bin/zsh -c echo" if problem == "wrapper-command" else "")
+        fake.processes[101] = (10, "ttys101", "/usr/bin/login", args)
+        fake.processes[201] = (1 if problem == "unrelated" else 101, "ttys202" if problem == "wrong-tty" else "ttys101",
+                               "/bin/zsh", "-zsh -ic echo" if problem == "wrapped-command" else "-zsh")
+        if problem in ("login-job", "login-agent"):
+            fake.processes[301] = (201, "??", "codex" if problem == "login-agent" else "sleep", "demo")
+    if problem in ("shell-command", "unknown-args"):
+        fake.processes[101] = (10, "ttys101", "zsh", "zsh -ic" if problem == "shell-command" else "")
+    if problem == "ambiguous":
+        fake.extra_mappings.append({"sessionId": target["ptyId"], "pid": 102})
+    if problem == "wrong-pty":
+        fake.extra_mappings.append({"sessionId": "other", "pid": 101, "paneKey": "tab-101:leaf-101"})
+    if problem == "split":
+        fake.shell("sibling", tabId=target["tabId"])
+    if problem == "unknown-tab":
+        del target["tabId"]
     if problem in ("typed", "output", "failed_read"):
         fake.screens[handle] = {"typed": [PROMPT + "echo draft"], "output": ["finished"], "failed_read": None}[problem]
     if problem == "wrapped":
@@ -255,3 +297,137 @@ def test_report_recommends_only_items_seen_and_kept_during_cleanup(tmp_path, cap
         ["Use orca-session-cleanup to review the 2 items kept during cleanup."] if count else []
     )
     assert fake.closed == []
+
+
+def test_truncated_history_cannot_prove_a_shell_was_never_used(tmp_path):
+    """현재 프롬프트가 비어 있어도 기록이 잘렸으면 미사용 셸로 판단하지 않는다."""
+    # given
+    fake = ShellOrca(tmp_path)
+    fake.first_shell("new")
+    fake.screen_fields = fake.stream_fields = {"truncated": True}
+    # when
+    _, data, _ = run(fake, {"XDG_STATE_HOME": str(tmp_path)})
+    # then
+    assert data["shells_without_agent"][0]["untouched_since_create"] is None
+    assert not data["shells_without_agent"][0]["preselected"]
+    assert any(call[1:3] == ["terminal", "read"] and "--screen" not in call for call in fake.calls)
+
+
+class HandoffOrca(ShellOrca):
+    def __init__(self, tmp_path, main=False):
+        super().__init__(tmp_path)
+        self.old = self.shell("old", "project", agentIdentity="claude")
+        self.new = self.shell("new", "project", agentIdentity="codex")
+        self.shell("other")
+        self.workspace = tmp_path / "project"
+        self.workspace.mkdir()
+        (self.workspace / "demo.txt").write_text("keep\n", encoding="utf-8")
+        self.wts["project"].update(isMainWorktree=main, path=str(self.workspace), agents=[
+            agent("tab-101:leaf-101", state="done", providerSession={"id": "demo-old"}),
+            agent("tab-102:leaf-102", agentType="codex", providerSession={"id": "demo-new"}),
+        ])
+        self.screens["term_old"] = ["──────────", "❯ ", "──────────"]
+        self.child(self.old, "claude")
+        self.child(self.new, "codex")
+        self.after_exit = {}
+        self.still_running = False
+        self.args = ["--session-tab", "demo-old", "term_old", "pty-101", "start-101",
+                     "--intent", "end-and-clean-up", "--replacement", "demo-new", "--handoff-complete"]
+        self.env = {"ORCA_TERMINAL_HANDLE": "term_other"}
+
+    def __call__(self, argv):
+        if argv[1:3] == ["terminal", "send"]:
+            self.calls.append(argv)
+            assert argv[argv.index("--terminal") + 1] == "term_old"
+            assert argv[argv.index("--text") + 1] == "/exit" and "--enter" in argv
+            self.old.pop("agentIdentity")
+            self.wts["project"]["agents"].pop(0)
+            if not self.still_running:
+                del self.processes[1101]
+            self.screens["term_old"] = ["agent exited", PROMPT]
+            self.screen_fields = {"truncated": True}
+            self.show_changes = self.after_exit
+            return ok({"send": {"accepted": True}})
+        return super().__call__(argv)
+
+
+@pytest.mark.parametrize("main", [True, False])
+@pytest.mark.parametrize("confirmation", ["absent", "present", "failed", "partial", "malformed"])
+def test_handoff_closes_only_the_old_tab_and_verifies_absence(tmp_path, capsys, main, confirmation):
+    """인계 후 이전 세션만 정상 종료하고 새 목록에서 사라진 탭만 정리 완료로 보고한다."""
+    # given
+    from test_session_overview import overview
+
+    fake = HandoffOrca(tmp_path, main)
+    fake.confirmation = confirmation
+    # when
+    code = overview.main(fake.args, runner=fake, env=fake.env)
+    # then
+    assert fake.closed == ["term_old"]
+    calls = [call[1:3] for call in fake.calls if call[0] == "orca"]
+    send, close = calls.index(["terminal", "send"]), calls.index(["terminal", "close"])
+    assert ["worktree", "ps"] in calls[:send] and ["terminal", "read"] in calls[:send]
+    assert ["terminal", "read"] in calls[send + 1:close] and ["terminal", "list"] in calls[close + 1:]
+    assert sum(call == ["terminal", "send"] for call in calls) == 1
+    assert all(call[0] in ("orca", "ps") for call in fake.calls)
+    assert [call for call in calls if call[0] == "worktree"] == [["worktree", "ps"]] * calls.count(["worktree", "ps"])
+    assert fake.new["agentIdentity"] == "codex"
+    assert fake.wts["project"]["branch"] == "refs/heads/feature/project"
+    assert (fake.workspace / "demo.txt").read_text(encoding="utf-8") == "keep\n"
+    assert code == (0 if confirmation == "absent" else 1)
+    assert json.loads(capsys.readouterr().out)["term_old"]["status"] == (
+        "closed" if confirmation == "absent" else "unverified"
+    )
+
+
+@pytest.mark.parametrize("case,reason", [
+    ("sleep", "keep"), ("resume", "keep"), ("unclear", "ask"),
+    ("missing", "replacement_unverified"), ("stale", "replacement_unverified"), ("incomplete", "handoff_incomplete"),
+    ("working", "session_not_finished"), ("typed", "screen_not_idle"), ("background", "background_task"),
+    ("current", "current_terminal"), ("split", "multiple_panes"), ("unreadable", "screen_unreadable"),
+    ("handle", "identity_changed"), ("ptyId", "identity_changed"), ("incarnationId", "identity_changed"),
+    ("remaining", "agent_running"), ("changed-session", "session_unverified"),
+])
+def test_handoff_preserves_unsafe_or_unapproved_targets(tmp_path, capsys, case, reason):
+    """종료 의도가 불분명하면 먼저 묻고 안전하지 않은 탭은 사유와 함께 남긴다."""
+    # given
+    from test_session_overview import overview
+
+    fake = HandoffOrca(tmp_path)
+    agents = fake.wts["project"]["agents"]
+    if case in ("sleep", "resume", "unclear"):
+        fake.args[6] = case
+    elif case == "missing":
+        agents.pop()
+    elif case == "stale":
+        del fake.processes[1102]
+    elif case == "incomplete":
+        fake.args.pop()
+    elif case == "working":
+        agents[0]["state"] = "working"
+    elif case == "changed-session":
+        agents[0]["providerSession"]["id"] = "other"
+    elif case == "typed":
+        fake.screens["term_old"][1] += "echo draft"
+    elif case == "background":
+        fake.screens["term_old"].append("  1 background task")
+    elif case == "current":
+        fake.env["ORCA_TERMINAL_HANDLE"] = "term_old"
+    elif case == "split":
+        fake.shell("sibling", tabId="tab-101")
+    elif case == "unreadable":
+        fake.screens["term_old"] = None
+    elif case == "remaining":
+        fake.still_running = True
+    else:
+        fake.after_exit = {case: "changed"}
+    # when
+    code = overview.main(fake.args, runner=fake, env=fake.env)
+    # then
+    assert fake.closed == []
+    assert sum(call[1:3] == ["terminal", "send"] for call in fake.calls) == int(
+        case in ("handle", "ptyId", "incarnationId", "remaining")
+    )
+    assert code != 2
+    result = json.loads(capsys.readouterr().out)["term_old"]
+    assert result.get("failed_check", result["status"]) == reason

@@ -8,8 +8,8 @@ execution.
 
 - Prefer `rg` for text and symbol search and `fd` for file discovery.
   Use `ast-grep` only when structural matching is clearly needed.
-- Unless the approval guard decides, ask before each irreversible action and once per session before other
-  outward writes, including production. Never reconfirm a requested or required write, even after compaction.
+- Unless the approval guard decides, ask before each irreversible action and each production state change, and
+  once per session before other outward writes. Never reconfirm a requested or required write, even after compaction.
   Name the write in one line. Never expose secrets.
 - Ask nothing before local, reversible steps in scope; offer no unrequested commit, push, tag, release, publish, or
   install.

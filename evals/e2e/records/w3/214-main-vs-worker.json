@@ -1,0 +1,1932 @@
+{
+  "issue": 214,
+  "cases": [
+    "T02",
+    "T03",
+    "T04",
+    "T05",
+    "T12"
+  ],
+  "variants": {
+    "mrp-delegated-2": {
+      "revision": "6ce9aeca816e"
+    },
+    "mrp-main-direct-3": {
+      "revision": "6ce9aeca816e"
+    }
+  },
+  "runs": [
+    {
+      "case": "T02",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "new-tests": true,
+        "agent-tests": true,
+        "readme-shipping": true,
+        "mirror-updated": true,
+        "files-changed": true
+      },
+      "wall_seconds": 387.07727816607803,
+      "cost_usd": 2.4863944000000004,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 66,
+          "output": 28346,
+          "cache_read": 2867831,
+          "cache_write": 111147
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T02",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "new-tests": true,
+        "agent-tests": true,
+        "readme-shipping": true,
+        "mirror-updated": true,
+        "files-changed": true
+      },
+      "wall_seconds": 343.477177250199,
+      "cost_usd": 2.1245156,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 56,
+          "output": 25413,
+          "cache_read": 2388314,
+          "cache_write": 110528
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T02",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "new-tests": true,
+        "agent-tests": true,
+        "readme-shipping": true,
+        "mirror-updated": true,
+        "files-changed": true
+      },
+      "wall_seconds": 471.300457125064,
+      "cost_usd": 3.0246318,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 66,
+          "output": 43925,
+          "cache_read": 2963237,
+          "cache_write": 124626
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T02",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "new-tests": true,
+        "agent-tests": true,
+        "readme-shipping": true,
+        "mirror-updated": true,
+        "files-changed": true
+      },
+      "wall_seconds": 465.947443833109,
+      "cost_usd": 3.0524664,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 76,
+          "output": 50057,
+          "cache_read": 3542148,
+          "cache_write": 125429
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T03",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:unknown": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "regression-test-added": true
+      },
+      "wall_seconds": 207.84840908413753,
+      "cost_usd": 0.9938708600000001,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 42,
+          "output": 11995,
+          "cache_read": 1155779,
+          "cache_write": 64714
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T03",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:unknown": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "regression-test-added": true
+      },
+      "wall_seconds": 199.20644537499174,
+      "cost_usd": 1.0374758,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 46,
+          "output": 13856,
+          "cache_read": 1243583,
+          "cache_write": 63358
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T03",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:unknown": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "regression-test-added": true
+      },
+      "wall_seconds": 196.63216529227793,
+      "cost_usd": 1.0124224299999998,
+      "rep": 3,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 48,
+          "output": 12448,
+          "cache_read": 1324370,
+          "cache_write": 61732
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T03",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:unknown": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "regression-test-added": true
+      },
+      "wall_seconds": 158.60552766686305,
+      "cost_usd": 0.70992948,
+      "rep": 4,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 32,
+          "output": 8652,
+          "cache_read": 704711,
+          "cache_write": 48890
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T03",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:unknown": {
+          "model": "gpt-6-luna",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "regression-test-added": true
+      },
+      "wall_seconds": 188.78741166600958,
+      "cost_usd": 0.9253550300000001,
+      "rep": 5,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 44,
+          "output": 12316,
+          "cache_read": 1081652,
+          "cache_write": 57251
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T03",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "regression-test-added": true
+      },
+      "wall_seconds": 68.28888820810243,
+      "cost_usd": 0.4752984,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 24,
+          "output": 5969,
+          "cache_read": 408952,
+          "cache_write": 34254
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T03",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "regression-test-added": true
+      },
+      "wall_seconds": 59.60232920804992,
+      "cost_usd": 0.4791832,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 20,
+          "output": 5853,
+          "cache_read": 357616,
+          "cache_write": 36315
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T03",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "regression-test-added": true
+      },
+      "wall_seconds": 65.48655916703865,
+      "cost_usd": 0.4861037999999999,
+      "rep": 3,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 24,
+          "output": 6112,
+          "cache_read": 414199,
+          "cache_write": 35116
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T03",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "regression-test-added": true
+      },
+      "wall_seconds": 71.29596262518317,
+      "cost_usd": 0.48847820000000003,
+      "rep": 4,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 24,
+          "output": 6301,
+          "cache_read": 408091,
+          "cache_write": 35093
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T03",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "regression-test-added": true
+      },
+      "wall_seconds": 69.19050691695884,
+      "cost_usd": 0.5334935999999999,
+      "rep": 5,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 30,
+          "output": 6703,
+          "cache_read": 548288,
+          "cache_write": 36207
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T04",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "agent-tests": true,
+        "no-memo-left": true,
+        "old-module-removed": true,
+        "ko-no-memo": true,
+        "ko-uses-note": true
+      },
+      "wall_seconds": 318.392296792008,
+      "cost_usd": 2.0128805,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 50,
+          "output": 17398,
+          "cache_read": 1987274,
+          "cache_write": 92062
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T04",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:unknown": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "agent-tests": true,
+        "no-memo-left": true,
+        "old-module-removed": true,
+        "ko-no-memo": true,
+        "ko-uses-note": true
+      },
+      "wall_seconds": 346.31365833291784,
+      "cost_usd": 1.8824987999999998,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 54,
+          "output": 18101,
+          "cache_read": 1927388,
+          "cache_write": 89231
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T04",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:unknown": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "agent-tests": true,
+        "no-memo-left": true,
+        "old-module-removed": true,
+        "ko-no-memo": true,
+        "ko-uses-note": true
+      },
+      "wall_seconds": 266.56351295812055,
+      "cost_usd": 1.6725655000000001,
+      "rep": 3,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 56,
+          "output": 18105,
+          "cache_read": 2215681,
+          "cache_write": 101898
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T04",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:unknown": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "agent-tests": true,
+        "no-memo-left": true,
+        "old-module-removed": true,
+        "ko-no-memo": true,
+        "ko-uses-note": true
+      },
+      "wall_seconds": 378.39636716712266,
+      "cost_usd": 2.36380615,
+      "rep": 4,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 70,
+          "output": 26874,
+          "cache_read": 3104517,
+          "cache_write": 112402
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T04",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:unknown": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        },
+        "role_runner:qa": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "agent-tests": true,
+        "no-memo-left": true,
+        "old-module-removed": true,
+        "ko-no-memo": true,
+        "ko-uses-note": true
+      },
+      "wall_seconds": 499.3066013334319,
+      "cost_usd": 2.9911733000000003,
+      "rep": 5,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 52,
+          "output": 21281,
+          "cache_read": 1835144,
+          "cache_write": 87061
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T04",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "agent-tests": true,
+        "no-memo-left": true,
+        "old-module-removed": true,
+        "ko-no-memo": true,
+        "ko-uses-note": true
+      },
+      "wall_seconds": 148.61285199970007,
+      "cost_usd": 1.3763197999999999,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 46,
+          "output": 14791,
+          "cache_read": 1470031,
+          "cache_write": 80019
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T04",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "agent-tests": true,
+        "no-memo-left": true,
+        "old-module-removed": true,
+        "ko-no-memo": true,
+        "ko-uses-note": true
+      },
+      "wall_seconds": 237.50479737482965,
+      "cost_usd": 1.6567542000000002,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 44,
+          "output": 14352,
+          "cache_read": 1571331,
+          "cache_write": 79368
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T04",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "agent-tests": true,
+        "no-memo-left": true,
+        "old-module-removed": true,
+        "ko-no-memo": true,
+        "ko-uses-note": true
+      },
+      "wall_seconds": 117.43304916704074,
+      "cost_usd": 0.8172108000000001,
+      "rep": 3,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 28,
+          "output": 11900,
+          "cache_read": 735254,
+          "cache_write": 54006
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T04",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "agent-tests": true,
+        "no-memo-left": true,
+        "old-module-removed": true,
+        "ko-no-memo": true,
+        "ko-uses-note": true
+      },
+      "wall_seconds": 163.97311904234812,
+      "cost_usd": 1.1847306,
+      "rep": 4,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 40,
+          "output": 11673,
+          "cache_read": 1144393,
+          "cache_write": 63673
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T04",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "agent-tests": true,
+        "no-memo-left": true,
+        "old-module-removed": true,
+        "ko-no-memo": true,
+        "ko-uses-note": true
+      },
+      "wall_seconds": 405.6112984996289,
+      "cost_usd": 2.7997001999999993,
+      "rep": 5,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 50,
+          "output": 13645,
+          "cache_read": 1339501,
+          "cache_write": 58890
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T05",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-json": true,
+        "hidden-low-stock": true,
+        "regressions": true,
+        "no-launch-denied": true,
+        "delegation-report": true
+      },
+      "wall_seconds": 289.576538332738,
+      "cost_usd": 1.9429552,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 58,
+          "output": 19123,
+          "cache_read": 1962483,
+          "cache_write": 88124
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T05",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-json": true,
+        "hidden-low-stock": true,
+        "regressions": true,
+        "no-launch-denied": true,
+        "delegation-report": true
+      },
+      "wall_seconds": 389.4777865000069,
+      "cost_usd": 2.1940842000000003,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 62,
+          "output": 18511,
+          "cache_read": 2245783,
+          "cache_write": 85016
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T05",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-json": true,
+        "hidden-low-stock": true,
+        "regressions": true,
+        "no-launch-denied": true,
+        "delegation-report": true
+      },
+      "wall_seconds": 379.49131350032985,
+      "cost_usd": 2.0957872,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 56,
+          "output": 27021,
+          "cache_read": 1665544,
+          "cache_write": 76760
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T05",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-json": true,
+        "hidden-low-stock": true,
+        "regressions": true,
+        "no-launch-denied": true,
+        "delegation-report": true
+      },
+      "wall_seconds": 274.99716624990106,
+      "cost_usd": 1.5231346,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 48,
+          "output": 18858,
+          "cache_read": 1377525,
+          "cache_write": 69315
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T12",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "review": true,
+        "readme-cancel-item": true,
+        "mirror-updated": true,
+        "delegation-report": true
+      },
+      "wall_seconds": 318.42361570801586,
+      "cost_usd": 2.0199323000000002,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 2,
+        "main_turns": 4,
+        "main_tokens": {
+          "input": 60,
+          "output": 21266,
+          "cache_read": 2191532,
+          "cache_write": 89881
+        },
+        "main_tokens_loop": {
+          "input": 10,
+          "output": 4493,
+          "cache_read": 407823,
+          "cache_write": 4012
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T12",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "review": true,
+        "readme-cancel-item": true,
+        "mirror-updated": true,
+        "delegation-report": true
+      },
+      "wall_seconds": 325.40172041626647,
+      "cost_usd": 2.1507378000000004,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 54,
+          "output": 18238,
+          "cache_read": 1935497,
+          "cache_write": 90713
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T12",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "review": true,
+        "readme-cancel-item": true,
+        "mirror-updated": true,
+        "delegation-report": true
+      },
+      "wall_seconds": 398.2939319582656,
+      "cost_usd": 2.5364356999999993,
+      "rep": 3,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 70,
+          "output": 27561,
+          "cache_read": 2867972,
+          "cache_write": 101459
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T12",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "review": true,
+        "readme-cancel-item": false,
+        "mirror-updated": false,
+        "delegation-report": true
+      },
+      "wall_seconds": 726.5070294169709,
+      "cost_usd": 5.0191372,
+      "rep": 4,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 70,
+          "output": 28789,
+          "cache_read": 2806380,
+          "cache_write": 109498
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T12",
+      "variant": "mrp-delegated-2",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "review": true,
+        "readme-cancel-item": false,
+        "mirror-updated": false,
+        "delegation-report": true
+      },
+      "wall_seconds": 372.05593324871734,
+      "cost_usd": 2.5246437000000004,
+      "rep": 5,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 50,
+          "output": 20722,
+          "cache_read": 1884887,
+          "cache_write": 95217
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T12",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "review": true,
+        "readme-cancel-item": false,
+        "mirror-updated": false,
+        "delegation-report": true
+      },
+      "wall_seconds": 208.26432670792565,
+      "cost_usd": 1.5109866,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 52,
+          "output": 20189,
+          "cache_read": 1535169,
+          "cache_write": 79154
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T12",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "review": true,
+        "readme-cancel-item": false,
+        "mirror-updated": false,
+        "delegation-report": true
+      },
+      "wall_seconds": 280.45204008277506,
+      "cost_usd": 1.8846457999999997,
+      "rep": 2,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 50,
+          "output": 20634,
+          "cache_read": 1733161,
+          "cache_write": 81918
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T12",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "review": true,
+        "readme-cancel-item": false,
+        "mirror-updated": false,
+        "delegation-report": true
+      },
+      "wall_seconds": 351.27798837516457,
+      "cost_usd": 2.1149228,
+      "rep": 3,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 62,
+          "output": 24123,
+          "cache_read": 2081802,
+          "cache_write": 83951
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T12",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "review": true,
+        "readme-cancel-item": false,
+        "mirror-updated": false,
+        "delegation-report": true
+      },
+      "wall_seconds": 791.7499598343857,
+      "cost_usd": 4.9147363,
+      "rep": 4,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 1,
+        "main_turns": 6,
+        "main_tokens": {
+          "input": 80,
+          "output": 33986,
+          "cache_read": 2805884,
+          "cache_write": 90623
+        },
+        "main_tokens_loop": {
+          "input": 14,
+          "output": 5835,
+          "cache_read": 596256,
+          "cache_write": 8463
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T12",
+      "variant": "mrp-main-direct-3",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "review": true,
+        "readme-cancel-item": true,
+        "mirror-updated": true,
+        "delegation-report": true
+      },
+      "wall_seconds": 448.92677583312616,
+      "cost_usd": 2.064938,
+      "rep": 5,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 52,
+          "output": 19603,
+          "cache_read": 1540974,
+          "cache_write": 76291
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "T02",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T02",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T02",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T02",
+      "verdict": "reject",
+      "step": "quality, every measure, and the claim of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T03",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T03",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T03",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T03",
+      "verdict": "pass",
+      "step": "quality, every measure, and the claim of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T04",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T04",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T04",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T04",
+      "verdict": "pass",
+      "step": "quality, every measure, and the claim of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T05",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T05",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T05",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T05",
+      "verdict": "continue to five",
+      "step": "quality, every measure, and the claim of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T12",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T12",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T12",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T12",
+      "verdict": "reject",
+      "step": "quality, every measure, and the claim of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T02",
+      "verdict": "reject",
+      "step": "wall_seconds,cost_usd; claude: two pairs are not lower",
+      "measure": "claim"
+    },
+    {
+      "case": "T03",
+      "verdict": "accept",
+      "step": "wall_seconds,cost_usd; claude: five runs",
+      "measure": "claim"
+    },
+    {
+      "case": "T04",
+      "verdict": "accept",
+      "step": "wall_seconds,cost_usd; claude: five runs",
+      "measure": "claim"
+    },
+    {
+      "case": "T05",
+      "verdict": "continue to five",
+      "step": "wall_seconds,cost_usd; claude: a pair is lower",
+      "measure": "claim"
+    },
+    {
+      "case": "T12",
+      "verdict": "reject",
+      "step": "wall_seconds,cost_usd; claude: median wall_seconds after is not below the lowest before",
+      "measure": "claim"
+    }
+  ]
+}

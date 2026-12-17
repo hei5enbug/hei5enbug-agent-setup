@@ -2523,6 +2523,35 @@ class DelegationExitTest(unittest.TestCase):
         # then
         self.assertEqual([(d["type"], d["class"], d["exit"], d["completed"]) for d in view["delegations"]], [("reviewer", "review", 0, True)])
 
+    def test_백그라운드_implementation_실행의_나중_상태_줄은_같은_위임의_exit로_한_번만_센다(self):
+        """capability 실행은 상태 줄에 role 없이 capability만 남기므로, 나중 결과의 그 줄을 원래 호출의 exit로 묶어 위임을 두 번 세지 않는다."""
+        # given
+        line = json.dumps({"role": None, "capability": "implementation", "runner": "claude", "model": "claude-sonnet-5-5",
+                           "verified": True, "evidence": {}, "exit": 0})
+        command = "python3 /tmp/plugin/scripts/role_runner.py implementation --assignment /tmp/work/a.md --result /tmp/work/r.md"
+        events = [assistant("a", tool_use("t1", "Bash", {"command": command})), tool_result("t1", "Command running in background"),
+                  assistant("b", tool_use("t2", "Bash", {"command": "cat /tmp/work/r.md"})), tool_result("t2", line)]
+
+        # when
+        view = transcript.build_view(events)
+
+        # then
+        self.assertEqual([(d["type"], d["exit"]) for d in view["delegations"]], [("implementation", 0)])
+
+    def test_명령을_읽을_수_없는_capability_실행은_그_capability의_위임으로_센다(self):
+        """implementation capability 실행은 상태 줄에 role 없이 capability만 남기므로, 그 이름으로 구현 위임을 기록한다."""
+        # given
+        line = json.dumps({"role": None, "capability": "implementation", "agent": None, "runner": "claude",
+                           "model": "claude-sonnet-5-5", "verified": True, "evidence": {}, "exit": 0})
+        events = [assistant("a", tool_use("t1", "Bash", {"command": "python3 - <<'PY'\nimport subprocess\np = Path('"})),
+                  tool_result("t1", line)]
+
+        # when
+        view = transcript.build_view(events)
+
+        # then
+        self.assertEqual([(d["type"], d["class"], d["exit"]) for d in view["delegations"]], [("implementation", "implementation", 0)])
+
     def test_역할이_없는_인자_오류_상태_줄은_위임이_아니다(self):
         """role_runner가 인자 오류로 role 없이 낸 상태 줄은 읽을 수 없는 명령의 위임으로 세지 않는다."""
         # given

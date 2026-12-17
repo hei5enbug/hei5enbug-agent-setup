@@ -6,13 +6,59 @@ import json
 from pathlib import Path
 
 from . import records, role_selection
-from .pricing import CODEX_PRICES, codex_cost
+from .pricing import CLAUDE_PRICES, CODEX_PRICES, claude_cost, codex_cost
 from .usage import codex_requests
+
+SYNTHETIC_MODEL = "<synthetic>"
+
+
+def claude_transcript_cost(transcript: Path) -> float:
+    """List cost of a Claude transcript: one usage per API message id, priced by that message's model."""
+    usages = {}
+    for line in transcript.read_text(encoding="utf-8").splitlines():
+        event = json.loads(line) if line.strip() else {}
+        message = event.get("message") or {}
+        if event.get("type") == "assistant" and message.get("usage") and message.get("model"):
+            usages[message.get("id") or event.get("uuid")] = (message["model"], message["usage"])
+    total = 0.0
+    for model, usage in usages.values():
+        cache = usage.get("cache_creation") or {}
+        one_hour = int(cache.get("ephemeral_1h_input_tokens", 0))
+        cost = claude_cost(model, {
+            "input": usage.get("input_tokens", 0), "output": usage.get("output_tokens", 0),
+            "cache_read": usage.get("cache_read_input_tokens", 0), "cache_write_1h": one_hour,
+            "cache_write_5m": cache.get("ephemeral_5m_input_tokens",
+                                        max(int(usage.get("cache_creation_input_tokens", 0)) - one_hour, 0))})
+        if cost is None:
+            raise records.RecordError(f"no list price for {model} in {transcript.name}")
+        total += cost
+    if not usages:
+        raise records.RecordError(f"no usage evidence in {transcript.name}")
+    return round(total, 6)
+
+
+def verified_claude_result(path: Path, result: dict) -> dict:
+    """A Claude role run: the runner verified the model and effort, and the transcript holds only that model."""
+    model, effort = result["model"], result["effort"]
+    if (result.get("verified") is not True or result.get("host_model") != model
+            or result.get("host_effort") != effort):
+        raise records.RecordError(f"the runner did not verify the model and effort in {path.name}")
+    transcript = Path((result.get("evidence") or {})["transcript"])
+    models = {json.loads(line).get("message", {}).get("model") for line in
+              transcript.read_text(encoding="utf-8").splitlines()
+              if line.strip() and json.loads(line).get("type") == "assistant"} - {SYNTHETIC_MODEL}
+    if models != {model}:
+        raise records.RecordError(f"model evidence differs in {path.name}")
+    if abs(claude_transcript_cost(transcript) - result["cost_usd"]) > 0.000002:
+        raise records.RecordError(f"cost differs from transcript usage in {path.name}")
+    return result
 
 
 def verified_result(path: Path) -> dict:
     result = json.loads(path.read_text(encoding="utf-8"))
     model, effort = result["model"], result["effort"]
+    if model in CLAUDE_PRICES and effort in records.EFFORTS:
+        return verified_claude_result(path, result)
     if model not in CODEX_PRICES or effort not in records.EFFORTS:
         raise records.RecordError(f"unrecognized role measurement in {path.name}")
     rollout = Path(result["rollout"])
@@ -64,7 +110,8 @@ def record_results(root: Path, issue: int, revision: str, selected: list[str] | 
         models = {row["role"]: {"model": row["model"], "effort": row["effort"]}}
         if row.get("grader_model"):
             models["semantic grader"] = {"model": row["grader_model"], "effort": "high"}
-        runs.append({"case": case, "variant": variant, "host": "codex", "rep": row["rep"],
+        host = "claude" if row["model"] in CLAUDE_PRICES else "codex"
+        runs.append({"case": case, "variant": variant, "host": host, "rep": row["rep"],
                      "models": models,
                      "checks": checks, "passed": row["passed"],
                      "wall_seconds": row.get("accepted_wall_seconds", row["wall_seconds"]) + row.get("earlier_wall_seconds", 0),
@@ -102,7 +149,8 @@ def record_results(root: Path, issue: int, revision: str, selected: list[str] | 
         verdicts.append({"case": case, "verdict": verdict, "step": reason})
     return records.build_record(issue, sorted(cases), variants, runs, verdicts, comparison={
         **extra,
-        "kind": "codex-model-choice", "models": sorted({row["model"] for row in rows}),
+        "kind": "role-model-choice" if any(row["model"] in CLAUDE_PRICES for row in rows) else "codex-model-choice",
+        "models": sorted({row["model"] for row in rows}),
         "cost_coverage": "Candidate rollout requests and separately logged semantic grader usage; older unlogged graders excluded",
         "incomplete_earlier_usage": [{key: row[key] for key in ("role", "case", "model", "effort", "rep")}
                                      for row in rows if row.get("earlier_cost_complete") is False],

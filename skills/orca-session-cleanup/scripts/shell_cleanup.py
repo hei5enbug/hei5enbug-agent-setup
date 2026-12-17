@@ -63,20 +63,30 @@ def read_terminal(runner, command, handle, *, screen):
     return row if isinstance(row, dict) and row.get("handle") == handle else {}
 
 
-def screen_check(runner, command, handle):
+def current_screen(runner, command, handle, expected=None):
     data = read_terminal(runner, command, handle, screen=True)
     lines = terminal_cleanup.lines_of(data.get("tail")) if data.get("source") == "screen" else None
+    if expected and any(data.get(key, value) != value for key, value in zip(IDENTITY, expected)):
+        return data, lines, "identity_changed"
+    if lines is None or data.get("status") != "running" or data.get("limited") is not False:
+        return data, lines, "screen_unreadable"
+    if data.get("draft") not in (None, ""):
+        return data, lines, "screen_not_idle"
+    return data, lines, None
+
+
+def screen_check(runner, command, handle, expected=None):
+    data, lines, failed = current_screen(runner, command, handle, expected)
+    if failed:
+        return lines, failed
     if data.get("agentIdentity"):
         return lines, "agent_running"
-    if (lines is None or data.get("status") != "running" or data.get("truncated") is not False
-            or data.get("limited") is not False):
-        return lines, "screen_unreadable"
     if data.get("process"):
         return lines, "process_running"
     prompt = terminal_cleanup.last_screen_line(lines, data.get("tailRows"))
     if prompt is None:
         return lines, "screen_unreadable"
-    if data.get("draft") or not terminal_cleanup.is_bare_prompt(prompt):
+    if not terminal_cleanup.is_bare_prompt(prompt):
         return lines, "screen_not_idle"
     return lines, None
 
@@ -223,7 +233,7 @@ def shown_terminal(runner, command, handle):
     return row if isinstance(row, dict) else None
 
 
-def terminal_check(row, handle, env, expected=None):
+def terminal_check(row, handle, env, expected=None, *, exiting=None):
     if handle == env.get("ORCA_TERMINAL_HANDLE"):
         return "current_terminal"
     if row is None:
@@ -232,18 +242,48 @@ def terminal_check(row, handle, env, expected=None):
         return "execution_host"
     if row.get("handle") != handle or (expected is not None and tuple(row.get(k) for k in IDENTITY) != expected):
         return "identity_changed"
-    if row.get("agentIdentity"):
+    if exiting and row.get("agentIdentity") != exiting:
+        return "agent_unverified"
+    if not exiting and row.get("agentIdentity"):
         return "agent_running"
     if row.get("process"):
         return "process_running"
-    if row.get("draft"):
+    if row.get("draft") not in (None, ""):
         return "screen_not_idle"
     if row.get("connected") is not True or row.get("writable") is not True:
         return "terminal_unreadable"
     return None
 
 
-def close_approved(runner, command, approved, env):
+def listed_terminals(runner, command):
+    result = local_read(runner, command, "terminal", "list")
+    if result is None:
+        return None
+    result = overview.expand_terminal_list(result, lambda args: local_read(runner, command, *args))
+    if not overview.complete_list(result, "terminals") or result.get("limited"):
+        return None
+    rows = result["terminals"]
+    if any(not isinstance(row, dict) or not isinstance(row.get("handle"), str) or not row["handle"].strip()
+           for row in rows) or len({row["handle"] for row in rows}) != len(rows):
+        return None
+    return rows
+
+
+def single_pane(rows, row):
+    if rows is None or any(not isinstance(t.get("tabId"), str) or not t["tabId"] for t in rows):
+        return "terminal_unreadable"
+    if not row.get("tabId") or not row.get("leafId"):
+        return "terminal_unreadable"
+    matching = [t for t in rows if t["handle"] == row["handle"]]
+    if len(matching) != 1 or any(matching[0].get(k) != row.get(k) for k in (*IDENTITY, "tabId", "leafId")):
+        return "identity_changed"
+    if (sum(t["tabId"] == row["tabId"] for t in rows) != 1
+            or any(t.get("paneCount", 1) != 1 for t in (row, matching[0]))):
+        return "multiple_panes"
+    return None
+
+
+def close_approved(runner, command, approved, env, *, original_pane=None):
     results = {}
     for expected in approved:
         handle = expected[0]
@@ -253,10 +293,14 @@ def close_approved(runner, command, approved, env):
         failed = terminal_check(row, handle, env, tuple(expected))
         if failed is None:
             memory = local_read(runner, command, "diagnostics", "memory")
-            _, failed = screen_check(runner, command, handle)
+            _, failed = screen_check(runner, command, handle, expected)
         if failed is None:
             row = shown_terminal(runner, command, handle)
             failed = terminal_check(row, handle, env, tuple(expected))
+        if failed is None and original_pane is not None and original_pane != pane_keys(row):
+            failed = "identity_changed"
+        if failed is None:
+            failed = single_pane(listed_terminals(runner, command), row)
         if failed is None:
             processes = Processes(runner, memory)
             failed = processes.check(*processes.attached(row))
@@ -265,7 +309,14 @@ def close_approved(runner, command, approved, env):
         elif local_read(runner, command, "terminal", "close", "--terminal", handle) is None:
             results[handle] = {"status": "failed", "failed_check": "close_failed"}
         else:
-            results[handle] = {"status": "closed"}
+            remaining = listed_terminals(runner, command)
+            if remaining is None:
+                results[handle] = {"status": "unverified", "failed_check": "terminal_list_unreadable"}
+            elif any(t["handle"] == handle or t.get("tabId") == row["tabId"]
+                     or t.get("ptyId") == expected[1] for t in remaining):
+                results[handle] = {"status": "unverified", "failed_check": "terminal_still_listed"}
+            else:
+                results[handle] = {"status": "closed"}
     return results
 
 

@@ -1,0 +1,1 @@
+prices.py의 format_price는 이제 아무 데서도 안 쓰니까 삭제해 줘.

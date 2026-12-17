@@ -38,7 +38,7 @@ result as hard when the worker decision selected a hard cell or the plan went th
 
 | Authoring family and difficulty | Challenger | QA |
 |---|---|---|
-| Claude, default | `gpt-6.1-terra` / `high` | `gpt-6.2-sol` / `xhigh` |
+| Claude, default | `gpt-6.1-terra` / `high` | `gpt-6.1-sol` / `high` |
 | Claude, hard | `gpt-6.3-astra` / `high` | `gpt-6.3-astra` / `high` |
 | GPT, any difficulty | `claude-opus-5-5` / `high` | `claude-opus-5-5` / `high` |
 

@@ -1,0 +1,16 @@
+{
+  "name": "mrp-delegated-2",
+  "ref": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+  "hosts": [
+    "claude"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": "auto",
+    "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_REVIEW_MODEL": "gpt-6.1-sol"
+  },
+  "extra_args": [
+    "--append-system-prompt",
+    "For this task, delegate the implementation to one implementation worker as the plugin's delegation rules describe, then verify its result yourself before you finish."
+  ]
+}

@@ -109,10 +109,10 @@ def redact_tokens(text: str) -> str:
     return text
 
 
-def redact(text: str) -> str:
+def redact(text: str, *, limit=REDACT_LIMIT) -> str:
     """Mask credentials in a description: -u and --user values, Authorization, Cookie, and X-Api-Key header values,
     URL userinfo, key=value or --key value pairs whose key names a secret, and the shared high-confidence token formats."""
-    text = text[:REDACT_LIMIT]
+    text = text[:limit]
     for pattern, replacement in REDACTIONS:
         text = pattern.sub(replacement, text)
     return redact_tokens(text)
@@ -323,13 +323,19 @@ def session_grants(host, session) -> dict:
 
 
 def held_grants(host, session) -> dict:
-    """The skill grants this session holds, with a linked parent session's grants, which a child uses as it uses the
-    parent's approved keys."""
-    held = dict(_load(host, session)["grants"])
+    """The declared grants this session and its linked parent hold."""
+    return held_entries(host, session)[0]
+
+
+def held_entries(host, session) -> tuple:
+    """Read declared grants and approved plans together, including a linked parent's entries."""
+    data = _load(host, session)
     parent = parent_session()
     if parent:
-        held.update(_load(*parent)["grants"])
-    return held
+        inherited = _load(*parent)
+        for field in ("grants", "plans"):
+            data[field].update(inherited[field])
+    return data["grants"], data["plans"]
 
 
 def record_grant(host, session, label: str, record: dict) -> None:

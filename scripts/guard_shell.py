@@ -302,12 +302,20 @@ def _local_docker_only(text):
 
 
 def _call(kind_name, cli, kind, target_fn, command, critical=None):
+    """A critical call's key and description carry the whole normalized command, so an approval covers only that exact
+    operation, option values included, and the question shows the change itself."""
     if not kind:
         return _unclassified(cli, command)
     target = target_fn()
     label = " ".join(kind)
-    return Outcome(kind_name, [f"{cli}:{label}@{target}"], [f"{cli} {label} on {target}"],
-                   every_time=kind_name == "always", critical=kind_name == "always" and bool(critical and critical()))
+    is_critical = kind_name == "always" and bool(critical and critical())
+    if not is_critical:
+        return Outcome(kind_name, [f"{cli}:{label}@{target}"], [f"{cli} {label} on {target}"],
+                       every_time=kind_name == "always", critical=False)
+    normalized = " ".join(str(command).split())
+    digest = hashlib.sha256(normalized.encode()).hexdigest()[:16]
+    return Outcome(kind_name, [f"{cli}:{label}#{digest}@{target}"], [f"{cli} {label} on {target}: {normalized}"],
+                   every_time=True, critical=True)
 
 
 def subcommand_words(args):
@@ -441,7 +449,8 @@ def _merge(kind, verdicts, extra_writes=()):
     ))
     every_time = any(verdict.every_time for verdict in [*verdicts, *extra_writes])
     critical = any(verdict.critical for verdict in [*verdicts, *extra_writes])
-    return Outcome(kind, keys, descriptions, None, writes, every_time, critical)
+    plan_kind = verdicts[0].plan_kind if len(verdicts) == 1 and not extra_writes else None
+    return Outcome(kind, keys, descriptions, None, writes, every_time, critical, plan_kind)
 
 
 def _redirects_allowed(segments):

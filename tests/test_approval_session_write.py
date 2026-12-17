@@ -16,7 +16,7 @@ OTHER_WRITES = [
     "helm upgrade rel chart --kube-context dev -n web",
     "docker compose up -d",
     "curl -X POST https://example.com/hook -d x",
-    "az vm start -n vm1 -g rg1",
+    "az vm start -n vm1 -g rg1 --subscription dev-sub",
 ]
 JIRA_TOOL = "mcp__claude_ai_Atlassian__createJiraIssue"
 CODE = re.compile(r"(?:승인|approve) ([A-Z2-9]{6})")

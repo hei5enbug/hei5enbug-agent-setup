@@ -663,8 +663,7 @@ class CommandTest(unittest.TestCase):
             "registry runner.independent_validation.challenger.default.effort is not 'high'",
             "registry runner.independent_validation.challenger.hard.model is not 'gpt-6.3-astra'",
             "registry runner.independent_validation.challenger.gpt_author.effort is not 'high'",
-            "registry runner.independent_validation.qa.default.model is not 'gpt-6.2-sol'",
-            "registry runner.independent_validation.qa.default.effort is not 'xhigh'",
+            "registry runner.independent_validation.qa.default.model is not 'gpt-6.1-sol'",
             "registry runner.independent_validation.qa.hard.effort is not 'high'",
             "registry runner.independent_validation.qa.gpt_author.model is not 'claude-opus-5-5'",
         ], problems)

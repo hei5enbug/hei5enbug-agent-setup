@@ -2,8 +2,8 @@
 name: orca-session-cleanup
 description: >-
   Show and sort Orca sessions by state. On a cleanup request, remove verified Git and Orca worktrees, prunable
-  records, and merged local branches without asking. Ask before ending sessions, nudging stalled sessions, closing
-  standalone shells, or renaming tabs. Use for "세션 정리해줘", "남은 터미널 정리해줘",
+  records, and merged local branches without asking. End a specified session and close its tab on explicit
+  request. Ask before other exits, nudges, standalone shell closures, or tab renames. Use for "세션 정리해줘", "남은 터미널 정리해줘",
   "Orca 보드에 남은 워크스페이스 정리해줘", and "free memory used by my agent sessions". Plugin updates and session reloads
   use orca-plugin-refresh. Disk cleanup uses local-data-cleanup.
 compatibility: >-
@@ -22,8 +22,8 @@ cleanup within the requested scope, then ask once about uncertain cleanup and ot
 
 - Never act on the current session (`is_current`), not even its worktree comment or unread mark, and never answer
   another session's prompt for the user.
-- Never kill a process. End an agent session with its own exit command at an idle prompt. Close its terminal as part
-  of worktree cleanup only after its agent exited and nothing else runs in that worktree.
+- Never kill a process. Use the agent's exit command at an empty idle prompt. For worktree cleanup, close its
+  terminal only after the agent exits and nothing else runs in that worktree.
 - Never change a board status. Write only the comment a `sleep` needs, the tab title a
   `retitle` sets, and the display name a `set name` sets.
 - One approval covers only the actions the user selects. Silence is not approval. Never delete a remote branch.
@@ -48,7 +48,7 @@ and unchecked-out local branches. `--cleanup-safe` adds `cleanup[]` with the res
 Exit 2 means Orca was unreachable or a required read failed; report its one-line reason and stop. Show every
 warning that affects a row. A `null` memory or terminal handle means that value is unknown, never zero.
 
-Before showing or closing leftover shell terminals, read [Leftover shell terminals](references/leftover-shells.md).
+Before handling a specified session exit or leftover shells, read [Leftover shell terminals](references/leftover-shells.md).
 
 ### 2. Classify
 
@@ -73,6 +73,7 @@ so in the row instead of guessing.
 | `answer` | `needs you`. User only: show the question in one line. |
 | `continue` | `stalled`. Send one instruction. Draft it only when the next step follows from that session's own last message; otherwise ask the user for it. |
 | `sleep` | It waits on something slow, such as a review, a schedule, or the user, and host memory is low or it has waited long. Exits the agent CLI, keeps the terminal. Never for a session that would lose work by exiting: one whose screen shows monitors, background tasks or terminals, or running subagents, or whose last message says it will continue by itself at a later time, unless you found the process or scheduler that does that outside the session. |
+| `end and clean up` | Explicit request for one finished session. Verify any handoff, exit the agent, close only its verified tab and confirm absence. Keep the workspace and branch, including in a main clone. Follow the reference directly, skipping the approval question. Preserve sleep or resume tabs. Ask first if intent is unclear. |
 | `clean up` | Only `finished`, in a non-main worktree with no children (`is_main_worktree` false, `child_count` 0). Use `cleanup[]` for worktrees without an agent and for Git-only items. |
 | `retitle` | The user wants tabs named, or a row's task is clear from its `display_name`, `comment`, or `prompt` while its tab shows only a path stub, a branch, or a program name. Renames the tab to `<ticket key> <short summary>`, or a short task name, judged from what the session is doing. Orca cannot report a tab title, so a title the user typed cannot be told from a default: offer it only as an individually selectable item with the proposed title shown, never preselected. |
 | `keep` | Everything else, including every `working` session and the current one. |

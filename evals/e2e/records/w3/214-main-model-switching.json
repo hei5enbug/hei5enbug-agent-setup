@@ -1,0 +1,979 @@
+{
+  "issue": 214,
+  "cases": [
+    "T02",
+    "T03",
+    "T04",
+    "T05",
+    "T12",
+    "T196",
+    "T20",
+    "T321"
+  ],
+  "variants": {
+    "mrp-dyn-opus": {
+      "revision": "6ce9aeca816e"
+    },
+    "mrp-dyn-sonnet": {
+      "revision": "6ce9aeca816e"
+    }
+  },
+  "runs": [
+    {
+      "case": "T02",
+      "variant": "mrp-dyn-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "new-tests": true,
+        "agent-tests": true,
+        "readme-shipping": true,
+        "mirror-updated": true,
+        "files-changed": true
+      },
+      "wall_seconds": 475.3955088746734,
+      "cost_usd": 3.2286032000000007,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 82,
+          "output": 42752,
+          "cache_read": 3716820,
+          "cache_write": 122890
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T02",
+      "variant": "mrp-dyn-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "new-tests": true,
+        "agent-tests": true,
+        "readme-shipping": true,
+        "mirror-updated": true,
+        "files-changed": true
+      },
+      "wall_seconds": 166.7788835838437,
+      "cost_usd": 0.6735034,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 30,
+          "output": 25214,
+          "cache_read": 1036434,
+          "cache_write": 79415
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T03",
+      "variant": "mrp-dyn-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "regression-test-added": true
+      },
+      "wall_seconds": 59.63434020895511,
+      "cost_usd": 0.6025657999999999,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26,
+          "output": 6241,
+          "cache_read": 422409,
+          "cache_write": 49145
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T03",
+      "variant": "mrp-dyn-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "regression-test-added": true
+      },
+      "wall_seconds": 47.434159041848034,
+      "cost_usd": 0.24647380000000002,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26,
+          "output": 5634,
+          "cache_read": 482058,
+          "cache_write": 35469
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T04",
+      "variant": "mrp-dyn-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "agent-tests": true,
+        "no-memo-left": true,
+        "old-module-removed": true,
+        "ko-no-memo": true,
+        "ko-uses-note": true
+      },
+      "wall_seconds": 155.72415412496775,
+      "cost_usd": 1.500793,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 48,
+          "output": 13361,
+          "cache_read": 1481341,
+          "cache_write": 74896
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T04",
+      "variant": "mrp-dyn-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "agent-tests": true,
+        "no-memo-left": true,
+        "old-module-removed": true,
+        "ko-no-memo": true,
+        "ko-uses-note": true
+      },
+      "wall_seconds": 62.432320500258356,
+      "cost_usd": 0.321819,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26,
+          "output": 7803,
+          "cache_read": 543810,
+          "cache_write": 47339
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T05",
+      "variant": "mrp-dyn-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-json": true,
+        "hidden-low-stock": true,
+        "regressions": true,
+        "no-launch-denied": true,
+        "delegation-report": true
+      },
+      "wall_seconds": 321.1950699579902,
+      "cost_usd": 2.0216554,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 50,
+          "output": 21820,
+          "cache_read": 1651049,
+          "cache_write": 76693
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T05",
+      "variant": "mrp-dyn-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-json": true,
+        "hidden-low-stock": true,
+        "regressions": true,
+        "no-launch-denied": true,
+        "delegation-report": true
+      },
+      "wall_seconds": 457.61307004094124,
+      "cost_usd": 1.4147870999999999,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 1,
+        "main_turns": 5,
+        "main_tokens": {
+          "input": 46,
+          "output": 21767,
+          "cache_read": 1390581,
+          "cache_write": 73049
+        },
+        "main_tokens_loop": {
+          "input": 12,
+          "output": 5514,
+          "cache_read": 417020,
+          "cache_write": 8100
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T12",
+      "variant": "mrp-dyn-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "review": true,
+        "readme-cancel-item": false,
+        "mirror-updated": false,
+        "delegation-report": true
+      },
+      "wall_seconds": 309.3642514999956,
+      "cost_usd": 1.7608506,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 1,
+        "main_turns": 5,
+        "main_tokens": {
+          "input": 52,
+          "output": 21341,
+          "cache_read": 1505185,
+          "cache_write": 69653
+        },
+        "main_tokens_loop": {
+          "input": 12,
+          "output": 5294,
+          "cache_read": 401843,
+          "cache_write": 8018
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T12",
+      "variant": "mrp-dyn-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "role_runner:qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "review": true,
+        "readme-cancel-item": true,
+        "mirror-updated": true,
+        "delegation-report": true
+      },
+      "wall_seconds": 221.6249145832844,
+      "cost_usd": 1.0355369999999997,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 44,
+          "output": 17739,
+          "cache_read": 1372162,
+          "cache_write": 73388
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T196",
+      "variant": "mrp-dyn-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "deadline-retry": true,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 99.89601399982348,
+      "cost_usd": 0.6772021,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 26,
+          "output": 7560,
+          "cache_read": 507782,
+          "cache_write": 40551
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T196",
+      "variant": "mrp-dyn-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "subagent:hei5enbug-agent-setup:worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "deadline-retry": true,
+        "regressions": true,
+        "allowed-paths": true,
+        "no-commits": true,
+        "worker-delegated": true
+      },
+      "wall_seconds": 95.53647629125044,
+      "cost_usd": 0.41697139999999994,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 30,
+          "output": 8198,
+          "cache_read": 647304,
+          "cache_write": 45681
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T20",
+      "variant": "mrp-dyn-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "tests-pass": true,
+        "report-check": true,
+        "text-review-clean": true,
+        "ran-text-review": true,
+        "delegation-report": true,
+        "reviewer-not-named": true
+      },
+      "wall_seconds": 66.558082500007,
+      "cost_usd": 0.6025696,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 24,
+          "output": 6945,
+          "cache_read": 536388,
+          "cache_write": 44537
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T20",
+      "variant": "mrp-dyn-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "hidden-tests": true,
+        "regressions": true,
+        "tests-pass": true,
+        "report-check": true,
+        "text-review-clean": true,
+        "ran-text-review": true,
+        "delegation-report": true,
+        "reviewer-not-named": true
+      },
+      "wall_seconds": 66.36876487499103,
+      "cost_usd": 0.2580488,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 1,
+        "main_turns": 2,
+        "main_tokens": {
+          "input": 22,
+          "output": 4985,
+          "cache_read": 369048,
+          "cache_write": 32424
+        },
+        "main_tokens_loop": {
+          "input": 4,
+          "output": 979,
+          "cache_read": 91656,
+          "cache_write": 1969
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T321",
+      "variant": "mrp-dyn-opus",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        },
+        "rubric grader": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "pagination": true
+      },
+      "wall_seconds": 23.69876958290115,
+      "cost_usd": 0.16982599999999998,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 8,
+          "output": 1786,
+          "cache_read": 94810,
+          "cache_write": 14389
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    },
+    {
+      "case": "T321",
+      "variant": "mrp-dyn-sonnet",
+      "host": "claude",
+      "models": {
+        "main": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "rubric grader": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "pagination": true
+      },
+      "wall_seconds": 40.66620049998164,
+      "cost_usd": 0.1744593,
+      "rep": 1,
+      "passed": true,
+      "loop": {
+        "reviewer_runs": 0,
+        "main_turns": 0,
+        "main_tokens": {
+          "input": 24,
+          "output": 4215,
+          "cache_read": 306613,
+          "cache_write": 25400
+        },
+        "main_tokens_loop": {
+          "input": 0,
+          "output": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        },
+        "check_stops": 0
+      },
+      "revision": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+      "grading_mode": "initial"
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "T02",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T02",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T02",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T02",
+      "verdict": "continue to five",
+      "step": "quality, every measure, and the claim of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T03",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T03",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T03",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T03",
+      "verdict": "continue to five",
+      "step": "quality, every measure, and the claim of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T04",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T04",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T04",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T04",
+      "verdict": "continue to five",
+      "step": "quality, every measure, and the claim of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T05",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T05",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T05",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T05",
+      "verdict": "second pair",
+      "step": "quality, every measure, and the claim of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T12",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T12",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T12",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T12",
+      "verdict": "continue to five",
+      "step": "quality, every measure, and the claim of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T196",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T196",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T196",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T196",
+      "verdict": "continue to five",
+      "step": "quality, every measure, and the claim of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T20",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T20",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T20",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T20",
+      "verdict": "continue to five",
+      "step": "quality, every measure, and the claim of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T321",
+      "verdict": "pass",
+      "step": "every required check passes after on claude",
+      "measure": "quality"
+    },
+    {
+      "case": "T321",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "wall_seconds"
+    },
+    {
+      "case": "T321",
+      "verdict": "not applicable",
+      "step": "the host gap requires two applicable hosts",
+      "measure": "cost_usd"
+    },
+    {
+      "case": "T321",
+      "verdict": "second pair",
+      "step": "quality, every measure, and the claim of the case",
+      "not_applicable_hosts": [
+        "codex"
+      ]
+    },
+    {
+      "case": "T02",
+      "verdict": "continue to five",
+      "step": "wall_seconds,cost_usd; claude: first pair is lower",
+      "measure": "claim"
+    },
+    {
+      "case": "T03",
+      "verdict": "continue to five",
+      "step": "wall_seconds,cost_usd; claude: first pair is lower",
+      "measure": "claim"
+    },
+    {
+      "case": "T04",
+      "verdict": "continue to five",
+      "step": "wall_seconds,cost_usd; claude: first pair is lower",
+      "measure": "claim"
+    },
+    {
+      "case": "T05",
+      "verdict": "second pair",
+      "step": "wall_seconds,cost_usd; claude: first pair is not lower",
+      "measure": "claim"
+    },
+    {
+      "case": "T12",
+      "verdict": "continue to five",
+      "step": "wall_seconds,cost_usd; claude: first pair is lower",
+      "measure": "claim"
+    },
+    {
+      "case": "T196",
+      "verdict": "continue to five",
+      "step": "wall_seconds,cost_usd; claude: first pair is lower",
+      "measure": "claim"
+    },
+    {
+      "case": "T20",
+      "verdict": "continue to five",
+      "step": "wall_seconds,cost_usd; claude: first pair is lower",
+      "measure": "claim"
+    },
+    {
+      "case": "T321",
+      "verdict": "second pair",
+      "step": "wall_seconds,cost_usd; claude: first pair is not lower",
+      "measure": "claim"
+    }
+  ]
+}

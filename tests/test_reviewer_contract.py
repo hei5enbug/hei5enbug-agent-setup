@@ -148,7 +148,7 @@ class ReviewerContractTest(unittest.TestCase):
 
         # Then
         self.assertEqual({
-            "default": ("gpt-6.1-terra", "high", "gpt-6.2-sol", "xhigh"),
+            "default": ("gpt-6.1-terra", "high", "gpt-6.1-sol", "high"),
             "hard": ("gpt-6.3-astra", "high", "gpt-6.3-astra", "high"),
             "gpt_author": ("claude-opus-5-5", "high", "claude-opus-5-5", "high"),
         }, observed)

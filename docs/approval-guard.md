@@ -12,7 +12,7 @@ tiers, or is denied or passed:
 | Decision | Behavior |
 |---|---|
 | Read | runs without approval. |
-| Session approval | asks once per session and then covers every later call of its kind until the session ends. There are two. `write:session` covers every write, whatever its command or target, including production changes, git pushes, MCP, DataGrip, and tabularis writes; unclassifiable calls are writes unless their text contains a destructive action. `sensitive:session` covers every sensitive read, meaning a call that may expose a protected value. Approving one never approves the other, and a call that needs both asks once for both. |
+| Session approval | asks once per session and then covers every later call of its kind until the session ends. There are two. `write:session` covers every write other than a production state change, whatever its command or target, including git pushes, MCP, DataGrip, and tabularis writes; unclassifiable calls are writes unless their text contains a destructive action. `sensitive:session` covers every sensitive read, meaning a call that may expose a protected value. Approving one never approves the other, and a call that needs both asks once for both. |
 | Every time | asks on every call and keeps no approval, so the next run asks again. The list below holds these actions. Their Claude prompt starts with `Asks every time:`. When such a call also needs a session approval, approving it grants that approval too, and the prompt says so. |
 | Request | asks for a bundle of session approvals before the actual calls. |
 | Secret | is denied on both hosts because the command would print a secret value. |
@@ -46,6 +46,12 @@ the local-scope rules below describe them.
 10. Production `kubectl` or `oc` reads across all namespaces (`-A` or `--all-namespaces`), and production `logs` reads
     without `--since`, `--since-time`, or a `--tail` of zero or more. For load from other infrastructure reads, see
     [Infrastructure access](../instructions/infrastructure-access.md).
+11. A state change on a production target: the state-changing verbs of `kubectl`, `oc`, `helm`, `az` (except the Azure
+    DevOps groups `repos`, `boards`, `devops`, `pipelines`, and `artifacts`), `aws`, `gcloud`, `gsutil`, `terraform`,
+    and `tofu` (`scripts/guard_production.py` lists them), and every non-destructive write through `psql`, `sqlcmd`,
+    DataGrip, or tabularis. A target counts as production unless its name carries a development marker and no
+    production marker, so an unknown target is production. Neither a session write approval nor a declared skill
+    grant covers such a change. Reads, tunnels, and commands run inside a container keep their own tier.
 
 ## Local-scope exceptions
 
@@ -514,6 +520,27 @@ The guard checks the skill start and the answer against the main session transcr
 beside the installed skill that the session read. Each approved write is available once. A worker cannot inherit the
 grant and the same answer cannot renew it. Unused permissions expire at the next user prompt or replacement grant
 for the same skill. If the guard cannot verify the scope, use ordinary approval for each write.
+
+### Approved plan
+
+A main session in Claude Code or Codex can ask the user once to approve the writes, production changes included, that
+one skill run plans. Only the listed writes then pass without a question, until the plan ends.
+
+```bash
+python3 <plugin root>/scripts/approval_guard.py plan --skill demo:restart --entries '[{"command": "kubectl rollout restart deployment/demo --context prod"}]'
+python3 <plugin root>/scripts/approval_guard.py plan --skill demo:restart --end
+```
+
+- Claude Code asks in its permission dialog and Codex asks for an approval code. The question names the skill and
+  each listed write.
+- Each entry is a command or a tool with its arguments, written like a declared grant entry. `never`, `destructive`, and
+  `extra_options` work as they do in a declaration, and a deletion passes only for an entry marked `destructive`.
+- A write outside the list, a changed row or argument, and every write after `--end` ask again. A new plan for the same
+  skill replaces the earlier one.
+- A subagent, a worker, or an unlinked child can neither request nor approve a plan. A child linked to its parent
+  session uses the parent's plan.
+- A plan never allows a secret read or access to the approval state, and it does not replace the cost check of a
+  production read.
 
 ### Grant, deny, and link
 

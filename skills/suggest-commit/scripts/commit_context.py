@@ -146,10 +146,6 @@ def convention_lines(repo: Path) -> list[str]:
     return found
 
 
-def ticket_prefixes(log: Sequence[str], convention: Sequence[str]) -> list[str]:
-    return sorted({key[1] for line in (*log, *convention) for key in subject_keys(line)})
-
-
 def resolve_ticket(args: argparse.Namespace) -> dict:
     def missing(reason: str) -> dict:
         return {"key": None, "reason": reason}
@@ -169,11 +165,7 @@ def resolve_ticket(args: argparse.Namespace) -> dict:
         originals &= branch
     if len(originals) != 1:
         return missing("branch does not select one original ticket")
-    key = originals.pop()
-    if key.partition("-")[0] not in args.prefixes:
-        return missing("Unknown prefix. Confirmation cannot override this check. "
-                       "In commit mode ask only for a key with a known prefix: " + (", ".join(args.prefixes) or "none"))
-    return {"key": key}
+    return {"key": originals.pop()}
 
 
 def sampled_log(repo: Path, head: bool) -> list[str]:
@@ -215,9 +207,8 @@ def build_context(repo: Path, staged_only: bool, paths: Sequence[str]) -> dict:
         "log": log,
         "convention": convention,
         "branch_keys": list(dict.fromkeys(match.group() for match in TICKET.finditer(branch))),
-        "ticket_prefixes": ticket_prefixes(log, convention),
     }
-    if not convention and context["ticket_prefixes"]:
+    if not convention and any(subject_keys(line) for line in log):
         ticketed = sum(bool(subject_keys(line)) for line in log)
         other_slot = any(re.search(r"#\d+|\[[^]]+\]", TICKET.sub("", line)) for line in log)
         if 2 * ticketed <= len(log) and not other_slot:
@@ -300,10 +291,6 @@ def run_commit(repo: Path, subject: str, staged_only: bool, paths: Sequence[str]
         convention = convention_lines(repo)
         if any(TICKET_BAN.search(line) for line in convention):
             raise Stop("subject_invalid", "repository rules forbid tracker keys", EXIT_USAGE)
-        slot = re.match(r"^[^:]+:\s*\[([^]]+)\]", subject)
-        if (slot and (key := TICKET.fullmatch(slot[1]))
-                and key[1] not in ticket_prefixes(sampled_log(repo, has_head(repo)), convention)):
-            raise Stop("subject_invalid", "unknown ticket prefix", EXIT_USAGE)
     state = in_progress(repo)
     if state:
         raise Stop("in_progress", f"a {state} is in progress")
@@ -339,7 +326,6 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     commands = parser.add_subparsers(dest="command", required=True)
     ticket = commands.add_parser("ticket")
     ticket.add_argument("--branch-keys", nargs="*", required=True)
-    ticket.add_argument("--prefixes", nargs="*", required=True)
     for source in ("human", "change", "tracker", "summary"):
         ticket.add_argument(f"--{source}", action="append", default=[])
     ticket.add_argument("--copy", nargs=2, action="append", default=[], metavar=("COPY", "ORIGINAL"))

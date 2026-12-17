@@ -16,7 +16,16 @@
 GPT Luna는 소유자가 명시적으로 바꿀 때까지 `gpt-6-luna`를 유지하며, 기본 사고 강도는 `high`이고 사고 강도 규칙에 따라
 `xhigh`를 쓴다(2026-10-20 사용자의 `gpt-5.6-luna` 선택을 대체한 2026-11-20 소유자 결정). `gpt-sol`과 `gpt-terra`는
 2026-11-20 소유자의 교체 규칙에 따른 역할별 비교 기록으로만 바꾸므로, 2단계만으로 더 새로운 Sol 릴리스를 채택하지 않는다.
-닫힌 명세의 어려운 작업에는 `gpt-6.1-terra`를 `xhigh`로 쓴다. 열린 명세의 GPT 대체 모델은 `gpt-sol-worker`
-(`gpt-6.2-sol`)이고, `text_review`는 `gpt-sol`(`gpt-6.1-sol`)을 유지한다.
+닫힌 명세의 어려운 작업에는 `gpt-6.1-terra`를 `xhigh`로 쓴다. 열린 명세의 마지막 대체 모델과 QA 어려운 작업 고정값은
+`gpt-astra`(`gpt-6.3-astra`, `high`)이고, 열린 명세의 첫 대체 모델은 `claude-opus-5-5`의 `high`, QA 기본값은
+`gpt-sol`(`gpt-6.1-sol`, `high`)이며, 디자인 대체 모델은 `gpt-6.1-terra`의 `xhigh`이며,
+`text_review`는 `gpt-sol`(`gpt-6.1-sol`)을 유지한다. 열린 명세의 두 worker 칸은 `claude-sonnet-5-5`의 `high`를
+기본으로 쓴다. 이 선택의 측정은 [이슈 214](https://github.com/hei5enbug/hei5enbug-agent-setup/issues/214)의 기록
+`evals/e2e/records/w3/214-*.json`에 있다.
 
 실행 파일은 모델을 이 전체 ID로만 적는다. 별칭이나 실행 시점의 최신 릴리스 조회는 추가하지 않는다.
+
+스킬은 frontmatter에 `model`이나 `effort`를 두지 않는다. Claude Code에서 이 키는 사용자가 `/name`으로 시작한 턴에만
+모델을 바꾸고, Claude가 스킬을 실행하면 세션 모델을 그대로 쓴다. `context: fork`는 대화 기록을 보지 못하는
+서브에이전트에서 스킬을 실행하고, Codex 스킬에는 모델 키가 없다. 고정 모델이 필요한 스킬 단계는 그 단계를
+`config/model-registry.json`의 역량이나 에이전트로 보내며, 두 호스트는 같은 고정값으로 그것을 실행한다.

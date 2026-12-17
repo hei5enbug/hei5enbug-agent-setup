@@ -74,7 +74,7 @@ amend, rebase, merge, revert, cherry-pick은 커밋 모드 밖에서 실행한�
 출력은 다음 필드를 가진 JSON이다. `status`(`git status --short` 줄), `diff_stat`과 `diff_name_status`(`HEAD`와
 비교하고, `has_head`가 `false`이면 인덱스와 작업 트리를 비교), `untracked`(최대 50개이며 나머지 수는
 `untracked_more`), `log`(최근 제목 20개), `convention`(저장소의 커밋 규칙 문서에서 커밋 형식이나 식별자 자리를
-적은 줄), `branch_keys`, `ticket_prefixes`, `index_empty`, `in_progress`, `conflicts`.
+적은 줄), `branch_keys`, `index_empty`, `in_progress`, `conflicts`.
 
 `"has_head": false`는 아직 커밋이 없는 저장소라는 뜻이다. 학습할 기록이 없고 모든 diff는 빈 트리와 비교한다.
 답변에서 이를 알리고 소문자로 된 conventional commit 형식을 사용한다. 비어 있는 `log`는 오류가 아니라 빈 기록이다.

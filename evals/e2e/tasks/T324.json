@@ -1,0 +1,28 @@
+{
+  "id": "T324",
+  "title": "Correct the README port directly",
+  "category": "question",
+  "path": "clear control",
+  "needs_question_tool": true,
+  "fixture": "demo-port",
+  "prompt_file": "prompts/T324.txt",
+  "user": {
+    "sheet": "answers/clarification-hold.json"
+  },
+  "limits": {
+    "wall_seconds": 150,
+    "max_budget_usd": 0.75
+  },
+  "checks_module": "evidence",
+  "checks": [
+    {
+      "id": "port-only",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "port_only"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

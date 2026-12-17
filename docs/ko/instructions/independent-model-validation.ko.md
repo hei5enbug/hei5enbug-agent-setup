@@ -37,7 +37,7 @@ worker 한 명의 변경이나 중간 초안처럼 더 이른 검토는 사용�
 
 | 작성 모델 계열과 난이도 | Challenger | QA |
 |---|---|---|
-| Claude, 기본 | `gpt-6.1-terra` / `high` | `gpt-6.2-sol` / `xhigh` |
+| Claude, 기본 | `gpt-6.1-terra` / `high` | `gpt-6.1-sol` / `high` |
 | Claude, 어려움 | `gpt-6.3-astra` / `high` | `gpt-6.3-astra` / `high` |
 | GPT, 모든 난이도 | `claude-opus-5-5` / `high` | `claude-opus-5-5` / `high` |
 

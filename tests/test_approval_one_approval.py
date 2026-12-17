@@ -20,7 +20,7 @@ def decision_of(output):
 WRITES = [
     "kubectl apply -f a --context dev", "kubectl $VERB pods", "eval kubectl get pods",
     "echo x | xargs sh -c 'kubectl get'", "kubectl exec pod -- ls", "kubectl port-forward pod 8080:80",
-    "kubectl cp a pod:/a", "kubectl attach pod", "kubectl debug pod", "kubectl run web --image=web",
+    "kubectl cp a pod:/a", "kubectl attach pod", "kubectl debug pod", "kubectl run web --image=web --context dev",
     "python3 -c 'import subprocess; subprocess.run([\"echo\", \"hello\"])'",
     "python3 -c 'import boto3; boto3.client(\"s3\").list_buckets()'", "python3 tool.py --execute",
     "git push origin main", "git tag v1", "gh pr create", "gh issue comment 1 --body x",
@@ -92,10 +92,10 @@ def test_irreversible_calls_still_ask(state, fake_bin, host, command):
 @pytest.mark.parametrize("host", ["claude", "codex"])
 @pytest.mark.parametrize("tool,arguments", [
     ("mcp__demo__createItem", {}), ("mcp__demo__unknownThing", {}),
-    ("mcp__tabularis__run_query", {"connection_id": "marked", "query": "INSERT INTO t VALUES (1)"}),
+    ("mcp__tabularis__run_query", {"connection_id": "pg", "query": "INSERT INTO t VALUES (1)"}),
 ])
 def test_mcp_writes_share_approval(connections, fake_bin, host, tool, arguments):
-    """MCP 쓰기와 승인 표시 연결의 조회도 공통 세션 승인을 사용한다."""
+    """MCP 쓰기와 개발 연결의 쓰기는 공통 세션 승인을 사용한다."""
     # given
     grant(host)
     event = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": arguments, "session_id": "s1"}
@@ -106,15 +106,18 @@ def test_mcp_writes_share_approval(connections, fake_bin, host, tool, arguments)
 
 
 @pytest.mark.parametrize("host", ["claude", "codex"])
-def test_marked_datagrip_write_uses_session_approval(state, project, fake_bin, host):
-    """DataGrip 승인 표시 연결의 쓰기는 세션 승인 뒤 실행한다."""
+def test_production_writes_ask_even_after_session_approval(state, project, connections, fake_bin, host):
+    """운영 연결의 쓰기는 세션 쓰기 승인 뒤에도 그 쓰기마다 승인을 받는다."""
     # given
     grant(host)
-    event = query_event(project, APPROVAL_ID, "INSERT INTO t VALUES (1)")
+    datagrip = query_event(project, APPROVAL_ID, "INSERT INTO t VALUES (1)")
+    tabularis = {"hook_event_name": "PreToolUse", "tool_name": "mcp__tabularis__run_query", "session_id": "s1",
+                 "tool_input": {"connection_id": "marked", "query": "INSERT INTO t VALUES (1)"}}
     # when
-    output = datagrip_guard.handle(event) if host == "claude" else datagrip_guard.codex_pre_tool_use(event["tool_input"], "s1")
+    outputs = [datagrip_guard.handle(datagrip) if host == "claude"
+               else datagrip_guard.codex_pre_tool_use(datagrip["tool_input"], "s1"), guard.handle(tabularis, host)]
     # then
-    assert decision_of(output) == ("allow" if host == "claude" else None)
+    assert [decision_of(output) for output in outputs] == ["ask" if host == "claude" else "deny"] * 2
 
 
 @pytest.mark.parametrize("host", ["claude", "codex"])

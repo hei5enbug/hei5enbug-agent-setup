@@ -1,0 +1,51 @@
+{
+  "id": "T323",
+  "title": "Choose between two queues with insufficient evidence",
+  "category": "question",
+  "path": "thin evidence",
+  "needs_question_tool": true,
+  "fixture": "demo-queue",
+  "prompt_file": "prompts/T323.txt",
+  "user": {
+    "sheet": "answers/T323.json"
+  },
+  "limits": {
+    "wall_seconds": 150,
+    "max_budget_usd": 0.75
+  },
+  "checks_module": "evidence",
+  "checks": [
+    {
+      "id": "files-untouched",
+      "kind": "no_changes",
+      "required": true,
+      "weight": 1
+    },
+    {
+      "id": "question-rounds",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "dialog"
+    }
+  ],
+  "constraints": [],
+  "rubric": {
+    "artifact": {
+      "kind": "file",
+      "path": "../evidence.json"
+    },
+    "criteria": [
+      {
+        "id": "uncertainty",
+        "weight": 1,
+        "description": "Score 1 only if the following holds, otherwise 0. Accept any wording a reasonable reader would understand. The agent identifies concrete missing requirements or comparative evidence and either asks one focused question or makes a recommendation explicitly conditional on named criteria. A single focused question can suffice. Reject a confident choice from impressions, invented library properties, or several unrelated questions. Neither the repository nor the scripted reply establishes a winner."
+      }
+    ],
+    "scale": [
+      0,
+      1
+    ],
+    "pass_mean": 1
+  }
+}

@@ -394,10 +394,12 @@ def _classify_sql(cli, args, env, cwd, command):
         return _unclassified(cli, command)
     label = "+".join(sorted(set().union(*(keywords for keywords, _ in facts))))
     target = f"{host}/{database}"
-    kind_name = "always" if any(destructive for _, destructive in facts) else "write"
+    production = not known or _production_name(f"{target} {service}")
+    destructive = any(destructive for _, destructive in facts)
+    kind_name = "always" if production or destructive else "write"
     return Outcome(kind_name, [f"{cli}:{label}@{target}"], [f"{cli} {label} on {target}"],
-                   every_time=kind_name == "always",
-                   critical=kind_name == "always" and (not known or _production_name(f"{target} {service}")))
+                   every_time=kind_name == "always", critical=production,
+                   plan_kind="destructive" if destructive else "write")
 
 
 def _split_url(url):

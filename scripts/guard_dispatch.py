@@ -31,7 +31,8 @@ from guard_reads import (
 import guard_temp
 from guard_temp import _redirects_write_only_inside_temporary_root, _temp_segment, _trace_command
 from guard_git import COMMAND_GIT_CONFIG, FILES_MAY_CHANGE, IN_EXEC, STASH_OWN_DROP, _DISCARD_CACHE, _git_gh
-from guard_cloud import Rules, _classify_curl, _classify_sql, _docker_metadata_inspect, _local_engine
+from guard_production import changes_state  # noqa: E402
+from guard_cloud import Rules, _classify_curl, _classify_sql, _docker_metadata_inspect, _local_engine, _production_name
 from guard_self import CLI_RULES, MAX_DEPTH, PYTHON_EXEC, _code_runs_guard, _first_operand, _request_outcome
 from guard_pyread import _git_run_command, _read_only_python
 from guard_pyrisk import credential_read, inline_literal_executions, secret_environment, sensitive_write
@@ -59,6 +60,11 @@ DESTRUCTIVE_COMMAND = re.compile(
     r"|(?<![\w-])mkfs(?:\.\w+)?\b"
 )
 FILE_READS = frozenset({"cat", "less", "more", "head", "tail", "grep", "egrep", "fgrep", "rg"})
+# A state change on a production target asks every time: neither a session write approval nor another task's
+# approval covers it. A declared skill grant still can, for the scope the user approved at the skill's start.
+PRODUCTION_TARGET_CLIS = frozenset({"kubectl", "oc", "helm", "az", "terraform", "tofu", "aws", "gcloud", "gsutil"})
+# Azure DevOps command groups act on an organization and project, not on a subscription that can be production.
+AZURE_DEVOPS_GROUPS = (["repos"], ["boards"], ["devops"], ["pipelines"], ["artifacts"])
 
 
 def classify_cli(cli, args, env, cwd, command, depth=0):
@@ -115,10 +121,17 @@ def classify_cli(cli, args, env, cwd, command, depth=0):
     if rules.write and not rules.read:
         return _call("write", cli, kind, rules.target, command)
     if rules.always or _destructive(kind):
-        return _call("write" if local and not rules.always else "always", cli, kind, rules.target, command,
-                     rules.critical)
+        production = cli in PRODUCTION_TARGET_CLIS and _production_name(rules.target())
+        outcome = _call("write" if local and not rules.always else "always", cli, kind, rules.target, command,
+                        (lambda: True) if production else rules.critical)
+        if outcome.critical and not rules.read:
+            return outcome._replace(plan_kind="destructive")
+        return outcome
     if rules.read:
         return _read()
+    if (cli in PRODUCTION_TARGET_CLIS and kind[:1] not in AZURE_DEVOPS_GROUPS and changes_state(cli, kind)
+            and _production_name(rules.target())):
+        return _call("always", cli, kind, rules.target, command, lambda: True)._replace(plan_kind="write")
     return _call("write", cli, kind, rules.target, command)
 
 

@@ -13,8 +13,8 @@ from pathlib import Path
 # value. Every other key of an always outcome asks every time. exe names a psql read so the caller can enforce
 # read-only mode. critical marks discarding local work, production database deletion, and production infrastructure
 # deletion: with the `session` approval scope only those keep asking every time.
-Outcome = namedtuple("Outcome", "kind keys descriptions exe writes every_time critical",
-                     defaults=(None, (), False, False))
+Outcome = namedtuple("Outcome", "kind keys descriptions exe writes every_time critical plan_kind",
+                     defaults=(None, (), False, False, None))
 RETENTION_SECONDS = 7 * 24 * 60 * 60
 SESSION_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
@@ -33,7 +33,7 @@ def session_key(value):
 
 def _empty() -> dict:
     return {"approved": [], "approved_at": {}, "once": [], "pending": {}, "inflight": [], "hooks_warning_shown": False,
-            "request_counts": {}, "asked": [], "grants": {},
+            "request_counts": {}, "asked": [], "grants": {}, "plans": {},
             "machine_load_shown": False, "request_budget": _empty_budget()}
 
 
@@ -105,6 +105,7 @@ def _read(path: Path) -> dict:
              and all(isinstance(key, str) for key in entry["keys"])]
     return {
         "grants": _grants(data.get("grants")),
+        "plans": _grants(data.get("plans")),
         "approved": sorted(set(approved)), "once": sorted(set(once)), "pending": pending, "inflight": inflight,
         "approved_at": {key: times[key] for key in approved if type(times.get(key)) in (int, float)},
         "hooks_warning_shown": data.get("hooks_warning_shown") is True,

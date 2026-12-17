@@ -85,7 +85,7 @@ Fallback section below apply.
 
 ## Fallback
 
-Except for the [advisor list](model-routing.md#advisor), a fallback uses the other model family; a fallback that needs the other host's model runs through the role runner, and
+Except for the [advisor list](model-routing.md#advisor) and the two open worker cells, a fallback uses the other model family; a fallback that needs the other host's model runs through the role runner, and
 one the current host can run in-host uses the named agent. A plugin agent's cross-family fallback runs
 `role_runner.py agent --name <name> --fallback`, and a capability fallback with `via: runner` runs
 `role_runner.py <capability> --fallback`. Pass `--mcp` only when the assignment needs MCP tools or network. On runner
@@ -140,7 +140,7 @@ Apply the failure column when a worker fails, is unavailable, or stops on a usag
 
 | Route | Worker | On failure |
 |---|---|---|
-| `auto` | Choose the primary from [Worker model by difficulty](model-routing.md#worker-model-by-difficulty). Spawn the plugin worker on `sonnet` or `opus` for a Claude model. For GPT, use the implementation runner with `--worker-cell`. | Use the fallback for the same cell. |
+| `auto` | Choose the primary from [Worker model by difficulty](model-routing.md#worker-model-by-difficulty). Spawn the plugin worker on `sonnet` or `opus` for a Claude model. For GPT, use the implementation runner with `--worker-cell`. | Use the fallback for the same cell, then its last fallback, both through the runner. |
 | `claude` | Spawn the plugin worker on the cell's Claude model. | Stop delegation and report the cause. |
 | `codex` | Use the implementation runner with `--worker-cell` for the cell's GPT model or the fixed GPT setting. | Stop delegation and report the cause. |
 | `haiku`, `sonnet`, `opus`, or a Claude model ID | Spawn the plugin worker with the named model. | Stop delegation and report the cause. |
@@ -165,7 +165,7 @@ session file assigns to the main session. Never use any other implementation age
   response came from another model or carried no model evidence: the run's later turns are refused, and the mod blocks
   tool calls from a subagent that answered on another model. A failed run's result is replaced by a warning, and the
   next spawn of that role is denied once before later spawns use the primary pin again. For an automatic worker,
-  use the same cell's fallback. A fixed worker stops and reports the cause. Other roles get the runner command. A run whose Agent call returns an error,
+  use the same cell's fallback and then its last fallback, both through the runner. A fixed worker stops and reports the cause. Other roles get the runner command. A run whose Agent call returns an error,
   or whose final turn ends in an error, is marked failed the same way, but its error result is kept.
   Once per session, check only forced-model and effort limits: `CLAUDE_CODE_SUBAGENT_MODEL`,
   `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, effort overrides such as `CLAUDE_CODE_EFFORT_LEVEL`, and effort caps such as

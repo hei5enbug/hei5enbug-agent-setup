@@ -66,8 +66,14 @@ def family_pins(family: str) -> list[str]:
     return [model for name, model in PINS.items() if name == family or name.startswith(f"{family}-")]
 
 
+HISTORY_LINE = re.compile(r'^\s*"verification_scope":')
+
+
 def lines_of(path: Path):
+    """Each line with its location; a host fact's verification scope records the model used then and is skipped."""
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if path.name == "host-facts.json" and HISTORY_LINE.match(line):
+            continue
         yield f"{path.relative_to(REPO_ROOT)}:{number}", line
 
 
@@ -259,7 +265,7 @@ class ModelPinTest(unittest.TestCase):
             ),
             "codex-designer.toml": (
                 "designer", None,
-                "spawn the plugin `designer` role once with `gpt-6.2-sol` and `xhigh` passed explicitly.",
+                "spawn the plugin `designer` role once with `gpt-6.1-terra` and `xhigh` passed explicitly.",
             ),
             "codex-reviewer.toml": (
                 "reviewer", None,
@@ -288,6 +294,17 @@ class ModelPinTest(unittest.TestCase):
 
         # Then
         self.assertEqual([], unknown)
+
+    def test_GPT_계열별로_허용된_한_버전만_고정한다(self):
+        """Sol은 gpt-6.1-sol, Astra는 gpt-6.3-astra만 쓰고 Luna와 Terra는 기존 고정 버전을 유지한다(owner, 2026-12-16)."""
+        # Given
+        allowed = {"sol": "gpt-6.1-sol", "astra": "gpt-6.3-astra", "luna": "gpt-6-luna", "terra": "gpt-6.1-terra"}
+
+        # When
+        pinned = {match["id"] for value in PINS.values() if (match := MODEL_ID.fullmatch(value)) and match["gpt"]}
+
+        # Then
+        self.assertEqual(set(allowed.values()), pinned)
 
     def test_레지스트리의_사고_강도는_모두_efforts_안에_있다(self):
         """capability, Claude 에이전트, 실행기와 효과 규칙의 사고 강도는 모두 efforts에 있다."""
@@ -349,7 +366,7 @@ class ModelPinTest(unittest.TestCase):
         self.assertEqual(("claude-fable-5-2", "high", "read"), (pin["model"], pin["effort"], pin["access"]))
         self.assertEqual({
             "claude": [("gpt-6.3-astra", "high"), ("claude-opus-5-5", "xhigh")],
-            "codex": [("claude-opus-5-5", "xhigh"), ("gpt-6.3-astra", "high"), ("gpt-6.2-sol", "xhigh")],
+            "codex": [("claude-opus-5-5", "xhigh"), ("gpt-6.3-astra", "high")],
         }, routes)
         self.assertNotIn("advisor", REGISTRY["codex_agents"])
         self.assertFalse((REPO_ROOT / ".codex/agents/advisor.toml").exists())
@@ -363,7 +380,7 @@ class ModelPinTest(unittest.TestCase):
         # When
         role = tomllib.loads((REPO_ROOT / ".codex/agents/worker.toml").read_text())
         workers = {cell: [(entry["model"], entry["effort"], entry.get("max_effort"))
-                          for entry in (route["primary"], route["fallback"])]
+                          for entry in (route["primary"], route["fallback"], *([route["last_fallback"]] if "last_fallback" in route else []))]
                    for cell, route in runner["worker_routes"].items()}
         validators = {role: [(pins[key]["model"], pins[key]["effort"])
                              for key in ("default", "hard", "gpt_author")]
@@ -373,13 +390,13 @@ class ModelPinTest(unittest.TestCase):
         self.assertEqual({
             "closed": [("gpt-6-luna", "high", None), ("claude-sonnet-5-5", "high", None)],
             "closed-hard": [("gpt-6.1-terra", "xhigh", None), ("claude-sonnet-5-5", "high", None)],
-            "open": [("claude-sonnet-5-5", "high", None), ("gpt-6.2-sol", "high", None)],
-            "open-hard": [("claude-opus-5-5", "high", None), ("gpt-6.2-sol", "xhigh", None)],
+            "open": [("claude-sonnet-5-5", "high", None), ("claude-opus-5-5", "high", None), ("gpt-6.3-astra", "high", None)],
+            "open-hard": [("claude-sonnet-5-5", "high", None), ("claude-opus-5-5", "high", None), ("gpt-6.3-astra", "high", None)],
         }, workers)
         self.assertEqual(("gpt-6.1-terra", "xhigh"), (role["model"], role["model_reasoning_effort"]))
         self.assertEqual({
             "challenger": [("gpt-6.1-terra", "high"), ("gpt-6.3-astra", "high"), ("claude-opus-5-5", "high")],
-            "qa": [("gpt-6.2-sol", "xhigh"), ("gpt-6.3-astra", "high"), ("claude-opus-5-5", "high")],
+            "qa": [("gpt-6.1-sol", "high"), ("gpt-6.3-astra", "high"), ("claude-opus-5-5", "high")],
         }, validators)
         self.assertEqual("gpt-6.3-astra", PINS["gpt-astra-decision"])
         self.assertEqual("gpt-6.3-astra", PINS["gpt-astra"])
@@ -463,11 +480,11 @@ class ModelPinTest(unittest.TestCase):
         for capability, hosts in REGISTRY["capabilities"].items():
             for host, slots in hosts.items():
                 for slot, entry in slots.items():
-                    covered = capability != "design" and (entry["via"] == "runner" or (host == "codex" and entry["via"] == "agent"))
+                    covered = capability != "design" and entry["model"] != PINS["gpt-astra"] and (entry["via"] == "runner" or (host == "codex" and entry["via"] == "agent"))
                     (ranged if covered else fixed).append((f"capabilities.{capability}.{host}.{slot}", entry))
         for name, entry in REGISTRY["claude_agents"].items():
             fixed.append((f"claude_agents.{name}", {k: v for k, v in entry.items() if k != "fallback"}))
-            cases = fixed if entry["role"] in ("advisor", "designer") else ranged
+            cases = fixed if entry["role"] in ("advisor", "designer") or entry.get("fallback", {}).get("model") == PINS["gpt-astra"] else ranged
             if "fallback" in entry:
                 cases.append((f"claude_agents.{name}.fallback", entry["fallback"]))
         for name, entry in REGISTRY["codex_agents"].items():
@@ -641,3 +658,18 @@ class ModelPinTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SkillModelKeyTest(unittest.TestCase):
+    def test_스킬은_frontmatter에_모델과_effort를_두지_않는다(self):
+        """스킬 단계의 모델은 역량과 에이전트 고정값이 정하므로 어떤 SKILL.md도 model, effort 키를 두지 않는다."""
+        # Given
+        skills = sorted((REPO_ROOT / "skills").glob("*/SKILL.md"))
+
+        # When
+        keyed = [str(path.relative_to(REPO_ROOT)) for path in skills
+                 if {"model", "effort"} & set(frontmatter(path))]
+
+        # Then
+        self.assertTrue(skills)
+        self.assertEqual([], keyed)

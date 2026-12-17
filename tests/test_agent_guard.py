@@ -31,7 +31,7 @@ class AgentGuardTest(unittest.TestCase):
         self.bin.mkdir()
         levels = [{"effort": "high"}, {"effort": "xhigh"}]
         catalog = {"models": [{"slug": model, "visibility": "list", "supported_reasoning_levels": levels}
-                              for model in ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra")] + [
+                              for model in ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.3-astra")] + [
             {"slug": "codex-demo-high", "visibility": "list", "supported_reasoning_levels": [{"effort": "high"}]}]}
         executable = self.bin / "codex"
         executable.write_text(f"#!{sys.executable}\nprint({json.dumps(json.dumps(catalog))})\n")
@@ -140,7 +140,7 @@ class AgentGuardTest(unittest.TestCase):
         pinned = {
             "scout": ("gpt-6-luna", "high"),
             "worker": ("gpt-6-luna", "high"),
-            "designer": ("gpt-6.2-sol", "xhigh"),
+            "designer": ("gpt-6.1-terra", "xhigh"),
             "reviewer": ("gpt-6.1-terra", "high"),
         }
 
@@ -206,7 +206,7 @@ class AgentGuardTest(unittest.TestCase):
     def test_Codex_scout_designer_reviewer는_high와_xhigh를_허용하고_그_밖의_effort는_거부한다(self):
         """scout과 reviewer는 high와 xhigh를 허용하고, designer는 xhigh만 허용한다."""
         # Given
-        roles = {"scout": "gpt-6-luna", "designer": "gpt-6.2-sol", "reviewer": "gpt-6.1-terra"}
+        roles = {"scout": "gpt-6-luna", "designer": "gpt-6.1-terra", "reviewer": "gpt-6.1-terra"}
         for name in roles:
             self.write(self.codex_home / "agents" / f"{name}.toml", f'name = "{name}"\n')
         efforts = ["high", "xhigh", "medium", "max"]
@@ -428,10 +428,10 @@ class AgentGuardTest(unittest.TestCase):
         }
 
     def test_Codex_worker는_auto이면_luna와_sol과_terra만_각자_high와_xhigh로_허용하고_그_밖은_거부한다(self):
-        """저장값이 없거나 auto이면 Luna와 Sol, Terra만 high나 xhigh로 허용한다."""
+        """auto이면 Luna와 Terra는 high와 xhigh를, Astra는 high만 허용한다."""
         # Given
         self.write(self.codex_home / "agents" / "worker.toml", (REPO_ROOT / "standalone-agents/codex-worker.toml").read_text())
-        models = ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6.2-astra", "claude-sonnet-5-5", "gpt-4.1-mini")
+        models = ("gpt-6-luna", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6.2-astra", "claude-sonnet-5-5", "gpt-4.1-mini")
         efforts = ("medium", "high", "xhigh", "max")
         inputs = {(model, effort): {"agent_type": "worker", "model": model, "reasoning_effort": effort}
                   for model in models for effort in efforts}
@@ -450,7 +450,8 @@ class AgentGuardTest(unittest.TestCase):
 
         # Then
         expected = {
-            (model, effort): model in ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra") and effort in ("high", "xhigh")
+            (model, effort): (model in ("gpt-6-luna", "gpt-6.1-terra") and effort in ("high", "xhigh"))
+            or (model == "gpt-6.3-astra" and effort == "high")
             for model, effort in inputs
         }
         self.assertEqual(allowed, {False: expected, True: expected})
@@ -458,18 +459,18 @@ class AgentGuardTest(unittest.TestCase):
         self.assertTrue(denied_cli["permissionDecisionReason"])
 
     def test_Codex_worker는_auto에서도_설정한_effort부터만_허용한다(self):
-        """auto와 xhigh 설정이면 세 모델 모두 xhigh만 허용하고 high는 거부한다."""
+        """auto와 xhigh 설정이면 Luna와 Terra의 xhigh만 허용한다."""
         # Given
         self.write(self.codex_home / "agents" / "worker.toml", (REPO_ROOT / "standalone-agents/codex-worker.toml").read_text())
         self.save_worker_options({"codex_worker_model": "auto", "codex_worker_effort": "xhigh"})
 
         # When
-        decisions = self.worker_decisions(("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra"), ("high", "xhigh"))
+        decisions = self.worker_decisions(("gpt-6-luna", "gpt-6.3-astra", "gpt-6.1-terra"), ("high", "xhigh"))
 
         # Then
         self.assertEqual(
             {("gpt-6-luna", "high"): "deny", ("gpt-6-luna", "xhigh"): None,
-             ("gpt-6.2-sol", "high"): "deny", ("gpt-6.2-sol", "xhigh"): None,
+             ("gpt-6.3-astra", "high"): "deny", ("gpt-6.3-astra", "xhigh"): "deny",
              ("gpt-6.1-terra", "high"): "deny", ("gpt-6.1-terra", "xhigh"): None},
             decisions,
         )

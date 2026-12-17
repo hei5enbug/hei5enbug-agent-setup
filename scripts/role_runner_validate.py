@@ -28,6 +28,10 @@ def validate(args: argparse.Namespace) -> None:
         raise UsageError("--main-is-opus is allowed only for advisor")
     if args.worker_cell and target != "implementation":
         raise UsageError("--worker-cell is allowed only for implementation")
+    if args.last_fallback and not args.worker_cell:
+        raise UsageError("--last-fallback is allowed only with --worker-cell")
+    if args.last_fallback and args.fallback:
+        raise UsageError("--last-fallback and --fallback are mutually exclusive: pass --fallback first, then --last-fallback once")
     if args.worker_cell and args.model:
         raise UsageError("--worker-cell selects the model; omit --model")
     if advisor and (args.mcp or args.add_dirs):

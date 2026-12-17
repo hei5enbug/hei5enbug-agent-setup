@@ -256,7 +256,7 @@ def test_terraform_상태_출력과_helm_값_조회는_민감_조회다(state, f
     "kubectl config delete-context old", "kubectl config use-context dev", "kubectl config set-context dev",
     "kubectl config unset users.x", "oc config delete-cluster old", "helm repo remove stable", "helm repo rm stable",
     "git tag -d v1", "git tag --delete v1", "git tag -f v1", "git tag --force v1",
-    "kubectl exec pod -- tool --force", "kubectl run job --image=x -- sh -c 'a --prune'",
+    "kubectl exec pod -- tool --force", "kubectl run job --image=x --context dev -- sh -c 'a --prune'",
 ])
 def test_로컬_설정_변경과_로컬_태그_삭제는_세션_쓰기다(state, fake_bin, command):
     """kubectl config, helm repo remove, 로컬 git tag 삭제와 `--` 뒤의 --force는 매번이 아니라 세션 쓰기다."""
@@ -641,7 +641,7 @@ def write_script(directory, body):
     return path
 
 
-SCRIPT_WRITE = "import subprocess\nsubprocess.run(['kubectl', 'apply', '-f', 'x.yaml'])\n"
+SCRIPT_WRITE = "import subprocess\nsubprocess.run(['kubectl', 'apply', '-f', 'x.yaml', '--context', 'dev'])\n"
 
 
 def test_permission_digest는_입력_순서와_무관한_16자리_16진수다():

@@ -16,7 +16,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import codex_hook_trust  # noqa: E402
-from plugin_toggles import automatic_gpt_workers, claude_worker_effort, model_problem, model_setting, option_value, service_tier_setting, worker_setting  # noqa: E402
+from plugin_toggles import automatic_gpt_workers, claude_worker_effort, model_problem, model_setting, option_value, saved_options, service_tier_setting, worker_setting  # noqa: E402
 from role_runner_agents import agent_run, chosen_effort, default_host, runner_for  # noqa: E402
 from role_runner_child import MODEL_UNAVAILABLE, child_environment, codex_mcp_off, guard_switch_off, host_run_error, kill_group, run_child  # noqa: E402
 from role_runner_command import claude_command, claude_tools, codex_command, sandbox_for  # noqa: E402
@@ -384,17 +384,27 @@ def validation_run(args: argparse.Namespace) -> Run:
     )
 
 
+def _implementation_worker() -> str:
+    value = os.environ.get("CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER")
+    if value is None:
+        saved, _ = saved_options(("implementation_worker",))
+        value = saved.get("implementation_worker")
+    return value.strip().lower() if isinstance(value, str) and value.strip() else "auto"
+
+
 def worker_cell_entry(args: argparse.Namespace, host: str) -> dict:
     route = WORKER_ROUTES[args.worker_cell]
-    setting = (option_value("implementation_worker") or "auto") if host == "claude" else "auto"
+    setting = _implementation_worker() if host == "claude" else "auto"
     codex_model, codex_effort, notice = worker_setting(host) if host == "codex" or setting == "codex" else ("auto", "high", None)
     if notice and notice.startswith("Cannot use"):
         raise UsageError(notice)
-    if args.fallback:
+    if args.fallback or args.last_fallback:
         fixed = setting if setting != "auto" else codex_model
         if fixed != "auto":
             raise UsageError(f"The worker route {fixed} is fixed; stop and report the failure, or request a new model explicitly; no fallback ran")
-        return route["fallback"]
+        if args.last_fallback and "last_fallback" not in route:
+            raise UsageError(f"The worker cell {args.worker_cell} has no last fallback; continue in the main session")
+        return route["last_fallback" if args.last_fallback else "fallback"]
     if host == "codex" and codex_model != "auto":
         return {"model": codex_model, "effort": codex_effort, "max_effort": REGISTRY["runner"]["max_effort"]}
     if setting == "codex":
@@ -405,7 +415,7 @@ def worker_cell_entry(args: argparse.Namespace, host: str) -> dict:
     if setting in ("claude", "codex"):
         return next(entry for entry in route.values() if runner_for(entry["model"]) == setting)
     if setting != "auto":
-        model = REGISTRY["pins"].get(f"claude-{setting}", REGISTRY["pins"]["gpt-sol-worker"] if setting == "sol" else setting)
+        model = REGISTRY["pins"].get(f"claude-{setting}", REGISTRY["pins"]["gpt-sol"] if setting == "sol" else setting)
         problem = model_problem(model)
         if problem:
             raise UsageError(f"Cannot use implementation_worker {setting}: {problem}; stop and correct the option")
@@ -431,7 +441,7 @@ def resolve(args: argparse.Namespace) -> Run:
         return validation_run(args)
     if target == AGENT_TARGET:
         if host == "claude" and args.name == "hei5enbug-agent-setup:worker":
-            setting = option_value("implementation_worker") or "auto"
+            setting = _implementation_worker()
             if setting != "auto" and not (args.user_requested and args.model):
                 raise UsageError(f"The worker route {setting} is fixed; stop and report the failure; no fallback ran")
         if host == "codex" and args.name == "worker":
@@ -443,12 +453,12 @@ def resolve(args: argparse.Namespace) -> Run:
         model = args.model or (default_reviewer_model() if target == "reviewer" else ROLE_MODEL)
         entry = ROLE_ENTRY
         if target == "worker" and (host == "codex" or args.host == "claude"
-                                   or (args.host is None and default_host() == "claude" and option_value("implementation_worker") == "codex")):
+                                   or (args.host is None and default_host() == "claude" and _implementation_worker() == "codex")):
             setting, effort, notice = worker_setting(host)
             override = bool(args.user_requested and args.model)
-            route = (option_value("implementation_worker") or "auto") if host == "claude" else "auto"
+            route = _implementation_worker() if host == "claude" else "auto"
             if route not in ("auto", "codex") and not override:
-                chosen = REGISTRY["pins"].get(f"claude-{route}", REGISTRY["pins"]["gpt-sol-worker"] if route == "sol" else route)
+                chosen = REGISTRY["pins"].get(f"claude-{route}", REGISTRY["pins"]["gpt-sol"] if route == "sol" else route)
                 if route == "claude" or runner_for(chosen) != "codex":
                     raise UsageError(f"The worker route {route} is fixed; stop and use the selected Claude model")
                 problem = model_problem(chosen)
@@ -478,12 +488,13 @@ def resolve(args: argparse.Namespace) -> Run:
     if args.worker_cell:
         entry = worker_cell_entry(args, host)
         return Run(
-            target=target, role=None, capability=target, fallback=args.fallback, runner=runner_for(entry["model"]),
+            target=target, role=None, capability=target, fallback=args.fallback or args.last_fallback,
+            runner=runner_for(entry["model"]),
             model=entry["model"], effort=chosen_effort(args.effort, entry, entry["model"], args.user_requested),
             writing=True, add_dirs=tuple(args.add_dirs), resume=args.resume, instructions=Path(args.instructions), mcp=args.mcp,
         )
     if target == "implementation" and host == "claude" and args.fallback:
-        setting = option_value("implementation_worker") or "auto"
+        setting = _implementation_worker()
         if setting != "auto" and not (args.user_requested and args.model):
             raise UsageError(f"The worker route {setting} is fixed; stop and report the failure; no fallback ran")
     if target == "implementation" and host == "codex" and args.fallback and not (args.user_requested and args.model):
@@ -561,7 +572,8 @@ def plan(args: argparse.Namespace) -> Run:
                                                  if not any(family in entry["model"] for family in refused)))
     if premium(run.model) and args.model and not args.user_requested:
         hard_pin = VALIDATION_ROLES.get(run.role, {}).get("hard", {})
-        if run.model != hard_pin.get("model"):
+        registry_worker = run.target == "worker" and run.model in WORKER_MODELS
+        if run.model != hard_pin.get("model") and not registry_worker:
             raise UsageError(f"{run.model} requires --user-requested with the user's approval for this run")
     run = replace(run, service_tier=chosen_service_tier(args, run))
     if run.runner == "claude" and not run.writing and run.resume is not None and not is_uuid(run.resume):

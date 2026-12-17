@@ -91,7 +91,7 @@
 python3 <Source directory>/scripts/role_runner.py design --host codex --instructions <Source directory>/agents/designer.md --add-dir <allowed path> --assignment <file> --result <file>
 ```
 
-종료 코드가 3이나 4이면 플러그인 `designer` 역할을 `gpt-6.2-sol`과 `xhigh`를 명시해 한 번 실행한다.
+종료 코드가 3이나 4이면 플러그인 `designer` 역할을 `gpt-6.1-terra`와 `xhigh`를 명시해 한 번 실행한다.
 아래 절에 따라 검증한다. 이 경로도 사용할 수 없으면 메인 세션에서 계속한다.
 
 ## 생성된 역할 검증

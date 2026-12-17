@@ -92,7 +92,7 @@ class HookFactsTest(unittest.TestCase):
         (codex_home / "agents").mkdir(parents=True)
         (codex_home / "agents" / "worker.toml").write_text('name = "worker"\n', encoding="utf-8")
         calls = [{"name": "spawn_agent", "id": "1", "input": {"subagent_type": "worker", "prompt": "작업", "task_name": "w1",
-                                                              "model": "gpt-6.2-sol", "reasoning_effort": "high"}}]
+                                                              "model": "gpt-6-luna", "reasoning_effort": "high"}}]
         env = {"CODEX_HOME": str(codex_home), "HEI5ENBUG_CODEX_WORKER_MODEL": "auto", "HEI5ENBUG_CODEX_WORKER_EFFORT": "high",
                "HEI5ENBUG_CODEX_REQUEST_RUN_CAP": "1"}
         shared = self.root / "shared-state"

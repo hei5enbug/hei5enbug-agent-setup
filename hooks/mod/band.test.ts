@@ -28,7 +28,7 @@ function status(overrides: Record<string, unknown> = {}) {
     job_id: "job-a",
     kind: "codex_run",
     role: "hei5enbug-agent-setup:worker",
-    model: "gpt-6.2-sol",
+    model: "gpt-6.1-sol",
     effort: "high",
     purpose: "docs-a: #137",
     pid: 4242,
@@ -208,7 +208,7 @@ test("러너와 하위 에이전트가 실행 중이면 기본으로 작업 수�
   expect(expanded.header.props).toMatchObject({ position: "absolute", top: 0 });
   expect(headerParts(expanded).map((item) => [elementText(item), item.props.color])).toEqual([["● 2 running", "planMode"]]);
   expect(expanded.rows.map(elementText)).toEqual([
-    "●  codex worker  sol 6.2 · high  12m02s  docs-a: #137  2 of 3 commits",
+    "●  codex worker  sol 6.1 · high  12m02s  docs-a: #137  2 of 3 commits",
     "●  agent worker  sonnet 5.5 · high  2s  review band rows",
   ]);
   expect(expanded.rows[0].children[1].props.color).toBe("autoAccept");
@@ -443,7 +443,7 @@ test("띠가 좁아지면 모델을 그대로 표시하고 목적과 마지막 �
   const narrowRows = narrow.rows.map(elementText);
   expect(narrowRows).toHaveLength(3);
   expect(narrowRows[0]).toContain("terra 6.1 · high");
-  expect(narrowRows[1]).toContain("sol 6.2 · high");
+  expect(narrowRows[1]).toContain("sol 6.1 · high");
   expect(narrowRows[2]).toContain("sonnet 5.5 · high");
   expect(wideRows[1]).toContain("Implement package");
   expect(narrowRows[1]).not.toContain("Implement package");
@@ -466,7 +466,7 @@ test("폭을 넘는 모델 이름은 단어를 자르지 않고 빼며 다른 �
   // then
   expect(view.rows.map((row) => row.props.key)).toEqual(["file:long", "file:short"]);
   expect(elementText(view.rows[0])).not.toContain("demo-");
-  expect(elementText(view.rows[1])).toContain("sol 6.2 · high");
+  expect(elementText(view.rows[1])).toContain("sol 6.1 · high");
 });
 
 test("/work-board는 펼침, 숨김, 접힘 순서로 돌고 새 세션은 접힌 상태로 시작한다", async ($, on) => {
@@ -606,7 +606,7 @@ test("수정 시각이 바뀐 상태 파일만 다시 읽어 새 마지막 줄�
 
   // then
   expect([...reads].sort()).toEqual(["job-a.json", "job-b.json", "job-b.json"]);
-  expect(await lines($)).toContain("●  codex worker  sol 6.2 · high  1m04s  docs-b: #138  3 of 3 commits");
+  expect(await lines($)).toContain("●  codex worker  sol 6.1 · high  1m04s  docs-b: #138  3 of 3 commits");
 });
 
 test("띠와 /work-board는 모델을 부르지 않고 대화에 글이나 문맥을 더하지 않으며 Bash 결과를 바꾸지 않는다", ISOLATED, async ($, on) => {
@@ -717,8 +717,8 @@ test("종료 코드가 없는 실패는 실패 문구 대신 오류 내용을 �
 
   // then
   expect(view.rows.map(elementText)).toEqual([
-    "✗  codex worker  sol 6.2 · high  12m00s  docs-a: #137  connection lost  [Dismiss]",
-    "✗  codex worker  sol 6.2 · high  12m00s  inspect logs  [Dismiss]",
+    "✗  codex worker  sol 6.1 · high  12m00s  docs-a: #137  connection lost  [Dismiss]",
+    "✗  codex worker  sol 6.1 · high  12m00s  inspect logs  [Dismiss]",
   ]);
 });
 
@@ -929,7 +929,7 @@ test("펼친 띠는 화면에 들어가는 작업을 모두 표시하고 나머�
 test("알려진 모델은 이름 뒤에 버전을 두고 모르는 모델 ID는 그대로 표시한다", async ($, on) => {
   // given
   const files = Object.fromEntries([
-    "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "claude-sonnet-5-5",
+    "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna", "claude-sonnet-5-5",
     "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-2", "demo-unchanged-v2",
   ].map((model, index) => [`demo-${index}.json`, {
     mtimeMs: NOW, body: status({ job_id: `demo-${index}`, model, purpose: `purpose ${index}` }),
@@ -943,7 +943,7 @@ test("알려진 모델은 이름 뒤에 버전을 두고 모르는 모델 ID는 
 
   // then
   expect(view.rows.map((row) => elementText(row.children[3]).trim())).toEqual([
-    "sol 6.2 · high", "terra 6.1 · high", "luna 6 · high", "sonnet 5.5 · high",
+    "sol 6.1 · high", "terra 6.1 · high", "luna 6 · high", "sonnet 5.5 · high",
     "opus 5.5 · high", "haiku 5.5 · high", "fable 5.2 · high", "demo-unchanged-v2 · high",
   ]);
 });

@@ -378,6 +378,10 @@ def action(argv: list[str], runner: Runner, env: dict[str, str]) -> int:
     parser = argparse.ArgumentParser(allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--close-shell", action="append", nargs=3, metavar=("HANDLE", "PTY_ID", "INCARNATION_ID"))
+    mode.add_argument("--session-tab", nargs=4, metavar=("SESSION", "HANDLE", "PTY_ID", "INCARNATION_ID"))
+    parser.add_argument("--intent", choices=("end-and-clean-up", "sleep", "resume", "unclear"))
+    parser.add_argument("--replacement")
+    parser.add_argument("--handoff-complete", action="store_true")
     mode.add_argument("--recommend-cleanup", action="store_true")
     parser.add_argument("--kept-shell", action="append", default=[])
     parser.add_argument("--kept-worktree", action="append", default=[])
@@ -385,6 +389,16 @@ def action(argv: list[str], runner: Runner, env: dict[str, str]) -> int:
         args = parser.parse_args(argv)
     except SystemExit as error:
         return error.code
+    if args.session_tab:
+        from session_tab import session_tab
+
+        if args.kept_shell or args.kept_worktree or not all(args.session_tab) or args.replacement == "":
+            return 2
+        result = session_tab(runner, orca_command(env), env, args)
+        print(json.dumps({args.session_tab[1]: result}, ensure_ascii=False))
+        return int(result["status"] not in ("closed", "keep"))
+    if args.intent or args.replacement is not None or args.handoff_complete:
+        return 2
     if args.close_shell:
         if args.kept_shell or args.kept_worktree or not all(all(identity) for identity in args.close_shell):
             return 2

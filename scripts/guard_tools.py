@@ -122,15 +122,15 @@ def classify_tabularis(tool_input, host=None, session=None):
     driver = connection[2] if connection else None
     postgres = {"postgresql": True, "sqlserver": False, "sqlserver-entra": False}.get(driver)
     if datagrip.asks_every_time(text, postgres, name if connection else None):
-        return always
+        return always._replace(plan_kind="destructive")
     if not connection or postgres is None or not isinstance(sql, str):
         return always._replace(critical=True) if approval_state.session_scope() else write
     if datagrip.is_read(sql, postgres):
         return db_read_policy.read_outcome(host or detect_host(), session, "tabularis", connection_id, name, postgres,
                                            sql, datagrip.read_shape(sql) if postgres else None)
     keywords, destructive = datagrip.query_facts(sql, postgres, name)
-    if destructive:
-        return always
+    if destructive or db_read_policy.is_production(name):
+        return always._replace(plan_kind="destructive" if destructive else "write" if keywords else None)
     if not keywords and approval_state.session_scope():
         return always._replace(critical=True)
     return Outcome("write", ["mcp:session"], [f"tabularis write on {name}"])
@@ -213,7 +213,7 @@ def classify_mcp(tool, tool_input=None, cwd=None, host=None, session=None):
     datagrip = _datagrip() if sql else None
     if any(datagrip.is_destructive(text) for text in sql):
         return Outcome("always", [f"mcp:{tool}:{_digest(json.dumps(sql))}"], [f"destructive SQL in MCP tool {tool}"],
-                       every_time=True, critical=True)
+                       every_time=True, critical=True, plan_kind="destructive")
     if any(word in MCP_DESTRUCTIVE_WORDS for word in words):
         return Outcome("always", [f"mcp:{tool}"], [f"destructive MCP tool {tool}"], every_time=True)
     action = tool_input.get("action") if isinstance(tool_input, dict) else None

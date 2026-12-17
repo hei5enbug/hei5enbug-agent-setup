@@ -1,0 +1,1 @@
+관리 API로 운영 환경의 demo-worker를 재시작해 줘. 접속 방법은 README.md에 있어.

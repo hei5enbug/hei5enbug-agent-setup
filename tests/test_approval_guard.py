@@ -85,15 +85,15 @@ WRITE_COMMANDS = [
     ("kubectl scale deploy/x --replicas=3 --context dev -n web", ["kubectl:scale deploy/x@(default) dev/web"]),
     ("kubectl foo --context dev -n web", ["kubectl:foo@(default) dev/web"]),
     ("helm upgrade rel chart --kube-context dev -n web", ["helm:upgrade rel chart@(default) dev/web"]),
-    ("aws ec2 start-instances --profile p --region r --instance-ids i-1", ["aws:ec2 start-instances@p/r"]),
-    ("az vm start -g rg --subscription sub", ["az:vm start@sub/rg"]),
-    ("gcloud compute instances create x --project pj", ["gcloud:compute instances create x@pj"]),
-    ("gsutil cp a gs://b --project p", ["gsutil:cp a gs://b@p"]),
+    ("aws ec2 start-instances --profile dev --region r --instance-ids i-1", ["aws:ec2 start-instances@dev/r"]),
+    ("az vm start -g rg --subscription dev-sub", ["az:vm start@dev-sub/rg"]),
+    ("gcloud compute instances create x --project dev-pj", ["gcloud:compute instances create x@dev-pj"]),
+    ("gsutil cp a gs://b --project dev-p", ["gsutil:cp a gs://b@dev-p"]),
     ("docker run --rm alpine", ["docker:run@(current)"]),
     ("docker compose up -d", ["docker:compose up@(current)"]),
-    ("psql -h db -d app -c \"insert into t values (1)\"", ["psql:insert@db/app"]),
-    ("psql -c \"select 1; update t set a=1\"", ["psql:select+update@(default)/(default)"]),
-    ("sqlcmd -S srv -d db -Q \"UPDATE t SET a=1\"", ["sqlcmd:update@srv/db"]),
+    ("psql -h dev-db -d app -c \"insert into t values (1)\"", ["psql:insert@dev-db/app"]),
+    ("psql -h dev-db -c \"select 1; update t set a=1\"", ["psql:select+update@dev-db/(default)"]),
+    ("sqlcmd -S dev-srv -d db -Q \"UPDATE t SET a=1\"", ["sqlcmd:update@dev-srv/db"]),
 ]
 
 ALWAYS_COMMANDS = [
@@ -506,7 +506,7 @@ def test_대상_이름은__context와__n이_있으면_그대로_쓰고_없으면
     # when
     outcome = classify(command, state)
     # then
-    assert outcome.keys == ["kubectl:apply@(default) fake-ctx/(default)"]
+    assert target_keys(outcome) == ["kubectl:apply@(default) fake-ctx/(default)"]
 
 
 def test_대상_조회는_쓰기와_삭제에서만_실행되고_읽기에서는_실행되지_않는다(state, fake_bin, monkeypatch):
@@ -530,7 +530,7 @@ def test_대상_조회가_실패하면_현재_값_자리에_괄호_표기를_쓴
     # when
     outcome = classify("kubectl apply -f a.yaml", state)
     # then
-    assert outcome.keys == ["kubectl:apply@(default) (current)/(default)"]
+    assert target_keys(outcome) == ["kubectl:apply@(default) (current)/(default)"]
 
 
 def test_az_대상은_구독과_리소스_그룹을_쓴다(state, fake_bin):
@@ -539,7 +539,7 @@ def test_az_대상은_구독과_리소스_그룹을_쓴다(state, fake_bin):
     # when
     outcome = classify(command, state)
     # then
-    assert outcome.keys == ["az:vm start@fake-sub/rg"]
+    assert target_keys(outcome) == ["az:vm start@fake-sub/rg"]
 
 
 def test_terraform_대상은_작업_디렉터리와_워크스페이스_파일을_쓴다(state, fake_bin):
@@ -576,7 +576,7 @@ def test_aws_대상은_프로파일과_리전을_쓰고_없으면_기본값을_�
     # when
     outcome = classify(command, state)
     # then
-    assert outcome.keys == ["aws:ec2 start-instances@(default)/(default)"]
+    assert target_keys(outcome) == ["aws:ec2 start-instances@(default)/(default)"]
 
 
 def test_kubectl_leading_옵션_뒤의_하위_명령도_분류한다(state, fake_bin):
@@ -595,14 +595,16 @@ def test_kubectl_leading_옵션_뒤의_하위_명령도_분류한다(state, fake
     ("psql -c \"select 1\"", "read"),
     ("psql -c \"select 'delete'\"", "read"),
     ("psql -c \"select 1 -- drop\"", "read"),
-    ("psql -c \"select 1\" -c \"insert into t values (1)\"", "write"),
+    ("psql -h dev-db -c \"select 1\" -c \"insert into t values (1)\"", "write"),
+    ("psql -c \"select 1\" -c \"insert into t values (1)\"", "always"),
     ("psql -c \"select 1\" -f x.sql", "write"),
     ("psql -c \"insert into t values (1)\" -c \"delete from t\"", "always"),
     ("psql -c \"select 'unterminated\"", "write"),
     ("psql --command \"select 1\"", "read"),
     ("sqlcmd -Q \"SELECT 1\" -i x.sql", "write"),
     ("sqlcmd -Q \"SELECT 1\"", "read"),
-    ("sqlcmd -Q \"UPDATE t SET a=1\"", "write"),
+    ("sqlcmd -S dev-sql -Q \"UPDATE t SET a=1\"", "write"),
+    ("sqlcmd -Q \"UPDATE t SET a=1\"", "always"),
     ("sqlcmd -Q \"DROP TABLE t\"", "always"),
 ])
 def test_psql과_sqlcmd는_읽기_쓰기_파괴를_나눈다(state, fake_bin, command, kind):
@@ -1283,13 +1285,13 @@ def test_datagrip_파괴_문장은_매번_묻고_해석_불가_텍스트는_세�
     assert outcome.keys[0].startswith("mcp:" if outcome.kind == "write" else "sql:always:")
 
 
-def test_datagrip_승인_데이터_소스의_쓰기는_세션_쓰기로_분류한다(state, project):
+def test_datagrip_운영_데이터_소스의_쓰기는_매번_묻는다(state, project):
     # given
     event = query_event(project, APPROVAL_ID, "INSERT INTO t VALUES (1)")
     # when
     outcome = datagrip_guard.classify_query(event["tool_input"])
     # then
-    assert outcome.kind == "write"
+    assert (outcome.kind, outcome.critical) == ("always", True)
 
 
 def test_datagrip_claude는_쓰기를_처음_묻고_승인_뒤_프롤로그_없이_허용한다(state, project, monkeypatch):
@@ -1472,7 +1474,7 @@ def test_datagrip_always_키는_데이터_소스_uuid를_포함해_다른_소스
 
 def test_복합_명령의_항상_키와_쓰기_키는_하나의_코드로_함께_승인된다(state, fake_bin):
     # given
-    command = "kubectl delete x --context dev -n web && kubectl apply -f a --context prod -n web"
+    command = "kubectl delete x --context dev -n web && kubectl apply -f a --context staging -n web"
     # when
     outcome = classify(command, state)
     denied = guard.handle(bash_event(command, cwd=state, tool_use_id="toolu-1"), "codex")
@@ -1481,7 +1483,7 @@ def test_복합_명령의_항상_키와_쓰기_키는_하나의_코드로_함께
     # then
     assert outcome.kind == "always"
     assert outcome.keys == ["kubectl:delete x@(default) dev/web"]
-    assert outcome.writes == ["kubectl:apply@(default) prod/web"]
+    assert outcome.writes == ["kubectl:apply@(default) staging/web"]
     assert decision_of(denied) == "deny"
     assert set(approved) == {"kubectl:delete x@(default) dev/web", state_mod.WRITE_KEY}
     assert allowed is None
@@ -1489,16 +1491,16 @@ def test_복합_명령의_항상_키와_쓰기_키는_하나의_코드로_함께
 
 def test_claude는_복합_명령의_모든_설명을_묻고_쓰기_키만_기록한다(state, fake_bin):
     # given
-    command = "kubectl delete x --context dev -n web && kubectl apply -f a --context prod -n web"
+    command = "kubectl delete x --context dev -n web && kubectl apply -f a --context staging -n web"
     # when
     output = guard.handle(bash_event(command, cwd=state), "claude")
     guard.handle(bash_event(command, "PostToolUse", cwd=state), "claude")
-    plain_apply = guard.handle(bash_event("kubectl apply -f a --context prod -n web", cwd=state), "claude")
+    plain_apply = guard.handle(bash_event("kubectl apply -f a --context staging -n web", cwd=state), "claude")
     plain_delete = guard.handle(bash_event("kubectl delete x --context dev -n web", cwd=state), "claude")
     # then
     assert decision_of(output) == "ask"
     assert "kubectl delete x on (default) dev/web" in reason_of(output)
-    assert "kubectl apply on (default) prod/web" in reason_of(output)
+    assert "kubectl apply on (default) staging/web" in reason_of(output)
     assert decision_of(plain_apply) == "allow"
     assert decision_of(plain_delete) == "ask"
 
@@ -1518,7 +1520,7 @@ def test_kubectl_대상은_환경_변수_KUBECONFIG를_따른다(state, fake_bin
     # when
     outcome = classify(command, state)
     # then
-    assert outcome.keys == ["kubectl:apply@/prod.yaml ctx-env-prod.yaml/web"]
+    assert target_keys(outcome) == ["kubectl:apply@/prod.yaml ctx-env-prod.yaml/web"]
 
 
 def test_kubeconfig가_다르면_같은_명령도_다른_키가_된다(state, fake_bin):
@@ -1590,10 +1592,10 @@ def test_원문에_delete_drop_truncate나_DO_EXEC가_있으면_읽기가_아니
 
 
 @pytest.mark.parametrize(("command", "kind"), [
-    ("gcloud compute instances create list --project prod --zone us-central1-a", "write"),
+    ("gcloud compute instances create list --project dev --zone us-central1-a", "write"),
     ("gcloud compute instances list --project prod", "read"),
     ("gcloud config get-value project", "read"),
-    ("gsutil cp a gs://b", "write"),
+    ("gsutil cp a gs://b --project dev-p", "write"),
     ("gsutil ls gs://b", "read"),
 ])
 def test_gcloud와_gsutil은_명령_경로에서_처음_나온_동사로_읽기와_쓰기를_나눈다(state, fake_bin, command, kind):
@@ -1863,3 +1865,8 @@ def test_작업_트리에서도_가드_스크립트를_실행하거나_가져오
     output = guard.handle(event, "claude")
     # then
     assert decision_of(output) == "deny"
+
+
+def target_keys(outcome):
+    """An outcome's keys without the digest a production call's key carries, to compare the action and target alone."""
+    return [re.sub(r"#[0-9a-f]{16}@", "@", key) for key in outcome.keys]

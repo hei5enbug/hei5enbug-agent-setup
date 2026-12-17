@@ -46,7 +46,7 @@ def test_tabularis_reads_the_object_form_of_connections_file(connections):
     ("pg", "SELECT 1", "read"), ("demo postgres", "SELECT 1", "read"),
     ("ms", "DECLARE @v INT; SET @v = 1; SELECT @v", "read"), ("entra", "SELECT 1", "read"),
     ("pg", "INSERT INTO t VALUES (1)", "write"), ("ms", "UPDATE t SET a=1", "write"),
-    ("marked", "SELECT 1", "forbidden"), ("운영 승인", "INSERT INTO t VALUES (1)", "write"),
+    ("marked", "SELECT 1", "forbidden"), ("운영 승인", "INSERT INTO t VALUES (1)", "always"),
     ("other", "SELECT 1", "write"), ("unknown", "SELECT 1", "write"),
     ("missing driver", "SELECT 1", "write"),
     ("pg", "SELECT 'delete'", "read"), ("pg", "SELECT 1 -- drop", "read"), ("pg", "SELECT 1; DROP TABLE t", "always"),
@@ -181,7 +181,7 @@ def test_tabularis_resolves_each_platform_config_directory(state, monkeypatch, p
         monkeypatch.setenv(key, str(state / value))
     path = state / relative / "connections.json"
     path.parent.mkdir(parents=True)
-    path.write_text('[{"id":"p","name":"승인 DB","params":{"driver":"postgresql"}}]')
+    path.write_text('[{"id":"p","name":"dev 승인 DB","params":{"driver":"postgresql"}}]')
     # when
     outcome = guard.classify_mcp(TOOL, {"connection_id": "p", "query": "UPDATE t SET a=1"})
     # then

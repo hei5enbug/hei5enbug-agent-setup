@@ -15,7 +15,7 @@ Codex `apply_patch` 호출 전에 `scripts/approval_guard.py`를 실행합니다
 | 판정 | 동작 |
 |---|---|
 | 읽기 | 승인 없이 실행됩니다. |
-| 세션 승인 | 세션당 한 번 묻고, 세션이 끝날 때까지 같은 종류의 이후 호출을 모두 허용합니다. 두 가지가 있습니다. `write:session`은 명령이나 대상과 관계없이 운영 환경 변경, git 푸시, MCP, DataGrip, tabularis 쓰기를 포함한 모든 쓰기를 허용하며, 분류할 수 없는 호출도 텍스트에 파괴적 작업이 없으면 쓰기입니다. `sensitive:session`은 보호 값이 노출될 수 있는 호출인 모든 민감 읽기를 허용합니다. 하나를 승인해도 다른 하나는 승인되지 않으며, 둘 다 필요한 호출은 한 번 물어 둘 다 승인합니다. |
+| 세션 승인 | 세션당 한 번 묻고, 세션이 끝날 때까지 같은 종류의 이후 호출을 모두 허용합니다. 두 가지가 있습니다. `write:session`은 명령이나 대상과 관계없이 운영 상태 변경을 뺀 모든 쓰기를 허용하며, git 푸시, MCP, DataGrip, tabularis 쓰기도 여기에 포함됩니다. 분류할 수 없는 호출도 텍스트에 파괴적 작업이 없으면 쓰기입니다. `sensitive:session`은 보호 값이 노출될 수 있는 호출인 모든 민감 읽기를 허용합니다. 하나를 승인해도 다른 하나는 승인되지 않으며, 둘 다 필요한 호출은 한 번 물어 둘 다 승인합니다. |
 | 매번 | 호출할 때마다 묻고 승인을 남기지 않으므로 다음 실행에도 다시 묻습니다. 아래 목록이 이 작업들입니다. Claude 프롬프트는 `Asks every time:`으로 시작합니다. 이런 호출이 세션 승인도 필요로 하면 승인이 그 승인까지 주고, 프롬프트가 이를 밝힙니다. |
 | 요청 | 실제 호출 전에 세션 승인 묶음을 요청합니다. |
 | 비밀 | 명령이 비밀 값을 출력하므로 두 호스트 모두에서 거부됩니다. |
@@ -46,6 +46,11 @@ Codex `apply_patch` 호출 전에 `scripts/approval_guard.py`를 실행합니다
 10. `-A` 또는 `--all-namespaces`를 켜고 모든 네임스페이스를 조회하는 운영 `kubectl`·`oc` 호출과,
     `--since`, `--since-time`, 0 이상인 `--tail` 중 어느 것도 지정하지 않은 운영 `logs` 호출.
     그 밖의 인프라 조회 부하는 [인프라 접근](../instructions/infrastructure-access.ko.md)을 참고합니다.
+11. 운영 대상의 상태 변경. `kubectl`, `oc`, `helm`, `az`(Azure DevOps 그룹 `repos`, `boards`, `devops`, `pipelines`,
+    `artifacts`는 제외), `aws`, `gcloud`, `gsutil`, `terraform`, `tofu`의 상태 변경 동사(`scripts/guard_production.py`에
+    목록이 있습니다)와, `psql`, `sqlcmd`, DataGrip, tabularis의 모든 비파괴 쓰기가 해당합니다. 대상 이름에 개발 표시가
+    있고 운영 표시가 없을 때만 비운영으로 보므로, 알 수 없는 대상은 운영입니다. 세션 쓰기 승인이나 선언된 스킬 grant는
+    이런 변경을 대신하지 않습니다. 조회, 터널, 컨테이너 안에서 실행하는 명령은 각자의 층을 유지합니다.
 
 ## 로컬 범위 예외
 
@@ -495,6 +500,25 @@ python3 <plugin root>/scripts/approval_guard.py grant --skill demo:replace --val
 각 쓰기는 한 번만 허용됩니다. 작업자는 이 권한을 물려받지 못하며 같은 답변으로 다시 부여할 수 없습니다.
 새 사용자 요청이 오거나 같은 스킬에서 다음 교체를 승인받으면 남은 권한도 만료됩니다.
 범위를 확인할 수 없으면 쓰기마다 일반 승인 절차를 거칩니다.
+
+### 승인된 계획
+
+Claude Code나 Codex의 메인 세션은 한 스킬 실행이 계획한 쓰기(운영 변경 포함)를 사용자에게 한 번에 승인받을 수 있다.
+그 뒤에는 계획이 끝날 때까지 목록에 적힌 쓰기만 묻지 않고 통과한다.
+
+```bash
+python3 <plugin root>/scripts/approval_guard.py plan --skill demo:restart --entries '[{"command": "kubectl rollout restart deployment/demo --context prod"}]'
+python3 <plugin root>/scripts/approval_guard.py plan --skill demo:restart --end
+```
+
+- Claude Code는 권한 대화상자로, Codex는 승인 코드로 묻는다. 질문에는 스킬 이름과 목록의 각 쓰기가 들어간다.
+- 각 항목은 선언한 grant 항목과 같은 형식의 명령, 또는 도구와 인수다. `never`, `destructive`, `extra_options`는
+  선언에서와 같이 동작하고, 삭제는 `destructive`로 표시한 항목에서만 통과한다.
+- 목록 밖의 쓰기, 행이나 인수가 바뀐 쓰기, `--end` 뒤의 모든 쓰기는 다시 묻는다. 같은 스킬의 새 계획은 이전
+  계획을 대체한다.
+- 서브에이전트, 워커, 연결되지 않은 자식은 계획을 요청하거나 승인할 수 없다. 부모 세션과 연결된 자식은 부모의
+  계획을 쓴다.
+- 계획은 비밀 조회나 승인 상태 접근을 허용하지 않고, 운영 읽기의 비용 검사를 대신하지 않는다.
 
 ### grant, 거부, link
 

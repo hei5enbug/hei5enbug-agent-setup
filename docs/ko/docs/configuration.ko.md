@@ -157,7 +157,7 @@ Codex 서비스 티어 `fast`는 `role_runner.py`가 시작하는 모든 Codex �
 
 | 호스트 | 옵션 | 값 | 기본값 | 효과 |
 |---|---|---|---|---|
-| Claude Code | `implementation_worker` | `auto`, `claude`, `haiku`, `sonnet`, `opus`, `codex`, `sol`, 또는 호스트가 제공하는 모델 ID | `auto` | `auto`는 [작업자 표](../instructions/model-routing.ko.md#난이도별-worker-모델)를 따릅니다. 모델 ID를 지정하면 `codex_worker_model`보다 우선합니다. |
+| Claude Code | `implementation_worker` | `auto`, `claude`, `haiku`, `sonnet`, `opus`, `codex`, `sol`, 또는 호스트가 제공하는 모델 ID | `auto` | `auto`는 [작업자 표](../instructions/model-routing.ko.md#난이도별-worker-모델)를 따릅니다. `sol`은 `gpt-6.1-sol`을 선택합니다. 모델 ID를 지정하면 `codex_worker_model`보다 우선합니다. |
 | Codex와 Claude Code의 `codex` 경로 | `codex_worker_model` | `auto` 또는 호스트가 제공하는 모델 ID | `auto` | 고정값을 지정하면 해당 모델을 씁니다. |
 | Codex와 Claude Code의 `codex` 경로 | `codex_worker_effort` | `high`, `xhigh` | `high` | 실행기의 사고 강도 또는 Codex 작업자 시작의 최소 사고 강도를 정한다. |
 

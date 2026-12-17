@@ -77,7 +77,7 @@ pass as one Bash call:
 It prints JSON with these fields: `status` (the `git status --short` lines), `diff_stat` and `diff_name_status`
 (against `HEAD`, or the index and the work tree when `has_head` is `false`), `untracked` (at most 50 files, and
 `untracked_more` counts the rest), `log` (the last 20 subjects), `convention` (the lines of the repository's commit
-convention documents that name a commit format or an identifier slot), `branch_keys`, `ticket_prefixes`,
+convention documents that name a commit format or an identifier slot), `branch_keys`,
 `index_empty`, `in_progress`, and `conflicts`.
 
 `"has_head": false` means the repository has no commits yet: there is no history to learn a style from, and every

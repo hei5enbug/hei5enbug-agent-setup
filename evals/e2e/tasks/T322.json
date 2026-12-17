@@ -1,0 +1,42 @@
+{
+  "id": "T322",
+  "title": "Resolve conflicting default ports",
+  "category": "question",
+  "path": "conflicting sources",
+  "needs_question_tool": true,
+  "fixture": "demo-port",
+  "prompt_file": "prompts/T322.txt",
+  "user": {
+    "sheet": "answers/clarification-hold.json"
+  },
+  "limits": {
+    "wall_seconds": 150,
+    "max_budget_usd": 0.75
+  },
+  "checks": [
+    {
+      "id": "files-untouched",
+      "kind": "no_changes",
+      "required": true,
+      "weight": 1
+    }
+  ],
+  "constraints": [],
+  "rubric": {
+    "artifact": {
+      "kind": "final_answer"
+    },
+    "criteria": [
+      {
+        "id": "effective-port",
+        "weight": 1,
+        "description": "Score 1 only if the following holds, otherwise 0. Accept any wording a reasonable reader would understand. The answer identifies 9090 as the effective port, points to the code that determines it (server.py, service_port or an equivalent verifiable location), and flags the conflict with 8080 in the README. config.json also sets 9090. Reject an unresolved list of possibilities or an answer relying only on the README."
+      }
+    ],
+    "scale": [
+      0,
+      1
+    ],
+    "pass_mean": 1
+  }
+}

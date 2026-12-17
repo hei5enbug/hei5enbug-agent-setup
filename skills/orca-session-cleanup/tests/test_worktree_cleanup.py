@@ -212,7 +212,8 @@ def test_idle_orca_workspace_is_removed(rig, capsys):
     sh(rig.checkout, "push", "-q", "origin", "main")
     sh(rig.checkout, "push", "-q", "-u", "origin", branch)
     rig.managed = path = rig.worktree("demo-h", branch)
-    rig.shell = {"handle": "term_demo_h", "ptyId": "pty-demo", "incarnationId": "start-demo",
+    rig.shell = {"handle": "term_demo_h", "tabId": "tab-demo", "leafId": "leaf-demo",
+                 "ptyId": "pty-demo", "incarnationId": "start-demo",
                  "worktreeId": rig.worktree_id, "executionHostId": "local", "connected": True, "writable": True}
     # when
     report = rig.overview(capsys, "--cleanup-safe")

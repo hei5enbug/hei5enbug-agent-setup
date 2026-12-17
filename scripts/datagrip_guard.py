@@ -132,7 +132,7 @@ def classify_query(tool_input) -> Outcome:
     source = find_data_source(tool_input) if isinstance(tool_input, dict) else None
     name = source.get("name") if source is not None else None
     if isinstance(sql, str) and asks_every_time(sql, {"postgres": True, "mssql": False}.get(kind), name):
-        return always_outcome(tool_input, sql)
+        return always_outcome(tool_input, sql)._replace(plan_kind="destructive")
     if kind in ("unknown", "unsupported") or not isinstance(sql, str):
         if approval_state.session_scope():
             return always_outcome(tool_input, sql)._replace(critical=True)
@@ -141,8 +141,9 @@ def classify_query(tool_input) -> Outcome:
     if is_read(sql, postgres):
         return Outcome("read", [], [])
     keywords, destructive = query_facts(sql, postgres, name)
-    if destructive:
-        return always_outcome(tool_input, sql)
+    if destructive or db_read_policy.is_production(name):
+        return always_outcome(tool_input, sql)._replace(
+            plan_kind="destructive" if destructive else "write" if keywords else None)
     listed = ", ".join(sorted(keywords)) if keywords else "unclassified"
     if not keywords and approval_state.session_scope():
         return always_outcome(tool_input, sql)._replace(critical=True)
@@ -153,16 +154,21 @@ def classify_query(tool_input) -> Outcome:
     )
 
 
-def granted_skill(host: str, session_id, tool_input):
-    """The skill whose kept entry declares this non-production query, else None. A production or unidentified data
-    source never matches. The grant modules load only when the session holds a grant."""
-    if not isinstance(tool_input, dict) or not approval_state.held_grants(host, session_id):
-        return None
-    source = find_data_source(tool_input)
-    if source is None or db_read_policy.is_production(source.get("name")):
+def granted_skill(host: str, session_id, tool_input, outcome=None):
+    """Find an approved plan or, on a non-production source, a declared grant."""
+    held, plans = approval_state.held_entries(host, session_id)
+    if not isinstance(tool_input, dict) or not (held or plans):
         return None
     import approval_state_grants
-    return approval_state_grants.matching_skill(host, session_id, TOOL_NAME, tool_input, None, os.getcwd())
+    if plans:
+        skill = approval_state_grants.matching_skill(host, session_id, TOOL_NAME, tool_input, None, os.getcwd(),
+                                                    plans, plan_outcome=outcome or classify_query(tool_input))
+        if skill is not None:
+            return skill
+    source = find_data_source(tool_input)
+    if not held or source is None or db_read_policy.is_production(source.get("name")):
+        return None
+    return approval_state_grants.matching_skill(host, session_id, TOOL_NAME, tool_input, None, os.getcwd(), held)
 
 
 def unapproved_write(tool_input, session_id, tool_use_id=None) -> dict:
@@ -234,7 +240,7 @@ def decide(tool_input, session_id=None, tool_use_id=None) -> dict:
     if approval_on():
         outcome = classify_query(tool_input)
         if outcome.kind != "read":
-            skill = granted_skill("claude", session_id, tool_input) if outcome.kind in ("write", "always") else None
+            skill = granted_skill("claude", session_id, tool_input, outcome) if outcome.kind in ("write", "always") else None
             if skill is not None:
                 return result("allow", f"Approved by the skill {skill}: {approval_state.describe(outcome)}")
             return approval_state.pre_decision("claude", session_id, outcome, tool_use_id)
@@ -284,7 +290,9 @@ def codex_unapproved(tool_input, session_id, tool_use_id=None, event=None):
         return None
     outcome = classify_query(tool_input)
     if outcome.kind in ("write", "always"):
-        if granted_skill("codex", session_id, tool_input) is not None:
+        skill = granted_skill("codex", session_id, tool_input, outcome)
+        if skill is not None:
+            approval_state.record_risk("codex", session_id, tool_use_id, outcome, skill)
             return None
         if (outcome.kind == "write" and approval_state.session_key(session_id) is not None
                 and _native_ready(event)):
@@ -324,7 +332,7 @@ def codex_permission_request(tool_input, session_id=None, tool_use_id=None, even
         if not approval_on():
             return None
         outcome = classify_query(tool_input)
-        if outcome.kind in ("write", "always") and granted_skill("codex", session_id, tool_input) is not None:
+        if outcome.kind in ("write", "always") and granted_skill("codex", session_id, tool_input, outcome) is not None:
             return approval_state.permission_allow()
         if event is not None and outcome.kind == "write" and _native_ready(event):
             import guard_permissions

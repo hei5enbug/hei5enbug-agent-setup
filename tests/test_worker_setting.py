@@ -36,7 +36,7 @@ class WorkerSettingTest(unittest.TestCase):
         plugin_toggles.host_catalog.cache_clear()
         self.addCleanup(plugin_toggles.host_catalog.cache_clear)
         catalog = {"models": [{"slug": model, "visibility": "list", "supported_reasoning_levels": [{"effort": "high"}, {"effort": "xhigh"}]}
-                              for model in ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra")]}
+                              for model in ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.3-astra")]}
         process = mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout=json.dumps(catalog)))
         process.start()
         self.addCleanup(process.stop)
@@ -243,12 +243,12 @@ class WorkerSettingTest(unittest.TestCase):
             self.worker_command(*route)
 
         # Then
-        self.assertIn("auto requires --model gpt-6-luna or gpt-6.1-terra or gpt-6.2-sol", str(missing.exception))
+        self.assertIn("auto requires --model gpt-6-luna or gpt-6.1-terra or gpt-6.3-astra", str(missing.exception))
 
     def test_Claude의_Codex_경로는_auto에서_고른_모델을_실행_명령에_넣는다(self):
-        """auto에서 작업 난이도에 따라 고른 Luna, Terra, Sol은 high로 실행한다."""
+        """auto에서 작업 난이도에 따라 고른 Luna, Terra, Astra는 high로 실행한다."""
         # Given
-        choices = ("gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol")
+        choices = ("gpt-6-luna", "gpt-6.1-terra", "gpt-6.3-astra")
 
         # When
         commands = [self.worker_command("worker", "--host", "claude", "--model", model) for model in choices]
@@ -265,14 +265,14 @@ class WorkerSettingTest(unittest.TestCase):
 
         # When
         with mock.patch("sys.stderr"), self.assertRaises(role_runner.UsageError) as failure:
-            self.worker_command("worker", "--host", "claude", "--model", "gpt-6.2-sol")
+            self.worker_command("worker", "--host", "claude", "--model", "gpt-6.3-astra")
 
         # Then
         self.assertIn("medium", str(failure.exception))
         self.assertIn("stop", str(failure.exception))
 
-    def test_Sol_경로는_Codex_worker_옵션이_있어도_Sol과_high를_쓴다(self):
-        """Sol 경로는 Codex worker 설정이 Terra와 xhigh여도 Sol과 high로 실행한다."""
+    def test_구현_대체는_Codex_worker_옵션이_있어도_Astra와_high를_쓴다(self):
+        """구현 대체는 Codex worker 설정이 Terra와 xhigh여도 Astra와 high로 실행한다."""
         # Given
         self.save({"codex_worker_model": "gpt-6.1-terra", "codex_worker_effort": "xhigh"})
         instructions = str(REPO_ROOT / "agents/worker.md")
@@ -283,7 +283,7 @@ class WorkerSettingTest(unittest.TestCase):
         )
 
         # Then
-        self.assertEqual("gpt-6.2-sol", command[command.index("-m") + 1])
+        self.assertEqual("gpt-6.3-astra", command[command.index("-m") + 1])
         self.assertIn('model_reasoning_effort="high"', command)
 
     def worker_command(self, *route):

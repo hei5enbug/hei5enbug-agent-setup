@@ -1,0 +1,15 @@
+{
+  "name": "mrp-dyn-opus",
+  "ref": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+  "hosts": [
+    "claude"
+  ],
+  "models": {
+    "claude": "claude-opus-5-5"
+  },
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": "auto",
+    "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_REVIEW_MODEL": "gpt-6.1-sol"
+  }
+}

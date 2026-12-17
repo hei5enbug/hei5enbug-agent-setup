@@ -205,7 +205,7 @@ class CodexWorkerRowTest(unittest.TestCase):
         """자동 설정만 작업별 후보를 안내하고 고정한 Claude 모델 대신 GPT를 제안하지 않는다."""
         # Given
         luna = "gpt-6-luna"
-        sol = "gpt-6.2-sol"
+        sol = "gpt-6.3-astra"
         terra_model = "gpt-6.1-terra"
 
         # When
@@ -222,7 +222,7 @@ class CodexWorkerRowTest(unittest.TestCase):
         self.assertIn(f"closed: `{luna}` at `high`", auto)
         self.assertIn(f"open: `{sol}` at `high`", auto)
         self.assertIn(f"closed-hard: `{terra_model}` at `xhigh`", auto)
-        self.assertIn(f"open-hard: `{sol}` at `xhigh`", auto)
+        self.assertIn(f"open-hard: `{sol}` at `high`", auto)
         self.assertIn(f"`{terra_model}` at `xhigh`", terra)
         self.assertNotIn(luna, terra)
         self.assertNotIn(sol, terra)

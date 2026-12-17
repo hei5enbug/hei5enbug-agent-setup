@@ -22,7 +22,7 @@ from harness import pricing, usage  # noqa: E402
 
 SOL_CANDIDATES = ("gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna")
 LUNA_CANDIDATES = ("gpt-5.6-luna", "gpt-6-luna")
-ASTRA_CANDIDATES = ("gpt-6-astra", "gpt-6.2-astra")
+ASTRA_CANDIDATES = ("gpt-6-astra", "gpt-6.2-astra", "gpt-6.3-astra")
 WORKER_CANDIDATES = tuple(dict.fromkeys(SOL_CANDIDATES + LUNA_CANDIDATES))
 ALL_CANDIDATES = WORKER_CANDIDATES + ASTRA_CANDIDATES
 EFFORTS = ("high", "xhigh", "max")

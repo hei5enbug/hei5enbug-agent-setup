@@ -188,6 +188,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
     parser.add_argument("--host", choices=HOSTS)
     parser.add_argument("--fallback", action="store_true")
+    parser.add_argument("--last-fallback", action="store_true", dest="last_fallback")
     parser.add_argument("--instructions")
     parser.add_argument("--resume")
     parser.add_argument("--name")

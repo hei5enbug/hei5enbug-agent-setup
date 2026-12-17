@@ -1,0 +1,8 @@
+{
+  "name": "mrp-codex-check",
+  "ref": "6ce9aeca816e39bd86f2eca88eeaef6977a2b728",
+  "hosts": ["codex"],
+  "settings": {},
+  "env": {},
+  "extra_args": []
+}

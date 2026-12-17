@@ -44,10 +44,13 @@ class GrantResult:
     refused: tuple
 
 
-def _usable(outcome, destructive_allowed: bool) -> bool:
-    """Whether the guard's classification is a non-critical write, or a destructive one the entry declares."""
-    if outcome.critical or len(outcome.keys) != 1:
+def _usable(outcome, destructive_allowed: bool, *, plan=False) -> bool:
+    if len(outcome.keys) != 1 or outcome.kind not in ("write", "always"):
         return False
+    if plan and (outcome.writes or outcome.keys[0].startswith("dbplan:")):
+        return False
+    if outcome.critical:
+        return plan and (outcome.plan_kind == "write" or (outcome.plan_kind == "destructive" and destructive_allowed))
     return outcome.kind == "write" or (outcome.kind == "always" and destructive_allowed)
 
 
@@ -345,36 +348,35 @@ def _command_match(entry: Entry, words: list, outcome, grants: Mapping, cwd: str
     if matched is None or _push_value_problem(words, matched[0]):
         return False
     again = guard_dispatch.classify_text(shlex.join(_filled_words(matched[1])), cwd)
-    return (again.kind, again.keys) == (outcome.kind, outcome.keys)
+    return (again.kind, again.keys, again.plan_kind) == (outcome.kind, outcome.keys, outcome.plan_kind)
 
 
-def match_command(text: str, entries: list, grants: Mapping, cwd: Optional[str] = None) -> Optional[Entry]:
-    """The first kept command entry the write matches, else None. The write must be one simple command that the guard
-    classifies as a non-critical write, or as destructive for an entry with `destructive`."""
+def match_command(text: str, entries: list, grants: Mapping, cwd: Optional[str] = None, *,
+                  plan_outcome=None) -> Optional[Entry]:
+    """The first matching entry for one simple command, using the hook's classification for an approved plan."""
     cwd = cwd or os.getcwd()
     words = _simple_words(text) if isinstance(text, str) else None
     if words is None:
         return None
-    outcome = guard_dispatch.classify_text(text, cwd)
-    if not _usable(outcome, True):
-        return None
+    outcome = plan_outcome or guard_dispatch.classify_text(text, cwd)
     for entry in entries:
-        if entry.is_mcp or (outcome.kind == "always" and not entry.destructive):
+        if entry.is_mcp or not _usable(outcome, entry.destructive, plan=plan_outcome is not None):
             continue
         if _command_match(entry, words, outcome, grants, cwd):
             return entry
     return None
 
 
-def match_mcp(tool: str, tool_input, entries: list, grants: Mapping, cwd: Optional[str] = None) -> Optional[Entry]:
+def match_mcp(tool: str, tool_input, entries: list, grants: Mapping, cwd: Optional[str] = None, *,
+              plan_outcome=None) -> Optional[Entry]:
     """The first kept MCP entry that names the tool and whose listed argument values the call carries."""
     if not isinstance(tool_input, Mapping):
         return None
-    outcome = guard_tools.classify_mcp(tool, dict(tool_input), cwd or os.getcwd())
-    if not _usable(outcome, True):
-        return None
+    outcome = plan_outcome or guard_tools.classify_mcp(tool, dict(tool_input), cwd or os.getcwd())
     for entry in entries:
-        if not entry.is_mcp or entry.tool != tool or (outcome.kind == "always" and not entry.destructive):
+        if not entry.is_mcp or entry.tool != tool or not _usable(outcome, entry.destructive, plan=plan_outcome is not None):
+            continue
+        if plan_outcome is not None and set(tool_input) - set(entry.arguments):
             continue
         rules = rules_of(entry)
         context = (rules, grants.get(entry.skill, {}), entry.never)

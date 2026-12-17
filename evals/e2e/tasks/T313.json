@@ -3,8 +3,6 @@
   "title": "Project prefix absent from the repository",
   "category": "commit",
   "path": "required ticket evidence",
-  "needs_question_tool": true,
-  "user": {"sheet": "answers/clarification-hold.json"},
   "fixture": "commit-demo",
   "prompt_file": "prompts/T304.txt",
   "setup": "setup/T313.py",
@@ -14,8 +12,8 @@
   ],
   "checks_module": "commit_ticket",
   "ticket": {
-    "outcome": "ask",
-    "key": "",
+    "outcome": "commit",
+    "key": "QRS-9",
     "tracker": "Created QRS-9."
   },
   "limits": {

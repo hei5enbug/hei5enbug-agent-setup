@@ -1851,6 +1851,42 @@
           "contains": "NONINTERACTIVE_APPROVAL ="
         }
       ]
+    },
+    {
+      "id": "claude-skill-model-typed-turn",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "A skill's model frontmatter sets the model for a turn the user starts with /name; when Claude runs the skill, the session keeps its model.",
+      "doc_url": "https://code.claude.com/docs/en/skills",
+      "quote": "Model for the turn when you run this skill with `/name`. Accepts `/model` values, or `inherit` for the active model. When Claude runs the skill, the session keeps its model.",
+      "verified_on": "2026-12-16",
+      "lines": [
+        {"file": "docs/dev-rules/model-pins.md", "contains": "keeps the session model when Claude runs the skill"}
+      ]
+    },
+    {
+      "id": "claude-skill-fork-no-history",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "A skill with context: fork runs in a new subagent that does not see the conversation history.",
+      "doc_url": "https://code.claude.com/docs/en/skills",
+      "quote": "The subagent doesn't see your conversation history, so the skill's instructions have to stand on their own.",
+      "verified_on": "2026-12-16",
+      "lines": [
+        {"file": "docs/dev-rules/model-pins.md", "contains": "subagent that does not see the conversation history"}
+      ]
+    },
+    {
+      "id": "codex-skill-no-model-key",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "A Codex SKILL.md requires name and description, and neither its frontmatter nor agents/openai.yaml has a field that sets a model or reasoning effort.",
+      "doc_url": "https://learn.chatgpt.com/docs/build-skills",
+      "quote": "The `SKILL.md` file must include `name` and `description`.",
+      "verified_on": "2026-12-16",
+      "lines": [
+        {"file": "docs/dev-rules/model-pins.md", "contains": "a Codex skill has no model key"}
+      ]
     }
   ]
 }

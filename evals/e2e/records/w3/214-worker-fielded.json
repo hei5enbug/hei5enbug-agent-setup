@@ -1,0 +1,1837 @@
+{
+  "issue": 214,
+  "cases": [
+    "worker:M03h",
+    "worker:M04h",
+    "worker:W1",
+    "worker:W2",
+    "worker:W3",
+    "worker:W4",
+    "worker:W5",
+    "worker:W6"
+  ],
+  "variants": {
+    "claude-haiku-5-5-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "claude-opus-5-5-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "claude-sonnet-5-5-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.1-sol-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.1-sol-xhigh": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.1-terra-xhigh": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.2-sol-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    },
+    "gpt-6.3-astra-high": {
+      "revision": "01dead858e30e01eeae5e54fd441934b031e6750"
+    }
+  },
+  "runs": [
+    {
+      "case": "worker:M03h",
+      "variant": "claude-haiku-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 74.755,
+      "cost_usd": 0.016268,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M03h",
+      "variant": "claude-opus-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 52.868,
+      "cost_usd": 0.266135,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M03h",
+      "variant": "claude-sonnet-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 26.899,
+      "cost_usd": 0.095503,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M03h",
+      "variant": "gpt-6.1-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 118.308,
+      "cost_usd": 0.092977,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M03h",
+      "variant": "gpt-6.1-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 190.702,
+      "cost_usd": 0.13026,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M03h",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 101.432,
+      "cost_usd": 0.039251,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M03h",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 53.826,
+      "cost_usd": 0.050336,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M03h",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 43.515,
+      "cost_usd": 0.219514,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M04h",
+      "variant": "claude-haiku-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 91.305,
+      "cost_usd": 0.018197,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M04h",
+      "variant": "claude-opus-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 85.64,
+      "cost_usd": 0.374108,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M04h",
+      "variant": "claude-sonnet-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 52.868,
+      "cost_usd": 0.145049,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M04h",
+      "variant": "gpt-6.1-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 80.584,
+      "cost_usd": 0.083169,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M04h",
+      "variant": "gpt-6.1-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 114.683,
+      "cost_usd": 0.075181,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M04h",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 81.173,
+      "cost_usd": 0.033439,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M04h",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 126.298,
+      "cost_usd": 0.108511,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:M04h",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 51.441,
+      "cost_usd": 0.230956,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W1",
+      "variant": "claude-haiku-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 50.832,
+      "cost_usd": 0.00747,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W1",
+      "variant": "claude-opus-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 39.443,
+      "cost_usd": 0.198857,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W1",
+      "variant": "claude-sonnet-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 34.328,
+      "cost_usd": 0.092081,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W1",
+      "variant": "gpt-6.1-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 51.295,
+      "cost_usd": 0.069532,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W1",
+      "variant": "gpt-6.1-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 68.096,
+      "cost_usd": 0.074998,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W1",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 45.373,
+      "cost_usd": 0.031096,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W1",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 54.837,
+      "cost_usd": 0.065391,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W1",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 42.57,
+      "cost_usd": 0.220154,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W2",
+      "variant": "claude-haiku-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 58.596,
+      "cost_usd": 0.011575,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W2",
+      "variant": "claude-opus-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 48.648,
+      "cost_usd": 0.243273,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W2",
+      "variant": "claude-sonnet-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 39.257,
+      "cost_usd": 0.115267,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W2",
+      "variant": "gpt-6.1-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 75.286,
+      "cost_usd": 0.061363,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W2",
+      "variant": "gpt-6.1-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 92.88,
+      "cost_usd": 0.096372,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W2",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 53.621,
+      "cost_usd": 0.033789,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W2",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 64.471,
+      "cost_usd": 0.069913,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W2",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 50.658,
+      "cost_usd": 0.240635,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W3",
+      "variant": "claude-haiku-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 34.864,
+      "cost_usd": 0.008414,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W3",
+      "variant": "claude-opus-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 39.118,
+      "cost_usd": 0.231857,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W3",
+      "variant": "claude-sonnet-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 34.272,
+      "cost_usd": 0.120191,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W3",
+      "variant": "gpt-6.1-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 66.35,
+      "cost_usd": 0.087262,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W3",
+      "variant": "gpt-6.1-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 70.789,
+      "cost_usd": 0.085886,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W3",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 48.769,
+      "cost_usd": 0.035164,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W3",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 50.445,
+      "cost_usd": 0.065357,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W3",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 47.917,
+      "cost_usd": 0.284531,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "claude-haiku-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 66.578,
+      "cost_usd": 0.014073,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "claude-haiku-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 67.373,
+      "cost_usd": 0.012816,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "claude-opus-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 48.93,
+      "cost_usd": 0.247354,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "claude-opus-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 58.528,
+      "cost_usd": 0.27556,
+      "rep": 2,
+      "passed": false
+    },
+    {
+      "case": "worker:W4",
+      "variant": "claude-sonnet-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 25.081,
+      "cost_usd": 0.083287,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "claude-sonnet-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 33.913,
+      "cost_usd": 0.100213,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 53.7,
+      "cost_usd": 0.071847,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 58.431,
+      "cost_usd": 0.071112,
+      "rep": 2,
+      "passed": false
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 114.131,
+      "cost_usd": 0.091997,
+      "rep": 1,
+      "passed": false
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 106.085,
+      "cost_usd": 0.071405,
+      "rep": 2,
+      "passed": false
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 46.958,
+      "cost_usd": 0.035045,
+      "rep": 1,
+      "passed": false
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": false
+      },
+      "wall_seconds": 56.384,
+      "cost_usd": 0.028185,
+      "rep": 2,
+      "passed": false
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 62.631,
+      "cost_usd": 0.076727,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 76.449,
+      "cost_usd": 0.078801,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 43.452,
+      "cost_usd": 0.217843,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W4",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 41.004,
+      "cost_usd": 0.217432,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "worker:W5",
+      "variant": "claude-haiku-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 117.824,
+      "cost_usd": 0.018674,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W5",
+      "variant": "claude-opus-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 57.884,
+      "cost_usd": 0.286497,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W5",
+      "variant": "claude-sonnet-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 30.522,
+      "cost_usd": 0.105974,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W5",
+      "variant": "gpt-6.1-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 56.869,
+      "cost_usd": 0.071192,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W5",
+      "variant": "gpt-6.1-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 221.953,
+      "cost_usd": 0.15395,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W5",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 61.267,
+      "cost_usd": 0.036511,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W5",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 64.579,
+      "cost_usd": 0.071439,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W5",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 46.889,
+      "cost_usd": 0.227094,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W6",
+      "variant": "claude-haiku-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 82.926,
+      "cost_usd": 0.017275,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W6",
+      "variant": "claude-opus-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-opus-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 66.165,
+      "cost_usd": 0.312111,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W6",
+      "variant": "claude-sonnet-5-5-high",
+      "host": "claude",
+      "models": {
+        "worker": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 34.245,
+      "cost_usd": 0.110815,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W6",
+      "variant": "gpt-6.1-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 52.842,
+      "cost_usd": 0.06939,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W6",
+      "variant": "gpt-6.1-sol-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-sol",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 148.599,
+      "cost_usd": 0.151315,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W6",
+      "variant": "gpt-6.1-terra-xhigh",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.1-terra",
+          "effort": "xhigh"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 77.913,
+      "cost_usd": 0.033908,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W6",
+      "variant": "gpt-6.2-sol-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.2-sol",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 114.446,
+      "cost_usd": 0.10906,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "worker:W6",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "worker": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true
+      },
+      "wall_seconds": 54.382,
+      "cost_usd": 0.252266,
+      "rep": 1,
+      "passed": true
+    }
+  ],
+  "verdicts": [
+    {
+      "case": "worker:M03h",
+      "verdict": "pass",
+      "step": "The fixed-high comparison selects claude-sonnet-5-5; this case passes at high"
+    },
+    {
+      "case": "worker:M04h",
+      "verdict": "pass",
+      "step": "The fixed-high comparison selects claude-sonnet-5-5; this case passes at high"
+    },
+    {
+      "case": "worker:W1",
+      "verdict": "pass",
+      "step": "The fixed-high comparison selects claude-sonnet-5-5; this case passes at high"
+    },
+    {
+      "case": "worker:W2",
+      "verdict": "pass",
+      "step": "The fixed-high comparison selects claude-sonnet-5-5; this case passes at high"
+    },
+    {
+      "case": "worker:W3",
+      "verdict": "pass",
+      "step": "The fixed-high comparison selects claude-sonnet-5-5; this case passes at high"
+    },
+    {
+      "case": "worker:W4",
+      "verdict": "pass",
+      "step": "The fixed-high comparison selects claude-sonnet-5-5; this case passes at high"
+    },
+    {
+      "case": "worker:W5",
+      "verdict": "pass",
+      "step": "The fixed-high comparison selects claude-sonnet-5-5; this case passes at high"
+    },
+    {
+      "case": "worker:W6",
+      "verdict": "pass",
+      "step": "The fixed-high comparison selects claude-sonnet-5-5; this case passes at high"
+    }
+  ],
+  "comparison": {
+    "role_specs": {
+      "worker": {
+        "cases": [
+          "M03h",
+          "M04h",
+          "W1",
+          "W2",
+          "W3",
+          "W4",
+          "W5",
+          "W6"
+        ],
+        "models": [
+          "gpt-6.1-sol",
+          "gpt-6.3-astra",
+          "claude-haiku-5-5",
+          "claude-sonnet-5-5",
+          "claude-opus-5-5"
+        ],
+        "efforts": [
+          "high"
+        ],
+        "repetitions": {
+          "W4": 2
+        }
+      }
+    },
+    "phase": "Fielded worker assignments (Task ID, protected paths, checks) for the open and open-hard worker cells, all candidates at high",
+    "excluded_candidates": {
+      "gpt-6.2-sol": "Retired: each GPT family keeps one allowed version (owner goal item 5); its rows stay as the baseline it replaces",
+      "gpt-6.1-sol-xhigh, gpt-6.1-terra-xhigh": "Measured at xhigh only; Terra serves the closed-hard cell, not these cells"
+    },
+    "decisions": {
+      "worker": {
+        "status": "winner",
+        "winner": "claude-sonnet-5-5",
+        "eligible": [
+          "gpt-6.3-astra",
+          "claude-haiku-5-5",
+          "claude-sonnet-5-5"
+        ],
+        "dropped": {
+          "claude-haiku-5-5": "W5: 118s against 31s"
+        },
+        "totals": {
+          "gpt-6.3-astra": {
+            "cost": 0.236598,
+            "wall": 379.6
+          },
+          "claude-sonnet-5-5": {
+            "cost": 0.109579,
+            "wall": 281.9
+          }
+        },
+        "tie_group": [],
+        "cases": [
+          "M03h",
+          "M04h",
+          "W1",
+          "W2",
+          "W3",
+          "W4",
+          "W5",
+          "W6"
+        ],
+        "candidates": {
+          "gpt-6.1-sol": {
+            "M03h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.092977,
+              "wall_per_repetition_seconds": 118.308
+            },
+            "M04h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.083169,
+              "wall_per_repetition_seconds": 80.584
+            },
+            "W1": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.069532,
+              "wall_per_repetition_seconds": 51.295
+            },
+            "W2": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.061363,
+              "wall_per_repetition_seconds": 75.286
+            },
+            "W3": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.087262,
+              "wall_per_repetition_seconds": 66.35
+            },
+            "W4": {
+              "passed": false,
+              "effort": null,
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.07148,
+              "wall_per_repetition_seconds": 56.066
+            },
+            "W5": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.071192,
+              "wall_per_repetition_seconds": 56.869
+            },
+            "W6": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.06939,
+              "wall_per_repetition_seconds": 52.842
+            }
+          },
+          "gpt-6.3-astra": {
+            "M03h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.219514,
+              "wall_per_repetition_seconds": 43.515
+            },
+            "M04h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.230956,
+              "wall_per_repetition_seconds": 51.441
+            },
+            "W1": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.220154,
+              "wall_per_repetition_seconds": 42.57
+            },
+            "W2": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.240635,
+              "wall_per_repetition_seconds": 50.658
+            },
+            "W3": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.284531,
+              "wall_per_repetition_seconds": 47.917
+            },
+            "W4": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.217637,
+              "wall_per_repetition_seconds": 42.228
+            },
+            "W5": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.227094,
+              "wall_per_repetition_seconds": 46.889
+            },
+            "W6": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.252266,
+              "wall_per_repetition_seconds": 54.382
+            }
+          },
+          "claude-haiku-5-5": {
+            "M03h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.016268,
+              "wall_per_repetition_seconds": 74.755
+            },
+            "M04h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.018197,
+              "wall_per_repetition_seconds": 91.305
+            },
+            "W1": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.00747,
+              "wall_per_repetition_seconds": 50.832
+            },
+            "W2": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.011575,
+              "wall_per_repetition_seconds": 58.596
+            },
+            "W3": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.008414,
+              "wall_per_repetition_seconds": 34.864
+            },
+            "W4": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.013444,
+              "wall_per_repetition_seconds": 66.976
+            },
+            "W5": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.018674,
+              "wall_per_repetition_seconds": 117.824
+            },
+            "W6": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.017275,
+              "wall_per_repetition_seconds": 82.926
+            }
+          },
+          "claude-sonnet-5-5": {
+            "M03h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.095503,
+              "wall_per_repetition_seconds": 26.899
+            },
+            "M04h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.145049,
+              "wall_per_repetition_seconds": 52.868
+            },
+            "W1": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.092081,
+              "wall_per_repetition_seconds": 34.328
+            },
+            "W2": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.115267,
+              "wall_per_repetition_seconds": 39.257
+            },
+            "W3": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.120191,
+              "wall_per_repetition_seconds": 34.272
+            },
+            "W4": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.09175,
+              "wall_per_repetition_seconds": 29.497
+            },
+            "W5": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.105974,
+              "wall_per_repetition_seconds": 30.522
+            },
+            "W6": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.110815,
+              "wall_per_repetition_seconds": 34.245
+            }
+          },
+          "claude-opus-5-5": {
+            "M03h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.266135,
+              "wall_per_repetition_seconds": 52.868
+            },
+            "M04h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.374108,
+              "wall_per_repetition_seconds": 85.64
+            },
+            "W1": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.198857,
+              "wall_per_repetition_seconds": 39.443
+            },
+            "W2": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.243273,
+              "wall_per_repetition_seconds": 48.648
+            },
+            "W3": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.231857,
+              "wall_per_repetition_seconds": 39.118
+            },
+            "W4": {
+              "passed": false,
+              "effort": null,
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.261457,
+              "wall_per_repetition_seconds": 53.729
+            },
+            "W5": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.286497,
+              "wall_per_repetition_seconds": 57.884
+            },
+            "W6": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.312111,
+              "wall_per_repetition_seconds": 66.165
+            }
+          }
+        },
+        "cost_unit": "USD per passing case, including earlier failed efforts and grading",
+        "time_unit": "Seconds per accepted repetition, including earlier failed efforts and grading",
+        "policy": "Observed evaluation sequence: measure high, then test approved higher efforts only after a failed case",
+        "pins_changed": false
+      }
+    },
+    "fixed_high_decisions": {
+      "worker": {
+        "status": "winner",
+        "winner": "claude-sonnet-5-5",
+        "eligible": [
+          "gpt-6.3-astra",
+          "claude-haiku-5-5",
+          "claude-sonnet-5-5"
+        ],
+        "dropped": {
+          "claude-haiku-5-5": "W5: 118s against 31s"
+        },
+        "totals": {
+          "gpt-6.3-astra": {
+            "cost": 0.236598,
+            "wall": 379.6
+          },
+          "claude-sonnet-5-5": {
+            "cost": 0.109579,
+            "wall": 281.9
+          }
+        },
+        "tie_group": [],
+        "cases": [
+          "M03h",
+          "M04h",
+          "W1",
+          "W2",
+          "W3",
+          "W4",
+          "W5",
+          "W6"
+        ],
+        "cost_unit": "USD per passing case, including earlier failed efforts and grading"
+      }
+    },
+    "decision_scopes": {
+      "fixed_high_decisions": "Complete fixed-high configurations; these choices determine the public verdicts.",
+      "decisions": "Experimental case-specific high-first escalation results; these establish neither a fixed pin nor an adopted production route."
+    },
+    "kind": "role-model-choice",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-opus-5-5",
+      "claude-sonnet-5-5",
+      "gpt-6.1-sol",
+      "gpt-6.1-terra",
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ],
+    "cost_coverage": "Candidate rollout requests and separately logged semantic grader usage; older unlogged graders excluded",
+    "incomplete_earlier_usage": [],
+    "time_coverage": "Elapsed through accepted grading when captured; older rows contain candidate runner duration only"
+  }
+}

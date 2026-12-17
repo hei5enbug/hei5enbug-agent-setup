@@ -606,18 +606,18 @@ class TestTabularisReadPolicy:
         assert updated(allowed)["limit"] == 100
 
     @pytest.mark.parametrize(("connection", "sql", "kind"), [
-        ("prodpg", "UPDATE orders SET a = 1", "write"),
-        ("prodpg", "INSERT INTO orders VALUES (1)", "write"),
-        ("prodms", "UPDATE dbo.Jobs SET a = 1", "write"),
+        ("prodpg", "UPDATE orders SET a = 1", "always"),
+        ("prodpg", "INSERT INTO orders VALUES (1)", "always"),
+        ("prodms", "UPDATE dbo.Jobs SET a = 1", "always"),
         ("prodpg", "DELETE FROM orders", "always"),
         ("prodms", "DROP TABLE dbo.Jobs", "always"),
         ("devpg", "TRUNCATE orders", "always"),
         ("devpg", "UPDATE orders SET a = 1", "write"),
-        ("approval", "UPDATE orders SET a = 1", "write"),
+        ("approval", "UPDATE orders SET a = 1", "always"),
         ("approval", "DELETE FROM orders", "always"),
     ])
     def test_writes_and_destructive_statements_keep_their_outcomes_on_every_connection(self, connections, connection, sql, kind):
-        """쓰기와 파괴적 문장은 모든 연결에서 기존 결과를 유지한다."""
+        """운영이거나 환경을 알 수 없는 연결의 쓰기는 매번 승인이고, 개발 연결의 쓰기는 세션 쓰기, 파괴적 문장은 매번 승인이다."""
         # given
         arguments = {"connection_id": connection, "query": sql}
         # when
@@ -719,12 +719,13 @@ class TestDataGripReadPolicy:
         assert decision(output) == "allow"
 
     @pytest.mark.parametrize(("connection", "sql", "kind"), [
-        (PG_PROD, "UPDATE orders SET a = 1", "write"), (MS_PROD, "UPDATE dbo.Jobs SET a = 1", "write"),
+        (PG_PROD, "UPDATE orders SET a = 1", "always"), (MS_PROD, "UPDATE dbo.Jobs SET a = 1", "always"),
         (PG_PROD, "DELETE FROM orders", "always"), (MS_PROD, "DROP TABLE dbo.Jobs", "always"),
-        (PG_APPROVAL, "UPDATE orders SET a = 1", "write"), (PG_DEV, "TRUNCATE orders", "always"),
+        (PG_APPROVAL, "UPDATE orders SET a = 1", "always"), (PG_DEV, "UPDATE orders SET a = 1", "write"),
+        (PG_DEV, "TRUNCATE orders", "always"),
     ])
     def test_datagrip_writes_and_destructive_statements_keep_their_outcomes(self, project, connection, sql, kind):
-        """DataGrip의 쓰기와 파괴적 문장도 연결 환경과 관계없이 기존 결과를 유지한다."""
+        """DataGrip도 운영이거나 환경을 알 수 없는 연결의 쓰기는 매번 승인이고, 개발 연결의 쓰기는 세션 쓰기다."""
         # given
         tool_input = datagrip_event(project, connection, sql)["tool_input"]
         # when

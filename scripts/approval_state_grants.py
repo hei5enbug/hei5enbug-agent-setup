@@ -19,7 +19,7 @@ from typing import Mapping, NamedTuple, Optional
 
 import approval_state
 from approval_state_declared import grant_values, keep_verdict, match_command, match_mcp, merge_grants
-from approval_state_entries import Entry, rules_of
+from approval_state_entries import Entry, _no_duplicate_keys, rules_of
 from guard_paths import _resolved
 from guard_proof import _plugin_cache_dirs
 from guard_self import GUARD_ENTRY, RequestParser
@@ -34,7 +34,7 @@ TYPED_COMMAND = re.compile(
     r"(?:\s*<command-args>[^<]*</command-args>)?\s*")
 SHELL_EXPANSION = re.compile(r"[`$]|<\(|>\(")
 ENTRY_KEYS = frozenset({"command", "tool", "arguments", "never", "destructive", "extra_options"})
-VERBS = ("grant", "link")
+VERBS = ("grant", "link", "plan")
 PARENT_SESSION_ENV = "HEI5ENBUG_PARENT_SESSION"
 SKILL_SPEC = re.compile(r"[A-Za-z0-9._-]+(?::[A-Za-z0-9._-]+)?")
 REPORT_LIMIT = 60
@@ -45,6 +45,7 @@ class Invocation(NamedTuple):
     skill: str = ""
     values: Mapping = {}
     error: str = ""
+    entries: tuple = ()
 
 
 class Verdict(NamedTuple):
@@ -208,14 +209,33 @@ def start_evidence(transcript, plugin: Optional[str], skill: str) -> Optional[st
 
 def _parse(verb: str, args: list) -> Invocation:
     parser = RequestParser(add_help=False, allow_abbrev=False)
-    if verb == "grant":
+    if verb in ("grant", "plan"):
         parser.add_argument("--skill", required=True)
+    if verb == "grant":
         parser.add_argument("--value", action="append", default=[])
+    if verb == "plan":
+        group = parser.add_mutually_exclusive_group(required=True)
+        group.add_argument("--entries")
+        group.add_argument("--end", action="store_true")
     parsed = parser.parse_args(args)
     if verb == "link":
         return Invocation("link")
     if not SKILL_SPEC.fullmatch(parsed.skill):
         raise ValueError("--skill names one skill, as <skill> or <plugin>:<skill>")
+    if verb == "plan":
+        if not split_skill(parsed.skill)[0]:
+            raise ValueError("A plan requires --skill <plugin>:<skill>")
+        if parsed.end:
+            return Invocation(verb, parsed.skill)
+        raws = json.loads(parsed.entries, object_pairs_hook=_no_duplicate_keys)
+        if not isinstance(raws, list) or not raws:
+            raise ValueError("--entries requires a non-empty JSON array")
+        entries = tuple(entry_from_json(parsed.skill, raw) for raw in raws)
+        for entry in entries:
+            rules_of(entry)
+            if entry.command:
+                shlex.split(entry.command)
+        return Invocation(verb, parsed.skill, entries=entries)
     values: dict = {}
     for item in parsed.value:
         name, separator, value = item.partition("=")
@@ -226,8 +246,7 @@ def _parse(verb: str, args: list) -> Invocation:
 
 
 def invocation(command: str, cwd: str) -> Optional[Invocation]:
-    """The `approval_guard.py grant` or `link` call a Bash command is, else None; invalid arguments give an Invocation
-    with `error` set."""
+    """Parse a direct grant, plan or link command and report invalid arguments."""
     if SHELL_EXPANSION.search(command):
         return None
     try:
@@ -629,7 +648,10 @@ def decide_grant(host: str, event: Mapping, request: Invocation) -> Verdict:
 
 
 def decide(name: str, host: str, event: Mapping, request: Invocation):
-    """The PreToolUse output for a `grant` or `link` call; the other events of such a call need no decision."""
+    """Decide a grant, plan or link call and finish approved plans on successful completion."""
+    if request.verb == "plan" and not request.error:
+        from approval_state_plans import decide_plan
+        return decide_plan(name, host, event, request)
     if name != "PreToolUse":
         return None
     if request.error:
@@ -640,7 +662,8 @@ def decide(name: str, host: str, event: Mapping, request: Invocation):
     return approval_state.pre_output("allow" if verdict.allow else "deny", verdict.reason)
 
 
-def matching_skill(host: str, session, tool: str, tool_input, command: Optional[str], cwd: str, held=None) -> Optional[str]:
+def matching_skill(host: str, session, tool: str, tool_input, command: Optional[str], cwd: str, held=None, *,
+                   plan_outcome=None) -> Optional[str]:
     """The `<plugin>:<skill>` whose kept entry the write (a Bash command) or MCP call matches, else None. A session with
     no grant costs no classification."""
     held = approval_state.held_grants(host, session) if held is None else held
@@ -654,14 +677,14 @@ def matching_skill(host: str, session, tool: str, tool_input, command: Optional[
         for raw in record["entries"]:
             try:
                 entry = entry_from_json(label, raw)
-                if not _has_once(entry):
+                if plan_outcome is not None or not _has_once(entry):
                     entries.append(entry)
             except ValueError:
                 continue
     if command is not None:
-        found = match_command(command, entries, grants, cwd)
+        found = match_command(command, entries, grants, cwd, plan_outcome=plan_outcome)
     else:
-        found = match_mcp(tool, tool_input, entries, grants, cwd)
+        found = match_mcp(tool, tool_input, entries, grants, cwd, plan_outcome=plan_outcome)
     return found.skill if found else None
 
 
@@ -717,13 +740,16 @@ def matching_once(host: str, event: Mapping, tool: str, tool_input, command: Opt
 
 
 def run_cli(verb: str, args: list, environ=None) -> int:
-    """`approval_guard.py grant` prints the report the hook stored for this session; `link` prints the child link."""
+    """Validate a plan, print a recorded grant report, or print the child link. Only the hook changes state."""
     environ = os.environ if environ is None else environ
     try:
         request = _parse(verb, args)
     except ValueError as error:
         print(str(error), file=sys.stderr)
         return 2
+    if verb == "plan":
+        print(f"Requested {'approval of' if request.entries else 'the end of'} the plan for {request.skill}.")
+        return 0
     link = parent_link(environ)
     if verb == "link":
         print(link) if link else print("No session id is available to link.", file=sys.stderr)

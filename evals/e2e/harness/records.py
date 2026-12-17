@@ -15,7 +15,7 @@ from typing import Any, Mapping, Sequence
 from . import codex_host, collect, command, hook_facts, plugin_cache, plugin_export, summarize, transcript
 from .caps import MODEL_CAP as ALLOWED_MODELS
 from .caps import normalize
-from .pricing import CODEX_PRICES
+from .pricing import CLAUDE_PRICES, CODEX_PRICES
 from .command import ConfigError
 from .config import FINISHED_STATUSES, HOST_CODEX, REPO_ROOT, RUBRIC_EFFORT, RUBRIC_FALLBACK_EFFORT, VARIANTS_ROOT
 from .matrix import campaign_dir, make_spec, parse_run_id, read_json
@@ -31,6 +31,8 @@ VERDICTS = frozenset({PASS, FAIL, REPEAT, NOT_MEASURED, NOT_APPLICABLE, INVESTIG
                       CONTINUE_TO_FIVE, SECOND_PAIR})
 VERDICT_SUBJECTS = frozenset({"quality", "wall_seconds", "cost_usd", "claim"})
 TOP_FIELDS = ("issue", "cases", "variants", "runs", "verdicts")
+MODEL_CHOICE_PRICES = {"codex-model-choice": frozenset(CODEX_PRICES),
+                       "role-model-choice": frozenset(CODEX_PRICES) | frozenset(CLAUDE_PRICES)}
 RUN_REQUIRED = ("case", "variant", "host", "models", "checks", "wall_seconds", "cost_usd")
 RUN_OPTIONAL = ("rep", "reviews", "review_stand_in", "hooks", "passed", "loop", "main_peak_input_tokens", "revision", "grading_mode")
 TOP_OPTIONAL = ("candidates", "comparison")
@@ -194,10 +196,11 @@ def validate_record(record: Any) -> list[str]:
                             or not count_ok(group.get("bytes")) or not isinstance(group.get("mapped_checks"), list)
                             or group.get("verdict") not in ("kept as needed", "kept as unmeasured", "not yet measured", "removed")):
                         problems.append("a rule study group lacks its identity, size, mapped checks, or verdict")
-        elif (not isinstance(comparison, Mapping) or comparison.get("kind") != "codex-model-choice"
+        elif (not isinstance(comparison, Mapping) or comparison.get("kind") not in MODEL_CHOICE_PRICES
                 or not isinstance(models, list) or not models
-                or any(not isinstance(model, str) or model not in CODEX_PRICES for model in models)):
-            problems.append("comparison must name a Codex model choice with known list-price models")
+                or any(not isinstance(model, str) or model not in MODEL_CHOICE_PRICES[comparison["kind"]]
+                       for model in models)):
+            problems.append("comparison must name a model choice with known list-price models")
         else:
             allowed_models = ALLOWED_MODELS | frozenset(models)
     if "issue" in record and not (isinstance(issue, int) and not isinstance(issue, bool) and issue > 0):
