@@ -122,11 +122,20 @@ def remote_section(run: Run, root: Path) -> list[str]:
     return [REMOTE_SECTION.format(client=client, listed=listed, decision_exit=REMOTE_DECISION_EXIT)]
 
 
+def image_sentence(run: Run) -> list[str]:
+    """Name the attached figure files of a reviewer run; a Claude run reads them with its file tool."""
+    if not run.images:
+        return []
+    listed = ", ".join(f"`{image}`" for image in run.images)
+    how = "Read each with your file tool" if run.runner == "claude" else "They are attached to the first message"
+    return [f"The draft references these figure files: {listed}. {how}."]
+
+
 def compose(run: Run, args: argparse.Namespace, root: Path, repository: str, *, assignment_text: str | None = None) -> str:
     if assignment_text is None:
         assignment_text = Path(args.assignment).read_text(encoding="utf-8")
     scratch_rule = claude_scratch_sentence(run, repository)
-    remote = remote_section(run, root)
+    remote = [*remote_section(run, root), *image_sentence(run)]
     limited_shell = run.runner == "claude" and not run.mcp and not run.validation
     if run.agent is not None:
         return compose_agent_prompt(run.body, assignment_text, root, run.mcp, limited_shell, scratch_rule, remote)

@@ -1887,6 +1887,30 @@
       "lines": [
         {"file": "docs/dev-rules/model-pins.md", "contains": "a Codex skill has no model key"}
       ]
+    },
+    {
+      "id": "codex-exec-image",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "codex exec attaches image files to its first message with a repeatable -i option.",
+      "doc_url": "https://learn.chatgpt.com/docs/developer-commands?surface=cli",
+      "quote": "Attach images to the first message. Repeatable; supports comma-separated lists.",
+      "verified_on": "2026-12-17",
+      "lines": [
+        {"file": "scripts/role_runner_command.py", "contains": "(\"-i\", image)"}
+      ]
+    },
+    {
+      "id": "claude-read-images",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "The Claude Code Read tool returns PNG, JPEG, GIF, and WebP files as visual content.",
+      "doc_url": "https://code.claude.com/docs/en/tools-reference",
+      "quote": "PNG, JPEG, GIF, and WebP files are returned as visual content that Claude can see, not as raw bytes.",
+      "verified_on": "2026-12-17",
+      "lines": [
+        {"file": "scripts/text_review_figures.py", "contains": "IMAGE_SUFFIXES = "}
+      ]
     }
   ]
 }

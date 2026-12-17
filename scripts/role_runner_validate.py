@@ -12,6 +12,16 @@ from role_runner_config import (
 )
 
 
+def validate_images(args: argparse.Namespace, target: str) -> None:
+    if not args.images:
+        return
+    if target != "reviewer" or args.resume is not None:
+        raise UsageError("--image is allowed only for a fresh reviewer run")
+    for image in args.images:
+        if not Path(image).is_file():
+            raise UsageError(f"Image file not found: {image}")
+
+
 def validate(args: argparse.Namespace) -> None:
     target = args.role
     is_role = target in ROLES
@@ -38,6 +48,7 @@ def validate(args: argparse.Namespace) -> None:
         raise UsageError("advisor runs without MCP or additional write paths")
     if args.add_dirs and not accepts_add_dir(target):
         raise UsageError("--add-dir is allowed only for the worker role, writing capabilities, and agent mode")
+    validate_images(args, target)
     if args.timeout <= 0:
         raise UsageError("--timeout must be a positive number of seconds")
     if is_role and args.fallback and not advisor:

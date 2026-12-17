@@ -121,7 +121,8 @@ requirements, current facts, assumptions, proposals, and open questions.
 Do not present a proxy, a reconstructed result, or a simulation as direct observation of the claimed event.
 Keep conflicting observations with their source and time until evidence explains the difference.
 For a material numerical comparison, also state the observation window, counting unit, and aggregation when
-they affect interpretation and are known, and do not attribute a difference to the proposed change alone.
+they affect interpretation and are known, once where the values are shown (in the table, or in the caption of the
+table or figure) and in no other sentence, and do not attribute a difference to the proposed change alone.
 
 ## Terminology
 

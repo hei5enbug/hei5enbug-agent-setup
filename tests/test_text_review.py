@@ -320,6 +320,118 @@ class CheckTest(unittest.TestCase):
         # then
         self.assertEqual(160, len(json.loads(result.stdout)["advisories"][0]["text"]))
 
+    def test_문단_문장의_자료_수집_시각이_분_단위_날짜와_함께_있으면_detail_values_발견으로_보고한다(self):
+        """날짜와 시각을 함께 적은 문장이 점검을 통과하면 표나 그림이 보여 주는 값을 문장이 되풀이하므로, 그 문장을 그대로 인용한 발견 하나로 종료 코드 1을 낸다."""
+        # given
+        sentence = "The data was collected until 2026-01-15 09:30 UTC."
+        text = f"## Scope\n\n{sentence}\n"
+        # when
+        result = self.check(text, "--kind", "shared-document")
+        # then
+        self.assertEqual(1, result.returncode)
+        self.assertEqual([{"rule": "detail-values", "line": 3, "text": sentence}], json.loads(result.stdout)["findings"])
+
+    def test_같은_수집_시각이_표_칸에만_있고_그_문장이_없으면_통과한다(self):
+        """값을 표에 두는 것이 권장 형태이므로, 표 칸의 날짜와 시각과 표 앞의 한 문장은 발견도 권고도 만들지 않는다."""
+        # given
+        text = "The table shows the source of each item.\n\n| Item | Collected until |\n|---|---|\n| A | 2026-01-15 09:30 UTC |\n"
+        # when
+        result = self.check(text, "--kind", "shared-document")
+        # then
+        self.assertEqual(0, result.returncode)
+        self.assertEqual({"findings": [], "advisories": []}, json.loads(result.stdout))
+
+    def test_한_문장에_수치가_셋_이상이면_발견이고_같은_값의_목록_항목은_발견이_아니다(self):
+        """중앙값과 백분위와 최대값을 한 문장에 나열하는 것을 잡고, 같은 세 값을 목록 항목으로 쓴 글은 잡지 않는다."""
+        # given
+        sentence = "The median was 3 days, the 90th percentile 12 days, and the maximum 40 days."
+        listed = "The result by percentile:\n\n- Median: 3 days\n- 90th percentile: 12 days\n- Maximum: 40 days\n"
+        # when
+        in_prose = self.check(sentence + "\n", "--kind", "shared-document")
+        as_list = self.check(listed, "--kind", "shared-document")
+        # then
+        self.assertEqual([("detail-values", 1)], rules_of(in_prose))
+        self.assertEqual(0, as_list.returncode)
+        self.assertEqual([], rules_of(as_list))
+
+    def test_수치가_둘이고_초_단위_시각이_없는_문장은_발견이_아니다(self):
+        """한도 두 개를 말하는 문장은 규칙 상수이므로 수치가 둘 이하면 발견이 아니다."""
+        # given
+        text = "A request waits 72 hours and expires after 60 days.\n"
+        # when
+        result = self.check(text, "--kind", "shared-document")
+        # then
+        self.assertEqual(0, result.returncode)
+        self.assertEqual({"findings": [], "advisories": []}, json.loads(result.stdout))
+
+    def test_초_단위_시각_문장은_이유를_주면_통과하고_없으면_발견이고_빈_이유와_없는_문장은_사용법_오류다(self):
+        """대상 문장이 주제인 사고 보고서는 작성자가 문장과 이유를 적어 점검을 통과시킬 수 있지만, 이유가 비었거나 초안에 없는 문장이면 종료 코드 2로 멈춘다."""
+        # given
+        sentence = "The outage started at 2026-01-15 09:30:45 UTC."
+        text = f"## Timeline\n\n{sentence}\n"
+        flag = "--detail-reason"
+        # when
+        bare = self.check(text, "--kind", "shared-document")
+        reasoned = self.check(text, "--kind", "shared-document", flag, f"{sentence}=The start time is the subject of the report.")
+        empty = self.check(text, "--kind", "shared-document", flag, f"{sentence}=  ")
+        absent = self.check(text, "--kind", "shared-document", flag, "No such sentence.=Because.")
+        # then
+        self.assertEqual([1, 0, 2, 2], [result.returncode for result in (bare, reasoned, empty, absent)])
+        self.assertEqual([], json.loads(reasoned.stdout)["findings"])
+
+    def test_이유에_등호가_들어_있어도_문장과_이유를_초안의_문장으로_나눈다(self):
+        """이유 안의 등호 때문에 문장이 잘못 잘리면 통과해야 할 문장이 막히므로, 초안의 문장 뒤 첫 등호로 나눈다."""
+        # given
+        sentence = "The outage started at 2026-01-15 09:30:45 UTC."
+        # when
+        result = self.check(sentence + "\n", "--kind", "ticket-comment", "--detail-reason", f"{sentence}=Subject: a=b")
+        # then
+        self.assertEqual(0, result.returncode)
+
+    def test_채팅과_이슈_본문과_기타_종류에는_detail_values가_없다(self):
+        """이 규칙은 공유 문서와 티켓 댓글과 PR 설명에만 적용되므로 같은 문단을 채팅 메시지와 이슈 본문으로 검사하면 발견이 없다."""
+        # given
+        text = "The data was collected until 2026-01-15 09:30 UTC.\n"
+        # when
+        results = [self.check(text, "--kind", kind) for kind in ("chat-message", "issue-body", "commit-message", "other")]
+        # then
+        self.assertEqual([0, 0, 0, 0], [result.returncode for result in results])
+        self.assertEqual([[], [], [], []], [rules_of(result) for result in results])
+
+    def test_티켓_댓글과_PR_설명에도_같은_발견을_낸다(self):
+        """검토자가 없는 티켓 댓글과 PR 설명에서도 점검이 같은 문장을 멈추지 않으면 규칙이 적용되지 않으므로 두 종류도 종료 코드 1을 낸다."""
+        # given
+        text = "The job ran from 09:30:45 to 09:41:12.\n"
+        # when
+        results = [self.check(text, "--kind", kind) for kind in ("ticket-comment", "pr-description")]
+        # then
+        self.assertEqual([1, 1], [result.returncode for result in results])
+
+    def test_목록이나_표에_같은_값이_있는_문장은_발견이_아니라_권고이다(self):
+        """목록 항목 "Retries: 5 times"가 있고 문단이 "5 times"를 되풀이하면 종료 코드 0의 권고로 작성자와 검토자에게 알리고, 단위가 다른 같은 숫자는 권고가 아니다."""
+        # given
+        text = "- Retries: 5 times\n\nThe job gave up after 5 times.\n\nThe job waits for 5 seconds.\n"
+        # when
+        result = self.check(text, "--kind", "ticket-comment")
+        # then
+        self.assertEqual(0, result.returncode)
+        self.assertEqual([], rules_of(result))
+        self.assertEqual([("detail-values", 3)], rules_of(result, "advisories"))
+
+    def test_제목과_인용과_코드와_링크_주소와_이미지_대체_문장은_검사하지_않는다(self):
+        """문단의 문장만 검사하므로, 같은 값이 제목과 인용과 코드 조각과 링크 주소와 이미지 대체 문장에 있어도 발견이 없다."""
+        # given
+        text = (
+            "## Cutoff 2026-01-15 09:30:45 UTC and 1, 2, 3\n\n> Quoted 2026-01-15 09:30:45 UTC and 1, 2, 3.\n\n"
+            "Run `a 09:30:45` or see [the page](https://example.com/2026-01-15/09:30:45/1/2/3).\n\n"
+            "![chart 09:30:45 of 1, 2, 3](chart-09-30-45.png)\n\n```\n09:30:45 1 2 3\n```\n"
+        )
+        # when
+        result = self.check(text, "--kind", "shared-document")
+        # then
+        self.assertEqual(0, result.returncode)
+        self.assertEqual([], rules_of(result))
+
     def test_읽을_수_없는_파일과_알_수_없는_종류는_종료_코드_2를_낸다(self):
         # given
         missing = "/nonexistent-dir/draft.md"
@@ -778,6 +890,91 @@ class ReviewTest(unittest.TestCase):
         # then
         self.assertFalse(Path(argv[argv.index("--assignment") + 1]).parent.exists())
 
+    def figure_draft(self, reference):
+        self.draft.write_text(f"## Result\n\n![Duration chart]({reference})\n\nThe job took 41 minutes 12 seconds.\n", encoding="utf-8")
+
+    def test_초안이_참조한_로컬_그림은_검토자_실행기_인자와_배정서에_들어간다(self):
+        """검토자가 글만 받으면 그림이 보여 주는 값을 되풀이하는 문장을 알아볼 수 없으므로, 읽을 수 있는 그림은 실행기에 --image로 넘기고 배정서가 그 이름을 알려 준다."""
+        # given
+        image = self.root / "demo-chart.png"
+        image.write_bytes(b"\x89PNG\r\n\x1a\n")
+        self.figure_draft("demo-chart.png")
+        # when
+        result = self.review("none", kind="shared-document")
+        # then
+        self.assertEqual(0, result.returncode, result.stdout)
+        argv = self.argv()
+        self.assertEqual(str(image.resolve()), argv[argv.index("--image") + 1])
+        self.assertIn("demo-chart.png", self.assignment().split("## Attached figures")[1])
+        self.assertNotIn("unreviewed_figures", json.loads(result.stdout))
+
+    def test_없는_그림은_검토를_막지_않고_unreviewed_figures에_이름이_남는다(self):
+        """그림을 읽을 수 없다고 검토를 멈추면 글 검토까지 잃으므로, 판정은 그대로 내고 읽지 못한 그림 이름만 결과에 남긴다."""
+        # given
+        self.figure_draft("missing.png")
+        # when
+        result = self.review("none", kind="shared-document")
+        # then
+        self.assertEqual(0, result.returncode, result.stdout)
+        self.assertEqual(["missing.png"], json.loads(result.stdout)["unreviewed_figures"])
+        self.assertNotIn("--image", self.argv())
+        self.assertNotIn("## Attached figures", self.assignment())
+
+    def test_원격_주소와_이미지가_아닌_파일은_읽을_수_없는_그림으로_남긴다(self):
+        """원격 주소와 지원하지 않는 형식의 파일은 실행기가 첨부할 수 없으므로 첨부하지 않고 이름을 남긴다."""
+        # given
+        (self.root / "diagram.svg").write_text("<svg/>", encoding="utf-8")
+        self.draft.write_text(
+            "![a](https://example.com/a.png)\n\n![b](diagram.svg)\n\n![c](a%20b.png)\n", encoding="utf-8")
+        # when
+        result = self.review("none", kind="shared-document")
+        # then
+        self.assertEqual(["https://example.com/a.png", "diagram.svg", "a%20b.png"], json.loads(result.stdout)["unreviewed_figures"])
+
+    def test_detail_values_발견이_있으면_검토자를_시작하지_않고_check_단계에서_종료_코드_1을_낸다(self):
+        """세밀한 값 문장은 검토자가 보기 전에 멈춰야 하므로 review가 실행기를 시작하지 않고 stage check로 끝낸다."""
+        # given
+        self.draft.write_text("The data was collected until 2026-01-15 09:30 UTC.\n", encoding="utf-8")
+        # when
+        result = self.review("none", kind="shared-document")
+        # then
+        self.assertEqual(1, result.returncode)
+        self.assertEqual("check", json.loads(result.stdout)["stage"])
+        self.assertFalse((self.out / "started").exists())
+
+    def test_detail_reason은_검토자에게_작성자_메모로_전달된다(self):
+        """작성자가 남긴 문장의 이유를 검토자가 보지 못하면 정당한 예외를 다시 지우라고 할 수 있으므로, 이유를 문장과 함께 배정서에 넣는다."""
+        # given
+        sentence = "The outage started at 2026-01-15 09:30:45 UTC."
+        self.draft.write_text(sentence + "\n", encoding="utf-8")
+        # when
+        result = self.review("none", "--detail-reason", f"{sentence}=The start time is the subject.", kind="shared-document")
+        # then
+        self.assertEqual(0, result.returncode, result.stdout)
+        notes = self.assignment().split("## Author's notes")[1]
+        self.assertIn(sentence, notes)
+        self.assertIn("The start time is the subject.", notes)
+
+    def test_권고와_세밀한_값_항목은_검토자_배정서에_들어가고_PR_설명에만_diff_기준이_붙는다(self):
+        """검토자가 같은 값 되풀이 문장과 부정확한 값을 구체화하라는 질문을 구분하려면 배정서가 제거 기준을 알려야 하고, diff로 확인되는 값 기준은 PR 설명에만 붙는다."""
+        # given
+        self.draft.write_text("- Retries: 5 times\n\nThe job gave up after 5 times.\n", encoding="utf-8")
+        # when
+        document = self.review("none", kind="shared-document")
+        document_text = self.assignment()
+        pull_request = self.review("none", kind="pr-description")
+        pull_request_text = self.assignment()
+        issue = self.review("none", kind="issue-body")
+        issue_text = self.assignment()
+        # then
+        self.assertEqual([0, 0, 0], [document.returncode, pull_request.returncode, issue.returncode])
+        self.assertIn("## Cut item: detail values", document_text)
+        self.assertIn("never as an open-question", document_text)
+        self.assertIn("The job gave up after 5 times.", document_text.split("## Lines the text check flagged")[1].split("## Draft")[0])
+        self.assertNotIn("changed code", document_text.split("## Cut item: detail values")[1].split("Text kind")[0])
+        self.assertIn("changed code", pull_request_text.split("## Cut item: detail values")[1].split("Text kind")[0])
+        self.assertNotIn("## Cut item: detail values", issue_text)
+
     def test_사용법_오류는_종료_코드_2를_낸다(self):
         # given
         base = ["review", "--kind", "pr-description"]
@@ -878,6 +1075,45 @@ class ToolMarkRulesTest(unittest.TestCase):
         self.assertIn("Keep a number that states a quantity or a value", completeness)
         self.assertIn("give each item its title with its number", completeness)
         self.assertIn("name the division by its title so that no number names two things", completeness)
+
+
+class DetailValueRulesTest(unittest.TestCase):
+    def read(self, relative):
+        return " ".join((REPO_ROOT / relative).read_text(encoding="utf-8").split())
+
+    def test_공유_글_규칙은_값의_종류와_표_목록_그림_중복_금지와_예외를_적는다(self):
+        """규칙이 시각과 날짜와 지속 시간을 값으로 이름 붙이지 않으면 작성자가 숫자만 지우고 나머지는 문장에 남기므로, 값의 종류와 되풀이 금지와 예외와 예시를 적는다."""
+        # given
+        text = self.read("instructions/shared-text.md")
+        # when
+        rules = text.split("## Readable shared text")[1]
+        # then
+        self.assertIn("A value is a number, an exact time, a date range, a data cutoff, a duration, or a count.", rules)
+        self.assertIn("When a table, a list, or a figure of the same text already shows a fact or a value", rules)
+        self.assertIn("a time or count that is itself the subject of the text, such as the start time in an incident report", rules)
+        self.assertIn("even when a table, list, or figure shows the same value", rules)
+        self.assertIn("never the figure or table", rules)
+        self.assertIn("The job now finishes well inside its one-hour limit", rules)
+
+    def test_공유_글_규칙은_관측_창을_값이_보이는_곳_한_번에_적고_모든_스킬에_적용한다(self):
+        """정밀도 규칙이 요구한 관측 창을 문장마다 되풀이하면 문장이 길어지므로, 표나 목록이나 캡션에 한 번만 적고 이 배치가 모든 스킬에 적용된다고 적는다."""
+        # given
+        rules = self.read("instructions/shared-text.md").split("## Readable shared text")[1]
+        skill = self.read("skills/technical-design-writer/SKILL.md")
+        # then
+        self.assertIn("write it once where the value is shown, in the table, the list, or the caption of the table or figure", rules)
+        self.assertIn("This placement applies to every skill that writes shared text.", rules)
+        self.assertIn("once where the values are shown (in the table, or in the caption of the table or figure) and in no other sentence", skill)
+
+    def test_공유_글_규칙은_종류별_적용과_점검_사용법을_적는다(self):
+        """종류마다 적용 범위가 다르고 점검이 문장을 멈추므로, 규칙에 세 종류와 PR 설명의 diff 기준과 --detail-reason 사용법과 읽지 못한 그림 보고가 있어야 한다."""
+        # given
+        text = self.read("instructions/shared-text.md")
+        # then
+        self.assertIn("a `shared-document` (shared documents and ticket descriptions) and a `ticket-comment`", text)
+        self.assertIn("In a `pr-description`, write a detailed value only when the changed code does not let the reader confirm it", text)
+        self.assertIn('--detail-reason "<exact sentence>=<reason>"', text)
+        self.assertIn("`unreviewed_figures`, compare each such image with the text and say so in the final report", text)
 
 
 if __name__ == "__main__":

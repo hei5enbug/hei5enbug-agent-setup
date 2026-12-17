@@ -169,6 +169,7 @@ class Run:
     service_tier: str | None = None
     remote_plan: dict | None = None
     sql_additions: str = ""
+    images: tuple[str, ...] = ()
 
     @property
     def remote_eligible(self) -> bool:
@@ -185,6 +186,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--model")
     parser.add_argument("--effort")
     parser.add_argument("--add-dir", action="append", default=[], dest="add_dirs")
+    parser.add_argument("--image", action="append", default=[], dest="images")
     parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
     parser.add_argument("--host", choices=HOSTS)
     parser.add_argument("--fallback", action="store_true")

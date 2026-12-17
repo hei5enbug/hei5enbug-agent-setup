@@ -93,6 +93,12 @@ python3 <Source directory>/scripts/text_review.py review --kind <kind> --draft <
   ticket with `--source`, the length budget with `--budget <characters>`, and `--no-ticket-keys` when the destination
   forbids a ticket key. For an existing text you changed only in part, also pass its diff as `--source`. For a text that
   goes into an existing ticket, pull request, or thread, also pass that item's body and whole history as `--source`.
+- For `shared-document`, `ticket-comment`, and `pr-description`, the check stops each paragraph sentence that holds a
+  clock time with seconds, a date with a clock time, or three or more values (`detail-values`): remove the value, or
+  keep the sentence with `--detail-reason "<exact sentence>=<reason>"`, once per sentence. A `detail-values` advisory
+  means a table or list already shows a value of that sentence; judge it by the rules above, as the author of a
+  `ticket-comment` must. The reviewer sees each local image the draft references; when the result lists
+  `unreviewed_figures`, compare each such image with the text and say so in the final report.
 - It first checks the patterns the text alone decides and stops on them; fix each finding. It then has a reviewer with
   no conversation context review the draft against only the rules and sources you passed. The check passes lists of
   identifiers as advisories for the reviewer to judge against the destination's writing rules.
@@ -172,12 +178,25 @@ that `skill-issue-creator` writes, follows its own rules instead. The first rule
 - In Korean, write what an English term from the agent's instructions means in context instead of its literal
   translation, such as 규칙, 응답 형식, or 정해 둔 동작 for "contract" instead of 계약. Keep the English term only as a
   literal identifier, except where the research-document rules apply.
-- Leave out a number that does not change how the reader understands a decision or rule. Show a needed number in a
-  table that compares it with its counterpart or breaks down a total, never in a list of numbers inside a sentence.
-  Rule constants such as thresholds, and values an example needs, stay in prose. For a check, state what it verified,
-  such as the behavior and the condition, instead of how many tests ran.
+- A value is a number, an exact time, a date range, a data cutoff, a duration, or a count. When a table, a list, or a
+  figure of the same text already shows a fact or a value, keep it there and do not repeat it in a sentence; state
+  what it means for the reader instead. When a value appears nowhere else and the reader needs it to decide or act,
+  put it in a table that compares it with its counterpart or breaks down a total, or in a list, never in a list of
+  values inside a sentence. When the reader does not need it, leave it out. Rule constants such as thresholds, values
+  an example needs, and a time or count that is itself the subject of the text, such as the start time in an incident
+  report, stay in prose where the sentence needs them, even when a table, list, or figure shows the same value. For a
+  check, state what it verified, such as the behavior and the condition, instead of how many tests ran. Example: a
+  chart shows a job took 41 minutes 12 seconds before a change and 6 minutes 3 seconds after it; write "The job now
+  finishes well inside its one-hour limit", not the two durations.
+- When another rule, such as a skill's precision rule, requires an observation window, counting unit, aggregation, or
+  cutoff for a value, write it once where the value is shown, in the table, the list, or the caption of the table or
+  figure, and never repeat it in other sentences. This placement applies to every skill that writes shared text.
+- Apply the two rules above in full to a `shared-document` (shared documents and ticket descriptions) and a
+  `ticket-comment`. In a `pr-description`, write a detailed value only when the changed code does not let the reader
+  confirm it: leave out a timeout the diff sets, and keep a needed production error rate. Every other kind is unchanged.
 - When an adjacent figure or table already shows a fact, keep the figure or table and delete the sentence that
-  restates it. Keep one sentence before it that says what it shows, and after it add only facts it does not show.
+  restates it, never the figure or table. Keep one sentence before it that says what it shows, and after it add only
+  facts it does not show.
 - In a summary of more detailed sources, keep the decisions, their reasons, and one representative example per
   section. Leave full lists, per-item tables, and implementation details to the detailed source. In a table cell,
   name only the items the summary discusses, joined with a separator instead of a list.

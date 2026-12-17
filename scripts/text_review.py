@@ -17,6 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from text_review_retry import (  # noqa: E402
     CAUSE_TIMEOUT, classify, review_with_retry, sections, shared_cause, unique,
 )
+import text_review_values as values  # noqa: E402
+from text_review_figures import split_figures  # noqa: E402
 
 KINDS = (
     "pr-description", "review-reply", "issue-body", "ticket-comment", "commit-message",
@@ -146,6 +148,7 @@ FLAGGED_EXPLANATIONS = {
         "only repeat what a diff or source the reader sees already lists. Never report it when the destination's "
         "writing rules require those names, such as the commands run or the tests added.\n"
     ),
+    values.RULE: values.CHECK_EXPLANATION,
     "stage-number-alone": (
         "Each line below may refer to a stage, phase, or division of a procedure or plan by its number alone. Report "
         "it as ambiguous unless its title stands beside the number or the number states a quantity or a value.\n"
@@ -354,7 +357,7 @@ def same_page_links(lines: list[tuple[int, str]]) -> list[dict]:
     return found
 
 
-def check_text(text: str, kind: str | None, no_ticket_keys: bool) -> tuple[list[dict], list[dict]]:
+def check_text(text: str, kind: str | None, no_ticket_keys: bool, detail_reasons: dict[str, str] | None = None) -> tuple[list[dict], list[dict]]:
     """Return the findings and, separately, the advisories that only a reader of the whole text can judge."""
     lines = prose_lines(text)
     numbered = dict(lines)
@@ -365,7 +368,26 @@ def check_text(text: str, kind: str | None, no_ticket_keys: bool) -> tuple[list[
         advisories += identifier_list(items, numbered)
     if no_ticket_keys:
         found += ticket_key(lines)
+    if kind in values.DETAIL_KINDS:
+        detail_found, detail_advisories, _ = values.detail_values(lines, detail_reasons or {})
+        found += detail_found
+        advisories += detail_advisories
     return sort_items(found), sort_items(advisories)
+
+
+def detail_reasons_of(args: argparse.Namespace, text: str) -> dict[str, str]:
+    """The author's reasons for sentences that hold detail values, from `--detail-reason` arguments."""
+    try:
+        return values.parse_reasons(args.detail_reason, prose_lines(text))
+    except ValueError as error:
+        raise TextReviewError(str(error)) from error
+
+
+def kept_detail_notes(text: str, kind: str, reasons: dict[str, str]) -> list[str]:
+    """The reviewer notes for each sentence the author kept with a reason."""
+    if kind not in values.DETAIL_KINDS:
+        return []
+    return values.reason_notes(values.detail_values(prose_lines(text), reasons)[2])
 
 
 def sort_items(items: list[dict]) -> list[dict]:
@@ -408,12 +430,12 @@ def flagged_section(advisories: list[dict]) -> list[str]:
 
 def build_assignment(kind: str, draft: str, rules: list, sources: list, notes: list[str], budget: int | None,
                      advisories: list[dict], section: tuple[int, int] | None = None, *,
-                     user_messages: list[tuple[str, str]] | None = None) -> str:
+                     user_messages: list[tuple[str, str]] | None = None, figures: list[str] | None = None) -> str:
     parts = [REVIEWER_INSTRUCTIONS, KOREAN_WORDING.format(reference=f"`{KOREAN_WORDING_REFERENCE}`")]
     if section:
         parts += [PART_HEADING, PART_TEXT.format(start=section[0], end=section[1])]
         advisories = [item for item in advisories if section[0] <= item["line"] <= section[1]]
-    parts += [TOOL_MARK_HEADING, TOOL_MARK_ITEM]
+    parts += [TOOL_MARK_HEADING, TOOL_MARK_ITEM, *values.detail_item(kind), *values.figure_section(figures or [])]
     parts += [f"Text kind: {kind}\n", f"Reader: {READERS[kind]}\n"]
     parts += flagged_section(advisories)
     parts += named_files("Destination writing rules", rules)
@@ -548,7 +570,8 @@ def run_attempt(args: argparse.Namespace, assignments: list[str], model: str) ->
         command = [sys.executable, str(Path(args.runner).resolve()), "reviewer", "--model", model, "--timeout", str(args.timeout),
                    *[flag for assignment_file, result_file in pairs
                      for flag in ("--assignment", str(assignment_file), "--result", str(result_file))],
-                   *(["--service-tier", args.service_tier] if args.service_tier else [])]
+                   *(["--service-tier", args.service_tier] if args.service_tier else []),
+                   *[flag for image in getattr(args, "images", []) for flag in ("--image", image)]]
         try:
             done = subprocess.run(command, cwd=work, capture_output=True, text=True,
                                   timeout=args.timeout * RUNNER_TIMEOUT_STAGES + RUNNER_GRACE_SECONDS)
@@ -583,6 +606,8 @@ def build_parser() -> argparse.ArgumentParser:
     check = commands.add_parser("check", help="report patterns decidable from the text alone")
     check.add_argument("--kind", choices=KINDS)
     check.add_argument("--no-ticket-keys", action="store_true")
+    check.add_argument("--detail-reason", action="append", default=[], metavar="SENTENCE=REASON",
+                       help="keep a detail-values sentence: the exact sentence, an equals sign, and the reason (once per sentence)")
     check.add_argument("--reuse-candidate", action="append", default=[], metavar="NAME",
                        help="require a reason for a compared storage candidate (repeatable)")
     check.add_argument("file")
@@ -596,6 +621,8 @@ def build_parser() -> argparse.ArgumentParser:
     review.add_argument("--note", action="append", default=[])
     review.add_argument("--budget", type=positive)
     review.add_argument("--no-ticket-keys", action="store_true")
+    review.add_argument("--detail-reason", action="append", default=[], metavar="SENTENCE=REASON",
+                        help="keep a detail-values sentence: the exact sentence, an equals sign, and the reason (once per sentence)")
     review.add_argument("--model")
     review.add_argument("--service-tier", choices=SERVICE_TIERS, dest="service_tier")
     review.add_argument("--timeout", type=positive, default=DEFAULT_TIMEOUT)
@@ -621,7 +648,7 @@ def emit(payload: dict) -> None:
 
 def command_check(args: argparse.Namespace) -> int:
     text = read_input(args.file)
-    found, advisories = check_text(text, args.kind, args.no_ticket_keys)
+    found, advisories = check_text(text, args.kind, args.no_ticket_keys, detail_reasons_of(args, text))
     if args.reuse_candidate:
         found.extend(finding("missing-reuse-reason", 0, name)
                      for name in missing_reuse_reasons(text, args.reuse_candidate))
@@ -635,7 +662,8 @@ def command_review(args: argparse.Namespace) -> int:
     rules = [(Path(path).name, read_input(path)) for path in args.rules]
     sources = [(Path(path).name, read_input(path)) for path in args.source]
     user_messages = [(Path(path).name, read_input(path)) for path in args.user_message]
-    found, advisories = check_text(draft, args.kind, args.no_ticket_keys)
+    reasons = detail_reasons_of(args, draft)
+    found, advisories = check_text(draft, args.kind, args.no_ticket_keys, reasons)
     if found:
         emit({"stage": "check", "findings": found, "advisories": advisories})
         return EXIT_FINDINGS
@@ -644,12 +672,18 @@ def command_review(args: argparse.Namespace) -> int:
         return EXIT_OK
     model = args.model or REVIEW_MODELS[args.kind]
     base = {"stage": "review", "kind": args.kind, "model": model}
-    assignment = build_assignment(args.kind, draft, rules, sources, args.note, args.budget, advisories, user_messages=user_messages)
+    notes = [*args.note, *kept_detail_notes(draft, args.kind, reasons)]
+    images, unreviewed = split_figures(prose_lines(draft), Path(args.draft).resolve().parent)
+    args.images = [str(image) for image in images]
+    figures = [image.name for image in images]
+    base = {**base, **({"unreviewed_figures": unreviewed} if unreviewed else {})}
+    assignment = build_assignment(args.kind, draft, rules, sources, notes, args.budget, advisories,
+                                  user_messages=user_messages, figures=figures)
     spans = sections(prose_lines(draft), len(draft.splitlines()))
 
     def part_assignments() -> list[str]:
-        return [build_assignment(args.kind, draft, rules, sources, args.note, args.budget, advisories, span,
-                                 user_messages=user_messages) for span in spans]
+        return [build_assignment(args.kind, draft, rules, sources, notes, args.budget, advisories, span,
+                                 user_messages=user_messages, figures=figures) for span in spans]
 
     def attempt(assignments: list[str]) -> list[dict]:
         return run_attempt(args, assignments, model)

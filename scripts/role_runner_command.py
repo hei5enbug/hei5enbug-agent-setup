@@ -59,7 +59,8 @@ def codex_command(run: Run, cwd: str, result: str, mcp_off: list[str], scratch: 
         command += ["--json", "-o", result, "-"]
         return command
     command += [
-        "exec", "-m", run.model, "-c", f'model_reasoning_effort="{run.effort}"', *service_tier_config(run),
+        "exec", *[flag for image in run.images for flag in ("-i", image)],
+        "-m", run.model, "-c", f'model_reasoning_effort="{run.effort}"', *service_tier_config(run),
         *(["-s", sandbox_for(run)] if run.writing else sandbox_config(run, scratch)), *outside_repo, "-C", cwd, *scoped,
     ]
     for directory in run.add_dirs:
@@ -142,7 +143,7 @@ def claude_command(run: Run, scratch: Path | None = None, session: str | None = 
     if not run.mcp:
         command += ["--strict-mcp-config"]
     command += ["--permission-mode", mode, "--allowedTools", *allowed]
-    for directory in run.add_dirs:
+    for directory in dict.fromkeys((*run.add_dirs, *(Path(image).parent.as_posix() for image in run.images))):
         command += ["--add-dir", directory]
     if not run.writing:
         command += ["--settings", json.dumps(claude_sandbox_settings(scratch, run.validation), sort_keys=True)]

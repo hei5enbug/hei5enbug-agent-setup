@@ -1029,6 +1029,56 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertEqual(self.codex_argv(model="gpt-6.1-sol"), self.logged()["argv"])
 
+    def test_reviewer에_준_이미지는_Codex_exec에_첨부하고_프롬프트가_그_경로를_알려_준다(self):
+        """검토자가 그림이 보여 주는 값을 볼 수 없으면 그림을 되풀이한 문장을 못 찾으므로, --image 파일을 codex exec -i로 첨부한다."""
+        # Given
+        image = self.base / "demo-chart.png"
+        image.write_bytes(b"\x89PNG\r\n\x1a\n")
+        config = {"turns": [{"model": "gpt-6.1-sol", "effort": "high"}]}
+
+        # When
+        completed = self.run_runner("reviewer", "--model", "gpt-6.1-sol", "--image", str(image), config=config)
+
+        # Then
+        self.assertEqual(0, completed.returncode, completed.stderr)
+        argv = self.logged()["argv"]
+        self.assertEqual(["exec", "-i", str(image)], argv[:3])
+        self.assertEqual(self.codex_argv(model="gpt-6.1-sol"), [argv[0], *argv[3:]])
+        self.assertIn(str(image), self.logged()["stdin"])
+
+    def test_reviewer에_준_이미지는_Claude_실행에서_그_폴더를_읽기_허용하고_프롬프트가_알려_준다(self):
+        """Claude 검토자는 Read 도구로 그림을 읽으므로, 이미지가 있는 폴더를 --add-dir로 열고 프롬프트에 경로를 적는다."""
+        # Given
+        folder = self.base / "figures"
+        folder.mkdir()
+        image = folder / "demo-chart.png"
+        image.write_bytes(b"\x89PNG\r\n\x1a\n")
+        config = {"turns": [{"model": "claude-opus-5-5", "effort": "high"}]}
+
+        # When
+        completed = self.run_runner("reviewer", "--model", "claude-opus-5-5", "--image", str(image), config=config)
+
+        # Then
+        self.assertEqual(0, completed.returncode, completed.stderr)
+        argv = self.logged()["argv"]
+        self.assertEqual(str(folder), argv[argv.index("--add-dir") + 1])
+        self.assertIn(str(image), self.logged()["stdin"])
+
+    def test_이미지_옵션은_reviewer가_아니거나_파일이_없으면_사용_오류이다(self):
+        """읽을 수 없는 파일을 첨부한 척 실행하면 검토가 그림을 본 것처럼 보이므로, 없는 파일과 reviewer 밖의 --image는 실행 전에 종료 코드 2로 거부한다."""
+        # Given
+        image = self.base / "demo-chart.png"
+        image.write_bytes(b"\x89PNG\r\n\x1a\n")
+        cases = [["reviewer", "--model", "gpt-6.1-sol", "--image", str(self.base / "missing.png")],
+                 ["scout", "--image", str(image)]]
+
+        # When
+        outcomes = [self.run_runner(*case).returncode for case in cases]
+
+        # Then
+        self.assertEqual([2, 2], outcomes)
+        self.assertFalse(self.log.exists())
+
     def test_reviewer와_review_설정은_호스트가_제공하는_GPT_모델을_받는다(self):
         """reviewer 인자와 review 설정 모두 호스트가 제공하는 모델을 받는다."""
         # Given

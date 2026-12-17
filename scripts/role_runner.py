@@ -559,7 +559,8 @@ def _model_refusals() -> set[str]:
 
 def plan(args: argparse.Namespace) -> Run:
     validate(args)
-    run = replace(resolve(args), user_requested=args.user_requested)
+    run = replace(resolve(args), user_requested=args.user_requested,
+                  images=tuple(Path(image).resolve().as_posix() for image in args.images))
     alias = REGISTRY["pins"].get(f"claude-{run.model}")
     if alias:
         run = replace(run, model=alias)
