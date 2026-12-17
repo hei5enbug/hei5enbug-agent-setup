@@ -142,7 +142,7 @@ class OrcaPlacementHookTest(unittest.TestCase):
     def test_허용된_명령과_따옴표_속_글과_잘못된_입력은_출력_없이_정상_종료한다(self):
         # Given
         inputs = [
-            bash_event("orca worktree create --repo id:demo-repo --name x --parent-worktree active --json"),
+            bash_event("HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo id:demo-repo --name x --parent-worktree active --json"),
             bash_event("orca worktree set --worktree id:demo-repo::/tmp/work --no-parent --json"),
             bash_event('echo "orca worktree create --no-parent"'),
             bash_event("cat > /tmp/work/note.md <<'EOF'\norca worktree create --no-parent\n`orca worktree create --no-parent`\nEOF"),
@@ -190,7 +190,7 @@ NOT_START_COMMANDS = [
     "orca orchestration worker-start --help",
     "orca orchestration worker-start -h",
     "orca worktree set --worktree id:demo-repo::/tmp/work --agent claude --json",
-    "orca worktree create --repo id:demo-repo --name x --parent-worktree active --json",
+    "HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo id:demo-repo --name x --parent-worktree active --json",
     "orca terminal create --worktree active --command zsh --json",
     "orca terminal create --worktree active --json",
     "orca terminal send --terminal t1 --text 'run claude' --command claude --enter --json",
@@ -269,9 +269,9 @@ class SessionMemoryGateTest(unittest.TestCase):
             "orca agent launch --environment demo-server --worktree id:demo --agent claude --model claude-opus-5-5",
             "orca agent launch --agent claude --model claude-opus-5-5 --environment=demo-server",
             "orca worktree create --host ssh:demo-ssh --project demo --name x "
-            "--parent-worktree id:demo-repo::/tmp/demo --agent claude --model claude-opus-5-5",
+            "--parent-worktree id:demo-repo::/tmp/demo --agent claude --model claude-opus-5-5 --json",
             "orca worktree create --project demo --host=runtime:demo-server --name x "
-            "--parent-worktree folder:demo --agent claude --model claude-opus-5-5",
+            "--parent-worktree folder:demo --agent claude --model claude-opus-5-5 --json",
             "orca agent launch --environment local --agent claude --model claude-opus-5-5 "
             "--worktree 'identity:ssh:demo-ssh|demo-repo::/tmp/demo'",
             "orca terminal create --worktree 'identity:runtime:demo-server|demo-repo::/tmp/demo' "
@@ -309,7 +309,7 @@ class SessionMemoryGateTest(unittest.TestCase):
             command + " --environment \"$DEMO_ENVIRONMENT\"",
             command + " --environment demo-server; " + command,
             "orca worktree create --project demo --host 'this machine' --name x "
-            "--parent-worktree folder:demo --agent claude --model claude-opus-5-5",
+            "--parent-worktree folder:demo --agent claude --model claude-opus-5-5 --json",
         )
         for launch in cases:
             with self.subTest(launch=launch):
@@ -579,10 +579,10 @@ class ParentRepositoryGateTest(unittest.TestCase):
     def test_자기_저장소의_작업공간이나_연결된_워크트리를_부모로_주면_허용한다(self):
         # Regression: a gate that blocks the placement the rule asks for
         commands = [
-            "orca worktree create --repo id:repo-a --name x --parent-worktree active --json",
-            "orca worktree create --repo id:repo-b --name x --parent-worktree id:repo-b::/home/test/repo-b --json",
-            f"orca worktree create --repo path:{self.root / 'a'} --name x --parent-worktree path:{self.linked} --json",
-            "orca worktree create --repo id:repo-a --name x --json",
+            "HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo id:repo-a --name x --parent-worktree active --json",
+            "HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo id:repo-b --name x --parent-worktree id:repo-b::/home/test/repo-b --json",
+            f"HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo path:{self.root / 'a'} --name x --parent-worktree path:{self.linked} --json",
+            "HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo id:repo-a --name x --json",
             "orca orchestration worker-start --worktree new-child --agent claude --model claude-opus-5-5 --effort high --spec x --json",
             "orca orchestration worker-start --worktree current --repo id:repo-b --agent claude --model claude-opus-5-5 --effort high --spec x",
             "orca orchestration worker-start --worktree new-child --repo id:repo-a --agent claude --model claude-opus-5-5 --effort high --spec x --json",
@@ -598,9 +598,9 @@ class ParentRepositoryGateTest(unittest.TestCase):
         # loosens the denial of another repository's worktree as a parent
         # Given
         allowed = [
-            "orca worktree create --repo id:demo --parent-worktree folder:demo-folder",
+            "HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo id:demo --parent-worktree folder:demo-folder",
             "orca worktree set --worktree id:demo::/tmp/work/demo-a --parent-worktree folder:demo-folder",
-            "orca worktree create --repo id:demo --name x --parent-worktree folder:demo-folder --json",
+            "HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo id:demo --name x --parent-worktree folder:demo-folder --json",
         ]
         denied = [
             "orca worktree create --repo id:demo --parent-worktree id:other::/tmp/work/other",
@@ -620,15 +620,15 @@ class ParentRepositoryGateTest(unittest.TestCase):
     def test_저장소를_알_수_없으면_허용한다(self):
         # Regression: a gate that denies when it cannot tell, such as a name selector or an unreadable Orca
         commands = [
-            "orca worktree create --repo name:demo --name x --parent-worktree active --json",
-            "orca worktree create --repo id:repo-b --name x --parent-worktree branch:feature/abc-123 --json",
-            "orca worktree create --repo id:repo-b --name x --parent-worktree name:demo --json",
+            "HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo name:demo --name x --parent-worktree active --json",
+            "HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo id:repo-b --name x --parent-worktree branch:feature/abc-123 --json",
+            "HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo id:repo-b --name x --parent-worktree name:demo --json",
             "orca worktree set --worktree name:demo --parent-worktree id:repo-a::/home/test/repo-a",
         ]
         for command in commands:
             with self.subTest(command=command):
                 self.assert_allowed(command)
-        self.assert_allowed("orca worktree create --repo id:repo-b --name x --parent-worktree active --json", None)
+        self.assert_allowed("HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo id:repo-b --name x --parent-worktree active --json", None)
 
 
 MAIN_CLONE = "/tmp/work/demo-a"
@@ -804,8 +804,8 @@ class EnterWorktreeGateTest(unittest.TestCase):
                 # Then
                 self.assertEqual(result.returncode, 0, result.stderr)
                 reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
-                self.assertIn("orca worktree create --repo path:<repo> --name <branch> --base-branch <base>", reason)
-                self.assertIn("--parent-worktree active --json", reason)
+                self.assertIn("git -C <repo> worktree add", reason)
+                self.assertIn("--agent <host> --model <id> --effort <level> --json", reason)
 
     def test_오르카_밖이거나_기존_경로로_들어가거나_다른_도구면_허용한다(self):
         # Regression: a gate that blocks entering a worktree Orca already lists, or any work outside Orca
@@ -836,8 +836,8 @@ class EnterWorktreeGateTest(unittest.TestCase):
         self.assertFalse(any(re.fullmatch(group["matcher"], "Bash") for group in groups))
 
 
-class BranchWorktreeGateTest(unittest.TestCase):
-    """In an Orca terminal, `git worktree add` without `--detach` is denied with the `orca worktree create` command."""
+class WorktreeAddFormGateTest(unittest.TestCase):
+    """In an Orca terminal, `git worktree add` passes only as one literal command whose destination does not exist."""
 
     REPO = "/tmp/work/demo-a"
 
@@ -850,116 +850,220 @@ class BranchWorktreeGateTest(unittest.TestCase):
         self.assertEqual(output["permissionDecision"], "deny")
         return output["permissionDecisionReason"]
 
-    def test_오르카_터미널에서_브랜치를_만드는_워크트리_추가는_같은_저장소_경로_브랜치_기준의_오르카_명령과_함께_막는다(self):
-        # Regression: a worktree made with git is never listed by Orca, so the cleanup rules never see it
-        cases = [
-            (
-                f"git -C {self.REPO} worktree add /tmp/work/demo-a-wt -b feature/ABC-1 origin/main",
-                "orca worktree create --repo path:/tmp/work/demo-a --name demo-a-wt --branch feature/ABC-1 "
-                "--base-branch origin/main --parent-worktree path:/tmp/work/demo-a --json",
-            ),
-            (
-                f"git -C {self.REPO} worktree add /tmp/work/demo-a-wt origin/main",
-                "orca worktree create --repo path:/tmp/work/demo-a --name demo-a-wt --base-branch origin/main "
-                "--parent-worktree path:/tmp/work/demo-a --json",
-            ),
-            (
-                f"git -C {self.REPO} worktree add /tmp/work/demo-a-wt",
-                "orca worktree create --repo path:/tmp/work/demo-a --name demo-a-wt "
-                "--parent-worktree path:/tmp/work/demo-a --json",
-            ),
-            (
-                f"git -C {self.REPO} worktree add -B feature/ABC-1 /tmp/work/demo-a-wt origin/feature/ABC-1",
-                "orca worktree create --repo path:/tmp/work/demo-a --name demo-a-wt --branch feature/ABC-1 "
-                "--base-branch origin/feature/ABC-1 --parent-worktree path:/tmp/work/demo-a --json",
-            ),
-            (
-                "cd /tmp/work/demo-a && git worktree add ../demo-a-wt -b feature/ABC-1",
-                None,
-            ),
-        ]
-        for command, expected in cases:
-            with self.subTest(command=command):
-                # When
-                reason = self.denial(command, cwd=self.REPO)
-
-                # Then
-                self.assertIsNotNone(reason)
-                self.assertIn("orca worktree create --repo path:", reason)
-                if expected:
-                    self.assertIn(f"`{expected}`", reason)
-
-    def make_repository(self) -> str:
-        base = Path(tempfile.mkdtemp(prefix="orca-branch-"))
+    def make_base(self) -> str:
+        base = tempfile.mkdtemp(prefix="orca-add-")
         self.addCleanup(shutil.rmtree, base, True)
-        repository = str(base / "demo-a")
-        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
-               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
-        for arguments in (("init", "-q", "-b", "main", repository), ("-C", repository, "commit", "-q", "--allow-empty", "-m", "x"),
-                          ("-C", repository, "branch", "feature/ABC-1"),
-                          ("-C", repository, "update-ref", "refs/remotes/origin/feature/ABC-2", "HEAD")):
-            subprocess.run(["git", *arguments], check=True, capture_output=True, env=env)
-        return repository
+        return base
 
-    def test_이미_있는_브랜치를_받는_워크트리_추가는_새_브랜치_명령을_권하지_않고_브랜치를_지키는_방법을_알려준다(self):
-        # Regression: the denial told the session to create a new branch instead of the requested existing one
-        # Given
-        repository = self.make_repository()
+    def test_오르카_터미널에서_리터럴_단일_git_worktree_add는_브랜치와_옵션에_상관없이_허용한다(self):
+        # Regression: the hook denied every branch `git worktree add`, so a worktree with no session needed an Orca
+        # workspace and its blank tab, and the recorder skipped options such as -B, --track, and -q
+        base = self.make_base()
+        for options in (
+            "-b feature/ABC-1", "-q -B feature/ABC-1", "--track -b feature/ABC-1", "-b feature/ABC-1 --quiet",
+            "--detach", "--no-track -b feature/ABC-1", "-f -b feature/ABC-1", "--lock --reason demo -b feature/ABC-1",
+            "",
+        ):
+            with self.subTest(options=options):
+                path = f"{base}/wt-{abs(hash(options))}"
+                command = f"git -C {self.REPO} worktree add {options} {path} origin/main".replace("  ", " ")
 
-        # When
-        reason = self.denial(f"git -C {repository} worktree add ../review feature/ABC-1")
+                # When / Then
+                self.assertIsNone(self.denial(command, cwd=self.REPO))
 
-        # Then
-        self.assertIsNotNone(reason)
-        self.assertNotIn("orca worktree create --repo", reason)
-        self.assertIn("cannot check out the existing branch `feature/ABC-1`", reason)
-        self.assertIn("git switch feature/ABC-1", reason)
-        self.assertIn("git worktree add --detach ../review feature/ABC-1", reason)
-
-    def test_브랜치가_아닌_시작점과_원격_브랜치는_기준을_담고_원격_브랜치만_같은_이름의_브랜치로_만든다(self):
-        # Regression: the base a Git command named was dropped, or turned into the branch name
-        # Given
-        repository = self.make_repository()
-        cases = (
-            ("origin/feature/ABC-2", "--name review --base-branch origin/feature/ABC-2 --parent-worktree"),
-            ("feature/ABC-2", "--name review --branch feature/ABC-2 --base-branch origin/feature/ABC-2 --parent-worktree"),
-            ("v1.0", "--name review --base-branch v1.0 --parent-worktree"),
-        )
-        for commit, expected in cases:
-            with self.subTest(commit=commit):
-                # When
-                reason = self.denial(f"git -C {repository} worktree add ../review {commit}")
-
-                # Then
-                self.assertIsNotNone(reason)
-                self.assertIn(expected, reason)
-
-    def test_상대_경로와_저장소_옵션과_감싼_명령도_같은_저장소로_풀어_막는다(self):
-        # Regression: a gate that a -C option, a wrapper, or a command substitution walks around
+    def test_복합_파이프_변수_치환_명령으로_하는_worktree_add는_단독_리터럴_명령으로_하라는_사유와_함께_막는다(self):
+        # Regression: a creation joined to another command, piped, or holding a variable is one the recorder skips,
+        # so the cleanup never found the worktree
+        base = self.make_base()
         for command in (
-            "git -C demo-a worktree add -b feature/ABC-1 ../wt",
-            "env GIT_TERMINAL_PROMPT=0 git -c core.longpaths=true -C /tmp/work/demo-a worktree add -b feature/ABC-1 ../wt",
-            "echo $(git -C /tmp/work/demo-a worktree add -b feature/ABC-1 ../wt)",
+            f"cd {self.REPO} && git worktree add {base}/wt -b feature/ABC-1",
+            'git worktree add "$W" -b feature/ABC-1',
+            f"git -C {self.REPO} worktree add {base}/wt -b feature/ABC-1 | cat",
+            f"git -C {self.REPO} worktree add {base}/wt -b feature/ABC-1 > /tmp/work/out.txt",
+            f"echo $(git -C {self.REPO} worktree add {base}/wt -b feature/ABC-1)",
+            f"git -C {self.REPO} worktree add --detach {base}/wt HEAD; echo done",
+            f"env GIT_TERMINAL_PROMPT=0 git -c core.longpaths=true -C {self.REPO} worktree add -b feature/ABC-1 {base}/wt",
+            f"git -C {self.REPO} worktree add --orphan -b feature/ABC-1 {base}/wt",
         ):
             with self.subTest(command=command):
                 # When
                 reason = self.denial(command, cwd="/tmp/work")
 
                 # Then
-                self.assertIn("--repo path:/tmp/work/demo-a --name wt --branch feature/ABC-1", reason)
+                self.assertIsNotNone(reason)
+                self.assertIn("one literal creation command", reason)
+                self.assertIn("git [-C <repo>] worktree add", reason)
 
-    def test_분리된_임시_확인과_오르카_밖의_호출과_다른_git_명령은_허용한다(self):
-        # Regression: a gate that blocks the temporary check the cleanup rules remove, or any work outside Orca
-        for command, orca_terminal in (
-            (f"git -C {self.REPO} worktree add --detach /tmp/work/scratch/wt HEAD", True),
-            (f"git -C {self.REPO} worktree add /tmp/work/demo-a-wt -b feature/ABC-1 origin/main", False),
-            (f"git -C {self.REPO} worktree list", True),
-            (f"git -C {self.REPO} worktree remove /tmp/work/demo-a-wt", True),
-            ("echo git worktree add -b x ../wt", True),
+    def test_오르카_밖에서는_같은_명령도_허용한다(self):
+        # Regression: a gate that reaches work outside Orca terminals, where the hooks record nothing
+        for command in (
+            f"cd {self.REPO} && git worktree add /tmp/work/demo-a-wt -b feature/ABC-1",
+            'git worktree add "$W" -b feature/ABC-1',
         ):
-            with self.subTest(command=command, orca_terminal=orca_terminal):
-                # When / Then
-                self.assertIsNone(self.denial(command, cwd=self.REPO, orca_terminal=orca_terminal))
+            with self.subTest(command=command):
+                self.assertIsNone(self.denial(command, cwd=self.REPO, orca_terminal=False))
+
+    def test_이미_있는_경로는_빈_폴더나_분리_확인이어도_다른_경로를_요구하며_막는다(self):
+        # Regression: the recorder cannot prove that the command created an existing path, so the cleanup skipped it
+        base = self.make_base()
+        existing = Path(base) / "empty"
+        existing.mkdir()
+        (Path(base) / "relative").mkdir()
+        for command, cwd in (
+            (f"git -C {self.REPO} worktree add {existing} -b feature/ABC-1", self.REPO),
+            (f"git -C {self.REPO} worktree add --detach {existing} HEAD", self.REPO),
+            ("git worktree add relative -b feature/ABC-1", base),
+        ):
+            with self.subTest(command=command):
+                # When
+                reason = self.denial(command, cwd=cwd)
+
+                # Then
+                self.assertIsNotNone(reason)
+                self.assertIn("already exists", reason)
+                self.assertIn("a path that does not exist", reason)
+        self.assertIsNone(self.denial(f"git -C {self.REPO} worktree add {base}/new -b feature/ABC-1", cwd=self.REPO))
+
+    def test_다른_git_명령과_도움말과_echo는_허용한다(self):
+        # Regression: a gate that blocks commands that create no worktree
+        for command in (
+            f"git -C {self.REPO} worktree list",
+            f"git -C {self.REPO} worktree remove /tmp/work/demo-a-wt",
+            "git worktree add --help",
+            "echo git worktree add -b x ../wt",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self.denial(command, cwd=self.REPO))
+
+    def test_훅의_형식_판정은_기록기의_판정과_같다(self):
+        # Regression: two decisions drifted apart, so a command the hook allowed was one the recorder skipped
+        import orca_cleanup_state
+
+        base = self.make_base()
+        commands = (
+            f"git -C {self.REPO} worktree add {base}/a -b feature/ABC-1 origin/main",
+            f"git -C {self.REPO} worktree add -q -B feature/ABC-1 {base}/b origin/main",
+            f"git -C {self.REPO} worktree add --detach {base}/c HEAD",
+            f"git -C {self.REPO} worktree add {base}/d",
+            f"git -C {self.REPO} worktree add --orphan {base}/e",
+            f"git -C {self.REPO} worktree add {base}/f -b feature/ABC-1 | cat",
+            f'git -C {self.REPO} worktree add "$W" -b feature/ABC-1',
+            f"git -C {self.REPO} worktree add {base}/g {base}/h {base}/i",
+            f"git -C {self.REPO} worktree add --detach -b x {base}/j",
+        )
+        for command in commands:
+            with self.subTest(command=command):
+                # When
+                reason = self.denial(command, cwd=self.REPO)
+                recorded = orca_cleanup_state.git_creation(command, self.REPO)
+
+                # Then
+                self.assertEqual(reason is None, recorded is not None, reason)
+
+
+class WorkspaceNeedGateTest(unittest.TestCase):
+    """`orca worktree create` passes only for a worktree that will hold a session, in a form the hooks record."""
+
+    CREATE = "orca worktree create --repo id:demo --name ABC-1 --base-branch main --json"
+
+    def reason(self, command: str, orca_terminal: bool = True) -> str | None:
+        result = run_hook(bash_event(command), orca_terminal=orca_terminal)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        if not result.stdout:
+            return None
+        output = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(output["permissionDecision"], "deny")
+        return output["permissionDecisionReason"]
+
+    def test_세션이_보이지_않는_생성은_매번_막고_같은_일을_하는_git_명령과_필요를_보이는_방법을_알려준다(self):
+        # Regression: sessions created workspaces with a blank tab and no agent, which filled the board
+        for orca_terminal in (True, False):
+            for attempt in (1, 2):
+                with self.subTest(orca_terminal=orca_terminal, attempt=attempt):
+                    # When
+                    reason = self.reason(self.CREATE, orca_terminal)
+
+                    # Then
+                    self.assertIsNotNone(reason)
+                    self.assertIn("`git -C <clone path> worktree add <path outside every checkout> -b ABC-1 main`", reason)
+                    self.assertIn("--agent <host> --model <id> --effort <level>", reason)
+                    self.assertIn("HEI5ENBUG_WORKSPACE_FOR=session", reason)
+                    self.assertIn("HEI5ENBUG_WORKSPACE_FOR=user", reason)
+
+    def test_저장소_경로를_아는_생성은_그_경로로_같은_저장소의_git_명령을_만든다(self):
+        # Given
+        command = "orca worktree create --repo path:/tmp/work/demo-a --name ABC-1 --branch feature/ABC-1 --base-branch origin/main --json"
+
+        # When
+        reason = self.reason(command)
+
+        # Then
+        self.assertIn("`git -C /tmp/work/demo-a worktree add /tmp/work/demo-a-ABC-1 -b feature/ABC-1 origin/main`", reason)
+
+    def test_에이전트나_접두어나_다른_호스트가_필요를_보이면_처음부터_통과한다(self):
+        # Regression: a gate that blocks a workspace that is needed
+        agent = "--agent claude --model claude-opus-5-5 --effort high"
+        for command in (
+            f"orca worktree create --repo id:demo --name ABC-1 --base-branch main {agent} --json",
+            f"orca worktree create --repo id:demo --name ABC-1 --agent=codex --model gpt-6.1-sol --effort high --json",
+            "HEI5ENBUG_WORKSPACE_FOR=session " + self.CREATE,
+            "HEI5ENBUG_WORKSPACE_FOR=user " + self.CREATE,
+            "env HEI5ENBUG_WORKSPACE_FOR=user " + self.CREATE,
+            self.CREATE + " --environment demo-server",
+            self.CREATE + " --host ssh:demo-ssh",
+            self.CREATE + " --retry-request abc",
+            "orca worktree create --project demo --name ABC-1 --json",
+            "orca worktree create --help",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self.reason(command))
+
+    def test_알_수_없는_접두어_값과_로컬_호스트는_필요를_보이지_않는다(self):
+        # Regression: a prefix with another value or a local host counted as a need
+        for command in (
+            "HEI5ENBUG_WORKSPACE_FOR=maybe " + self.CREATE,
+            "HEI5ENBUG_WORKSPACE_FOR= " + self.CREATE,
+            self.CREATE + " --host local",
+            self.CREATE + " --environment local",
+        ):
+            with self.subTest(command=command):
+                self.assertIn("blank first tab", self.reason(command))
+
+    def test_오르카_터미널에서_기록할_수_없는_형태의_생성은_단독_리터럴_명령으로_하라며_막는다(self):
+        # Regression: a create joined to another command, piped, redirected, or holding a variable is never recorded,
+        # so the session could not close its blank first tab and the cleanup could not find the workspace
+        agent = "--agent claude --model claude-opus-5-5 --effort high"
+        base = f"orca worktree create --name ABC-1 {agent}"
+        for command in (
+            f"{base} --json | jq .result",
+            f"cd /tmp/work/demo-a && {base} --json",
+            f"{base} --json > /tmp/work/out.json",
+            f"{base} --json; echo done",
+            f'result="$({base} --json)"',
+            f"orca worktree create --name \"$NAME\" {agent} --json",
+            f"{base}",
+        ):
+            with self.subTest(command=command):
+                # When
+                reason = self.reason(command)
+
+                # Then
+                self.assertIsNotNone(reason)
+                self.assertIn("alone with literal values", reason)
+
+    def test_오르카_밖에서는_형태를_따지지_않고_필요가_보이는_단독_명령은_통과한다(self):
+        # Regression: the form denial reaches a session outside an Orca terminal, where nothing records
+        agent = "--agent claude --model claude-opus-5-5 --effort high"
+        self.assertIsNone(self.reason(f"orca worktree create --name ABC-1 {agent} --json | jq .result", False))
+        self.assertIsNone(self.reason(f"orca worktree create --name ABC-1 {agent} --json", True))
+
+    def test_엔터워크트리_거부_사유는_git_worktree_add를_알려준다(self):
+        # Regression: the denial named `orca worktree create`, which now needs a session of its own
+        result = run_hook(enter_event(name="feature-x"), orca_terminal=True)
+
+        # Then
+        reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("git -C <repo> worktree add <path outside every checkout> -b <branch> <base>", reason)
 
 
 class SessionModelRuleTest(unittest.TestCase):
@@ -1077,7 +1181,7 @@ class SessionModelRuleTest(unittest.TestCase):
             'orca terminal create --command "codex -c model=gpt-6.1-sol -c model_reasoning_effort=\\"high\\""',
             'orca terminal send --terminal term_demo-a --text="cd /tmp/work && codex -m gpt-6.1-sol" --enter --json',
             'orca terminal create --worktree id:demo --command "npm test" --json',
-            "orca worktree create --repo id:demo --name ABC-123 --json",
+            "HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo id:demo --name ABC-123 --json",
         ]
 
         for command in commands:
@@ -1163,7 +1267,46 @@ def unflagged_starts(text: str) -> list[str]:
     return starts
 
 
+WORKSPACE_SPAN = re.compile(r"^(?:HEI5ENBUG_WORKSPACE_FOR=\w+ )?orca worktree create\b")
+
+
+def workspace_creates_without_need(text: str) -> list[str]:
+    """Return each shown `orca worktree create` that the placement hook would deny: no agent, prefix, or other host."""
+    spans = [" ".join(span.split()) for span in re.findall(r"`([^`]+)`", text)]
+    shown = [span for span in spans if WORKSPACE_SPAN.match(span) and " --" in span and "--help" not in span]
+    return [span for span in shown if "--json" not in span or not re.search(
+        r"--agent\b|HEI5ENBUG_WORKSPACE_FOR=(?:session|user) |--host\b|--environment\b", span)]
+
+
 class SessionStartFlagsTest(unittest.TestCase):
+    def test_지침이_보여_주는_모든_작업공간_생성은_훅이_통과시키는_형태다(self):
+        """Regression: the instructions showed `orca worktree create` without an agent, which the hook now denies."""
+        for path in sorted((REPO_ROOT / "instructions").rglob("*.md")):
+            with self.subTest(file=path.name):
+                # Given
+                text = path.read_text(encoding="utf-8")
+
+                # When
+                denied = workspace_creates_without_need(text)
+
+                # Then
+                self.assertEqual([], denied)
+
+    def test_작업공간_검사기는_필요를_보이지_않는_생성만_찾는다(self):
+        # Given
+        text = (
+            "`orca worktree create --repo id:x --name b --json` `orca worktree create --repo id:x --agent <host> --json` "
+            "`HEI5ENBUG_WORKSPACE_FOR=user orca worktree create --repo id:x --json` "
+            "`orca worktree create --project p --host ssh:<id>` `orca worktree create --help`"
+        )
+
+        # When
+        denied = workspace_creates_without_need(text)
+
+        # Then
+        self.assertEqual(["orca worktree create --repo id:x --name b --json", "orca worktree create --project p --host ssh:<id>"], denied)
+
+
     def test_group_members_use_subagents_before_worker_sessions(self):
         """조건에 맞는 그룹 구성원은 서브에이전트에 맡기고 먼저 사용하지 않은 셸을 정리한다."""
         # Given
@@ -1180,7 +1323,9 @@ class SessionStartFlagsTest(unittest.TestCase):
         # Then
         self.assertIsNotNone(subagent, "Grouping must give eligible members a native subagent route")
         self.assertLess(subagent, session, "Grouping must present Orca worker sessions as the fallback")
-        self.assertIn("cross-repository.md#first-terminal-of-a-worktree-used-outside-orca-terminals", routes[subagent])
+        self.assertIn("cross-repository.md#session-placement", routes[subagent])
+        self.assertIn("git -C <clone path> worktree add", routes[subagent])
+        self.assertNotIn("orca worktree create", routes[subagent])
 
     def test_세_파일이_보여_주는_모든_세션_시작은_모델과_effort_플래그를_가진다(self):
         """cross-repository, orca-groups, delegation이 보여 주는 세션 시작 명령에서 --model이나 --effort가 빠지면 실패한다."""
@@ -1367,7 +1512,7 @@ print(json.dumps({'ok': True, 'result': value}))
     def test_런타임_호스트와_작업_트리와_터미널을_환경으로_해석한다(self):
         """runtimeId가 일치하는 환경의 메모리를 확인하고 일치하지 않으면 허용한다."""
         commands = [
-            "orca worktree create --host runtime:demo-server --project demo --name x --parent-worktree folder:demo --agent claude --model claude-sonnet-5-5",
+            "orca worktree create --host runtime:demo-server --project demo --name x --parent-worktree folder:demo --agent claude --model claude-sonnet-5-5 --json",
             "orca agent launch --worktree 'identity:runtime:demo-server|demo::/tmp/demo' --agent claude --model claude-sonnet-5-5",
             "orca terminal send --terminal term_demo-a --text 'claude --model claude-sonnet-5-5' --enter",
         ]

@@ -14,6 +14,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+import worktree_creation_form
 from git_content_check import GitError, Repository
 from orca_placement_hook import orca_arguments
 from required_checks_hook import git_subcommand, segments_of
@@ -46,6 +47,9 @@ def ends_stage(command: str) -> bool:
 
 def git_creation(command: str, cwd: str) -> dict | None:
     """Identify literal, single Git commands whose output can prove creation."""
+    added = worktree_creation_form.git_worktree_add(command, cwd)
+    if added is not None:
+        return added
     if not command or re.search(r"[$`;&|<>\n\r*?\[\]{}~]", command):
         return None
     try:
@@ -57,24 +61,8 @@ def git_creation(command: str, cwd: str) -> dict | None:
     if len(args) >= 2 and args[0] == "-C":
         cwd = os.path.join(cwd, args[1])
         args = args[2:]
-    path, branch = None, None
-    if args[:2] == ["worktree", "add"]:
-        values = args[2:]
-        detached = "--detach" in values
-        if detached:
-            values.remove("--detach")
-        if "-b" in values:
-            index = values.index("-b")
-            if detached or index + 1 == len(values):
-                return None
-            branch = values[index + 1]
-            del values[index:index + 2]
-        if len(values) not in (1, 2) or any(value.startswith("-") for value in values):
-            return None
-        if branch is None and not detached:
-            branch = Path(values[0]).name if len(values) == 1 else None
-        path = os.path.join(cwd, values[0])
-    elif len(args) in (2, 3) and args[:1] == ["branch"]:
+    branch = None
+    if len(args) in (2, 3) and args[:1] == ["branch"]:
         if any(value.startswith("-") for value in args[1:]):
             return None
         branch = args[1]
@@ -84,7 +72,7 @@ def git_creation(command: str, cwd: str) -> dict | None:
         return None
     if branch and (branch.startswith("-") or not branch.strip()):
         return None
-    return {"cwd": os.path.realpath(cwd), "path": path, "branch": branch}
+    return {"cwd": os.path.realpath(cwd), "path": None, "branch": branch}
 
 
 def git_identity(path: str) -> list[int]:

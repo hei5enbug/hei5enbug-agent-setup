@@ -224,20 +224,27 @@ Codex에서는 `/hooks`에서 이 훅을 신뢰해야 합니다.
   `--worktree` 선택자가 `id:<repoId>::<path>`나 `path:`로 가리키는 worktree에 커밋하지 않은 변경이나 업스트림에 없는
   커밋이 있으면 거부하며, 거부 사유에 남은 것을 나열합니다. 세션은 코멘트를 쓰지 않으므로 거부 사유가 코멘트를 요구하지
   않습니다. 깨끗한 worktree, 다른 상태, 확인할 수 없는 대상은 허용합니다.
-- **호스트가 만드는 worktree.** Orca 터미널에서 `path` 없는 `EnterWorktree`는 Orca가 목록에 올리지 않는 worktree를
-  만들므로, 대신 쓸 `orca worktree create` 명령을 알려 주며 거부합니다. 기존 `path`로 들어가는 호출과 Orca 밖의
-  호출은 허용합니다.
-- **Git으로 만드는 브랜치 worktree.** Orca 터미널에서 `--detach` 없는 `git worktree add`는 `-b`, `-B`, 브랜치 인자,
-  브랜치 인자 없음 중 어느 것을 쓰든 거부합니다. Git이 Orca가 목록에 올리지 않는 worktree와 브랜치를 만들어
-  `instructions/orca-worktree-status.md`의 정리 규칙이 보지 못하기 때문입니다. 거부 사유에는 같은 저장소(`-C` 또는 현재
-  디렉터리), 경로의 폴더 이름을 `--name`으로, 브랜치, 기준으로 만든 `orca worktree create` 명령이 들어 있습니다. 명령이 `-b` 없이 이미 있는 로컬 브랜치를 지정하면
-  `orca worktree create`는 그 브랜치를 체크아웃할 수 없어서(`--branch`는 새 브랜치 이름이기 때문입니다) 사유에 생성 명령을
-  넣지 않고, Orca가 목록에 올린 worktree에서 `git switch <branch>`를 하거나 임시 확인은 `git worktree add --detach`로 하라고
-  안내합니다. 원격 브랜치 이름은 `origin/<name>`에서 같은 이름의 브랜치를 만들고, 그 밖의 시작점은 `--base-branch`에 넣습니다.
-  `instructions/session-cleanup.md`가 삭제하는 임시 확인인 `git worktree add --detach`와 Orca 터미널 밖의 호출은
-  허용합니다. 디스패처는 `worktree`라는 단어가 든 명령마다 이 검사를 실행합니다. 2026-11-26에 한 세션이
-  `git worktree add -b`로 검토용 worktree를 만들었고 Orca 정리가 그것을 목록에서 보지 못했기 때문에 생겼습니다. Codex에서는
-  같은 훅이 `hooks/hooks.json`에서 실행되며, Codex는 셸 명령에 그 `^Bash$` 그룹을 매칭합니다.
+- **호스트가 만드는 worktree.** Orca 터미널에서 `path` 없는 `EnterWorktree`는 훅이 기록하지 않는 worktree를 만들므로,
+  대신 쓸 `git worktree add` 명령을 알려 주며 거부합니다. 기존 `path`로 들어가는 호출과 Orca 밖의 호출은 허용합니다.
+- **세션을 위한 workspace만 허용.** `orca worktree create`는 Orca workspace가 필요하다는 근거가 없으면 거부합니다.
+  `--agent`도, 나중 단계에서 에이전트 세션이 그곳에서 시작됨을 뜻하는 `HEI5ENBUG_WORKSPACE_FOR=session` 접두어도, 사용자가
+  workspace를 요청했음을 뜻하는 `HEI5ENBUG_WORKSPACE_FOR=user` 접두어도 없고, 다른 호스트(`--host`, `--environment`, `--on`,
+  `--pairing-code`, `--host` 없는 `--project`)도 아닌 경우입니다. 거부 사유에는 `path:` 또는 `id:<repoId>::<path>` 저장소
+  선택자, 이름, 브랜치, 기준으로 만든 같은 일을 하는 `git worktree add` 명령과 필요를 보이는 방법이 들어 있습니다. 필요를
+  보이는 명령은 처음부터 통과합니다. `--retry-request`나 `--retry-launch`를 쓴 재시도도 통과합니다. `instructions/`의
+  모든 생성 명령은 `--agent`나 접두어를 갖고 있으며 `tests/test_orca_placement_hook.py`가 이를 검사합니다. 2026-12-16에 자식
+  workspace 여섯 개 중 네 개가 한 번도 쓰지 않은 셸만 가지고 있었고, 조정 세션이 자신이나 네이티브 서브에이전트가 편집할
+  worktree를 위해 만든 것이었기 때문에 생겼습니다.
+- **기록할 수 있는 생성 형태.** Orca 터미널에서 `--detach` 유무와 관계없이 `git worktree add`나 `orca worktree create`를
+  실행하는 명령은, 훅과 `scripts/orca_cleanup_state.py`의 기록기가 함께 쓰는 `scripts/worktree_creation_form.py`의
+  정의대로 리터럴 값만 쓴 단순 명령 하나가 아니면 거부합니다. `cd`, `&&`, `;`, 파이프, 리디렉션, 변수, 치환이 없어야 하고
+  `orca worktree create`는 `--json`도 있어야 합니다. `git worktree add`는 `-C`, `-b`, `-B`, `--detach`, `--track`,
+  `--no-track`, `-q`, `-f`, `--lock`, `--reason`, `--checkout`, `--no-checkout`, `--guess-remote`, `--relative-paths`를 쓸 수
+  있고 다른 옵션은 거부합니다. 대상 경로는 빈 폴더로도 존재하면 안 됩니다. 기록기가 명령이 그것을 만들었다고 보일 수
+  없기 때문입니다. 기록기는 명령 전에 없던 브랜치만 만들어진 것으로 기록하므로, 기존 브랜치를 되돌리는 `-B`는 정리가 그
+  브랜치를 지우지 않게 합니다. `instructions/session-cleanup.md`가 설명하는 임시 확인용 `git worktree add --detach`도 같은
+  형태를 따릅니다. 디스패처는 `worktree`라는 단어가 든 명령마다 이 검사를 실행합니다. Orca 터미널 밖의 명령은 영향을
+  받지 않습니다. Codex에서는 같은 훅이 `hooks/hooks.json`에서 실행되며, Codex는 셸 명령에 그 `^Bash$` 그룹을 매칭합니다.
 - **주 클론 이름.** `orca worktree set --display-name`은 `--worktree` 선택자가 가리키는 worktree가 모두
   `orca worktree list`에서 저장소의 주 클론일 때, 이름이 비어 있거나 정확히 `<repository folder> · <current branch>`가
   아니면 거부합니다. `active`와 `current`는 `orca worktree current`로 읽습니다. 폴더는 클론 경로의 마지막 구성 요소이고
@@ -341,9 +348,12 @@ Git이나 Orca CLI가 멈춰도 `HEI5ENBUG_CLEANUP_RUN_SECONDS`(120초) 뒤에 �
 동안에는 분리된 재확인 프로세스 하나가 기다리며 항목마다 최대 30분에 한 번 다시 시도합니다. 새로 대상이 되거나 재확인
 시각이 된 항목이 없는 턴은 Git 명령을 실행하지 않습니다.
 
-훅은 단독으로 실행한 `orca terminal create`나 `orca worktree create`의 성공 JSON 출력으로 터미널 소유권을 확인합니다.
-터미널 핸들, PTY, worktree, 세션 ID가 든 기록을 최대 50개 보관합니다. worktree를 만들었을 때는 직후 해당 worktree를
-조회해 터미널이 하나만 나오면 기록합니다. 재시도하거나 진행 중인 요청에 합류하거나 이전 결과를 받으면 기록하지 않습니다.
+훅은 위의 기록할 수 있는 형태로 단독 실행한 `orca terminal create`나 `orca worktree create`의 성공 JSON 출력으로 터미널
+소유권을 확인합니다. 터미널 핸들, PTY, worktree, 세션 ID가 든 기록을 최대 50개 보관합니다. worktree를 만들었을 때는 직후
+해당 worktree를 조회해 터미널이 하나만 나오면 기록합니다. 터미널 목록은 `hostScope.omittedHostIds`에 worktree를 가진
+호스트가 없으면, Orca가 다른 어떤 호스트를 뺐더라도(페어링 서버가 있는 머신처럼) 완전한 것으로 봅니다. 목록이 소유
+호스트를 이름으로 들거나, 다른 환경으로 라우팅하는데 기록에 소유 호스트가 없으면 읽을 수 없는 것으로 보고 터미널을 열어
+둡니다. `close-first`, `close-terminal`, `keep-terminal`은 멈춘 검사를 표준 오류에 한 줄로 출력하고 1로 끝납니다. 재시도하거나 진행 중인 요청에 합류하거나 이전 결과를 받으면 기록하지 않습니다.
 턴이 끝나면 주 클론을 포함해 worktree 전반의 기록된 셸을 확인합니다. PTY가 일치하고 다른 프로세스가 실행되지 않으며
 프롬프트가 유휴 상태인지 검사하고, 사용자를 위해 남긴 터미널은 열어 둡니다. 프롬프트를 검사하기 전에 화면에서
 줄바꿈된 줄을 잇습니다. 명령 출력을 읽고 즉시 닫을 때도 같은 검사를 합니다.

@@ -199,7 +199,8 @@ def check_merged(repo: Repository, oid: str, branch: str | None, upstream: str |
 
 
 def terminals_of(record: dict, owned: list[dict], idle: bool) -> list[dict]:
-    rows = orca_terminal_cleanup.worktree_terminals(orca, record["id"])
+    host = record.get("hostId") or record.get("executionHostId") or "local"
+    rows = orca_terminal_cleanup.worktree_terminals(orca, record["id"], host)
     if rows is None:
         raise Keep("orca", "Orca did not list its terminals")
     if any(row["handle"] == os.environ.get("ORCA_TERMINAL_HANDLE") for row in rows):

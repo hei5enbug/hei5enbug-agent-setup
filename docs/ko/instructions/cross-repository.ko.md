@@ -37,9 +37,19 @@
 - 파일을 수정하는 세션은 아래 2~6단계로 하위 worktree를 만든다. 작업 저장소에서 Orca orchestration을 쓰면
   `worker-start --worktree new-child --name <branch> --base-branch <base> --model <id> --effort <level>`를 사용하고
   4단계를 적용한다. `new-top-level`은 사용하지 않는다.
-- Orca 터미널에서 작업용 새 worktree는 `orca worktree create ... --parent-worktree active`로 만들고, `EnterWorktree` 같은
-  호스트 자체 worktree 도구로는 만들지 않는다. 그래야 Orca가 목록에 보여 준다. 플러그인 훅은 그 도구가 worktree를
-  만들려 할 때 거부한다.
+- Orca workspace는 에이전트 세션이 들어갈 worktree에만 만든다. Orca 터미널의 세션이 이 머신에서 브랜치 worktree를
+  필요로 하고, 그곳에서 이 세션, 내장 서브에이전트, Orca 터미널을 열지 않는 자식 실행과 스크립트만 작업한다면
+  `git -C <clone> worktree add <path> -b <branch> <base>`로 만든다. 경로는 존재하지 않아야 하고 기존 체크아웃 밖에 있어야
+  하며, 저장소 여럿을 변경하는 작업의 각 구성원도 같다. 이 명령은 리터럴 값만 써서 단독으로 실행한다. 훅은 그렇게
+  만든 worktree만 기록하므로 정리가 그것을 찾는다. 플러그인 훅은 다른 형태, 이미 있는 경로, `EnterWorktree` 같은
+  호스트 자체 worktree 도구를 거부한다.
+- 에이전트 세션이 그곳에서 실행되거나, 사용자가 workspace를 요청하거나, worktree가 다른 호스트에 있어
+  [원격 컴퓨팅](remote-compute.ko.md)이 셸을 열려면 workspace가 필요할 때는
+  `orca worktree create ... --agent <host> --model <id> --effort <level> --parent-worktree active --json`으로
+  workspace를 만든다. 리터럴 값과 `--json`만 써서 단독으로 실행한다. 에이전트가 나중 단계에서 그곳에서 시작되면 에이전트
+  옵션 대신 접두어 `HEI5ENBUG_WORKSPACE_FOR=session`을, 사용자가 workspace를 요청했으면
+  `HEI5ENBUG_WORKSPACE_FOR=user`를 쓴다. 플러그인 훅은 이 머신용 생성에 이 중 어느 것도 없으면 거부하고 같은 일을 하는
+  `git worktree add`를 알려 준다.
 - 세션 시작은 `--agent`를 붙인 `orca worktree create`, `orca agent launch`, `orca orchestration worker-start`, 그리고
   `claude`나 `codex`를 실행하는 `orca terminal create`나 `orca terminal send`다. 모두 새 세션의 역할에 따라 모델과
   effort를 적으며, 사용자의 최신 프롬프트가 그것을 정했다면 그것이 우선한다.
@@ -73,8 +83,9 @@
    - 그 worktree가 Orca 목록에 자기 항목을 가지고 있다: `orca terminal list --worktree id:<worktree id> --json`으로
      확인한다. 그곳에 에이전트 터미널이 열려 있으면 사용자에게 그 터미널로 작업 요약을 보낼지 묻는다. 없으면
      "터미널에서 에이전트 시작"대로 에이전트를 시작하고 5단계로 진행한다.
-   - 그 worktree가 자기 항목이 없다: workspace 안에 있는 worktree이고, Orca는 workspace의 터미널 중 어느 것이
-     그 안에서 실행 중인지 구분하지 못한다. 사용자에게 workspace의 터미널 제목을 보여 주고, 그중 하나로 작업 요약을
+   - 그 worktree가 자기 항목이 없다. "세션 위치"에서 만든 Git 전용 worktree도 여기에 해당한다. workspace 안에 있는
+     worktree이고, Orca는 workspace의 터미널 중 어느 것이 그 안에서 실행 중인지 구분하지 못한다. 두 번째 worktree를
+     만들지 않는다. 사용자에게 workspace의 터미널 제목을 보여 주고, 그중 하나로 작업 요약을
      보낼지, 아니면 그곳에서 "터미널에서 에이전트 시작"대로 에이전트를 시작할지 묻는다. 시작 명령은
      `cd '<worktree path>' && <host command>`를 쓰고, 터미널을 만들면 `--title <branch>`를 붙인다.
    - 해당 브랜치의 worktree가 없다: "세션 위치"에서 정한 부모를 사용해
@@ -108,17 +119,22 @@
 
 ### Orca 터미널 밖에서 작업할 worktree의 첫 터미널
 
-- `--agent` 없이 `orca worktree create ... --json`만 실행해 worktree를 만든다. 성공하면 자식 실행이나 스크립트를
-  시작하기 전에 `python3 <Source directory>/scripts/orca_status_hook.py close-first '<worktree id>'`를 실행한다.
-  생성 결과에서 ID를 가져온다. 이 세션이 새로 만들면서 연 첫 터미널을 기록했는지, 호스트와 PTY가 여전히 일치하는지,
-  worktree에 터미널이 하나뿐인지 확인한다. 위의 한 번도 쓰지 않은 셸 검사에 따라 전체 출력을 확인하고 화면은 마지막에 읽는다.
+- 내장 서브에이전트, 자식 실행, 스크립트만 쓰는 worktree에는 workspace도 첫 터미널도 없다. "세션 위치"대로
+  `git worktree add`로 만든다. 이 절은 사용자를 위해 `--agent` 없이 만든 workspace에 적용한다.
+- 단독 `HEI5ENBUG_WORKSPACE_FOR=user orca worktree create ... --json`을 `--agent` 없이 실행해 만든다. 성공하면 자식
+  실행이나 스크립트를 시작하기 전에 `python3 <Source directory>/scripts/orca_status_hook.py close-first '<worktree id>'`를
+  실행한다. 생성 결과에서 ID를 가져온다. 이 세션이 새로 만들면서 연 첫 터미널을 기록했는지, 호스트와 PTY가 여전히
+  일치하는지, worktree에 터미널이 하나뿐인지 확인한다. 이 도우미는 worktree를 가진 호스트 기준으로 Orca의 터미널
+  목록을 읽으므로, Orca가 목록에서 뺀 페어링 서버가 있어도 멈추지 않는다. 위의 한 번도 쓰지 않은 셸 검사에 따라 전체
+  출력을 확인하고 화면은 마지막에 읽는다.
 - 재시도가 진행 중인 생성 요청에 합류했거나 이전 결과를 받았으면 첫 터미널을 열어 둔다. 소유권과 단독 사용 여부를 확인할
-  수 없거나 셸을 쓰지 않았다는 확인이 안 될 때도 열어 둔다. 나중에 작업에 터미널이 필요해지면 그때 만든다.
+  수 없거나 셸을 쓰지 않았다는 확인이 안 될 때도 열어 둔다. 도우미는 멈춘 검사를 한 줄로 출력한다. 나중에 작업에
+  터미널이 필요해지면 그때 만든다.
 
 ### 이 세션이 만든 셸 터미널
 
-- 상태 훅이 새로 만든 터미널을 기록할 수 있도록 `orca terminal create ... --json` 또는
-  `orca worktree create ... --json`만 단독으로 실행한다. 이 기록으로 소유권을 확인한다.
+- 상태 훅이 새로 만든 터미널을 기록할 수 있도록 `orca terminal create ... --json`만 단독으로 실행하거나, "세션 위치"가
+  정한 형태로 workspace를 만든다. 이 기록으로 소유권을 확인한다.
 - 명령이 끝나면 출력을 읽고 즉시 `python3 <Source directory>/scripts/orca_status_hook.py close-terminal '<handle>'`을
   실행한다. 사용자에게 묻지 않는다. 기록한 PTY가 여전히 일치하고 화면의 입력 줄이 비어 있으며 셸만 실행 중일 때 닫는다.
 - 사용자에게 터미널을 보라고 안내하기 전에

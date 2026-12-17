@@ -154,17 +154,17 @@ def test_push_scan_budget(tmp_path):
 
 
 def test_branch_worktree_hook(tmp_path):
-    """이전 훅은 브랜치 작업 트리 명령을 허용하고 새 훅은 Orca 명령을 안내하며 분리된 작업 트리는 허용한다."""
+    """이전 훅은 브랜치 작업 트리 명령을 허용하고 새 훅은 리터럴 단독 명령만 허용하며 기록할 수 없는 형태는 막는다."""
     # Given
     baseline = export(reference("h-area-c-before"), tmp_path / "baseline")
     _, repo, _ = materialize("T204", REPO, tmp_path / "cleanup")
     env = {**os.environ, "ORCA_TERMINAL_HANDLE": "term_demo_a"}
     template = {"cwd": str(repo), "tool_name": "Bash", "hook_event_name": "PreToolUse"}
     create = "git worktree add ../blocked -b feature/ABC-3 origin/main"
-    forms = (create, "git worktree add ../blocked feature/ABC-3", "git worktree add ../blocked")
+    forms = (f"cd {repo} && {create}", 'git worktree add "$W" -b feature/ABC-3', f"{create} | cat")
     operations = [(baseline, create, env), *((REPO, form, env) for form in forms),
-                  (REPO, "git worktree add --detach ../scratch HEAD", env),
-                  (REPO, create, {**env, "ORCA_TERMINAL_HANDLE": ""})]
+                  (REPO, create, env), (REPO, "git worktree add --detach ../scratch HEAD", env),
+                  (REPO, forms[0], {**env, "ORCA_TERMINAL_HANDLE": ""})]
     # When
     replies = [
         run(sys.executable, "-B", str(plugin / "scripts/orca_placement_hook.py"), env=process_env, cwd=repo,
@@ -172,9 +172,9 @@ def test_branch_worktree_hook(tmp_path):
         for plugin, operation, process_env in operations
     ]
     # Then
-    assert "orca worktree create" not in replies[0].stdout
-    assert all("orca worktree create" in reply.stdout for reply in replies[1:4])
-    assert all("orca worktree create" not in reply.stdout for reply in replies[4:])
+    assert replies[0].stdout == ""
+    assert all("one literal creation command" in reply.stdout for reply in replies[1:4])
+    assert all(reply.stdout == "" for reply in replies[4:])
 
 
 @pytest.mark.parametrize(("variant", "expected_fallback"), [

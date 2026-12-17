@@ -107,20 +107,43 @@ def last_screen_line(lines: list[str], rows: object) -> str | None:
     return "".join(reversed(parts))
 
 
-def worktree_terminals(run: Run, worktree: str) -> list[dict] | None:
+def owner_host(host: object, environment: object = None) -> str | None:
+    """The host that owns a worktree: the one recorded, `local` when nothing routes elsewhere, else None."""
+    if isinstance(host, str) and host.strip():
+        return host
+    return None if environment else "local"
+
+
+def terminal_list(run: Run, worktree: str, host: str | None = None) -> tuple[list[dict] | None, str | None]:
+    """Return a worktree's terminal list and None, or None and the check that made the list unreadable.
+
+    The list is complete when the host that owns the worktree is not among `hostScope.omittedHostIds`, whichever other
+    hosts Orca left out. With no owner host, any omitted host makes the list unreadable.
+    """
     payload = run("terminal", "list", "--worktree", f"id:{worktree}")
     result = payload.get("result") if payload else None
-    if not isinstance(result, dict) or result.get("truncated"):
-        return None
+    if not isinstance(result, dict):
+        return None, "Orca did not return the worktree's terminal list"
+    if result.get("truncated"):
+        return None, "Orca truncated the worktree's terminal list"
     scope = result.get("hostScope")
-    if isinstance(scope, dict) and scope.get("omittedHostIds"):
-        return None
+    omitted = scope.get("omittedHostIds") if isinstance(scope, dict) else None
+    if omitted:
+        names = [item for item in omitted if isinstance(item, str)] if isinstance(omitted, list) else []
+        if host is None:
+            return None, f"Orca's terminal list omits {', '.join(names) or 'a host'} and the worktree's host is unknown"
+        if host in names or not isinstance(omitted, list):
+            return None, f"Orca's terminal list omits {host}, the host that owns the worktree"
     rows = result.get("terminals")
     if (not isinstance(rows, list) or result.get("totalCount", len(rows)) != len(rows)
             or any(not isinstance(row, dict) or not isinstance(row.get("handle"), str)
                    or row.get("worktreeId", worktree) != worktree for row in rows)):
-        return None
-    return rows
+        return None, "Orca's terminal list for the worktree is incomplete or malformed"
+    return rows, None
+
+
+def worktree_terminals(run: Run, worktree: str, host: str | None = None) -> list[dict] | None:
+    return terminal_list(run, worktree, host)[0]
 
 
 def owned_shell(row: dict, record: dict) -> bool:

@@ -34,9 +34,19 @@ repository's worktree, also in a task that changes several repositories; the tic
 - A session that edits files gets a child worktree through steps 2 to 6 below. With Orca orchestration in the working
   repository, use `worker-start --worktree new-child --name <branch> --base-branch <base> --model <id> --effort
   <level>` and apply step 4; never `new-top-level`.
-- Create a new worktree for a task in an Orca terminal with `orca worktree create ... --parent-worktree active`, never
-  with the host's own worktree tool such as `EnterWorktree`, so that Orca lists it. A plugin hook denies that tool
-  when it would create a worktree.
+- Create an Orca workspace only for a worktree that will hold an agent session. When a session in an Orca terminal
+  needs a branch worktree on this machine and only that session, its native subagents, or child runs and scripts that
+  open no Orca terminal will work there, create it with `git -C <clone> worktree add <path> -b <branch> <base>`, at a
+  path that does not exist and lies outside every existing checkout, also for each member of a task that changes
+  several repositories. Run it alone with literal values: the hooks record a worktree created only that way, so the
+  cleanup finds it. A plugin hook denies another form, an existing path, and the host's own worktree tool such as
+  `EnterWorktree`.
+- Create a workspace with `orca worktree create ... --agent <host> --model <id> --effort <level> --parent-worktree
+  active --json` when an agent session will run there, the user asks for a workspace, or the worktree is on another
+  host, where [remote compute](remote-compute.md) needs a workspace to open a shell. Run it alone with literal values
+  and `--json`. When the agent starts there in a later step, replace the agent options with the prefix
+  `HEI5ENBUG_WORKSPACE_FOR=session`, and when the user asked for the workspace, with `HEI5ENBUG_WORKSPACE_FOR=user`. A
+  plugin hook denies a create for this machine without one of them, and gives the equivalent `git worktree add`.
 - A session start is `orca worktree create` with `--agent`, `orca agent launch`, `orca orchestration worker-start`,
   or `orca terminal create` or `orca terminal send` that runs `claude` or `codex`. Every one names the new session's
   model and effort by its role unless the user's latest prompt names them:
@@ -69,8 +79,9 @@ repository's worktree, also in a task that changes several repositories; the tic
    - The worktree has its own entry in the Orca list: check `orca terminal list --worktree id:<worktree id> --json`.
      If an agent terminal is open there, ask the user whether to send the brief to it. Otherwise start the agent as
      "Starting an agent in a terminal" says and continue at step 5.
-   - The worktree has no entry of its own: it sits inside the workspace, and Orca cannot tell which of the
-     workspace's terminals runs in it. Show the user the workspace's terminal titles and ask whether to send the brief
+   - The worktree has no entry of its own, as a Git-only worktree made under "Session placement" has not: it sits
+     inside the workspace, and Orca cannot tell which of the workspace's terminals runs in it. Do not create a second
+     worktree. Show the user the workspace's terminal titles and ask whether to send the brief
      to one of them or to start the agent there as "Starting an agent in a terminal" says. Use
      `cd '<worktree path>' && <host command>` as the launch command and `--title <branch>` if creating a terminal.
    - No worktree is on the branch: run `orca worktree create --repo id:<repoId> --name <branch> --base-branch <base>
@@ -105,18 +116,23 @@ repository's worktree, also in a task that changes several repositories; the tic
 
 ### First terminal of a worktree used outside Orca terminals
 
-- Create the worktree with a standalone `orca worktree create ... --json` without `--agent`. When it succeeds, run
-  `python3 <Source directory>/scripts/orca_status_hook.py close-first '<worktree id>'` before starting the child
-  run or script. Use the ID from that create. The helper checks that this session recorded the first terminal from
-  the fresh create, the host and PTY still match, and the worktree has only that terminal. It checks for a never-used
-  shell as above, with complete output and the screen read last.
+- A worktree that only a native subagent, child run, or script uses needs no workspace and has no first terminal:
+  create it with `git worktree add` as "Session placement" says. This section applies to a workspace that was created
+  for the user without `--agent`.
+- Create it with a standalone `HEI5ENBUG_WORKSPACE_FOR=user orca worktree create ... --json` without `--agent`. When it
+  succeeds, run `python3 <Source directory>/scripts/orca_status_hook.py close-first '<worktree id>'` before starting
+  the child run or script. Use the ID from that create. The helper checks that this session recorded the first
+  terminal from the fresh create, the host and PTY still match, and the worktree has only that terminal. It reads
+  Orca's terminal list from the host that owns the worktree, so a paired server that Orca omits from the list does not
+  stop it. It checks for a never-used shell as above, with complete output and the screen read last.
 - Leave the first terminal open when a retry joined or replayed the create, or when the helper cannot confirm
-  ownership, exclusive use, or a never-used shell. Create a terminal later if the work needs one.
+  ownership, exclusive use, or a never-used shell. The helper prints the check that stopped it in one line. Create a
+  terminal later if the work needs one.
 
 ### Shell terminals created by this session
 
-- Use a standalone `orca terminal create ... --json` or `orca worktree create ... --json` so the status hook can
-  record the terminal from the fresh creation. That record is the proof of ownership.
+- Use a standalone `orca terminal create ... --json`, or a workspace creation in the form "Session placement" gives,
+  so the status hook can record the terminal from the fresh creation. That record is the proof of ownership.
 - When the terminal's command finishes, read its output, then immediately run
   `python3 <Source directory>/scripts/orca_status_hook.py close-terminal '<handle>'` without asking. It closes the
   recorded shell only if its PTY still matches, its screen shows an empty input line, and only its shell runs.

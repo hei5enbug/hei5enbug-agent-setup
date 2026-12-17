@@ -712,6 +712,25 @@ def test_새_워크트리에_터미널이_하나일_때만_기록한다(world, e
     assert [row["handle"] for row in world.terminal_records()] == ([] if extra else [handle])
 
 
+@pytest.mark.parametrize("command", [
+    'orca worktree create --repo id:demo-b --name "$NAME" --json',
+    "orca worktree create --repo id:demo-b --name example --json | jq .result",
+    "cd /tmp/work && orca worktree create --repo id:demo-b --name example --json",
+    "orca worktree create --repo id:demo-b --name example > /tmp/work/out.json",
+    "HEI5ENBUG_WORKSPACE_FOR=user orca worktree create --repo id:demo-b --name example --json",
+])
+def test_기록기는_훅이_허용하는_형태와_같은_단독_리터럴_생성만_첫_터미널로_기록한다(world, command):
+    # Regression: the recorder and the placement hook decided the form separately
+    # given
+    reply = world.orca("worktree", "create", "--repo", "id:demo-b", "--name", "example")
+    handle = world.shell_handles(reply["result"]["worktree"])[0]
+    # when
+    world.fire("PostToolUse", command, response=reply)
+    # then
+    recorded = [row["handle"] for row in world.terminal_records()]
+    assert recorded == ([handle] if command.startswith("HEI5ENBUG_WORKSPACE_FOR=user") else [])
+
+
 @pytest.mark.parametrize("condition", ["unused", "typed", "history", "busy", "unreadable", "second",
                                        "retry", "wrong-host", "replaced", "agent"])
 def test_터미널_밖에서_작업하기_전에_새_워크트리의_빈_터미널만_닫는다(world, condition):
@@ -777,6 +796,97 @@ def test_출력을_읽은_뒤_기록한_셸의_소유권과_빈_프롬프트를_
     assert (handle not in world.terminals()) == (condition == "ready")
     if condition == "ready":
         assert world.calls()[-2] == ["terminal", "close", "--terminal", handle]
+
+
+def first_shell(world, host="local", omitted=None, environment=None, condition=None):
+    """Create a worktree whose first shell Orca lists with `omittedHostIds`, fire the hook, and return its parts."""
+    args = ["worktree", "create", "--repo", "id:demo-b", "--name", "example"]
+    if environment:
+        args.extend(("--environment", environment))
+    reply = world.orca(*args)
+    wt = reply["result"]["worktree"]
+    handle = world.shell_handles(wt)[0]
+    state = world.state()
+    state["omittedHostIds"] = omitted or []
+    next(row for row in state["worktrees"] if row["id"] == wt["id"])["executionHostId"] = host
+    next(row for row in state["terminals"] if row["handle"] == handle)["executionHostId"] = host
+    world.save_state(state)
+    world.edit_terminal(handle, prompt=POWERLINE)
+    reply["result"]["worktree"]["executionHostId"] = host
+    world.fire("PostToolUse", "orca " + " ".join(args) + " --json", response=reply)
+    changes = {"typed": {"typed": "ls"}, "history": {"history": [POWERLINE + "ls"]},
+               "agent": {"agentIdentity": "claude", "screen": ["claude ready"]}}
+    world.edit_terminal(handle, **changes.get(condition, {}))
+    return wt, handle
+
+
+@pytest.mark.parametrize("omitted", [[], ["runtime:demo"], ["runtime:demo", "ssh:demo"]])
+def test_페어링된_서버가_목록에서_빠져도_로컬_워크트리의_첫_셸은_기록되고_닫힌다(world, omitted):
+    # Regression: the list was rejected whenever any host was omitted, so a machine with a paired server never
+    # recorded the first shell and `close-first` left the blank tab open
+    # given / when
+    wt, handle = first_shell(world, omitted=omitted)
+    done = world.terminal_action("close-first", wt["id"])
+    # then
+    assert [row["handle"] for row in world.terminal_records()] == ([] if done.returncode == 0 else [handle])
+    assert done.returncode == 0, done.stderr
+    assert handle not in world.terminals()
+
+
+@pytest.mark.parametrize("omitted", [["local"], ["local", "runtime:demo"]])
+def test_목록이_워크트리를_가진_호스트를_빠뜨리면_첫_셸은_열어_두고_이유를_한_줄로_알린다(world, omitted):
+    # Regression: the helper printed nothing when it kept the shell open
+    # given / when
+    wt, handle = first_shell(world, omitted=omitted)
+    done = world.terminal_action("close-first", wt["id"])
+    # then
+    assert done.returncode == 1 and handle in world.terminals() and done.stdout == ""
+    assert len(done.stderr.strip().splitlines()) == 1
+    assert "close-first did nothing" in done.stderr and "omits" in done.stderr and "local" in done.stderr
+
+
+@pytest.mark.parametrize("omitted,closed", [(["local"], True), (["local", "ssh:demo"], True), (["runtime:demo"], False)])
+def test_다른_호스트의_워크트리는_그_호스트가_빠졌을_때만_목록을_받지_않는다(world, omitted, closed):
+    # Regression: a worktree on a paired server, read with --environment, was judged by the local host's absence
+    # given / when
+    wt, handle = first_shell(world, host="runtime:demo", omitted=omitted, environment="demo")
+    done = world.terminal_action("close-first", wt["id"])
+    # then
+    assert (done.returncode == 0) == closed, done.stderr
+    assert (handle not in world.terminals()) == closed
+    if not closed:
+        assert len(done.stderr.strip().splitlines()) == 1
+
+
+@pytest.mark.parametrize("condition", ["typed", "history", "agent"])
+@pytest.mark.parametrize("omitted", [["runtime:demo"], ["local"]])
+def test_명령을_돌렸거나_입력이_있거나_에이전트가_도는_첫_터미널은_어느_목록에서도_열려_있다(world, omitted, condition):
+    # given
+    wt, handle = first_shell(world, omitted=omitted, condition=condition)
+    # when
+    done = world.terminal_action("close-first", wt["id"])
+    # then
+    assert done.returncode == 1 and handle in world.terminals()
+    assert len(done.stderr.strip().splitlines()) == 1
+
+
+def test_닫지_못한_close_terminal과_keep_terminal과_기록_없는_대상은_멈춘_검사를_한_줄로_알린다(world):
+    # Regression: each helper returned 1 and printed nothing, so a session could not tell why a tab stayed open
+    # given
+    handle = world.created_shell()["handle"]
+    world.edit_terminal(handle, typed="ls")
+    # when
+    typed = world.terminal_action("close-terminal", handle)
+    unknown_first = world.terminal_action("close-first", "demo::/tmp/work/none")
+    unknown_keep = world.terminal_action("keep-terminal", "term_unknown")
+    kept = world.terminal_action("close-terminal", world.created_shell()["handle"], "s2")
+    # then
+    for done, verb in ((typed, "close-terminal"), (unknown_first, "close-first"), (unknown_keep, "keep-terminal"),
+                       (kept, "close-terminal")):
+        assert done.returncode == 1 and done.stdout == "", verb
+        assert len(done.stderr.strip().splitlines()) == 1 and f"{verb} did nothing" in done.stderr, done.stderr
+    assert "empty prompt" in typed.stderr
+    assert handle in world.terminals()
 
 
 def test_같은_생성_결과를_재시도로_받으면_첫_터미널을_닫지_않는다(world):
@@ -935,33 +1045,100 @@ def test_새_깃_작업트리만_기록하며_병합된_작업트리와_로컬_�
     assert all("demo-e" not in str(entry) for entry in world.result()["entries"].values())
 
 
-def test_등록된_배시_훅은_분리된_작업트리를_기록하고_기존_배치_차단을_지킨다(world):
+def test_등록된_배시_훅은_분리된_작업트리를_기록하고_기록할_수_없는_형태는_실행_전에_막는다(world):
     # given
-    detached, denied = world.work / "detached", world.work / "denied"
+    detached, denied, existing = world.work / "detached", world.work / "denied", world.work / "demo-e"
+    existing.mkdir()
     assert world.git_tool("worktree", "add", "--detach", str(detached), registered=True).returncode == 0
-    command = shlex.join(["git", "worktree", "add", str(denied), "-b", "feature/denied"])
-    denial = world.fire("PreToolUse", registered=True, tool_name="Bash", tool_input={"command": command},
-                        tool_use_id="denied")
-    assert denial.output["hookSpecificOutput"]["permissionDecision"] == "deny"
+    commands = {
+        "compound": f"cd {world.repo} && git worktree add {denied} -b feature/denied",
+        "variable": f'W={denied}; git worktree add "$W" -b feature/denied',
+        "existing": shlex.join(["git", "worktree", "add", "--detach", str(existing), "HEAD"]),
+    }
+    # when
+    denials = {name: world.fire("PreToolUse", registered=True, tool_name="Bash", tool_input={"command": command},
+                                tool_use_id=name) for name, command in commands.items()}
+    # then
+    for name, denial in denials.items():
+        assert denial.output["hookSpecificOutput"]["permissionDecision"] == "deny", name
     state = orca_status_hook.State.read(world.hook_state_path())
     assert len(state.git_items) == 1 and state.git_items[0]["path"] == str(detached)
-    assert "denied" not in state.git_pre
+    assert not state.git_pre or all(name not in state.git_pre for name in commands)
     assert world.git_tool("merge", "--ff-only", "HEAD", registered=True).returncode == 0
-    # when
     world.end_turn(registered=True)
-    # then
-    assert not detached.exists() and not denied.exists()
+    assert not detached.exists() and not denied.exists() and existing.exists()
     assert not git(world.repo, "branch", "--list", "feature/denied")
 
 
-def test_git이_기존_빈_경로를_재사용해도_훅은_새_작업트리로_기록하지_않는다(world):
+def test_브랜치를_만드는_git_워크트리는_오르카_작업공간_없이_기록되어_병합되면_워크트리와_브랜치가_지워진다(world):
+    # given
+    created = world.work / "demo-a-wt"
+    # when
+    done = world.git_tool("worktree", "add", str(created), "-b", "feature/ABC-1", "main", registered=True)
+    # then
+    assert done.returncode == 0
+    assert not [call for call in world.calls() if call[:2] == ["worktree", "create"]]
+    assert [item["path"] for item in orca_status_hook.State.read(world.hook_state_path()).git_items] == [str(created)]
+    assert world.git_tool("push", "origin", "main").returncode == 0
+    world.end_turn(registered=True)
+    assert not created.exists() and not git(world.repo, "branch", "--list", "feature/ABC-1")
+
+
+@pytest.mark.parametrize("options", [("-q", "-B", "feature/ABC-1"), ("--track", "-b", "feature/ABC-1"),
+                                     ("--quiet", "-b", "feature/ABC-1", "--no-track")])
+def test_다른_유효한_옵션을_쓴_git_워크트리_추가도_기록하고_새_브랜치만_지운다(world, options):
+    # given
+    created = world.work / "demo-a-opt"
+    # when
+    done = world.git_tool("worktree", "add", *options, str(created), "main", registered=True)
+    # then
+    assert done.returncode == 0, done.stderr
+    assert [item["path"] for item in orca_status_hook.State.read(world.hook_state_path()).git_items] == [str(created)]
+    assert world.git_tool("push", "origin", "main").returncode == 0
+    world.end_turn(registered=True)
+    assert not created.exists() and not git(world.repo, "branch", "--list", "feature/ABC-1")
+
+
+def test_이미_있던_브랜치를_다시_가리킨_B_옵션_워크트리는_지워도_그_브랜치는_지우지_않는다(world):
+    # given
+    git(world.repo, "branch", "feature/ABC-1")
+    created = world.work / "demo-a-reset"
+    # when
+    done = world.git_tool("worktree", "add", "-q", "-B", "feature/ABC-1", str(created), "main", registered=True)
+    # then
+    assert done.returncode == 0, done.stderr
+    items = orca_status_hook.State.read(world.hook_state_path()).git_items
+    assert [(item["path"], item.get("branch")) for item in items] == [(str(created), None)]
+    assert world.git_tool("push", "origin", "main").returncode == 0
+    world.end_turn(registered=True)
+    assert not created.exists()
+    assert git(world.repo, "branch", "--list", "feature/ABC-1")
+
+
+def test_git이_기존_빈_경로를_재사용하는_명령은_실행_전에_막고_기록하지_않는다(world):
     # given
     existing = world.work / "demo-e"
     existing.mkdir()
-    assert world.git_tool("worktree", "add", "--detach", str(existing), registered=True).returncode == 0
-    assert world.git_tool("merge", "--ff-only", "HEAD", registered=True).returncode == 0
+    command = shlex.join(["git", "worktree", "add", "--detach", str(existing)])
     # when
+    denial = world.fire("PreToolUse", registered=True, tool_name="Bash", tool_input={"command": command},
+                        tool_use_id="existing")
     world.end_turn(registered=True)
+    # then
+    assert denial.output["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert "already exists" in denial.output["hookSpecificOutput"]["permissionDecisionReason"]
+    assert existing.exists()
+    assert not orca_status_hook.State.read(world.hook_state_path()).git_items
+
+
+def test_훅은_기록기가_받지_않는_기존_빈_경로_재사용도_기록하지_않는다(world):
+    # given
+    existing = world.work / "demo-e"
+    existing.mkdir()
+    # when
+    assert world.git_tool("worktree", "add", "--detach", str(existing)).returncode == 0
+    assert world.git_tool("merge", "--ff-only", "HEAD").returncode == 0
+    world.end_turn()
     # then
     assert existing.exists()
     assert not orca_status_hook.State.read(world.hook_state_path()).git_items

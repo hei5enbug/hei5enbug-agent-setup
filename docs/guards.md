@@ -237,21 +237,30 @@ here-document body checks only such substitutions. On Codex, trust the hook in `
   commits its upstream lacks, and the reason lists what remains. The reason never asks for a comment, because sessions
   write none. A clean worktree, another status, or a target that
   cannot be resolved is allowed.
-- **Worktree the host creates.** In an Orca terminal, `EnterWorktree` without a `path` creates a worktree that Orca
-  never lists, so it is denied with the `orca worktree create` command to use. Entering an existing `path`, and any
-  call outside Orca, stays allowed.
-- **Branch worktree through Git.** In an Orca terminal, `git worktree add` without `--detach` is denied, whether it
-  uses `-b`, `-B`, a branch argument, or no branch argument, because Git creates a worktree and a branch that Orca never
-  lists, so the cleanup rules in `instructions/orca-worktree-status.md` never see them. The reason holds the
-  `orca worktree create` command built from the same repository (`-C` or the current directory), the path's folder name
-  as `--name`, the branch, and the base. When the command names an existing local branch without `-b`, `orca worktree
-  create` cannot check it out, because its `--branch` names a new branch, so the reason gives no create command and says
-  to run `git switch <branch>` in a worktree Orca lists or to make a temporary check with `git worktree add --detach`;
-  a remote branch name creates the same-named branch from `origin/<name>`, and any other start point goes in
-  `--base-branch`. `git worktree add --detach`, the temporary check that
-  `instructions/session-cleanup.md` removes, and any call outside an Orca terminal stay allowed. The dispatcher runs
-  the check for any command that holds the word `worktree`. It exists because on 2026-11-26 a session made a review
-  worktree with `git worktree add -b`, and the Orca cleanup never listed it. On Codex the same hook runs from
+- **Worktree the host creates.** In an Orca terminal, `EnterWorktree` without a `path` creates a worktree the hooks never
+  record, so it is denied with the `git worktree add` command to use. Entering an existing `path`, and any call outside
+  Orca, stays allowed.
+- **Workspace only for a session.** `orca worktree create` is denied when it shows no need for an Orca workspace: no
+  `--agent`, no `HEI5ENBUG_WORKSPACE_FOR=session` (an agent session starts there in a later step) or
+  `HEI5ENBUG_WORKSPACE_FOR=user` (the user asked for the workspace) prefix, and no other host (`--host`,
+  `--environment`, `--on`, `--pairing-code`, or a `--project` with no `--host`). The reason holds the equivalent
+  `git worktree add` command, built from a `path:` or `id:<repoId>::<path>` repository selector, the name, the branch,
+  and the base, and the ways to show a need. A command that shows a need passes the first time. A retry that carries
+  `--retry-request` or `--retry-launch` passes. Every create command in `instructions/` carries `--agent` or the prefix,
+  which `tests/test_orca_placement_hook.py` checks. It exists because on 2026-12-16 four of six child workspaces held
+  only a never-used shell: coordinating sessions had created them for worktrees that they or their native subagents
+  edited.
+- **Recordable creation form.** In an Orca terminal, a command that runs `git worktree add`, with or without `--detach`,
+  or `orca worktree create` is denied unless it is one simple command with literal values, as
+  `scripts/worktree_creation_form.py` defines for both this hook and the recorder in `scripts/orca_cleanup_state.py`:
+  no `cd`, `&&`, `;`, pipe, redirect, variable, or substitution, and for `orca worktree create` also `--json`. A
+  `git worktree add` may use `-C`, `-b`, `-B`, `--detach`, `--track`, `--no-track`, `-q`, `-f`, `--lock`, `--reason`,
+  `--checkout`, `--no-checkout`, `--guess-remote`, and `--relative-paths`; another option is denied. The destination
+  path may not exist, even as an empty folder, because the recorder cannot show that the command created it. The
+  recorder keeps a branch as created only when it did not exist before the command, so a `-B` that resets an existing
+  branch never lets the cleanup delete that branch. `git worktree add --detach` for a temporary check, as
+  `instructions/session-cleanup.md` describes, follows the same form. The dispatcher runs the check for any command that
+  holds the word `worktree`. A command outside an Orca terminal is unaffected. On Codex the same hook runs from
   `hooks/hooks.json`, whose `^Bash$` group Codex matches for shell commands.
 - **Main clone name.** `orca worktree set --display-name` is denied on a worktree that every `--worktree` selector
   names as a repository's main clone in `orca worktree list`, unless the name is empty or exactly
@@ -361,8 +370,12 @@ process waits while there are kept items and retries each item at most once ever
 A turn with no newly eligible or due items runs no Git command.
 
 For terminal ownership, the hook uses the successful JSON output of a standalone `orca terminal create` or
-`orca worktree create`. It keeps up to 50 records with the handle, PTY, worktree, and session IDs. For a worktree
-create it records the terminal only when the immediate scoped list contains exactly one. Retry, joined, and
+`orca worktree create` in the recordable form above. It keeps up to 50 records with the handle, PTY, worktree, and
+session IDs. For a worktree create it records the terminal only when the immediate scoped list contains exactly one. A
+terminal list counts as complete when `hostScope.omittedHostIds` lacks the host that owns the worktree, whichever other
+hosts Orca omits, as on a machine with a paired server; a list that names the owning host, or an owner the record does
+not show while the command routes to another environment, stays unreadable and the terminal stays open. `close-first`,
+`close-terminal`, and `keep-terminal` print the check that stopped them in one line on standard error and exit with 1. Retry, joined, and
 replayed responses supply no ownership record. At turn end the run checks the recorded shells across worktrees,
 including main clones. It matches the PTY, checks for an idle prompt and no other process, and honors terminals kept
 for the user. It joins wrapped screen rows before checking the prompt. The same checks apply to immediate closure

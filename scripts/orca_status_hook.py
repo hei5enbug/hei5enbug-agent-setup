@@ -50,7 +50,8 @@ from orca_cleanup_state import option_values  # noqa: E402
 from orca_workspace_name import repository_label  # noqa: E402
 from orca_placement_hook import NAME_SEPARATOR, branch_name, orca_arguments  # noqa: E402
 from orca_terminal_records import (  # noqa: E402
-    close_recorded, keep_mentioned_terminals, owned_record, record_terminal, response_text, result_record, worktree_record,
+    close_recorded as close_recorded, keep_mentioned_terminals, owned_record, record_terminal, response_text,
+    result_record, unclosed_reason, unrecorded_reason, worktree_record,
 )
 from orca_status_transcript import (  # noqa: E402
     NOT_A_PROMPT as NOT_A_PROMPT, Turn, command_signals as command_signals, is_real_prompt as is_real_prompt, read_turns,
@@ -672,25 +673,36 @@ def handle_event(name: str, event: dict, state: State) -> dict | None:
     return with_notices(output, name, user, "\n".join(filter(None, [notice, context])))
 
 
+def stopped(verb: str, reason: str) -> int:
+    """Print the check that kept `verb` from doing what it was asked, in one line, and return the failure status."""
+    print(f"{verb} did nothing: {reason}", file=sys.stderr)
+    return 1
+
+
 def terminal_action(verb: str, target: str) -> int:
     from approval_state_grants import parent_link
 
     session = parent_link(os.environ)
-    if not session or not applies({}):
-        return 1
+    if not session:
+        return stopped(verb, "this shell has no session link, so no terminal record can be matched to a session")
+    if not applies({}):
+        return stopped(verb, "the Orca status hook is not active in this environment")
     path = status_path(session.partition(":")[2])
     if path is None:
-        return 1
+        return stopped(verb, "the session has no status file")
     with orca_cleanup_state.status_lock(path):
         state = State.read(path)
         first = verb == "close-first"
         record = owned_record(state, target, first)
         if record is None:
-            return 1
+            if first:
+                return stopped(verb, unrecorded_reason(naming_runner(), target, target))
+            return stopped(verb, f"this session recorded no terminal {target} from a fresh creation")
         if verb == "keep-terminal":
             record["keep"] = True
-            return 0 if state.save() else 1
-        return 0 if close_recorded(state, record, naming_runner(), first) else 1
+            return 0 if state.save() else stopped(verb, "the record could not be saved")
+        reason = unclosed_reason(state, record, naming_runner(), first)
+        return 0 if reason is None else stopped(verb, reason)
 
 
 def main() -> int:

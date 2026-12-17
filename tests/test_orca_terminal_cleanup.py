@@ -319,5 +319,52 @@ class FirstPromptHookTest(unittest.TestCase):
         self.assertEqual(self.handles(), before)
 
 
+class TerminalListScopeTest(unittest.TestCase):
+    """A terminal list is complete when the host that owns the worktree is not among the omitted hosts."""
+
+    def listed(self, omitted: object, host: str | None, **extra) -> tuple[list[dict] | None, str | None]:
+        row = {"handle": "term_a", "worktreeId": "w1", "executionHostId": host or "local"}
+        result = {"terminals": [row], **extra}
+        if omitted is not None:
+            result["hostScope"] = {"omittedHostIds": omitted}
+        return orca_terminal_cleanup.terminal_list(lambda *arguments, **options: {"ok": True, "result": result}, "w1", host)
+
+    def test_소유_호스트가_빠지지_않았으면_다른_호스트가_빠져도_목록을_받는다(self):
+        """Regression: any omitted host made the list unreadable, so a machine with a paired server never closed a first tab."""
+        for omitted, host in ((None, "local"), ([], "local"), (["runtime:demo"], "local"), (["local"], "runtime:demo"),
+                              (["local", "ssh:demo"], "runtime:demo")):
+            with self.subTest(omitted=omitted, host=host):
+                rows, reason = self.listed(omitted, host)
+
+                self.assertEqual((len(rows or []), reason), (1, None))
+
+    def test_소유_호스트가_빠졌거나_호스트를_모르면_목록을_받지_않고_이유를_준다(self):
+        """소유 호스트가 목록에서 빠지면 닫지 않고, 이유가 그 호스트를 이름으로 든다."""
+        for omitted, host, named in ((["local"], "local", "local"), (["local", "runtime:demo"], "runtime:demo", "runtime:demo"),
+                                     (["runtime:demo"], None, "runtime:demo"), ("local", "local", "local")):
+            with self.subTest(omitted=omitted, host=host):
+                rows, reason = self.listed(omitted, host)
+
+                self.assertIsNone(rows)
+                self.assertIn("omits", reason)
+                self.assertIn(named, reason)
+
+    def test_잘림과_개수_불일치와_다른_워크트리_행은_호스트와_상관없이_받지_않는다(self):
+        """잘림, 개수, 소유 검사는 그대로다."""
+        for extra in ({"truncated": True}, {"totalCount": 2}):
+            with self.subTest(extra=extra):
+                self.assertIsNone(self.listed(["runtime:demo"], "local", **extra)[0])
+        rows = orca_terminal_cleanup.worktree_terminals(
+            lambda *a, **k: {"ok": True, "result": {"terminals": [{"handle": "t", "worktreeId": "w2"}]}}, "w1", "local")
+        self.assertIsNone(rows)
+
+    def test_소유_호스트는_기록한_호스트가_없으면_다른_곳으로_라우팅하지_않았을_때만_로컬이다(self):
+        """Regression: an unknown host fell back to a strict check for every machine, or to local for a routed worktree."""
+        self.assertEqual(orca_terminal_cleanup.owner_host("runtime:demo", "demo"), "runtime:demo")
+        self.assertEqual(orca_terminal_cleanup.owner_host(None, None), "local")
+        self.assertEqual(orca_terminal_cleanup.owner_host(" ", None), "local")
+        self.assertIsNone(orca_terminal_cleanup.owner_host(None, "demo"))
+
+
 if __name__ == "__main__":
     unittest.main()

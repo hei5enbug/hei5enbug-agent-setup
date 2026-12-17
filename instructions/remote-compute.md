@@ -116,7 +116,7 @@ parallel limit, and [Orca worktree status](orca-worktree-status.md#cleanup-when-
   retry the same `worker-start` with `--on` as the very next command. Skip discovery for this retry. For other placements, find the
   clone and workspace with `orca repo list` and `orca worktree list` on that environment.
 - For SSH, select the ready project with `orca project setups --host ssh:<id>` and create its child worktree with
-  `orca worktree create --project <project> --host ssh:<id>` when needed. Use
+  `orca worktree create --project <project> --host ssh:<id> --json` alone when needed. Use
   `orca terminal create --worktree <exact SSH workspace selector>` so its shell runs on the SSH host.
   Discover workspaces with `orca worktree ps --environment local --json`. Match the row's `hostId` to the
   `ssh:<id>` from the selected host's `selector`.

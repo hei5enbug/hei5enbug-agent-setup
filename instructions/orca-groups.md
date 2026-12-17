@@ -10,26 +10,33 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
 
 - The coordinator is the session that starts the task, wherever it runs. Which repository deploys or merges first
   decides that order, not the coordinator.
-- Tie every member, the coordinator's own worktree included, in three ways: `--reference <issue link>`, a display name
-  `<repository folder> · <ticket key>`, and one orchestration Run whose objective is `<ticket key> <summary>`. The full
-  issue link needs no Jira connection; add it to a worktree created without it with `orca reference add`. When
-  attaching still fails, keep the ticket key in the branch or display name and report the failure.
+- Tie every member that has an Orca workspace, the coordinator's own worktree included, in three ways: `--reference
+  <issue link>`, a display name `<repository folder> · <ticket key>`, and one orchestration Run whose objective is
+  `<ticket key> <summary>`. The full issue link needs no Jira connection; add it to a worktree created without it with
+  `orca reference add`. When attaching still fails, keep the ticket key in the branch or display name and report the
+  failure. A member with a Git-only worktree has no Orca reference or display name: its branch carries the ticket key,
+  and the coordinator's status table and a message to the task's Run record its path and branch.
 - Before creating anything for a ticket, look for its group: `orca reference find <issue link> --json`, where a bare
   ticket key works only while `orca jira connection --json` reports `connected: true`, and, when that lists none,
   `orca worktree list --json` for a display name or branch that contains the exact ticket key, not a longer key that
-  begins with it. Find the Run with `orca orchestration run-list --json` by its objective: the ticket key, a space, and
-  the summary; a longer key that only begins with the same characters is another ticket. When no Run exists, the
-  coordinator creates it with `orca orchestration run-create --objective "<ticket key> <summary>" --json`.
-- Choose the branch and base for each other repository's member as in step 2 of cross-repository work. Create the
-  worktree without an agent under its repository's workspace with the standalone command
-  `orca worktree create --repo id:<repoId> --name <branch> --base-branch <base> --parent-worktree
-  id:<repoId>::<clone path> --reference <issue link> --json`, apply step 4 of cross-repository work, confirm the branch
-  in `orca worktree list`, and set the display name. Start the member once its branch is final.
-- When using the coordinator's native implementation subagent for a member, follow
-  [First terminal of a worktree used outside Orca terminals](cross-repository.md#first-terminal-of-a-worktree-used-outside-orca-terminals)
-  before launch. Set the model and effort on the launch and name the worktree in the assignment. Give the subagent no
-  agent terminal. The coordinator relays its questions, contracts, and results through the Run under the coordinator's
-  identity.
+  begins with it, and `git worktree list --porcelain` of each repository in the task for a branch with the exact key,
+  because a Git-only worktree is not in Orca's list. Find the Run with `orca orchestration run-list --json` by its
+  objective: the ticket key, a space, and the summary; a longer key that only begins with the same characters is
+  another ticket. When no Run exists, the coordinator creates it with
+  `orca orchestration run-create --objective "<ticket key> <summary>" --json`.
+- Choose the branch and base for each other repository's member as in step 2 of cross-repository work. When the
+  coordinator's native implementation subagent does the member's work, create its worktree with the standalone command
+  `git -C <clone path> worktree add <path> -b <branch> <base>` at a path outside every checkout, as "Session
+  placement" in [cross-repository work](cross-repository.md#session-placement) says, with no Orca workspace. Set the
+  model and effort on the launch and name the worktree path in the assignment. Give the subagent no agent terminal.
+  The coordinator relays its questions, contracts, and results through the Run under the coordinator's identity.
+- For a member that will run in an Orca worker session, create the worktree under its repository's workspace with the
+  standalone command `orca worktree create --repo id:<repoId> --name <branch> --base-branch <base> --parent-worktree
+  id:<repoId>::<clone path> --reference <issue link> --agent <host> --model <id> --effort <level> --json`, or with
+  `HEI5ENBUG_WORKSPACE_FOR=session` before it when the agent starts in a later step. Apply step 4 of cross-repository
+  work, confirm the branch in `orca worktree list`, and set the display name. Start the member once its branch is
+  final. When a Git-only member later needs an agent session, start it in that worktree as the case "The worktree has
+  no entry of its own" in cross-repository work says, without creating a second worktree.
 - Start an Orca worker session only when the user requests it or the work requires another execution environment.
   Start it as a worker of the Run so it can ask and report:
   `orca orchestration worker-start --worktree path:<worktree path> --agent <host> --model <id> --effort <level>
@@ -37,9 +44,9 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
   step 6 of cross-repository work does. A member makes a bounded change and reports through the Run, so `<id>` and
   `<level>` come from the implementation worker row of "Session placement" in
   [cross-repository work](cross-repository.md).
-- A later session that joins creates its worktree the same way with `--agent <host> --model <id> --effort <level>`
-  from the table in "Session placement", hands off as cross-repository work does, and tells the coordinator through
-  the Run.
+- A later session that joins creates its worktree the same way as an Orca worker member, with `--agent <host> --model
+  <id> --effort <level>` from the table in "Session placement", hands off as cross-repository work does, and tells the
+  coordinator through the Run.
 - Start a member only when it can finish its part without waiting on another member. When its part needs a contract,
   schema, API, or decision that another member has not shared in the Run yet, record that dependency in the status
   table. Create its worktree and start its work only once the item is shared in the Run. When working in parallel,
@@ -76,7 +83,7 @@ together, not Orca's lineage. A single-repository task follows [cross-repository
 ## Status
 
 - The coordinator keeps a table of the members: repository, worktree, branch, pull request, checks, and open blockers,
-  and for a member not started yet, the item it waits for.
+  and for a member not started yet, the item it waits for. For a Git-only member the worktree is its path.
 - It updates the table on events, such as `worker_done`, a question, or a shared change. It reads an Orca worker with
   `orca orchestration worker-read` only after a long silence and never polls continuously.
 - It never answers a member's approval prompt or a question meant for the user; it reports it to the user.

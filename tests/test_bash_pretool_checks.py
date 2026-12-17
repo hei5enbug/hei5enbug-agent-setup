@@ -568,18 +568,20 @@ def test_런처를_거친_합친_훅도_거부는_종료_상태_2와_통과는_�
     assert denied[1] == 2 and passed == ("", 0)
 
 
-def test_합친_훅은_오르카_터미널의_브랜치_워크트리_추가를_오르카_배치_검사로_막고_분리_확인과_오르카_밖은_통과시킨다(sandbox):
+def test_합친_훅은_오르카_터미널의_기록할_수_없는_워크트리_추가를_오르카_배치_검사로_막고_리터럴_단독_명령과_오르카_밖은_통과시킨다(sandbox):
     # given
-    command = "git -C /tmp/work/demo-a worktree add /tmp/work/demo-a-wt -b feature/ABC-1 origin/main"
+    literal = "git -C /tmp/work/demo-a worktree add /tmp/work/demo-a-wt -b feature/ABC-1 origin/main"
+    joined = "cd /tmp/work/demo-a && git worktree add /tmp/work/demo-a-wt -b feature/ABC-1 origin/main"
     detached = "git -C /tmp/work/demo-a worktree add --detach /tmp/work/scratch/wt HEAD"
     inside = {"ORCA_TERMINAL_HANDLE": "term_demo-a"}
     # when
-    denied = dispatcher_decision(sandbox.run("bash_pretool_checks.py", command, **inside))
-    allowed = [sandbox.run("bash_pretool_checks.py", detached, **inside), sandbox.run("bash_pretool_checks.py", command)]
+    denied = dispatcher_decision(sandbox.run("bash_pretool_checks.py", joined, **inside))
+    allowed = [sandbox.run("bash_pretool_checks.py", literal, **inside),
+               sandbox.run("bash_pretool_checks.py", detached, **inside), sandbox.run("bash_pretool_checks.py", joined)]
     # then
     assert "orca_placement_hook.py" in denied["denied"][0]
-    assert "orca worktree create --repo path:/tmp/work/demo-a --name demo-a-wt --branch feature/ABC-1" in denied["denied"][0]
-    assert allowed == [("", "", 0), ("", "", 0)]
+    assert "one literal creation command" in denied["denied"][0]
+    assert allowed == [("", "", 0), ("", "", 0), ("", "", 0)]
 
 
 def test_엔터워크트리_입력은_합친_훅_없이_오르카_배치_훅_자신의_등록으로_거부된다(sandbox):

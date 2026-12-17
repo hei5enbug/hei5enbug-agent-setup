@@ -10,7 +10,8 @@ the state file, in call order, with the caller's terminal handle. A state may al
 worker commits, pushes its branch, reports `worker_done` to the caller, and has its terminal released at once. A state
 key `kill_parent_on_close` makes the next `terminal close` end its parent process after the close, and the environment
 variable FAKE_ORCA_FAIL makes every call fail. A shell terminal may carry explicit `screen` and `stream` lists that
-replace what its prompt, history, and typed input would show. All data is fictional.
+replace what its prompt, history, and typed input would show. A state key `omittedHostIds` adds a `hostScope` with
+that list to every `terminal list`, as a machine with a paired server does. All data is fictional.
 """
 
 from __future__ import annotations
@@ -388,8 +389,11 @@ def run(words: list[str], options: dict[str, str], flags: set[str], state: dict)
     if command == "terminal list":
         selector = options.get("--worktree")
         target = resolve(state, selector)["id"] if selector else None
-        return {"terminals": [listed_terminal(item) for item in state["terminals"]
-                              if target is None or item["worktreeId"] == target]}
+        listed = {"terminals": [listed_terminal(item) for item in state["terminals"]
+                                if target is None or item["worktreeId"] == target]}
+        if "omittedHostIds" in state:
+            listed["hostScope"] = {"omittedHostIds": state["omittedHostIds"]}
+        return listed
     if command == "agent list":
         target = resolve(state, options.get("--worktree"))["id"]
         return {"agents": [item for item in state.get("agents", []) if item["worktreeId"] == target]}

@@ -13,33 +13,40 @@ workspace 아래에 두며, 다른 저장소의 worktree 아래에는 절대 두
 
 - 조정자는 작업을 시작하는 세션이며, 어디에서 실행되든 같다. 배포나 병합 순서는 어느 저장소가 먼저 배포되거나
   병합되어야 하는지에 따라 정하며, 조정자가 결정하지 않는다.
-- 조정자 자신의 worktree를 포함한 모든 구성원을 세 가지로 묶는다. `--reference <issue link>`, `<repository folder> · <ticket key>` 형식의
-  표시 이름, 목표가 `<ticket key> <summary>`인 orchestration Run 하나다. 전체 이슈 링크에는 Jira 연결이 필요 없으며,
-  이 옵션 없이 만든 worktree에는 `orca reference add`로 추가한다. 그래도 연결에 실패하면 브랜치나 표시 이름에 티켓
-  키를 남기고 실패를 보고한다.
+- Orca workspace가 있는 모든 구성원을, 조정자 자신의 worktree를 포함해 세 가지로 묶는다. `--reference <issue link>`,
+  `<repository folder> · <ticket key>` 형식의 표시 이름, 목표가 `<ticket key> <summary>`인 orchestration Run 하나다.
+  전체 이슈 링크에는 Jira 연결이 필요 없으며, 이 옵션 없이 만든 worktree에는 `orca reference add`로 추가한다. 그래도
+  연결에 실패하면 브랜치나 표시 이름에 티켓 키를 남기고 실패를 보고한다. Git 전용 worktree를 가진 구성원은 Orca
+  reference도 표시 이름도 없다. 티켓 키는 브랜치가 담고, 조정자의 상태 표와 작업의 Run에 보내는 메시지가 그 경로와
+  브랜치를 기록한다.
 - 티켓을 위해 무언가를 만들기 전에 그 그룹을 찾는다. `orca reference find <issue link> --json`을 실행한다. 티켓 키만
   사용하는 방식은 `orca jira connection --json`이 `connected: true`를 보고할 때만 동작한다. 아무것도 나열되지
   않으면 `orca worktree list --json`에서 표시 이름이나 브랜치에 정확한 티켓 키가 포함된 worktree를 찾는다. 그 키로
-  시작하는 더 긴 키는 제외한다. Run은 `orca orchestration run-list --json`에서 목표로 찾는다. 목표는 티켓 키, 공백,
+  시작하는 더 긴 키는 제외한다. Git 전용 worktree는 Orca 목록에 없으므로 작업에 포함된 각 저장소의
+  `git worktree list --porcelain`에서도 정확한 키가 든 브랜치를 찾는다. Run은 `orca orchestration run-list --json`에서 목표로 찾는다. 목표는 티켓 키, 공백,
   요약 순서이며, 같은 문자로 시작하기만 하는 더 긴 키는 다른 티켓이다. Run이 없으면 조정자가
   `orca orchestration run-create --objective "<ticket key> <summary>" --json`으로 만든다.
-- 다른 저장소 작업의 2단계에 따라 다른 각 저장소 구성원의 브랜치와 기준 브랜치를 정한다. 해당 저장소의 workspace 아래에
-  에이전트 없이 worktree를 만들려면 다음 명령만 단독으로 실행한다.
+- 다른 저장소 작업의 2단계에 따라 다른 각 저장소 구성원의 브랜치와 기준 브랜치를 정한다. 조정자의 내장 구현
+  서브에이전트가 구성원의 작업을 하면, 그 worktree는 [다른 저장소 작업](cross-repository.ko.md#세션-위치)의 "세션
+  위치"대로 단독 명령 `git -C <clone path> worktree add <path> -b <branch> <base>`로 모든 체크아웃 밖의 경로에
+  만들고 Orca workspace는 만들지 않는다. 실행할 때 모델과 effort를 지정하고, 배정에 worktree 경로를 명시한다.
+  서브에이전트에게 에이전트 터미널은 주지 않는다. 조정자가 자신의 이름으로 서브에이전트의 질문, 계약, 결과를 Run에
+  전달한다.
+- Orca worker 세션에서 실행할 구성원은 해당 저장소의 workspace 아래에 단독 명령
   `orca worktree create --repo id:<repoId> --name <branch> --base-branch <base> --parent-worktree
-  id:<repoId>::<clone path> --reference <issue link> --json`. 다른 저장소 작업의 4단계를 적용한 뒤
-  `orca worktree list`에서 브랜치를 확인하고 표시 이름을 설정한다. 브랜치가 확정된 뒤 구성원의 작업을 시작한다.
-- 구성원 작업에 조정자의 내장 구현 서브에이전트를 사용할 때는 실행 전에
-  [Orca 터미널 밖에서 작업할 worktree의 첫 터미널](cross-repository.ko.md#orca-터미널-밖에서-작업할-worktree의-첫-터미널)
-  규칙을 따른다. 실행할 때 모델과 effort를 지정하고, 배정에 worktree를 명시한다. 에이전트 터미널은 열지 않는다.
-  조정자가 자신의 이름으로 서브에이전트의 질문, 계약, 결과를 Run에 전달한다.
+  id:<repoId>::<clone path> --reference <issue link> --agent <host> --model <id> --effort <level> --json`으로
+  worktree를 만든다. 에이전트가 나중 단계에서 시작되면 이 명령 앞에 `HEI5ENBUG_WORKSPACE_FOR=session`을 붙인다. 다른
+  저장소 작업의 4단계를 적용한 뒤 `orca worktree list`에서 브랜치를 확인하고 표시 이름을 설정한다. 브랜치가 확정된 뒤
+  구성원의 작업을 시작한다. Git 전용 구성원이 나중에 에이전트 세션을 필요로 하면, 두 번째 worktree를 만들지 않고 다른
+  저장소 작업의 "그 worktree가 자기 항목이 없다" 경우대로 그 worktree에서 시작한다.
 - 사용자가 요청하거나 작업에 다른 실행 환경이 필요할 때만 Orca worker 세션을 시작한다. 질문과 보고를 할 수 있도록
   Run의 worker로 시작한다.
   `orca orchestration worker-start --worktree path:<worktree path> --agent <host> --model <id> --effort <level>
   --run <run id> --task-title "<ticket key> <repository>" --spec-file <brief file> --json`을 사용하고, 다른 저장소
   작업의 6단계대로 작업 요약을 쓴다. 구성원은 한정된 변경을 하고 Run으로 보고하므로 `<id>`와 `<level>`은
   [다른 저장소 작업](cross-repository.ko.md)의 "세션 위치"에 있는 구현 worker 행에서 가져온다.
-- 나중에 참여하는 세션은 같은 방식으로 "세션 위치"의 표에서 가져온 `--agent <host> --model <id> --effort <level>`을
-  붙여 worktree를 만들고, 다른 저장소 작업과 같은 방식으로
+- 나중에 참여하는 세션은 Orca worker 구성원과 같은 방식으로 "세션 위치"의 표에서 가져온
+  `--agent <host> --model <id> --effort <level>`을 붙여 worktree를 만들고, 다른 저장소 작업과 같은 방식으로
   인수인계하며, Run을 통해 조정자에게 알린다.
 - 다른 구성원을 기다리지 않고 자신의 부분을 끝낼 수 있을 때만 구성원을 시작한다. 다른 구성원이 Run에 아직 공유하지 않은
   계약, 스키마, API, 결정이 필요하면 상태 표에 기다리는 항목을 적는다. 그 항목이 Run에 공유된 뒤에만 worktree를
@@ -75,7 +82,7 @@ workspace 아래에 두며, 다른 저장소의 worktree 아래에는 절대 두
 ## 상태
 
 - 조정자는 구성원 표를 유지한다. 저장소, worktree, 브랜치, pull request, 검사, 미해결 차단 요인을 담고,
-  아직 시작하지 않은 구성원은 무엇을 기다리는지도 적는다.
+  아직 시작하지 않은 구성원은 무엇을 기다리는지도 적는다. Git 전용 구성원의 worktree는 그 경로다.
 - `worker_done`, 질문, 공유된 변경 같은 이벤트가 생기면 표를 갱신한다. Orca worker에게서 오랫동안 소식이 없을 때만
   `orca orchestration worker-read`로 상태를 확인하고, 계속 폴링하지 않는다.
 - 구성원의 승인 창이나 사용자에게 한 질문에 대신 답하지 않는다. 사용자에게 보고한다.

@@ -120,7 +120,7 @@
   `worker-start`에 `--on`을 붙여 바로 재시도한다. 이때는 환경을 따로 조회하지 않는다. 그 밖의 경우에는
   해당 환경에서 `orca repo list`와 `orca worktree list`로 정확한 클론과 workspace를 찾는다.
 - SSH에서는 `orca project setups --host ssh:<id>`로 준비된 프로젝트를 고르고, 필요하면
-  `orca worktree create --project <project> --host ssh:<id>`로 자식 worktree를 만든다. 셸이 SSH 호스트에서 돌도록
+  `orca worktree create --project <project> --host ssh:<id> --json`만 단독으로 실행해 자식 worktree를 만든다. 셸이 SSH 호스트에서 돌도록
   `orca terminal create --worktree <exact SSH workspace selector>`를 쓴다.
   `orca worktree ps --environment local --json`으로 workspace를 찾는다. 결과 행의 `hostId`가 선택한 호스트의
   `selector`에 있는 `ssh:<id>`와 일치하는지 확인한다. 세션을 시작할 때는 `address.worktree`에서 호스트가 명시된

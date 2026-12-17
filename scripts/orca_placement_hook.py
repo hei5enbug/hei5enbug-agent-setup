@@ -16,6 +16,11 @@ lists. It denies `orca worktree set --display-name <name>` on a worktree that `o
 another worktree lets the command pass. The input is parsed only when its raw text contains orca and a word one of
 those rules needs, or EnterWorktree.
 
+It denies an `orca worktree create` for this machine that shows no need for a workspace (`--agent`, a
+`HEI5ENBUG_WORKSPACE_FOR=session` or `user` prefix, or another host) with the equivalent `git worktree add`, and, in an
+Orca terminal, a `git worktree add` or `orca worktree create` that `worktree_creation_form.py` calls unrecordable, or
+whose destination path exists. That module also decides the form for the cleanup recorder.
+
 A session start that names no model, or names Fable or Astra while the user's latest prompt does not name that
 model, is denied with the model and effort to use by role; `orca_session_model.py` holds that rule.
 """
@@ -35,14 +40,16 @@ import orca_placement_memory
 import orca_session_model
 from orca_workspace_name import repository_label
 from required_checks_hook import ASSIGNMENT, WRAPPERS, command_of, segments_of
+from worktree_creation_form import (  # noqa: F401  (orca_arguments is imported from here by other hooks)
+    git_worktree_add as recordable_git_add, is_worktree_create, orca_arguments, standalone_orca_create, workspace_need,
+)
 
-ORCA_PROGRAMS = frozenset({"orca", "orca-dev", "orca-ide"})
 HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 MAX_TEXTS = 64
 AGENT_PROGRAMS = frozenset({"claude", "codex"})
 PREFILTER_WORDS = (
     "no-parent", "new-top-level", "--agent", "worker-start", "--command", "completed", "parent-worktree",
-    "display-name",
+    "display-name", "create",
 )
 NAME_SEPARATOR = " \u00b7 "
 GIT_TIMEOUT_SECONDS = 2
@@ -70,9 +77,10 @@ PARENT_REASON = (
     "`instructions/orca-groups.md` says."
 )
 ENTER_REASON = (
-    "Blocked: a worktree made with EnterWorktree is one Orca never lists. Create it through Orca so the sidebar and "
-    "the board show it: `orca worktree create --repo path:<repo> --name <branch> --base-branch <base> "
-    "--parent-worktree active --json`, then work in the path it returns; to continue in an existing worktree, call "
+    "Blocked: a worktree made with EnterWorktree is one the hooks never record, so the cleanup never finds it. "
+    "Create it alone, with literal values: `git -C <repo> worktree add <path outside every checkout> -b <branch> "
+    "<base>`, then work in that path. Use `orca worktree create ... --agent <host> --model <id> --effort <level> "
+    "--json` instead only when an agent session will run there. To continue in an existing worktree, call "
     "EnterWorktree with its `path`."
 )
 MAIN_CLONE_REASON = (
@@ -80,31 +88,35 @@ MAIN_CLONE_REASON = (
     "only be {allowed}. Label this session with `orca terminal rename "
     "--terminal \"$ORCA_TERMINAL_HANDLE\" --title \"<ticket key> <short summary>\" --json` instead."
 )
-BRANCH_WORKTREE_REASON = (
-    "Blocked: `git worktree add` creates a worktree that Orca never lists, so the cleanup rules never see it. "
-    "Create it through Orca: `{command}`; Orca chooses the folder, so `{path}` is used only as the worktree name. "
-    "For a temporary check with no branch, use `git worktree add --detach <path> <commit>`."
+GIT_FORM_REASON = (
+    "Blocked: the hooks record a worktree only from one literal creation command, and this form they cannot record, "
+    "so the cleanup would never find the worktree. Run the creation alone with literal values, as `git [-C <repo>] "
+    "worktree add <path> [-b <branch>] [<commit>]`: no `cd`, `&&`, `;`, pipe, redirect, variable, or substitution "
+    "before, after, or inside it, and an option only from `git worktree add`'s own list."
 )
-EXISTING_BRANCH_WORKTREE_REASON = (
-    "Blocked: `git worktree add` creates a worktree that Orca never lists, so the cleanup rules never see it. "
-    "`orca worktree create` cannot check out the existing branch `{branch}`: its `--branch` names a new branch, and "
-    "a taken name gets a numeric suffix. To keep `{branch}`, run `git switch {branch}` in a worktree Orca lists where "
-    "it is not checked out, or for a temporary check of its code use `git worktree add --detach {path} {branch}`."
+ORCA_FORM_REASON = (
+    "Blocked: the hooks record a workspace and its first terminal only from one literal creation command, and this "
+    "form they cannot record, so the cleanup would never find them. Run `orca worktree create ... --json` alone with "
+    "literal values: no `cd`, `&&`, `;`, pipe such as `| jq`, redirect, variable, or substitution before, after, or "
+    "inside it. Read the result from its own output."
+)
+PATH_EXISTS_REASON = (
+    "Blocked: `{path}` already exists, even if it is an empty folder, so the hooks cannot show that this command "
+    "created it and would never remove it. Run the command with a path that does not exist."
+)
+NO_WORKSPACE_REASON = (
+    "Blocked: this `orca worktree create` adds an Orca workspace with a blank first tab, and nothing shows that an "
+    "agent session will run there. For a worktree that only this session, its native subagents, or scripts that open "
+    "no Orca terminal work in, create it with Git, alone and with literal values: `{command}`. Create the workspace "
+    "only when it holds a session: add `--agent <host> --model <id> --effort <level>`, or prefix the same command with "
+    "`HEI5ENBUG_WORKSPACE_FOR=session` when an agent session starts there in a later step, or with "
+    "`HEI5ENBUG_WORKSPACE_FOR=user` when the user asked for the workspace. A command for another host passes as it is."
 )
 GIT_OPTIONS_WITH_VALUE = frozenset({"-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix"})
 COMPLETED_REASON = (
     "Blocked: this worktree is not done, so it cannot be marked completed: {remaining}. Commit and push the work, "
     "or keep the status unchanged; set `completed` only when no change of the task is left."
 )
-
-
-def orca_arguments(tokens: list[str]) -> list[str] | None:
-    index = 0
-    while index < len(tokens) and (ASSIGNMENT.match(tokens[index]) or tokens[index] in WRAPPERS):
-        index += 1
-    if index >= len(tokens) or os.path.basename(tokens[index]) not in ORCA_PROGRAMS:
-        return None
-    return tokens[index + 1 :]
 
 
 def creates_top_level_worktree(tokens: list[str]) -> bool:
@@ -520,47 +532,68 @@ def git_worktree_add(tokens: list[str], cwd: str) -> tuple[str, list[str]] | Non
     return repository, tokens[index + 2 :]
 
 
-def branch_worktree_denial(tokens: list[str], cwd: str) -> str | None:
-    """Return the denial for a `git worktree add` without `--detach`, naming the equivalent `orca worktree create`."""
-    parsed = git_worktree_add(tokens, cwd)
-    if parsed is None:
+def is_help(arguments: list[str]) -> bool:
+    return "--help" in arguments or "-h" in arguments
+
+
+def git_add_denial(command: str, cwd: str) -> str | None:
+    """Return the denial for a `git worktree add` the hooks cannot record, or whose destination path already exists."""
+    adds = (git_worktree_add(tokens, cwd) for text in texts_to_check(command) for tokens in segments_of(text))
+    if not any(parsed is not None and not is_help(parsed[1]) for parsed in adds):
         return None
-    repository, arguments = parsed
-    branch: str | None = None
-    positional: list[str] = []
-    index = 0
-    while index < len(arguments):
-        token = arguments[index]
-        if token == "--detach":
-            return None
-        if token == "--":
-            positional.extend(arguments[index + 1 :])
-            break
-        if token in ("-b", "-B") and index + 1 < len(arguments):
-            branch, index = arguments[index + 1], index + 1
-        elif token[:2] in ("-b", "-B") and len(token) > 2 and not token.startswith("--"):
-            branch = token[2:]
-        elif token == "--reason":
-            index += 1
-        elif not token.startswith("-"):
-            positional.append(token)
-        index += 1
-    if not positional:
-        return None
-    path, commit = positional[0], positional[1] if len(positional) > 1 else None
-    existing = branch is None and commit is not None
-    if existing and git_output(repository, "rev-parse", "--verify", "--quiet", f"refs/heads/{commit}"):
-        return EXISTING_BRANCH_WORKTREE_REASON.format(branch=shlex.quote(commit), path=shlex.quote(path))
-    command = ["orca", "worktree", "create", "--repo", f"path:{repository}",
-               "--name", os.path.basename(path.rstrip("/")) or path]
-    if existing and git_output(repository, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{commit}"):
-        branch, commit = commit, f"origin/{commit}"
-    if branch:
-        command += ["--branch", branch]
-    if commit:
-        command += ["--base-branch", commit]
-    command += ["--parent-worktree", f"path:{repository}", "--json"]
-    return BRANCH_WORKTREE_REASON.format(command=shlex.join(command), path=path)
+    recordable = recordable_git_add(command, cwd)
+    if recordable is None:
+        return GIT_FORM_REASON
+    if os.path.lexists(recordable["path"]):
+        return PATH_EXISTS_REASON.format(path=recordable["path"])
+    return None
+
+
+def repository_path(selector: str) -> str | None:
+    if selector.startswith("path:"):
+        return selector[len("path:") :] or None
+    if selector.startswith("id:") and "::" in selector:
+        return selector.split("::", 1)[1] or None
+    return None
+
+
+def git_equivalent(arguments: list[str]) -> str:
+    """Return the `git worktree add` command that makes the worktree an `orca worktree create` command names."""
+    clone = repository_path(routing_value(arguments, "--repo"))
+    name = routing_value(arguments, "--name")
+    branch = routing_value(arguments, "--branch") or name
+    base = routing_value(arguments, "--base-branch")
+    path = "<path outside every checkout>"
+    if clone and name:
+        path = shlex.quote(f"{clone.rstrip('/')}-{name.replace('/', '-')}")
+    command = ["git", "-C", shlex.quote(clone) if clone else "<clone path>", "worktree", "add", path,
+               "-b", shlex.quote(branch) if branch else "<branch>"]
+    return " ".join([*command, shlex.quote(base)] if base else command)
+
+
+def shows_workspace_need(tokens: list[str], arguments: list[str]) -> bool:
+    """Report whether an `orca worktree create` shows an agent session, a user request, or another host."""
+    return (
+        option_after(arguments, "--agent") is not None
+        or workspace_need(tokens) is not None
+        or launch_target(arguments)[0] != "local"
+        or any(token.partition("=")[0] == "--pairing-code" for token in arguments)
+        or (any(token.partition("=")[0] in ("--project", "--project-host-setup") for token in arguments)
+            and not routing_value(arguments, "--host"))
+        or any(token.partition("=")[0] in ("--retry-request", "--retry-launch") for token in arguments)
+    )
+
+
+def orca_create_denial(segments: list[list[str]], command: str) -> str | None:
+    """Return the denial for an `orca worktree create` that shows no need for a workspace, or that cannot be recorded."""
+    creates = [(tokens, arguments) for tokens in segments if (arguments := orca_arguments(tokens)) is not None
+               and is_worktree_create(arguments) and not is_help(arguments)]
+    for tokens, arguments in creates:
+        if not shows_workspace_need(tokens, arguments):
+            return NO_WORKSPACE_REASON.format(command=git_equivalent(arguments))
+    if creates and os.environ.get("ORCA_TERMINAL_HANDLE") and standalone_orca_create(command) is None:
+        return ORCA_FORM_REASON
+    return None
 
 
 def split_heredocs(text: str) -> tuple[str, list[str]]:
@@ -668,10 +701,7 @@ def main() -> int:
         return 0
     if "worktree" in raw and "add" in raw and os.environ.get("ORCA_TERMINAL_HANDLE"):
         command = command_of(raw)
-        cwd = event_cwd(raw)
-        reason = command and next((
-            r for text in texts_to_check(command) for tokens in segments_of(text)
-            if (r := branch_worktree_denial(tokens, cwd))), None)
+        reason = command and git_add_denial(command, event_cwd(raw))
         if reason:
             deny(reason)
             return 0
@@ -690,6 +720,9 @@ def main() -> int:
         return 0
     if any(parent_denial(tokens, cwd) for tokens in segments):
         deny(PARENT_REASON)
+        return 0
+    if reason := orca_create_denial(segments, command):
+        deny(reason)
         return 0
     launches = session_launches(segments)
     reason = orca_placement_memory.memory_reason([target for target, _ in launches], MEMORY_REASON) if launches else None
