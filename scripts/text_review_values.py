@@ -39,7 +39,9 @@ draft already shows, or that gives a value the reader does not need to decide or
 time, a date range, a data cutoff, a duration, or a count. This item takes precedence over the unclear-point rule: \
 when a value is unclear or inexact and this item would drop it, report it as removable, never as an open-question or \
 missing finding that asks for more detail, and never ask for an exact date, cutoff, or window the reader does not \
-need. A rule constant such as a threshold, a value an example needs, and a time or count that is itself the subject \
+need. A period stated in words, such as "through January, except for item B", is enough unless a sentence of the \
+draft draws a conclusion from the exact dates; never ask for the period of an excepted item or whether two items \
+cover comparable periods. A rule constant such as a threshold, a value an example needs, and a time or count that is itself the subject \
 of the text stay in prose where the sentence needs them, even when a table, list, or figure shows the same value. \
 An observation window, counting unit, aggregation, or cutoff that another rule requires belongs once where the \
 value is shown, in the table, the list, or the caption of the table or figure; report a sentence that repeats it \

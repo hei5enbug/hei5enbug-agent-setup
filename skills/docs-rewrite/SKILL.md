@@ -93,7 +93,9 @@ it. Leaving awkward text intact is the correct outcome; changing its meaning is 
   "확인을 진행하다" to "확인하다", "보여지다" to "보인다".
 - Fixing particles, endings, spacing, and spelling.
 - Deleting a repetition only when two passages state exactly the same thing. If any part of the
-  meaning differs, keep both.
+  meaning differs, keep both. A sentence that only restates what an adjacent table or figure of the same document
+  shows is such a repetition: read the figure, keep the table or figure, delete the sentence, and count its claims
+  in the table or figure in the claim check. Keep the sentence when the figure cannot be read.
 - Splitting paragraphs, and moving the conclusion ahead of its supporting detail.
 - Converting to a list when the source holds two or more independent matters.
 - Converting to a table when three or more items share three or more common comparison dimensions.
