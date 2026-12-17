@@ -2081,7 +2081,7 @@ def validate(model, approved):
 
 gated = REGISTRY['pins']['gpt-astra']
 with patch('plugin_toggles.host_catalog', return_value=({gated: {}}, None)):
-    print(json.dumps([validate('gpt-6.1-sol', False), validate('gpt-6.2-sol', False),
+    print(json.dumps([validate('gpt-6.1-sol', False), validate('gpt-6.1-terra', False),
                       validate(gated, False), validate(gated, True)]))
 """
         with tempfile.TemporaryDirectory() as tmp:
