@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 from dataclasses import dataclass
@@ -57,6 +58,24 @@ def hosting_repo(url):
     return None
 
 
+def repository_identity(url, base):
+    """Name the repository behind a remote URL so HTTPS and SSH forms of one repository compare equal."""
+    hosted = hosting_repo(url)
+    if hosted:
+        return hosted.lower()
+    try:
+        if "://" in url:
+            parsed = urlsplit(url)
+            where = f"{(parsed.hostname or '').lower()}/{parsed.path.strip('/')}"
+        else:
+            scp = re.fullmatch(r"(?:[^@/:]+@)?([a-zA-Z0-9.-]+):(/?[^:]+)", url)
+            where = (f"{scp[1].lower()}/{scp[2].strip('/')}" if scp
+                     else os.path.realpath(os.path.join(base, url)))
+    except ValueError:
+        where = url
+    return where.removesuffix(".git")
+
+
 class Repository:
     """Reuse one fetch and one remote default lookup per remote for the lifetime of a scan."""
 
@@ -98,14 +117,29 @@ class Repository:
             raise GitError(f"could not resolve the default branch of {remote}")
         return self.defaults[remote]
 
-    def pull_request(self, branch, remote):
+    def remote_url(self, remote):
+        return self.read("remote", "get-url", "--", remote).strip()
+
+    def fork_pair(self, remotes):
+        """Return the fork's URL when `origin` and `upstream` name different repositories, else None."""
+        if "origin" not in remotes or "upstream" not in remotes:
+            return None
+        fork = self.remote_url("origin")
+        if repository_identity(fork, self.path) == repository_identity(self.remote_url("upstream"), self.path):
+            return None
+        return fork
+
+    def pull_request(self, branch, remote, owner=None):
+        """Look the branch's PR up in `remote`'s repository, by `owner:branch` when the branch lives in a fork."""
         if not branch:
             return {}
-        url = self.read("remote", "get-url", "--", remote).strip()
-        repo = hosting_repo(url)
+        repo = hosting_repo(self.remote_url(remote))
         if repo is None:
             return {}
-        code, out, _ = self.runner(["gh", "pr", "view", "--repo", repo, "--json", "baseRefName,state", "--", branch])
+        head = branch
+        if owner is not None:
+            head = f"{owner}:{branch}"
+        code, out, _ = self.runner(["gh", "pr", "view", "--repo", repo, "--json", "baseRefName,state", "--", head])
         if code:
             return {}
         try:
@@ -114,9 +148,22 @@ class Repository:
             return {}
         return pr if isinstance(pr, dict) else {}
 
+    def resolve_fork_base(self, branch, fork_url) -> Base:
+        """In a fork clone, take the base from `upstream` only and never fall back to the fork."""
+        self.fetch("upstream")
+        fork = hosting_repo(fork_url)
+        owner = fork.split("/")[1] if fork else None
+        pr = self.pull_request(branch, "upstream", owner) if owner else {}
+        target = pr.get("baseRefName") or self.default_branch("upstream")
+        ref = f"refs/remotes/upstream/{target}"
+        return Base("upstream", ref, self.oid(ref), pr.get("state"))
+
     def resolve_base(self, branch: str | None = None) -> Base:
         """Return the PR target or remote default. Raise GitError when Git cannot resolve it."""
         remotes = self.read("remote").splitlines()
+        fork_url = self.fork_pair(remotes)
+        if fork_url is not None:
+            return self.resolve_fork_base(branch, fork_url)
         remote = "origin" if "origin" in remotes else remotes[0] if len(remotes) == 1 else None
         if branch:
             code, configured, _ = self.command("config", "--get", f"branch.{branch}.remote")

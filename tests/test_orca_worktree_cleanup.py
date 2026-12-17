@@ -1085,3 +1085,79 @@ def test_목표를_보고한_자식은_시작_세션의_다음_턴_없이_종료
     assert (handle in world.terminals()) is not owned
     assert bool(world.local_branch(wt)) is not owned
     assert BRANCH in world.remote_branch()
+
+
+def make_fork_clone(world) -> Path:
+    """Give demo-b an `upstream` remote that names another repository, so `origin` is a fork of it."""
+    clone = world.work / "demo-b"
+    upstream = world.work / "demo-b-upstream.git"
+    shutil.copytree(world.work / "demo-b-origin.git", upstream)
+    git(clone, "remote", "add", "upstream", str(upstream))
+    git(clone, "fetch", "-q", "upstream")
+    return clone
+
+
+def squash_into_upstream(world, wt) -> None:
+    """Merge the work into `upstream/main` only, leaving the fork's `origin/main` without it."""
+    clone = world.work / "demo-b"
+    branch = wt["branch"].removeprefix("refs/heads/")
+    git(clone, "fetch", "-q", "origin")
+    git(clone, "switch", "-q", "-c", "maintainer-main", "upstream/main")
+    git(clone, "merge", "--squash", f"origin/{branch}")
+    git(clone, "-c", "user.name=Demo", "-c", "user.email=demo@example.com", "commit", "-qm", "Squash")
+    git(clone, "push", "-q", "upstream", "maintainer-main:main")
+    git(clone, "switch", "-q", "main")
+    git(clone, "branch", "-q", "-D", "maintainer-main")
+    assert git(clone, "rev-parse", "origin/main") != git(clone, "rev-parse", "upstream/main")
+
+
+def test_포크_클론에서_업스트림에만_병합된_작업의_워크트리와_로컬_브랜치를_지운다(world):
+    """Regression: the hook judged against origin/main, so work merged only into upstream stayed forever."""
+    # given
+    make_fork_clone(world)
+    wt = world.r1(merged=False)
+    squash_into_upstream(world, wt)
+    # when
+    world.end_turn()
+    # then
+    assert not world.present(wt) and not world.local_branch(wt)
+    assert any("upstream/main" in item["text"] for item in world.result()["notices"])
+
+
+def test_포크_클론에서_포크_기본_브랜치에만_병합된_작업은_내용_검사로_지킨다(world):
+    """The owner decided that work only in the fork's default branch may still go upstream, so the worktree stays."""
+    # given
+    make_fork_clone(world)
+    wt = world.r1()
+    # when
+    world.end_turn()
+    # then
+    assert world.present(wt) and world.reasons()["1"] == "content"
+
+
+def test_포크_클론에서_업스트림_가져오기가_실패하면_포크에_작업이_있어도_지킨다(world):
+    """Regression guard: a failed upstream fetch never falls back to origin, so the check is unreadable."""
+    # given
+    clone = make_fork_clone(world)
+    wt = world.r1()
+    git(clone, "remote", "set-url", "upstream", str(world.work / "missing.git"))
+    # when
+    world.end_turn()
+    # then
+    assert world.present(wt) and world.reasons()["1"] == "fetch"
+
+
+def test_포크_클론에서_포크로_푸시하지_않은_커밋이_있으면_업스트림에_병합돼_있어도_지킨다(world):
+    """The push check keeps using the branch's tracking branch in the fork."""
+    # given
+    make_fork_clone(world)
+    wt = world.r1(merged=False)
+    squash_into_upstream(world, wt)
+    path = Path(wt["path"])
+    (path / "more.txt").write_text("m", encoding="utf-8")
+    git(path, "add", "-A")
+    git(path, "-c", "user.name=D", "-c", "user.email=d@example.com", "commit", "-q", "-m", "more")
+    # when
+    world.end_turn()
+    # then
+    assert world.present(wt) and world.reasons()["1"] == "unpushed"

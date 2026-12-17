@@ -378,9 +378,12 @@ record, the original host and PTY, and a single terminal in the new worktree.
 
 The run applies [the cleanup contract](../instructions/orca-worktree-status.md#cleanup-when-the-task-ends).
 It uses `scripts/git_content_check.py` to fetch each remote once per repository and check the fetched PR target
-or remote default for merged content. A pushed branch that still has unmerged work stays. When the upstream is
-gone, merged content can still qualify an item. Before closing shells, it checks the workspace's agents, every
-Dispatch, and the remaining terminals. A worktree can contain only ignored paths matching
+or remote default for merged content. In a fork clone, meaning one whose `origin` and `upstream` URLs name different
+repositories, the remote is `upstream` and the pull request is looked up there by the fork owner and branch name.
+Work only in the fork's default branch fails the content check, and an unreadable `upstream` keeps the item. The
+push check still uses the branch's own tracking branch. A pushed branch that still has unmerged work stays.
+When the upstream is gone, merged content can still qualify an item. Before closing shells, it checks the workspace's
+agents, every Dispatch, and the remaining terminals. A worktree can contain only ignored paths matching
 `__pycache__`, `.pytest_cache`, `node_modules`, `build`, `dist`, `.gradle`, and `*.tsbuildinfo`. After closing
 eligible shells, it checks processes and listeners and confirms that the checkout and its contents still match.
 It checks that no worktree uses the local branch before deleting its ref with the verified commit as the expected

@@ -287,3 +287,76 @@ def test_git_failure_is_offered_without_removal(rig, capsys):
     assert (row["branch"], row["decision"]) == (branch, "ask")
     assert row["checks"]["content"]["status"] == "unreadable"
     assert branch in sh(rig.checkout, "branch", "--list")
+
+
+def fork_rig(rig):
+    """Make `origin` a fork of a second repository, added as `upstream`."""
+    upstream = rig.root / "upstream.git"
+    shutil.copytree(rig.origin, upstream)
+    sh(rig.checkout, "remote", "add", "upstream", str(upstream))
+    sh(rig.checkout, "fetch", "-q", "upstream")
+
+
+def squash_into_upstream(rig, branch):
+    sh(rig.checkout, "switch", "-q", "-c", "maintainer-main", "upstream/main")
+    sh(rig.checkout, "merge", "--squash", branch)
+    sh(rig.checkout, "commit", "-q", "-m", f"Squash {branch}")
+    sh(rig.checkout, "push", "-q", "upstream", "maintainer-main:main")
+    sh(rig.checkout, "switch", "-q", "main")
+    sh(rig.checkout, "branch", "-q", "-D", "maintainer-main")
+
+
+def test_fork_clone_branch_merged_only_into_upstream_is_removed(rig, capsys):
+    """포크 클론에서 업스트림에만 병합된 브랜치는 업스트림 기준으로 확인해 삭제한다. 예전에는 origin/main 기준이라 남았다."""
+    # given
+    branch = "feature/demo-fork"
+    rig.branch(branch)
+    sh(rig.checkout, "push", "-q", "-u", "origin", branch)
+    fork_rig(rig)
+    squash_into_upstream(rig, branch)
+    # when
+    report = rig.overview(capsys, "--cleanup-safe")
+    # then
+    row, = report["cleanup"]
+    assert (row["branch"], row["decision"]) == (branch, "removed")
+    assert row["checks"]["content"]["value"]["base"] == "refs/remotes/upstream/main"
+    assert branch not in sh(rig.checkout, "branch", "--list")
+
+
+def test_fork_clone_branch_merged_only_into_fork_default_branch_stays(rig, capsys):
+    """포크의 기본 브랜치에만 병합된 브랜치는 업스트림에 아직 가야 할 수 있어 내용 검사에서 실패하고 남는다."""
+    # given
+    branch = "feature/demo-fork-only"
+    rig.branch(branch)
+    sh(rig.checkout, "push", "-q", "-u", "origin", branch)
+    fork_rig(rig)
+    sh(rig.checkout, "merge", "-q", "--squash", branch)
+    sh(rig.checkout, "commit", "-q", "-m", "Squash into the fork")
+    sh(rig.checkout, "push", "-q", "origin", "main")
+    # when
+    report = rig.overview(capsys, "--cleanup-safe")
+    # then
+    row, = report["cleanup"]
+    assert (row["branch"], row["decision"]) == (branch, "ask")
+    assert row["checks"]["content"]["status"] == "fail"
+    assert branch in sh(rig.checkout, "branch", "--list")
+
+
+def test_fork_clone_with_failed_upstream_fetch_keeps_branch(rig, capsys):
+    """업스트림 가져오기가 실패하면 origin으로 넘어가지 않고 읽지 못함으로 남긴다."""
+    # given
+    branch = "feature/demo-fork-fetch"
+    rig.branch(branch)
+    sh(rig.checkout, "push", "-q", "-u", "origin", branch)
+    fork_rig(rig)
+    sh(rig.checkout, "merge", "-q", "--squash", branch)
+    sh(rig.checkout, "commit", "-q", "-m", "Squash into the fork")
+    sh(rig.checkout, "push", "-q", "origin", "main")
+    sh(rig.checkout, "remote", "set-url", "upstream", str(rig.root / "missing.git"))
+    # when
+    report = rig.overview(capsys, "--cleanup-safe")
+    # then
+    row, = report["cleanup"]
+    assert (row["branch"], row["decision"]) == (branch, "ask")
+    assert row["checks"]["content"]["status"] == "unreadable"
+    assert branch in sh(rig.checkout, "branch", "--list")

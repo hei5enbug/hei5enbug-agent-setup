@@ -70,7 +70,10 @@ removing its worktree or marking it `completed`.
 A worktree or local branch is finished when these checks pass. Keep the item if a required check cannot be read.
 
 1. Fetch the remote once and use its fetched PR target as the base, or the fetched remote default branch when
-   the PR cannot be read. Confirm that the base contains all of the item's work, including equivalent commits
+   the PR cannot be read. In a clone with remotes `origin` and `upstream` whose URLs name different repositories (a
+   fork clone), the remote is `upstream`, the PR is the one from the fork owner's branch in the `upstream` repository,
+   and the check never falls back to `origin`: when `upstream` cannot be fetched or read, the check is unreadable and
+   the item stays. Confirm that the base contains all of the item's work, including equivalent commits
    and squash merges. A readable PR must be closed or merged. When an upstream exists, confirm it contains the
    branch's tip. A missing upstream leaves the content check in force. For an Orca worktree, run
    `python3 <plugin-root>/skills/orca-session-cleanup/scripts/cleanup_checks.py --worktree-id <id> --no-agent`
