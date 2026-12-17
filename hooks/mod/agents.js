@@ -1,5 +1,6 @@
 import { atom, read, update } from "claude-code";
-import { callEffortFor, claudeModelId, claudeRolePins, effortAllowed, modelRegistry, requestedPin, userRequest, workerPolicy } from "./registry.js";
+import { judgeCall } from "./call-gate.js";
+import { callEffortFor, claudeModelId, claudeRolePins, effortAllowed, mergeRequest, modelRegistry, requestedPin, userRequest, workerPolicy } from "./registry.js";
 
 const WORKER_AGENT = "hei5enbug-agent-setup:worker";
 const HIDDEN_AGENTS = /^(general-purpose|explore|plan|claude)$/i;
@@ -93,6 +94,24 @@ async function recordRequest($, e) {
   const earlier = await sessionRequest($);
   const unchanged = request.models.length === 0 && request.efforts.length === 0 && earlier === NO_REQUEST;
   if (!unchanged) await saveRequest($, request);
+}
+
+function answeredText(result) {
+  const record = isRecord(result?.result) ? result.result : {};
+  const answers = isRecord(record.answers) ? Object.values(record.answers) : [];
+  return [...answers, record.response].filter((text) => typeof text === "string").join("\n");
+}
+
+async function recordAnswer($, e, next) {
+  const result = await next(e);
+  if (e.agentId !== undefined || result.deny !== undefined || result.isError === true) return result;
+  try {
+    const added = userRequest(await modelRegistry($), answeredText(result));
+    if (added.models.length > 0 || added.efforts.length > 0) await saveRequest($, mergeRequest(await sessionRequest($), added));
+  } catch (error) {
+    $.ui.log(`hei5enbug-agent-setup could not record the model named in a dialog answer: ${error}`, { to: "debug" });
+  }
+  return result;
 }
 
 async function sessionEntries($) {
@@ -217,6 +236,14 @@ async function pinSpawn($, e, next, unrecorded, options) {
   const kept = await resumedPin($, e);
   const request = kept === undefined ? await sessionRequest($) : NO_REQUEST;
   const requested = kept === undefined ? requestedPin(registry, e.model, request, declared.primary) : undefined;
+  const called = requested === undefined && policy !== undefined ? await workerCallPin($, registry, policy, e) : {};
+  const gate = kept !== undefined || called.deny !== undefined
+    ? { pin: kept ?? declared.primary, requested: false }
+    : judgeCall(registry, {
+      root: $.plugin.root, agent: e.subagentType, declared, called, requested, request,
+      model: e.model, effort: callEfforts.get(e.tool_use_id), routedByPolicy: policy !== undefined,
+    });
+  if (gate.deny !== undefined) return { deny: gate.deny };
   const explicitOverride = requested !== undefined && request.models.includes(requested.model);
   if (!explicitOverride && (policy?.setting === "codex" || policy?.setting === "sol")) {
     return { deny: `implementation_worker=${policy.setting} selects GPT. Use the implementation role runner with --worker-cell.` };
@@ -234,9 +261,8 @@ async function pinSpawn($, e, next, unrecorded, options) {
     }
     return { deny: fallbackDenial($.plugin.root, e.subagentType, declared.access) };
   }
-  const called = requested === undefined && policy !== undefined ? await workerCallPin($, registry, policy, e) : {};
   if (called.deny !== undefined) return { deny: called.deny };
-  const pin = kept ?? requested ?? called.pin ?? declared.primary;
+  const pin = kept ?? gate.pin;
   const result = await next({ ...e, model: pin.model });
   if (policy !== undefined && policy.setting !== "auto" && modelUnavailable(result.deny, pin.model)) {
     return { deny: `${result.deny}. Stop and report the fixed model ${pin.model}; retry only that model or change the option explicitly.` };
@@ -252,7 +278,7 @@ async function pinSpawn($, e, next, unrecorded, options) {
       model: pin.model,
       effort: carried ?? pin.effort,
       ...(carried === undefined ? {} : { call_effort: carried }),
-      ...(requested === undefined ? {} : { requested: true }),
+      ...(gate.requested ? { requested: true } : {}),
       toolUseId: e.tool_use_id,
     });
   } catch {
@@ -323,6 +349,8 @@ export function registerRolePinning(on, options) {
     if (entry?.mismatch !== true) return result;
     return replacedAgentResult(result);
   }).catch(($, e, next) => next(e));
+
+  on("tool.call", { tool: "AskUserQuestion" }, recordAnswer).catch(($, e, next) => next(e));
 
   on("turn.complete", async ($, e, next) => {
     if (e.agentId !== undefined && e.reason === "error" && (await findByAgent($, e.agentId)) !== undefined) {

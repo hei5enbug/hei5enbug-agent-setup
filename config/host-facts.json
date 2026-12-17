@@ -1911,6 +1911,19 @@
       "lines": [
         {"file": "scripts/text_review_figures.py", "contains": "IMAGE_SUFFIXES = "}
       ]
+    },
+    {
+      "id": "claude-mod-askuserquestion-answers",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "A mod's tool.call hook for AskUserQuestion receives, after the dialog is answered, a result whose answers map holds each question's selected label or typed text and whose response holds free text.",
+      "doc_url": "local evidence: Claude Code 2.1.348 mod API types written by the plugin-authoring skill (BuiltinToolResults.AskUserQuestion)",
+      "quote": "answers: The answers provided by the user (question text -> answer string; multi-select answers are comma-separated). response: Freeform text the user typed instead of selecting a structured option.",
+      "verification_scope": "Installed Claude Code 2.1.348. The result shape is the engine's published type contract, and hooks/mod/agents.test.ts replays it without a model call. A real run still has to confirm that a live dialog fills these fields.",
+      "verified_on": "2026-12-17",
+      "lines": [
+        {"file": "docs/claude-code-mod.md", "contains": "from the result of the `AskUserQuestion` call"}
+      ]
     }
   ]
 }

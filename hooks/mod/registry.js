@@ -268,6 +268,13 @@ export function userRequest(registry, text) {
   return { models, efforts };
 }
 
+export function mergeRequest(earlier, added) {
+  return {
+    models: [...new Set([...earlier.models, ...added.models])],
+    efforts: added.efforts.length > 0 ? added.efforts : earlier.efforts,
+  };
+}
+
 export function effortAllowed(registry, model, effort) {
   const allowed = registry.effort_rules?.[model];
   return (registry.efforts ?? []).includes(effort) && (!Array.isArray(allowed) || allowed.includes(effort));

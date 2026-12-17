@@ -101,12 +101,18 @@ delegated work. It covers that work only; the next delegation without a request 
   role's pinned model together with the effort. That pin is the role's `model` under `claude_agents` in
   `config/model-registry.json` in the source directory (for `worker`, the model of the route under "Implementation"; for
   another plugin's agent, its `.claude-plugin/model-roles.json`). The mod then pins the requested model and effort only when
-  the user's own latest prompt names them, and fails a run that answers on another model.
+  the user's own latest prompt or an answer in a question dialog names them, and fails a run that answers on another
+  model. It denies a call whose `model` or `effort` the user did not name and the pin does not allow, and one whose
+  `effort` differs from the named ones; follow the denial: call again without that value, or use the role runner below.
 - Role runner: add `--user-requested` with `--model <id>` or `--effort <level>` for the values the user named. It
   lifts the `reviewer`-only and `xhigh` limits for those values only.
 - When the requested model or effort cannot run on any route, such as a GPT model for a plugin agent or an effort the
   model or route does not take, report it and ask. Start no fallback.
-- Verify the actual model and effort as for a pinned run, against the requested values.
+- Before telling the user what is running, read the model and effort of the first response in the run's own subagent
+  record (the path under "Without that line"), and check every response in it before using the result. When any
+  differs from the request, stop the run, start it on a route that takes the requested values, such as the role runner
+  above, and tell the user. This is the exception to "read no settings or subagent record per delegation"; a run for
+  which the user named nothing keeps that rule.
 
 ## Investigation
 
@@ -156,8 +162,8 @@ session file assigns to the main session. Never use any other implementation age
   request under "Requested model or effort", which also applies to `worker`.
 - Before assigning a hard design draft, read [the advisor route](model-routing.md#advisor). For delegated design writing,
   use the pinned `xhigh` effort for the designer. A per-invocation `effort` on a plugin agent call is allowed only at or below the
-  role's pinned effort; never raise it. The mod keeps it for every request of that agent and records it as
-  `call_effort`. Check the run against that effort.
+  role's pinned effort; never raise it. The mod denies a higher one the user did not name, keeps an accepted one for
+  every request of that agent, and records it as `call_effort`. Check the run against that effort.
 - The bullets below apply whenever a plugin agent runs: a runner fallback, the `worker`, and the designer.
 - When the session context has the line `hei5enbug-agent-setup mod: role pinning active`, the registered plugin mod's
   `prompt.submit` hook, which adds it to the first prompt of each conversation, confirms role pinning is active. The mod pins each role's model and effort on every subagent
@@ -173,6 +179,7 @@ session file assigns to the main session. Never use any other implementation age
   variables by name with `printenv <name>...`, never with `env` or a pattern search, which the approval guard asks
   about as a sensitive read. A forced model or a cap below the pinned effort stops plugin-agent delegation. Otherwise send each assignment directly. The mod's pinning
   and blocking are the acceptance evidence, so read no settings or subagent record per delegation.
+  "Requested model or effort" is the one exception.
 - Without that line, the launch result does not name the model. Before the first invocation in a run, inspect only
   the non-secret inputs above plus the agent definition and any substitution or fallback warning, and follow the
   readiness-only path in implementation delegation. Claude Code can reload settings during a session, so recheck

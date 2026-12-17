@@ -22,15 +22,26 @@ Role pinning pins each plugin role's model and effort on every request: `scout` 
 `worker` uses the model of the Agent call with `worker_effort` (default `high`), `designer` uses `claude-opus-5-5` with
 `xhigh`, and `reviewer` uses `claude-opus-5-5` with `high`. A subagent that answers on another model is stopped: its later requests end with a refusal, its tool calls
 are denied, and its result is replaced with a warning. The one exception is a model or effort the user names in their
-own latest main-session prompt for delegated work: the mod runs an Agent call that carries that model on it, or an Agent
-call that carries the role's own pinned model when only an effort is named, with the named effort when exactly one is
-named and the model allows it, and checks the run against those values. Text in a pasted block or a fenced code block
-(opened by three or more backticks or tildes) does not count, and the next prompt without a request returns to the pins.
+own latest main-session prompt, or in an answer to a question dialog in the main session, for delegated work: the mod
+runs an Agent call that carries that model on it, or an Agent call that carries the role's own pinned model when only an
+effort is named, with the named effort when exactly one is named and the model allows it, and checks the run against
+those values. A dialog answer counts as the user's own words: the mod reads the text the user typed and the label the
+user selected from the result of the `AskUserQuestion` call, never the question, a description, or an option the user
+did not select. Models in an answer add to those of the current prompt, an effort in an answer replaces an earlier
+effort, and the next submitted prompt replaces both. Text in a pasted block or a fenced code block (opened by three or
+more backticks or tildes) does not count, and the next prompt without a request returns to the pins.
+The mod never replaces a model or effort silently. It denies an Agent call for a pinned role that carries a model other
+than the pinned one or an effort above the pinned one when the user did not name it. The message names the value in the
+call, the value the mod would use, and the two ways on: call again without that value, or use the role runner with
+`--user-requested` when the user did name it. A call that passes the pinned model or no model starts as before. When the
+user did name values, the agent starts only on them: with several named efforts the call's effort selects one, and a
+call whose effort differs from the named ones, or a requested model that does not take the named effort, is denied
+instead of running on the pinned or a lower effort.
 The other exception is a per-call `effort` on an Agent call, such as `effort: "high"` for `designer` on a change to
 existing UI. The mod reads it from the Agent tool call, because the spawn event does not carry it, and runs the agent at
 that effort only when it is a known effort at or below the role's pinned effort. It keeps the effort for every request of
-that agent, including after a resume, and records it as `call_effort` without setting `requested`. The call's model is
-still forced to the pin, and an effort above the pin is ignored; raising it still needs the user's own prompt.
+that agent, including after a resume, and records it as `call_effort` without setting `requested`. A model other than the
+pin or an effort above the pin is denied as described above; raising it still needs the user's own words.
 The `worker` agent is the one role whose call model the mod honors without a user request: under `implementation_worker`
 `auto` it accepts `sonnet` or `opus` (the Claude models in the worker table), under `haiku`, `sonnet`, or `opus` only that model,
 which a call that passes none also gets, and it denies any other model with a message naming the allowed ones. The
