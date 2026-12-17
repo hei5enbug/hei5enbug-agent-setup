@@ -23,6 +23,14 @@ ADOPTION_RULE = (
     "when asked at the start of the work to run the comparison",
     "when the owner compares the texts, the change passes only if the owner judges the after text the same or better",
 )
+CLOSING_RULE = (
+    "write the result of each acceptance criterion in a comment: passed, failed, or not checked",
+    "a criterion has passed only when every run of its check on the final version passed",
+    "a later pass on the same version does not replace a failure",
+    "when a criterion failed or was not checked, keep the issue open",
+    "the owner accepts closing it and an open follow-up issue carries that criterion",
+    "the same holds for an issue that a commit or a pull request closes through a keyword",
+)
 MODEL_EVALUATION_RULES = {
     "시간": "time is the wall time until the accepted, integrated result, never the time to produce a draft",
     "비용": "cost is the spend of every attempt, including failed attempts, rework, and review, divided by the solved cases",
@@ -52,6 +60,19 @@ class EvaluationRulesTest(unittest.TestCase):
         # then
         self.assertEqual(missing, [])
         self.assertLess(text.index(ADOPTION_RULE[0].lower()), text.index("## public boundary (protected)"))
+
+    def test_AGENTS는_실패했거나_확인하지_않은_수용_기준이_남은_이슈를_닫지_않는다는_규칙을_담는다(self):
+        """기준별 결과를 댓글에 남기고, 실패했거나 확인하지 않은 기준이 있으면 소유자 승인과 후속 이슈 없이는 닫지 않는다."""
+        # given
+        text = flat("AGENTS.md")
+
+        # when
+        missing = [phrase for phrase in CLOSING_RULE if phrase.lower() not in text]
+
+        # then
+        self.assertEqual(missing, [])
+        self.assertLess(text.index(ADOPTION_RULE[0].lower()), text.index(CLOSING_RULE[0].lower()))
+        self.assertLess(text.index(CLOSING_RULE[0].lower()), text.index("## public boundary (protected)"))
 
     def test_모델_평가_지침은_다섯_규칙을_모두_담는다(self):
         """given instructions/model-evaluation.md when 시간·비용·한 가지 차이·호스트 격차·실패 사례 규칙을 찾으면 then 모두 있다."""

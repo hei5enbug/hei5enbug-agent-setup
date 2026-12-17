@@ -43,6 +43,12 @@
     before and after texts blind only when the owner says they will or answers yes when asked at the start of the
     work to run the comparison. When the owner compares the texts, the change passes only if the owner judges the
     after text the same or better.
+- When the work on an issue ends, whether the issue closes or stays open, write the result of each acceptance criterion
+  in a comment: passed, failed, or not checked. A criterion has passed only when every run of its check on the final
+  version passed; a later pass on the same version does not replace a failure. When a criterion failed or was not
+  checked, keep the issue open, unless the owner accepts closing it and an open follow-up issue carries that criterion;
+  the comment then names the owner's decision and links the follow-up issue. That exception never closes a change whose
+  problem no check reproduced. The same holds for an issue that a commit or a pull request closes through a keyword.
 - Before designing or running an evaluation that costs model calls, writing issue acceptance criteria, choosing among
   measured candidates, changing how a rules file, skill, or instruction listed in `config/writing-surfaces.json` writes
   text people read or changing `scripts/text_review.py`, or changing the model of the `language` capability or of `scripts/text_review.py`, read
