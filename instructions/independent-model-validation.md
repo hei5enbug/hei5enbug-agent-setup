@@ -104,8 +104,10 @@ not performed and why.
 
 The authoring session checks every finding against the frozen scope and authoritative evidence and sorts it
 into fix now, worth considering, note only, or rejected, each with a one-line reason. A finding without a traced
-reachable caller or input path is a possibility, never fix now, until traced. Apply supported fix-now corrections
-once, and reject unsupported scope expansion. Do not run another model review after the corrections.
+reachable caller or input path is a possibility, never fix now, until traced. A finding is fix now only when its
+evidence convinces you and the goal needs the fix; a reviewer's severity alone is no reason, and a request for design,
+tests, or checks beyond the goal is rejected. Apply supported fix-now corrections once. Do not run another model review
+after the corrections.
 
 Report the result in the reply, never in the deliverable. When the review ran, give one line with the link or path
 of the review result, such as the reviewer's result file or the comment that holds the findings, and state each

@@ -51,7 +51,8 @@ files alone do not prove independence.
 
 A worker's valid result does not need a duplicate run merely because ownership changed.
 
-Review each worker's returned changes and evidence before releasing dependent work. Accept delegated work only
+Review each worker's returned changes and evidence before releasing dependent work. Treat findings and suggestions a
+subagent returns as proposals: act on one only when its evidence convinces you and the goal needs it. Accept delegated work only
 when the host record, or the enforcement the host's agent rules name (such as the mod's role pinning or the role
 runner's verification), shows the selected model and effort for every turn that edited it. The main session may make
 integration fixes when it owns those paths; otherwise wait for the current worker to stop before transferring
