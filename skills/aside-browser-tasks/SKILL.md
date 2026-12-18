@@ -129,4 +129,6 @@ Then read the saved image and judge the layout against the request.
 - `aside` is missing or reports an unknown command: tell the user and stop; installing or updating the CLI is
   their decision.
 - The host sandbox blocks the CLI's connection to the app: rerun with the host's permission escalation.
+- The default Aside account is signed out or no browser profile uses it: before rerunning or asking the user, read
+  `references/other-accounts.md`.
 - A login page appears: report it and ask the user to sign in in Aside; never enter credentials.

@@ -123,4 +123,6 @@ aside repl "await openTab('http://localhost:3000/settings'); const s1 = await sn
 
 - `aside`가 없거나 알 수 없는 명령이라고 보고하면 사용자에게 알리고 중지한다. CLI 설치나 업데이트는 사용자가 결정한다.
 - 호스트 샌드박스가 CLI와 앱의 연결을 막으면 호스트의 권한 상승 절차로 다시 실행한다.
+- 기본 Aside 계정이 로그아웃됐거나 그 계정을 쓰는 브라우저 프로필이 없으면, 다시 실행하거나 사용자에게 묻기 전에
+  `references/other-accounts.md`를 읽는다.
 - 로그인 페이지가 나타나면 보고하고 사용자에게 Aside에서 로그인해 달라고 요청한다. 자격 증명을 직접 입력하지 않는다.
