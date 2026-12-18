@@ -1748,7 +1748,7 @@ test("effort만 말한 요청은 호출이 역할 고정 모델의 별칭을 넘
   expect(seen).toEqual([{ model: PINNED, effort: "max", agentId: "agent-1" }]);
 });
 
-test("effort만 말한 요청이라도 effort를 말하지 않았거나 여러 개 말했거나 모델 없는 호출이면 고정 effort를 둔다", async ($, on) => {
+test("effort만 말한 요청이라도 effort를 말하지 않았으면 고정 effort를 두고 여러 개 말했으면 호출이 고르지 않을 때 거절하고 하나 말했으면 모델 없는 호출도 그 effort로 시작한다", async ($, on) => {
   // given
   const data = environment(on, undefined, requestWorld());
   requestSinks(on);
@@ -1757,15 +1757,16 @@ test("effort만 말한 요청이라도 effort를 말하지 않았거나 여러 �
   await $.prompt.submit({ text: "검토해줘" });
   await $.agent.spawn(spawnInput(SCOUT, { model: "sonnet", tool_use_id: "toolu_none" }));
   await $.prompt.submit({ text: "low 나 max effort로 해줘" });
-  await $.agent.spawn(spawnInput(SCOUT, { model: "sonnet", tool_use_id: "toolu_two" }));
+  const two = await $.agent.spawn(spawnInput(SCOUT, { model: "sonnet", tool_use_id: "toolu_two" }));
   await $.prompt.submit({ text: "max effort로 해줘" });
   await $.agent.spawn(spawnInput(SCOUT, { tool_use_id: "toolu_bare" }));
 
   // then
+  expect(two.deny).toContain("low");
+  expect(two.deny).toContain("max");
   expect(data.roles[SESSION].map((item) => [item.model, item.effort, item.requested])).toEqual([
     [PINNED, "medium", undefined],
-    [PINNED, "medium", undefined],
-    [PINNED, "medium", undefined],
+    [PINNED, "max", true],
   ]);
 });
 
@@ -1784,19 +1785,20 @@ test("effort만 말한 요청에서 역할 고정 모델이 아닌 모델을 넘
   expect(data.roles).toBeUndefined();
 });
 
-test("effort만 말한 요청도 레지스트리 effort 규칙이 모델에 허용하지 않으면 고정 effort를 둔다", async ($, on) => {
+test("effort만 말한 요청도 레지스트리 effort 규칙이 모델에 허용하지 않으면 고정 effort로 시작하지 않고 거절한다", async ($, on) => {
   // given
   const restricted = JSON.stringify({ ...JSON.parse(REGISTRY), effort_rules: { "gpt-5.6-luna": ["high", "xhigh"], [PINNED]: ["medium", "high"] } });
   const data = environment(on, undefined, requestWorld({ registry: restricted }));
-  requestSinks(on);
+  const received = requestSinks(on);
   await $.prompt.submit({ text: "max effort로 해줘" });
 
   // when
-  await $.agent.spawn(spawnInput(SCOUT, { model: "sonnet" }));
+  const result = await $.agent.spawn(spawnInput(SCOUT, { model: "sonnet" }));
 
   // then
-  expect(data.roles[SESSION][0]).toEqual(expect.objectContaining({ model: PINNED, effort: "medium" }));
-  expect(data.roles[SESSION][0].requested).toBeUndefined();
+  expect(received).toEqual([]);
+  expect(result.deny).toContain("max");
+  expect(data.roles).toBeUndefined();
 });
 
 test("레지스트리 effort 규칙이 모델에 허용하지 않는 effort는 거절하고 여러 effort를 말하면 모델만 따르고 고정 effort를 둔다", async ($, on) => {
@@ -2318,4 +2320,70 @@ test("하위 에이전트가 연 다이얼로그의 답변은 요청을 만들�
   // then
   expect(result.deny).toContain("--user-requested");
   expect(data.requests).toBeUndefined();
+});
+
+test("사용자가 effort 하나를 말했는데 호출이 모델과 effort를 모두 생략하면 고정 effort가 아니라 말한 effort로 시작하고 requested로 기록한다", async ($, on) => {
+  // given
+  const data = environment(on, undefined, requestWorld());
+  const sink = uniqueAgents(callSink(on));
+  await $.prompt.submit({ text: "scout를 low effort로 돌려줘" });
+
+  // when
+  const bare = await agentCall($, sink, { subagent_type: SCOUT, tool_use_id: "toolu_bare" });
+  await $.prompt.submit({ text: "scout를 max effort로 돌려줘" });
+  const raised = await agentCall($, sink, { subagent_type: SCOUT, tool_use_id: "toolu_raised" });
+
+  // then
+  expect([bare.deny, raised.deny]).toEqual([undefined, undefined]);
+  expect(data.roles[SESSION].map((item) => [item.model, item.effort, item.requested])).toEqual([
+    [PINNED, "low", true],
+    [PINNED, "max", true],
+  ]);
+});
+
+test("사용자가 effort 하나를 말했는데 호출이 말한 모델만 넘기고 effort를 생략해도 말한 effort로 시작한다", async ($, on) => {
+  // given
+  const data = environment(on, undefined, requestWorld());
+  const sink = uniqueAgents(callSink(on));
+  await $.prompt.submit({ text: "scout를 sonnet max effort로 돌려줘" });
+
+  // when
+  const result = await agentCall($, sink, { subagent_type: SCOUT, model: "sonnet" });
+
+  // then
+  expect(result.deny).toBeUndefined();
+  expect(data.roles[SESSION].map((item) => [item.effort, item.requested])).toEqual([["max", true]]);
+});
+
+test("사용자가 여러 effort를 말했는데 호출이 effort를 생략하면 시작하지 않고 말한 effort를 모두 알린다", async ($, on) => {
+  // given
+  const data = environment(on, undefined, requestWorld());
+  const sink = uniqueAgents(callSink(on));
+  await $.prompt.submit({ text: "low 나 max effort로 검토해줘" });
+
+  // when
+  const bare = await agentCall($, sink, { subagent_type: SCOUT, tool_use_id: "toolu_bare" });
+  await $.prompt.submit({ text: "scout를 sonnet으로 low 나 max effort로 돌려줘" });
+  const withModel = await agentCall($, sink, { subagent_type: SCOUT, model: "sonnet", tool_use_id: "toolu_model" });
+
+  // then
+  for (const denied of [bare, withModel]) for (const text of ["low", "max", "effort"]) expect(denied.deny).toContain(text);
+  expect(sink).toEqual([]);
+  expect(data.roles).toBeUndefined();
+});
+
+test("사용자가 말한 effort 하나를 고정 모델이 받지 않으면 호출이 effort를 생략해도 고정 effort로 시작하지 않고 거절한다", async ($, on) => {
+  // given
+  const restricted = JSON.stringify({ ...JSON.parse(REGISTRY), effort_rules: { [PINNED]: ["low", "medium"] } });
+  const data = environment(on, undefined, requestWorld({ registry: restricted }));
+  const sink = uniqueAgents(callSink(on));
+  await $.prompt.submit({ text: "scout를 max effort로 돌려줘" });
+
+  // when
+  const result = await agentCall($, sink, { subagent_type: SCOUT });
+
+  // then
+  expect(result.deny).toContain("max");
+  expect(sink).toEqual([]);
+  expect(data.roles).toBeUndefined();
 });

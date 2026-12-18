@@ -34,7 +34,8 @@ The mod never replaces a model or effort silently. It denies an Agent call for a
 than the pinned one or an effort above the pinned one when the user did not name it. The message names the value in the
 call, the value the mod would use, and the two ways on: call again without that value, or use the role runner with
 `--user-requested` when the user did name it. A call that passes the pinned model or no model starts as before. When the
-user did name values, the agent starts only on them: with several named efforts the call's effort selects one, and a
+user did name values, the agent starts only on them: a call that carries no effort starts on the one named effort, with
+several named efforts the call's effort selects one and a call that carries none is denied with the named efforts, and a
 call whose effort differs from the named ones, or a requested model that does not take the named effort, is denied
 instead of running on the pinned or a lower effort.
 The other exception is a per-call `effort` on an Agent call, such as `effort: "high"` for `designer` on a change to

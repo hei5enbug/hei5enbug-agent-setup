@@ -388,6 +388,49 @@ class CheckTest(unittest.TestCase):
         # then
         self.assertEqual(0, result.returncode)
 
+    def test_바깥_파이프가_없는_표도_표로_읽어_표_칸의_날짜와_시각을_발견으로_보고하지_않는다(self):
+        """머리 줄과 구분 줄이 있으면 바깥 파이프가 없어도 유효한 표이므로, 그 칸의 날짜와 시각을 문단으로 읽어 막으면 값을 표로 옮긴 글이 계속 막힌다."""
+        # given
+        text = "The table shows the source of each item.\n\nItem | Collected until\n--- | ---\nA | 2026-01-15 09:30 UTC\n"
+        # when
+        result = self.check(text, "--kind", "shared-document")
+        # then
+        self.assertEqual(0, result.returncode, result.stdout)
+        self.assertEqual({"findings": [], "advisories": []}, json.loads(result.stdout))
+
+    def test_바깥_파이프가_없는_표의_값을_되풀이하는_문장은_권고이고_구분_줄이_없는_파이프_줄은_표가_아니다(self):
+        """표 인식은 반복 값 권고에도 쓰이므로, 바깥 파이프 없는 표의 값은 권고를 만들고 구분 줄이 없는 줄은 그대로 문단이다."""
+        # given
+        table = "Item | Retries\n--- | ---\nA | 5 times\n\nThe job gave up after 5 times.\n"
+        not_table = "Item | Collected until 2026-01-15 09:30 UTC and 1, 2, 3\n"
+        # when
+        recognized = self.check(table, "--kind", "ticket-comment")
+        plain = self.check(not_table, "--kind", "shared-document")
+        # then
+        self.assertEqual([("detail-values", 5)], rules_of(recognized, "advisories"))
+        self.assertEqual([("detail-values", 1)], rules_of(plain))
+
+    def test_목록의_백분율을_되풀이하는_문장은_뒤따르는_단어가_단위가_되지_않아_권고이다(self):
+        """붙어 있는 백분율 기호가 단위이므로, 값 뒤에 before 같은 단어가 와도 목록 항목 "Error rate: 5%"를 되풀이하는 문장을 권고로 알린다."""
+        # given
+        text = "- Error rate: 5%\n\nThe error rate was 5% before rollout.\n"
+        # when
+        result = self.check(text, "--kind", "ticket-comment")
+        # then
+        self.assertEqual(0, result.returncode)
+        self.assertEqual([("detail-values", 3)], rules_of(result, "advisories"))
+
+    def test_이유로_인용한_문장에_연속_공백이_있어도_공백을_정규화해_비교하고_원래_문장으로_통과시킨다(self):
+        """인자는 공백이 접히는데 초안은 그대로이면 정확히 인용한 문장이 "names no sentence"로 실패하므로, 양쪽을 정규화해 비교하고 원문 문장을 키로 쓴다."""
+        # given
+        sentence = "The outage  started at 2026-01-15 09:30:45 UTC."
+        text = f"## Timeline\n\n{sentence}\n"
+        # when
+        result = self.check(text, "--kind", "shared-document", "--detail-reason", f"{sentence}=The start time is the subject.")
+        # then
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual([], json.loads(result.stdout)["findings"])
+
     def test_채팅과_이슈_본문과_기타_종류에는_detail_values가_없다(self):
         """이 규칙은 공유 문서와 티켓 댓글과 PR 설명에만 적용되므로 같은 문단을 채팅 메시지와 이슈 본문으로 검사하면 발견이 없다."""
         # given
@@ -919,6 +962,23 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(["missing.png"], json.loads(result.stdout)["unreviewed_figures"])
         self.assertNotIn("--image", self.argv())
         self.assertNotIn("## Attached figures", self.assignment())
+
+    def test_참조_방식_이미지도_정의된_대상으로_첨부하고_읽지_못하면_unreviewed_figures에_남긴다(self):
+        """`![chart][c]`와 `[c]: chart.png`처럼 정의를 따로 둔 그림이 첨부도 보고도 되지 않으면 검토자가 그림 값을 되풀이한 문장을 알아보지 못하므로, 정의를 풀어 인라인 그림과 같이 다룬다."""
+        # given
+        image = self.root / "demo-chart.png"
+        image.write_bytes(b"\x89PNG\r\n\x1a\n")
+        self.draft.write_text(
+            "## Result\n\n![Duration chart][c]\n\n![Other][missing-one]\n\n![Shortcut]\n\n"
+            "The job took 41 minutes 12 seconds.\n\n[c]: demo-chart.png \"Duration\"\n[Missing-One]: <gone.png>\n[shortcut]: gone-too.png\n",
+            encoding="utf-8")
+        # when
+        result = self.review("none", kind="shared-document")
+        # then
+        self.assertEqual(0, result.returncode, result.stdout)
+        argv = self.argv()
+        self.assertEqual(str(image.resolve()), argv[argv.index("--image") + 1])
+        self.assertEqual(["gone.png", "gone-too.png"], json.loads(result.stdout)["unreviewed_figures"])
 
     def test_원격_주소와_이미지가_아닌_파일은_읽을_수_없는_그림으로_남긴다(self):
         """원격 주소와 지원하지 않는 형식의 파일은 실행기가 첨부할 수 없으므로 첨부하지 않고 이름을 남긴다."""

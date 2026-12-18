@@ -25,6 +25,8 @@ VALUE = re.compile(
 )
 UNIT = re.compile(r"\s*([A-Za-z]+|[가-힣]+)")
 HANGUL = re.compile(r"[가-힣]")
+TABLE_DELIMITER_CELL = re.compile(r"^\s*:?-+:?\s*$")
+TABLE_CELL_SPLIT = re.compile(r"(?<!\\)\|")
 PLURAL_MINIMUM = 3
 
 CHECK_EXPLANATION = (
@@ -72,11 +74,42 @@ def figure_section(names: list[str]) -> list[str]:
     return [FIGURE_HEADING, FIGURE_ITEM, "\n".join(f"{number}. {name}" for number, name in enumerate(names, start=1)) + "\n"]
 
 
+def table_cells(line: str) -> list[str]:
+    """The cells of a table row, ignoring one leading and one trailing pipe."""
+    text = line.strip()
+    text = text[1:] if text.startswith("|") else text
+    text = text[:-1] if text.endswith("|") and not text.endswith("\\|") else text
+    return TABLE_CELL_SPLIT.split(text)
+
+
+def is_delimiter_row(line: str) -> bool:
+    return "|" in line and all(TABLE_DELIMITER_CELL.match(cell) for cell in table_cells(line))
+
+
+def table_numbers(lines: list[tuple[int, str]]) -> set[int]:
+    """The line numbers of the draft's tables: a header row, a delimiter row of the same width, and the rows after them."""
+    found: set[int] = set()
+    index = 0
+    while index + 1 < len(lines):
+        (first, header), (second, delimiter) = lines[index], lines[index + 1]
+        if (second == first + 1 and "|" in header and is_delimiter_row(delimiter)
+                and len(table_cells(header)) == len(table_cells(delimiter))):
+            end = index + 2
+            while end < len(lines) and lines[end][0] == lines[end - 1][0] + 1 and lines[end][1].strip():
+                end += 1
+            found.update(number for number, _ in lines[index:end])
+            index = end
+        else:
+            index += 1
+    return found
+
+
 def paragraphs(lines: list[tuple[int, str]]) -> list[tuple[int, str]]:
     """Return each paragraph's first line number and text, leaving out headings, tables, lists, quotes, and indented blocks."""
     found: list[tuple[int, list[str]]] = []
     current: list[str] | None = None
     in_list = False
+    in_table = table_numbers(lines)
     for number, line in lines:
         stripped = line.strip()
         if not stripped:
@@ -85,7 +118,7 @@ def paragraphs(lines: list[tuple[int, str]]) -> list[tuple[int, str]]:
         indented = line[0].isspace()
         if LIST_START.match(line):
             current, in_list = None, True
-        elif HEADING.match(line) or stripped.startswith(("|", ">")):
+        elif number in in_table or HEADING.match(line) or stripped.startswith(("|", ">")):
             current, in_list = None, False
         elif indented and (in_list or current is None):
             current = None
@@ -125,7 +158,10 @@ def values(text: str) -> list[tuple[str, str, str]]:
         if kind == "number":
             token = token.replace(",", "")
             following = UNIT.match(text, match.end())
-            unit = normalize_unit(following.group(1)) if following else ("%" if token.endswith("%") else "")
+            if token.endswith("%"):
+                unit = "%"
+            else:
+                unit = normalize_unit(following.group(1)) if following else ""
         found.append((kind, token, unit))
     return found
 
@@ -141,8 +177,9 @@ def same_unit(first: str, second: str) -> bool:
 def shown_values(lines: list[tuple[int, str]]) -> list[tuple[str, str, str]]:
     """The values the draft's tables and list items show."""
     shown = []
-    for _, line in lines:
-        if line.strip().startswith("|") or LIST_START.match(line):
+    in_table = table_numbers(lines)
+    for number, line in lines:
+        if number in in_table or line.strip().startswith("|") or LIST_START.match(line):
             shown += values(plain_sentence(line))
     return shown
 
@@ -180,20 +217,28 @@ def detail_values(lines: list[tuple[int, str]], reasons: Mapping[str, str]) -> t
 
 
 def parse_reasons(raw: list[str], lines: list[tuple[int, str]]) -> dict[str, str]:
-    """Map each draft sentence to its reason from `<exact sentence>=<reason>` arguments; raise ValueError on a misuse."""
-    known = sorted({sentence for _, sentence in sentences(lines)}, key=len, reverse=True)
+    """Map each draft sentence to its reason from `<exact sentence>=<reason>` arguments; raise ValueError on a misuse.
+
+    The argument and the draft sentence are compared with their whitespace collapsed, and the draft sentence stays the key.
+    """
+    known: dict[str, list[str]] = {}
+    for _, sentence in sentences(lines):
+        originals = known.setdefault(" ".join(sentence.split()), [])
+        if sentence not in originals:
+            originals.append(sentence)
+    ordered = sorted(known, key=len, reverse=True)
     reasons: dict[str, str] = {}
     for argument in raw:
         normalized = " ".join(argument.split())
-        sentence = next((candidate for candidate in known if normalized.startswith(candidate + "=")), None)
-        if sentence is None:
+        folded = next((candidate for candidate in ordered if normalized.startswith(candidate + "=")), None)
+        if folded is None:
             raise ValueError(f"--detail-reason names no sentence of the draft, in the form <exact sentence>=<reason>: {argument[:80]}")
-        reason = normalized[len(sentence) + 1:].strip()
+        reason = normalized[len(folded) + 1:].strip()
         if not reason:
-            raise ValueError(f"--detail-reason gives an empty reason for: {sentence[:80]}")
-        if sentence in reasons:
-            raise ValueError(f"--detail-reason is given twice for: {sentence[:80]}")
-        reasons[sentence] = reason
+            raise ValueError(f"--detail-reason gives an empty reason for: {folded[:80]}")
+        if any(sentence in reasons for sentence in known[folded]):
+            raise ValueError(f"--detail-reason is given twice for: {folded[:80]}")
+        reasons.update({sentence: reason for sentence in known[folded]})
     return reasons
 
 

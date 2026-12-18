@@ -12,7 +12,7 @@ import re
 import shlex
 from pathlib import Path
 
-from required_checks_hook import ASSIGNMENT, WRAPPERS, segments_of
+from required_checks_hook import ASSIGNMENT, QUOTES, WRAPPERS, segments_of
 
 ORCA_PROGRAMS = frozenset({"orca", "orca-dev", "orca-ide"})
 WORKSPACE_VARIABLE = "HEI5ENBUG_WORKSPACE_FOR"
@@ -51,8 +51,31 @@ def is_worktree_create(arguments: list[str]) -> bool:
     return [token for token in arguments if not token.startswith("-")][:2] == ["worktree", "create"]
 
 
+def runs_asynchronously(command: str) -> bool:
+    """Whether the command holds an unquoted, unescaped `&`, which sends a command to the background or joins two."""
+    quote = ""
+    escaped = False
+    for char in command:
+        if escaped:
+            escaped = False
+        elif char == "\\" and quote != "'":
+            escaped = True
+        elif quote:
+            quote = "" if char == quote else quote
+        elif char in QUOTES:
+            quote = char
+        elif char == "&":
+            return True
+    return False
+
+
 def standalone_orca_create(command: str) -> list[str] | None:
-    """Return the arguments of `command` when it is one literal `orca worktree create ... --json`, else None."""
+    """Return the arguments of `command` when it is one literal `orca worktree create ... --json`, else None.
+
+    A command that runs in the background is never standalone, because the recorder needs its response and creation window.
+    """
+    if runs_asynchronously(command):
+        return None
     segments = segments_of(command)
     if len(segments) != 1 or any("$" in token or "`" in token for token in segments[0]):
         return None

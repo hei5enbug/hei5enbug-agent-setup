@@ -38,6 +38,22 @@ function untakenDenial(agent, model, named) {
   );
 }
 
+function omittedEffortDenial(agent, named) {
+  return (
+    `hei5enbug-agent-setup denied the call for ${agent}: the user named the efforts ${named.join(" and ")} and the call carries none, ` +
+    `and the agent starts only on a named effort, so it did not start the agent. Call again with ${named.join(" or ")}.`
+  );
+}
+
+// An effort the user named applies even when the call omits its own effort.
+function namedEffortOmitted(registry, input, base) {
+  const { agent, request } = input;
+  if (request.efforts.length > 1) return { deny: omittedEffortDenial(agent, request.efforts) };
+  const named = request.efforts[0];
+  if (!effortAllowed(registry, base.model, named)) return { deny: untakenDenial(agent, base.model, named) };
+  return { pin: { model: base.model, effort: named }, requested: true };
+}
+
 function knownEffort(registry, effort) {
   return typeof effort === "string" && (registry.efforts ?? []).includes(effort) ? effort : undefined;
 }
@@ -66,7 +82,9 @@ export function judgeCall(registry, input) {
   if (namedEffortRefused(registry, request, requested)) return { deny: untakenDenial(agent, requested.model, request.efforts[0]) };
   const base = requested ?? called.pin ?? declared.primary;
   const asked = knownEffort(registry, effort);
-  if (asked === undefined) return { pin: base, requested: requested !== undefined };
+  if (asked === undefined) {
+    return request.efforts.length > 0 ? namedEffortOmitted(registry, input, base) : { pin: base, requested: requested !== undefined };
+  }
   if (request.efforts.length > 0) return namedEffortPin(registry, input, base, asked);
   const efforts = registry.efforts ?? [];
   if (efforts.indexOf(asked) > efforts.indexOf(base.effort)) return { deny: aboveDenial(root, agent, asked, base.effort) };

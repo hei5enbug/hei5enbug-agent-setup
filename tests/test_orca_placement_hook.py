@@ -1051,6 +1051,22 @@ class WorkspaceNeedGateTest(unittest.TestCase):
                 self.assertIsNotNone(reason)
                 self.assertIn("alone with literal values", reason)
 
+    def test_오르카_터미널에서_백그라운드로_보낸_생성은_기록할_수_없으므로_단독_리터럴_명령으로_하라며_막는다(self):
+        # Regression: a trailing `&` was dropped as a separator, so a background create passed as a standalone command
+        # and the recorder could miss its response and creation window
+        agent = "--agent claude --model claude-opus-5-5 --effort high"
+        base = f"HEI5ENBUG_WORKSPACE_FOR=user orca worktree create --name ABC-1 {agent} --json"
+        for command in (f"{base} &", f"{base}&", f"{base} & ", f"{base} &\n"):
+            with self.subTest(command=command):
+                # When
+                reason = self.reason(command)
+
+                # Then
+                self.assertIsNotNone(reason)
+                self.assertIn("alone with literal values", reason)
+        self.assertIsNone(self.reason(base))
+        self.assertIsNone(self.reason(f"{base} ", True))
+
     def test_오르카_밖에서는_형태를_따지지_않고_필요가_보이는_단독_명령은_통과한다(self):
         # Regression: the form denial reaches a session outside an Orca terminal, where nothing records
         agent = "--agent claude --model claude-opus-5-5 --effort high"

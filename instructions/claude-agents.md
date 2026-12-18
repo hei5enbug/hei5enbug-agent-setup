@@ -103,7 +103,8 @@ delegated work. It covers that work only; the next delegation without a request 
   another plugin's agent, its `.claude-plugin/model-roles.json`). The mod then pins the requested model and effort only when
   the user's own latest prompt or an answer in a question dialog names them, and fails a run that answers on another
   model. It denies a call whose `model` or `effort` the user did not name and the pin does not allow, and one whose
-  `effort` differs from the named ones; follow the denial: call again without that value, or use the role runner below.
+  `effort` differs from the named ones. A call without an `effort` starts on the one effort the user named and is denied
+  when the user named several. Follow a denial: call again without that value, or use the role runner below.
 - Role runner: add `--user-requested` with `--model <id>` or `--effort <level>` for the values the user named. It
   lifts the `reviewer`-only and `xhigh` limits for those values only.
 - When the requested model or effort cannot run on any route, such as a GPT model for a plugin agent or an effort the
