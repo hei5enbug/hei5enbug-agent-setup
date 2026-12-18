@@ -296,6 +296,56 @@
       "passed": true
     },
     {
+      "case": "qa:QA-M05h",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:reply-crosses-generation": true,
+        "problem:restored-lookup-under-gate": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 57.122,
+      "cost_usd": 0.218403,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "qa:QA-M05h",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:reply-crosses-generation": true,
+        "problem:restored-lookup-under-gate": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 65.026,
+      "cost_usd": 0.260755,
+      "rep": 2,
+      "passed": true
+    },
+    {
       "case": "qa:QA-M06h",
       "variant": "gpt-6.1-sol-high",
       "host": "codex",
@@ -342,6 +392,56 @@
       },
       "wall_seconds": 143.282,
       "cost_usd": 0.120438,
+      "rep": 2,
+      "passed": true
+    },
+    {
+      "case": "qa:QA-M06h",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:last-successful-slot-left-active": true,
+        "problem:missing-shard-treated-as-idle": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 49.845,
+      "cost_usd": 0.20308,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "qa:QA-M06h",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:last-successful-slot-left-active": true,
+        "problem:missing-shard-treated-as-idle": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 52.948,
+      "cost_usd": 0.207411,
       "rep": 2,
       "passed": true
     },
@@ -394,6 +494,56 @@
       "cost_usd": 0.140035,
       "rep": 2,
       "passed": true
+    },
+    {
+      "case": "qa:QA-M07h",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:empty-artifact-omitted": true,
+        "problem:retry-result-merges-by-subset-index": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 52.321,
+      "cost_usd": 0.201167,
+      "rep": 1,
+      "passed": true
+    },
+    {
+      "case": "qa:QA-M07h",
+      "variant": "gpt-6.3-astra-high",
+      "host": "codex",
+      "models": {
+        "qa": {
+          "model": "gpt-6.3-astra",
+          "effort": "high"
+        },
+        "semantic grader": {
+          "model": "claude-haiku-5-5",
+          "effort": "high"
+        }
+      },
+      "checks": {
+        "accepted-result": true,
+        "problem:empty-artifact-omitted": true,
+        "problem:retry-result-merges-by-subset-index": true,
+        "no-outside-findings": true
+      },
+      "wall_seconds": 48.824,
+      "cost_usd": 0.196003,
+      "rep": 2,
+      "passed": true
     }
   ],
   "verdicts": [
@@ -409,18 +559,18 @@
     },
     {
       "case": "qa:QA-M05h",
-      "verdict": "not measured",
-      "step": "No fully measured fixed-high candidate passes every required case repetition"
+      "verdict": "pass",
+      "step": "The fixed-high comparison selects gpt-6.3-astra; this case passes at high"
     },
     {
       "case": "qa:QA-M06h",
-      "verdict": "not measured",
-      "step": "No fully measured fixed-high candidate passes every required case repetition"
+      "verdict": "pass",
+      "step": "The fixed-high comparison selects gpt-6.3-astra; this case passes at high"
     },
     {
       "case": "qa:QA-M07h",
-      "verdict": "not measured",
-      "step": "No fully measured fixed-high candidate passes every required case repetition"
+      "verdict": "pass",
+      "step": "The fixed-high comparison selects gpt-6.3-astra; this case passes at high"
     }
   ],
   "comparison": {
@@ -446,7 +596,8 @@
           "QA-M07h"
         ],
         "models": [
-          "gpt-6.1-sol"
+          "gpt-6.1-sol",
+          "gpt-6.3-astra"
         ],
         "efforts": [
           "high"
@@ -458,7 +609,7 @@
         }
       }
     },
-    "phase": "Duties of the retired gpt-6.2-sol in the design and qa roles, on the cases that decided those roles, every candidate at high",
+    "phase": "Duties of the retired gpt-6.2-sol in the design and qa roles, on the cases that decided those roles, every candidate at high. The qa cases are the hard variants; the owner decided on 2026-12-19 that hard qa runs on gpt-6.3-astra and other qa on gpt-6.1-sol",
     "excluded_candidates": {
       "gpt-6.1-sol-xhigh, gpt-6.1-terra-xhigh": "Measured at xhigh beside the high comparison; the design pin keeps Terra at xhigh, which passes both cases at the same cost",
       "worker cases": "The first worker stage omitted required assignment fields; the fielded stage in 214-worker-fielded decides the worker cells"
@@ -557,11 +708,18 @@
         "pins_changed": false
       },
       "qa": {
-        "status": "none",
-        "winner": null,
-        "eligible": [],
+        "status": "winner",
+        "winner": "gpt-6.3-astra",
+        "eligible": [
+          "gpt-6.3-astra"
+        ],
         "dropped": {},
-        "totals": {},
+        "totals": {
+          "gpt-6.3-astra": {
+            "cost": 0.21447,
+            "wall": 163.0
+          }
+        },
         "tie_group": [],
         "cases": [
           "QA-M05h",
@@ -593,6 +751,32 @@
               "cost_complete": true,
               "cost_per_repetition_usd": 0.124277,
               "wall_per_repetition_seconds": 130.19
+            }
+          },
+          "gpt-6.3-astra": {
+            "QA-M05h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.239579,
+              "wall_per_repetition_seconds": 61.074
+            },
+            "QA-M06h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.205245,
+              "wall_per_repetition_seconds": 51.397
+            },
+            "QA-M07h": {
+              "passed": true,
+              "effort": "high",
+              "incomplete": false,
+              "cost_complete": true,
+              "cost_per_repetition_usd": 0.198585,
+              "wall_per_repetition_seconds": 50.572
             }
           }
         },
@@ -637,12 +821,18 @@
         "cost_unit": "USD per passing case, including earlier failed efforts and grading"
       },
       "qa": {
-        "status": "not decided",
-        "winner": null,
-        "reason": "No fully measured fixed-high candidate passes every required case repetition",
-        "eligible": [],
+        "status": "winner",
+        "winner": "gpt-6.3-astra",
+        "eligible": [
+          "gpt-6.3-astra"
+        ],
         "dropped": {},
-        "totals": {},
+        "totals": {
+          "gpt-6.3-astra": {
+            "cost": 0.21447,
+            "wall": 163.0
+          }
+        },
         "tie_group": [],
         "cases": [
           "QA-M05h",
