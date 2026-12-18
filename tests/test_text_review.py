@@ -398,6 +398,16 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stdout)
         self.assertEqual({"findings": [], "advisories": []}, json.loads(result.stdout))
 
+    def test_바깥_파이프가_없는_표는_제목이나_파이프_없는_줄에서_끝나_그_뒤_문단을_계속_검사한다(self):
+        """표가 빈 줄 전까지 모든 줄을 삼키면 바로 뒤 제목 아래의 시각 문장이 검사에서 빠지므로, 파이프가 없거나 블록을 여는 줄에서 표를 끝낸다."""
+        # given
+        text = "Item | Value\n--- | ---\nA | ready\n## Incident\nThe outage started at 2026-01-15 09:30:45 UTC.\n"
+        # when
+        result = self.check(text, "--kind", "shared-document")
+        # then
+        self.assertEqual(1, result.returncode, result.stdout)
+        self.assertEqual(["detail-values"], [item["rule"] for item in json.loads(result.stdout)["findings"]])
+
     def test_바깥_파이프가_없는_표의_값을_되풀이하는_문장은_권고이고_구분_줄이_없는_파이프_줄은_표가_아니다(self):
         """표 인식은 반복 값 권고에도 쓰이므로, 바깥 파이프 없는 표의 값은 권고를 만들고 구분 줄이 없는 줄은 그대로 문단이다."""
         # given
@@ -979,6 +989,16 @@ class ReviewTest(unittest.TestCase):
         argv = self.argv()
         self.assertEqual(str(image.resolve()), argv[argv.index("--image") + 1])
         self.assertEqual(["gone.png", "gone-too.png"], json.loads(result.stdout)["unreviewed_figures"])
+
+    def test_대체_문구에_대괄호가_있거나_정의의_주소가_다음_줄에_있는_참조_그림도_unreviewed_figures에_남긴다(self):
+        """대체 문구 안의 대괄호나 다음 줄로 넘긴 정의 주소를 놓치면 읽지 못한 그림이 보고에서 빠지므로, 두 형태 모두 정의를 풀어 다룬다."""
+        # given
+        self.draft.write_text(
+            "![Duration [chart]][c]\n\n![Other chart][d]\n\n[c]: missing.png\n[d]:\n  missing-too.png\n", encoding="utf-8")
+        # when
+        result = self.review("none", kind="shared-document")
+        # then
+        self.assertEqual(["missing.png", "missing-too.png"], json.loads(result.stdout)["unreviewed_figures"])
 
     def test_원격_주소와_이미지가_아닌_파일은_읽을_수_없는_그림으로_남긴다(self):
         """원격 주소와 지원하지 않는 형식의 파일은 실행기가 첨부할 수 없으므로 첨부하지 않고 이름을 남긴다."""

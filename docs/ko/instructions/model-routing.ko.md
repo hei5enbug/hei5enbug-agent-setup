@@ -44,7 +44,7 @@ GPT Luna는 `gpt-6-luna`와 `high` 또는 `xhigh`로만 명시적으로 고정�
 | 로컬 scout | `gpt-6-luna`, `high`(최대 `xhigh`) | 읽기 전용 `role_runner.py scout`로 `gpt-6-luna`, `high`(최대 `xhigh`). 대체 경로는 `scout`(`claude-sonnet-5-5`, `medium`) |
 | 구현 작업자 | [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델) | [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델) |
 | 공개 researcher | 웹 검색을 쓰는 `role_runner.py researcher`로 `gpt-6-luna`, `high`(최대 `xhigh`) | 웹 검색을 쓰는 `role_runner.py researcher`로 `gpt-6-luna`, `high`(최대 `xhigh`). 대체 경로는 웹 검색과 가져오기 도구를 가진 `scout`(`claude-sonnet-5-5`, `medium`) |
-| Designer(`design` 기능) | `role_runner.py design`으로 `claude-opus-5-5`, `xhigh`. 대체는 `designer`의 `gpt-6.1-sol`, `xhigh` | `designer`로 `claude-opus-5-5`, `xhigh`. 대체는 `role_runner.py design --fallback`의 `gpt-6.1-terra`, `xhigh` |
+| Designer(`design` 기능) | `role_runner.py design`으로 `claude-opus-5-5`, `xhigh`. 대체는 `designer`의 `gpt-6.1-sol`, `xhigh` | `designer`로 `claude-opus-5-5`, `xhigh`. 대체는 `role_runner.py design --fallback`의 `gpt-6.1-sol`, `xhigh` |
 | Skill Builder 시험 실행 및 기타 비검토 참여자 | `gpt-6.1-sol`, `xhigh` | `claude-opus-5-5`, `high` |
 | 스킬 검토 역할 (검토 관점, 채점, 비교, 분석) | `role_runner.py review`에 `review_model` 설정 (기본값 `gpt-6.1-terra`), `high` (최대 `xhigh`); 대체는 `role_runner.py review --fallback`의 `claude-opus-5-5`, `high` (최대 `xhigh`) | `role_runner.py review`에 `review_model` 설정 (기본값 `gpt-6.1-terra`), `high` (최대 `xhigh`); 대체는 기능 표 참고 |
 

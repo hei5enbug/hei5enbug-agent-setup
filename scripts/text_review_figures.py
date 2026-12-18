@@ -5,10 +5,12 @@ import re
 from pathlib import Path
 from urllib.parse import unquote
 
-IMAGE_REFERENCE = re.compile(r"!\[[^\]]*\]\(\s*(?:<([^<>]+)>|([^\s)]+))(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
-REFERENCE_IMAGE = re.compile(r"!\[((?:[^\[\]\\]|\\.)*)\](?:\[((?:[^\[\]\\]|\\.)*)\])?(?!\()")
+IMAGE_REFERENCE = re.compile(r"!\[(?:[^\[\]\\]|\\.|\[(?:[^\[\]\\]|\\.)*\])*\]\(\s*(?:<([^<>]+)>|([^\s)]+))(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
+REFERENCE_IMAGE = re.compile(r"!\[((?:[^\[\]\\]|\\.|\[(?:[^\[\]\\]|\\.)*\])*)\](?:\[((?:[^\[\]\\]|\\.)*)\])?(?!\()")
 DEFINITION = re.compile(
     r"^ {0,3}\[((?:[^\[\]\\]|\\.)+)\]:\s*(?:<([^<>]*)>|(\S+))(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*$")
+DEFINITION_LABEL_ONLY = re.compile(r"^ {0,3}\[((?:[^\[\]\\]|\\.)+)\]:\s*$")
+DESTINATION_LINE = re.compile(r"^\s+(?:<([^<>]*)>|(\S+))(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*$")
 IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
 URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
@@ -22,9 +24,13 @@ def label_key(label: str) -> str:
 def definitions(lines: list[tuple[int, str]]) -> dict[str, str]:
     """Map each reference label to the target of its first definition line."""
     found: dict[str, str] = {}
-    for _, line in lines:
+    for index, (_, line) in enumerate(lines):
         match = DEFINITION.match(line)
         target = (match.group(2) or match.group(3)) if match else None
+        label_only = None if match else DEFINITION_LABEL_ONLY.match(line)
+        if label_only and index + 1 < len(lines):
+            match, following = label_only, DESTINATION_LINE.match(lines[index + 1][1])
+            target = (following.group(1) or following.group(2)) if following else None
         if target:
             found.setdefault(label_key(match.group(1)), target)
     return found

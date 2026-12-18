@@ -86,6 +86,12 @@ def is_delimiter_row(line: str) -> bool:
     return "|" in line and all(TABLE_DELIMITER_CELL.match(cell) for cell in table_cells(line))
 
 
+def is_table_row(line: str) -> bool:
+    """Whether a line continues a table: it holds a cell separator and starts no heading, list, or quote."""
+    stripped = line.strip()
+    return "|" in stripped and not (HEADING.match(line) or LIST_START.match(line) or stripped.startswith(">"))
+
+
 def table_numbers(lines: list[tuple[int, str]]) -> set[int]:
     """The line numbers of the draft's tables: a header row, a delimiter row of the same width, and the rows after them."""
     found: set[int] = set()
@@ -95,7 +101,7 @@ def table_numbers(lines: list[tuple[int, str]]) -> set[int]:
         if (second == first + 1 and "|" in header and is_delimiter_row(delimiter)
                 and len(table_cells(header)) == len(table_cells(delimiter))):
             end = index + 2
-            while end < len(lines) and lines[end][0] == lines[end - 1][0] + 1 and lines[end][1].strip():
+            while end < len(lines) and lines[end][0] == lines[end - 1][0] + 1 and is_table_row(lines[end][1]):
                 end += 1
             found.update(number for number, _ in lines[index:end])
             index = end
