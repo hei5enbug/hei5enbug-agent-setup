@@ -97,7 +97,7 @@ run the Codex primary from the repository root:
 python3 <Source directory>/scripts/role_runner.py design --host codex --instructions <Source directory>/agents/designer.md --add-dir <allowed path> --assignment <file> --result <file>
 ```
 
-On runner exit 3 or 4, spawn the plugin `designer` role once with `gpt-6.1-terra` and `xhigh` passed explicitly.
+On runner exit 3 or 4, spawn the plugin `designer` role once with `gpt-6.1-sol` and `xhigh` passed explicitly.
 Verify it under "Spawned role verification" below. If unavailable, continue in the main session.
 
 ## Spawned role verification

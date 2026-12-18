@@ -122,7 +122,7 @@ class CodexWorkerContractTest(unittest.TestCase):
         )
         for lookup in ("developers.openai.com", "learn.chatgpt.com", "model selector"):
             self.assertNotIn(lookup, section)
-        self.assertEqual({"gpt-6-luna", "gpt-6.1-terra"}, set(re.findall(r"gpt-[\w.-]+", re.sub(r"\]\([^)]*\)", "]", text))))
+        self.assertEqual({"gpt-6-luna", "gpt-6.1-sol"}, set(re.findall(r"gpt-[\w.-]+", re.sub(r"\]\([^)]*\)", "]", text))))
 
     def test_전체_기록_fork로는_worker를_만들지_않는다(self):
         """전체 기록 fork는 재정의를 거부하므로 범위를 한정한 맥락으로 worker를 생성한다."""
@@ -238,7 +238,7 @@ class CodexWorkerContractTest(unittest.TestCase):
         expected = (
             "role_runner.py design --host codex --instructions <Source directory>/agents/designer.md",
             "--add-dir <allowed path> --assignment <file> --result <file>",
-            "On runner exit 3 or 4, spawn the plugin `designer` role once with `gpt-6.1-terra` and `xhigh` passed explicitly.",
+            "On runner exit 3 or 4, spawn the plugin `designer` role once with `gpt-6.1-sol` and `xhigh` passed explicitly.",
             'Verify it under "Spawned role verification" below.',
             "If unavailable, continue in the main session.",
         )

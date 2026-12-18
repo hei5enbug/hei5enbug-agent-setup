@@ -44,7 +44,7 @@ Use these production settings unless a separately approved comparison qualifies 
 | Local scout | `gpt-6-luna`, `high` (up to `xhigh`) | `role_runner.py scout` with `gpt-6-luna`, `high` (up to `xhigh`), read-only; fallback `scout` with `claude-sonnet-5-5`, `medium` |
 | Implementation worker | [Worker model by difficulty](model-routing.md#worker-model-by-difficulty) | [Worker model by difficulty](model-routing.md#worker-model-by-difficulty) |
 | Public researcher | `role_runner.py researcher` with `gpt-6-luna`, `high` (up to `xhigh`), web search | `role_runner.py researcher` with `gpt-6-luna`, `high` (up to `xhigh`), web search; fallback `scout` with `claude-sonnet-5-5`, `medium`, which has web search and fetch tools |
-| Designer (`design` capability) | `role_runner.py design` with `claude-opus-5-5`, `xhigh`; fallback `designer` with `gpt-6.1-terra`, `xhigh` | `designer` agent with `claude-opus-5-5`, `xhigh`; fallback `role_runner.py design --fallback` with `gpt-6.1-terra`, `xhigh` |
+| Designer (`design` capability) | `role_runner.py design` with `claude-opus-5-5`, `xhigh`; fallback `designer` with `gpt-6.1-sol`, `xhigh` | `designer` agent with `claude-opus-5-5`, `xhigh`; fallback `role_runner.py design --fallback` with `gpt-6.1-terra`, `xhigh` |
 | Skill Builder trial execution and other non-review participants | `gpt-6.1-sol`, `xhigh` | `claude-opus-5-5`, `high` |
 | Skill review role (review persona, grader, comparator, analyzer) | `role_runner.py review` with the `review_model` setting (default `gpt-6.1-terra`), `high` (up to `xhigh`); fallback `role_runner.py review --fallback` with `claude-opus-5-5`, `high` (up to `xhigh`) | `role_runner.py review` with the `review_model` setting (default `gpt-6.1-terra`), `high` (up to `xhigh`); see the capability table for fallback |
 
@@ -176,7 +176,7 @@ The runner's mechanics are in [Claude Code agents](claude-agents.md#role-runner)
 |---|---|---|---|---|
 | investigation | `gpt-6-luna` / `high` (up to `xhigh`) (runner) | `claude-sonnet-5-5` / `medium` (`scout`) | `gpt-6-luna` / `high` (up to `xhigh`) (`scout`) | `claude-sonnet-5-5` / `medium` (runner) |
 | implementation | `claude-sonnet-5-5` / `high` (`worker`, per-call `model`) | `gpt-6.3-astra` / `high` (runner) | Codex worker model setting, registry pair `gpt-6-luna` / `high` (up to `xhigh`) (`worker`) | `claude-sonnet-5-5` / `high` (up to `xhigh`) (runner) |
-| design | `claude-opus-5-5` / `xhigh` (`designer`) | `gpt-6.1-terra` / `xhigh` (runner) | `claude-opus-5-5` / `xhigh` (runner) | `gpt-6.1-terra` / `xhigh` (`designer`) |
+| design | `claude-opus-5-5` / `xhigh` (`designer`) | `gpt-6.1-sol` / `xhigh` (runner) | `claude-opus-5-5` / `xhigh` (runner) | `gpt-6.1-sol` / `xhigh` (`designer`) |
 | language | `gpt-6.1-terra` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) | `gpt-6.1-terra` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) |
 | review | `gpt-6.1-terra` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (`reviewer`) | `gpt-6.1-terra` / `high` (up to `xhigh`) (runner) | `claude-opus-5-5` / `high` (up to `xhigh`) (runner) |
 

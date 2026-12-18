@@ -1961,9 +1961,9 @@ class RoleRunnerTest(unittest.TestCase):
                 self.assertEqual(expected, self.logged()["argv"])
 
     def test_fallback은_capability의_fallback_entry를_고른다(self):
-        """design의 Claude 호스트 fallback은 Terra xhigh를 workspace-write codex exec로 실행하고 fallback을 true로 보고한다."""
+        """design의 Claude 호스트 fallback은 Sol xhigh를 workspace-write codex exec로 실행하고 fallback을 true로 보고한다."""
         # Given
-        config = {"turns": [{"model": "gpt-6.1-terra", "effort": "xhigh"}]}
+        config = {"turns": [{"model": "gpt-6.1-sol", "effort": "xhigh"}]}
         arguments = ["design", "--host", "claude", "--fallback", "--instructions", str(self.instructions)]
 
         # When
@@ -1972,10 +1972,10 @@ class RoleRunnerTest(unittest.TestCase):
         # Then
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertEqual(
-            self.codex_argv(model="gpt-6.1-terra", sandbox="workspace-write", effort="xhigh"), self.logged()["argv"],
+            self.codex_argv(model="gpt-6.1-sol", sandbox="workspace-write", effort="xhigh"), self.logged()["argv"],
         )
         status = self.status(completed)
-        self.assertEqual((True, "design", "gpt-6.1-terra"), (status["fallback"], status["capability"], status["model"]))
+        self.assertEqual((True, "design", "gpt-6.1-sol"), (status["fallback"], status["capability"], status["model"]))
 
     def test_via가_agent인_entry는_실행하지_않고_종료_코드_2이다(self):
         """Codex implementation을 포함해 primary entry가 via agent이면 실행기는 자식을 띄우지 않고 via 값을 알리며 종료 코드 2를 반환한다."""

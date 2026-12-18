@@ -140,7 +140,7 @@ class AgentGuardTest(unittest.TestCase):
         pinned = {
             "scout": ("gpt-6-luna", "high"),
             "worker": ("gpt-6-luna", "high"),
-            "designer": ("gpt-6.1-terra", "xhigh"),
+            "designer": ("gpt-6.1-sol", "xhigh"),
             "reviewer": ("gpt-6.1-terra", "high"),
         }
 
@@ -206,7 +206,7 @@ class AgentGuardTest(unittest.TestCase):
     def test_Codex_scout_designer_reviewer는_high와_xhigh를_허용하고_그_밖의_effort는_거부한다(self):
         """scout과 reviewer는 high와 xhigh를 허용하고, designer는 xhigh만 허용한다."""
         # Given
-        roles = {"scout": "gpt-6-luna", "designer": "gpt-6.1-terra", "reviewer": "gpt-6.1-terra"}
+        roles = {"scout": "gpt-6-luna", "designer": "gpt-6.1-sol", "reviewer": "gpt-6.1-terra"}
         for name in roles:
             self.write(self.codex_home / "agents" / f"{name}.toml", f'name = "{name}"\n')
         efforts = ["high", "xhigh", "medium", "max"]

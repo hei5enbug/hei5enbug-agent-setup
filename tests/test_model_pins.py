@@ -265,7 +265,7 @@ class ModelPinTest(unittest.TestCase):
             ),
             "codex-designer.toml": (
                 "designer", None,
-                "spawn the plugin `designer` role once with `gpt-6.1-terra` and `xhigh` passed explicitly.",
+                "spawn the plugin `designer` role once with `gpt-6.1-sol` and `xhigh` passed explicitly.",
             ),
             "codex-reviewer.toml": (
                 "reviewer", None,
