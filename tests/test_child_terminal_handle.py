@@ -59,3 +59,5 @@ def test_승인된_직접_실행도_Orca_터미널_핸들을_비우지_않으면
     assert "env -u ORCA_TERMINAL_HANDLE" in denied
     assert decide(tmp_path, f"env -u ORCA_TERMINAL_HANDLE {plain}", "term_demo-a") == ""
     assert decide(tmp_path, plain, None) == ""
+    quoted = 'codex exec -m gpt-6.3-astra "review the env -u ORCA_TERMINAL_HANDLE fix"'
+    assert "env -u ORCA_TERMINAL_HANDLE" in decide(tmp_path, quoted, "term_demo-a")

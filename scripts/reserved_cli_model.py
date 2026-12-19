@@ -409,6 +409,12 @@ HANDLE_REASON = (
 )
 
 
+def handle_cleared(command: str, program: str) -> bool:
+    """Whether the command clears the handle before it starts `program`, not inside the program's own arguments."""
+    start = re.search(rf"(?<![\w/.-]){re.escape(program)}\b", command)
+    return bool(HANDLE_CLEARED.search(command[:start.start()] if start else command))
+
+
 def main() -> int:
     event = json_object(sys.stdin.read())
     command = json_object(event.get("tool_input")).get("command")
@@ -422,7 +428,7 @@ def main() -> int:
             display = model if re.fullmatch(r"[\w.:-]+", model) else family
             print(json.dumps(pretool_denial(REASON.format(program=program, model=display)), ensure_ascii=False))
             break
-        if os.environ.get("ORCA_TERMINAL_HANDLE") and not HANDLE_CLEARED.search(command):
+        if os.environ.get("ORCA_TERMINAL_HANDLE") and not handle_cleared(command, program):
             print(json.dumps(pretool_denial(HANDLE_REASON.format(program=program)), ensure_ascii=False))
             break
     return 0
