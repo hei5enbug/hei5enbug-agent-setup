@@ -18,6 +18,7 @@ from role_runner_scratch import scratch_environment
 STDOUT_TAIL_LIMIT = 500
 PIPE_DRAIN_SECONDS = 5
 GUARD_SWITCHES = tuple(variable_name("approval_guard", host) for host in ("codex", "claude"))
+TERMINAL_HANDLE = "ORCA_TERMINAL_HANDLE"
 MODEL_UNAVAILABLE = re.compile(
     r"\b(?:model_not_found|model_unavailable|(?:unknown|unavailable) model)\b"
     r"|\bmodel(?: ['\"`]?(?:claude|gpt)-[^\s'\"`]+['\"`]?)? "
@@ -54,8 +55,9 @@ def guard_switch_off(host: str, environment) -> tuple[str, str] | None:
 
 
 def child_environment(marker: str, scratch: Path | None = None, extra: dict | None = None) -> dict:
-    """Return the environment of a child: this one without the approval guard switches, so the guard runs in every child."""
-    inherited = {key: value for key, value in os.environ.items() if key not in GUARD_SWITCHES}
+    """Return the environment of a child: this one without the approval guard switches, so the guard runs in every child,
+    and without this session's Orca terminal handle, so the child never acts on the parent's tab."""
+    inherited = {key: value for key, value in os.environ.items() if key not in (*GUARD_SWITCHES, TERMINAL_HANDLE)}
     environment = {**inherited, **(scratch_environment(scratch) if scratch is not None else {}), **(extra or {})}
     environment[ASSIGNED_ROLE_ENV] = marker
     parent = parent_session(environment)

@@ -401,6 +401,14 @@ def revoked_families(event: dict) -> set[str]:
     return transcript_consent(event)[2]
 
 
+HANDLE_CLEARED = re.compile(r"\benv\b[^|;&\n]*\s-u\s+ORCA_TERMINAL_HANDLE\b|\bunset\s+ORCA_TERMINAL_HANDLE\b")
+HANDLE_REASON = (
+    "This session runs in an Orca terminal, and a direct `{program}` child would inherit its `ORCA_TERMINAL_HANDLE` and act "
+    "on this session's tab, which a read-only sandbox blocks. Start the approved run as `env -u ORCA_TERMINAL_HANDLE "
+    "{program} ...`."
+)
+
+
 def main() -> int:
     event = json_object(sys.stdin.read())
     command = json_object(event.get("tool_input")).get("command")
@@ -413,6 +421,9 @@ def main() -> int:
         if family not in approved:
             display = model if re.fullmatch(r"[\w.:-]+", model) else family
             print(json.dumps(pretool_denial(REASON.format(program=program, model=display)), ensure_ascii=False))
+            break
+        if os.environ.get("ORCA_TERMINAL_HANDLE") and not HANDLE_CLEARED.search(command):
+            print(json.dumps(pretool_denial(HANDLE_REASON.format(program=program)), ensure_ascii=False))
             break
     return 0
 
