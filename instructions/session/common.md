@@ -23,8 +23,8 @@ Choose an owner before substantial work.
 - Before the first parallel launch, read "Parallel runs" in `$I/implementation-delegation.md`.
   Ask once before launch if the planned peak exceeds the memory recommendation and the user gave no choice.
 - Before heavy work, read [remote compute](../remote-compute.md).
-- Send UI code, visual design, and diagram work to the host's designer route, except the kinds the host session
-  file assigns to the main session.
+- Send UI code, visual design, and diagram work, however small, to the host's designer route, except the kinds the
+  host session file assigns to the main session.
 - If delegation is unavailable, use the fallback route the host rules name; without one, continue authorized work
   in the main session. Report the limitation once.
 

@@ -64,7 +64,7 @@ def test_두_호스트는_가벼운_위임_기준과_검토_연결만_항상_받
         'Before the first parallel launch, read "Parallel runs"',
         "Ask once before launch if the planned peak exceeds the memory recommendation and the user gave no choice",
         "Explicit user and skill assignments take precedence",
-        "Send UI code, visual design, and diagram work to the host's designer route",
+        "Send UI code, visual design, and diagram work, however small, to the host's designer route",
         "Before acting, recording rules or answering, compare plausible readings and their effects.",
         "Permission alone does not settle scope.",
         "If context settles the reading, state it in one line.",
