@@ -801,6 +801,23 @@ class CodexExecOutputTest(unittest.TestCase):
         self.assertEqual(calls[1]["result_text"], "a.md\n")
         self.assertEqual([path for _, path in collect.runner_transcript_paths(calls)], [Path("/tmp/demo/r.jsonl")])
 
+    def test_변수로_넘긴_명령의_세션도_나중_write_stdin_출력을_받는다(self):
+        """exec 두 문장 중 두 번째가 명령을 변수로 넘겨도 항목이 문장과 짝지어지면, 그 세션이 나중에 낸 상태 줄이 그 호출에 붙는다."""
+        # given
+        script = run_command("ls /tmp/work") + "\nconst c = build();\ntext(await tools.exec_command({cmd:c}));"
+        first = exec_pair("c1", script, [chunk_item(exit_code=0, output="a.md\n"), chunk_item(session_id=202, output="")])
+        later = exec_pair("c2", 'text(await tools.write_stdin({session_id:202,chars:"",yield_time_ms:1000}));',
+                          [chunk_item(exit_code=3, output=f"{status_line(3)}\n")])
+
+        # when
+        calls = self.calls_of([*first, *later])
+
+        # then
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0]["result_text"], "a.md\n")
+        self.assertIn(status_line(3), calls[1]["result_text"])
+        self.assertTrue(calls[1]["is_error"])
+
     def test_출력_항목_수가_문장_수와_다르면_전체_출력을_첫_명령에_붙이던_방식을_유지한다(self):
         """exec 두 문장에 항목이 하나뿐이면 항목을 문장에 짝지어 추정하지 않고 헤더까지 합친 출력을 첫 호출에 둔다."""
         # given

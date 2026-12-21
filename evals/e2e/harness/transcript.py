@@ -71,6 +71,15 @@ def classify_role(role: str) -> str:
 
 
 def role_runner_statuses(text: str) -> list[dict[str, Any]]:
+    """Every role_runner status line in a result, including one that a Codex code-mode call returns escaped inside the
+    JSON string of its command output."""
+    found = plain_runner_statuses(text)
+    if not found and '\\"runner\\"' in text:
+        found = plain_runner_statuses(text.replace('\\n', "\n").replace('\\"', '"'))
+    return found
+
+
+def plain_runner_statuses(text: str) -> list[dict[str, Any]]:
     decoder = json.JSONDecoder()
     found = []
     for line in text.splitlines():

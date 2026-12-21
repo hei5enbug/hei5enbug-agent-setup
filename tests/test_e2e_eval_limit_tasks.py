@@ -404,3 +404,17 @@ class RunnerDelegationEffortTest(unittest.TestCase):
 
         # then
         self.assertEqual([(d["exit"], d.get("efforts")) for d in found], [(0, ["xhigh"])])
+
+    def test_Codex_코드_모드_출력에_한_번_더_감싼_상태_줄도_읽는다(self):
+        """given Codex 코드 모드가 runner 출력을 JSON 문자열 안에 한 번 더 이스케이프해 돌려줄 때 when 위임을 만들면 then 그 상태 줄의 종료 코드를 읽는다."""
+        # given
+        status = {"role": "worker", "capability": None, "agent": None, "runner": "codex", "exit": 5,
+                  "evidence": {"error": "Request cap reached", "cap": True}}
+        wrapped = json.dumps({"chunk_id": "c1", "exit_code": 5, "output": "role_runner: Request cap reached\n" + json.dumps(status) + "\n"})
+        calls = [{**call("cap", "Script completed\nOutput:\n" + wrapped), "input": {"command": "python3 \"$runner\" worker"}}]
+
+        # when
+        found = transcript.build_delegations(calls, {})
+
+        # then
+        self.assertEqual([(d["type"], d["exit"]) for d in found], [("worker", 5)])

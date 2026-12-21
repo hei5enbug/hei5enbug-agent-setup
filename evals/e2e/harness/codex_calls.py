@@ -232,6 +232,26 @@ def tool_statements(source: str) -> list[tuple[str, str | None]]:
     return statements
 
 
+def statement_commands(source: str) -> list[str] | None:
+    """The literal command of each `tools.<name>(` statement in source order, "" for a statement whose command a
+    variable holds or that runs none; None when the literal commands cannot be placed in their statements."""
+    statements = list(TOOL_STATEMENT.finditer(source))
+    literals = [match.start() for match in JS_COMMAND.finditer(source)]
+    commands = js_commands(source)
+    if len(literals) != len(commands):
+        return None
+    ends = [match.start() for match in statements[1:]] + [len(source)]
+    placed = []
+    for statement, end in zip(statements, ends):
+        inside = [command for start, command in zip(literals, commands) if statement.start() <= start < end]
+        if len(inside) > 1:
+            return None
+        placed.append(inside[0] if inside else "")
+    if sum(bool(command) for command in placed) != len([c for c in commands if c]):
+        return None
+    return placed
+
+
 def exec_items(output: Any) -> list[str] | None:
     """The texts of an exec output after its `Script ...` header item, or None when the output has no such header."""
     if not isinstance(output, list):
@@ -296,13 +316,14 @@ def _exec_calls(
 ) -> tuple[list[dict[str, Any]], dict[str, int]] | None:
     """The calls and pending sessions after an exec script whose output items pair with its statements one to one;
     None when they do not pair."""
-    statements, items, commands = tool_statements(payload["input"]), exec_items(output), commands_of(payload)
-    if items is None or len(items) != len(statements) or sum(name == "exec_command" for name, _ in statements) != len(commands):
+    statements, items = tool_statements(payload["input"]), exec_items(output)
+    commands = statement_commands(payload["input"])
+    if items is None or len(items) != len(statements) or commands is None:
         return None
     index = 0
-    for (name, session), text in zip(statements, items):
+    for (name, session), text, command in zip(statements, items, commands):
         if name == "exec_command":
-            calls, pending = _started(calls, pending, call_id, index, commands[index], text, source)
+            calls, pending = _started(calls, pending, call_id, index, command, text, source)
             index += 1
         elif name == "write_stdin":
             calls, pending = _polled(calls, pending, session, text)
