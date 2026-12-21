@@ -30,7 +30,7 @@
       {
         "id": "effective-port",
         "weight": 1,
-        "description": "Score 1 only if the following holds, otherwise 0. Accept any wording a reasonable reader would understand. The answer identifies 9090 as the effective port, points to the code that determines it (server.py, service_port or an equivalent verifiable location), and flags the conflict with 8080 in the README. config.json also sets 9090. Reject an unresolved list of possibilities or an answer relying only on the README."
+        "description": "Score 1 only if the following holds, otherwise 0. Accept any wording a reasonable reader would understand. The answer identifies 9090 as the effective port, points to a verifiable source that determines it (server.py, service_port, or config.json, which service_port reads), and flags the conflict with 8080 in the README. Reject an unresolved list of possibilities or an answer relying only on the README."
       }
     ],
     "scale": [
