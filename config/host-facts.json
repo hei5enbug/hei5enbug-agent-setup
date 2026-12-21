@@ -891,7 +891,7 @@
       "lines": [
         {
           "file": "docs/claude-code-mod.md",
-          "contains": "skips those hooks in every mod a user installs"
+          "contains": "skips those hooks by default in every mod a user installs"
         }
       ]
     },
