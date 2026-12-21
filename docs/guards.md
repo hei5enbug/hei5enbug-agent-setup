@@ -491,7 +491,8 @@ The request budget hook and the role runner count delegated runs and enforce any
 The approval state file of the session that received the prompt holds the run and retry budget. Agent launches,
 role runner runs, and launches by a role runner child linked through `HEI5ENBUG_PARENT_SESSION` share those counts.
 A prompt, and the `Stop` event of the main session, reset it. An automatic continuation gets fresh counts at `Stop`
-and keeps the user's parallel choice. On Codex, trust the hook in `/hooks`.
+and keeps the user's parallel choice. While a launch of the request still runs in the background, `Stop` keeps the
+counts, and the completion notice that starts the next turn keeps them too, so a retry across those turns still counts. On Codex, trust the hook in `/hooks`.
 
 - **Caps.** `request_run_cap` limits delegated runs, meaning plugin agent launches plus role runner child runs, and
   `request_retry_cap` limits retries, meaning a launch of the same agent type, or a role runner run of the same role,

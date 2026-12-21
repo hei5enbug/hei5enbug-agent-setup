@@ -86,6 +86,14 @@ def reset(who: tuple[str, str], *, new_prompt: bool = False) -> None:
             parallel_limit.start_request(path, label(who))
 
 
+def running_launches(who: tuple[str, str], alive=parallel_limit.pid_alive) -> int:
+    """The launches of this session that are still running, such as a role runner or agent left in the background."""
+    session = label(who)
+    with parallel_limit.locked() as path:
+        entries = parallel_limit.live_entries(parallel_limit.read_entries(path), parallel_limit.now(), alive)
+    return sum(entry["session"] == session for entry in entries)
+
+
 def counts(who: tuple[str, str]) -> dict:
     return approval_state._load(who[0], who[1])["request_budget"]
 

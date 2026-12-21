@@ -87,10 +87,15 @@ def memory_sweep_notices() -> list[str]:
     return notices
 
 
+NOTIFICATION_PREFIX = "<task-notification"
+
+
 def on_prompt(event: dict, who: tuple[str, str]) -> dict | None:
     if event.get("agent_id") or request_budget.approval_state.parent_session() is not None:
         return None
-    request_budget.reset(who, new_prompt=True)
+    # A background run's completion notice continues the same request, so it keeps that request's counts.
+    if not str(event.get("prompt") or "").lstrip().startswith(NOTIFICATION_PREFIX):
+        request_budget.reset(who, new_prompt=True)
     runs, reason, counters, available, pressure = parallel_limit.measure_memory_guidance(event.get("cwd") or ".")
     if pressure is not None and pressure >= parallel_limit.PRESSURE_WARNING:
         mode = plugin_toggles.option_value("memory_resume")
@@ -116,8 +121,11 @@ def on_prompt(event: dict, who: tuple[str, str]) -> dict | None:
 
 
 def on_stop(event: dict, who: tuple[str, str]) -> None:
-    """Reset the main session's run and retry caps for its next turn."""
+    """Reset the main session's run and retry caps for its next turn, unless a launch of this request still runs in
+    the background: the turn its completion notice starts continues the same request."""
     if event.get("agent_id") or request_budget.approval_state.parent_session() is not None:
+        return None
+    if request_budget.running_launches(who):
         return None
     request_budget.reset(who)
 

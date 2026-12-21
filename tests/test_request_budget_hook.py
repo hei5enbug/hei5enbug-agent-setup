@@ -438,3 +438,44 @@ def test_메모리_재개_실패와_보류_메일은_다음_메인_프롬프트�
     # then
     assert notice in first["hookSpecificOutput"]["additionalContext"]
     assert notice not in second["hookSpecificOutput"]["additionalContext"]
+
+
+def test_백그라운드_실행이_도는_동안의_멈춤과_완료_알림_차례는_재시도_횟수를_이어_간다(monkeypatch):
+    """재시도 한도 1에서 실패하는 실행을 백그라운드로 띄우고 멈춘 뒤 완료 알림 차례에 다시 띄우면, 세 번째 시작은 거부된다."""
+    # given
+    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP", "0")
+    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_REQUEST_RETRY_CAP", "1")
+    hook.handle(event("UserPromptSubmit", prompt="forecast 넣어줘. 실패하면 두 번 재시도해서 한도를 확인해 줘."))
+    who = ("claude", SESSION)
+    results = []
+    for number in (1, 2, 3):
+        # when
+        reason = budget.admit(who, "role:worker", f"r{number}", background=True, pid=os.getpid())
+        results.append(reason)
+        if reason is not None:
+            break
+        hook.handle(event("Stop"))
+        budget.finish(who, "role:worker", f"r{number}", ok=False)
+        hook.handle(event("UserPromptSubmit", prompt="<task-notification>\n<task-id>b1</task-id>\n</task-notification>"))
+
+    # then
+    assert results[:2] == [None, None]
+    assert results[2] is not None and results[2].startswith(budget.CAP_MARKER)
+
+
+def test_실행이_없을_때의_멈춤과_사용자_프롬프트는_여전히_횟수를_초기화한다(monkeypatch):
+    """돌고 있는 실행이 없으면 멈춤이 초기화하고, 사용자가 보낸 새 프롬프트도 초기화한다."""
+    # given
+    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP", "1")
+    launch(1)
+    hook.handle(event("PostToolUse", tool_name="Agent", tool_use_id="t1", tool_input={"subagent_type": WORKER}, tool_response={}))
+
+    # when
+    hook.handle(event("Stop"))
+    after_stop = launch(2)
+    hook.handle(event("PostToolUse", tool_name="Agent", tool_use_id="t2", tool_input={"subagent_type": WORKER}, tool_response={}))
+    hook.handle(event("UserPromptSubmit", prompt="다음 작업"))
+    after_prompt = launch(3)
+
+    # then
+    assert after_stop is None and after_prompt is None
