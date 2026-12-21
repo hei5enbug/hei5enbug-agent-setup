@@ -54,8 +54,6 @@ instructions decides when to ask.
 - Follow host formatting and a skill's own ask or stop rules.
 - Offer temporary and root-cause fixes, when both exist, with cost and impact; the user chooses.
 - Report a pending user action, such as a login, once.
-- When the evidence cannot settle a choice, name the missing facts, then ask the one question whose answer decides it,
-  or recommend an option conditional on named criteria. Never ask several questions in place of that one.
 
 ## Signs of multiple readings
 
