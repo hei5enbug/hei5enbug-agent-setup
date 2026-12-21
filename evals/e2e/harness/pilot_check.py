@@ -75,6 +75,13 @@ def codex_answered(result_dir: Path, stream: list[dict[str, Any]]) -> bool:
     return any(codex_host.payload_of(event).get("type") == "task_complete" for event in (rollouts[0]["events"] if rollouts else []))
 
 
+def codex_model_pinned(argv: list[str]) -> bool:
+    """`codex exec -m <model>`, or the question wrapper, which takes the model as its third argument."""
+    if len(argv) > 3 and Path(str(argv[1])).name == "codex_questions.py":
+        return bool(argv[3])
+    return "-m" in argv and "exec" in argv
+
+
 def check_codex_run(result_dir: Path) -> list[tuple[str, bool, str]]:
     run = read_json(result_dir / "run.json", {})
     stock = bool((run.get("plugin") or {}).get("stock"))
@@ -94,7 +101,7 @@ def check_codex_run(result_dir: Path) -> list[tuple[str, bool, str]]:
            ("plugin hooks trusted", "hook_trust" in setup and "hook_trust_error" not in setup, "")]),
         ("CODEX_HOME isolated", env.get("codex_home_isolated") is True, ""),
         ("session model as requested", checks.get("model_as_requested") is True, ""),
-        ("command line pins the model", "-m" in argv and "exec" in argv, ""),
+        ("command line pins the model", codex_model_pinned(argv), ""),
     ]
 
 

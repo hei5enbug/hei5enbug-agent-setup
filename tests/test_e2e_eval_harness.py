@@ -3287,6 +3287,23 @@ class PilotCheckTest(unittest.TestCase):
         self.assertIn("PASS", text)
         self.assertNotIn("FAIL", text)
 
+    def test_질문_도구_과제의_Codex_실행은_래퍼_인자로_고정한_모델을_통과로_본다(self):
+        """질문 도구 과제는 codex_questions.py 래퍼가 모델을 위치 인자로 받으므로, 그 모델이 비어 있지 않으면 모델 고정 항목이 통과하고 비면 실패한다."""
+        # given
+        pinned = self.seed_codex_run("T08")
+        matrix.write_json(pinned / "command.json", {"argv": ["python3", "/x/codex_questions.py", "codex", "gpt-6.1-sol", "high", "s.json", "log", "prompt"]})
+        empty = self.seed_codex_run("T02")
+        matrix.write_json(empty / "command.json", {"argv": ["python3", "/x/codex_questions.py", "codex", "", "high", "s.json", "log", "prompt"]})
+
+        # when
+        code, text = self.pilot()
+
+        # then
+        self.assertEqual(code, 1)
+        t08 = text.split("T08-baseline-codex-r1", 1)[1]
+        self.assertNotIn("FAIL", t08)
+        self.assertIn("FAIL command line pins the model", text.split("T08-baseline-codex-r1", 1)[0])
+
     def test_Codex_실행의_플러그인_설치_기록이_없거나_격리가_깨졌으면_실패를_돌려준다(self):
         """설치 단계 기록이 비었거나 CODEX_HOME 격리 표시가 없으면 해당 항목이 FAIL이고 1을 돌려준다."""
         # given
