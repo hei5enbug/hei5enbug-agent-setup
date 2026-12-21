@@ -261,10 +261,18 @@ def build_delegations(calls: list[dict[str, Any]], assignments: dict[str, str],
                     "kind": "role_runner", "type": match.group(1), "class": classify_role(match.group(1)),
                     "prompt": assignment_text(command, assignments), "exit": code, "tool_use_id": call["id"],
                     "order": order, "is_error": bool(call["is_error"]), "completed": code == 0,
+                    "efforts": verified_efforts(role_runner_status(call["result_text"])),
                 })
             elif call["id"] not in claimed and (named := printed_runner_delegation(call, order)):
                 delegations.append(named)
     return delegations
+
+
+def verified_efforts(status: dict[str, Any] | None) -> list[str]:
+    """The effort a role_runner status line shows, only when the runner verified it against the child's own record."""
+    if status and status.get("verified") is True and isinstance(status.get("effort"), str) and status["effort"]:
+        return [status["effort"]]
+    return []
 
 
 def printed_runner_delegation(call: dict[str, Any], order: int) -> dict[str, Any] | None:
@@ -277,7 +285,8 @@ def printed_runner_delegation(call: dict[str, Any], order: int) -> dict[str, Any
     if role is None:
         return None
     return {"kind": "role_runner", "type": role, "class": classify_role(role), "prompt": "", "exit": int(status["exit"]),
-            "tool_use_id": call["id"], "order": order, "is_error": bool(call["is_error"]), "completed": status["exit"] == 0}
+            "tool_use_id": call["id"], "order": order, "is_error": bool(call["is_error"]), "completed": status["exit"] == 0,
+            "efforts": verified_efforts(status)}
 
 
 def assistant_texts(events: list[dict[str, Any]]) -> list[str]:

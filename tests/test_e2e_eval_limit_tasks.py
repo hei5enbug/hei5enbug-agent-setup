@@ -371,3 +371,21 @@ class T05DenialCheckTest(LimitTaskBase):
 
         # then
         self.assertEqual(results, [True, False])
+
+
+class RunnerDelegationEffortTest(unittest.TestCase):
+    def test_검증된_runner_상태의_effort를_위임_기록에_남긴다(self):
+        """given role_runner design이 effort를 검증한 상태 줄을 찍은 호출과 검증하지 못한 호출 when 위임을 만들면 then 검증된 effort만 efforts에 들어간다."""
+        # given
+        verified = {"role": None, "capability": "design", "runner": "claude", "model": "claude-opus-5-5", "effort": "xhigh",
+                    "verified": True, "exit": 0}
+        unverified = {**verified, "verified": False}
+        calls = ({**call("d1", json.dumps(verified)), "input": {"command": "python3 /tmp/plugin/role_runner.py design --assignment a"}},
+                 {**call("d2", json.dumps(unverified)), "input": {"command": "python3 /tmp/plugin/role_runner.py design --assignment b"}},
+                 {**call("d3", json.dumps(verified)), "input": {"command": "python3 \"$runner\" \"$role\""}})
+
+        # when
+        found = transcript.build_delegations(list(calls), {})
+
+        # then
+        self.assertEqual([d.get("efforts") for d in found], [["xhigh"], [], ["xhigh"]])
