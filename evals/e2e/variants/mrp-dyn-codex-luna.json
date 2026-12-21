@@ -1,0 +1,15 @@
+{
+  "name": "mrp-dyn-codex-luna",
+  "ref": "35c2a071500bbe4391c1032560ac9b33acbf2576",
+  "hosts": [
+    "codex"
+  ],
+  "models": {
+    "codex": "gpt-6-luna"
+  },
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER": "auto",
+    "CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.1-sol",
+    "HEI5ENBUG_REVIEW_MODEL": "gpt-6.1-sol"
+  }
+}
