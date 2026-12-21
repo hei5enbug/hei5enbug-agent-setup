@@ -90,8 +90,8 @@ This section adds only the Codex worker integration.
 
 ## Design work
 
-Before assigning a hard design draft, read [the advisor route](model-routing.md#advisor). For delegated design writing,
-run the Codex primary from the repository root:
+Before assigning a hard design draft, read [the advisor route](model-routing.md#advisor). For UI code, visual design,
+diagram work, and other delegated design writing, run the Codex primary from the repository root:
 
 ```text
 python3 <Source directory>/scripts/role_runner.py design --host codex --instructions <Source directory>/agents/designer.md --add-dir <allowed path> --assignment <file> --result <file>

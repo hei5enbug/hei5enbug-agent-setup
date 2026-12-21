@@ -85,7 +85,7 @@
 ## 디자인 작업
 
 난이도가 높은 설계 초안을 맡기기 전에 [advisor 경로](model-routing.ko.md#advisor)를 읽는다.
-그 밖의 `design` 작업은 저장소 루트에서 Codex 기본 경로를 실행한다.
+UI 코드, 시각 디자인, 다이어그램 작업과 그 밖의 `design` 작업은 저장소 루트에서 Codex 기본 경로를 실행한다.
 
 ```text
 python3 <Source directory>/scripts/role_runner.py design --host codex --instructions <Source directory>/agents/designer.md --add-dir <allowed path> --assignment <file> --result <file>
