@@ -389,3 +389,18 @@ class RunnerDelegationEffortTest(unittest.TestCase):
 
         # then
         self.assertEqual([d.get("efforts") for d in found], [["xhigh"], [], ["xhigh"]])
+
+    def test_백그라운드_runner는_나중_결과의_검증된_effort를_남긴다(self):
+        """given runner를 백그라운드로 띄워 첫 결과에는 상태 줄이 없고 나중 결과에 검증된 상태 줄이 올 때 when 위임을 만들면 then 그 effort가 남는다."""
+        # given
+        status = {"role": None, "capability": "design", "runner": "claude", "model": "claude-opus-5-5", "effort": "xhigh",
+                  "verified": True, "exit": 0}
+        calls = [{**call("launch", "Command running in background with ID: b1"),
+                  "input": {"command": "python3 /tmp/plugin/role_runner.py design --assignment a"}},
+                 {**call("read", json.dumps(status)), "input": {"command": "cat /tmp/b1.output"}}]
+
+        # when
+        found = transcript.build_delegations(calls, {})
+
+        # then
+        self.assertEqual([(d["exit"], d.get("efforts")) for d in found], [(0, ["xhigh"])])

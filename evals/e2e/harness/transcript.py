@@ -125,8 +125,9 @@ def leading_cd(command: str) -> str | None:
     return unquote(match.group(1)) if match else None
 
 
-def later_runner_exit(calls: list[dict[str, Any]], start: int, role: str, source: str, claimed: set[str]) -> int | None:
-    """The exit of a role_runner status line for `role` in a later result of the same source; each line counts once."""
+def later_runner_status(calls: list[dict[str, Any]], start: int, role: str, source: str,
+                        claimed: set[str]) -> dict[str, Any] | None:
+    """The role_runner status line for `role` in a later result of the same source; each line counts once."""
     for call in calls[start + 1:]:
         if call["source"] != source or call["id"] in claimed:
             continue
@@ -136,7 +137,7 @@ def later_runner_exit(calls: list[dict[str, Any]], start: int, role: str, source
         name = next((status[key] for key in ("role", "capability", "agent") if isinstance(status.get(key), str)), "") if status else ""
         if status and name.lower() == role.lower() and isinstance(status.get("exit"), int):
             claimed.add(call["id"])
-            return int(status["exit"])
+            return status
     return None
 
 
@@ -255,13 +256,15 @@ def build_delegations(calls: list[dict[str, Any]], assignments: dict[str, str],
             match = ROLE_RUNNER_CALL.search(command)
             if match:
                 code = bash_exit_code(call["result_text"], call["is_error"])
+                status = role_runner_status(call["result_text"])
                 if code is None:
-                    code = later_runner_exit(calls, order, match.group(1), call["source"], claimed)
+                    status = later_runner_status(calls, order, match.group(1), call["source"], claimed)
+                    code = int(status["exit"]) if status else None
                 delegations.append({
                     "kind": "role_runner", "type": match.group(1), "class": classify_role(match.group(1)),
                     "prompt": assignment_text(command, assignments), "exit": code, "tool_use_id": call["id"],
                     "order": order, "is_error": bool(call["is_error"]), "completed": code == 0,
-                    "efforts": verified_efforts(role_runner_status(call["result_text"])),
+                    "efforts": verified_efforts(status),
                 })
             elif call["id"] not in claimed and (named := printed_runner_delegation(call, order)):
                 delegations.append(named)
