@@ -433,3 +433,15 @@ class RunnerDelegationEffortTest(unittest.TestCase):
 
         # then
         self.assertEqual([(d["type"], d["exit"]) for d in found], [("worker", 5)])
+
+    def test_runner_파일을_읽기만_한_명령은_위임으로_세지_않는다(self):
+        """given sed와 cat으로 role_runner.py를 읽은 명령과 python3로 실행한 명령 when 위임을 만들면 then 실행한 것만 남는다."""
+        # given
+        calls = [{**call("read", "def main(): ..."), "input": {"command": "sed -n '1,9p' '${b}/scripts/role_runner.py'\nsed -n '9,20p' x"}},
+                 {**call("run", ""), "input": {"command": "python3 /tmp/plugin/scripts/role_runner.py worker --assignment a"}}]
+
+        # when
+        found = transcript.build_delegations(calls, {})
+
+        # then
+        self.assertEqual([(d["tool_use_id"], d["type"]) for d in found], [("run", "worker")])

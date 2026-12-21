@@ -1,0 +1,8 @@
+{
+  "name": "mrp-parity-final13",
+  "ref": "eab6ce1c259e250d074e4cfc957c1ce9505ac6ef",
+  "hosts": ["claude", "codex"],
+  "settings": {},
+  "env": {},
+  "extra_args": []
+}

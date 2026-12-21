@@ -12,7 +12,9 @@ from typing import Any, Iterable
 from .config import USAGE_LIMIT_PATTERN
 
 AGENT_TOOLS = frozenset({"Agent", "Task", "spawn_agent"})
-ROLE_RUNNER_CALL = re.compile(r"""role_runner\.py["']?\s+((?!-)[\w-]+)""")
+# A run of the runner: a Python interpreter on the same command line before `role_runner.py`, then the role. A command
+# that only reads the file, such as `sed` or `cat`, is not a run.
+ROLE_RUNNER_CALL = re.compile(r"""\bpython(?:3(?:\.\d+)?)?\b[^\n;|&]*?role_runner\.py["']?\s+((?!-)[\w-]+)""")
 ASSIGNMENT_FLAG = re.compile(r"""--assignment(?:\s+|=)("[^"]*"|'[^']*'|\S+)""")
 LEADING_CD = re.compile(r"""\A\s*cd\s+("[^"]*"|'[^']*'|\S+)\s*&&""")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1\n(.*?)\n\s*\2(?=\s|$)", re.S)
