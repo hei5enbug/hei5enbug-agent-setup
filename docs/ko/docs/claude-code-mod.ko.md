@@ -50,7 +50,7 @@ mod는 모델이나 사고 강도를 조용히 바꾸지 않습니다. 고정된
 `hei5enbug-agent-setup mod: role pinning active` 줄을 컨텍스트로 붙이고, `/clear`나 `/resume` 뒤에도 다시 붙입니다.
 이 줄이 있으면 메인 세션은 작업 지시를 바로 보내고 위임마다 설정과 서브에이전트 기록을 확인하지 않아도 됩니다.
 mod는 `prompt.context`와 `classic.*` 훅을 쓰지 않습니다. 관리 설정이나 Team·Enterprise 로그인에서 로드되는 Claude Code
-내장 가드 `cc-plugin-sec-default`가 사용자가 설치한 모든 mod의 이 훅들을 건너뛰기 때문입니다.
+내장 가드 `cc-plugin-sec-default`가 기본적으로 사용자가 설치한 모든 mod의 이 훅들을 건너뛰기 때문입니다.
 
 mod는 화면 표시 두 가지도 그리며, 둘 다 모델 컨텍스트에는 아무것도 넣지 않습니다. `risk_highlight`를 켜면 대화 기록의 도구
 호출 줄마다 승인 가드가 그 호출에 내린 판정에 따라 색 라벨이 붙습니다. 되돌릴 수 없거나 매번 묻는 호출은 빨강, 쓰기는

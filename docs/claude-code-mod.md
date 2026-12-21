@@ -52,7 +52,7 @@ Only when role pinning is active, the registered mod `prompt.submit` hook adds t
 pinning active` as context to the first main-session prompt of each conversation, again after `/clear` or `/resume`.
 This line lets the main session send assignments directly and skip per-delegation settings and subagent record checks.
 The mod uses no `prompt.context` or `classic.*` hook, because Claude Code's built-in guard `cc-plugin-sec-default`,
-which loads with managed settings or a Team or Enterprise login, skips those hooks in every mod a user installs.
+which loads with managed settings or a Team or Enterprise login, skips those hooks by default in every mod a user installs.
 
 The mod also draws two views; neither adds anything to the model's context. With `risk_highlight` on, each tool call row
 in the transcript gets a colored label from the approval guard's own decision for that call: red for an irreversible or

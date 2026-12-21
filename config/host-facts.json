@@ -292,9 +292,9 @@
       "kind": "host-fact",
       "statement": "Hooks are on by default, `[features] hooks = false` turns them off, and `plugin_hooks` no longer exists.",
       "doc_url": "https://learn.chatgpt.com/docs/hooks.md",
-      "quote": "Hooks are enabled by default. To turn them off in `config.toml`, set: [features] hooks = false ... Use `hooks` as the feature key. `codex_hooks` still works as a deprecated alias. Local evidence: `codex features list` on 0.170.0 prints `plugin_hooks removed false` and `hooks stable true`.",
+      "quote": "Hooks are enabled by default. To turn them off in `config.toml`, set: [features] hooks = false ... Use `hooks` as the feature key. `codex_hooks` still works as a deprecated alias. Local evidence: `codex features list` on 0.177.4 prints `plugin_hooks removed false` and `hooks stable true`.",
       "removed_in": "0.170.0 (plugin_hooks)",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "scripts/host_settings.py",
@@ -313,7 +313,7 @@
       "statement": "A Codex `PreToolUse` hook cannot return `ask`, so the native approval window carries the approval.",
       "doc_url": "https://learn.chatgpt.com/docs/hooks.md",
       "quote": "`permissionDecision: \"ask\"`, legacy `decision: \"approve\"`, `continue: false`, `stopReason`, and `suppressOutput` are parsed but not supported yet.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/approval-guard.md",
@@ -328,7 +328,7 @@
       "statement": "A Codex run that cannot surface a fresh approval, such as `codex exec`, fails an action that needs new approval.",
       "doc_url": "https://learn.chatgpt.com/docs/agent-configuration/subagents.md",
       "quote": "In non-interactive flows, or whenever a run can't surface a fresh approval, an action that needs new approval fails and Codex surfaces the error back to the parent workflow.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/approval-guard.md",
@@ -343,7 +343,7 @@
       "statement": "A `prefix_rule` with `decision = \"prompt\"` makes Codex prompt before each matching command; `forbidden` > `prompt` > `allow`.",
       "doc_url": "https://learn.chatgpt.com/docs/agent-configuration/rules.md",
       "quote": "`prompt`: Prompt before each matching invocation. ... Codex applies the most restrictive decision when more than one rule matches (`forbidden` > `prompt` > `allow`).",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/approval-guard.md",
@@ -357,8 +357,8 @@
       "kind": "host-fact",
       "statement": "`mcp_servers.<id>.default_tools_approval_mode` accepts `auto | prompt | writes | approve`, and `tools.<tool>.approval_mode` overrides it per tool.",
       "doc_url": "https://learn.chatgpt.com/docs/config-file/config-reference.md",
-      "quote": "mcp_servers.<id>.default_tools_approval_mode: auto | prompt | writes | approve. Default approval behavior for MCP tools on this server unless a per-tool override exists.",
-      "verified_on": "2026-11-20",
+      "quote": "mcp_servers.<id>.default_tools_approval_mode: auto | prompt | writes | approve. Default approval behavior for MCP tools on this server unless a per-tool override exists. ... mcp_servers.<id>.tools.<tool>.approval_mode: auto | prompt | writes | approve. Per-tool approval behavior override for one MCP tool on this server.",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/configuration.md",
@@ -373,7 +373,7 @@
       "statement": "A custom agent file cannot override the parent session's sandbox, approval policy, provider, or MCP servers.",
       "doc_url": "https://learn.chatgpt.com/docs/agent-configuration/subagents.md",
       "quote": "Other session settings, including `sandbox_mode`, `approval_policy`, `model_provider`, and `mcp_servers`, don't override the parent configuration when placed in a custom agent file.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/instructions-and-delegation.md",
@@ -388,7 +388,7 @@
       "statement": "Custom agents are TOML files under `~/.codex/agents/` or `.codex/agents/`; no plugin component for agents is documented.",
       "doc_url": "https://learn.chatgpt.com/docs/agent-configuration/subagents.md",
       "quote": "To define your own custom agents, add standalone TOML files under `~/.codex/agents/` for personal agents or `.codex/agents/` for project-scoped agents.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/instructions-and-delegation.md",
@@ -418,7 +418,7 @@
       "statement": "Codex spawns agents after a direct request or an applicable project or skill instruction.",
       "doc_url": "https://learn.chatgpt.com/docs/agent-configuration/subagents.md",
       "quote": "Current local Codex releases spawn agents after a direct request or applicable project or skill instruction.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "instructions/codex-agents.md",
@@ -433,7 +433,7 @@
       "statement": "`agents.max_concurrent_threads_per_session` caps concurrently open spawned-agent threads, excluding the primary thread.",
       "doc_url": "https://learn.chatgpt.com/docs/agent-configuration/subagents.md",
       "quote": "Cap concurrently open spawned-agent threads, excluding the primary.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "instructions/codex-agents.md",
@@ -448,7 +448,7 @@
       "statement": "Codex requires review and trust of plugin hooks, and a new review after a plugin update changes a bundled script.",
       "doc_url": "https://learn.chatgpt.com/docs/hooks.md",
       "quote": "Plugin hooks use the same event schema as other hooks. Review and trust them before they run. ... If a plugin update changes a bundled script, Codex requires a new review even if the hook definition stays the same.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/approval-guard.md",
@@ -463,7 +463,7 @@
       "statement": "A Codex background hook's output reaches the next model request of an active turn and cannot block or approve.",
       "doc_url": "https://learn.chatgpt.com/docs/hooks.md",
       "quote": "If a turn is active, Codex waits for the current model request and tool calls to finish, then makes the output available to the next model request in that turn. ... Background hooks can't block, approve, rewrite, or otherwise control the operation that triggered them.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/guards.md",
@@ -639,11 +639,11 @@
       "id": "codex-default-mode-request-user-input",
       "host": "codex",
       "kind": "host-fact",
-      "statement": "`default_mode_request_user_input` exists in 0.170.0 as an under-development feature; the Codex documentation does not cover it.",
-      "doc_url": "local evidence: `codex features list` (codex-cli 0.170.0)",
-      "quote": "default_mode_request_user_input  under development  true",
+      "statement": "`default_mode_request_user_input` exists in 0.170.0 and 0.177.4 as an under-development feature; the Codex documentation does not cover it.",
+      "doc_url": "local evidence: `codex features list` (codex-cli 0.177.4)",
+      "quote": "default_mode_request_user_input          under development  true",
       "min_version": "0.170.0",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/configuration.md",
@@ -659,7 +659,7 @@
       "doc_url": "https://code.claude.com/docs/en/plugins-reference.md",
       "quote": "The Claude Code versions that the plugin works on, as a semver range under the `claude-code` key ... Requires Claude Code v2.1.323 or later. To keep the plugin working on v2.0.15 through v2.1.75, omit `engines`.",
       "min_version": "2.1.323",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/claude-code-mod.md",
@@ -673,9 +673,9 @@
       "kind": "host-fact",
       "statement": "`onFailure: \"block\"` on a command, http, or mcp_tool hook blocks the action when the hook cannot start, exits other than 0 or 2, times out, or prints invalid output.",
       "doc_url": "https://code.claude.com/docs/en/hooks.md",
-      "quote": "To block the action instead, set `\"onFailure\": \"block\"` on a `command`, `http`, or `mcp_tool` hook. Requires Claude Code v2.1.295 or later. ... Can't start / Exit code other than 0 or 2 / Timeout / Invalid output.",
+      "quote": "To block the action instead, set `\"onFailure\": \"block\"` on a `command`, `http`, or `mcp_tool` hook. Requires Claude Code v2.1.295 or later. ... Can't start: a command hook fails to start ... Exit code other than 0 or 2 ... Timeout: the hook reaches its `timeout` ... Invalid output: the JSON output can't be parsed or fails schema validation.",
       "min_version": "2.1.295",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/guards.md",
@@ -687,11 +687,11 @@
       "id": "codex-accepts-onfailure-field",
       "host": "codex",
       "kind": "host-fact",
-      "statement": "Codex 0.170.0 loads a hook file whose command handler sets the Claude Code field `onFailure` and lists the hook without a warning or error.",
-      "doc_url": "local evidence: `codex app-server` `hooks/list` on 0.170.0 for a user hooks.json handler with \"onFailure\": \"block\" returned the hook with `warnings: []` and `errors: []`",
-      "quote": "\"warnings\": [], \"errors\": []",
+      "statement": "Codex 0.170.0 and 0.177.4 load a hook file whose command handler sets the Claude Code field `onFailure` and list the hook without a warning or error.",
+      "doc_url": "local evidence: `codex app-server` `hooks/list` on 0.177.4 for a user hooks.json handler with \"onFailure\": \"block\" returned the hook with `warnings: []` and `errors: []`",
+      "quote": "\"warnings\":[],\"errors\":[]",
       "min_version": "0.170.0",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/guards.md",
@@ -706,7 +706,7 @@
       "statement": "An Agent call that omits `subagent_type` fails with `subagent_type is required` when the session has no `general-purpose` subagent to fall back on.",
       "doc_url": "https://code.claude.com/docs/en/sub-agents.md",
       "quote": "An Agent tool call that omits `subagent_type` fails with `subagent_type is required` when the session has no `general-purpose` subagent to fall back on.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/configuration.md",
@@ -720,8 +720,8 @@
       "kind": "host-fact",
       "statement": "A `permissions.deny` entry `Agent(subagent-name)` prevents Claude from using that subagent.",
       "doc_url": "https://code.claude.com/docs/en/sub-agents.md",
-      "quote": "You can prevent Claude from using specific subagents by adding them to the `deny` array in your settings. Use the format `Agent(subagent-name)`.",
-      "verified_on": "2026-11-20",
+      "quote": "To stop Claude from starting specific subagents with the Agent tool, add a rule for each to the `deny` array in your settings. Use the format `Agent(subagent-name)` where `subagent-name` matches the subagent's name field.",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "scripts/host_settings.py",
@@ -735,8 +735,8 @@
       "kind": "host-fact",
       "statement": "A Claude Code async hook's `additionalContext` reaches Claude on the next conversation turn.",
       "doc_url": "https://code.claude.com/docs/en/hooks.md",
-      "quote": "After the background process exits, Claude Code delivers the `additionalContext` and `systemMessage` fields from the hook's JSON response to Claude on the next conversation turn.",
-      "verified_on": "2026-11-20",
+      "quote": "After the background process exits, Claude Code delivers the `additionalContext` and `systemMessage` fields from the hook's JSON response to Claude on the next conversation turn, except for repeated `SessionStart` output.",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/guards.md",
@@ -751,7 +751,7 @@
       "statement": "By default a Claude Code subagent can spawn subagents up to three layers below the main conversation; omitting `Agent` from `tools` or listing it in `disallowedTools` prevents it.",
       "doc_url": "https://code.claude.com/docs/en/sub-agents.md",
       "quote": "By default, a subagent can spawn subagents of its own, up to three layers below the main conversation. ... To keep one subagent from spawning while nesting is on ... omit `Agent` from its `tools` list or add it to `disallowedTools`.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/instructions-and-delegation.md",
@@ -765,8 +765,8 @@
       "kind": "host-fact",
       "statement": "A per-invocation `model` parameter (alias only) overrides the subagent definition's `model` field.",
       "doc_url": "https://code.claude.com/docs/en/sub-agents.md",
-      "quote": "1. The per-invocation `model` parameter ... On an Agent tool call, the parameter takes a model alias, not a full model ID or `inherit`. 2. The `model` field in the subagent's definition",
-      "verified_on": "2026-11-20",
+      "quote": "When more than one source sets a model, Claude Code uses the first in this order: 1. The per-invocation `model` parameter, which Claude can pass when it starts the subagent. On an Agent tool call, the parameter takes a model alias, not a full model ID or `inherit`. 2. The `model` field in the subagent's definition, including `inherit`",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "instructions/claude-agents.md",
@@ -780,8 +780,8 @@
       "kind": "host-fact",
       "statement": "A Claude Code Agent call can pass a per-call `model` alias (sonnet, opus, haiku, fable) that ranks first, ahead of the subagent definition's `model`, so one plugin agent can run on a different model per call.",
       "doc_url": "https://code.claude.com/docs/en/sub-agents.md",
-      "quote": "The per-invocation `model` parameter, which Claude can pass when it starts the subagent. On an Agent tool call, the parameter takes a model alias, not a full model ID or `inherit`. ... Model alias: `sonnet`, `opus`, `haiku`, or `fable`. Local evidence: Claude Code 2.1.329.",
-      "verified_on": "2026-11-20",
+      "quote": "The per-invocation `model` parameter, which Claude can pass when it starts the subagent. On an Agent tool call, the parameter takes a model alias, not a full model ID or `inherit`. ... Model alias: `sonnet`, `opus`, `haiku`, or `fable`",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "instructions/model-routing.md",
@@ -795,8 +795,8 @@
       "kind": "host-fact",
       "statement": "A mod's `agent.spawn` hook can choose the model of a starting subagent in place of the per-call model, and can deny the spawn; on a resumed run the host ignores the hook's model and keeps the model the run started with.",
       "doc_url": "https://code.claude.com/docs/en/plugins/mods/reference.md",
-      "quote": "`next({ ...e, model })` to choose the model of one that is starting, or `{ deny: reason }` ... If an installed mod sets a model in its `agent.spawn` hook, Claude Code uses that model in place of the per-invocation parameter (sub-agents page). Local evidence: the mod test engine on Claude Code 2.1.329 reports \"`model` was ignored: a hook can only refuse a resumed agent's run\".",
-      "verified_on": "2026-11-20",
+      "quote": "To choose a starting agent's model, call `next({ ...e, model })`. ... Return `{ deny: reason }` to refuse a resumed run. ... If you pass a changed event to `next` for a resumed run, such as a different `model`, Claude Code ignores the change. ... (sub-agents page) If an installed mod sets a model in its `agent.spawn` hook, Claude Code uses that model in place of the per-invocation parameter.",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/claude-code-mod.md",
@@ -810,8 +810,8 @@
       "kind": "host-fact",
       "statement": "A Codex spawn can request its own model and reasoning effort, which override the default subagent model, unless the custom agent file sets one.",
       "doc_url": "https://learn.chatgpt.com/docs/agent-configuration/subagents.md",
-      "quote": "request a specific model or reasoning effort in your prompt ... Explicit spawn values override `agents.default_subagent_model` and `agents.default_subagent_reasoning_effort`. ... If a custom agent file sets `model` or `model_reasoning_effort`, the value in the file takes precedence. Local evidence: codex-cli 0.171.0.",
-      "verified_on": "2026-11-20",
+      "quote": "request a specific model or reasoning effort in your prompt ... Explicit spawn values override `agents.default_subagent_model` and `agents.default_subagent_reasoning_effort`. ... If a custom agent file sets `model` or `model_reasoning_effort`, the value in the file takes precedence.",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "instructions/codex-agents.md",
@@ -823,11 +823,11 @@
       "id": "claude-max-concurrent-subagents",
       "host": "claude",
       "kind": "host-fact",
-      "statement": "`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` caps running subagents in a session (default 20).",
+      "statement": "`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` caps running subagents in a session (default: at least 20).",
       "doc_url": "https://code.claude.com/docs/en/env-vars.md",
-      "quote": "How many subagents can be running in one session before the Agent tool refuses to spawn another (default: 20). ... Requires Claude Code v2.1.217 or later",
+      "quote": "How many subagents can be running in one session before the Agent tool refuses to spawn another (default: at least 20). ... Requires Claude Code v2.1.217 or later",
       "min_version": "2.1.217",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "instructions/claude-agents.md",
@@ -842,7 +842,7 @@
       "statement": "The `ultracode` keyword in a prompt starts a workflow for that task.",
       "doc_url": "https://code.claude.com/docs/en/workflows.md",
       "quote": "To run a single task as a workflow without changing the session's effort level, include the keyword `ultracode` in your prompt.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "instructions/fast-mode.md",
@@ -856,8 +856,8 @@
       "kind": "host-fact",
       "statement": "`cleanupPeriodDays` defaults to 30 and must be at least 1; 0 fails validation.",
       "doc_url": "https://code.claude.com/docs/en/settings-reference.md",
-      "quote": "Default: 30. ... Setting `0` fails validation, so pick a large value such as `3650` for long retention.",
-      "verified_on": "2026-11-20",
+      "quote": "**Type**: number of days, a whole number, minimum `1` ... **Default**: `30` ... Setting `0` fails validation, so pick a large value such as `3650` for long retention.",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/configuration.md",
@@ -872,7 +872,7 @@
       "statement": "Claude Code documents a workspace-trust check for hooks from settings files; none is documented for plugin hooks.",
       "doc_url": "https://code.claude.com/docs/en/hooks.md",
       "quote": "Claude Code checks workspace trust before it runs any hook from a settings file.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/instructions-and-delegation.md",
@@ -884,10 +884,10 @@
       "id": "claude-mod-guard-skipped-hooks",
       "host": "claude",
       "kind": "host-fact",
-      "statement": "Where the built-in guard `cc-plugin-sec-default` loads, a user's mod hooks on `classic.<Event>`, `prompt.context`, and other listed events never run.",
+      "statement": "Where the built-in guard `cc-plugin-sec-default` loads, a user's mod hooks on `classic.<Event>`, `prompt.context`, and other listed events do not run by default.",
       "doc_url": "https://code.claude.com/docs/en/plugins/mods/admin.md",
-      "quote": "Where the built-in guard loads, a hook that a user's mod registers on one of these events never runs ... classic.<Event>, prompt.compose, prompt.section, prompt.context, ...",
-      "verified_on": "2026-11-20",
+      "quote": "If the built-in guard loads, a hook that a user's mod registers on an event in this table doesn't run by default. ... classic.<Event>, prompt.compose, prompt.section, prompt.context, ...",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/claude-code-mod.md",
@@ -902,7 +902,7 @@
       "statement": "Users keep their cached copy of a plugin until its version string changes.",
       "doc_url": "https://code.claude.com/docs/en/plugins/host-marketplace.md",
       "quote": "Bump `version` on each release: users stay on their cached copy until the string changes.",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "skills/orca-plugin-refresh/SKILL.md",
@@ -917,7 +917,7 @@
       "statement": "The documented skill frontmatter keys are name, description, when_to_use, argument-hint, arguments, disable-model-invocation, user-invocable, allowed-tools, disallowed-tools, model, effort, context, agent, background, hooks, paths, shell, metadata, license, and compatibility.",
       "doc_url": "https://code.claude.com/docs/en/skills.md",
       "quote": "Field names use lowercase words separated by hyphens, except `when_to_use`. (Frontmatter reference table)",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "skills/skill-builder/scripts/quick_validate.py",
@@ -1079,9 +1079,9 @@
       "kind": "host-fact",
       "statement": "On Claude Code, a failed `onFailure: \"block\"` hook shows `failed; blocking because onFailure is \"block\"` (or `timed out` after a timeout) followed by the hook's own error output.",
       "doc_url": "https://code.claude.com/docs/en/hooks.md",
-      "quote": "Claude Code blocks the call, and the error includes `failed; blocking because onFailure is \"block\"` followed by node's own error output. After a timeout, the message says `timed out` instead of `failed`.",
+      "quote": "Claude Code blocks the call, and the error includes `failed; blocking because onFailure is \"block\"` followed by node's own error output. ... After a timeout, the message says `timed out` instead of `failed`.",
       "min_version": "2.1.295",
-      "verified_on": "2026-11-20",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/configuration.md",
@@ -1095,8 +1095,8 @@
       "kind": "host-fact",
       "statement": "On Codex, `onFailure` has no effect: a PreToolUse hook that fails is reported and the tool call continues.",
       "doc_url": "https://learn.chatgpt.com/docs/hooks",
-      "quote": "PreToolUse: \"Codex marks the hook run as failed, reports the error, and continues the tool call.\" The page does not mention an onFailure field.",
-      "verified_on": "2026-11-20",
+      "quote": "PreToolUse: \"If a `PreToolUse` hook returns one of those unsupported fields, Codex marks that hook run as failed, reports the error, and continues the tool call.\" The page does not mention an onFailure field.",
+      "verified_on": "2026-12-21",
       "lines": [
         {
           "file": "docs/configuration.md",
