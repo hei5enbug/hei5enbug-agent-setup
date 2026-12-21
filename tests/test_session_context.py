@@ -670,6 +670,23 @@ class SessionContextTest(unittest.TestCase):
         self.assertIn("context budget", result.stderr)
         self.assertEqual(result.stdout, "")
 
+    def test_긴_설치_경로에서도_모든_컨텍스트가_예산_안에_렌더링된다(self):
+        """설치 경로 길이는 예산에 들지 않아, 긴 경로에 설치해도 메인과 작업자 컨텍스트가 실패하지 않는다."""
+        # Given
+        deep = self.base / ("long-install-path-" * 12) / "plugin"
+        deep.parent.mkdir()
+        shutil.copytree(self.root, deep)
+
+        for host in ("claude", "codex"):
+            for kind in ("main", "implementation"):
+                with self.subTest(host=host, kind=kind):
+                    # When
+                    context = session_context.render_context(deep, host, kind)
+
+                    # Then
+                    self.assertGreater(len(deep.as_posix()), 200)
+                    self.assertIn(deep.as_posix(), context)
+
     def test_코어_파일이_없으면_모든_컨텍스트가_실패한다(self):
         """core.md가 없으면 메인과 역할 컨텍스트 모두 부분 출력 없이 실패한다."""
         # Given
@@ -1624,7 +1641,7 @@ class SessionContextTest(unittest.TestCase):
         with mock.patch.dict(os.environ, environment):
             os.environ.pop("PLUGIN_ROOT", None)
             full = session_context.render_context(self.root, "claude")
-            limit = len(full.encode("utf-8")) - 1
+            limit = session_context.budget_size(full, self.root) - 1
 
             # When
             with mock.patch.object(session_context, "MAX_CONTEXT_BYTES", limit):
@@ -1633,7 +1650,7 @@ class SessionContextTest(unittest.TestCase):
         # Then
         self.assertIn("(Ignored worker_effort", full)
         self.assertIn("Worker agent effort: `high`.\n", context)
-        self.assertLessEqual(len(context.encode("utf-8")), limit)
+        self.assertLessEqual(session_context.budget_size(context, self.root), limit)
 
     def test_Codex_세션은_저장된_옵션의_Codex_worker_모델을_알린다(self):
         """Codex 세션 컨텍스트는 Claude 사용자 설정에 저장된 Codex worker 값을 담고, 환경 변수가 있으면 그 값이 이긴다."""

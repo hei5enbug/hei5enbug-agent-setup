@@ -19,6 +19,7 @@ import hook_runtime  # noqa: E402
 LOCAL_LINK = re.compile(r"\[([^\]]+)\]\(([^\s)]+)\)")
 MAX_CONTEXT_BYTES = 9600
 MAX_ROLE_CONTEXT_BYTES = 4000
+ROOT_STAND_IN = "<plugin-root>"
 ASSIGNED_ROLE_ENV = "HEI5ENBUG_ASSIGNED_ROLE"
 ASSIGNED_WORKERS_HEADING = "## Assigned workers"
 CROSS_REPOSITORY_REFERENCE = "cross-repository.md"
@@ -135,7 +136,14 @@ def session_start_notices(host: str, project: Path | None = None) -> list[str]:
     return notices
 
 
-def append_session_notices(context: str, notices: list[str], limit: int) -> str:
+def budget_size(context: str, root: Path | None = None) -> int:
+    """Count context bytes with the install path as a fixed stand-in, so where the plugin lives never breaks a budget."""
+    if root is not None:
+        context = context.replace(root.as_posix(), ROOT_STAND_IN)
+    return len(context.encode("utf-8"))
+
+
+def append_session_notices(context: str, notices: list[str], limit: int, root: Path | None = None) -> str:
     """Append each notice that fits the context limit, shortening the ask-rule notice before dropping it."""
     for notice in notices:
         options = [notice]
@@ -143,7 +151,7 @@ def append_session_notices(context: str, notices: list[str], limit: int) -> str:
             options.append(CLAUDE_ASK_NOTICE_PREFIX + ".")
         for text in options:
             candidate = context + text + "\n"
-            if len(candidate.encode("utf-8")) <= limit:
+            if budget_size(candidate, root) <= limit:
                 context = candidate
                 break
     return context
@@ -249,9 +257,9 @@ def render_context(root: Path, host: str, kind: str = "main") -> str:
             effort, notice = plugin_toggles.claude_worker_effort()
             suffix = f" ({notice})" if notice else ""
             context += "\n" + render_claude_settings(effort, notice)
-        if suffix and len(context.encode("utf-8")) > limit:
+        if suffix and budget_size(context, root) > limit:
             context = context.replace(suffix, "", 1)
-    if len(context.encode("utf-8")) > limit:
+    if budget_size(context, root) > limit:
         raise ValueError("Bundled instructions exceed the context budget; move details to conditional references")
     return context
 
@@ -699,7 +707,7 @@ def main() -> int:
             limit = MAX_CONTEXT_BYTES if kind == "main" else MAX_ROLE_CONTEXT_BYTES
             cwd = event.get("cwd")
             project = Path(cwd) if isinstance(cwd, str) and cwd else None
-            context = append_session_notices(context, session_start_notices(host, project), limit)
+            context = append_session_notices(context, session_start_notices(host, project), limit, root)
         if host == "codex":
             try:
                 provision_codex_agents(root)
