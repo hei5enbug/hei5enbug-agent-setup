@@ -479,3 +479,22 @@ def test_실행이_없을_때의_멈춤과_사용자_프롬프트는_여전히_�
 
     # then
     assert after_stop is None and after_prompt is None
+
+
+def test_이전_요청의_백그라운드_실행은_새_요청의_멈춤_초기화를_막지_않는다(monkeypatch):
+    """요청 A의 백그라운드 실행이 아직 돌 때 새 프롬프트로 시작한 요청 B가 멈추면 B의 개수는 초기화된다."""
+    # given
+    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_REQUEST_RUN_CAP", "1")
+    who = ("claude", SESSION)
+    hook.handle(event("UserPromptSubmit", prompt="요청 A"))
+    assert budget.admit(who, "role:worker", "a1", background=True, pid=os.getpid()) is None
+    hook.handle(event("UserPromptSubmit", prompt="요청 B"))
+    assert budget.admit(who, "role:qa", "b1", pid=os.getpid()) is None
+    budget.finish(who, "role:qa", "b1", ok=True)
+
+    # when
+    hook.handle(event("Stop"))
+    after = budget.admit(who, "role:qa", "b2", pid=os.getpid())
+
+    # then
+    assert after is None

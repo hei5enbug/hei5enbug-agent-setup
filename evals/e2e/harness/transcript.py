@@ -77,8 +77,25 @@ def role_runner_statuses(text: str) -> list[dict[str, Any]]:
     JSON string of its command output."""
     found = plain_runner_statuses(text)
     if not found and '\\"runner\\"' in text:
-        found = plain_runner_statuses(text.replace('\\n', "\n").replace('\\"', '"'))
+        found = [status for output in wrapped_outputs(text) for status in plain_runner_statuses(output)]
     return found
+
+
+def wrapped_outputs(text: str) -> list[str]:
+    """The `output` strings of the JSON objects a result holds, such as the chunks a Codex code-mode call returns."""
+    decoder = json.JSONDecoder()
+    outputs = []
+    start = text.find("{")
+    while start != -1:
+        try:
+            parsed, end = decoder.raw_decode(text, start)
+        except ValueError:
+            start = text.find("{", start + 1)
+            continue
+        if isinstance(parsed, dict) and isinstance(parsed.get("output"), str):
+            outputs.append(parsed["output"])
+        start = text.find("{", end)
+    return outputs
 
 
 def plain_runner_statuses(text: str) -> list[dict[str, Any]]:

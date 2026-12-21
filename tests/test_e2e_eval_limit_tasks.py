@@ -445,3 +445,15 @@ class RunnerDelegationEffortTest(unittest.TestCase):
 
         # then
         self.assertEqual([(d["tool_use_id"], d["type"]) for d in found], [("run", "worker")])
+
+    def test_줄바꿈과_따옴표가_든_오류도_감싼_상태_줄에서_읽는다(self):
+        """given 감싼 출력의 상태 줄 오류에 줄바꿈과 따옴표가 있을 때 when 상태 줄을 읽으면 then 종료 코드와 오류를 그대로 얻는다."""
+        # given
+        status = {"role": "worker", "runner": "codex", "exit": 3, "evidence": {"error": "line one\nmodel \"gpt-6-luna\" failed"}}
+        wrapped = json.dumps({"chunk_id": "c1", "exit_code": 3, "output": "role_runner: failed\n" + json.dumps(status) + "\n"})
+
+        # when
+        found = transcript.role_runner_statuses("Script completed\nOutput:\n" + wrapped)
+
+        # then
+        self.assertEqual([(s["exit"], s["evidence"]["error"]) for s in found], [(3, "line one\nmodel \"gpt-6-luna\" failed")])
