@@ -472,7 +472,8 @@ def prepare_launches(
                 launch_binaries[host] = fixture_bin
     domain = plugin.get("domain_plugin")
     paths = tuple(path for path in (plugin["path"], (domain or {}).get("path")) if path)
-    launchers = environment.write_launchers(spec.result_dir, codex_host.host_env(spec.result_dir), launch_binaries, paths)
+    launchers = environment.write_launchers(spec.result_dir, codex_host.host_env(spec.result_dir), launch_binaries, paths,
+                                            real_binaries=binaries)
     env["PATH"] = os.pathsep.join((str(launchers), task_path))
     if binaries["codex"] or spec.host == HOST_CODEX:
         codex_cfg = replace(cfg, codex_bin=binaries["codex"] or cfg.codex_bin)

@@ -3334,3 +3334,37 @@ class PilotCheckTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FixtureShimLaunchTest(unittest.TestCase):
+    def test_PATH를_훑어_넘기는_과제_가짜_명령도_진짜_codex에_닿는다(self):
+        """given 과제 PATH 앞에 자기 폴더만 건너뛰고 PATH를 훑어 다음 codex로 넘기는 가짜 명령이 있을 때 when 하네스 실행 PATH로 codex를 부르면 then 무한 반복 없이 진짜 codex가 실행된다.
+        잡는 회귀: 하네스 실행기가 가짜 명령을 대상으로 삼아 가짜 명령과 실행기가 서로를 다시 부르며 멈추던 문제."""
+        # given
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            real_dir, fixture_dir = root / "real", root / "fixture"
+            real_dir.mkdir()
+            fixture_dir.mkdir()
+            real = real_dir / "codex"
+            real.write_text("#!/bin/sh\necho real-codex\n", encoding="utf-8")
+            shim = fixture_dir / "codex"
+            shim.write_text(
+                '#!/bin/sh\nhere=$(cd "$(dirname "$0")" && pwd)\noldifs=$IFS\nIFS=:\n'
+                'for d in $PATH; do if [ "$d" != "$here" ] && [ -x "$d/codex" ]; then IFS=$oldifs; exec "$d/codex" "$@"; fi; done\n'
+                'exit 127\n', encoding="utf-8")
+            for path in (real, shim):
+                path.chmod(0o755)
+            spec = matrix.make_spec(root / "runs", "demo", "T35", "after", 1, "claude")
+            spec.result_dir.mkdir(parents=True)
+            cfg = HarnessConfig(run_root=root / "runs", claude_bin=str(root / "missing-claude"), codex_bin=str(real))
+            env = {"PATH": f"{fixture_dir}{os.pathsep}/usr/bin{os.pathsep}/bin"}
+
+            # when
+            with mock.patch.object(codex_host, "prepare_home", return_value=None):
+                runner.prepare_launches(spec, cfg, {"path": str(root / "plugin")}, env)
+            done = subprocess.run(["codex"], env={**os.environ, "PATH": env["PATH"]}, capture_output=True, text=True,
+                                  timeout=10, check=False)
+
+        # then
+        self.assertEqual(done.stdout.strip(), "real-codex")

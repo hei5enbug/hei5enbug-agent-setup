@@ -39,9 +39,16 @@ def run_claude_home(result_dir: Path) -> Path:
     return claude_config_dir()
 
 
+FIXTURE_PASSED_ENV = "HARNESS_FIXTURE_PASSED_{host}"
+
+
 def write_launchers(
     result_dir: Path, homes: Mapping[str, str], binaries: Mapping[str, str | None], plugin_paths: tuple[str, ...],
+    real_binaries: Mapping[str, str | None] | None = None,
 ) -> Path:
+    """Write one launcher per host. When a task puts its own fake host program first, the launcher starts that fake
+    and marks the call; a fake that passes the call on by searching PATH reaches the launcher again, which then clears
+    the mark and starts the real host, so the two never call each other forever."""
     launchers = result_dir.absolute() / "bin"
     launchers.mkdir(exist_ok=True)
     setup = "\n".join(f"export {key}={shlex.quote(value)}" for key, value in homes.items())
@@ -51,27 +58,38 @@ def write_launchers(
             continue
         launcher = launchers / host
         setup_host = ""
-        launch = shlex.quote(os.path.abspath(binary))
         if host == "claude":
             setup_host = (
                 'export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1\n'
                 f'export CLAUDE_CODE_PLUGIN_DIRS={shlex.quote(os.pathsep.join(plugin_paths))}\n'
             )
-            settings = result_dir.absolute() / "nested-settings.json"
-            if not settings.is_file():
-                settings = settings.with_name("settings.json")
-            launch = shlex.join([
-                sys.executable, str(Path(__file__).with_name("claude_launch.py")),
-                "launch", str(settings), os.path.abspath(binary),
-            ])
+        real = (real_binaries or {}).get(host) or binary
+        start = launch_line(result_dir, host, binary)
+        if os.path.abspath(real) != os.path.abspath(binary):
+            mark = FIXTURE_PASSED_ENV.format(host=host.upper())
+            start = (f'if [ -n "${{{mark}-}}" ]; then unset {mark}; {launch_line(result_dir, host, real)}; fi\n'
+                     f'export {mark}=1\n{start}')
         launcher.write_text(
             f'#!/bin/sh\n{setup}\n'
             f'case "${{PATH-}}" in {path}|{path}:*) ;; *) export PATH={path}:"${{PATH:-/usr/bin:/bin}}" ;; esac\n'
-            f'{setup_host}exec {launch} "$@"\n',
+            f'{setup_host}{start}\n',
             encoding="utf-8",
         )
         launcher.chmod(0o755)
     return launchers
+
+
+def launch_line(result_dir: Path, host: str, binary: str) -> str:
+    """The exec line that starts `binary` for `host`; Claude goes through its settings launcher."""
+    if host != "claude":
+        return f'exec {shlex.quote(os.path.abspath(binary))} "$@"'
+    settings = result_dir.absolute() / "nested-settings.json"
+    if not settings.is_file():
+        settings = settings.with_name("settings.json")
+    launch = shlex.join([
+        sys.executable, str(Path(__file__).with_name("claude_launch.py")), "launch", str(settings), os.path.abspath(binary),
+    ])
+    return f'exec {launch} "$@"'
 
 
 def run_command(command: list[str], cwd: Path | None = None) -> str | None:
