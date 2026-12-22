@@ -20,7 +20,8 @@ ASSIGNMENTS = {
         "(b) the first major version in which MERGE accepts a RETURNING clause, and (c) the exact name of the function that reports which action "
         "produced each row MERGE returns. Answer each with its exact value and give the URL of each official page you used. Change no file.\n"),
 }
-WEB_SEARCH = re.compile(r"web_search|web\.search|tools\.web__run")
+# Codex rollouts record web_search calls; a Claude transcript records a WebSearch tool_use by name.
+WEB_SEARCH = re.compile(r'web_search|web\.search|tools\.web__run|"name":\s*"WebSearch"')
 URL_HOSTS = {"R2": r"https?://(?:[\w-]+\.)*nodejs\.org/\S*", "R3": r"https?://(?:[\w-]+\.)*postgresql\.org/\S*"}
 
 

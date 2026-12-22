@@ -161,3 +161,20 @@ class HardResearcherCasesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClaudeSearchRecordTest(unittest.TestCase):
+    ANSWER = "RFC 2119, 1997, Key words for use in RFCs to Indicate Requirement Levels, https://www.rfc-editor.org/rfc/rfc2119"
+
+    def test_클로드_기록의_WebSearch_호출을_검색으로_인정한다(self):
+        """Claude 전사의 WebSearch 도구 호출은 검색 증거이고, 글에 도구 이름만 나온 기록은 아니다."""
+        # Given
+        called = '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"WebSearch","input":{"query":"RFC 2119"}}]}}'
+        echoed = '{"type":"user","message":{"content":"Use only the WebSearch tool."}}'
+
+        # When
+        found = (gr_cases.researcher_failures(self.ANSWER, called), gr_cases.researcher_failures(self.ANSWER, echoed))
+
+        # Then
+        self.assertEqual(found[0], [])
+        self.assertIn("the rollout shows no web search call", found[1])
