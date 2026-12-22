@@ -41,7 +41,7 @@ class ReviewerContractTest(unittest.TestCase):
         )
         self.assertEqual(allowed, {"Read", "Grep", "Glob", "Bash"})
         self.assertEqual(denied, {"Agent", "Edit", "Write", "NotebookEdit"})
-        self.assertEqual(metadata["model"], "claude-opus-5-5")
+        self.assertEqual(metadata["model"], "claude-opus-5-6")
         self.assertEqual(metadata["effort"], "high")
         for phrase in (
             "Base every finding or grade on quoted evidence.",
@@ -123,7 +123,7 @@ class ReviewerContractTest(unittest.TestCase):
         self.assertIn("Use `hei5enbug-agent-setup:reviewer` after a GPT run.", claude_table)
         self.assertIn("via `review --fallback`", claude_review)
         self.assertIn("the `review_model` setting (default `gpt-6.1-terra`), `high` (up to `xhigh`)", routing_text)
-        self.assertIn("fallback `role_runner.py review --fallback` with `claude-opus-5-5`", routing_text)
+        self.assertIn("fallback `role_runner.py review --fallback` with `claude-opus-5-6`", routing_text)
         self.assertIn("Skill Builder trial execution and other non-review participants", routing_text)
         self.assertIn("role_runner.py review --host codex --instructions <role file>", codex_review)
         self.assertNotIn("modelUsage", codex_review)
@@ -150,7 +150,7 @@ class ReviewerContractTest(unittest.TestCase):
         self.assertEqual({
             "default": ("gpt-6.1-terra", "high", "gpt-6.1-sol", "high"),
             "hard": ("gpt-6.3-astra", "high", "gpt-6.3-astra", "high"),
-            "gpt_author": ("claude-opus-5-5", "high", "claude-opus-5-5", "high"),
+            "gpt_author": ("claude-opus-5-6", "high", "claude-opus-5-6", "high"),
         }, observed)
         self.assertEqual("gpt-6.3-astra", registry["pins"]["gpt-astra-decision"])
         for role, index in (("challenger", 0), ("qa", 2)):

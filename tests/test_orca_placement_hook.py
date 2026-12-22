@@ -146,7 +146,7 @@ class OrcaPlacementHookTest(unittest.TestCase):
             bash_event("orca worktree set --worktree id:demo-repo::/tmp/work --no-parent --json"),
             bash_event('echo "orca worktree create --no-parent"'),
             bash_event("cat > /tmp/work/note.md <<'EOF'\norca worktree create --no-parent\n`orca worktree create --no-parent`\nEOF"),
-            bash_event("orca orchestration worker-start --worktree new-child --name x --agent claude --model claude-sonnet-5-5 --effort high --json"),
+            bash_event("orca orchestration worker-start --worktree new-child --name x --agent claude --model claude-sonnet-5-6 --effort high --json"),
             '{"tool_input": {"command": "orca worktree create --no-parent"',
         ]
 
@@ -175,16 +175,16 @@ START_COMMANDS = {
     "substitution in an unquoted here-document": "cat > /tmp/work/x.md <<EOF\n'$(orca agent launch --agent claude --json)'\nEOF",
 }
 MODELED_START_COMMANDS = {
-    "worktree create with --agent": "orca worktree create --repo id:demo-repo --name x --parent-worktree active --agent claude --model claude-opus-5-5 --effort high --json",
+    "worktree create with --agent": "orca worktree create --repo id:demo-repo --name x --parent-worktree active --agent claude --model claude-opus-5-6 --effort high --json",
     "worktree create with --agent=": "orca worktree create --repo id:demo-repo --name x --parent-worktree active --agent=codex --model=gpt-6.1-sol --effort=high --json",
-    "worker-start": "orca orchestration worker-start --spec-file s.md --worktree new-child --name x --model claude-sonnet-5-5 --effort high --json",
-    "agent launch": "orca agent launch --worktree active --agent claude --model claude-opus-5-5 --effort high --json",
-    "terminal create running claude": "orca terminal create --worktree active --command '/usr/local/bin/claude --model claude-opus-5-5 --effort high --resume' --json",
+    "worker-start": "orca orchestration worker-start --spec-file s.md --worktree new-child --name x --model claude-sonnet-5-6 --effort high --json",
+    "agent launch": "orca agent launch --worktree active --agent claude --model claude-opus-5-6 --effort high --json",
+    "terminal create running claude": "orca terminal create --worktree active --command '/usr/local/bin/claude --model claude-opus-5-6 --effort high --resume' --json",
     "terminal create running codex": "orca-dev terminal create --worktree active --command=\"codex -m gpt-6.1-sol -c model_reasoning_effort=high\" --json",
-    "terminal send running claude": "orca terminal send --terminal term_demo-a --text 'claude --model claude-sonnet-5-5 --effort high' --enter --json",
+    "terminal send running claude": "orca terminal send --terminal term_demo-a --text 'claude --model claude-sonnet-5-6 --effort high' --enter --json",
     "start inside a substitution": 'handle="$(orca agent launch --worktree active --agent codex --model gpt-6.1-sol --effort high --json)"',
-    "terminal create with a cd prefix": "orca terminal create --worktree id:demo --title x --command \"cd '/tmp/work' && claude --model claude-opus-5-5 --effort high\" --json",
-    "substitution in an unquoted here-document": "cat > /tmp/work/x.md <<EOF\n'$(orca agent launch --agent claude --model claude-opus-5-5 --effort high --json)'\nEOF",
+    "terminal create with a cd prefix": "orca terminal create --worktree id:demo --title x --command \"cd '/tmp/work' && claude --model claude-opus-5-6 --effort high\" --json",
+    "substitution in an unquoted here-document": "cat > /tmp/work/x.md <<EOF\n'$(orca agent launch --agent claude --model claude-opus-5-6 --effort high --json)'\nEOF",
 }
 NOT_START_COMMANDS = [
     "orca orchestration worker-start --help",
@@ -194,7 +194,7 @@ NOT_START_COMMANDS = [
     "orca terminal create --worktree active --command zsh --json",
     "orca terminal create --worktree active --json",
     "orca terminal send --terminal t1 --text 'run claude' --command claude --enter --json",
-    "orca terminal send --terminal term_demo-a --text 'claude --model claude-sonnet-5-5' --json",
+    "orca terminal send --terminal term_demo-a --text 'claude --model claude-sonnet-5-6' --json",
     "orca agent list --json",
     'echo "orca agent launch --agent claude"',
     # Regression: a single-quoted or escaped substitution is literal text, yet was denied on low memory
@@ -251,7 +251,7 @@ class SessionMemoryGateTest(unittest.TestCase):
         # Given
         terminal = {"handle": "term_demo-a", "executionHostId": "ssh:demo"}
         command = ("orca terminal send --terminal term_demo-a --environment local "
-                   "--text 'claude --model claude-sonnet-5-5 --effort high' --enter --json")
+                   "--text 'claude --model claude-sonnet-5-6 --effort high' --enter --json")
         with tempfile.TemporaryDirectory() as directory:
             fixture = Path(directory) / "terminal.json"
             fixture.write_text(json.dumps({"result": {"terminal": terminal}}), encoding="utf-8")
@@ -266,16 +266,16 @@ class SessionMemoryGateTest(unittest.TestCase):
         """페어링 서버, SSH 프로젝트와 호스트가 명시된 작업 트리는 로컬 메모리 검사에서 제외한다."""
         # given
         commands = (
-            "orca agent launch --environment demo-server --worktree id:demo --agent claude --model claude-opus-5-5",
-            "orca agent launch --agent claude --model claude-opus-5-5 --environment=demo-server",
+            "orca agent launch --environment demo-server --worktree id:demo --agent claude --model claude-opus-5-6",
+            "orca agent launch --agent claude --model claude-opus-5-6 --environment=demo-server",
             "orca worktree create --host ssh:demo-ssh --project demo --name x "
-            "--parent-worktree id:demo-repo::/tmp/demo --agent claude --model claude-opus-5-5 --json",
+            "--parent-worktree id:demo-repo::/tmp/demo --agent claude --model claude-opus-5-6 --json",
             "orca worktree create --project demo --host=runtime:demo-server --name x "
-            "--parent-worktree folder:demo --agent claude --model claude-opus-5-5 --json",
-            "orca agent launch --environment local --agent claude --model claude-opus-5-5 "
+            "--parent-worktree folder:demo --agent claude --model claude-opus-5-6 --json",
+            "orca agent launch --environment local --agent claude --model claude-opus-5-6 "
             "--worktree 'identity:ssh:demo-ssh|demo-repo::/tmp/demo'",
             "orca terminal create --worktree 'identity:runtime:demo-server|demo-repo::/tmp/demo' "
-            "--command 'claude --model claude-opus-5-5'",
+            "--command 'claude --model claude-opus-5-6'",
         )
         for command in commands:
             with self.subTest(command=command):
@@ -297,7 +297,7 @@ class SessionMemoryGateTest(unittest.TestCase):
     def test_로컬이나_호스트를_알_수_없는_선택자는_메모리가_부족하면_차단한다(self):
         """명령 대상이 로컬이거나 선택자만으로 호스트를 확인할 수 없으면 기존 메모리 기준을 적용한다."""
         # given
-        command = "orca agent launch --agent claude --model claude-opus-5-5"
+        command = "orca agent launch --agent claude --model claude-opus-5-6"
         cases = (
             command + " --environment local",
             command + " --environment demo-server --environment=' Local '",
@@ -309,7 +309,7 @@ class SessionMemoryGateTest(unittest.TestCase):
             command + " --environment \"$DEMO_ENVIRONMENT\"",
             command + " --environment demo-server; " + command,
             "orca worktree create --project demo --host 'this machine' --name x "
-            "--parent-worktree folder:demo --agent claude --model claude-opus-5-5 --json",
+            "--parent-worktree folder:demo --agent claude --model claude-opus-5-6 --json",
         )
         for launch in cases:
             with self.subTest(launch=launch):
@@ -583,9 +583,9 @@ class ParentRepositoryGateTest(unittest.TestCase):
             "HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo id:repo-b --name x --parent-worktree id:repo-b::/home/test/repo-b --json",
             f"HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo path:{self.root / 'a'} --name x --parent-worktree path:{self.linked} --json",
             "HEI5ENBUG_WORKSPACE_FOR=session orca worktree create --repo id:repo-a --name x --json",
-            "orca orchestration worker-start --worktree new-child --agent claude --model claude-opus-5-5 --effort high --spec x --json",
-            "orca orchestration worker-start --worktree current --repo id:repo-b --agent claude --model claude-opus-5-5 --effort high --spec x",
-            "orca orchestration worker-start --worktree new-child --repo id:repo-a --agent claude --model claude-opus-5-5 --effort high --spec x --json",
+            "orca orchestration worker-start --worktree new-child --agent claude --model claude-opus-5-6 --effort high --spec x --json",
+            "orca orchestration worker-start --worktree current --repo id:repo-b --agent claude --model claude-opus-5-6 --effort high --spec x",
+            "orca orchestration worker-start --worktree new-child --repo id:repo-a --agent claude --model claude-opus-5-6 --effort high --spec x --json",
             "orca worktree set --worktree id:repo-a::/home/test/repo-a --parent-worktree active --json",
             "orca worktree set --worktree active --comment hello --json",
         ]
@@ -1002,7 +1002,7 @@ class WorkspaceNeedGateTest(unittest.TestCase):
 
     def test_에이전트나_접두어나_다른_호스트가_필요를_보이면_처음부터_통과한다(self):
         # Regression: a gate that blocks a workspace that is needed
-        agent = "--agent claude --model claude-opus-5-5 --effort high"
+        agent = "--agent claude --model claude-opus-5-6 --effort high"
         for command in (
             f"orca worktree create --repo id:demo --name ABC-1 --base-branch main {agent} --json",
             f"orca worktree create --repo id:demo --name ABC-1 --agent=codex --model gpt-6.1-sol --effort high --json",
@@ -1032,7 +1032,7 @@ class WorkspaceNeedGateTest(unittest.TestCase):
     def test_오르카_터미널에서_기록할_수_없는_형태의_생성은_단독_리터럴_명령으로_하라며_막는다(self):
         # Regression: a create joined to another command, piped, redirected, or holding a variable is never recorded,
         # so the session could not close its blank first tab and the cleanup could not find the workspace
-        agent = "--agent claude --model claude-opus-5-5 --effort high"
+        agent = "--agent claude --model claude-opus-5-6 --effort high"
         base = f"orca worktree create --name ABC-1 {agent}"
         for command in (
             f"{base} --json | jq .result",
@@ -1054,7 +1054,7 @@ class WorkspaceNeedGateTest(unittest.TestCase):
     def test_오르카_터미널에서_백그라운드로_보낸_생성은_기록할_수_없으므로_단독_리터럴_명령으로_하라며_막는다(self):
         # Regression: a trailing `&` was dropped as a separator, so a background create passed as a standalone command
         # and the recorder could miss its response and creation window
-        agent = "--agent claude --model claude-opus-5-5 --effort high"
+        agent = "--agent claude --model claude-opus-5-6 --effort high"
         base = f"HEI5ENBUG_WORKSPACE_FOR=user orca worktree create --name ABC-1 {agent} --json"
         for command in (f"{base} &", f"{base}&", f"{base} & ", f"{base} &\n"):
             with self.subTest(command=command):
@@ -1069,7 +1069,7 @@ class WorkspaceNeedGateTest(unittest.TestCase):
 
     def test_오르카_밖에서는_형태를_따지지_않고_필요가_보이는_단독_명령은_통과한다(self):
         # Regression: the form denial reaches a session outside an Orca terminal, where nothing records
-        agent = "--agent claude --model claude-opus-5-5 --effort high"
+        agent = "--agent claude --model claude-opus-5-6 --effort high"
         self.assertIsNone(self.reason(f"orca worktree create --name ABC-1 {agent} --json | jq .result", False))
         self.assertIsNone(self.reason(f"orca worktree create --name ABC-1 {agent} --json", True))
 
@@ -1129,7 +1129,7 @@ class SessionModelRuleTest(unittest.TestCase):
 
                 # Then
                 self.assertIn("names no model", reason)
-                for needle in ("claude-opus-5-5", "claude-sonnet-5-5", "gpt-6.1-sol", "--model", "--effort",
+                for needle in ("claude-opus-5-6", "claude-sonnet-5-6", "gpt-6.1-sol", "--model", "--effort",
                                "Inside an `orca terminal create", "-c model_reasoning_effort="):
                     self.assertIn(needle, reason)
 
@@ -1191,9 +1191,9 @@ class SessionModelRuleTest(unittest.TestCase):
         """M7과 M8: Opus와 Sol로 정한 시작은 허용하고, 에이전트를 시작하지 않는 오르카 명령은 전과 같이 허용한다."""
         # Given
         commands = [
-            "orca agent launch --agent claude --worktree id:demo --model claude-opus-5-5 --effort high --json",
+            "orca agent launch --agent claude --worktree id:demo --model claude-opus-5-6 --effort high --json",
             'orca terminal create --command "codex -m gpt-6.1-sol -c model_reasoning_effort=\\"high\\""',
-            'orca terminal create --command "claude --effort high --model=claude-sonnet-5-5"',
+            'orca terminal create --command "claude --effort high --model=claude-sonnet-5-6"',
             'orca terminal create --command "codex -c model=gpt-6.1-sol -c model_reasoning_effort=\\"high\\""',
             'orca terminal send --terminal term_demo-a --text="cd /tmp/work && codex -m gpt-6.1-sol" --enter --json',
             'orca terminal create --worktree id:demo --command "npm test" --json',
@@ -1220,7 +1220,7 @@ class SessionModelRuleTest(unittest.TestCase):
             ),
             "codex without a model": ('orca terminal create --command "codex -c model_reasoning_effort=high"', "names no model"),
             "second command names none": (
-                'orca terminal create --command "claude --model claude-opus-5-5 --effort high && codex"', "names no model",
+                'orca terminal create --command "claude --model claude-opus-5-6 --effort high && codex"', "names no model",
             ),
         }
 
@@ -1363,7 +1363,7 @@ class SessionStartFlagsTest(unittest.TestCase):
             "`orca terminal create --command <host> --json` `worker-start --worktree new-child` "
             "`orca worktree create --repo id:x --agent <host> --json` `orca worktree create --repo id:x --json` "
             "`orca terminal create --command zsh --json` "
-            "`orca agent launch --agent claude --model claude-opus-5-5 --effort high`"
+            "`orca agent launch --agent claude --model claude-opus-5-6 --effort high`"
         )
 
         # When
@@ -1427,7 +1427,7 @@ print(json.dumps({'ok': True, 'result': value}))
 
     def test_원격_대상의_여유_메모리로만_시작을_판단한다(self):
         """원격 worker는 로컬 부족과 무관하게 대상의 메모리로 허용하거나 거부한다."""
-        command = "orca orchestration worker-start --on demo-a --model claude-sonnet-5-5 --effort high"
+        command = "orca orchestration worker-start --on demo-a --model claude-sonnet-5-6 --effort high"
         for amount in (8192, 1000):
             with self.subTest(amount=amount):
                 # given
@@ -1446,7 +1446,7 @@ print(json.dumps({'ok': True, 'result': value}))
 
     def test_원격_읽기_실패와_기한_초과는_시작을_허용한다(self):
         """원격 측정이 실패하거나 기한을 넘으면 시간 안에 시작을 허용한다."""
-        command = "orca orchestration worker-start --on demo-a --model claude-sonnet-5-5 --effort high"
+        command = "orca orchestration worker-start --on demo-a --model claude-sonnet-5-6 --effort high"
         for reading in (None, {"delay": 3, "value": 1000}, {"host": {"availableMemory": True}}):
             with self.subTest(reading=reading):
                 # given
@@ -1459,9 +1459,9 @@ print(json.dumps({'ok': True, 'result': value}))
 
     def test_로컬_명시와_원격_터미널의_기준을_각각_적용한다(self):
         """local은 로컬 메모리로, 원격 terminal create는 대상 메모리로 판정한다."""
-        commands = [("orca orchestration worker-start --on local --model claude-sonnet-5-5", 8192, False),
-                    ("orca terminal create --environment demo-a --command 'claude --model claude-sonnet-5-5'", 8192, True),
-                    ("orca terminal create --environment demo-a --command 'claude --model claude-sonnet-5-5'", 1000, False)]
+        commands = [("orca orchestration worker-start --on local --model claude-sonnet-5-6", 8192, False),
+                    ("orca terminal create --environment demo-a --command 'claude --model claude-sonnet-5-6'", 8192, True),
+                    ("orca terminal create --environment demo-a --command 'claude --model claude-sonnet-5-6'", 1000, False)]
         for command, amount, allowed in commands:
             with self.subTest(command=command, amount=amount):
                 # given
@@ -1474,7 +1474,7 @@ print(json.dumps({'ok': True, 'result': value}))
         """느린 환경이 있어도 응답한 충분한 환경과 worker 경로를 안내한다."""
         # given
         rows = self.rows + [{"id": "id-c", "name": "demo-c", "runtimeId": "slow"}]
-        command = "orca orchestration worker-start --model claude-sonnet-5-5"
+        command = "orca orchestration worker-start --model claude-sonnet-5-6"
         output = io.StringIO()
         slow = Mock()
         slow.poll.return_value = None
@@ -1520,7 +1520,7 @@ print(json.dumps({'ok': True, 'result': value}))
         for rows in (self.rows, [], "malformed"):
             # given
             # when
-            result, _ = self.run_case("orca orchestration worker-start --model claude-sonnet-5-5", {"id-a": 1000}, rows=rows)
+            result, _ = self.run_case("orca orchestration worker-start --model claude-sonnet-5-6", {"id-a": 1000}, rows=rows)
             # then
             self.assertIn("Report only the blocked task and continue independent work. Do not poll memory.", result.stdout)
             self.assertNotIn("waiting for memory", result.stdout)
@@ -1528,9 +1528,9 @@ print(json.dumps({'ok': True, 'result': value}))
     def test_런타임_호스트와_작업_트리와_터미널을_환경으로_해석한다(self):
         """runtimeId가 일치하는 환경의 메모리를 확인하고 일치하지 않으면 허용한다."""
         commands = [
-            "orca worktree create --host runtime:demo-server --project demo --name x --parent-worktree folder:demo --agent claude --model claude-sonnet-5-5 --json",
-            "orca agent launch --worktree 'identity:runtime:demo-server|demo::/tmp/demo' --agent claude --model claude-sonnet-5-5",
-            "orca terminal send --terminal term_demo-a --text 'claude --model claude-sonnet-5-5' --enter",
+            "orca worktree create --host runtime:demo-server --project demo --name x --parent-worktree folder:demo --agent claude --model claude-sonnet-5-6 --json",
+            "orca agent launch --worktree 'identity:runtime:demo-server|demo::/tmp/demo' --agent claude --model claude-sonnet-5-6",
+            "orca terminal send --terminal term_demo-a --text 'claude --model claude-sonnet-5-6' --enter",
         ]
         for command in commands:
             for amount, rows, allowed in ((8192, self.rows, True), (1000, self.rows, False), (1000, [], True)):
@@ -1544,9 +1544,9 @@ print(json.dumps({'ok': True, 'result': value}))
 
     def test_원격과_SSH_시작은_로컬_메모리를_읽지_않는다(self):
         """원격 대상은 로컬 측정 없이 검사하고 SSH는 페어링 조회도 하지 않는다."""
-        commands = ("orca orchestration worker-start --on demo-a --model claude-sonnet-5-5",
-                    "orca agent launch --host ssh:demo --agent claude --model claude-sonnet-5-5",
-                    "orca agent launch --worktree 'identity:ssh:demo|repo::/tmp/demo' --agent claude --model claude-sonnet-5-5")
+        commands = ("orca orchestration worker-start --on demo-a --model claude-sonnet-5-6",
+                    "orca agent launch --host ssh:demo --agent claude --model claude-sonnet-5-6",
+                    "orca agent launch --worktree 'identity:ssh:demo|repo::/tmp/demo' --agent claude --model claude-sonnet-5-6")
         for command in commands:
             with self.subTest(command=command):
                 # given
@@ -1566,9 +1566,9 @@ print(json.dumps({'ok': True, 'result': value}))
     def test_동일한_대상은_한번만_읽고_충분한_환경은_메모리순으로_안내한다(self):
         """반복 대상은 중복 측정하지 않고 대안은 가용 메모리가 많은 순서로 표시한다."""
         # given
-        command = ("orca agent launch --environment demo-a --agent claude --model claude-sonnet-5-5; "
-                   "orca agent launch --environment demo-a --agent claude --model claude-sonnet-5-5; "
-                   "orca orchestration worker-start --model claude-sonnet-5-5")
+        command = ("orca agent launch --environment demo-a --agent claude --model claude-sonnet-5-6; "
+                   "orca agent launch --environment demo-a --agent claude --model claude-sonnet-5-6; "
+                   "orca orchestration worker-start --model claude-sonnet-5-6")
         # when
         result, calls = self.run_case(command, {"id-a": 8192, "id-b": 10000})
         # then

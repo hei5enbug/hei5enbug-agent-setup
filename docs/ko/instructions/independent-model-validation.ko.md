@@ -39,7 +39,7 @@ worker 한 명의 변경이나 중간 초안처럼 더 이른 검토는 사용�
 |---|---|---|
 | Claude, 기본 | `gpt-6.1-terra` / `high` | `gpt-6.1-sol` / `high` |
 | Claude, 어려움 | `gpt-6.3-astra` / `high` | `gpt-6.3-astra` / `high` |
-| GPT, 모든 난이도 | `claude-opus-5-5` / `high` | `claude-opus-5-5` / `high` |
+| GPT, 모든 난이도 | `claude-opus-5-6` / `high` | `claude-opus-5-6` / `high` |
 
 `role_runner.py <role> --author-family claude|gpt --assignment <file> --result <file>`로 실행한다.
 어려운 작업에는 `--hard`를 추가한다. 실행기는 고정값을 선택하고 호스트 기록에서 실제 모델과 사고 강도,

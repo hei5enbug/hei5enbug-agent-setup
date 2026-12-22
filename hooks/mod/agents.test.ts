@@ -8,7 +8,7 @@ const DESIGNER = "hei5enbug-agent-setup:designer";
 const REVIEWER = "hei5enbug-agent-setup:reviewer";
 const EXAMPLE_SCOUT = "example-plugin:scout";
 const EXAMPLE_LINTER = "example-plugin:linter";
-const PINNED = "claude-sonnet-5-5";
+const PINNED = "claude-sonnet-5-6";
 const WORKER_PINNED = "claude-haiku-5-5";
 const SESSION = "session-test";
 const CONFIG = "/config";
@@ -18,13 +18,13 @@ const ENV = { CLAUDE_CONFIG_DIR: CONFIG, HOME: "/home/test" };
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = 10 * DAY;
 const REGISTRY = JSON.stringify({
-  pins: { "claude-sonnet": PINNED, "claude-haiku": WORKER_PINNED, "claude-opus": "claude-opus-5-5", "claude-fable": "claude-fable-5-2", "gpt-luna": "gpt-5.6-luna" },
+  pins: { "claude-sonnet": PINNED, "claude-haiku": WORKER_PINNED, "claude-opus": "claude-opus-5-6", "claude-fable": "claude-fable-5-2", "gpt-luna": "gpt-5.6-luna" },
   efforts: ["low", "medium", "high", "xhigh", "max"],
   claude_agents: {
-    "hei5enbug-agent-setup:worker": { role: "worker", model: WORKER_PINNED, effort: "high", access: "write", call_models: [PINNED, "claude-opus-5-5"] },
+    "hei5enbug-agent-setup:worker": { role: "worker", model: WORKER_PINNED, effort: "high", access: "write", call_models: [PINNED, "claude-opus-5-6"] },
     "hei5enbug-agent-setup:scout": { role: "scout", model: PINNED, effort: "medium", access: "read", fallback: { model: WORKER_PINNED, effort: "medium" } },
-    "hei5enbug-agent-setup:designer": { role: "designer", model: "claude-opus-5-5", effort: "xhigh", access: "write" },
-    "hei5enbug-agent-setup:reviewer": { role: "reviewer", model: "claude-opus-5-5", effort: "high", access: "read" },
+    "hei5enbug-agent-setup:designer": { role: "designer", model: "claude-opus-5-6", effort: "xhigh", access: "write" },
+    "hei5enbug-agent-setup:reviewer": { role: "reviewer", model: "claude-opus-5-6", effort: "high", access: "read" },
   },
   effort_rules: { "gpt-5.6-luna": ["high", "xhigh"] },
 });
@@ -61,7 +61,7 @@ test("명시한 Claude 모델을 찾지 못하면 자동 모델로 재시도하�
 
 test("고정 모델이 다른 모델로 답하면 다음 시작에서 다른 계열 대체 대신 중단을 알린다", { options: { implementation_worker: "opus" } }, async ($, on) => {
   // given
-  environment(on, { [SESSION]: [entry("agent-old", { agent: WORKER, model: "claude-opus-5-5", mismatch: true })] });
+  environment(on, { [SESSION]: [entry("agent-old", { agent: WORKER, model: "claude-opus-5-6", mismatch: true })] });
   on("agent.spawn", (_$, e) => ({ model: e.model, agentId: "agent-next" }));
 
   // when
@@ -99,8 +99,8 @@ test("고정 Codex 경로에서도 사용자가 직접 요청한 다른 모델�
 
   // then
   expect(result.agentId).toBe("agent-1");
-  expect(received).toEqual(["claude-opus-5-5"]);
-  expect(data.roles[SESSION][0]).toEqual(expect.objectContaining({ model: "claude-opus-5-5", requested: true }));
+  expect(received).toEqual(["claude-opus-5-6"]);
+  expect(data.roles[SESSION][0]).toEqual(expect.objectContaining({ model: "claude-opus-5-6", requested: true }));
 });
 
 test("설정한 Claude 모델의 다른 시작 실패는 기본 경로 재시도를 안내하지 않는다", { options: { implementation_worker: "claude-demo-9" } }, async ($, on) => {
@@ -269,7 +269,7 @@ function spawnInput(subagentType, extra = {}) {
     description: "작업",
     subagentType,
     provider: { plugin: "hei5enbug-agent-setup", tier: "user" },
-    parentModel: "claude-opus-5-5",
+    parentModel: "claude-opus-5-6",
     background: false,
     fork: false,
     ...extra,
@@ -296,7 +296,7 @@ function stepSink(on, seen, usageModel = WORKER_PINNED) {
 
 async function step($, request) {
   const chunks = [];
-  const stream = $.turn.step({ turnId: "turn-1", index: 0, messageCount: 1, model: "claude-opus-5-5", ...request });
+  const stream = $.turn.step({ turnId: "turn-1", index: 0, messageCount: 1, model: "claude-opus-5-6", ...request });
   for (;;) {
     const next = await stream.next();
     if (next.done) return { chunks, result: next.value };
@@ -439,15 +439,15 @@ test("고정 역할을 시작하면 모델을 고정해 넘기고 에이전트 �
   expect(received.map((item) => item.model)).toEqual([
     PINNED,
     PINNED,
-    "claude-opus-5-5",
-    "claude-opus-5-5",
+    "claude-opus-5-6",
+    "claude-opus-5-6",
   ]);
   expect(results.map((result) => result.agentId)).toEqual(["agent-1", "agent-2", "agent-3", "agent-4"]);
   expect(data.roles[SESSION]).toEqual([
-    { agentId: "agent-1", agent: WORKER, role: "worker", model: PINNED, effort: "high", toolUseId: "toolu_0", time: NOW },
+    { agentId: "agent-1", agent: WORKER, role: "worker", model: PINNED, effort: "medium", toolUseId: "toolu_0", time: NOW },
     { agentId: "agent-2", agent: SCOUT, role: "scout", model: PINNED, effort: "medium", toolUseId: "toolu_1", time: NOW },
-    { agentId: "agent-3", agent: DESIGNER, role: "designer", model: "claude-opus-5-5", effort: "xhigh", toolUseId: "toolu_2", time: NOW },
-    { agentId: "agent-4", agent: REVIEWER, role: "reviewer", model: "claude-opus-5-5", effort: "high", toolUseId: "toolu_3", time: NOW },
+    { agentId: "agent-3", agent: DESIGNER, role: "designer", model: "claude-opus-5-6", effort: "xhigh", toolUseId: "toolu_2", time: NOW },
+    { agentId: "agent-4", agent: REVIEWER, role: "reviewer", model: "claude-opus-5-6", effort: "high", toolUseId: "toolu_3", time: NOW },
   ]);
 });
 
@@ -460,26 +460,26 @@ test("designer를 시작하면 Opus 모델과 xhigh를 고정하고 요청마다
     return { model: e.model, agentId: "agent-design" };
   });
   const seen = [];
-  stepSink(on, seen, "claude-opus-5-5");
+  stepSink(on, seen, "claude-opus-5-6");
 
   // when
   const spawn = await $.agent.spawn(spawnInput(DESIGNER, { tool_use_id: "toolu_design" }));
-  const first = await step($, { agentId: "agent-design", model: "claude-sonnet-5-5", effort: "low" });
+  const first = await step($, { agentId: "agent-design", model: "claude-sonnet-5-6", effort: "low" });
 
   // then
-  expect(spawn).toEqual({ model: "claude-opus-5-5", agentId: "agent-design" });
-  expect(received).toEqual(["claude-opus-5-5"]);
+  expect(spawn).toEqual({ model: "claude-opus-5-6", agentId: "agent-design" });
+  expect(received).toEqual(["claude-opus-5-6"]);
   expect(data.roles[SESSION]).toEqual([
-    { agentId: "agent-design", agent: DESIGNER, role: "designer", model: "claude-opus-5-5", effort: "xhigh", toolUseId: "toolu_design", time: NOW },
+    { agentId: "agent-design", agent: DESIGNER, role: "designer", model: "claude-opus-5-6", effort: "xhigh", toolUseId: "toolu_design", time: NOW },
   ]);
-  expect(seen).toEqual([{ model: "claude-opus-5-5", effort: "xhigh", agentId: "agent-design" }]);
+  expect(seen).toEqual([{ model: "claude-opus-5-6", effort: "xhigh", agentId: "agent-design" }]);
   expect(first.result.stopReason).toBe("end_turn");
   expect(data.roles[SESSION][0].mismatch).toBeUndefined();
 });
 
 test("designer가 고정 모델이 아닌 모델로 응답하면 고정 실패로 기록하고 이후 요청을 거절한다", async ($, on) => {
   // given
-  const data = environment(on, { [SESSION]: [entry("agent-design", { role: "designer", model: "claude-opus-5-5", effort: "xhigh" })] });
+  const data = environment(on, { [SESSION]: [entry("agent-design", { role: "designer", model: "claude-opus-5-6", effort: "xhigh" })] });
   stepSink(on, [], PINNED);
 
   // when
@@ -634,7 +634,7 @@ test("고정 실패 뒤의 다음 시작은 한 번 거부하고 러너 대체 �
     received.push(e.model);
     return { model: e.model, agentId: `agent-${received.length}` };
   });
-  stepSink(on, [], "claude-opus-5-5");
+  stepSink(on, [], "claude-opus-5-6");
 
   // when
   const first = await $.agent.spawn(spawnInput(EXAMPLE_SCOUT, { tool_use_id: "toolu_1" }));
@@ -663,7 +663,7 @@ test("고정 실패한 실행은 대체 안내 뒤에도 mismatch가 남아 그 
     return { model: e.model, agentId: `agent-${spawned}` };
   });
   on("tool.call", () => ({ result: { stdout: "ok", stderr: "" }, text: "ok" }));
-  stepSink(on, [], "claude-opus-5-5");
+  stepSink(on, [], "claude-opus-5-6");
   await $.agent.spawn(spawnInput(EXAMPLE_SCOUT, { tool_use_id: "toolu_1" }));
   await step($, { agentId: "agent-1" });
   const denied = await $.agent.spawn(spawnInput(EXAMPLE_SCOUT, { tool_use_id: "toolu_2" }));
@@ -695,7 +695,7 @@ test("선언된 역할의 대체 안내는 access를 따른다: 쓰기 역할은
     spawned += 1;
     return { model: e.model, agentId: `agent-${spawned}` };
   });
-  stepSink(on, [], "claude-opus-5-5");
+  stepSink(on, [], "claude-opus-5-6");
   await $.agent.spawn(spawnInput("example-plugin:editor", { tool_use_id: "toolu_editor" }));
   await step($, { agentId: "agent-1" });
   await $.agent.spawn(spawnInput(EXAMPLE_SCOUT, { tool_use_id: "toolu_reader" }));
@@ -720,7 +720,7 @@ test("대체 고정이 없는 역할도 첫 고정 실패 뒤의 시작을 한 �
     received.push(e.model);
     return { model: e.model, agentId: `agent-linter-${received.length}` };
   });
-  stepSink(on, [], "claude-opus-5-5");
+  stepSink(on, [], "claude-opus-5-6");
 
   // when
   await $.agent.spawn(spawnInput(EXAMPLE_LINTER, { tool_use_id: "toolu_linter" }));
@@ -743,7 +743,7 @@ test("고정 worker는 중단하고 읽기 전용 scout는 기존 대체 안내�
     spawned += 1;
     return { model: e.model, agentId: `agent-${spawned}` };
   });
-  stepSink(on, [], "claude-opus-5-5");
+  stepSink(on, [], "claude-opus-5-6");
   await $.agent.spawn(spawnInput(WORKER, { tool_use_id: "toolu_writer" }));
   await step($, { agentId: "agent-1" });
   await $.agent.spawn(spawnInput(SCOUT, { tool_use_id: "toolu_reader" }));
@@ -801,12 +801,12 @@ test("role_pinning 옵션이 꺼지면 모델을 고정하지 않고 기록도 �
 
   // when
   const spawn = await $.agent.spawn(spawnInput(WORKER));
-  await step($, { agentId: "agent-1", model: "claude-opus-5-5", effort: "max" });
+  await step($, { agentId: "agent-1", model: "claude-opus-5-6", effort: "max" });
 
   // then
   expect(spawn.model).toBe("inherited");
   expect(data.roles).toBeUndefined();
-  expect(seen).toEqual([{ model: "claude-opus-5-5", effort: "max", agentId: "agent-1" }]);
+  expect(seen).toEqual([{ model: "claude-opus-5-6", effort: "max", agentId: "agent-1" }]);
 });
 
 test("기록된 에이전트의 요청은 모델과 effort를 고정값으로 바꿔 보낸다", async ($, on) => {
@@ -816,7 +816,7 @@ test("기록된 에이전트의 요청은 모델과 effort를 고정값으로 �
   stepSink(on, seen);
 
   // when
-  const first = await step($, { agentId: "agent-1", model: "claude-opus-5-5", effort: "max" });
+  const first = await step($, { agentId: "agent-1", model: "claude-opus-5-6", effort: "max" });
   const second = await step($, { agentId: "agent-2", model: "claude-haiku-4-5" });
 
   // then
@@ -835,14 +835,14 @@ test("메인 요청과 기록에 없는 에이전트의 요청은 그대로 보�
   stepSink(on, seen);
 
   // when
-  await step($, { model: "claude-opus-5-5", effort: "max" });
-  await step($, { agentId: "agent-unknown", model: "claude-opus-5-5", effort: "low" });
-  await step($, { agentId: "agent-1", model: "claude-opus-5-5", effort: "low" });
+  await step($, { model: "claude-opus-5-6", effort: "max" });
+  await step($, { agentId: "agent-unknown", model: "claude-opus-5-6", effort: "low" });
+  await step($, { agentId: "agent-1", model: "claude-opus-5-6", effort: "low" });
 
   // then
   expect(seen).toEqual([
-    { model: "claude-opus-5-5", effort: "max", agentId: undefined },
-    { model: "claude-opus-5-5", effort: "low", agentId: "agent-unknown" },
+    { model: "claude-opus-5-6", effort: "max", agentId: undefined },
+    { model: "claude-opus-5-6", effort: "low", agentId: "agent-unknown" },
     { model: WORKER_PINNED, effort: "high", agentId: "agent-1" },
   ]);
 });
@@ -893,7 +893,7 @@ test("응답에 사용량이 없으면 고정 실패로 기록한다", async ($,
 test("응답 모델이 고정값과 다르면 그 에이전트를 고정 실패로 기록한다", async ($, on) => {
   // given
   const data = environment(on, { [SESSION]: [entry("agent-1"), entry("agent-2")] });
-  stepSink(on, [], "claude-opus-5-5");
+  stepSink(on, [], "claude-opus-5-6");
 
   // when
   await step($, { agentId: "agent-1" });
@@ -998,8 +998,8 @@ test("플러그인을 다시 불러와도 저장소의 고정 기록으로 고�
   stepSink(on, seen);
 
   // when
-  const pinned = await step($, { agentId: "agent-1", model: "claude-opus-5-5" });
-  const refused = await step($, { agentId: "agent-2", model: "claude-opus-5-5" });
+  const pinned = await step($, { agentId: "agent-1", model: "claude-opus-5-6" });
+  const refused = await step($, { agentId: "agent-2", model: "claude-opus-5-6" });
 
   // then
   expect(seen).toEqual([{ model: WORKER_PINNED, effort: "high", agentId: "agent-1" }]);
@@ -1228,7 +1228,7 @@ test("턴 기록에 실패한 서브에이전트의 남은 턴은 모델을 부�
   on("session.id", () => ({ value: SESSION }));
   mock.clock(on, { now: NOW });
   const seen = [];
-  stepSink(on, seen, "claude-opus-5-5");
+  stepSink(on, seen, "claude-opus-5-6");
 
   // when
   const first = await step($, { agentId: "agent-1" });
@@ -1316,7 +1316,7 @@ test("worker는 호출이 넘긴 sonnet과 opus으로 시작하고 기록과 요
   const data = environment(on);
   const received = workerSink(on);
   const seen = [];
-  const opus = "claude-opus-5-5";
+  const opus = "claude-opus-5-6";
   stepSink(on, seen, opus);
 
   // when
@@ -1345,7 +1345,7 @@ test("모델을 넘기지 않은 worker 호출은 레지스트리 고정값으�
 
   // then
   expect(received).toEqual([WORKER_PINNED]);
-  expect([data.roles[SESSION][0].model, data.roles[SESSION][0].effort]).toEqual([WORKER_PINNED, "high"]);
+  expect([data.roles[SESSION][0].model, data.roles[SESSION][0].effort]).toEqual([WORKER_PINNED, "medium"]);
 });
 
 test("Codex 고정 경로는 Claude 작업자 대신 역할 실행기를 안내한다", { options: { implementation_worker: "codex" } }, async ($, on) => {
@@ -1384,7 +1384,7 @@ for (const setting of [undefined, "auto", "claude"]) {
   });
 }
 
-for (const [setting, fixed, other] of [["haiku", WORKER_PINNED, "sonnet"], ["sonnet", PINNED, "haiku"], ["opus", "claude-opus-5-5", "sonnet"]]) {
+for (const [setting, fixed, other] of [["haiku", WORKER_PINNED, "sonnet"], ["sonnet", PINNED, "haiku"], ["opus", "claude-opus-5-6", "sonnet"]]) {
   test(`implementation_worker가 ${setting}이면 worker는 그 모델만 받고 모델을 생략하면 그 모델로 시작한다`, { options: { implementation_worker: setting } }, async ($, on) => {
     // given
     const data = environment(on);
@@ -1402,8 +1402,8 @@ for (const [setting, fixed, other] of [["haiku", WORKER_PINNED, "sonnet"], ["son
     expect(received).toEqual([fixed, fixed]);
     expect([omitted.deny, named.deny]).toEqual([undefined, undefined]);
     expect(denied.deny).toContain(`allows only ${setting}`);
-    expect(data.roles[SESSION].map((item) => [item.model, item.effort])).toEqual([[fixed, "high"], [fixed, "high"]]);
-    expect(seen).toEqual([{ model: fixed, effort: "high", agentId: "agent-1" }]);
+    expect(data.roles[SESSION].map((item) => [item.model, item.effort])).toEqual([[fixed, "medium"], [fixed, "medium"]]);
+    expect(seen).toEqual([{ model: fixed, effort: "medium", agentId: "agent-1" }]);
   });
 }
 
@@ -1419,7 +1419,7 @@ test("worker가 고정 모델과 다른 모델로 응답하면 고정 실패로 
   const second = await step($, { agentId: "agent-1", index: 1 });
 
   // then
-  expect(data.roles[SESSION][0]).toEqual(expect.objectContaining({ model: "claude-opus-5-5", mismatch: true }));
+  expect(data.roles[SESSION][0]).toEqual(expect.objectContaining({ model: "claude-opus-5-6", mismatch: true }));
   expect(second.result.stopReason).toBe("refusal");
 });
 
@@ -1435,8 +1435,8 @@ test("사용자가 모델을 직접 말하면 auto 설정에서도 worker가 그
 
   // then
   expect(spawn.deny).toBeUndefined();
-  expect(received).toEqual(["claude-opus-5-5"]);
-  expect(data.roles[SESSION][0]).toEqual(expect.objectContaining({ model: "claude-opus-5-5", requested: true }));
+  expect(received).toEqual(["claude-opus-5-6"]);
+  expect(data.roles[SESSION][0]).toEqual(expect.objectContaining({ model: "claude-opus-5-6", requested: true }));
 });
 
 test("재개한 worker 실행은 호스트가 모델을 유지하므로 다른 모델 이름이 실려도 거부하지 않는다", async ($, on) => {
@@ -1470,8 +1470,8 @@ test("auto 설정에서 sonnet으로 시작한 worker를 재개하면 정책 기
   // then
   expect(received).toEqual([PINNED, undefined]);
   expect(resumed.deny).toBeUndefined();
-  expect(data.roles[SESSION].at(-1)).toEqual(expect.objectContaining({ agentId: "agent-1", model: PINNED, effort: "high", toolUseId: "toolu_resume" }));
-  expect(seen).toEqual([{ model: PINNED, effort: "high", agentId: "agent-1" }]);
+  expect(data.roles[SESSION].at(-1)).toEqual(expect.objectContaining({ agentId: "agent-1", model: PINNED, effort: "medium", toolUseId: "toolu_resume" }));
+  expect(seen).toEqual([{ model: PINNED, effort: "medium", agentId: "agent-1" }]);
 });
 
 test("worker 호출이 고른 모델의 고정 effort보다 낮은 effort를 넘기면 그 값으로 시작하고 기록한다", { options: { worker_effort: "medium" } }, async ($, on) => {
@@ -1506,7 +1506,7 @@ for (const worker_effort of INVALID_WORKER_EFFORTS) {
   test(`worker_effort ${JSON.stringify(worker_effort)}가 유효하지 않거나 규칙이 금지하면 레지스트리의 고정 effort로 시작한다`, { options: { implementation_worker: "opus", worker_effort } }, async ($, on) => {
     // given
     const registry = JSON.parse(REGISTRY);
-    registry.effort_rules["claude-opus-5-5"] = ["high", "xhigh"];
+    registry.effort_rules["claude-opus-5-6"] = ["high", "xhigh"];
     const data = environment(on, undefined, { registry: JSON.stringify(registry) });
     workerSink(on);
 
@@ -1515,7 +1515,7 @@ for (const worker_effort of INVALID_WORKER_EFFORTS) {
 
     // then
     expect(spawn.deny).toBeUndefined();
-    expect([data.roles[SESSION][0].model, data.roles[SESSION][0].effort]).toEqual(["claude-opus-5-5", "high"]);
+    expect([data.roles[SESSION][0].model, data.roles[SESSION][0].effort]).toEqual(["claude-opus-5-6", "high"]);
   });
 }
 
@@ -1553,14 +1553,14 @@ test("다른 역할은 implementation_worker와 worker_effort를 무시한다", 
   }
 
   // then
-  expect(received).toEqual([PINNED, "claude-opus-5-5"]);
+  expect(received).toEqual([PINNED, "claude-opus-5-6"]);
   expect(data.roles[SESSION].map((item) => [item.model, item.effort])).toEqual([
     [PINNED, "medium"],
-    ["claude-opus-5-5", "high"],
+    ["claude-opus-5-6", "high"],
   ]);
 });
 
-const OPUS = "claude-opus-5-5";
+const OPUS = "claude-opus-5-6";
 const HAIKU = "claude-haiku-5-5";
 
 function requestWorld(extra = {}) {
@@ -1583,7 +1583,7 @@ test("사용자가 모델과 effort를 직접 말하면 같은 모델을 넘긴 
   const received = requestSinks(on);
   const seen = [];
   stepSink(on, seen, OPUS);
-  await $.prompt.submit({ text: "이 변경을 claude-opus-5-5 모델로 max effort로 검토해줘" });
+  await $.prompt.submit({ text: "이 변경을 claude-opus-5-6 모델로 max effort로 검토해줘" });
 
   // when
   const spawn = await $.agent.spawn(spawnInput(SCOUT, { model: "opus", tool_use_id: "toolu_req" }));
@@ -1674,9 +1674,9 @@ test("붙여넣은 블록과 코드 블록 안의 모델 이름은 요청으로 
   // given
   environment(on, undefined, requestWorld());
   const received = requestSinks(on);
-  const pasted = '로그를 봐줘 <pasted_content id="1">use claude-opus-5-5 at max, opus</pasted_content> 끝';
+  const pasted = '로그를 봐줘 <pasted_content id="1">use claude-opus-5-6 at max, opus</pasted_content> 끝';
   const fenced = "예시:\n```\nmodel: opus\neffort: max\n```\n이 설정은 쓰지 마.";
-  const unterminated = "예시:\n```\nmodel: claude-opus-5-5";
+  const unterminated = "예시:\n```\nmodel: claude-opus-5-6";
 
   // when
   const results = [];
@@ -1697,7 +1697,7 @@ test("물결표 울타리와 더 긴 백틱 울타리 블록 안의 모델 이�
   const tilde = "예시:\n~~~\nmodel: opus\neffort: max\n~~~\n이 설정은 쓰지 마.";
   const longTilde = "예시:\n~~~~\n~~~\nmodel: opus\neffort: max\n~~~~\n끝";
   const longBacktick = "예시:\n````\n```\nmodel: opus\neffort: max\n````\n끝";
-  const unterminatedTilde = "예시:\n~~~\nmodel: claude-opus-5-5";
+  const unterminatedTilde = "예시:\n~~~\nmodel: claude-opus-5-6";
   const outside = "```\nx\n```\nopus 모델 max effort로 검토해줘";
 
   // when
@@ -1716,7 +1716,7 @@ test("백틱으로 감싼 모델 ID와 effort도 사용자의 요청으로 센�
   // given
   const data = environment(on, undefined, requestWorld());
   const received = requestSinks(on);
-  await $.prompt.submit({ text: "Review this with `claude-opus-5-5` at `max`" });
+  await $.prompt.submit({ text: "Review this with `claude-opus-5-6` at `max`" });
 
   // when
   await $.agent.spawn(spawnInput(SCOUT, { model: "opus" }));
@@ -1970,7 +1970,7 @@ test("호출이 역할 고정 effort보다 낮은 effort를 넘기면 그 값으
   const data = environment(on);
   const sink = callSink(on);
   const seen = [];
-  stepSink(on, seen, "claude-opus-5-5");
+  stepSink(on, seen, "claude-opus-5-6");
 
   // when
   await agentCall($, sink, { subagent_type: DESIGNER, effort: "high", tool_use_id: "toolu_low" });
@@ -1979,7 +1979,7 @@ test("호출이 역할 고정 effort보다 낮은 effort를 넘기면 그 값으
 
   // then
   expect(data.roles[SESSION]).toEqual([
-    { agentId: "agent-call", agent: DESIGNER, role: "designer", model: "claude-opus-5-5", effort: "high", call_effort: "high", toolUseId: "toolu_low", time: NOW },
+    { agentId: "agent-call", agent: DESIGNER, role: "designer", model: "claude-opus-5-6", effort: "high", call_effort: "high", toolUseId: "toolu_low", time: NOW },
   ]);
   expect(seen.map((item) => item.effort)).toEqual(["high", "high"]);
 });

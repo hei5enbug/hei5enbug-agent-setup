@@ -185,7 +185,7 @@ class AgentGuardTest(unittest.TestCase):
         self.assertEqual(["deny", "deny", None, None], decisions)
 
     def test_Codex_고정된_역할은_레지스트리의_모델과_effort_쌍만_허용하고_나머지는_거부한다(self):
-        """scout은 기본 쌍 gpt-6-luna와 high만 허용하고, 레지스트리의 대체 쌍 claude-sonnet-5-5와 medium을 포함해 모델이나 effort를 빼거나 다른 쌍이면 거부하며, 거부 이유에 러너 대체 명령을 적는다."""
+        """scout은 기본 쌍 gpt-6-luna와 high만 허용하고, 레지스트리의 대체 쌍 claude-sonnet-5-6와 medium을 포함해 모델이나 effort를 빼거나 다른 쌍이면 거부하며, 거부 이유에 러너 대체 명령을 적는다."""
         # Given
         self.write(self.codex_home / "agents" / "scout.toml", 'name = "scout"\n')
         inputs = [
@@ -193,7 +193,7 @@ class AgentGuardTest(unittest.TestCase):
             {"agent_type": "scout", "model": "gpt-6-luna"},
             {"agent_type": "scout", "model": "gpt-6-luna", "reasoning_effort": "medium"},
             {"agent_type": "scout", "model": "gpt-6-luna", "reasoning_effort": "high"},
-            {"agent_type": "scout", "model": "claude-sonnet-5-5", "reasoning_effort": "medium"},
+            {"agent_type": "scout", "model": "claude-sonnet-5-6", "reasoning_effort": "medium"},
             {"agent_type": "scout", "model": "gpt-6.1-sol", "reasoning_effort": "xhigh"},
         ]
 
@@ -301,14 +301,14 @@ class AgentGuardTest(unittest.TestCase):
         self.write(
             self.codex_home / "plugins/cache/market/example-plugin/1.0.0/.codex-plugin/model-roles.json",
             json.dumps({"version": 1, "agents": {"example_scout": {
-                "model": "gpt-6.1-sol", "effort": "xhigh", "fallback": {"model": "claude-opus-5-5", "effort": "high"},
+                "model": "gpt-6.1-sol", "effort": "xhigh", "fallback": {"model": "claude-opus-5-6", "effort": "high"},
             }}}),
         )
 
         # When
         declared_primary = self.decide("codex", {"agent_type": "example_scout", "model": "gpt-6.1-sol", "reasoning_effort": "xhigh"})
-        declared_fallback = self.output("codex", {"agent_type": "example_scout", "model": "claude-opus-5-5", "reasoning_effort": "high"})
-        registry_fallback = self.output("codex", {"agent_type": "scout", "model": "claude-sonnet-5-5", "reasoning_effort": "medium"})
+        declared_fallback = self.output("codex", {"agent_type": "example_scout", "model": "claude-opus-5-6", "reasoning_effort": "high"})
+        registry_fallback = self.output("codex", {"agent_type": "scout", "model": "claude-haiku-5-5", "reasoning_effort": "medium"})
 
         # Then
         self.assertIsNone(declared_primary)
@@ -431,7 +431,7 @@ class AgentGuardTest(unittest.TestCase):
         """auto이면 Luna와 Terra는 high와 xhigh를, Astra는 high만 허용한다."""
         # Given
         self.write(self.codex_home / "agents" / "worker.toml", (REPO_ROOT / "standalone-agents/codex-worker.toml").read_text())
-        models = ("gpt-6-luna", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6.2-astra", "claude-sonnet-5-5", "gpt-4.1-mini")
+        models = ("gpt-6-luna", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6.2-astra", "claude-sonnet-5-6", "gpt-4.1-mini")
         efforts = ("medium", "high", "xhigh", "max")
         inputs = {(model, effort): {"agent_type": "worker", "model": model, "reasoning_effort": effort}
                   for model in models for effort in efforts}
@@ -494,14 +494,14 @@ class AgentGuardTest(unittest.TestCase):
         """Claude 모델을 고정하면 실행기를 사용하고 Codex에서 GPT 작업자로 대체하지 않는다."""
         # Given
         self.write(self.codex_home / "agents" / "worker.toml", (REPO_ROOT / "standalone-agents/codex-worker.toml").read_text())
-        self.save_worker_options({"codex_worker_model": "claude-sonnet-5-5", "codex_worker_effort": "high"})
+        self.save_worker_options({"codex_worker_model": "claude-sonnet-5-6", "codex_worker_effort": "high"})
 
         # When
-        decisions = self.worker_decisions(("gpt-6-luna", "gpt-6.2-sol", "claude-sonnet-5-5"), ("high",))
+        decisions = self.worker_decisions(("gpt-6-luna", "gpt-6.2-sol", "claude-sonnet-5-6"), ("high",))
 
         # Then
         self.assertEqual(
-            {("gpt-6-luna", "high"): "deny", ("gpt-6.2-sol", "high"): "deny", ("claude-sonnet-5-5", "high"): "deny"},
+            {("gpt-6-luna", "high"): "deny", ("gpt-6.2-sol", "high"): "deny", ("claude-sonnet-5-6", "high"): "deny"},
             decisions,
         )
 

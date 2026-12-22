@@ -191,7 +191,7 @@ test("러너와 하위 에이전트가 실행 중이면 기본으로 작업 수�
   const { clock } = bandWorld(on, {
     files: { "job-a.json": { mtimeMs: NOW - 30 * SECOND, body: status() } },
     agents: [agent("a1", "running", "hei5enbug-agent-setup:worker", "review band rows")],
-    roles: [{ agentId: "a1", agent: "hei5enbug-agent-setup:worker", model: "claude-sonnet-5-5", effort: "high", time: NOW }],
+    roles: [{ agentId: "a1", agent: "hei5enbug-agent-setup:worker", model: "claude-sonnet-5-6", effort: "high", time: NOW }],
   });
   await $.session.start(START);
   await $.turn.start({ turnId: "sub-1", text: "", agentId: "a1" });
@@ -209,7 +209,7 @@ test("러너와 하위 에이전트가 실행 중이면 기본으로 작업 수�
   expect(headerParts(expanded).map((item) => [elementText(item), item.props.color])).toEqual([["● 2 running", "planMode"]]);
   expect(expanded.rows.map(elementText)).toEqual([
     "●  codex worker  sol 6.1 · high  12m02s  docs-a: #137  2 of 3 commits",
-    "●  agent worker  sonnet 5.5 · high  2s  review band rows",
+    "●  agent worker  sonnet 5.6 · high  2s  review band rows",
   ]);
   expect(expanded.rows[0].children[1].props.color).toBe("autoAccept");
   expect(expanded.rows[0].children[4].props.dimColor).toBe(true);
@@ -428,7 +428,7 @@ test("띠가 좁아지면 모델을 그대로 표시하고 목적과 마지막 �
       },
     },
     agents: [agent("a1", "running", "hei5enbug-agent-setup:worker", "review the band layout at narrow widths")],
-    roles: [{ agentId: "a1", model: "claude-sonnet-5-5", effort: "high", time: NOW }],
+    roles: [{ agentId: "a1", model: "claude-sonnet-5-6", effort: "high", time: NOW }],
   });
   await startExpanded($);
   await clock.advance(TICK);
@@ -444,7 +444,7 @@ test("띠가 좁아지면 모델을 그대로 표시하고 목적과 마지막 �
   expect(narrowRows).toHaveLength(3);
   expect(narrowRows[0]).toContain("terra 6.1 · high");
   expect(narrowRows[1]).toContain("sol 6.1 · high");
-  expect(narrowRows[2]).toContain("sonnet 5.5 · high");
+  expect(narrowRows[2]).toContain("sonnet 5.6 · high");
   expect(wideRows[1]).toContain("Implement package");
   expect(narrowRows[1]).not.toContain("Implement package");
   expect(narrowRows.every((text) => displayWidth(text) <= 48)).toBe(true);
@@ -929,8 +929,8 @@ test("펼친 띠는 화면에 들어가는 작업을 모두 표시하고 나머�
 test("알려진 모델은 이름 뒤에 버전을 두고 모르는 모델 ID는 그대로 표시한다", async ($, on) => {
   // given
   const files = Object.fromEntries([
-    "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna", "claude-sonnet-5-5",
-    "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-2", "demo-unchanged-v2",
+    "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna", "claude-sonnet-5-6",
+    "claude-opus-5-6", "claude-haiku-5-5", "claude-fable-5-2", "demo-unchanged-v2",
   ].map((model, index) => [`demo-${index}.json`, {
     mtimeMs: NOW, body: status({ job_id: `demo-${index}`, model, purpose: `purpose ${index}` }),
   }]));
@@ -943,7 +943,7 @@ test("알려진 모델은 이름 뒤에 버전을 두고 모르는 모델 ID는 
 
   // then
   expect(view.rows.map((row) => elementText(row.children[3]).trim())).toEqual([
-    "sol 6.1 · high", "terra 6.1 · high", "luna 6 · high", "sonnet 5.5 · high",
-    "opus 5.5 · high", "haiku 5.5 · high", "fable 5.2 · high", "demo-unchanged-v2 · high",
+    "sol 6.1 · high", "terra 6.1 · high", "luna 6 · high", "sonnet 5.6 · high",
+    "opus 5.6 · high", "haiku 5.5 · high", "fable 5.2 · high", "demo-unchanged-v2 · high",
   ]);
 });

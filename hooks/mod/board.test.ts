@@ -75,7 +75,7 @@ async function summary($) {
 }
 
 function usageOf(read, creation, input) {
-  return { input_tokens: input, output_tokens: 1, cache_read_input_tokens: read, cache_creation_input_tokens: creation, model: "claude-opus-5-5" };
+  return { input_tokens: input, output_tokens: 1, cache_read_input_tokens: read, cache_creation_input_tokens: creation, model: "claude-opus-5-6" };
 }
 
 async function texts($, target) {
@@ -218,12 +218,12 @@ test("실패한 하위 에이전트는 자기를 시작한 메인 Agent 호출�
       await fake.sleep(4 * SECOND);
       return { result: { content: [] }, isError: true };
     } });
-    on("agent.spawn", () => ({ model: "claude-sonnet-5-5", agentId }));
+    on("agent.spawn", () => ({ model: "claude-sonnet-5-6", agentId }));
     await startBoard($);
     const call = $.tool.call({ tool: "Agent", tool_use_id: toolId, subagent_type: "demo-worker", description: "Fail the task", prompt: "Fail the task" });
     await entered;
     await $.agent.spawn({ tool_use_id: toolId, subagentType: "demo-worker", description: "Fail the task",
-      prompt: "Fail the task", parentModel: "claude-opus-5-5", background: false, fork: false });
+      prompt: "Fail the task", parentModel: "claude-opus-5-6", background: false, fork: false });
     await $.turn.start({ turnId: "demo-foreground", text: "", agentId });
     await clock.advance(2 * SECOND);
     state.agents = [agent(agentId, "failed")];
@@ -253,12 +253,12 @@ for (const [status, recordedEnd] of [["failed", true], ["killed", false]] as con
         if (e.tool === "Bash" && e.tool_use_id === "toolu_unrelated") await fake.sleep(24 * SECOND);
         return { result: { content: [] } };
       } });
-      on("agent.spawn", () => ({ model: "claude-sonnet-5-5", agentId }));
+      on("agent.spawn", () => ({ model: "claude-sonnet-5-6", agentId }));
       await startBoard($);
       const unrelated = $.tool.call({ tool: "Bash", tool_use_id: "toolu_unrelated", command: "git status" });
       await clock.advance(2 * SECOND);
       await $.agent.spawn({ tool_use_id: toolId, subagentType: "demo-worker", description: "Fail in the background",
-        prompt: "Fail in the background", parentModel: "claude-opus-5-5", background: true, fork: false });
+        prompt: "Fail in the background", parentModel: "claude-opus-5-6", background: true, fork: false });
       await $.turn.start({ turnId: "demo-background", text: "", agentId });
       await clock.advance(2 * SECOND);
       state.agents = [agent(agentId, status)];

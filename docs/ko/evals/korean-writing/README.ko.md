@@ -40,7 +40,8 @@ python3 evals/korean-writing/kw_run.py aggregate --out <folder>
 ```
 
 `--writer <host>:<model id>`와 `--grader <host>:<model id>`는 기본값을 바꾸며 모델마다 한 번씩 반복한다. host는
-`codex` 또는 `claude`다. 기본값은 후보 네 개 `codex:gpt-6.1-sol`, `claude:claude-opus-5-5`,
+`codex`, `claude`, `agy`(미리 로그인한 Antigravity CLI이며, 모델 이름에 사고 강도가 붙는다. 예: `gemini-4-hydrogen-high`),
+`external`(다른 도구가 실행 전에 `drafts/`에 써 둔 초안) 중 하나다. 기본값은 후보 네 개 `codex:gpt-6.1-sol`, `claude:claude-opus-5-5`,
 `codex:gpt-6.1-terra`, `claude:claude-fable-5-2`와 채점자 둘 `codex:gpt-6.2-astra`, `claude:claude-opus-5-5`다. 이미
 있는 출력 폴더는 이어서 실행하며, 끝난 초안과 채점은 다시 실행하지 않는다.
 
@@ -122,3 +123,21 @@ CLI는 토큰은 보고하지만 비용은 보고하지 않으므로 GPT 후보 
 - 이슈 #72가 제안한 채점자가 엇갈릴 때의 소유자 선택은 쓰지 않았다. 두 채점자 모두의 과반이 필요한 판정을 바꿀 수
   없기 때문이다.
 - 초안은 출력 폴더에 보관하며 여기에 옮겨 적지 않는다.
+
+### 2026-12-22 실행: Claude 대체 후보와 Gemini
+
+작성자는 지금 `language` 모델인 `gpt-6.1-terra`, `claude-haiku-5-5`, `claude-sonnet-5-6`, 그리고 `agy`로 실행한 Gemini
+모델 `gemini-4-hydrogen-high`, `gemini-helium-high`이고, `t1`부터 `t3`까지 각 다섯 번 실행했다. 채점자는 시드 검사
+8개를 모두 잡은 `gpt-6.1-sol`과 `claude-opus-5-6`이다. `agy` 한도가 초안 37개 뒤에 바닥나서 모든 작성자의 `t4`와
+`t5`를 뺐다. Aside Browser로 웹 Gemini를 쓴 경로는 14번 중 2번만 초안을 냈고 나머지는 Gemini 오류 답이어서 뺐다.
+
+| 후보 | 1위, Opus / Sol | 빠진 사실이 있는 초안, Opus / Sol | 덧붙인 사실이 있는 초안, Opus / Sol | 어색한 표현, Opus / Sol |
+|---|---|---|---|---|
+| `gpt-6.1-terra` | 6 / 6 | 15개 중 2 / 7 | 0 / 0 | 26 / 11 |
+| `claude-sonnet-5-6` | 7 / 1 | 15개 중 0 / 4 | 2 / 0 | 43 / 52 |
+| `claude-haiku-5-5` | 2 / 4 | 15개 중 0 / 2 | 4 / 3 | 58 / 43 |
+| `gemini-4-hydrogen-high` | 0 / 1 | 15개 중 5 / 11 | 0 / 0 | 48 / 23 |
+| `gemini-helium-high` | 0 / 1 | 15개 중 5 / 9 | 0 / 0 | 42 / 17 |
+
+판정: 결정 불가이며, 과제가 셋뿐이라 확정되지 않은 결과다. `language` 모델은 `gpt-6.1-terra`를 유지하고, 대체
+모델은 Opus 계열을 유지하되 `claude-opus-5-6`으로 올린다.

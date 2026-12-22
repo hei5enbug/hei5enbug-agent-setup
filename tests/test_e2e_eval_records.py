@@ -146,7 +146,7 @@ class RecordValidatorTest(unittest.TestCase):
         registry = json.loads((REPO_ROOT / "config/model-registry.json").read_text(encoding="utf-8"))
 
         # when / then
-        retired_with_records = {"gpt-5.6-luna", "gpt-6.2-sol"}
+        retired_with_records = {"gpt-5.6-luna", "gpt-6.2-sol", "claude-opus-5-5", "claude-sonnet-5-5"}
         self.assertLessEqual(records.ALLOWED_MODELS - retired_with_records, set(registry["pins"].values()))
         self.assertLessEqual(records.EFFORTS, set(registry["efforts"]))
         self.assertNotIn("claude-fable-5-2", records.ALLOWED_MODELS)

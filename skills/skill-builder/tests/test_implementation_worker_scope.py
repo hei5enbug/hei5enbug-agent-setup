@@ -103,7 +103,7 @@ class ImplementationWorkerScopeTest(unittest.TestCase):
         self.assertIn("Use a documented cross-family fallback once if available.", normalized)
 
     def test_시험_및_비검토_참여자는_호스트별_상위_모델을_쓴다(self):
-        """Codex는 gpt-6.1-sol과 xhigh, Claude Code는 claude-opus-5-5와 high를 시험 및 비검토 작업에 쓴다."""
+        """Codex는 gpt-6.1-sol과 xhigh, Claude Code는 claude-opus-5-6와 high를 시험 및 비검토 작업에 쓴다."""
         # Given
         section = adapter_section()
 
@@ -112,11 +112,11 @@ class ImplementationWorkerScopeTest(unittest.TestCase):
 
         # Then
         self.assertEqual(rows["Codex"][:2], ["`gpt-6.1-sol`", "`xhigh`"])
-        self.assertEqual(rows["Claude Code"][:2], ["`claude-opus-5-5`", "`high`"])
+        self.assertEqual(rows["Claude Code"][:2], ["`claude-opus-5-6`", "`high`"])
         self.assertIn("Other hosts", rows)
         for copied in (
             "gpt-6-luna",
-            "claude-sonnet-5-5",
+            "claude-sonnet-5-6",
             "latest production",
             "implementation-execution.md",
             "implementation-delegation.md",

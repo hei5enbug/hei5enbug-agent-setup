@@ -16,11 +16,12 @@ replaced the user selection of `gpt-5.6-luna` of 2026-10-20), until the owner ex
 `gpt-terra` change only by a recorded role comparison under the owner's 2026-11-20 replacement rules, so a newer Sol
 release is not adopted by step 2 alone. The closed-hard worker uses `gpt-6.1-terra` at `xhigh`. The last fallback
 for open work and the QA hard pin use `gpt-astra` (`gpt-6.3-astra`, `high`), the first fallback for open work uses
-`claude-opus-5-5` at `high`, the QA default uses `gpt-sol` (`gpt-6.1-sol`, `high`), the design fallback uses
-`gpt-6.1-terra` at `xhigh`, and `text_review` keeps `gpt-sol` (`gpt-6.1-sol`). Both open worker cells use
-`claude-sonnet-5-5` at `high` as their primary. The records of
+`claude-opus-5-6` at `high`, the QA default uses `gpt-sol` (`gpt-6.1-sol`, `high`), the design fallback uses
+`gpt-6.1-terra` at `xhigh`, and `text_review` keeps `gpt-sol` (`gpt-6.1-sol`). Both open worker cells and the
+Claude scout use `claude-haiku-5-5` at `medium` as their primary. The records of
 [issue 214](https://github.com/hei5enbug/hei5enbug-agent-setup/issues/214), `evals/e2e/records/w3/214-*.json`, hold
-the measurements behind these choices.
+the measurements behind these choices; `214-claude-5-6.json` holds the 2026-12-22 comparison of Haiku 5.5, Sonnet
+5.5 and 5.6, and Opus 5.5 and 5.6 across the Claude roles.
 
 Runtime files name models only by these full IDs; never add an alias or a runtime lookup of the newest release.
 

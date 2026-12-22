@@ -20,12 +20,12 @@ MEASURE_LOCK_HOLDER_ENV = "HEI5ENBUG_MEASURE_LOCK_HOLDER_PID"
 HOST_CLAUDE = "claude"
 HOST_CODEX = "codex"
 HOSTS = (HOST_CLAUDE, HOST_CODEX)
-AGENT_MODEL = "claude-opus-5-5"
+AGENT_MODEL = "claude-opus-5-6"
 AGENT_EFFORT = "high"
 CODEX_MODEL = "gpt-6.1-sol"
 CODEX_EFFORT = "high"
 MAIN_MODELS = {HOST_CLAUDE: AGENT_MODEL, HOST_CODEX: CODEX_MODEL}
-MODEL_CAP = frozenset({"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6-luna", "gpt-5.6-luna", "gpt-6.3-astra"})
+MODEL_CAP = frozenset({"claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6-luna", "gpt-5.6-luna", "gpt-6.3-astra"})
 PLUGIN_NAME = "hei5enbug-agent-setup"
 PLUGIN_MANIFEST_PATH = ".claude-plugin/plugin.json"
 CLAUDE_OPTION_PREFIX = "CLAUDE_PLUGIN_OPTION_"
@@ -82,7 +82,7 @@ RESERVED_ARGS = frozenset({
 
 RUBRIC_MODEL = "gpt-6.1-sol"
 RUBRIC_EFFORT = "high"
-RUBRIC_FALLBACK_MODEL = "claude-opus-5-5"
+RUBRIC_FALLBACK_MODEL = "claude-opus-5-6"
 RUBRIC_FALLBACK_EFFORT = "high"
 RUBRIC_RETRY_EXITS = frozenset({3, 4})
 

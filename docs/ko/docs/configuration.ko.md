@@ -85,7 +85,7 @@ Codex 설정이나 Claude 설정을 쓰지 않습니다. 설정을 쓰는 것은
 | 서브에이전트, 러너 작업, e2e 캠페인, 오래 걸리는 Bash 호출의 작업 현황판 (기본 접힘) | `work_board` | 해당 없음 |
 | 도구 결과 비밀값 가리기 | `secret_redaction` | 해당 없음 |
 | 구현 작업자 경로 | `implementation_worker` (경로 이름 또는 호스트가 제공하는 모델 ID) | 해당 없음 |
-| Claude Code worker 사고 강도 | `worker_effort` (기본 `high`) | 해당 없음 |
+| Claude Code worker 사고 강도 | `worker_effort` (기본 `medium`) | 해당 없음 |
 | Codex 작업자 모델과 사고 강도 | `codex_worker_model` (`auto` 또는 호스트가 제공하는 모델 ID, 기본값 `auto`)과 `codex_worker_effort` (`high` 또는 `xhigh`, 기본값 `high`) | `HEI5ENBUG_CODEX_WORKER_MODEL`, `HEI5ENBUG_CODEX_WORKER_EFFORT` |
 | Codex 서비스 티어 | `codex_service_tier` (`default` 또는 `fast`, 기본 `default`) | `HEI5ENBUG_CODEX_SERVICE_TIER` |
 | 검토 모델 | `review_model` (호스트가 제공하는 모델 ID, 기본값 `gpt-6.1-terra`). | 해당 없음 |

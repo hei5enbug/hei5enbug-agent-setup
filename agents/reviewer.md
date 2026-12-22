@@ -4,7 +4,7 @@ description: Read-only fallback reviewer for one skill-assigned review persona, 
   role when the configured review runner is unavailable.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Agent, Edit, Write, NotebookEdit
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 ---
 

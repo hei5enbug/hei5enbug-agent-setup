@@ -37,7 +37,8 @@ python3 evals/korean-writing/kw_run.py aggregate --out <folder>
 ```
 
 `--writer <host>:<model id>` and `--grader <host>:<model id>` replace the defaults and repeat once per model; the host
-is `codex` or `claude`. The defaults are the four candidates `codex:gpt-6.1-sol`, `claude:claude-opus-5-5`,
+is `codex`, `claude`, `agy` (the Antigravity CLI, signed in beforehand; the model slug carries its effort, such as
+`gemini-4-hydrogen-high`), or `external`, for drafts another tool wrote into `drafts/` before the run. The defaults are the four candidates `codex:gpt-6.1-sol`, `claude:claude-opus-5-5`,
 `codex:gpt-6.1-terra`, and `claude:claude-fable-5-2`, and the two graders `codex:gpt-6.2-astra` and
 `claude:claude-opus-5-5`. An existing output folder is resumed: finished drafts and grades are not run again.
 
@@ -121,3 +122,22 @@ had drafts with a missing or an added fact.
 - Owner pick between disagreeing graders, which issue #72 proposes, was not used: it cannot change a verdict that
   needs a majority from both graders.
 - Drafts are kept in the output folder and are not reproduced here.
+
+### Run on 2026-12-22: Claude fallback candidates and Gemini
+
+Writers `gpt-6.1-terra` (the current `language` model), `claude-haiku-5-5`, `claude-sonnet-5-6`, and the Gemini models
+`gemini-4-hydrogen-high` and `gemini-helium-high` through `agy`, on `t1` to `t3` with five runs each; graders
+`gpt-6.1-sol` and `claude-opus-5-6`, which caught all 8 seeded checks. The `agy` quota ran out after 37 drafts, so
+`t4` and `t5` were left out for every writer. Gemini on the web through the Aside Browser produced 2 drafts in 14
+attempts, the rest being Gemini error replies, and was left out.
+
+| Candidate | First places, Opus / Sol | Drafts with a missing fact, Opus / Sol | Drafts with an added fact, Opus / Sol | Unnatural phrasings, Opus / Sol |
+|---|---|---|---|---|
+| `gpt-6.1-terra` | 6 / 6 | 2 / 7 of 15 | 0 / 0 | 26 / 11 |
+| `claude-sonnet-5-6` | 7 / 1 | 0 / 4 of 15 | 2 / 0 | 43 / 52 |
+| `claude-haiku-5-5` | 2 / 4 | 0 / 2 of 15 | 4 / 3 | 58 / 43 |
+| `gemini-4-hydrogen-high` | 0 / 1 | 5 / 11 of 15 | 0 / 0 | 48 / 23 |
+| `gemini-helium-high` | 0 / 1 | 5 / 9 of 15 | 0 / 0 | 42 / 17 |
+
+Verdict: inconclusive, with three tasks only, so it is unconfirmed. The `language` model stays `gpt-6.1-terra`, and
+its fallback stays the Opus family, moved to `claude-opus-5-6`.

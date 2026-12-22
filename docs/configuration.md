@@ -89,7 +89,7 @@ never writes Codex or Claude settings. Only the allowlisted changes in [Host set
 | Work board for subagents, runner jobs, e2e campaigns, and long Bash calls (collapsed by default) | `work_board` | Not applicable |
 | Secret redaction in tool results | `secret_redaction` | Not applicable |
 | Implementation worker route | `implementation_worker` (a route name or a model ID the host offers) | Not applicable |
-| Claude Code worker effort | `worker_effort` (default `high`) | Not applicable |
+| Claude Code worker effort | `worker_effort` (default `medium`) | Not applicable |
 | Codex worker model and effort | `codex_worker_model` (`auto` or a model ID the host offers, default `auto`) and `codex_worker_effort` (`high` or `xhigh`, default `high`) | `HEI5ENBUG_CODEX_WORKER_MODEL` and `HEI5ENBUG_CODEX_WORKER_EFFORT` |
 | Codex service tier | `codex_service_tier` (`default` or `fast`, default `default`) | `HEI5ENBUG_CODEX_SERVICE_TIER` |
 | Review model | `review_model` (a model ID the host offers, default `gpt-6.1-terra`). | Not applicable |

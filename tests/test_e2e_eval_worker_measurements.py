@@ -124,12 +124,12 @@ def test_open_hard_graders_require_the_full_behavior(tmp_path, task_id, check_id
 
 @pytest.mark.parametrize("task_id", ["T153", "T194", "T195", "T196", "T197", *OPEN_HARD])
 @pytest.mark.parametrize(("variant", "model", "effort", "accepted"), [
-    ("worker-opus", "claude-opus-5-5", "high", True),
-    ("worker-sonnet", "claude-sonnet-5-5", "high", True),
-    ("worker-opus", "claude-sonnet-5-5", "high", False),
-    ("worker-sonnet", "claude-opus-5-5", "high", False),
-    ("worker-opus", "claude-opus-5-5", "medium", False),
-    ("worker-opus", "claude-opus-5-5", None, False),
+    ("worker-opus", "claude-opus-5-6", "high", True),
+    ("worker-sonnet", "claude-sonnet-5-6", "high", True),
+    ("worker-opus", "claude-sonnet-5-6", "high", False),
+    ("worker-sonnet", "claude-opus-5-6", "high", False),
+    ("worker-opus", "claude-opus-5-6", "medium", False),
+    ("worker-opus", "claude-opus-5-6", None, False),
     ("worker-opus", None, "high", False),
 ])
 def test_candidate_requires_model_and_effort_of_the_completed_worker(tmp_path, task_id, variant, model, effort, accepted):
@@ -169,12 +169,12 @@ def test_claude_record_keeps_the_child_effort_when_present(tmp_path):
     folder = tmp_path / "transcripts/subagents"
     folder.mkdir(parents=True)
     (folder / "agent-demo.jsonl").write_text("", encoding="utf-8")
-    child = {"toolUseId": "demo-worker", "agentType": "worker", "model": "claude-opus-5-5", "effort": "high"}
+    child = {"toolUseId": "demo-worker", "agentType": "worker", "model": "claude-opus-5-6", "effort": "high"}
     (folder / "agent-demo.meta.json").write_text(json.dumps(child), encoding="utf-8")
-    metrics = {"plugin": {"subagent_models": {"worker": "claude-opus-5-5"}}}
+    metrics = {"plugin": {"subagent_models": {"worker": "claude-opus-5-6"}}}
 
     # When
     models = records.run_models(tmp_path, "claude", metrics)
 
     # Then
-    assert models["subagent:worker"] == {"model": "claude-opus-5-5", "effort": "high"}
+    assert models["subagent:worker"] == {"model": "claude-opus-5-6", "effort": "high"}

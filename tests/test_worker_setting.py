@@ -16,7 +16,7 @@ import role_runner  # noqa: E402
 
 PLUGIN_KEY = "hei5enbug-agent-setup@hei5enbug"
 CODEX_DEFAULT = ("auto", "high")
-CLAUDE_DEFAULT = "high"
+CLAUDE_DEFAULT = "medium"
 
 
 class WorkerSettingTest(unittest.TestCase):

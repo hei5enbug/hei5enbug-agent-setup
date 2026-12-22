@@ -70,7 +70,7 @@ test("메인 세션의 GPT 요청은 다음 핸들러로 전달하지 않고 안
     stopReason: "refusal",
     usage: null,
   });
-  expect(UNSUPPORTED_HOST_MESSAGE).toContain("/model claude-opus-5-5");
+  expect(UNSUPPORTED_HOST_MESSAGE).toContain("/model claude-opus-5-6");
 });
 
 test("하위 에이전트의 GPT 요청은 바꾸지 않고 그대로 전달한다", async () => {
@@ -91,7 +91,7 @@ test("하위 에이전트의 GPT 요청은 바꾸지 않고 그대로 전달한�
 test("필터는 gpt-로 시작하는 모델만 고르고 Claude 요청은 처리 대상에서 제외한다", () => {
   // given
   const { options } = registeredGpt();
-  const models = ["gpt-6.1-sol", "gpt-5.6-luna", "gpt-6-luna", "claude-sonnet-5-5", "claude-opus-5-5"];
+  const models = ["gpt-6.1-sol", "gpt-5.6-luna", "gpt-6-luna", "claude-sonnet-5-6", "claude-opus-5-6"];
 
   // when
   const matched = models.filter((model) => options.model.test(model));
@@ -111,7 +111,7 @@ test("실제 Mod 필터에서 메인 Claude 요청은 그대로 다음 핸들러
   });
 
   // when
-  const run = await collect($.turn.step({ turnId: "claude-turn", index: 0, model: "claude-sonnet-5-5", messageCount: 1 }));
+  const run = await collect($.turn.step({ turnId: "claude-turn", index: 0, model: "claude-sonnet-5-6", messageCount: 1 }));
 
   // then
   expect(forwarded.length).toEqual(1);

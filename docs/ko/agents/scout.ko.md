@@ -7,7 +7,7 @@
 조사 질문 하나를 읽기 전용으로 수행한다. 인용 근거와 과제가 정한 결과를 반환하며 파일은 수정하지 않는다.
 
 사용 도구는 `Read`, `Grep`, `Glob`, `Bash`, `WebSearch`, `WebFetch`다. `Agent`, `Edit`, `Write`, `NotebookEdit`은 금지한다.
-모델은 `claude-sonnet-5-5`, 사고 강도는 `medium`이다.
+모델은 `claude-haiku-5-5`, 사고 강도는 `medium`이다.
 
 과제 하나를 읽기 전용으로 수행하고 범위를 넓히지 않는다.
 

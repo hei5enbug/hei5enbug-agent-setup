@@ -1,5 +1,5 @@
 export const UNSUPPORTED_HOST_MESSAGE =
-  "GPT 요청을 처리할 수 없습니다. 이 플러그인은 Claude Code에서 GPT 모델을 실행하지 않습니다. `/model claude-opus-5-5`로 Claude 모델을 선택하세요.";
+  "GPT 요청을 처리할 수 없습니다. 이 플러그인은 Claude Code에서 GPT 모델을 실행하지 않습니다. `/model claude-opus-5-6`로 Claude 모델을 선택하세요.";
 
 async function* refusal(event, message) {
   yield { kind: "text", index: 0, text: message };

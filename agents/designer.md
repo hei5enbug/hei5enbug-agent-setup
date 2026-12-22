@@ -4,7 +4,7 @@ description: Coordinator-assigned UI code, visual design, diagram or image, and 
   Makes the assigned change within its allowed paths, including writing a design document file there, and
   returns changed paths, check results, and blockers. Never use it for investigation, planning, review, or
   work without an assignment from the coordinating main session.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: xhigh
 disallowedTools: Agent
 ---

@@ -33,7 +33,7 @@ def add_common(parser: argparse.ArgumentParser) -> None:
 
 def add_review_stand_in(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--claude-review-stand-in", action="store_true",
-                        help="export the plugin with the text reviewer model replaced by claude-sonnet-5-5, for Claude-only runs")
+                        help="export the plugin with the text reviewer model replaced by claude-sonnet-5-6, for Claude-only runs")
 
 
 def build_parser() -> argparse.ArgumentParser:

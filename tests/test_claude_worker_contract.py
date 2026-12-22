@@ -51,8 +51,8 @@ def implementation_section() -> str:
 
 
 class ClaudeWorkerDefinitionTest(unittest.TestCase):
-    def test_worker_메타데이터는_고정_Sonnet_ID_high와_Agent_금지를_정한다(self):
-        """worker 정의는 이름, 고정된 Sonnet 전체 ID, high, Agent 금지를 선언하고 우회나 자동 격리 필드를 두지 않는다."""
+    def test_worker_메타데이터는_고정_Haiku_ID_medium과_Agent_금지를_정한다(self):
+        """worker 정의는 이름, 고정된 Haiku 전체 ID, medium, Agent 금지를 선언하고 우회나 자동 격리 필드를 두지 않는다."""
         # Given
         path = WORKER
 
@@ -61,8 +61,8 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
 
         # Then
         self.assertEqual(metadata["name"], "worker")
-        self.assertEqual(metadata["model"], "claude-sonnet-5-5")
-        self.assertEqual(metadata["effort"], "high")
+        self.assertEqual(metadata["model"], "claude-haiku-5-5")
+        self.assertEqual(metadata["effort"], "medium")
         self.assertIn("Agent", [tool.strip() for tool in str(metadata["disallowedTools"]).split(",")])
         self.assertEqual(UNSUPPORTED_FIELDS & set(metadata), set())
 
@@ -111,8 +111,8 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(body, other_body)
         self.assertEqual(metadata["name"], "worker")
-        self.assertEqual(metadata["model"], "claude-sonnet-5-5")
-        self.assertEqual(metadata["effort"], "high")
+        self.assertEqual(metadata["model"], "claude-haiku-5-5")
+        self.assertEqual(metadata["effort"], "medium")
         self.assertEqual(UNSUPPORTED_FIELDS & set(metadata), set())
 
     def test_플러그인은_영어_정의만_에이전트로_등록하고_한국어_미러는_제외한다(self):
@@ -193,7 +193,7 @@ class ClaudeWorkerDefinitionTest(unittest.TestCase):
 
         # Then
         self.assertEqual(metadata["name"], "designer")
-        self.assertEqual(metadata["model"], "claude-opus-5-5")
+        self.assertEqual(metadata["model"], "claude-opus-5-6")
         self.assertEqual(metadata["effort"], "xhigh")
         self.assertEqual(metadata["disallowedTools"], "Agent")
         self.assertEqual(set(metadata) & UNSUPPORTED_FIELDS, set())
@@ -290,7 +290,7 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
             "`hei5enbug-agent-setup:designer` still takes UI code, visual design, and diagram work, except the kinds "
             "the Claude Code session file assigns to the main session.",
             "Never use any other implementation agent.",
-            'The `worker` agent runs at the effort in the session line "Worker agent effort" (`high` by default)',
+            'The `worker` agent runs at the effort in the session line "Worker agent effort" (`medium` by default)',
             "The mod denies a `model` the route does not allow.",
             "Never pass a per-invocation model to any other plugin agent on an invocation or resume, because that "
             "overrides its definition",

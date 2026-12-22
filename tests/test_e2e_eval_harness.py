@@ -31,8 +31,8 @@ from harness.config import HarnessConfig  # noqa: E402
 from harness import pilot_check  # noqa: E402
 from harness.pilot_check import command_problems  # noqa: E402
 
-OPUS = "claude-opus-5-5"
-SONNET = "claude-sonnet-5-5"
+OPUS = "claude-opus-5-6"
+SONNET = "claude-sonnet-5-6"
 HAIKU = "claude-haiku-5-5"
 SCOUT = "demo-plugin:scout"
 WITHIN_CAP_ENV = {"CLAUDE_PLUGIN_OPTION_REVIEW_MODEL": "gpt-6.2-sol", "HEI5ENBUG_REVIEW_MODEL": "gpt-6.2-sol"}
@@ -1325,7 +1325,7 @@ if mode == "stubborn":
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     time.sleep(30)
 print(json.dumps({{"type": "system", "subtype": "init", "session_id": "fake-1", "permissionMode": "auto", "plugins": []}}))
-print(json.dumps({{"type": "assistant", "message": {{"id": "m1", "model": "claude-opus-5-5", "content": [{{"type": "text", "text": "ok"}}],
+print(json.dumps({{"type": "assistant", "message": {{"id": "m1", "model": "claude-opus-5-6", "content": [{{"type": "text", "text": "ok"}}],
     "usage": {{"input_tokens": 2, "output_tokens": 5, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}}}, "parent_tool_use_id": None}}))
 print(json.dumps({{"type": "result", "subtype": "success", "is_error": False, "result": "ok", "num_turns": 1,
     "total_cost_usd": 0.01, "session_id": "fake-1", "permission_denials": []}}))
@@ -2027,7 +2027,7 @@ class PluginExportTest(unittest.TestCase):
         # given
         files = {"config/model-registry.json": '{"a": "claude-fable-5-2", "b": "gpt-6.2-astra", "c": "gpt-6.1-terra", "d": "gpt-6.1-sol"}',
                  "agents/x.md": "---\nmodel: claude-fable-5-2\n---\n", ".codex/agents/y.toml": 'model = "gpt-6.2-astra"\n',
-                 "skills/s/SKILL.md": "uses gpt-6.2-astra and claude-opus-5-5.", "instructions/i.md": "review with claude-fable-5-2.",
+                 "skills/s/SKILL.md": "uses gpt-6.2-astra and claude-opus-5-6.", "instructions/i.md": "review with claude-fable-5-2.",
                  "docs/note.md": "gpt-6.2-astra stays outside the transformed paths"}
         with tempfile.TemporaryDirectory() as tmp:
             repo = self.make_repo(tmp, files)
@@ -2039,9 +2039,9 @@ class PluginExportTest(unittest.TestCase):
             texts = [(root / name).read_text(encoding="utf-8") for name in ("agents/x.md", ".codex/agents/y.toml", "skills/s/SKILL.md", "instructions/i.md")]
 
             # then
-            self.assertEqual(registry, '{"a": "claude-opus-5-5", "b": "gpt-5.6-luna", "c": "gpt-6.1-terra", "d": "gpt-6.1-sol"}')
+            self.assertEqual(registry, '{"a": "claude-opus-5-6", "b": "gpt-5.6-luna", "c": "gpt-6.1-terra", "d": "gpt-6.1-sol"}')
             self.assertEqual([plugin_export.MODEL_TOKEN.findall(text) for text in texts],
-                             [["claude-opus-5-5"], ["gpt-5.6-luna"], ["gpt-5.6-luna", "claude-opus-5-5"], ["claude-opus-5-5"]])
+                             [["claude-opus-5-6"], ["gpt-5.6-luna"], ["gpt-5.6-luna", "claude-opus-5-6"], ["claude-opus-5-6"]])
             self.assertEqual(exported["cap_transform"]["replaced"], {"claude-fable-5-2": 3, "gpt-6.2-astra": 3})
             self.assertEqual(exported["cap_transform"]["count"], 6)
             self.assertRegex(exported["content_digest"], r"^[0-9a-f]{64}$")
@@ -2058,7 +2058,7 @@ class PluginExportTest(unittest.TestCase):
 
             # then
             text = (Path(exported["path"]) / "config/model-registry.json").read_text(encoding="utf-8")
-            self.assertEqual(text, '["claude-opus-5-5", "gpt-5.6-luna", "gpt-6.1-sol"]')
+            self.assertEqual(text, '["claude-opus-5-6", "gpt-5.6-luna", "gpt-6.1-sol"]')
             self.assertEqual(exported["cap_transform"]["replaced"], {"claude-fable-5-1": 1, "gpt-7-terra": 1, "gpt-7-astra": 1})
 
     def test_상한_변환은_일반_검토와_승인이_필요한_검토를_구별한다(self):
@@ -2111,7 +2111,7 @@ with patch('plugin_toggles.host_catalog', return_value=({gated: {}}, None)):
             message = str(caught.exception)
             self.assertIn("instructions/i.md", message)
             self.assertIn("gpt-7-nova", message)
-            self.assertIn("outside the model cap (claude-haiku-5-5, claude-opus-5-5", message)
+            self.assertIn("outside the model cap (claude-haiku-5-5, claude-opus-5-5, claude-opus-5-6", message)
             self.assertFalse(list((Path(tmp) / "runs").glob("plugins/*/*")))
 
     def test_두_변형은_같은_변환을_받고_같은_내용이면_같은_내용_지문이다(self):
@@ -2140,7 +2140,7 @@ with patch('plugin_toggles.host_catalog', return_value=({gated: {}}, None)):
             again = plugin_export.export_plugin(repo, Path(tmp) / "runs", "HEAD")
 
             # then
-            self.assertEqual((Path(again["path"]) / "agents/x.md").read_text(encoding="utf-8"), "model: claude-opus-5-5\n")
+            self.assertEqual((Path(again["path"]) / "agents/x.md").read_text(encoding="utf-8"), "model: claude-opus-5-6\n")
             self.assertEqual(again["cap_transform"]["count"], 1)
 
     def test_변환_내용은_실행의_env_json과_캠페인_입력_지문에_반영된다(self):
@@ -2242,7 +2242,7 @@ class RubricTest(unittest.TestCase):
         result = self.grade(fake)
 
         # then
-        self.assertEqual((result["fallback"], result["grader"], result["passed"]), (True, "claude-opus-5-5", False))
+        self.assertEqual((result["fallback"], result["grader"], result["passed"]), (True, "claude-opus-5-6", False))
         self.assertIn("--strict-mcp-config", self.commands[1])
 
     def test_채점_폴더는_git_저장소가_되고_러너_상태_줄을_결과에_남긴다(self):
@@ -2526,7 +2526,7 @@ class DelegationExitTest(unittest.TestCase):
     def test_백그라운드_implementation_실행의_나중_상태_줄은_같은_위임의_exit로_한_번만_센다(self):
         """capability 실행은 상태 줄에 role 없이 capability만 남기므로, 나중 결과의 그 줄을 원래 호출의 exit로 묶어 위임을 두 번 세지 않는다."""
         # given
-        line = json.dumps({"role": None, "capability": "implementation", "runner": "claude", "model": "claude-sonnet-5-5",
+        line = json.dumps({"role": None, "capability": "implementation", "runner": "claude", "model": "claude-sonnet-5-6",
                            "verified": True, "evidence": {}, "exit": 0})
         command = "python3 /tmp/plugin/scripts/role_runner.py implementation --assignment /tmp/work/a.md --result /tmp/work/r.md"
         events = [assistant("a", tool_use("t1", "Bash", {"command": command})), tool_result("t1", "Command running in background"),
@@ -2542,7 +2542,7 @@ class DelegationExitTest(unittest.TestCase):
         """implementation capability 실행은 상태 줄에 role 없이 capability만 남기므로, 그 이름으로 구현 위임을 기록한다."""
         # given
         line = json.dumps({"role": None, "capability": "implementation", "agent": None, "runner": "claude",
-                           "model": "claude-sonnet-5-5", "verified": True, "evidence": {}, "exit": 0})
+                           "model": "claude-sonnet-5-6", "verified": True, "evidence": {}, "exit": 0})
         events = [assistant("a", tool_use("t1", "Bash", {"command": "python3 - <<'PY'\nimport subprocess\np = Path('"})),
                   tool_result("t1", line)]
 

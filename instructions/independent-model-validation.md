@@ -40,7 +40,7 @@ result as hard when the worker decision selected a hard cell or the plan went th
 |---|---|---|
 | Claude, default | `gpt-6.1-terra` / `high` | `gpt-6.1-sol` / `high` |
 | Claude, hard | `gpt-6.3-astra` / `high` | `gpt-6.3-astra` / `high` |
-| GPT, any difficulty | `claude-opus-5-5` / `high` | `claude-opus-5-5` / `high` |
+| GPT, any difficulty | `claude-opus-5-6` / `high` | `claude-opus-5-6` / `high` |
 
 Run `role_runner.py <role> --author-family claude|gpt --assignment <file> --result <file>`. Add `--hard` when
 the hard condition applies. The runner selects the pin and verifies the actual model and effort from host records

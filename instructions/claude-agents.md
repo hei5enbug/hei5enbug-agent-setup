@@ -147,7 +147,7 @@ Apply the failure column when a worker fails, is unavailable, or stops on a usag
 
 | Route | Worker | On failure |
 |---|---|---|
-| `auto` | Choose the primary from [Worker model by difficulty](model-routing.md#worker-model-by-difficulty). Spawn the plugin worker on `sonnet` or `opus` for a Claude model. For GPT, use the implementation runner with `--worker-cell`. | Use the fallback for the same cell, then its last fallback, both through the runner. |
+| `auto` | Choose the primary from [Worker model by difficulty](model-routing.md#worker-model-by-difficulty). Spawn the plugin worker on the cell's Claude model, such as `haiku` for `claude-haiku-5-5`. For GPT, use the implementation runner with `--worker-cell`. | Use the fallback for the same cell, then its last fallback, both through the runner. |
 | `claude` | Spawn the plugin worker on the cell's Claude model. | Stop delegation and report the cause. |
 | `codex` | Use the implementation runner with `--worker-cell` for the cell's GPT model or the fixed GPT setting. | Stop delegation and report the cause. |
 | `haiku`, `sonnet`, `opus`, or a Claude model ID | Spawn the plugin worker with the named model. | Stop delegation and report the cause. |
@@ -156,7 +156,7 @@ Apply the failure column when a worker fails, is unavailable, or stops on a usag
 `hei5enbug-agent-setup:designer` still takes UI code, visual design, and diagram work, except the kinds the Claude Code
 session file assigns to the main session. Never use any other implementation agent.
 
-- The `worker` agent runs at the effort in the session line "Worker agent effort" (`high` by default), on the model
+- The `worker` agent runs at the effort in the session line "Worker agent effort" (`medium` by default), on the model
   of the call, or on the route's model when the call passes none. The mod denies a `model` the route does not allow.
 - Never pass a per-invocation model to any other plugin agent on an invocation or resume, because that overrides its
   definition, which pins the model and effort that shared model routing lists. The only exception is the user's own

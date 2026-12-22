@@ -23,7 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = json.loads((REPO_ROOT / "config" / "model-registry.json").read_text(encoding="utf-8"))
 PINS = REGISTRY["pins"]
 
-PINS_VERIFIED_ON = "2026-12-13"
+PINS_VERIFIED_ON = "2026-12-22"
 
 MODEL_ID = re.compile(
     r"\b(?P<id>claude-(?P<claude>fable|opus|sonnet|haiku)-\d+(?:-\d+)*"
@@ -239,10 +239,10 @@ class ModelPinTest(unittest.TestCase):
         # Then
         self.assertEqual(
             {
-                "scout.md": PINS["claude-sonnet"],
+                "scout.md": PINS["claude-haiku"],
                 "advisor.md": PINS["claude-fable"],
                 "browser-reader.md": PINS["claude-haiku"],
-                "worker.md": PINS["claude-sonnet"],
+                "worker.md": PINS["claude-haiku"],
                 "designer.md": PINS["claude-opus"],
                 "reviewer.md": PINS["claude-opus"],
             },
@@ -365,8 +365,8 @@ class ModelPinTest(unittest.TestCase):
         # Then
         self.assertEqual(("claude-fable-5-2", "high", "read"), (pin["model"], pin["effort"], pin["access"]))
         self.assertEqual({
-            "claude": [("gpt-6.3-astra", "high"), ("claude-opus-5-5", "xhigh")],
-            "codex": [("claude-opus-5-5", "xhigh"), ("gpt-6.3-astra", "high")],
+            "claude": [("gpt-6.3-astra", "high"), ("claude-opus-5-6", "xhigh")],
+            "codex": [("claude-opus-5-6", "xhigh"), ("gpt-6.3-astra", "high")],
         }, routes)
         self.assertNotIn("advisor", REGISTRY["codex_agents"])
         self.assertFalse((REPO_ROOT / ".codex/agents/advisor.toml").exists())
@@ -388,15 +388,15 @@ class ModelPinTest(unittest.TestCase):
 
         # Then
         self.assertEqual({
-            "closed": [("gpt-6-luna", "high", None), ("claude-sonnet-5-5", "high", None)],
-            "closed-hard": [("gpt-6.1-terra", "xhigh", None), ("claude-sonnet-5-5", "high", None)],
-            "open": [("claude-sonnet-5-5", "high", None), ("claude-opus-5-5", "high", None), ("gpt-6.3-astra", "high", None)],
-            "open-hard": [("claude-sonnet-5-5", "high", None), ("claude-opus-5-5", "high", None), ("gpt-6.3-astra", "high", None)],
+            "closed": [("gpt-6-luna", "high", None), ("claude-sonnet-5-6", "high", None)],
+            "closed-hard": [("gpt-6.1-terra", "xhigh", None), ("claude-sonnet-5-6", "high", None)],
+            "open": [("claude-haiku-5-5", "medium", None), ("claude-opus-5-6", "high", None), ("gpt-6.3-astra", "high", None)],
+            "open-hard": [("claude-haiku-5-5", "medium", None), ("claude-opus-5-6", "high", None), ("gpt-6.3-astra", "high", None)],
         }, workers)
         self.assertEqual(("gpt-6.1-terra", "xhigh"), (role["model"], role["model_reasoning_effort"]))
         self.assertEqual({
-            "challenger": [("gpt-6.1-terra", "high"), ("gpt-6.3-astra", "high"), ("claude-opus-5-5", "high")],
-            "qa": [("gpt-6.1-sol", "high"), ("gpt-6.3-astra", "high"), ("claude-opus-5-5", "high")],
+            "challenger": [("gpt-6.1-terra", "high"), ("gpt-6.3-astra", "high"), ("claude-opus-5-6", "high")],
+            "qa": [("gpt-6.1-sol", "high"), ("gpt-6.3-astra", "high"), ("claude-opus-5-6", "high")],
         }, validators)
         self.assertEqual("gpt-6.3-astra", PINS["gpt-astra-decision"])
         self.assertEqual("gpt-6.3-astra", PINS["gpt-astra"])
@@ -453,10 +453,10 @@ class ModelPinTest(unittest.TestCase):
         self.assertNotIn("gpt-6.1-sol", claude_builder)
         self.assertEqual(2, codex_builder.count("gpt-6.1-sol"))
         self.assertEqual(2, codex_builder.count("gpt-6.1-terra"))
-        self.assertIn("use --fallback once for claude-opus-5-5 at high effort", codex_builder)
+        self.assertIn("use --fallback once for claude-opus-5-6 at high effort", codex_builder)
 
-    def test_Codex_구현_기본은_worker_에이전트이고_대체는_Sonnet_실행기다(self):
-        """Codex의 implementation 기본 항목은 gpt-6-luna worker 에이전트이고 대체는 claude-sonnet-5-5 실행기이며 둘은 서로 다른 계열이다."""
+    def test_Codex_구현_기본은_worker_에이전트이고_대체는_Haiku_실행기다(self):
+        """Codex의 implementation 기본 항목은 gpt-6-luna worker 에이전트이고 대체는 claude-sonnet-5-6 실행기이며 둘은 서로 다른 계열이다."""
         # Given
         slots = REGISTRY["capabilities"]["implementation"]["codex"]
 
@@ -469,7 +469,7 @@ class ModelPinTest(unittest.TestCase):
             primary,
         )
         self.assertEqual(
-            {"model": PINS["claude-sonnet"], "effort": "high", "max_effort": "xhigh", "via": "runner"}, fallback,
+            {"model": PINS["claude-haiku"], "effort": "medium", "via": "runner"}, fallback,
         )
         self.assertNotEqual(model_family(primary["model"]), model_family(fallback["model"]))
 

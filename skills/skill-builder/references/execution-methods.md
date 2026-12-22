@@ -61,7 +61,7 @@ The main session reviews the same material once and makes the final decision. Do
 | Executing host | Trial and other non-review participants | Effort | Review route |
 |---|---|---|---|
 | Codex | `gpt-6.1-sol` | `xhigh` | `role_runner.py review` with `gpt-6.1-terra`, `high` (up to `xhigh`) |
-| Claude Code | `claude-opus-5-5` | `high` | `role_runner.py review` with the model in the session line "Review model" (default `gpt-6.1-terra`), `high` (up to `xhigh`) |
+| Claude Code | `claude-opus-5-6` | `high` | `role_runner.py review` with the model in the session line "Review model" (default `gpt-6.1-terra`), `high` (up to `xhigh`) |
 | Other hosts | Available upper model | Highest suitable supported effort | Use a verified cross-family reviewer route and its documented fallback; otherwise mark review unavailable. |
 
 Use `role_runner.py` only when the plugin session supplies its path and invocation contract.

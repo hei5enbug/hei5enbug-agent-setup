@@ -38,7 +38,7 @@ class PlanningContractTest(unittest.TestCase):
         rows = [
             "| Claude, default | `gpt-6.1-terra` / `high` | `gpt-6.1-sol` / `high` |",
             "| Claude, hard | `gpt-6.3-astra` / `high` | `gpt-6.3-astra` / `high` |",
-            "| GPT, any difficulty | `claude-opus-5-5` / `high` | `claude-opus-5-5` / `high` |",
+            "| GPT, any difficulty | `claude-opus-5-6` / `high` | `claude-opus-5-6` / `high` |",
         ]
         mapping = re.compile(r"^\| (?:Claude, default|Claude, hard|GPT, any difficulty) \|.*$", re.MULTILINE)
         signatures = (

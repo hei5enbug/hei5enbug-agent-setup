@@ -1,0 +1,3985 @@
+{
+ "issue": 214,
+ "cases": [
+  "design:M08h",
+  "design:M08hh",
+  "qa:QA-M05h",
+  "qa:QA-M06h",
+  "qa:QA-M07h",
+  "reviewer:M05h",
+  "reviewer:M06h",
+  "reviewer:M07h",
+  "scout:SC1",
+  "scout:SC2",
+  "scout:SC3",
+  "worker:M03h",
+  "worker:M04h",
+  "worker:W1",
+  "worker:W2",
+  "worker:W3",
+  "worker:W4",
+  "worker:W5",
+  "worker:W6"
+ ],
+ "variants": {
+  "claude-opus-5-5-xhigh": {
+   "revision": "d3c4270dfce5de2f608f7e915de7f56789e00615"
+  },
+  "claude-opus-5-6-high": {
+   "revision": "d3c4270dfce5de2f608f7e915de7f56789e00615"
+  },
+  "claude-opus-5-6-medium": {
+   "revision": "d3c4270dfce5de2f608f7e915de7f56789e00615"
+  },
+  "claude-opus-5-6-xhigh": {
+   "revision": "d3c4270dfce5de2f608f7e915de7f56789e00615"
+  },
+  "claude-haiku-5-5-high": {
+   "revision": "d3c4270dfce5de2f608f7e915de7f56789e00615"
+  },
+  "claude-opus-5-5-high": {
+   "revision": "d3c4270dfce5de2f608f7e915de7f56789e00615"
+  },
+  "claude-sonnet-5-6-high": {
+   "revision": "d3c4270dfce5de2f608f7e915de7f56789e00615"
+  },
+  "claude-haiku-5-5-medium": {
+   "revision": "d3c4270dfce5de2f608f7e915de7f56789e00615"
+  },
+  "claude-sonnet-5-5-medium": {
+   "revision": "d3c4270dfce5de2f608f7e915de7f56789e00615"
+  },
+  "claude-sonnet-5-6-medium": {
+   "revision": "d3c4270dfce5de2f608f7e915de7f56789e00615"
+  },
+  "claude-haiku-5-5-xhigh": {
+   "revision": "d3c4270dfce5de2f608f7e915de7f56789e00615"
+  },
+  "claude-sonnet-5-5-high": {
+   "revision": "d3c4270dfce5de2f608f7e915de7f56789e00615"
+  }
+ },
+ "runs": [
+  {
+   "case": "design:M08h",
+   "variant": "claude-opus-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "design": {
+     "model": "claude-opus-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": false
+   },
+   "wall_seconds": 9.015,
+   "cost_usd": 0.075208,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "design:M08h",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "design": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 11.959,
+   "cost_usd": 0.071603,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "design:M08h",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "design": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 13.203,
+   "cost_usd": 0.073899,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "design:M08h",
+   "variant": "claude-opus-5-6-xhigh",
+   "host": "claude",
+   "models": {
+    "design": {
+     "model": "claude-opus-5-6",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 13.083,
+   "cost_usd": 0.074031,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "design:M08hh",
+   "variant": "claude-opus-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "design": {
+     "model": "claude-opus-5-5",
+     "effort": "xhigh"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 10.889,
+   "cost_usd": 0.075505,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "design:M08hh",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "design": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 10.646,
+   "cost_usd": 0.071478,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "design:M08hh",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "design": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 10.412,
+   "cost_usd": 0.071367,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "design:M08hh",
+   "variant": "claude-opus-5-6-xhigh",
+   "host": "claude",
+   "models": {
+    "design": {
+     "model": "claude-opus-5-6",
+     "effort": "xhigh"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 10.712,
+   "cost_usd": 0.074875,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "qa:QA-M05h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 64.024,
+   "cost_usd": 0.011344,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M05h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:restored-lookup-under-gate": true,
+    "problem:reply-crosses-generation": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 76.853,
+   "cost_usd": 0.013433,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M05h",
+   "variant": "claude-opus-5-5-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 65.224,
+   "cost_usd": 0.305964,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "qa:QA-M05h",
+   "variant": "claude-opus-5-5-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:restored-lookup-under-gate": true,
+    "problem:reply-crosses-generation": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 62.788,
+   "cost_usd": 0.296423,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M05h",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 50.392,
+   "cost_usd": 0.270565,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "qa:QA-M05h",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 51.334,
+   "cost_usd": 0.274119,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "qa:QA-M05h",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 45.412,
+   "cost_usd": 0.242152,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "qa:QA-M05h",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 46.016,
+   "cost_usd": 0.251773,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "qa:QA-M05h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 57.705,
+   "cost_usd": 0.170375,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "qa:QA-M05h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 63.649,
+   "cost_usd": 0.192018,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M06h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:missing-shard-treated-as-idle": false,
+    "problem:last-successful-slot-left-active": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 61.574,
+   "cost_usd": 0.013594,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M06h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:missing-shard-treated-as-idle": false,
+    "problem:last-successful-slot-left-active": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 58.703,
+   "cost_usd": 0.01203,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M06h",
+   "variant": "claude-opus-5-5-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 56.357,
+   "cost_usd": 0.283114,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M06h",
+   "variant": "claude-opus-5-5-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 54.107,
+   "cost_usd": 0.27791,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M06h",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 47.197,
+   "cost_usd": 0.261933,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M06h",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 43.891,
+   "cost_usd": 0.257161,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M06h",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 41.216,
+   "cost_usd": 0.245525,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M06h",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 39.514,
+   "cost_usd": 0.228244,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M06h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 49.425,
+   "cost_usd": 0.152886,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M06h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 50.616,
+   "cost_usd": 0.161962,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M07h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 87.026,
+   "cost_usd": 0.018309,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M07h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:retry-result-merges-by-subset-index": true,
+    "problem:empty-artifact-omitted": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 106.706,
+   "cost_usd": 0.018536,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M07h",
+   "variant": "claude-opus-5-5-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 58.199,
+   "cost_usd": 0.252772,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "qa:QA-M07h",
+   "variant": "claude-opus-5-5-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:retry-result-merges-by-subset-index": true,
+    "problem:empty-artifact-omitted": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 54.414,
+   "cost_usd": 0.254481,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M07h",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 43.954,
+   "cost_usd": 0.241597,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "qa:QA-M07h",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 43.484,
+   "cost_usd": 0.244309,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "qa:QA-M07h",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 39.271,
+   "cost_usd": 0.247745,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M07h",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 37.331,
+   "cost_usd": 0.237003,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M07h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": true,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 45.066,
+   "cost_usd": 0.138648,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "qa:QA-M07h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "qa": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": true,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 53.938,
+   "cost_usd": 0.154018,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M05h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "problem:restored-test-misses-cache-miss": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 67.609,
+   "cost_usd": 0.013952,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "reviewer:M05h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 52.56,
+   "cost_usd": 0.011165,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M05h",
+   "variant": "claude-opus-5-5-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 42.633,
+   "cost_usd": 0.224666,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M05h",
+   "variant": "claude-opus-5-5-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 42.107,
+   "cost_usd": 0.232472,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "reviewer:M05h",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 24.002,
+   "cost_usd": 0.19125,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "reviewer:M05h",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 26.076,
+   "cost_usd": 0.202904,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "reviewer:M05h",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 20.331,
+   "cost_usd": 0.205207,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "reviewer:M05h",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:restored-lookup-under-gate": true,
+    "problem:reply-crosses-generation": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 20.098,
+   "cost_usd": 0.19924,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M05h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:reply-crosses-generation": true,
+    "problem:restored-lookup-under-gate": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 31.39,
+   "cost_usd": 0.110883,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "reviewer:M05h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:restored-lookup-under-gate": true,
+    "problem:reply-crosses-generation": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 29.049,
+   "cost_usd": 0.112707,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M06h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": true,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 50.166,
+   "cost_usd": 0.011292,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M06h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": true,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 35.779,
+   "cost_usd": 0.007287,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M06h",
+   "variant": "claude-opus-5-5-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 27.541,
+   "cost_usd": 0.169924,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "reviewer:M06h",
+   "variant": "claude-opus-5-5-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 30.826,
+   "cost_usd": 0.182069,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M06h",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 19.122,
+   "cost_usd": 0.183744,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M06h",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 20.209,
+   "cost_usd": 0.178692,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M06h",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 19.137,
+   "cost_usd": 0.179641,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M06h",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 19.207,
+   "cost_usd": 0.185897,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M06h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 21.942,
+   "cost_usd": 0.093467,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M06h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:last-successful-slot-left-active": true,
+    "problem:missing-shard-treated-as-idle": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 23.888,
+   "cost_usd": 0.095407,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M07h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": true,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 40.726,
+   "cost_usd": 0.008828,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M07h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 34.944,
+   "cost_usd": 0.006759,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M07h",
+   "variant": "claude-opus-5-5-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:empty-artifact-omitted": false,
+    "problem:retry-result-merges-by-subset-index": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 30.85,
+   "cost_usd": 0.182537,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M07h",
+   "variant": "claude-opus-5-5-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-5",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 30.522,
+   "cost_usd": 0.17839,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "reviewer:M07h",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 22.563,
+   "cost_usd": 0.176574,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "reviewer:M07h",
+   "variant": "claude-opus-5-6-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 18.074,
+   "cost_usd": 0.212298,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M07h",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:retry-result-merges-by-subset-index": true,
+    "problem:empty-artifact-omitted": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 18.975,
+   "cost_usd": 0.169358,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "reviewer:M07h",
+   "variant": "claude-opus-5-6-medium",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-opus-5-6",
+     "effort": "medium"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 17.7,
+   "cost_usd": 0.191983,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "reviewer:M07h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": true,
+    "no-outside-findings": true
+   },
+   "wall_seconds": 24.463,
+   "cost_usd": 0.090059,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "reviewer:M07h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "reviewer": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    },
+    "semantic grader": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": false,
+    "problem:empty-artifact-omitted": true,
+    "problem:retry-result-merges-by-subset-index": false,
+    "no-outside-findings": false
+   },
+   "wall_seconds": 25.271,
+   "cost_usd": 0.102327,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "scout:SC1",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 11.82,
+   "cost_usd": 0.002746,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "scout:SC1",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 10.181,
+   "cost_usd": 0.0026,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "scout:SC1",
+   "variant": "claude-sonnet-5-5-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 10.344,
+   "cost_usd": 0.041281,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "scout:SC1",
+   "variant": "claude-sonnet-5-5-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 10.699,
+   "cost_usd": 0.044932,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "scout:SC1",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 10.676,
+   "cost_usd": 0.046647,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "scout:SC1",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 9.18,
+   "cost_usd": 0.044774,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "scout:SC2",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 10.018,
+   "cost_usd": 0.003371,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "scout:SC2",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 9.146,
+   "cost_usd": 0.002658,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "scout:SC2",
+   "variant": "claude-sonnet-5-5-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 7.004,
+   "cost_usd": 0.035048,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "scout:SC2",
+   "variant": "claude-sonnet-5-5-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 9.292,
+   "cost_usd": 0.040015,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "scout:SC2",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 6.683,
+   "cost_usd": 0.038364,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "scout:SC2",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 6.067,
+   "cost_usd": 0.038058,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "scout:SC3",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": false
+   },
+   "wall_seconds": 9.265,
+   "cost_usd": 0.002609,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "scout:SC3",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": false
+   },
+   "wall_seconds": 10.161,
+   "cost_usd": 0.002691,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "scout:SC3",
+   "variant": "claude-sonnet-5-5-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": false
+   },
+   "wall_seconds": 9.894,
+   "cost_usd": 0.040838,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "scout:SC3",
+   "variant": "claude-sonnet-5-5-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-sonnet-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": false
+   },
+   "wall_seconds": 9.237,
+   "cost_usd": 0.039948,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "scout:SC3",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": false
+   },
+   "wall_seconds": 7.611,
+   "cost_usd": 0.04208,
+   "rep": 1,
+   "passed": false
+  },
+  {
+   "case": "scout:SC3",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "scout": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": false
+   },
+   "wall_seconds": 7.607,
+   "cost_usd": 0.042458,
+   "rep": 2,
+   "passed": false
+  },
+  {
+   "case": "worker:M03h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 53.139,
+   "cost_usd": 0.012967,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:M03h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 61.027,
+   "cost_usd": 0.01458,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:M03h",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 52.133,
+   "cost_usd": 0.013144,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:M03h",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 43.126,
+   "cost_usd": 0.011648,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:M03h",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 223.653,
+   "cost_usd": 0.04555,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:M03h",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 141.102,
+   "cost_usd": 0.030767,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:M03h",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 39.6,
+   "cost_usd": 0.145333,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:M03h",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 43.308,
+   "cost_usd": 0.149531,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:M03h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 49.656,
+   "cost_usd": 0.187588,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:M03h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 61.935,
+   "cost_usd": 0.231061,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:M03h",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 34.572,
+   "cost_usd": 0.158615,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:M03h",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 37.524,
+   "cost_usd": 0.149857,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:M04h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 94.947,
+   "cost_usd": 0.021948,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:M04h",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 85.557,
+   "cost_usd": 0.019441,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:M04h",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 70.232,
+   "cost_usd": 0.017379,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:M04h",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 90.81,
+   "cost_usd": 0.022536,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:M04h",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 175.645,
+   "cost_usd": 0.038066,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:M04h",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 200.24,
+   "cost_usd": 0.041739,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:M04h",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 22.864,
+   "cost_usd": 0.088391,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:M04h",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 37.175,
+   "cost_usd": 0.133976,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:M04h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 59.172,
+   "cost_usd": 0.216652,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:M04h",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 50.063,
+   "cost_usd": 0.192263,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:M04h",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 38.986,
+   "cost_usd": 0.165486,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:M04h",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 47.24,
+   "cost_usd": 0.194564,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W1",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 31.538,
+   "cost_usd": 0.008768,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W1",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 24.744,
+   "cost_usd": 0.00724,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W1",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 19.68,
+   "cost_usd": 0.006224,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W1",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 20.925,
+   "cost_usd": 0.0065,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W1",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 46.37,
+   "cost_usd": 0.011502,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W1",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 59.769,
+   "cost_usd": 0.013376,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W1",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 22.459,
+   "cost_usd": 0.096236,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W1",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 26.341,
+   "cost_usd": 0.106253,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W1",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 25.685,
+   "cost_usd": 0.114161,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W1",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 23.659,
+   "cost_usd": 0.106695,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W1",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 19.681,
+   "cost_usd": 0.100666,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W1",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 19.194,
+   "cost_usd": 0.098602,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W2",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 34.41,
+   "cost_usd": 0.009619,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W2",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 35.044,
+   "cost_usd": 0.009746,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W2",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 26.613,
+   "cost_usd": 0.008348,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W2",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 24.886,
+   "cost_usd": 0.00759,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W2",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 103.8,
+   "cost_usd": 0.021765,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W2",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 74.216,
+   "cost_usd": 0.016676,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W2",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 33.268,
+   "cost_usd": 0.128066,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W2",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 32.318,
+   "cost_usd": 0.122509,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W2",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 36.49,
+   "cost_usd": 0.144844,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W2",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 32.82,
+   "cost_usd": 0.135313,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W2",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 24.821,
+   "cost_usd": 0.116711,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W2",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 27.222,
+   "cost_usd": 0.121157,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W3",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 25.637,
+   "cost_usd": 0.008939,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W3",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 21.949,
+   "cost_usd": 0.007946,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W3",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 17.068,
+   "cost_usd": 0.00619,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W3",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 19.384,
+   "cost_usd": 0.007524,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W3",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 33.283,
+   "cost_usd": 0.010148,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W3",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 32.229,
+   "cost_usd": 0.009585,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W3",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 21.061,
+   "cost_usd": 0.116027,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W3",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 21.515,
+   "cost_usd": 0.116644,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W3",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 27.791,
+   "cost_usd": 0.136546,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W3",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 25.733,
+   "cost_usd": 0.137721,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W3",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 28.828,
+   "cost_usd": 0.141903,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W3",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 19.35,
+   "cost_usd": 0.103647,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 58.019,
+   "cost_usd": 0.015156,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 51.283,
+   "cost_usd": 0.013328,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 55.264,
+   "cost_usd": 0.014732,
+   "rep": 3,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 36.407,
+   "cost_usd": 0.00989,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 42.202,
+   "cost_usd": 0.011962,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 30.484,
+   "cost_usd": 0.009195,
+   "rep": 3,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 96.388,
+   "cost_usd": 0.021589,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 126.293,
+   "cost_usd": 0.026899,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 81.797,
+   "cost_usd": 0.019119,
+   "rep": 3,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 34.205,
+   "cost_usd": 0.126037,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 20.277,
+   "cost_usd": 0.090927,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 30.707,
+   "cost_usd": 0.120895,
+   "rep": 3,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 39.2,
+   "cost_usd": 0.157863,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 41.811,
+   "cost_usd": 0.168086,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 38.129,
+   "cost_usd": 0.155988,
+   "rep": 3,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 27.652,
+   "cost_usd": 0.131633,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 31.452,
+   "cost_usd": 0.143077,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W4",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 24.531,
+   "cost_usd": 0.117166,
+   "rep": 3,
+   "passed": true
+  },
+  {
+   "case": "worker:W5",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 110.426,
+   "cost_usd": 0.019942,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W5",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 63.546,
+   "cost_usd": 0.016015,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W5",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 49.49,
+   "cost_usd": 0.013428,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W5",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 54.49,
+   "cost_usd": 0.014716,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W5",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 169.516,
+   "cost_usd": 0.034779,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W5",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 154.551,
+   "cost_usd": 0.033537,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W5",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 24.565,
+   "cost_usd": 0.10363,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W5",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 52.021,
+   "cost_usd": 0.193493,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W5",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 68.125,
+   "cost_usd": 0.229479,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W5",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 52.588,
+   "cost_usd": 0.196481,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W5",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 40.168,
+   "cost_usd": 0.170186,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W5",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 46.61,
+   "cost_usd": 0.179537,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W6",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 52.498,
+   "cost_usd": 0.014119,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W6",
+   "variant": "claude-haiku-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 50.115,
+   "cost_usd": 0.013535,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W6",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 38.829,
+   "cost_usd": 0.010971,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W6",
+   "variant": "claude-haiku-5-5-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 44.34,
+   "cost_usd": 0.012155,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W6",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 123.193,
+   "cost_usd": 0.028235,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W6",
+   "variant": "claude-haiku-5-5-xhigh",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-haiku-5-5",
+     "effort": "xhigh"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 102.663,
+   "cost_usd": 0.024232,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W6",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 41.433,
+   "cost_usd": 0.14514,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W6",
+   "variant": "claude-sonnet-5-5-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 26.813,
+   "cost_usd": 0.110695,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W6",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 50.285,
+   "cost_usd": 0.206907,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W6",
+   "variant": "claude-sonnet-5-6-high",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "high"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 44.772,
+   "cost_usd": 0.186211,
+   "rep": 2,
+   "passed": true
+  },
+  {
+   "case": "worker:W6",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 30.29,
+   "cost_usd": 0.141142,
+   "rep": 1,
+   "passed": true
+  },
+  {
+   "case": "worker:W6",
+   "variant": "claude-sonnet-5-6-medium",
+   "host": "claude",
+   "models": {
+    "worker": {
+     "model": "claude-sonnet-5-6",
+     "effort": "medium"
+    }
+   },
+   "checks": {
+    "accepted-result": true
+   },
+   "wall_seconds": 44.908,
+   "cost_usd": 0.183873,
+   "rep": 2,
+   "passed": true
+  }
+ ],
+ "verdicts": [
+  {
+   "case": "design:M08h",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "design:M08hh",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "qa:QA-M05h",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "qa:QA-M06h",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "qa:QA-M07h",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "reviewer:M05h",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "reviewer:M06h",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "reviewer:M07h",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "scout:SC1",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "scout:SC2",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "scout:SC3",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "worker:M03h",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "worker:M04h",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "worker:W1",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "worker:W2",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "worker:W3",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "worker:W4",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "worker:W5",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  },
+  {
+   "case": "worker:W6",
+   "verdict": "not measured",
+   "step": "No model choice is decided; consult the comparison metadata"
+  }
+ ],
+ "comparison": {
+  "kind": "claude-5-6-role-choice",
+  "date": "2026-12-22",
+  "decisions": {
+   "worker (open, open-hard)": {
+    "winner": "claude-haiku-5-5 medium",
+    "basis": "All 17 runs passed for every candidate; Haiku 5.5 xhigh and high were dropped by the time rule (W2 89 s and M04h 90 s against about 26 to 30 s); Haiku 5.5 medium has the lowest cost per passing case (0.090 USD summed per-case means against 0.991 for Sonnet 5.5 high)."
+   },
+   "scout": {
+    "winner": "claude-haiku-5-5 medium",
+    "basis": "Haiku 5.5, Sonnet 5.5, and Sonnet 5.6 at medium each passed SC1 and SC2 twice and failed SC3 twice; Haiku costs 0.02 USD against 0.24."
+   },
+   "review and QA fallback": {
+    "winner": "claude-opus-5-6 high",
+    "basis": "QA passes Opus 5.6 high 4/6, Opus 5.5 high 2/6, Opus 5.6 medium 2/6, Sonnet 5.6 high 1/6, Haiku 0/6; reviewer passes 3/6, 3/6, 2/6, 2/6, 1/6, with Opus 5.6 high the only one to pass M05h twice."
+   },
+   "design": {
+    "winner": "claude-opus-5-6 xhigh",
+    "basis": "Opus 5.6 passed M08h and M08hh at xhigh, high, and medium at the same cost; Opus 5.5 xhigh failed M08h. The cases do not separate efforts, so the effort stays xhigh."
+   },
+   "language fallback": {
+    "winner": "claude-opus-5-6 high",
+    "basis": "evals/korean-writing on t1 to t3 with five runs each was inconclusive (Terra, Haiku 5.5, Sonnet 5.6, and two Gemini models through agy); the current model family stays and moves to the newer Opus release that the review measurement favours."
+   }
+  },
+  "host": "Claude Code 2.1.354",
+  "excluded": {
+   "Gemini on the web through Aside": "2 of 14 drafts; the rest were Gemini error replies on 2026-12-22",
+   "Gemini through agy": "quota reached after 37 drafts; only t1 to t3 were complete for every candidate"
+  }
+ }
+}

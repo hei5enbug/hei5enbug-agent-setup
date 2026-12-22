@@ -55,7 +55,7 @@ Skill Builder 자체와 그 스킬로 만든 스킬을 개선할 때 적용하�
 | 실행 호스트 | 시험 실행 및 기타 비검토 참여자 | 사고 강도 | 검토 경로 |
 |---|---|---|---|
 | Codex | `gpt-6.1-sol` | `xhigh` | `role_runner.py review`로 `gpt-6.1-terra`, `high`(최대 `xhigh`) |
-| Claude Code | `claude-opus-5-5` | `high` | `role_runner.py review`에 세션 줄 "Review model"의 모델(기본 `gpt-6.1-terra`)과 `high`(최대 `xhigh`)를 쓴다. |
+| Claude Code | `claude-opus-5-6` | `high` | `role_runner.py review`에 세션 줄 "Review model"의 모델(기본 `gpt-6.1-terra`)과 `high`(최대 `xhigh`)를 쓴다. |
 | 다른 호스트 | 사용 가능한 상위 모델 | 적합한 최고 지원 강도 | 검증된 교차 계열 검토 경로와 문서화된 대체를 사용한다. 없으면 검토를 사용할 수 없다고 표시한다. |
 
 플러그인 세션이 경로와 호출 계약을 제공할 때만 `role_runner.py`를 사용한다.

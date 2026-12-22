@@ -21,7 +21,7 @@ SHA_LENGTH = 7
 EXPORT_RECORD = "plugin-export.json"
 EXCLUDED_PATHS = ("evals", "docs/ko/evals", "tests/test_e2e_eval_*.py")
 CAP_REPLACEMENTS = {
-    r"claude-fable-\d+(?:-\d+)*": "claude-opus-5-5",
+    r"claude-fable-\d+(?:-\d+)*": "claude-opus-5-6",
     # Astra's pin also identifies the approval-gated reviewer. Keep it distinct from the ordinary reviewer models.
     r"gpt-\d+(?:\.\d+)*-astra": "gpt-5.6-luna",
     r"gpt-\d+(?:\.\d+)*-terra": "gpt-6.1-sol",
@@ -35,7 +35,7 @@ CAP_IDENTITY_REFERENCES = {
 RESERVED_MODEL = re.compile(r"claude-fable-\d+(?:-\d+)*|gpt-\d+(?:\.\d+)*-astra")
 REVIEW_SCRIPT = "scripts/text_review.py"
 REVIEW_MODEL_LITERAL = "gpt-6.1-sol"
-REVIEW_STAND_IN_MODEL = "claude-sonnet-5-5"
+REVIEW_STAND_IN_MODEL = "claude-sonnet-5-6"
 REVIEW_STAND_IN_SUFFIX = "-claude-review"
 MODEL_TOKEN = re.compile(r"\b(?:claude-(?:opus|sonnet|haiku|fable)-\d+(?:-\d+)*|gpt-\d+(?:\.\d+)*(?:-[a-z]+)?)")
 

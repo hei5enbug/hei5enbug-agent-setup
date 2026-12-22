@@ -71,7 +71,7 @@
       "title": "Worker effort",
       "description": "Reasoning effort of the plugin worker agent in Claude Code, on whichever model it runs. Takes effect after /reload-plugins or in a new session.",
       "options": ["low", "medium", "high", "xhigh", "max"],
-      "default": "high"
+      "default": "medium"
     },
     "codex_worker_model": {
       "type": "string",

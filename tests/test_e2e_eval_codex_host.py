@@ -209,7 +209,7 @@ class DryRunHostsTest(unittest.TestCase):
         lines = out.splitlines()
         claude = next(line for line in lines if f" {self.bin}/claude -p " in line)
         codex = next(line for line in lines if f" {self.bin}/codex exec " in line or line.startswith(f"{self.bin}/codex exec "))
-        self.assertIn("--model claude-opus-5-5 --effort high", claude)
+        self.assertIn("--model claude-opus-5-6 --effort high", claude)
         for line in (claude, codex):
             self.assertIn("CODEX_HOME=", line)
             self.assertIn("CLAUDE_CONFIG_DIR=", line)
@@ -286,7 +286,7 @@ class ModelCapTest(unittest.TestCase):
         # then
         self.assertIn("main session (Claude Code)", message)
         self.assertIn("claude-fable-5-2", message)
-        self.assertIn("model cap (claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-5.6-luna, gpt-6-luna, gpt-6.1-sol, gpt-6.1-terra, gpt-6.2-sol, gpt-6.3-astra)", message)
+        self.assertIn("model cap (claude-haiku-5-5, claude-opus-5-5, claude-opus-5-6, claude-sonnet-5-5, claude-sonnet-5-6, gpt-5.6-luna, gpt-6-luna, gpt-6.1-sol, gpt-6.1-terra, gpt-6.2-sol, gpt-6.3-astra)", message)
 
     def test_Codex_메인_모델이_상한_밖이면_역할과_상한을_알리고_거부한다(self):
         """gpt-6.2-astra를 Codex 메인으로 한 변형은 거부된다."""
@@ -711,7 +711,7 @@ class CodexHookTrustTest(PreparedHomeCase):
 ROLE_RUNNER_REVIEW = ('python3 /tmp/plugin/scripts/role_runner.py review --assignment /tmp/work/a.md '
                       '--result /tmp/work/r.md')
 SCRIPT_HEADER = {"type": "input_text", "text": "Script completed\nWall time 1.3 seconds\nOutput:\n"}
-DEMO_STATUS = {"role": None, "capability": "review", "runner": "claude", "model": "claude-opus-5-5",
+DEMO_STATUS = {"role": None, "capability": "review", "runner": "claude", "model": "claude-opus-5-6",
                "evidence": {"transcript": "/tmp/demo/r.jsonl"}}
 
 
@@ -1114,7 +1114,7 @@ class CodexRecordsTest(unittest.TestCase):
         # given
         status = json.dumps({"role": "reviewer", "runner": "codex", "model": "gpt-6.2-astra", "exit": 0})
         calls = [{"result_text": f"/tmp/x\n{status}"}]
-        stream = [{"type": "result", "modelUsage": {"claude-opus-5-5": {}, "claude-fable-5-2[1m]": {}}}]
+        stream = [{"type": "result", "modelUsage": {"claude-opus-5-6": {}, "claude-fable-5-2[1m]": {}}}]
 
         # when
         found = caps.scan_run(stream_events=stream, by_source={}, tool_calls=calls, rollouts=[])

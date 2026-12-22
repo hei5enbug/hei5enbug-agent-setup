@@ -22,7 +22,7 @@ from harness import campaign, cli, environment, graders, plugin_export, records,
 from harness.config import HarnessConfig  # noqa: E402
 
 LITERAL = "gpt-6.1-sol"
-STAND_IN = "claude-sonnet-5-5"
+STAND_IN = "claude-sonnet-5-6"
 REVIEW_SCRIPT = f'KINDS = ("a", "b")\nREVIEW_MODELS = {{kind: "{LITERAL}" for kind in KINDS}}\nDEFAULT_TIMEOUT = 600\n'
 FILES = {"scripts/text_review.py": REVIEW_SCRIPT, "instructions/shared-text.md": "review with the script\n",
          "hooks/hooks.json": '{"hooks": {}}\n', "commands/run.md": "run it\n", "README.md": f"{LITERAL} stays in prose\n"}
@@ -217,7 +217,7 @@ class GraderModelTest(unittest.TestCase):
             return json.loads((tree / "scripts/argv.json").read_text(encoding="utf-8"))
 
     def test_스탠드인이_켜지면_글_채점기의_리뷰가_model_옵션으로_Claude_모델을_받고_꺼지면_기본을_쓴다(self):
-        """given 리뷰 모델이 있거나 없는 채점 맥락 when 글 채점기가 review를 부르면 then 켜진 쪽만 --model claude-sonnet-5-5가 붙는다."""
+        """given 리뷰 모델이 있거나 없는 채점 맥락 when 글 채점기가 review를 부르면 then 켜진 쪽만 --model claude-sonnet-5-6가 붙는다."""
         # when
         on = self.reviewed_argv(STAND_IN)
         off = self.reviewed_argv(None)
@@ -332,11 +332,11 @@ class RecordStandInTest(unittest.TestCase):
             ("metrics.json", {"success": True, "wall_seconds": 10.0, "host": "claude", "plugin": {"subagent_models": {}},
                               "cost": {"claude_total_cost_usd": 1.0, "claude_runner_list_cost_usd": 0.0, "claude_list_cost_usd": 0.0}}),
             ("grade/grade.json", {"checks": [{"id": "hidden-tests", "required": True, "passed": True, "data": {}}]}),
-            ("command.json", {"argv": ["claude", "-p", "--model", "claude-opus-5-5", "--effort", "high", "--", "prompt"]}),
+            ("command.json", {"argv": ["claude", "-p", "--model", "claude-opus-5-6", "--effort", "high", "--", "prompt"]}),
             ("env.json", env), ("view.json", {"tool_calls": []})):
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
             (folder / name).write_text(json.dumps(data) + "\n", encoding="utf-8")
-        (folder / "stream.jsonl").write_text(json.dumps({"type": "system", "subtype": "init", "model": "claude-opus-5-5"}) + "\n", encoding="utf-8")
+        (folder / "stream.jsonl").write_text(json.dumps({"type": "system", "subtype": "init", "model": "claude-opus-5-6"}) + "\n", encoding="utf-8")
 
     def entry(self, env: dict) -> dict:
         with tempfile.TemporaryDirectory() as tmp:
@@ -359,7 +359,7 @@ class RecordStandInTest(unittest.TestCase):
     def test_기록은_스탠드인_필드를_담고_상한_밖_모델은_거부한다(self):
         """given review_stand_in이 든 실행 항목 when 기록을 만들고 검증하면 then 필드가 남고 상한 밖 모델이면 검증이 실패한다."""
         # given
-        run = {"case": "T08", "variant": "base", "host": "claude", "rep": 1, "models": {"main": {"model": "claude-opus-5-5", "effort": "high"}},
+        run = {"case": "T08", "variant": "base", "host": "claude", "rep": 1, "models": {"main": {"model": "claude-opus-5-6", "effort": "high"}},
                "checks": {"hidden-tests": True}, "wall_seconds": 10.0, "cost_usd": 1.0}
         verdicts = [{"case": "T08", "verdict": "baseline", "step": "first run"}]
 

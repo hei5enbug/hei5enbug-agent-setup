@@ -209,7 +209,7 @@ def worker_setting(host: str = "codex") -> tuple[str, str, str | None]:
 def qualifying_criteria(record: Mapping, criteria_by_case: Mapping[str, Sequence[str]]) -> list[str]:
     """Return the criteria on which Opus passed more cases than Sonnet in the recorded comparison."""
     passed = {
-        (result["case"], result["model"])
+        (result["case"], re.sub(r"-\d+(?:-\d+)*$", "", result["model"]))
         for result in record.get("results", [])
         if result["passed"] is True
     }
@@ -217,8 +217,8 @@ def qualifying_criteria(record: Mapping, criteria_by_case: Mapping[str, Sequence
     hard = []
     for criterion in sorted(criteria):
         cases = [case for case, labels in criteria_by_case.items() if criterion in labels]
-        opus = sum((case, "claude-opus-5-5") in passed for case in cases)
-        sonnet = sum((case, "claude-sonnet-5-5") in passed for case in cases)
+        opus = sum((case, "claude-opus") in passed for case in cases)
+        sonnet = sum((case, "claude-sonnet") in passed for case in cases)
         if opus > sonnet:
             hard.append(criterion)
     return hard

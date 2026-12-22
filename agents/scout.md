@@ -5,7 +5,7 @@ description: Read-only worker for one bounded local investigation, including a l
   assignment defines; it never edits files.
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
 disallowedTools: Agent, Edit, Write, NotebookEdit
-model: claude-sonnet-5-5
+model: claude-haiku-5-5
 effort: medium
 ---
 

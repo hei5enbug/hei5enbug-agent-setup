@@ -1611,8 +1611,8 @@ class SessionContextTest(unittest.TestCase):
         ignored = self.context(self.run_hook("claude", extra_env=invalid))
 
         # Then
-        self.assertIn("Worker agent effort: `high`.\n", default)
-        self.assertIn("Worker agent effort: `high`. (Ignored worker_effort 'ultra'", ignored)
+        self.assertIn("Worker agent effort: `medium`.\n", default)
+        self.assertIn("Worker agent effort: `medium`. (Ignored worker_effort 'ultra'", ignored)
         self.assertLess(len(ignored.encode("utf-8")), 9000)
 
     def test_Claude_세션은_역할_고정이_꺼져_있으면_설정값_대신_기본_effort와_알림을_알린다(self):
@@ -1627,7 +1627,7 @@ class SessionContextTest(unittest.TestCase):
 
         # Then
         self.assertIn(
-            "Worker agent effort: `high`. (role pinning is off, so the worker runs on its definition's effort)\n", off
+            "Worker agent effort: `medium`. (role pinning is off, so the worker runs on its definition's effort)\n", off
         )
         self.assertIn("Worker agent effort: `xhigh`.\n", on)
 
@@ -1649,7 +1649,7 @@ class SessionContextTest(unittest.TestCase):
 
         # Then
         self.assertIn("(Ignored worker_effort", full)
-        self.assertIn("Worker agent effort: `high`.\n", context)
+        self.assertIn("Worker agent effort: `medium`.\n", context)
         self.assertLessEqual(session_context.budget_size(context, self.root), limit)
 
     def test_Codex_세션은_저장된_옵션의_Codex_worker_모델을_알린다(self):

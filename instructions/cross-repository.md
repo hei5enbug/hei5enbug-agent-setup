@@ -53,8 +53,8 @@ repository's worktree, also in a task that changes several repositories; the tic
 
   | Role of the new session | Claude Code | Codex |
   |---|---|---|
-  | Implementation worker: a bounded change it is told to make and report back | `claude-sonnet-5-5`, `high` | the `codex_worker_model` and `codex_worker_effort` settings; with `auto`, the model that [Worker model by difficulty](model-routing.md#worker-model-by-difficulty) gives |
-  | Any other session: one that takes over or coordinates work, files an issue, reviews, or whose role is unclear | `claude-opus-5-5`, `high` | the registry `gpt-sol` pin, `high` |
+  | Implementation worker: a bounded change it is told to make and report back | `claude-sonnet-5-6`, `high` | the `codex_worker_model` and `codex_worker_effort` settings; with `auto`, the model that [Worker model by difficulty](model-routing.md#worker-model-by-difficulty) gives |
+  | Any other session: one that takes over or coordinates work, files an issue, reviews, or whose role is unclear | `claude-opus-5-6`, `high` | the registry `gpt-sol` pin, `high` |
 
   For Fable or Astra, require an explicit user request or verified approval for this session start.
   `--model <id> --effort <level>` carries the pair on the three Orca commands and on a `claude` command. On a

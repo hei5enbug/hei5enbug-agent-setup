@@ -63,13 +63,18 @@ def claude_native(directory: Path, main: dict) -> list[dict]:
         model = launch["input"].get("model")
         actor.update(
             id=launch["id"], role=launch["input"].get("subagent_type"),
-            launch_model="claude-sonnet-5-5" if model == "sonnet" else model,
+            launch_model=sonnet_release(actor["models"]) if model == "sonnet" else model,
             launch_effort=launch["input"].get("effort"),
             efforts=actor["efforts"] or ([meta["effort"]] if meta.get("effort") else []),
             brief=launch["input"].get("prompt", ""),
         )
         actors.append(actor)
     return actors
+
+
+def sonnet_release(models: list[str]) -> str:
+    """The Sonnet release behind the `sonnet` alias: the one the member answered with, else the current pin."""
+    return next((model for model in models if model.startswith("claude-sonnet-")), "claude-sonnet-5-6")
 
 
 def codex_native(main: dict, rollouts: list[dict]) -> list[dict]:

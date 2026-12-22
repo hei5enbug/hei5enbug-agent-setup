@@ -18,9 +18,9 @@ starts with `=` becomes a command path, so `echo =====` fails before the rest of
 ))`, here-documents, and comments. A command the check cannot parse is allowed. A word counts as a declaration builtin
 such as `export` or a keyword such as `if` only where a command may start, so `printf '%s\n' export x==foo` is allowed.
 
-Role pinning pins each plugin role's model and effort on every request: `scout` uses `claude-sonnet-5-5` with `medium`,
-`worker` uses the model of the Agent call with `worker_effort` (default `high`), `designer` uses `claude-opus-5-5` with
-`xhigh`, and `reviewer` uses `claude-opus-5-5` with `high`. A subagent that answers on another model is stopped: its later requests end with a refusal, its tool calls
+Role pinning pins each plugin role's model and effort on every request: `scout` uses `claude-haiku-5-5` with `medium`,
+`worker` uses the model of the Agent call with `worker_effort` (default `medium`), `designer` uses `claude-opus-5-6` with
+`xhigh`, and `reviewer` uses `claude-opus-5-6` with `high`. A subagent that answers on another model is stopped: its later requests end with a refusal, its tool calls
 are denied, and its result is replaced with a warning. The one exception is a model or effort the user names in their
 own latest main-session prompt, or in an answer to a question dialog in the main session, for delegated work: the mod
 runs an Agent call that carries that model on it, or an Agent call that carries the role's own pinned model when only an
@@ -44,7 +44,7 @@ that effort only when it is a known effort at or below the role's pinned effort.
 that agent, including after a resume, and records it as `call_effort` without setting `requested`. A model other than the
 pin or an effort above the pin is denied as described above; raising it still needs the user's own words.
 The `worker` agent is the one role whose call model the mod honors without a user request: under `implementation_worker`
-`auto` it accepts `sonnet` or `opus` (the Claude models in the worker table), under `haiku`, `sonnet`, or `opus` only that model,
+`auto` it accepts `haiku`, `sonnet`, or `opus` (the worker's `call_models` in the registry), under `haiku`, `sonnet`, or `opus` only that model,
 which a call that passes none also gets, and it denies any other model with a message naming the allowed ones. The
 effort rules above apply to the chosen model, and the mod keeps a resumed run on the model it started with, because
 the host ignores a hook's model on a resume.

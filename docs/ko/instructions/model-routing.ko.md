@@ -19,7 +19,7 @@
 | 범위가 한정된 로컬 근거 수집 | 위임이 허용되고 유용할 때 호스트의 scout 역할을 쓴다. |
 | 해결 방향이나 요구사항이 뚜렷하지 않은 문제 탐색 | [advisor 경로](model-routing.ko.md#advisor)를 따른다. |
 | 공개 자료의 읽기 전용 조사 | 공개 도구를 사용할 수 있고 고정 설정을 확인한 경우에만 `investigation` 기능을 쓴다. 그렇지 않으면 메인 세션에서 계속한다. |
-| 스킬 검토 역할(검토 페르소나, grader, comparator, analyzer) | `role_runner.py review`로 `gpt-6.1-terra`, `high`(최대 `xhigh`). 대체는 `role_runner.py review --fallback`의 `claude-opus-5-5`, `high`(최대 `xhigh`) | `role_runner.py review`가 `review_model` 설정(기본 `gpt-6.1-terra`)을 `high`(최대 `xhigh`)로 쓴다. 대체는 기능 표를 따른다. |
+| 스킬 검토 역할(검토 페르소나, grader, comparator, analyzer) | `role_runner.py review`로 `gpt-6.1-terra`, `high`(최대 `xhigh`). 대체는 `role_runner.py review --fallback`의 `claude-opus-5-6`, `high`(최대 `xhigh`) | `role_runner.py review`가 `review_model` 설정(기본 `gpt-6.1-terra`)을 `high`(최대 `xhigh`)로 쓴다. 대체는 기능 표를 따른다. |
 | Skill Builder 시험 실행 및 기타 비검토 참여자 | 아래 Skill Builder 어댑터에서 호스트의 상위 모델을 쓴다. |
 | 임시 시험 결과물 | 평가 작업 공간에 둔다. 이를 승인된 구현으로 간주하지 않는다. |
 
@@ -41,14 +41,14 @@ GPT Luna는 `gpt-6-luna`와 `high` 또는 `xhigh`로만 명시적으로 고정�
 
 | 역할 | Codex | Claude Code |
 |---|---|---|
-| 로컬 scout | `gpt-6-luna`, `high`(최대 `xhigh`) | 읽기 전용 `role_runner.py scout`로 `gpt-6-luna`, `high`(최대 `xhigh`). 대체 경로는 `scout`(`claude-sonnet-5-5`, `medium`) |
+| 로컬 scout | `gpt-6-luna`, `high`(최대 `xhigh`) | 읽기 전용 `role_runner.py scout`로 `gpt-6-luna`, `high`(최대 `xhigh`). 대체 경로는 `scout`(`claude-haiku-5-5`, `medium`) |
 | 구현 작업자 | [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델) | [난이도별 worker 모델](model-routing.ko.md#난이도별-worker-모델) |
-| 공개 researcher | 웹 검색을 쓰는 `role_runner.py researcher`로 `gpt-6-luna`, `high`(최대 `xhigh`) | 웹 검색을 쓰는 `role_runner.py researcher`로 `gpt-6-luna`, `high`(최대 `xhigh`). 대체 경로는 웹 검색과 가져오기 도구를 가진 `scout`(`claude-sonnet-5-5`, `medium`) |
-| Designer(`design` 기능) | `role_runner.py design`으로 `claude-opus-5-5`, `xhigh`. 대체는 `designer`의 `gpt-6.1-sol`, `xhigh` | `designer`로 `claude-opus-5-5`, `xhigh`. 대체는 `role_runner.py design --fallback`의 `gpt-6.1-sol`, `xhigh` |
-| Skill Builder 시험 실행 및 기타 비검토 참여자 | `gpt-6.1-sol`, `xhigh` | `claude-opus-5-5`, `high` |
-| 스킬 검토 역할 (검토 관점, 채점, 비교, 분석) | `role_runner.py review`에 `review_model` 설정 (기본값 `gpt-6.1-terra`), `high` (최대 `xhigh`); 대체는 `role_runner.py review --fallback`의 `claude-opus-5-5`, `high` (최대 `xhigh`) | `role_runner.py review`에 `review_model` 설정 (기본값 `gpt-6.1-terra`), `high` (최대 `xhigh`); 대체는 기능 표 참고 |
+| 공개 researcher | 웹 검색을 쓰는 `role_runner.py researcher`로 `gpt-6-luna`, `high`(최대 `xhigh`) | 웹 검색을 쓰는 `role_runner.py researcher`로 `gpt-6-luna`, `high`(최대 `xhigh`). 대체 경로는 웹 검색과 가져오기 도구를 가진 `scout`(`claude-haiku-5-5`, `medium`) |
+| Designer(`design` 기능) | `role_runner.py design`으로 `claude-opus-5-6`, `xhigh`. 대체는 `designer`의 `gpt-6.1-sol`, `xhigh` | `designer`로 `claude-opus-5-6`, `xhigh`. 대체는 `role_runner.py design --fallback`의 `gpt-6.1-sol`, `xhigh` |
+| Skill Builder 시험 실행 및 기타 비검토 참여자 | `gpt-6.1-sol`, `xhigh` | `claude-opus-5-6`, `high` |
+| 스킬 검토 역할 (검토 관점, 채점, 비교, 분석) | `role_runner.py review`에 `review_model` 설정 (기본값 `gpt-6.1-terra`), `high` (최대 `xhigh`); 대체는 `role_runner.py review --fallback`의 `claude-opus-5-6`, `high` (최대 `xhigh`) | `role_runner.py review`에 `review_model` 설정 (기본값 `gpt-6.1-terra`), `high` (최대 `xhigh`); 대체는 기능 표 참고 |
 
-단순한 설계 관련 수정은 메인 세션이 설계를 생략하거나 `design --model`로 `claude-sonnet-5-5`(`high`) 또는 `gpt-6.1-terra`(`xhigh`)를 선택할 수 있다.
+단순한 설계 관련 수정은 메인 세션이 설계를 생략하거나 `design --model`로 `claude-sonnet-5-6`(`high`) 또는 `gpt-6.1-terra`(`xhigh`)를 선택할 수 있다.
 
 결과를 신뢰하기 전에 호스트 기록과 관련된 비밀이 아닌 설정으로 역할의 실제 모델과 사고 강도를 확인하거나, 호스트
 에이전트 규칙이 정한 강제 장치(Mod의 역할 고정, 역할 실행기의 검증)에 의존한다. 요청한 값, 역할 이름, agent guard
@@ -78,10 +78,10 @@ Claude Code의 `AskUserQuestion`이나 Codex의 `request_user_input`으로 먼�
 - 두 호스트 모두 `claude-fable-5-2`, `high`로 시작한다. Claude Code에서는
   `hei5enbug-agent-setup:advisor`를 시작한다. Fable을 쓸 수 없으면
   `role_runner.py advisor --host claude --fallback --assignment <file> --result <file>`을 실행한다.
-  역할 실행기는 `gpt-6.3-astra`를 `high`로 시도한 다음 `claude-opus-5-5`를 `xhigh`로 시도한다.
+  역할 실행기는 `gpt-6.3-astra`를 `high`로 시도한 다음 `claude-opus-5-6`를 `xhigh`로 시도한다.
   메인 세션이 Opus를 쓰면 `--main-is-opus`를 넘기고 Astra를 쓸 수 없을 때 메인 세션에서 Opus 단계를 맡는다.
 - Codex에서는 `role_runner.py advisor --host codex --model claude-fable-5-2 --user-requested --assignment <file> --result <file>`을
-  실행한다. Fable은 `claude -p`로 시작한다. Fable을 쓸 수 없으면 `claude-opus-5-5`를 `xhigh`로, `gpt-6.3-astra`를
+  실행한다. Fable은 `claude -p`로 시작한다. Fable을 쓸 수 없으면 `claude-opus-5-6`를 `xhigh`로, `gpt-6.3-astra`를
   `high`로 차례로 시도한다. Fable을 쓸 수 없다고 이미 확인했다면 모델을 지정하지
   않고 `--fallback`을 넘긴다. 상태 줄에 실제로 실행한 모델이 나온다.
 - 어려운 계획이나 설계 초안을 맡길 때도 같은 승인 규칙에 따라 advisor에게 후보를 요청한다. 메인 세션이나
@@ -102,10 +102,10 @@ Claude Code의 `AskUserQuestion`이나 Codex의 `request_user_input`으로 먼�
 
 | 명세 | 난이도 | 작업 칸 | 기본 | 대체 |
 |---|---|---|---|---|
-| 닫힘 | 어렵지 않음 | `closed` | `gpt-6-luna` / `high` | `claude-sonnet-5-5` / `high` |
-| 닫힘 | 어려움 | `closed-hard` | `gpt-6.1-terra` / `xhigh` | `claude-sonnet-5-5` / `high` |
-| 열림 | 어렵지 않음 | `open` | `claude-sonnet-5-5` / `high` | `claude-opus-5-5` / `high`, 이어서 `gpt-6.3-astra` / `high` |
-| 열림 | 어려움 | `open-hard` | `claude-sonnet-5-5` / `high` | `claude-opus-5-5` / `high`, 이어서 `gpt-6.3-astra` / `high` |
+| 닫힘 | 어렵지 않음 | `closed` | `gpt-6-luna` / `high` | `claude-sonnet-5-6` / `high` |
+| 닫힘 | 어려움 | `closed-hard` | `gpt-6.1-terra` / `xhigh` | `claude-sonnet-5-6` / `high` |
+| 열림 | 어렵지 않음 | `open` | `claude-haiku-5-5` / `medium` | `claude-opus-5-6` / `high`, 이어서 `gpt-6.3-astra` / `high` |
+| 열림 | 어려움 | `open-hard` | `claude-haiku-5-5` / `medium` | `claude-opus-5-6` / `high`, 이어서 `gpt-6.3-astra` / `high` |
 
 자동 경로에서 현재 호스트가 선택한 계열을 실행하면 그 호스트의 worker를 쓴다. Claude Code에서는 선택한 모델을
 `hei5enbug-agent-setup:worker` 호출의 `model`로 넘긴다. 다른 계열은 할당 파일과 결과 파일을 준비해
@@ -162,15 +162,15 @@ Skill Builder의 시험 실행과 기타 비검토 참여자는 표에 나온 �
 |---|---|---|---|---|
 다섯 기능은 `investigation`(로컬과 공개 조사), `implementation`(저장소 수정과 외부 도구 작업), `design`(UI 코드,
 시각 디자인, 다이어그램이나 이미지, 기술 설계 문서 초안 작성), `language`(텍스트 초안 작성과 다듬기), `review`(독립 검토)다.
-모든 대체 항목은 다른 모델 계열이다. 다른 호스트의 모델이 필요한 대체 항목은 역할 실행기를 거치고, 현재 호스트에서 바로 실행할 수 있는 대체 항목은 이름이 붙은 에이전트를 쓴다. 열린 두 worker 칸은 예외로, 먼저 `claude-opus-5-5`로, 그다음 `gpt-6.3-astra`로 대체하며 둘 다 역할 실행기를 거친다. 실행기의 동작은 [Claude Code 에이전트](claude-agents.ko.md#역할-실행기)에 있다.
+모든 대체 항목은 다른 모델 계열이다. 다른 호스트의 모델이 필요한 대체 항목은 역할 실행기를 거치고, 현재 호스트에서 바로 실행할 수 있는 대체 항목은 이름이 붙은 에이전트를 쓴다. 열린 두 worker 칸은 예외로, 먼저 `claude-opus-5-6`로, 그다음 `gpt-6.3-astra`로 대체하며 둘 다 역할 실행기를 거친다. 실행기의 동작은 [Claude Code 에이전트](claude-agents.ko.md#역할-실행기)에 있다.
 
 | 기능 | Claude Code 기본 | Claude Code 대체 | Codex 기본 | Codex 대체 |
 |---|---|---|---|---|
-| investigation | `gpt-6-luna` / `high`(최대 `xhigh`) (runner) | `claude-sonnet-5-5` / `medium` (`scout`) | `gpt-6-luna` / `high`(최대 `xhigh`) (`scout`) | `claude-sonnet-5-5` / `medium` (runner) |
-| implementation | `claude-sonnet-5-5` / `high` (`worker`, per-call `model`) | `gpt-6.3-astra` / `high` (runner) | Codex worker model 설정, 레지스트리 쌍 `gpt-6-luna` / `high`(최대 `xhigh`) (`worker`) | `claude-sonnet-5-5` / `high`(최대 `xhigh`) (runner) |
-| design | `claude-opus-5-5` / `xhigh` (`designer`) | `gpt-6.1-sol` / `xhigh` (runner) | `claude-opus-5-5` / `xhigh` (runner) | `gpt-6.1-sol` / `xhigh` (`designer`) |
-| language | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) |
-| review | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high` (`reviewer`) | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-5` / `high`(최대 `xhigh`) (runner) |
+| investigation | `gpt-6-luna` / `high`(최대 `xhigh`) (runner) | `claude-haiku-5-5` / `medium` (`scout`) | `gpt-6-luna` / `high`(최대 `xhigh`) (`scout`) | `claude-haiku-5-5` / `medium` (runner) |
+| implementation | `claude-haiku-5-5` / `medium` (`worker`, per-call `model`) | `gpt-6.3-astra` / `high` (runner) | Codex worker model 설정, 레지스트리 쌍 `gpt-6-luna` / `high`(최대 `xhigh`) (`worker`) | `claude-haiku-5-5` / `medium` (runner) |
+| design | `claude-opus-5-6` / `xhigh` (`designer`) | `gpt-6.1-sol` / `xhigh` (runner) | `claude-opus-5-6` / `xhigh` (runner) | `gpt-6.1-sol` / `xhigh` (`designer`) |
+| language | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-6` / `high`(최대 `xhigh`) (runner) | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-6` / `high`(최대 `xhigh`) (runner) |
+| review | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-6` / `high` (`reviewer`) | `gpt-6.1-terra` / `high`(최대 `xhigh`) (runner) | `claude-opus-5-6` / `high`(최대 `xhigh`) (runner) |
 
 `review` 기본 경로는 기본 모델 대신 `review_model` 설정을 쓴다. Claude Code 기본 경로가 Claude 모델이면
 Claude Code `review` 대체는 `reviewer` 항목 대신 역할 실행기의 `gpt-6.1-terra` / `high` (최대 `xhigh`)다.

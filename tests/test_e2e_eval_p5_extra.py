@@ -46,7 +46,7 @@ def test_작업자_모델과_메인_모델이_별도로_표시된다(tmp_path):
     assert re.findall(r"T194-worker-(sonnet|opus)-r1 .*?\nimplementation_worker=(\w+)", output.getvalue()) == [
         ("sonnet", "sonnet"), ("opus", "opus"),
     ]
-    assert output.getvalue().count("--model claude-opus-5-5") == 2
+    assert output.getvalue().count("--model claude-opus-5-6") == 2
     assert [item["pluginConfigs"]["hei5enbug-agent-setup@inline"]["options"]["implementation_worker"]
             for item in settings] == ["sonnet", "opus"]
     assert not list(tmp_path.iterdir())
