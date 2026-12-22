@@ -196,7 +196,11 @@ def inventory_entry(root: Path, rel: str, info: os.stat_result) -> dict:
 def take_inventory(root: Path) -> tuple[dict, list[str]]:
     """Return every file and symlink under root except the top-level `.git` entry, and the skipped special files."""
     entries, skipped = {}, []
-    for current, dirs, files in os.walk(root):
+
+    def unreadable(error: OSError) -> None:
+        raise error
+
+    for current, dirs, files in os.walk(root, onerror=unreadable):
         here = Path(current)
         if here == root:
             dirs[:] = [name for name in dirs if name != GIT_ENTRY]

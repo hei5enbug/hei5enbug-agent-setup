@@ -204,6 +204,28 @@ class BackupTest(Rig):
         self.assertTrue({"ignored.log", "new.txt", "a.txt", ".gitignore"} <= paths)
         self.assertFalse(any(p == ".git" or p.startswith(".git/") for p in paths))
 
+    @unittest.skipIf(os.geteuid() == 0, "root reads every folder")
+    def test_읽을_수_없는_폴더가_있으면_백업과_검증이_실패한다(self) -> None:
+        """무시된 폴더를 읽을 수 없으면 백업은 만들지 않고, 백업 뒤 읽을 수 없게 된 폴더는 검증을 실패시킨다."""
+        # Given
+        hidden = self.path / "cache" / "secret"
+        hidden.mkdir(parents=True)
+        (hidden / "unique.txt").write_text("only here\n", encoding="utf-8")
+        (self.path / ".git" / "info" / "exclude").write_text("cache/\n", encoding="utf-8")
+        folder = self.make_backup(self.path)
+        hidden.chmod(0)
+        self.addCleanup(hidden.chmod, 0o755)
+
+        # When
+        code, data, out = run("backup", "--path", str(self.path), "--dest", str(self.root / "backups"))
+        result = self.verify(self.path, folder)
+
+        # Then
+        self.assertEqual(code, 0, out)
+        self.assertFalse(data["ok"])
+        self.assertFalse(result["ok"])
+        self.assertTrue(any(item.startswith("source_unchanged") for item in result["failures"]))
+
     def test_백업_후_검증이_통과한다(self) -> None:
         """변경 없는 소스에서는 verify가 ok를 반환한다."""
         # Given
