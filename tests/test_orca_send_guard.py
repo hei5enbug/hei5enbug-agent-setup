@@ -194,7 +194,7 @@ def wake_records(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(refresh_scripts))
     import refresh_process
 
-    def install(*, composer, turn):
+    def install(*, composer, turn, suggestion=None, session="demo-session"):
         orca_data = tmp_path / "orca"
         marker_dir = orca_data / "hei5enbug-agent-setup" / "terminals"
         marker_dir.mkdir(parents=True)
@@ -213,8 +213,9 @@ def wake_records(tmp_path, monkeypatch):
             composer_dir = tmp_path / "hei5enbug-agent-setup" / "composer"
             composer_dir.mkdir(parents=True)
             (composer_dir / f"{session_id}.json").write_text(json.dumps({
-                "session_id": session_id, "written_at": written_at, "typed_length": len(typed),
+                "session_id": session, "written_at": written_at, "typed_length": len(typed),
                 "typed_sha256": sha256(typed.encode()).hexdigest(),
+                "suggestion_sha256": sha256(suggestion.encode()).hexdigest() if suggestion is not None else None,
             }))
         system = refresh_process.ProcessOs(
             list_processes=lambda: [(123, "claude")],
@@ -287,3 +288,127 @@ def test_알림을_입력하는_전송을_막고_호스트_명령은_작성창�
     else:
         assert f"orca orchestration send --to {WAKE_TERMINAL}" in decision["permissionDecisionReason"]
         assert [call[2] for call in calls] == ["show"]
+
+
+SUGGESTION = "Yes, approve and deploy demo-a"
+FRESH = "2026-12-04T00:00:02+00:00"
+
+
+def composer_screen(text, extra=()):
+    return [CLAUDE_FRAME, f"❯ {text}" if text else "❯", CLAUDE_FRAME, *extra]
+
+
+@pytest.fixture
+def screens(monkeypatch):
+    """Answer `orca terminal show` with a local Claude Code terminal and each `read` with the next screen given."""
+    calls = []
+
+    def install(*replies):
+        queue = list(replies)
+
+        def run(command, **kwargs):
+            calls.append(command[2])
+            if command[2] == "show":
+                reply = result({"handle": WAKE_TERMINAL, "agentIdentity": "claude"})
+            else:
+                reply = result({"handle": WAKE_TERMINAL, "source": "screen", **queue.pop(0 if len(queue) > 1 else 0)})
+            return subprocess.CompletedProcess(command, 0, json.dumps(reply), "")
+
+        monkeypatch.setattr(subprocess, "run", run)
+        return calls
+
+    return install
+
+
+@pytest.mark.parametrize("draft", [None, SUGGESTION], ids=["화면에만 제안", "오르카 초안에도 제안"])
+def test_입력_없이_기록된_제안만_보이면_승인된_호스트_명령을_한_번_보낸다(wake_records, screens, draft):
+    """빈 입력에 기록된 제안만 보이고 대화상자가 없으면 화면과 기록을 두 번 확인한 뒤 /model 명령을 허용한다.
+    제안 문구가 승인이나 완료를 말해도 그 문구는 판정에 쓰이지 않는다."""
+    # given
+    wake_records(composer=(FRESH, ""), turn="idle", suggestion=SUGGESTION)
+    screen = {"tail": composer_screen(SUGGESTION), **({"draft": draft} if draft else {})}
+    calls = screens(screen, screen)
+
+    # when
+    decision = run(f"orca terminal send --terminal {WAKE_TERMINAL} --text '/model sonnet' --enter")
+
+    # then
+    assert decision == {}
+    assert calls == ["show", "read", "read"]
+
+
+@pytest.mark.parametrize(("typed", "shown"), [
+    pytest.param(SUGGESTION, SUGGESTION, id="같은 글을 직접 입력하거나 Tab으로 받아들임"),
+    pytest.param("Yes, approve", SUGGESTION, id="입력한 앞부분과 제안된 뒷부분"),
+])
+def test_제안과_같은_글이라도_입력한_글이면_명령을_보내지_않는다(wake_records, screens, typed, shown):
+    """입력창 기록에 입력한 글이 있으면 화면이 제안과 같아도 막고 입력을 건드리지 않는다."""
+    # given
+    wake_records(composer=(FRESH, typed), turn="idle", suggestion=None)
+    screen = {"tail": composer_screen(shown)}
+    screens(screen, screen)
+
+    # when
+    decision = run(f"orca terminal send --terminal {WAKE_TERMINAL} --text '/model sonnet' --enter")
+
+    # then
+    assert decision["permissionDecision"] == "deny"
+    assert "after the dialog closes or the input line is empty" in decision["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize("case", ["stale record", "other session", "dialog", "changed between reads", "no record",
+                                  "record changed between reads"])
+def test_근거가_오래됐거나_다르거나_바뀌면_명령을_보내지_않는다(wake_records, screens, monkeypatch, case):
+    """오래된 기록, 다른 세션의 기록, 열린 대화상자, 두 번의 확인 사이에 바뀐 입력, 없는 기록은 모두 막는다."""
+    # given
+    written = "2026-12-03T23:59:59+00:00" if case == "stale record" else FRESH
+    wake_records(composer=None if case == "no record" else (written, ""), turn="idle", suggestion=SUGGESTION,
+                 session="other-session" if case == "other session" else "demo-session")
+    first = {"tail": composer_screen(SUGGESTION, DIALOG if case == "dialog" else ())}
+    second = {"tail": composer_screen(SUGGESTION + " now")} if case == "changed between reads" else first
+    if case == "record changed between reads":
+        import orca_send_guard
+
+        original = orca_send_guard.read_screen
+        reads = []
+
+        def rewrite_then_read(*args):
+            reads.append(args)
+            if len(reads) == 1:
+                return original(*args)
+            record = Path(orca_send_guard.os.environ["XDG_STATE_HOME"]) / "hei5enbug-agent-setup" / "composer" / "demo-session.json"
+            data = json.loads(record.read_text())
+            record.write_text(json.dumps({**data, "written_at": "2026-12-04T00:00:09+00:00"}))
+            return original(*args)
+
+        monkeypatch.setattr(orca_send_guard, "read_screen", rewrite_then_read)
+    screens(first, second)
+
+    # when
+    decision = run(f"orca terminal send --terminal {WAKE_TERMINAL} --text '/model sonnet' --enter")
+
+    # then
+    assert decision["permissionDecision"] == "deny"
+    assert "typed" not in decision["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize(("typed", "shown", "expected"), [
+    ("", SUGGESTION, "suggestion"), (SUGGESTION, SUGGESTION, "text"), ("", "", "empty"),
+])
+def test_분류_명령은_입력창을_읽기만_하고_제안_입력_빈칸을_구분한다(wake_records, screens, capsys, monkeypatch, typed, shown, expected):
+    """classify는 화면과 기록만 읽어 suggestion, text, empty를 출력하고 터미널에 아무것도 보내지 않는다."""
+    import orca_send_guard
+
+    # given
+    wake_records(composer=(FRESH, typed), turn="idle", suggestion=SUGGESTION if not typed else None)
+    screen = {"tail": composer_screen(shown)}
+    calls = screens(screen, screen)
+    monkeypatch.setattr(sys, "argv", ["orca_send_guard.py", "classify", "--terminal", WAKE_TERMINAL])
+
+    # when
+    code = orca_send_guard.main()
+
+    # then
+    assert code == 0
+    assert json.loads(capsys.readouterr().out) == {"terminal": WAKE_TERMINAL, "input": expected}
+    assert "send" not in calls

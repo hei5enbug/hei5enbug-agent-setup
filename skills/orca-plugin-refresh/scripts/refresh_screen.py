@@ -86,16 +86,23 @@ def composer_bounds(lines: Sequence[str]) -> tuple[int, int] | None:
     return None
 
 
+def claude_composer_text(lines: Sequence[str]) -> str | None:
+    """The text shown in the Claude Code composer, typed or a dim suggestion alike, or None without a composer."""
+    bounds = composer_bounds(lines)
+    if bounds is None:
+        return None
+    opening, closing = bounds
+    body = [line.strip() for line in lines[opening + 1:closing]]
+    return "\n".join([body[0][1:].strip(), *body[1:]]).strip()
+
+
 def input_state(host: str, lines: Sequence[str]) -> str:
     """Return `empty`, `text`, or `unknown` for the composer line of an agent TUI screen."""
     if host == "claude":
-        bounds = composer_bounds(lines)
-        if bounds is not None:
-            opening, closing = bounds
-            body = [line.strip() for line in lines[opening + 1:closing]]
-            content = "\n".join([body[0][1:].strip(), *body[1:]]).strip()
-            return "empty" if not content or CLAUDE_PLACEHOLDER.match(content) else "text"
-        return "unknown"
+        content = claude_composer_text(lines)
+        if content is None:
+            return "unknown"
+        return "empty" if not content or CLAUDE_PLACEHOLDER.match(content) else "text"
     if any(CODEX_STARTING in line for line in lines[-8:]):
         return "unknown"
     for index in range(len(lines) - 1, -1, -1):

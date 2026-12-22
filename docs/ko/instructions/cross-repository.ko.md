@@ -193,7 +193,10 @@
   스크립트로 필요한 상태를 판정하지 못하면 그 서버에 `claude-haiku-5-5` 또는 `gpt-6-luna` 읽기 전용 세션을 별도로 열고,
   확인이 끝나면 닫는다.
 - `orca terminal send`는 셸에 입력하거나 `/exit`, `/reload-plugins` 같은 호스트 명령을 보낼 때만 쓴다. 먼저 대상 화면을 읽는다.
-  예상한 프롬프트가 보이고 대화상자가 닫혀 있으며 입력창이 비어 있거나 호스트의 제안만 있을 때 입력한다.
+  예상한 프롬프트가 보이고 대화상자가 닫혀 있으며 입력창이 비어 있거나 호스트의 제안만 있을 때 입력한다. 로컬 Claude Code
+  터미널의 입력창 글은 `python3 <Source directory>/scripts/orca_send_guard.py classify --terminal '<handle>'`이
+  `suggestion`을 출력할 때만 호스트의 제안이다. `text`나 `unknown`이면 입력을 건드리지 않고 보고한다. 제안은 동의나
+  완료의 증거가 아니다.
 - 답은 마지막 메시지와 상태 줄로 판단하고, 늦게 갱신될 수 있는 작업 목록으로 판단하지 않는다.
 
 ## Orca가 없을 때

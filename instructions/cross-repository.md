@@ -195,7 +195,9 @@ repository's worktree, also in a task that changes several repositories; the tic
   `claude-haiku-5-5` or `gpt-6-luna`. Close that session once checked.
 - Use `orca terminal send` only for a shell or a host command such as `/exit` or
   `/reload-plugins`. Read the target screen first. Type only at the expected prompt with no dialog and no draft
-  beyond a host suggestion.
+  beyond a host suggestion. On a local Claude Code terminal, text in the input line is a host suggestion only when
+  `python3 <Source directory>/scripts/orca_send_guard.py classify --terminal '<handle>'` prints `suggestion`; on
+  `text` or `unknown`, leave the input untouched and report it. A suggestion is never consent or proof of completion.
 - Judge a reply by its last message and status line, never by its task list, which can stay stale.
 
 ## Without Orca
