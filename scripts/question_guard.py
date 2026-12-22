@@ -36,6 +36,8 @@ UNANSWERED_REASON = (
 )
 WRAPPED_QUESTION = re.compile(r"\b(?:\w+__)?request_user_input\s*\(")
 WRAPPED_ID = re.compile(r"""\bid\s*:\s*["'`]([^"'`]+)["'`]""")
+WRAPPED_QUESTION_TEXT = re.compile(r"""\bquestion\s*:\s*(["'`])((?:\\.|(?!\1).)*)\1""")
+WRAPPED_OBJECT = re.compile(r"\{[^{}]*\}")
 RUNNING_CELL = re.compile(r"^Script running with cell ID (\S+)")
 TOOL_PREFIX = "message_user__"
 ASYNC_NOTE = "This call only sends the question. Use `request_user_input` for a decision the work waits on."
@@ -224,17 +226,64 @@ def verified_exec_answer(entry: dict) -> tuple[str, list[dict]] | None:
     return (call_id, answered) if answered else None
 
 
+def wrapped_questions(source: str) -> dict[str, str]:
+    """Map each question id in a code-mode cell's source to its question text, when the cell writes both."""
+    found: dict[str, str] = {}
+    for block in WRAPPED_OBJECT.findall(source):
+        ids, texts = WRAPPED_ID.findall(block), WRAPPED_QUESTION_TEXT.findall(block)
+        if len(ids) == 1:
+            found[ids[0]] = texts[0][1] if len(texts) == 1 else ""
+    return found
+
+
+def source_text(raw: str) -> str:
+    """A question literal from the cell source with simple escapes undone; empty when it interpolates values."""
+    if "${" in raw:
+        return ""
+    return re.sub(r"\\(.)", lambda match: {"n": "\n", "t": "\t"}.get(match[1], match[1]), raw).strip()
+
+
+def verified_missing(asked: dict[str, str], answered: list[dict]) -> frozenset[str]:
+    """The asked ids a verified answer record leaves without an answer. Codex records each answered question's text,
+    sometimes followed by the chosen option, so a question counts as answered when a recorded text starts with it.
+    Without every question's literal text, only fewer answers than questions leaves them all pending."""
+    texts = [item["question"].strip() for item in answered]
+    if not asked:
+        return frozenset()
+    literal = {key: source_text(value) for key, value in asked.items()}
+    if all(literal.values()):
+        return frozenset(key for key, text in literal.items() if not any(item.startswith(text) for item in texts))
+    return frozenset(asked) if len(texts) < len(asked) else frozenset()
+
+
+def real_user_message(entry: dict) -> bool:
+    from orca_status_hook import NOT_A_PROMPT
+
+    payload = entry.get("payload")
+    if (entry.get("type") != "response_item" or not isinstance(payload, dict) or payload.get("type") != "message"
+            or payload.get("role") != "user"):
+        return False
+    text = codex_input_text(payload)
+    return bool(text) and not text.startswith((*NOT_A_PROMPT, "<hook_prompt"))
+
+
 def codex_state(entries: list[dict]) -> tuple[str | None, frozenset[str]]:
     """Return the outcome of the turn's last blocking question, direct or wrapped in a code-mode cell, and the ids of
     the questions it left without an answer."""
     latest = outcome = None
     asked: frozenset[str] = frozenset()
+    wrapped: dict[str, str] = {}
     missing: frozenset[str] = frozenset()
     cells: dict[str, str] = {}
     waits: dict[str, str] = {}
     for entry in entries:
         if (verified := verified_exec_answer(entry)) is not None:
-            latest, outcome, missing = verified[0], "answered", frozenset()
+            missing = verified_missing(wrapped, verified[1])
+            latest, outcome = verified[0], "unanswered" if missing else "answered"
+            continue
+        if real_user_message(entry):
+            latest = outcome = None
+            missing = frozenset()
             continue
         payload = entry.get("payload")
         if entry.get("type") != "response_item" or not isinstance(payload, dict):
@@ -243,8 +292,10 @@ def codex_state(entries: list[dict]) -> tuple[str | None, frozenset[str]]:
         if not isinstance(call_id, str):
             continue
         if kind == "function_call" and name == TOOLS[1]:
+            wrapped = {}
             latest, outcome, asked = call_id, None, question_ids(payload.get("arguments"))
         elif kind == "custom_tool_call" and name == "exec" and WRAPPED_QUESTION.search(str(payload.get("input", ""))):
+            wrapped = wrapped_questions(str(payload.get("input")))
             latest, outcome, asked = call_id, None, frozenset(WRAPPED_ID.findall(str(payload.get("input"))))
         elif kind == "function_call" and name == "wait" and latest in cells.values():
             try:

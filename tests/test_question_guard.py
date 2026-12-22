@@ -462,3 +462,40 @@ def test_네임스페이스가_붙은_질문_도구도_같은_훅으로_검사�
 
     # Then
     assert len(matched) == 2
+
+
+def test_감싼_호출의_두_질문_중_하나만_확인된_답이면_남은_질문을_다시_묻는다(tmp_path):
+    """확인된 답 기록이 두 질문 중 하나만 담으면 답한 질문은 빼고 남은 질문 id만 다시 묻게 한다.
+    기록된 질문 글 뒤에 고른 선택지가 붙어 있어도 답한 것으로 센다."""
+    # Given
+    tool = "request_user_input"
+    call = codex_item("custom_tool_call", name="exec", call_id="call_exec_1", input=(
+        'text(await tools.message_user__request_user_input({questions:['
+        '{header:"Scope",id:"demo_scope",question:"Remove demo-a?",options:[]},'
+        '{header:"Backup",id:"demo_backup",question:"Keep a backup of demo-a?",options:[]}]}));'))
+    receipt = {"type": "retained_context", "payload": {
+        "type": "verified_answer", "turn_id": "demo-turn", "call_id": "exec-demo-1",
+        "questions": [{"question": "Remove demo-a? Remove (Recommended): drop the folder", "answer": "Remove"}],
+    }}
+
+    # When
+    output = stop(tmp_path, tool, [prompt(tool), call, receipt], "Removed demo-a.")
+
+    # Then
+    reason = stop_reason(tool, output)
+    assert "`demo_backup`" in reason and "`demo_scope`" not in reason
+
+
+def test_작업_도중_사용자가_취소를_보내면_미응답_질문의_대기가_끝난다(tmp_path):
+    """같은 작업 안에서 미응답 질문 뒤에 사용자 메시지가 오면 대기를 끝내고 서술문 답으로 턴을 끝낼 수 있다."""
+    # Given
+    tool = "request_user_input"
+    started = {"type": "event_msg", "payload": {"type": "task_started"}}
+    cancel = codex_item("message", role="user", content=[{"type": "input_text", "text": "Cancel this task."}])
+    entries = [started, *wrapped_dialog(1), cancel]
+
+    # When
+    output = stop(tmp_path, tool, entries, "Stopped without removing anything.")
+
+    # Then
+    assert output == ""
