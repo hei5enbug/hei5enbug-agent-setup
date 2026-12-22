@@ -37,6 +37,8 @@
 - 파일을 수정하는 세션은 아래 2~6단계로 하위 worktree를 만든다. 작업 저장소에서 Orca orchestration을 쓰면
   `worker-start --worktree new-child --name <branch> --base-branch <base> --model <id> --effort <level>`를 사용하고
   4단계를 적용한다. `new-top-level`은 사용하지 않는다.
+- 만들기 전에 그 작업의 기존 worktree와 빈 셸을 다시 쓴다. 다른 작업의 실행 중인 세션을 쓰거나 따로 유지해야 할 브랜치를
+  포기하지는 않는다. 플러그인 훅은 기존 worktree의 이름을 되풀이하는 생성과 이 세션의 빈 셸 옆에 여는 새 셸 탭을 거부한다.
 - Orca workspace는 에이전트 세션이 들어갈 worktree에만 만든다. Orca 터미널의 세션이 이 머신에서 브랜치 worktree를
   필요로 하고, 그곳에서 이 세션, 내장 서브에이전트, Orca 터미널을 열지 않는 자식 실행과 스크립트만 작업한다면
   `git -C <clone> worktree add <path> -b <branch> <base>`로 만든다. 경로는 존재하지 않아야 하고 기존 체크아웃 밖에 있어야

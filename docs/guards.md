@@ -259,6 +259,12 @@ here-document body checks only such substitutions. On Codex, trust the hook in `
   which `tests/test_orca_placement_hook.py` checks. It exists because on 2026-12-16 four of six child workspaces held
   only a never-used shell: coordinating sessions had created them for worktrees that they or their native subagents
   edited.
+- **Reuse before creating.** `scripts/orca_reuse_guard.py`, called by the same hook, denies an `orca worktree create`
+  on this machine whose `--name` equals the branch, display name, or folder of an existing linked worktree of the same
+  repository, and names that worktree's id to reuse. It also denies an `orca terminal create` that starts no agent in a
+  worktree where this session recorded a shell that is open, not kept for the user, and idle at an empty prompt, and
+  names that shell. A command routed to another host is not checked, and a failed read allows the command.
+  `tests/test_orca_reuse_guard.py` checks both.
 - **Recordable creation form.** In an Orca terminal, a command that runs `git worktree add`, with or without `--detach`,
   or `orca worktree create` is denied unless it is one simple command with literal values, as
   `scripts/worktree_creation_form.py` defines for both this hook and the recorder in `scripts/orca_cleanup_state.py`:

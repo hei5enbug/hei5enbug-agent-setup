@@ -37,6 +37,7 @@ from dataclasses import dataclass
 
 import hook_runtime
 import orca_placement_memory
+import orca_reuse_guard
 import orca_session_model
 from orca_workspace_name import repository_label
 from required_checks_hook import ASSIGNMENT, WRAPPERS, command_of, segments_of
@@ -722,6 +723,13 @@ def main() -> int:
         deny(PARENT_REASON)
         return 0
     if reason := orca_create_denial(segments, command):
+        deny(reason)
+        return 0
+    pairs = [(arguments, runs_agent_program(tokens)) for tokens in segments
+             if (arguments := orca_arguments(tokens)) is not None and not is_help(arguments)]
+    if reason := orca_reuse_guard.reuse_denial(
+        pairs, raw, cwd, lambda *arguments, **_: {"result": orca_result(cwd, *arguments)}, git_common_dir, repository_path,
+    ):
         deny(reason)
         return 0
     launches = session_launches(segments)

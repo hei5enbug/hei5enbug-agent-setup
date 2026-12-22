@@ -47,6 +47,8 @@ python3 scripts/session_overview.py --cleanup-safe [--repo <repository path>] [-
 경고를 모두 보여 준다. 메모리나 터미널 핸들이 `null`이면 그 값을 모른다는 뜻이며, 절대 0이 아니다.
 
 지정한 세션의 종료나 남은 셸을 처리하기 전에 [남은 셸 터미널](references/leftover-shells.ko.md)을 읽는다.
+커밋하지 않았거나 병합되지 않은 변경 때문에 남긴 worktree를 보고하거나 제거를 제안하기 전에
+[남겨 둔 변경](references/retained-changes.ko.md)을 읽는다.
 
 ### 2. 분류
 

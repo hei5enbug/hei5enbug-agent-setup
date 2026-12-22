@@ -242,6 +242,11 @@ Codex에서는 `/hooks`에서 이 훅을 신뢰해야 합니다.
   모든 생성 명령은 `--agent`나 접두어를 갖고 있으며 `tests/test_orca_placement_hook.py`가 이를 검사합니다. 2026-12-16에 자식
   workspace 여섯 개 중 네 개가 한 번도 쓰지 않은 셸만 가지고 있었고, 조정 세션이 자신이나 네이티브 서브에이전트가 편집할
   worktree를 위해 만든 것이었기 때문에 생겼습니다.
+- **만들기 전에 다시 쓰기.** 같은 훅이 부르는 `scripts/orca_reuse_guard.py`는 이 컴퓨터에서 실행하는 `orca worktree create`의
+  `--name`이 같은 저장소에 있는 연결 worktree의 브랜치, 표시 이름, 폴더 이름과 같으면 거부하고, 다시 쓸 worktree의 id를
+  알려 줍니다. 에이전트를 시작하지 않는 `orca terminal create`도, 같은 worktree에 이 세션이 기록한 셸이 열려 있고 사용자
+  보관 표시가 없으며 빈 프롬프트에서 쉬고 있으면 거부하고 그 셸을 알려 줍니다. 다른 호스트로 보내는 명령은 검사하지 않고,
+  읽기에 실패하면 명령을 허용합니다. `tests/test_orca_reuse_guard.py`가 둘 다 검사합니다.
 - **기록할 수 있는 생성 형태.** Orca 터미널에서 `--detach` 유무와 관계없이 `git worktree add`나 `orca worktree create`를
   실행하는 명령은, 훅과 `scripts/orca_cleanup_state.py`의 기록기가 함께 쓰는 `scripts/worktree_creation_form.py`의
   정의대로 리터럴 값만 쓴 단순 명령 하나가 아니면 거부합니다. `cd`, `&&`, `;`, 파이프, 리디렉션, 변수, 치환이 없어야 하고

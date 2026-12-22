@@ -1338,3 +1338,150 @@ def test_포크_클론에서_포크로_푸시하지_않은_커밋이_있으면_�
     world.end_turn()
     # then
     assert world.present(wt) and world.reasons()["1"] == "unpushed"
+
+
+STAGE_EVENT = {"hook_event_name": "PostToolUse", "session_id": SESSION, "tool_name": "Bash",
+               "tool_input": {"command": "git push origin main"}, "tool_use_id": "git-push-event",
+               "tool_response": {"output": "Chunk ID: demo\nProcess exited with code 0\nOutput:\n"}}
+
+
+def log_fetches(world) -> Path:
+    """Put a Git wrapper first on the hook's path that records each `git fetch` and then runs the real Git."""
+    log = world.work / "fetch-calls"
+    script = world.work / "fake-bin" / "git"
+    script.write_text(f'#!/bin/sh\ncase " $* " in *" fetch "*) echo fetch >> {shlex.quote(str(log))};; esac\n'
+                      f'exec {shutil.which("git")} "$@"\n', encoding="utf-8")
+    script.chmod(0o755)
+    return log
+
+
+def fetch_count(log: Path) -> int:
+    return len(log.read_text().splitlines()) if log.exists() else 0
+
+
+def rerun_cleanup(world) -> None:
+    """Make every kept entry due and start the detached run's script once, as a later run would."""
+    results = world.result()
+    for entry in results["entries"].values():
+        if entry.get("state") == "kept":
+            entry["retry_at"] = time.time() - 1
+    orca_cleanup_state.write_results(orca_cleanup_state.result_path(world.hook_state_path()), results)
+    done = subprocess.run([sys.executable, "-B", str(CLEANUP), str(world.hook_state_path())],
+                          env={**os.environ, **world.env}, capture_output=True, text=True, timeout=30)
+    assert done.returncode == 0, done.stderr
+
+
+def kept_git_only_worktree(world) -> tuple[Path, Path]:
+    """Record a merged Git-only worktree with a process inside it, and let the push event start the first run."""
+    created = world.work / "demo-p"
+    log = log_fetches(world)
+    assert world.git_tool("worktree", "add", str(created), "-b", "feature/demo-p", "main").returncode == 0
+    world.processes.append(subprocess.Popen(["sleep", "60"], cwd=created))
+    assert world.git_tool("push", "origin", "main").returncode == 0
+    world.wait_run()
+    return created, log
+
+
+@pytest.mark.parametrize("marker", [True, False])
+def test_성공한_푸시_이벤트는_Stop_없이_정리_실행을_한_번만_시작하고_Orca_터미널_표지가_없으면_시작하지_않는다(
+        world, monkeypatch, marker):
+    # given
+    created = world.work / "demo-p"
+    assert world.git_tool("worktree", "add", str(created), "-b", "feature/demo-p", "main").returncode == 0
+    starts = []
+    monkeypatch.setattr(orca_cleanup_state, "start_run", lambda *args, **kwargs: starts.append(args) or True)
+    for name, value in world.env.items():
+        monkeypatch.setenv(name, value)
+    for name in ("HEI5ENBUG_ASSIGNED_ROLE", "HEI5ENBUG_PARENT_SESSION"):
+        monkeypatch.delenv(name, raising=False)
+    if not marker:
+        monkeypatch.delenv("ORCA_USER_DATA_PATH")
+    # when
+    orca_status_hook.handle({**STAGE_EVENT, "cwd": str(world.repo)})
+    # then
+    assert len(starts) == (1 if marker else 0)
+
+
+def test_푸시_직후_Stop_없이_소유한_병합된_Git_전용_작업트리가_제거된다(world):
+    # given
+    created = world.work / "demo-p"
+    assert world.git_tool("worktree", "add", str(created), "-b", "feature/demo-p", "main").returncode == 0
+    # when
+    assert world.git_tool("push", "origin", "main").returncode == 0
+    world.wait_run()
+    # then
+    assert not created.exists() and not git(world.repo, "branch", "--list", "feature/demo-p")
+    assert not git(world.repo, "worktree", "list", "--porcelain").count("demo-p")
+    assert world.result()["entries"]["1"]["state"] == "removed"
+
+
+def test_같은_푸시_이벤트를_되풀이해도_두_번째는_아무것도_하지_않고_오류도_없다(world):
+    # given
+    created = world.work / "demo-p"
+    log = log_fetches(world)
+    assert world.git_tool("worktree", "add", str(created), "-b", "feature/demo-p", "main").returncode == 0
+    assert world.git_tool("push", "origin", "main").returncode == 0
+    world.wait_run()
+    fetched, notices = fetch_count(log), world.result()["notices"]
+    # when
+    again = world.fire("PostToolUse", cwd=world.repo, **{key: value for key, value in STAGE_EVENT.items()
+                                                         if key not in ("hook_event_name", "session_id")})
+    world.wait_run()
+    # then
+    assert again.code == 0 and not again.error
+    assert fetch_count(log) == fetched and world.result()["notices"] == notices
+
+
+def test_변하지_않은_지문의_두_번째_실행은_가져오기를_다시_하지_않고_삭제_직전_검사는_새로_돌린다(world):
+    # given
+    created, log = kept_git_only_worktree(world)
+    assert created.exists() and "process" in world.reasons().values() and fetch_count(log) == 1
+    # when
+    rerun_cleanup(world)
+    # then
+    assert created.exists() and "process" in world.reasons().values() and fetch_count(log) == 1
+    # when
+    world.processes.pop().kill()
+    rerun_cleanup(world)
+    # then
+    assert not created.exists() and fetch_count(log) == 1
+
+
+@pytest.mark.parametrize("change", ["head", "age", "base"])
+def test_작업트리_HEAD나_기반_참조가_바뀌거나_분석이_삼십_분보다_오래되면_가져오기와_분석을_다시_한다(world, change):
+    # given
+    created, log = kept_git_only_worktree(world)
+    assert fetch_count(log) == 1
+    results = world.result()
+    if change == "head":
+        git(created, "-c", "user.name=Demo", "-c", "user.email=demo@example.com", "commit", "-q", "--allow-empty",
+            "-m", "More")
+    elif change == "age":
+        for cached in results["analysis"].values():
+            cached["at"] = time.time() - 31 * 60
+        orca_cleanup_state.write_results(orca_cleanup_state.result_path(world.hook_state_path()), results)
+    else:
+        (world.repo / "other.txt").write_text("x\n", encoding="utf-8")
+        git(world.repo, "add", "other.txt")
+        git(world.repo, "-c", "user.name=Demo", "-c", "user.email=demo@example.com", "commit", "-qm", "Other")
+        git(world.repo, "push", "-q", "origin", "main")
+        git(world.repo, "fetch", "-q", "origin")
+        git(created, "fetch", "-q", "origin")
+    before = fetch_count(log)
+    # when
+    rerun_cleanup(world)
+    # then
+    assert fetch_count(log) == before + 1
+
+
+def test_분석_기록은_결과_파일에_함께_저장되고_오십_개까지만_남는다(world):
+    # given
+    path = orca_cleanup_state.result_path(world.hook_state_path())
+    many = {f"key-{index}": {"at": float(index), "fingerprint": {"head": "a"}, "proof": {"base": "b"}}
+            for index in range(80)}
+    orca_cleanup_state.write_results(path, {"entries": {}, "notices": [], "removed": [], "analysis": many})
+    # when
+    results = orca_cleanup_state.read_results(path)
+    # then
+    assert len(results["analysis"]) == orca_cleanup_state.MAX_RECORDS
+    assert "key-79" in results["analysis"] and "key-0" not in results["analysis"]

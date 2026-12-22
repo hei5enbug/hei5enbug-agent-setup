@@ -329,6 +329,18 @@ class Run:
             item.get("repoId") == record.get("repoId") and item.get("branch") and item["branch"] == short_branch(record)))
                    for item in self.results["removed"])
 
+    def merged(self, repo: Repository, checkout: Repository | None, oid: str, branch: str | None,
+               upstream: str | None) -> dict:
+        """The fetched-base proof of a checkout or branch, reused for an unchanged fingerprint within 30 minutes."""
+        key = shared.analysis_key(repo, checkout, branch)
+        fingerprint = shared.worktree_fingerprint(checkout, oid, branch, upstream)
+        proof = shared.reusable_proof(self.results, key, fingerprint, repo, time.time())
+        if proof is not None:
+            return proof
+        proof = check_merged(repo, oid, branch, upstream)
+        self.results = shared.with_analysis(self.results, key, fingerprint, proof, repo, time.time())
+        return proof
+
     def protects_cwd(self, path: str) -> bool:
         return bool(self.cwd and hook.inside(os.path.realpath(self.cwd), os.path.realpath(path)))
 
@@ -396,7 +408,7 @@ class Run:
         if not checkout_matches(checkout, oid, ref, common, identity):
             raise Keep("position", "its checkout did not match the registered worktree")
         check_contents(checkout)
-        proof = check_merged(repo, oid, branch, registered[1] if registered else None)
+        proof = self.merged(repo, checkout, oid, branch, registered[1] if registered else None)
         if branch == proof["target"]:
             raise Keep("base-branch", "it is the base branch", done=True)
         for terminal in handles:
@@ -542,7 +554,7 @@ class Run:
             if item.get("oid", oid) != oid:
                 raise Keep("changed", "its local branch changed after worktree removal", done=True)
 
-        proof = check_merged(repo, oid, branch, registered[1] if registered else None)
+        proof = self.merged(repo, checkout if path else None, oid, branch, registered[1] if registered else None)
         if branch == proof["target"]:
             raise Keep("base-branch", "it is the base branch", done=True)
         if path:

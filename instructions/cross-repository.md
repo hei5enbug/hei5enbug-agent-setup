@@ -34,6 +34,9 @@ repository's worktree, also in a task that changes several repositories; the tic
 - A session that edits files gets a child worktree through steps 2 to 6 below. With Orca orchestration in the working
   repository, use `worker-start --worktree new-child --name <branch> --base-branch <base> --model <id> --effort
   <level>` and apply step 4; never `new-top-level`.
+- Before creating, reuse the task's existing worktree and its idle shell; never reuse another task's active session
+  or give up a branch the work must keep separate. A plugin hook denies a create that repeats an existing worktree's
+  name and a new shell tab beside this session's idle shell.
 - Create an Orca workspace only for a worktree that will hold an agent session. When a session in an Orca terminal
   needs a branch worktree on this machine and only that session, its native subagents, or child runs and scripts that
   open no Orca terminal will work there, create it with `git -C <clone> worktree add <path> -b <branch> <base>`, at a

@@ -456,23 +456,24 @@ def record_creations(event: dict, state: State) -> tuple[str, list[dict]] | None
     return command, creates
 
 
-def record_git(name: str, event: dict, state: State) -> None:
+def record_git(name: str, event: dict, state: State) -> bool:
+    """Record a Git-only creation or stage end; return True when a successful stage-ending command was recorded."""
     command = orca_cleanup_state.git_command(event)
     cwd, use = event.get("cwd"), event.get("tool_use_id")
     if not command or not isinstance(cwd, str) or not os.path.isabs(cwd) or not isinstance(use, str):
-        return
+        return False
     if name == "PreToolUse":
         snapshot = orca_cleanup_state.git_snapshot(command, cwd)
         if snapshot:
             state.git_pre[use] = snapshot
             state.git_pre = dict(list(state.git_pre.items())[-orca_cleanup_state.MAX_RECORDS:])
             state.save()
-        return
+        return False
     snapshot = state.git_pre.pop(use, None)
     if not orca_cleanup_state.successful_git_tool(event, claude=language_guard.detect_host() == "claude"):
         if snapshot:
             state.save()
-        return
+        return False
     if snapshot and snapshot["cwd"] == cwd and snapshot["command"] == command:
         item = orca_cleanup_state.confirm_git_creation(snapshot)
         if item:
@@ -483,6 +484,7 @@ def record_git(name: str, event: dict, state: State) -> None:
         state.git_stage = state.seq
     if snapshot or stage:
         state.save()
+    return bool(stage)
 
 
 def name_created_worktree(event: dict, state: State, recorded: tuple[str, list[dict]] | None) -> str | None:
@@ -544,8 +546,11 @@ def name_created_worktree(event: dict, state: State, recorded: tuple[str, list[d
     return update_name(worktree, run) if state.save() else None
 
 
-def cleanup_step(name: str, event: dict, state: State) -> tuple[str | None, str | None]:
-    """Start due worktree or shell cleanup and return the worktree notices for the user and the next prompt."""
+def cleanup_step(name: str, event: dict, state: State, stage_ended: bool = False) -> tuple[str | None, str | None]:
+    """Start due worktree or shell cleanup and return the worktree notices for the user and the next prompt.
+
+    A run also starts at once after a successful stage-ending Git command, without waiting for the turn to end.
+    """
     close_terminals = name == "Stop" and any(not row.get("keep") for row in state.terminals)
     discover_idle = name == "Stop" and bool(event.get("session_id"))
     if state.path is None or not (state.creates or state.git_items or discover_idle or close_terminals):
@@ -557,7 +562,7 @@ def cleanup_step(name: str, event: dict, state: State) -> tuple[str | None, str 
     results = orca_cleanup_state.read_results(orca_cleanup_state.result_path(state.path))
     items = state.creates + [item for item in state.git_items if item["seq"] <= state.git_stage]
     if (
-        name in ("Stop", "UserPromptSubmit")
+        (name in ("Stop", "UserPromptSubmit") or stage_ended)
         and os.environ.get(ORCA_TERMINAL_MARKER)
         and (discover_idle or close_terminals or orca_cleanup_state.needs_run(items, len(state.agents), results))
     ):
@@ -651,6 +656,7 @@ def handle(event: object) -> dict | None:
 
 def handle_event(name: str, event: dict, state: State) -> dict | None:
     command = None
+    stage_ended = False
     if name == "PreToolUse":
         if os.environ.get(ORCA_TERMINAL_MARKER):
             record_git(name, event, state)
@@ -659,8 +665,7 @@ def handle_event(name: str, event: dict, state: State) -> dict | None:
         keep_mentioned_terminals(event, state)
         output = handle_stop(event, state)
     elif name == "PostToolUse":
-        if os.environ.get(ORCA_TERMINAL_MARKER):
-            record_git(name, event, state)
+        stage_ended = bool(os.environ.get(ORCA_TERMINAL_MARKER)) and record_git(name, event, state)
         record_terminal(event, state, naming_runner)
         record_own_rename(event, state)
         command = name_created_worktree(event, state, record_creations(event, state))
@@ -668,7 +673,7 @@ def handle_event(name: str, event: dict, state: State) -> dict | None:
     else:
         command = first_prompt(state)
         output = title_context(state)
-    user, context = cleanup_step(name, event, state)
+    user, context = cleanup_step(name, event, state, stage_ended)
     notice = f"This workspace needs a name for its current branch. Run {command}." if command else None
     return with_notices(output, name, user, "\n".join(filter(None, [notice, context])))
 

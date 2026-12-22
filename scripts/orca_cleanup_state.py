@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -31,6 +32,7 @@ CLAIM_SECONDS = 30
 RUN_SCRIPT = Path(__file__).with_name("orca_cleanup_run.py")
 DONE_STATES = frozenset({"removed", "none", "gone"})
 RECHECK_SECONDS = 30 * 60
+ANALYSIS_SECONDS = RECHECK_SECONDS
 STAGE_COMMANDS = frozenset({"merge", "push", "rebase", "cherry-pick", "pull"})
 
 
@@ -258,7 +260,17 @@ def read_results(path: Path) -> dict:
     entries = {key: value for key, value in entries.items() if isinstance(value, dict)}
     notices = data.get("notices") if isinstance(data.get("notices"), list) else []
     removed = data.get("removed") if isinstance(data.get("removed"), list) else []
-    return {"entries": entries, "notices": notices, "removed": removed}
+    return {"entries": entries, "notices": notices, "removed": removed, "analysis": bounded_analysis(data.get("analysis"))}
+
+
+def bounded_analysis(value: object) -> dict:
+    """The newest `MAX_RECORDS` well-formed analysis records of a result file, by the time each was made."""
+    records = {key: item for key, item in (value if isinstance(value, dict) else {}).items()
+               if isinstance(item, dict) and isinstance(item.get("fingerprint"), dict)
+               and isinstance(item.get("proof"), dict) and isinstance(item.get("at"), (int, float))
+               and not isinstance(item["at"], bool)}
+    newest = sorted(records, key=lambda key: records[key]["at"])[-MAX_RECORDS:]
+    return {key: records[key] for key in newest}
 
 
 def write_results(path: Path, results: dict) -> None:
@@ -385,3 +397,50 @@ def unseen_notices(results: dict, seen: int) -> list[dict]:
 
 def notice_line(notices: list[dict]) -> str:
     return "Orca cleanup: " + " ".join(item["text"] for item in notices)
+
+
+def inventory_hash(checkout: Repository) -> str:
+    """A hash of the checkout's index and file inventory, read without taking a Git lock."""
+    digest = hashlib.sha256()
+    for arguments in (("ls-files", "-s", "-z"), ("status", "--porcelain=v2", "-z", "--untracked-files=all")):
+        digest.update(checkout.read(*arguments).encode("utf-8", "surrogateescape"))
+        digest.update(b"\0\0")
+    return digest.hexdigest()
+
+
+def worktree_fingerprint(checkout: Repository | None, oid: str, branch: str | None, upstream: str | None) -> dict:
+    """What the fetched-base analysis of one checkout or local branch depends on besides the fetched base."""
+    return {"head": oid, "inventory": inventory_hash(checkout) if checkout else None, "branch": branch,
+            "upstream": upstream}
+
+
+def analysis_key(repo: Repository, checkout: Repository | None, branch: str | None) -> str:
+    return "\t".join((repo.path, checkout.path if checkout else "", branch or ""))
+
+
+def reusable_proof(results: dict, key: str, fingerprint: dict, repo: Repository, now: float) -> dict | None:
+    """The cached analysis proof when its worktree fingerprint, fetched base ref, and age all still match.
+
+    The local oid of the cached base ref is read without fetching, so a changed base or a base that cannot be read
+    never reuses the proof.
+    """
+    cached = results["analysis"].get(key)
+    if not cached or not 0 <= now - cached["at"] < ANALYSIS_SECONDS:
+        return None
+    base = cached["fingerprint"].get("base")
+    try:
+        current = {**fingerprint, "base": base, "base_oid": repo.oid(base) if isinstance(base, str) else None}
+    except GitError:
+        return None
+    return cached["proof"] if current == cached["fingerprint"] else None
+
+
+def with_analysis(results: dict, key: str, fingerprint: dict, proof: dict, repo: Repository, now: float) -> dict:
+    """The results with this analysis recorded, or unchanged when the base ref cannot be read."""
+    base = proof.get("base")
+    try:
+        base_oid = repo.oid(base)
+    except (GitError, TypeError):
+        return results
+    record = {"at": now, "fingerprint": {**fingerprint, "base": base, "base_oid": base_oid}, "proof": proof}
+    return {**results, "analysis": bounded_analysis({**results["analysis"], key: record})}

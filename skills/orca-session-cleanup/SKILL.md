@@ -49,6 +49,8 @@ Exit 2 means Orca was unreachable or a required read failed; report its one-line
 warning that affects a row. A `null` memory or terminal handle means that value is unknown, never zero.
 
 Before handling a specified session exit or leftover shells, read [Leftover shell terminals](references/leftover-shells.md).
+Before reporting or offering removal of a worktree kept for uncommitted or unmerged changes, read
+[Retained changes](references/retained-changes.md).
 
 ### 2. Classify
 

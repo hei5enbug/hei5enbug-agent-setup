@@ -47,9 +47,10 @@ a name with a ticket key until the session moves to another ticket.
 The Orca status hook checks finished work during the task. When a child started with a goal has reported its
 completion to the starting session, run `python3 <plugin-root>/scripts/orca_session_exit.py --goal-finished` in
 the child's Orca terminal and end the turn. The helper confirms the agent exited before requesting cleanup for
-a worktree recorded by the starting session. At turn end, the hook also checks idle workspaces in the session's
-repository or ticket group and checks the Git-only items it recorded after a stage-ending command. It rechecks
-kept items at most once every 30 minutes and reports the check that kept them.
+a worktree recorded by the starting session. Right after a successful stage-ending command, such as a push or a
+merge, the hook checks the Git-only items it recorded, without waiting for the turn to end. At turn end, it also
+checks idle workspaces in the session's repository or ticket group. It reuses an unchanged item's fetched-base
+analysis for up to 30 minutes, rechecks kept items at most once every 30 minutes, and reports the check that kept them.
 
 Before its final report, check the items the hook left, including each child worktree of the session's repository
 and each worktree in the task's ticket group, whichever session started it. The group is every worktree that carries the
