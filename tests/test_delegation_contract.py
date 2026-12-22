@@ -67,7 +67,7 @@ def test_두_호스트는_가벼운_위임_기준과_검토_연결만_항상_받
         "Send UI code, visual design, and diagram work, however small, to the host's designer route",
         "Before acting, recording rules or answering, compare plausible readings and their effects.",
         "Permission alone does not settle scope.",
-        "If context settles the reading, state it in one line.",
+        "If context settles the reading, state it and its source in one line.",
         "Otherwise ask which reading the user meant and give each effect.",
         "Workers ask their coordinator.",
         "Wait for an answer on dependent work.",

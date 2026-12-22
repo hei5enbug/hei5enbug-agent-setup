@@ -21,6 +21,8 @@ instructions decides when to ask.
   tool can still be called. Continue dependent work only on the user's answer. Never switch to a non-blocking
   question tool for a required decision. If the call itself returns an error, ask in the final response and end the
   turn.
+- When the user answers that the deciding facts are not available yet and asks how to choose, explain how each
+  condition changes the choice and end the reply there, without another question. The user can supply a fact later.
 - When a dialog returns some answers and leaves other questions blank, read every answer and note first. Apply
   decisions to every question they settle. Apply requests about wording, context, or options to every question
   they cover, including questions left blank. Ask through the same blocking tool for the decisions still open.
