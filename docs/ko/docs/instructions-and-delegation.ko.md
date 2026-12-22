@@ -145,8 +145,11 @@ Claude에는 `--disable-slash-commands`를 넘깁니다. 읽기 전용 Codex 자
 `exec`와 `exec resume`에 `--skip-git-repo-check`도 넘겨 Git 저장소가 아닌 폴더에서도 시작하며, 쓰기 자식에는 넘기지 않습니다.
 실행기는 역할 규칙을 할당 앞에 붙이고, 고정된 모델·사고 강도·권한으로 실행하며(`codex exec`, Claude 검토 모델은 `claude -p`),
 호스트의 rollout 또는 transcript 기록을 확인한 뒤 마지막 줄에 JSON 상태를 출력합니다. `--mcp`가 없으면 Codex 자식에는
-`codex mcp list --json`이 보여 주는 서버마다 `-c mcp_servers.<name>.enabled=false`를 넘기고, Claude 자식은
-`--strict-mcp-config`를 유지합니다. 편집 가능한 Claude 자식은 `--tools`와 `--allowedTools`에 `Bash`도 받습니다.
+`codex mcp list --json`이 보여 주는 서버마다 `-c mcp_servers.<name>.enabled=false`를 넘기고, stdio 서버에는 자리표시
+`command`를, streamable HTTP 서버에는 자리표시 `url`을 함께 넘깁니다. 설정 파일에 전송 방식이 없는 플러그인 서버를
+끄기만 하면 Codex가 설정을 거부하기 때문입니다. 실행기는 같은 설정으로 서버 목록을 다시 조회해 모든 서버가 꺼졌을
+때만 자식을 시작합니다. 지원하지 않는 전송 방식, 목록 조회 실패, 꺼지지 않은 서버가 있으면 목록 내용을 출력하지 않고
+실행을 멈춥니다. Claude 자식은 `--strict-mcp-config`를 유지합니다. 편집 가능한 Claude 자식은 `--tools`와 `--allowedTools`에 `Bash`도 받습니다.
 가드는 메인 세션이 승인하지 않은 쓰기와 모든 되돌릴 수 없는 작업을 거부합니다.
 자식마다 `HEI5ENBUG_PARENT_SESSION`을 넘겨 메인 세션의 승인을 쓰게 합니다. 읽기 전용 Codex 실행 전에는
 `codex app-server`에 그 폴더의 훅 목록(`hooks/list`)을 묻습니다. 켜져 있고, 동기 실행이며, 신뢰되었거나 관리형이고,

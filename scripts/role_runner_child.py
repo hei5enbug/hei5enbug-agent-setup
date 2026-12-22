@@ -208,23 +208,50 @@ def run_child(
     return stdout
 
 
-def codex_mcp_off(marker: str, cwd: str, timeout: int) -> list[str]:
-    """List the configured Codex MCP servers with the child's environment and return one disabling override for each."""
+# A placeholder for each transport the runner can disable: a plugin's server has no transport entry in the
+# configuration file, so `enabled=false` alone leaves an entry Codex rejects as an invalid transport.
+MCP_PLACEHOLDERS = {"stdio": ("command", "hei5enbug-mcp-disabled"), "streamable_http": ("url", "https://mcp-disabled.invalid/")}
+
+
+def mcp_listing(marker: str, flags: list[str], cwd: str, timeout: int) -> list:
+    """Return `codex mcp list --json` under the given overrides; a failure reports no listing output or stderr."""
     try:
-        listing = run_child(marker, ["codex", "mcp", "list", "--json"], "", cwd, timeout)
-        servers = json.loads(listing)
+        servers = json.loads(run_child(marker, ["codex", *flags, "mcp", "list", "--json"], "", cwd, timeout))
     except RunnerError as error:
-        message = f"Cannot list the Codex MCP servers to turn them off: {error}"
-        raise RunnerError(EXIT_RUN, message, {**error.evidence, "error": message}) from error
+        message = "Cannot list the Codex MCP servers to turn them off"
+        flags = {key: True for key in ("start_failed", "model_unavailable") if error.evidence.get(key) is True}
+        raise RunnerError(EXIT_RUN, message, {**flags, "error": message}) from error
     except json.JSONDecodeError as error:
         raise RunnerError(EXIT_RUN, "The Codex MCP server list is not JSON, so the servers cannot be turned off") from error
     if not isinstance(servers, list):
         raise RunnerError(EXIT_RUN, "The Codex MCP server list is not a list, so the servers cannot be turned off")
-    names = [server.get("name") if isinstance(server, dict) else None for server in servers]
-    for name in names:
-        if not isinstance(name, str) or not MCP_SERVER_NAME.fullmatch(name):
-            raise RunnerError(EXIT_RUN, f"The Codex MCP server name {name!r} cannot be turned off safely")
-    flags: list[str] = []
-    for name in names:
-        flags += ["-c", f"mcp_servers.{name}.enabled=false"]
+    return servers
+
+
+def mcp_off_flags(server: object) -> list[str]:
+    """Return the overrides that disable one listed server with a placeholder of its transport type."""
+    name = server.get("name") if isinstance(server, dict) else None
+    if not isinstance(name, str) or not MCP_SERVER_NAME.fullmatch(name):
+        raise RunnerError(EXIT_RUN, f"The Codex MCP server name {name!r} cannot be turned off safely")
+    transport = server.get("transport")
+    placeholder = MCP_PLACEHOLDERS.get(transport.get("type")) if isinstance(transport, dict) else None
+    if placeholder is None:
+        raise RunnerError(EXIT_RUN, f"The Codex MCP server {name!r} uses a transport the runner cannot turn off safely")
+    key, value = placeholder
+    return ["-c", f"mcp_servers.{name}.enabled=false", "-c", f'mcp_servers.{name}.{key}="{value}"']
+
+
+def codex_mcp_off(marker: str, cwd: str, timeout: int) -> list[str]:
+    """List the Codex MCP servers with the child's environment, return overrides that disable each one, and check
+    under the same overrides that every listed server is disabled before any child starts."""
+    servers = mcp_listing(marker, [], cwd, timeout)
+    flags = [flag for server in servers for flag in mcp_off_flags(server)]
+    if not flags:
+        return flags
+    names = {server["name"] for server in servers}
+    checked = mcp_listing(marker, flags, cwd, timeout)
+    if any(not isinstance(server, dict) or server.get("enabled") is not False for server in checked) or not names <= {
+        server.get("name") for server in checked
+    }:
+        raise RunnerError(EXIT_RUN, "A Codex MCP server stays enabled under the disabling overrides")
     return flags

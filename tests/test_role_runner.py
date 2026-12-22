@@ -153,11 +153,32 @@ def touch_heartbeat(host, session_id):
         (directory / (host + "-" + session_id + "." + event)).touch()
 
 
-if name == "codex" and sys.argv[1:3] == ["mcp", "list"]:
+def mcp_listing(overrides):
+    """Answer like codex mcp list --json: an override disables a server, and disabling a plugin's server without a
+    placeholder of its transport fails like Codex's invalid transport."""
+    servers = json.loads(config.get("mcp_list", json.dumps([
+        {{"name": "aside", "enabled": True, "transport": {{"type": "stdio", "command": "aside-mcp"}}}},
+        {{"name": "datadog", "enabled": True, "transport": {{"type": "streamable_http", "url": "https://example.com/mcp"}}}},
+    ])))
+    if not overrides or not isinstance(servers, list):
+        return servers
+    for server in servers:
+        prefix = "mcp_servers." + str(server.get("name")) + "."
+        keys = {{item[len(prefix):].split("=", 1)[0] for item in overrides if item.startswith(prefix)}}
+        if "enabled" in keys and server.get("origin") == "plugin" and not keys & {{"command", "url"}}:
+            sys.stderr.write("invalid transport in mcp_servers." + server["name"])
+            sys.exit(1)
+        if "enabled" in keys and server["name"] not in config.get("mcp_stays_enabled", []):
+            server["enabled"] = False
+    return servers + config.get("mcp_added_after", [])
+
+
+if name == "codex" and "mcp" in sys.argv and sys.argv[sys.argv.index("mcp") + 1:sys.argv.index("mcp") + 2] == ["list"]:
     if config.get("mcp_exit"):
-        sys.stderr.write("fake mcp failure")
+        sys.stderr.write(config.get("mcp_stderr", "fake mcp failure"))
         sys.exit(config["mcp_exit"])
-    print(config.get("mcp_list", json.dumps([{{"name": "aside", "enabled": True}}, {{"name": "datadog", "enabled": True}}])))
+    overrides = [sys.argv[index + 1] for index, item in enumerate(sys.argv[:sys.argv.index("mcp")]) if item == "-c"]
+    print(json.dumps(mcp_listing(overrides)) if config.get("mcp_list", "[]").startswith(("[", "{{")) else config["mcp_list"])
     sys.exit(0)
 if overlap := config.get("overlap"):
     started = Path(os.environ["FAKE_LOG"] + ".started")
@@ -646,7 +667,13 @@ class RoleRunnerTest(unittest.TestCase):
 
     def executions(self):
         """The logged exec calls, without the MCP listing and the app-server readiness calls."""
-        return [call for call in self.calls() if call["argv"][:2] != ["mcp", "list"] and call["argv"][:1] != ["app-server"]]
+        return [call for call in self.calls() if not self.mcp_listing(call) and call["argv"][:1] != ["app-server"]]
+
+    @staticmethod
+    def mcp_listing(call):
+        """Whether a logged call is a codex mcp list --json call, with or without disabling overrides."""
+        argv = call["argv"]
+        return "mcp" in argv and argv[argv.index("mcp"):argv.index("mcp") + 3] == ["mcp", "list", "--json"]
 
     def app_server_calls(self):
         """The logged hook readiness calls to codex app-server."""
@@ -698,9 +725,13 @@ class RoleRunnerTest(unittest.TestCase):
         return argv + ["--json", "-o", str(output or self.result), "-"]
 
     def mcp_off_flags(self, names=True):
-        """The overrides for the fake's listed servers (True), the given names, or none (False)."""
-        names = ("aside", "datadog") if names is True else (names or ())
-        return [item for name in names for item in ("-c", f"mcp_servers.{name}.enabled=false")]
+        """The overrides for the fake's listed servers (True), the given (name, transport type) pairs, or none (False)."""
+        names = (("aside", "stdio"), ("datadog", "streamable_http")) if names is True else (names or ())
+        placeholder = {"stdio": 'command="hei5enbug-mcp-disabled"', "streamable_http": 'url="https://mcp-disabled.invalid/"'}
+        return [
+            item for name, kind in names
+            for item in ("-c", f"mcp_servers.{name}.enabled=false", "-c", f"mcp_servers.{name}.{placeholder[kind]}")
+        ]
 
     def skills_off_flags(self, sandbox):
         """The override that drops the host skill catalog, which only a read-only Codex run sends."""
@@ -2887,24 +2918,59 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertEqual(names, read_only | writing)
         self.assertEqual(set(), read_only & writing)
 
-    def test_MCP_서버는_목록에서_이름만_읽어_서버마다_enabled_false로_끈다(self):
-        """--mcp 없는 Codex 실행은 codex mcp list --json의 이름마다 mcp_servers.<이름>.enabled=false를 넘기고 빈 매핑은 쓰지 않는다."""
+    def test_MCP_서버는_전송_방식의_자리표시와_함께_끄고_같은_설정으로_꺼졌는지_확인한다(self):
+        """파일 정의와 플러그인 제공 stdio·HTTP 서버를 섞어도 서버마다 enabled=false와 전송 방식에 맞는 자리표시를 넘기고,
+        같은 설정으로 다시 조회해 모두 꺼졌을 때만 자식을 시작하며 실제 설정 값은 인자에 싣지 않는다."""
         # Given
-        config = {"mcp_list": json.dumps([{"name": "aside", "transport": {"command": "secret-command"}}, {"name": "data-dog_2"}])}
+        servers = [
+            {"name": "file-stdio", "enabled": True, "transport": {"type": "stdio", "command": "secret-command"}},
+            {"name": "plugin-stdio", "origin": "plugin", "enabled": True, "transport": {"type": "stdio", "command": "secret-plugin"}},
+            {"name": "plugin_http", "origin": "plugin", "enabled": True, "transport": {"type": "streamable_http", "url": "https://secret.example.com/mcp"}},
+        ]
+        config = {"mcp_list": json.dumps(servers)}
 
         # When
         completed = self.run_runner("scout", config=config)
 
         # Then
         self.assertEqual(0, completed.returncode, completed.stderr)
-        listing = self.calls()[0]
+        flags = self.mcp_off_flags((("file-stdio", "stdio"), ("plugin-stdio", "stdio"), ("plugin_http", "streamable_http")))
+        listing, checked = [call for call in self.calls() if self.mcp_listing(call)]
         self.assertEqual(["mcp", "list", "--json"], listing["argv"])
-        names = ("aside", "data-dog_2")
+        self.assertEqual([*flags, "mcp", "list", "--json"], checked["argv"])
         (execution,) = self.executions()
-        self.assertEqual(self.codex_start_argv(mcp_off=names), execution["argv"])
+        self.assertEqual(self.codex_start_argv(mcp_off=(("file-stdio", "stdio"), ("plugin-stdio", "stdio"), ("plugin_http", "streamable_http"))), execution["argv"])
         for call in (*self.app_server_calls(), execution):
             self.assertNotIn("mcp_servers={}", call["argv"])
-            self.assertNotIn("secret-command", " ".join(call["argv"]))
+            self.assertFalse({"secret-command", "secret-plugin", "secret.example.com"} & set(" ".join(call["argv"]).replace('"', " ").replace("/", " ").split()))
+
+    def test_MCP_서버를_안전하게_끌_수_없으면_자식을_시작하지_않고_값을_드러내지_않는다(self):
+        """지원하지 않는 전송, 끄기 설정 뒤에도 켜진 서버, 새로 나타난 서버, 목록 실패는 자식 없이 종료 코드 3이며 목록이 출력한 비밀을 내지 않는다."""
+        secret = "sk-demo-SECRET-1234"
+        cases = {
+            "unsupported": {"mcp_list": json.dumps([{"name": "odd", "transport": {"type": "websocket", "url": secret}}])},
+            "no transport": {"mcp_list": json.dumps([{"name": "bare", "env": {"TOKEN": secret}}])},
+            "stays enabled": {"mcp_list": json.dumps([{"name": "sticky", "transport": {"type": "stdio", "command": secret}}]), "mcp_stays_enabled": ["sticky"]},
+            "added after": {"mcp_list": json.dumps([{"name": "one", "transport": {"type": "stdio", "command": secret}}]),
+                            "mcp_added_after": [{"name": "late", "enabled": True, "transport": {"type": "stdio", "command": secret}}]},
+            "listing fails": {"mcp_exit": 1, "mcp_stderr": "token=" + secret},
+            "listing not json": {"mcp_list": "token=" + secret},
+        }
+        for label, config in cases.items():
+            with self.subTest(case=label):
+                # Given
+                self.log.unlink(missing_ok=True)
+
+                # When
+                completed = self.run_runner("scout", config=config)
+
+                # Then
+                self.assertEqual(3, completed.returncode, completed.stderr)
+                self.assertEqual([], self.executions())
+                self.assertEqual([], self.app_server_calls())
+                self.assertIn("MCP", completed.stderr)
+                self.assertNotIn(secret, completed.stderr + completed.stdout)
+                self.assertNotIn(secret, " ".join(item for call in self.calls() for item in call["argv"]))
 
     def test_MCP_서버_목록은_자식과_같은_환경으로_조회한다(self):
         """codex mcp list와 hook 점검 app-server는 자식 실행과 같은 역할 표식과 부모 세션 환경을 받는다."""
@@ -2982,7 +3048,7 @@ class RoleRunnerTest(unittest.TestCase):
         """--resume으로 이은 Codex 실행도 목록을 조회해 exec resume에 서버별 끄기 설정을 넘긴다."""
         # Given
         self.beat("codex", THREAD)
-        config = {"mcp_list": json.dumps([{"name": "only"}])}
+        config = {"mcp_list": json.dumps([{"name": "only", "transport": {"type": "stdio"}}])}
 
         # When
         completed = self.run_runner("scout", "--resume", THREAD, config=config)
@@ -2990,8 +3056,8 @@ class RoleRunnerTest(unittest.TestCase):
         # Then
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertEqual(["mcp", "list", "--json"], self.calls()[0]["argv"])
-        self.assertEqual(self.codex_resume_argv(mcp_off=("only",)), self.logged()["argv"])
-        self.assertEqual(["app-server", *self.mcp_off_flags(("only",))], self.app_server_calls()[0]["argv"])
+        self.assertEqual(self.codex_resume_argv(mcp_off=(("only", "stdio"),)), self.logged()["argv"])
+        self.assertEqual(["app-server", *self.mcp_off_flags((("only", "stdio"),))], self.app_server_calls()[0]["argv"])
 
     def test_부모_세션은_자식_환경에_상속값_Claude_Codex_순서로_들어간다(self):
         """HEI5ENBUG_PARENT_SESSION은 기존 값을 유지하고, 없으면 CLAUDECODE와 세션 ID가 있을 때 claude:ID, 그다음 codex:ID이며, 없으면 비워 둔다."""
@@ -3040,7 +3106,7 @@ class RoleRunnerTest(unittest.TestCase):
 
         # Then
         self.assertEqual(0, completed.returncode, completed.stderr)
-        self.assertEqual(["mcp", "app-server", "exec"], [call["argv"][0] for call in self.calls()])
+        self.assertEqual(["mcp", "mcp", "app-server", "exec"], ["mcp" if self.mcp_listing(call) else call["argv"][0] for call in self.calls()])
         (execution,) = self.executions()
         self.assertIn("Find the answer.", execution["stdin"])
         self.assertNotIn("exactly once", execution["stdin"])
@@ -3170,7 +3236,7 @@ class RoleRunnerTest(unittest.TestCase):
     def test_점검과_exec는_같은_MCP_끄기_설정과_환경을_받는다(self):
         """hook 점검 app-server는 exec와 같은 -c mcp_servers 설정, 역할 표식, 부모 세션, 작업 폴더를 받는다."""
         # Given
-        config = {"mcp_list": json.dumps([{"name": "only"}, {"name": "second"}])}
+        config = {"mcp_list": json.dumps([{"name": "only", "transport": {"type": "stdio"}}, {"name": "second", "transport": {"type": "streamable_http"}}])}
         extra = {"HEI5ENBUG_PARENT_SESSION": "claude:parent-9"}
 
         # When
@@ -3180,9 +3246,10 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         (readiness,) = self.app_server_calls()
         (execution,) = self.executions()
-        flags = self.mcp_off_flags(("only", "second"))
+        servers = (("only", "stdio"), ("second", "streamable_http"))
+        flags = self.mcp_off_flags(servers)
         self.assertEqual(["app-server", *flags], readiness["argv"])
-        self.assertEqual(self.codex_start_argv(mcp_off=("only", "second")), execution["argv"])
+        self.assertEqual(self.codex_start_argv(mcp_off=servers), execution["argv"])
         for key in ("role", "parent", "cwd"):
             self.assertEqual(execution[key], readiness[key])
         self.assertEqual(("scout", "claude:parent-9"), (readiness["role"], readiness["parent"]))
@@ -3252,7 +3319,7 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertIn("/hooks", completed.stderr)
 
     def test_승인_가드_스위치_변수는_Codex와_Claude_자식_환경에서_빠지고_나머지_변수는_그대로_전달된다(self):
-        """부모 환경의 두 가드 스위치 변수는 Codex(목록·점검·exec)와 Claude 자식 어디에도 전달되지 않고, 다른 변수는 값 그대로 전달된다."""
+        """부모 환경의 두 가드 스위치 변수는 Codex(목록·끄기 확인 목록·점검·exec)와 Claude 자식 어디에도 전달되지 않고, 다른 변수는 값 그대로 전달된다."""
         # Given
         extra = {
             "HEI5ENBUG_APPROVAL_GUARD": "false", "CLAUDE_PLUGIN_OPTION_APPROVAL_GUARD": "false", "DEMO_PASSTHROUGH": "kept-1",
@@ -3268,7 +3335,7 @@ class RoleRunnerTest(unittest.TestCase):
                 # Then
                 self.assertEqual(0, completed.returncode, completed.stderr)
                 calls = self.calls()
-                self.assertEqual(3 if label == "codex" else 1, len(calls))
+                self.assertEqual(4 if label == "codex" else 1, len(calls))
                 for call in calls:
                     self.assertEqual({None}, set(call["guard_env"].values()))
                     self.assertEqual("kept-1", call["passed"])

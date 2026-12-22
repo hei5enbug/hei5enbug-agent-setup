@@ -151,8 +151,11 @@ Codex gets `-c skills.max_context_tokens=1`, and Claude gets `--disable-slash-co
 a folder that is not a Git repository; a writing child does not. The runner puts the role rules
 before the assignment, runs the role on its pinned model, effort, and permissions (`codex exec`, or `claude -p` for a
 Claude model), checks the host rollout or transcript record, and prints a final JSON status line. Without `--mcp`, a
-Codex child gets `-c mcp_servers.<name>.enabled=false` for every server `codex mcp list --json` names, and a Claude
-child keeps `--strict-mcp-config`. A Claude child that may edit also receives `Bash` in `--tools` and `--allowedTools`;
+Codex child gets `-c mcp_servers.<name>.enabled=false` for every server `codex mcp list --json` names, plus a
+placeholder `command` for a stdio server or `url` for a streamable HTTP server, because Codex rejects a disabled
+plugin server that has no transport in the configuration file. The runner lists the servers again under those
+overrides and starts no child unless every server is disabled; an unsupported transport, a failed listing, or a server
+that stays enabled stops the run without printing the listing. A Claude child keeps `--strict-mcp-config`. A Claude child that may edit also receives `Bash` in `--tools` and `--allowedTools`;
 the guard denies writes the main session has not approved and every irreversible action. Each child receives
 `HEI5ENBUG_PARENT_SESSION` so it can use the main session's approvals. Before a read-only Codex run, the runner asks
 `codex app-server` for the folder's hooks (`hooks/list`). It requires an approval guard `PreToolUse` hook that is

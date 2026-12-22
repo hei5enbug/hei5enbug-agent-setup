@@ -1044,6 +1044,10 @@
           "contains": "cannot be turned off safely"
         },
         {
+          "file": "scripts/role_runner_child.py",
+          "contains": "uses a transport the runner cannot turn off safely"
+        },
+        {
           "file": "skills/orca-plugin-refresh/scripts/refresh_codex_release.py",
           "contains": "contains an unsupported or missing file"
         },
