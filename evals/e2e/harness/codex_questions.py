@@ -76,6 +76,11 @@ def drive(server_in, server_out, prompt: str, model: str, effort: str, sheet: sc
             send({"id": "turn", "method": "turn/start", "params": {
                 "threadId": thread_id, "effort": effort, "input": [{"type": "text", "text": prompt}],
             }})
+        elif method == "error" and params.get("threadId") == thread_id:
+            # A model request error, such as server_overloaded; with willRetry the app-server waits and tries again.
+            error = params.get("error") or {}
+            event("server.error", will_retry=bool(params.get("willRetry")), message=str(error.get("message", "")),
+                  error_kind=str(error.get("codexErrorInfo") or ""))
         elif method == "item/completed" and params.get("threadId") == thread_id:
             item = params["item"]
             if item["type"] == "agentMessage" and item.get("delivery") != "async":

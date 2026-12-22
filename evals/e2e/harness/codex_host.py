@@ -360,7 +360,9 @@ def stream_state(events: list[dict[str, Any]]) -> dict[str, Any]:
     completed = any(event.get("type") == "turn.completed" for event in events)
     errors = [error_text(event) for event in events if event.get("type") in ("turn.failed", "error")]
     limit = next((text[:200] for text in errors if USAGE_LIMIT_PATTERN.search(text)), None)
-    return {"completed": completed, "errors": errors, "usage_limit": limit}
+    retries = [event for event in events if event.get("type") == "server.error" and event.get("will_retry")]
+    retry = f"{retries[-1].get('error_kind') or 'server error'}: {retries[-1].get('message', '')}"[:200] if retries else None
+    return {"completed": completed, "errors": errors, "usage_limit": limit, "server_retry": retry}
 
 
 def load_records(spec: RunSpec, run: dict[str, Any], expected_model: str) -> dict[str, Any]:

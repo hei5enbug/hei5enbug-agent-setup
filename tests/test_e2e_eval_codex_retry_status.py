@@ -1,0 +1,31 @@
+"""A Codex run that times out while the app-server waits to retry a model request is rerun, not graded."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from evals.e2e.harness import codex_host, runner
+from evals.e2e.harness.config import STATUS_COMPLETE, STATUS_INFRA_FAILED, STATUS_TIMED_OUT
+
+RETRY = {"type": "server.error", "will_retry": True, "message": "Server overloaded", "error_kind": "serverOverloaded"}
+FINAL = {"type": "server.error", "will_retry": False, "message": "Server overloaded", "error_kind": "serverOverloaded"}
+
+
+@pytest.mark.parametrize(("stream", "timed_out", "expected"), [
+    pytest.param([RETRY], True, STATUS_INFRA_FAILED, id="재시도 대기 중 시간 초과"),
+    pytest.param([], True, STATUS_TIMED_OUT, id="오류 알림 없는 시간 초과"),
+    pytest.param([FINAL], True, STATUS_TIMED_OUT, id="재시도 없는 오류 뒤 시간 초과"),
+    pytest.param([RETRY, {"type": "turn.completed"}], False, STATUS_COMPLETE, id="재시도 뒤 완료"),
+])
+def test_재시도를_기다리다_끊긴_실행만_인프라_실패로_다시_돌린다(stream, timed_out, expected):
+    """서버가 재시도를 예고한 채 마감에 걸린 실행만 인프라 실패가 되고, 나머지 판정은 그대로다."""
+    # Given
+    state = codex_host.stream_state(stream)
+    proc = SimpleNamespace(timed_out=timed_out, interrupted=False)
+
+    # When
+    status = runner.codex_status(state["completed"], state, proc)
+
+    # Then
+    assert status == expected
+    assert (state["server_retry"] is not None) == (stream[:1] == [RETRY])

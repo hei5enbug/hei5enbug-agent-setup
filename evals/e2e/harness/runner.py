@@ -50,6 +50,14 @@ def decide_status(
     return STATUS_COMPLETE if facts["has_result"] else STATUS_INFRA_FAILED
 
 
+def codex_status(answered: bool, state: dict[str, Any], proc: ProcessResult) -> str:
+    """A Codex run cut off by the deadline while the app-server waited to retry an overloaded or failed model request
+    is an infrastructure failure, not a quality result, so the campaign runs it again."""
+    if proc.timed_out and not answered and not proc.interrupted and state.get("server_retry"):
+        return STATUS_INFRA_FAILED
+    return decide_status({"has_result": answered}, state["usage_limit"], proc.timed_out, proc.interrupted)
+
+
 def contamination_error(facts: dict[str, Any], domain_plugin: dict[str, Any] | None = None) -> str | None:
     if domain_plugin and not metrics.inline_plugin_loaded(facts, domain_plugin):
         return "the required domain glossary plugin was absent from the Claude run"
@@ -371,7 +379,7 @@ def finish_codex_run(
     answered = state["completed"] or any(
         codex_host.payload_of(event).get("type") == "task_complete" for event in (rollouts[0]["events"] if rollouts else []))
     finished = {
-        **run, "status": decide_status({"has_result": answered}, state["usage_limit"], proc.timed_out, proc.interrupted),
+        **run, "status": codex_status(answered, state, proc), "server_retry": state["server_retry"],
         "returncode": proc.returncode, "timed_out": proc.timed_out, "interrupted": proc.interrupted,
         "wall_seconds": proc.wall_seconds,
         "started_at": proc.started_at.isoformat(), "ended_at": proc.ended_at.isoformat(), "session_id": None,

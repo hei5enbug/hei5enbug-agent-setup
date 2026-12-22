@@ -111,3 +111,26 @@ def test_코덱스_채점기는_거절된_비동기_질문도_기록한다():
         ("request_user_input_async", False, '{"accepted":true}'),
         ("request_user_input_async", True, "Ask again with request_user_input."),
     ]
+
+
+def test_서버_오류_알림을_스트림에_남기고_턴을_계속_기다린다(tmp_path, capsys):
+    """재시도를 예고한 app-server 오류 알림은 server.error 사건으로 남고, 그 뒤 턴이 끝나면 정상 종료한다."""
+    # Given
+    sheet = scripted_user.parse_sheet({"question_replies": []})
+    messages = [
+        {"id": "thread", "result": {"thread": {"id": "demo"}}},
+        {"method": "error", "params": {"threadId": "demo", "turnId": "t1", "willRetry": True,
+                                       "error": {"message": "Server overloaded", "codexErrorInfo": "serverOverloaded"}}},
+        {"method": "turn/completed", "params": {"threadId": "demo", "turn": {"status": "completed"}}},
+    ]
+
+    # When
+    status = codex_questions.drive(io.StringIO(), map(json.dumps, messages), "demo", "demo-model", "high", sheet,
+                                   tmp_path / "user.jsonl")
+
+    # Then
+    events = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert status == 0
+    assert {"type": "server.error", "will_retry": True, "message": "Server overloaded",
+            "error_kind": "serverOverloaded"} in events
+    assert events[-1] == {"type": "turn.completed"}
