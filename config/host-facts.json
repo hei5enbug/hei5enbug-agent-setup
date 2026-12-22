@@ -1709,6 +1709,21 @@
       ]
     },
     {
+      "id": "codex-posttooluse-output-text",
+      "host": "codex",
+      "kind": "host-fact",
+      "statement": "Codex 0.179.0 sends a Bash PostToolUse hook the command's output text as tool_response, with no exit code or chunk header.",
+      "doc_url": "https://developers.openai.com/codex/hooks",
+      "quote": "Local evidence: a capture-only plugin hook in Codex 0.179.0 received tool_response \"Preparing worktree (new branch 'demo-v')\\nHEAD is now at afc5feb init\\n\" for `git worktree add` and \"Already up to date.\\n\" for `git pull --ff-only`, with tool_use_id values such as exec-<uuid>.",
+      "verified_on": "2026-12-22",
+      "lines": [
+        {
+          "file": "scripts/orca_cleanup_state.py",
+          "contains": "Codex 0.179.0 sends only the output text, with no exit code"
+        }
+      ]
+    },
+    {
       "id": "claude-mod-composer-events",
       "host": "claude",
       "kind": "host-fact",

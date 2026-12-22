@@ -158,15 +158,19 @@ class World:
         git(clone, "push", "-q", "origin", base)
         assert git(clone, "rev-parse", base) == git(clone, "rev-parse", f"origin/{base}")
 
-    def git_tool(self, *arguments, cwd=None, registered=False):
+    def git_tool(self, *arguments, cwd=None, registered=False, codex_text=False):
+        """Run a Git command between its PreToolUse and PostToolUse hooks. `codex_text` sends the response the way
+        Codex 0.179.0 does: the command's output text alone, with no chunk header and no exit code."""
         cwd = cwd or self.repo
         command = shlex.join(["git", *arguments])
         tool = {"tool_name": "Bash", "tool_input": {"command": command}, "tool_use_id": f"git-{command}"}
-        pre = self.fire("PreToolUse", cwd=cwd, registered=registered, **tool)
+        host = {"PLUGIN_ROOT": str(REPO_ROOT)} if codex_text else None
+        pre = self.fire("PreToolUse", cwd=cwd, registered=registered, env=host, **tool)
         assert pre.code == 0 and pre.output.get("hookSpecificOutput", {}).get("permissionDecision") != "deny", pre
         done = subprocess.run(["git", *arguments], cwd=cwd, capture_output=True, text=True)
-        self.fire("PostToolUse", cwd=cwd, registered=registered, **tool, tool_response={
-            "output": f"Chunk ID: demo\nProcess exited with code {done.returncode}\nOutput:\n{done.stdout}"})
+        response = done.stdout + done.stderr if codex_text else {
+            "output": f"Chunk ID: demo\nProcess exited with code {done.returncode}\nOutput:\n{done.stdout}"}
+        self.fire("PostToolUse", cwd=cwd, registered=registered, env=host, **tool, tool_response=response)
         return done
 
     def present(self, wt: dict) -> bool:
@@ -1413,6 +1417,32 @@ def test_푸시_직후_Stop_없이_소유한_병합된_Git_전용_작업트리�
     assert not created.exists() and not git(world.repo, "branch", "--list", "feature/demo-p")
     assert not git(world.repo, "worktree", "list", "--porcelain").count("demo-p")
     assert world.result()["entries"]["1"]["state"] == "removed"
+
+
+def test_코덱스가_출력_글만_넘겨도_만든_작업트리를_기록하고_푸시_직후_제거한다(world):
+    """Codex 0.179.0은 PostToolUse에 명령 출력 글만 넘긴다. 그래도 생성을 기록하고 단계 종료 명령 직후 정리한다."""
+    # given
+    created = world.work / "demo-p"
+    assert world.git_tool("worktree", "add", str(created), "-b", "feature/demo-p", "main", codex_text=True).returncode == 0
+    # when
+    assert world.git_tool("push", "origin", "main", codex_text=True).returncode == 0
+    world.wait_run()
+    # then
+    assert not created.exists() and not git(world.repo, "branch", "--list", "feature/demo-p")
+    assert world.result()["entries"]["1"]["state"] == "removed"
+
+
+def test_코덱스_출력_글만_있는_실패한_생성은_기록하지_않는다(world):
+    """실패한 생성은 출력 글만 넘어와도 Git 상태 확인에서 걸러져 기록되지 않는다."""
+    # given
+    taken = world.work / "demo-q"
+    taken.mkdir()
+    (taken / "keep.txt").write_text("demo\n", encoding="utf-8")
+    # when
+    done = world.git_tool("worktree", "add", str(taken), "-b", "feature/demo-q", "main", codex_text=True)
+    # then
+    assert done.returncode != 0
+    assert (taken / "keep.txt").exists()
 
 
 def test_같은_푸시_이벤트를_되풀이해도_두_번째는_아무것도_하지_않고_오류도_없다(world):

@@ -122,6 +122,10 @@ def successful_git_tool(event: dict, *, claude: bool) -> bool:
     if isinstance(response, str) and response.startswith("Chunk ID:"):
         header = re.split(r"\n(?:Final output|Output):\n", response, maxsplit=1)[0]
         return bool(re.search(r"(?m)^Process exited with code 0$", header))
+    if not claude and isinstance(event.get("tool_response"), str):
+        # Codex 0.179.0 sends only the output text, with no exit code. The command counts as finished:
+        # confirm_git_creation checks the new worktree in Git, and the cleanup run checks every item again.
+        return True
     return claude and isinstance(event.get("tool_response"), dict) and isinstance(
         event["tool_response"].get("stdout"), str)
 
