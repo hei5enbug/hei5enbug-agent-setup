@@ -86,6 +86,15 @@ error. The feedback tells the session to use the question tool for a pending dec
 conversation already settles it. On Claude Code, the hook returns `additionalContext` with the feedback.
 On Codex, it returns `decision: "block"` to request a continuation. The reply may already be visible.
 
+On Codex, the `Stop` hook also blocks a reply that does not end in a question when the turn's latest blocking question
+returned without the user's answer: an empty, automatic, timed-out, accepted, or queued result, or a partial answer.
+It covers a direct `request_user_input` call and one wrapped in a code-mode `exec` cell, including the `wait` call that
+returns the cell's output. A wrapped call counts as answered only through Codex's verified answer record, because the
+cell's printed output is script text. The feedback names the question ids still unanswered and asks for those again
+with `request_user_input`. A user message starts a new turn and ends the wait, and a tool error keeps the existing
+one-time question in the final reply. The `PreToolUse` matcher also accepts the `message_user__` names of the question
+tools.
+
 ## Code comment check
 
 The shared `UserPromptSubmit` hook records the Git baseline and which Python paths already have changes.

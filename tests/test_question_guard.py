@@ -350,3 +350,115 @@ def test_exec_질문에_실제로_답을_받으면_앞선_미응답을_대체한
         assert "only sends" in output["additionalContext"]
     else:
         assert output["permissionDecision"] == "deny"
+
+
+def wrapped_dialog(number, result='{"answers":{}}', ids=("cleanup_scope",)):
+    """A Codex code-mode cell that calls the blocking question, reports a running cell, and a wait that returns."""
+    questions = ",".join(f'{{header:"Scope",id:"{item}",question:"Remove demo-a?",options:[]}}' for item in ids)
+    call, wait = f"call_exec_{number}", f"call_wait_{number}"
+    return [
+        codex_item("custom_tool_call", name="exec", call_id=call,
+                   input=f"text(await tools.message_user__request_user_input({{questions:[{questions}]}}));"),
+        codex_item("custom_tool_call_output", call_id=call, output=f"Script running with cell ID {number}\nWall time 31.0 seconds\nOutput:\n"),
+        codex_item("function_call", name="wait", call_id=wait, arguments=json.dumps({"cell_id": str(number), "yield_time_ms": 1000})),
+        codex_item("function_call_output", call_id=wait, output=[
+            {"type": "input_text", "text": "Script completed\nWall time 0.0 seconds\nOutput:\n"},
+            {"type": "input_text", "text": result},
+        ]),
+    ]
+
+
+def verified_receipt(number):
+    return {"type": "retained_context", "payload": {
+        "type": "verified_answer", "turn_id": "demo-turn", "call_id": f"exec-demo-{number}",
+        "questions": [{"question": "Remove demo-a?", "answer": "Keep it"}], "acceptance_order": 1,
+    }}
+
+
+def test_감싼_질문이_빈_답을_세_번_돌려주면_서술문으로도_턴을_끝내지_못하고_확인된_답에서야_끝난다(tmp_path):
+    """exec로 감싼 차단 질문이 매번 빈 답을 돌려주면 서술문 최종 답도 막아 같은 도구로 다시 묻게 하고, 비동기 질문도 막는다.
+    네 번째 호출에 확인된 답이 들어오면 그때 턴을 끝낼 수 있다."""
+    tool = "request_user_input"
+    entries = [prompt(tool)]
+    for attempt in range(1, 4):
+        # Given
+        entries += wrapped_dialog(attempt)
+        path = tmp_path / "session.jsonl"
+        path.write_text("\n".join(map(json.dumps, entries)) + "\n", encoding="utf-8")
+
+        # When
+        output = stop(tmp_path, tool, entries, "Select an option in the dialog to continue.")
+        pre = json.loads(run_event(tmp_path, {"hook_event_name": "PreToolUse", "tool_name": "request_user_input_async",
+                                               "transcript_path": str(path)}, env={"PLUGIN_ROOT": str(ROOT)}))
+
+        # Then
+        reason = stop_reason(tool, output)
+        assert "`request_user_input`" in reason and "`cleanup_scope`" in reason
+        assert pre["hookSpecificOutput"]["permissionDecision"] == "deny"
+        entries.append(feedback(tool, reason))
+
+    # Given
+    answered = wrapped_dialog(4, '{"answers":{"cleanup_scope":{"answers":["Keep it"]}}}')
+    entries += [*answered[:2], verified_receipt(4), *answered[2:]]
+
+    # When
+    output = stop(tmp_path, tool, entries, "Kept demo-a and removed the rest.")
+
+    # Then
+    assert output == ""
+
+
+def test_직접_질문의_두_답_중_하나만_오면_빠진_질문만_다시_묻고_채팅_답이_오면_끝난다(tmp_path):
+    """두 질문 중 하나만 답을 받으면 빠진 질문 id만 다시 묻게 하고, 사용자가 채팅으로 답한 다음 턴은 막지 않는다."""
+    # Given
+    tool = "request_user_input"
+    questions = [{**checklist_question(tool), "id": "demo_scope"}, {**checklist_question(tool), "id": "demo_backup"}]
+    output = json.dumps({"answers": {"demo_scope": {"answers": ["Keep both"]}, "demo_backup": {"answers": []}}})
+    call = [codex_item("function_call", call_id="call-1", name=tool, arguments=json.dumps({"questions": questions})),
+            codex_item("function_call_output", call_id="call-1", output=output)]
+    chat = codex_item("message", role="user", content=[{"type": "input_text", "text": "Back it up first."}])
+
+    # When
+    partial = stop(tmp_path, tool, [prompt(tool), *call], "I will wait for the backup choice.")
+    settled = stop(tmp_path, tool, [prompt(tool), *call, chat], "Backed up demo-a and removed it.")
+
+    # Then
+    reason = stop_reason(tool, partial)
+    assert "`demo_backup`" in reason and "`demo_scope`" not in reason and "only those questions" in reason
+    assert settled == ""
+
+
+@pytest.mark.parametrize("case", ["cancelled", "wrapped error", "still running"])
+def test_취소나_감싼_호출의_실제_오류는_대기를_끝내고_오류는_본문_질문을_허용한다(tmp_path, case):
+    """사용자가 취소한 다음 턴, 감싼 호출의 실제 오류, 아직 실행 중인 셀은 턴 종료를 막지 않는다."""
+    # Given
+    tool = "request_user_input"
+    entries = [prompt(tool), *wrapped_dialog(1)]
+    text = "Stopped without removing anything."
+    if case == "cancelled":
+        entries.append(codex_item("message", role="user", content=[{"type": "input_text", "text": "Cancel this task."}]))
+    if case == "wrapped error":
+        entries[-1]["payload"]["output"] = [{"type": "input_text", "text": "Script error:\nrequest_user_input failed: closed"}]
+        text = FINAL_QUESTION
+    if case == "still running":
+        entries = entries[:2]
+
+    # When
+    output = stop(tmp_path, tool, entries, text)
+
+    # Then
+    assert output == ""
+
+
+def test_네임스페이스가_붙은_질문_도구도_같은_훅으로_검사한다():
+    """Codex 코드 모드의 message_user__ 접두사 질문 도구도 질문 훅 matcher에 걸린다."""
+    # Given
+    hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+    matcher = next(entry["matcher"] for entry in hooks if "question_guard.py" in json.dumps(entry))
+
+    # When
+    matched = [tool for tool in ("message_user__request_user_input", "message_user__request_user_input_async")
+               if re.search(matcher, tool)]
+
+    # Then
+    assert len(matched) == 2

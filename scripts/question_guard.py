@@ -28,6 +28,16 @@ STOP_REASON = (
     "If the work still needs the user's decision, ask with `{tool}` and retry after each unanswered call. "
     "Ask in the final reply and end the turn only if the blocking tool returns an error."
 )
+UNANSWERED_REASON = (
+    "The blocking question returned without the user's answer{which}. Continue if the conversation already settles the "
+    "decision, as when the user answered, cancelled, or replaced it. Otherwise ask {target} again with "
+    "`request_user_input` and wait for the answer; do not end the turn, send `request_user_input_async`, or treat the "
+    "silence as consent."
+)
+WRAPPED_QUESTION = re.compile(r"\b(?:\w+__)?request_user_input\s*\(")
+WRAPPED_ID = re.compile(r"""\bid\s*:\s*["'`]([^"'`]+)["'`]""")
+RUNNING_CELL = re.compile(r"^Script running with cell ID (\S+)")
+TOOL_PREFIX = "message_user__"
 ASYNC_NOTE = "This call only sends the question. Use `request_user_input` for a decision the work waits on."
 ASYNC_DENIAL = "The last blocking question returned without a user answer. Ask again with `request_user_input`."
 
@@ -55,6 +65,8 @@ def free_form_label(tool_input: object) -> str | None:
 
 def handle_pre_tool_use(event: dict) -> dict | None:
     tool_name = event.get("tool_name")
+    if isinstance(tool_name, str):
+        tool_name = tool_name.removeprefix(TOOL_PREFIX)
     if tool_name == ASYNC_TOOL:
         if latest_outcome(event.get("transcript_path"), claude=False) == "unanswered":
             return deny(ASYNC_DENIAL)
@@ -142,10 +154,21 @@ def claude_outcome(entries: list[dict]) -> str | None:
     return outcome
 
 
-def codex_result(output: object) -> str:
+def output_text(output: object) -> object:
     if isinstance(output, list):
-        output = "\n".join(part["text"] for part in output
-                           if isinstance(part, dict) and isinstance(part.get("text"), str))
+        return "\n".join(part["text"] for part in output if isinstance(part, dict) and isinstance(part.get("text"), str))
+    return output
+
+
+def answered_ids(output: object) -> set[str]:
+    answers = output.get("answers") if isinstance(output, dict) else None
+    return {key for key, item in answers.items() if isinstance(item, dict) and isinstance(item.get("answers"), list)
+            and any(map(has_answer, item["answers"]))} if isinstance(answers, dict) else set()
+
+
+def codex_result(output: object, asked: frozenset[str] = frozenset()) -> tuple[str, frozenset[str]]:
+    """Classify a direct question result and name the asked questions it left without an answer."""
+    output = output_text(output)
     if isinstance(output, str):
         try:
             output = json.loads(output)
@@ -153,19 +176,39 @@ def codex_result(output: object) -> str:
             error_text = output.strip().casefold()
             if error_text.startswith(("error:", "failed to ", "request_user_input is unavailable",
                                       "request_user_input can only", "request_user_input was cancelled")):
-                return "error"
-            return "unanswered"
+                return "error", frozenset()
+            return "unanswered", asked
     if isinstance(output, dict):
         if any(output.get(status) for status in ("automatic", "timed_out", "timeout", "accepted", "queued")):
-            return "unanswered"
+            return "unanswered", asked
         if output.get("error"):
-            return "error"
-    answers = output.get("answers") if isinstance(output, dict) else None
-    if not isinstance(answers, dict):
-        return "unanswered"
-    answered = any(any(map(has_answer, item["answers"])) for item in answers.values()
-                   if isinstance(item, dict) and isinstance(item.get("answers"), list))
-    return "answered" if answered else "unanswered"
+            return "error", frozenset()
+    answered = answered_ids(output)
+    missing = asked - answered
+    if answered and not missing:
+        return "answered", frozenset()
+    return "unanswered", missing if answered else asked
+
+
+def wrapped_result(output: object, asked: frozenset[str]) -> tuple[str, frozenset[str]] | None:
+    """Classify the output of a code-mode cell that called the blocking question: None while it still runs. Only a
+    verified answer record settles a wrapped question, because the cell's printed output is script text."""
+    text = output_text(output)
+    if not isinstance(text, str) or RUNNING_CELL.match(text):
+        return None
+    if text.startswith(("Script failed", "Script error")):
+        return "error", frozenset()
+    status, missing = codex_result(text.split("Output:", 1)[-1].strip(), asked)
+    return (status, missing) if status == "error" else ("unanswered", missing or asked)
+
+
+def question_ids(arguments: object) -> frozenset[str]:
+    try:
+        questions = json.loads(arguments).get("questions") if isinstance(arguments, str) else None
+    except (ValueError, AttributeError):
+        return frozenset()
+    return frozenset(item["id"] for item in questions if isinstance(item, dict) and isinstance(item.get("id"), str)) \
+        if isinstance(questions, list) else frozenset()
 
 
 def verified_exec_answer(entry: dict) -> tuple[str, list[dict]] | None:
@@ -181,39 +224,76 @@ def verified_exec_answer(entry: dict) -> tuple[str, list[dict]] | None:
     return (call_id, answered) if answered else None
 
 
-def codex_outcome(entries: list[dict]) -> str | None:
+def codex_state(entries: list[dict]) -> tuple[str | None, frozenset[str]]:
+    """Return the outcome of the turn's last blocking question, direct or wrapped in a code-mode cell, and the ids of
+    the questions it left without an answer."""
     latest = outcome = None
+    asked: frozenset[str] = frozenset()
+    missing: frozenset[str] = frozenset()
+    cells: dict[str, str] = {}
+    waits: dict[str, str] = {}
     for entry in entries:
         if (verified := verified_exec_answer(entry)) is not None:
-            latest, outcome = verified[0], "answered"
+            latest, outcome, missing = verified[0], "answered", frozenset()
             continue
         payload = entry.get("payload")
         if entry.get("type") != "response_item" or not isinstance(payload, dict):
             continue
-        kind = payload.get("type")
-        call_id = payload.get("call_id")
+        kind, call_id, name = payload.get("type"), payload.get("call_id"), payload.get("name")
         if not isinstance(call_id, str):
             continue
-        if kind == "function_call" and payload.get("name") == TOOLS[1]:
-            latest, outcome = call_id, None
-        if kind == "function_call_output" and call_id == latest:
-            outcome = codex_result(payload.get("output"))
-    return outcome
+        if kind == "function_call" and name == TOOLS[1]:
+            latest, outcome, asked = call_id, None, question_ids(payload.get("arguments"))
+        elif kind == "custom_tool_call" and name == "exec" and WRAPPED_QUESTION.search(str(payload.get("input", ""))):
+            latest, outcome, asked = call_id, None, frozenset(WRAPPED_ID.findall(str(payload.get("input"))))
+        elif kind == "function_call" and name == "wait" and latest in cells.values():
+            try:
+                cell = str(json.loads(payload.get("arguments") or "{}").get("cell_id"))
+            except (ValueError, AttributeError):
+                continue
+            if cells.get(cell) == latest:
+                waits[call_id] = latest
+        elif kind == "function_call_output" and call_id == latest:
+            outcome, missing = codex_result(payload.get("output"), asked)
+        elif kind in ("custom_tool_call_output", "function_call_output") and latest is not None \
+                and latest in (call_id, waits.get(call_id)):
+            text = output_text(payload.get("output"))
+            if isinstance(text, str) and (running := RUNNING_CELL.match(text)):
+                cells[running.group(1)] = latest
+                continue
+            if (result := wrapped_result(payload.get("output"), asked)) is not None:
+                outcome, missing = result
+    return outcome, missing
 
 
-def latest_outcome(path: object, *, claude: bool) -> str | None:
+def codex_outcome(entries: list[dict]) -> str | None:
+    return codex_state(entries)[0]
+
+
+def latest_state(path: object, *, claude: bool) -> tuple[str | None, frozenset[str]]:
     if not isinstance(path, str) or not path:
-        return None
+        return None, frozenset()
     from language_guard import resolve_from_tail
 
-    def resolve(entries: list[dict]) -> tuple[str | None, bool]:
+    def resolve(entries: list[dict]) -> tuple[tuple[str | None, frozenset[str]], bool]:
         turn, complete = current_claude_turn(entries) if claude else current_codex_turn(entries)
-        return (claude_outcome(turn) if claude else codex_outcome(turn)), complete
+        return ((claude_outcome(turn), frozenset()) if claude else codex_state(turn)), complete
 
     try:
         return resolve_from_tail(path, resolve)
     except OSError:
-        return None
+        return None, frozenset()
+
+
+def latest_outcome(path: object, *, claude: bool) -> str | None:
+    return latest_state(path, claude=claude)[0]
+
+
+def unanswered_reason(missing: frozenset[str]) -> str:
+    if not missing:
+        return UNANSWERED_REASON.format(which="", target="the question")
+    names = ", ".join(f"`{item}`" for item in sorted(missing))
+    return UNANSWERED_REASON.format(which=f" to {names}", target="only those questions")
 
 
 def handle_stop(event: dict) -> dict | None:
@@ -228,8 +308,11 @@ def handle_stop(event: dict) -> dict | None:
     claude = detect_host() == "claude"
 
     try:
+        outcome, missing = latest_state(path, claude=claude)
+        if not claude and outcome == "unanswered":
+            return {"decision": "block", "reason": unanswered_reason(missing)}
         prose = BLOCK_QUOTE.sub("", strip_fenced_code(last_assistant_text(event)))
-        if not prose.rstrip().endswith(("?", "？")) or latest_outcome(path, claude=claude) == "error":
+        if not prose.rstrip().endswith(("?", "？")) or outcome == "error":
             return None
     except OSError:
         return None

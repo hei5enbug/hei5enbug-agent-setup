@@ -47,7 +47,7 @@
         ]
       },
       {
-        "matcher": "^(AskUserQuestion|request_user_input)$|^request_user_input_async$",
+        "matcher": "^(AskUserQuestion|(message_user__)?request_user_input(_async)?)$",
         "hooks": [
           {
             "type": "command",
