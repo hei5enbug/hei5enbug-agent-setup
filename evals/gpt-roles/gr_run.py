@@ -75,7 +75,8 @@ def run_and_verify(argv: list[str], cwd: Path, model: str, effort: str) -> tuple
 
 
 def rollout_of(status: dict[str, Any]) -> Path:
-    value = (status.get("evidence") or {}).get("rollout")
+    evidence = status.get("evidence") or {}
+    value = evidence.get("rollout") or evidence.get("transcript")
     if not isinstance(value, str) or not Path(value).is_file():
         raise CaseError(f"the status line names no readable rollout: {json.dumps(status.get('evidence'))[:200]}")
     return Path(value)
@@ -97,7 +98,7 @@ def run_reviewer_case(case: gr_cases.Case, model: str, work: Path, plugin: Path,
     paths = gr_cases.mr_cases.seed(case.id, work, gr_cases.review_root(case.id))
     result = work / "answer.md"
     status, wall = run_and_verify(runner_argv(plugin, "reviewer", model, case.effort, Path(paths["prompt"]), result,
-                                          user_requested=model in gr_core.ASTRA_CANDIDATES), Path(paths["repo"]), model, case.effort)
+                                          user_requested=model in (*gr_core.ASTRA_CANDIDATES, *gr_core.CLAUDE_CANDIDATES)), Path(paths["repo"]), model, case.effort)
     rollout = rollout_of(status)
     failures, grade = gr_cases.mr_failures(case.id, result.read_text(encoding="utf-8"))
     return finish(case, model, rep, failures, gr_core.rollout_cost(rollout, model), wall, rollout.as_posix(), {"grade": grade})
@@ -161,7 +162,8 @@ def prepare_design(case: gr_cases.DesignCase, model: str, work: Path, plugin: Pa
     gr_worker_cases.git(repo, "init", "-q", "-b", "main")
     assignment.write_text(case.assignment, encoding="utf-8")
     instructions.write_text(DESIGN_INSTRUCTIONS, encoding="utf-8")
-    argv = runner_argv(plugin, "design", model, case.effort, assignment, result, ("--instructions", str(instructions)), user_requested=True)
+    extra = ("--instructions", str(instructions), *(("--add-dir", str(repo)) if model in gr_core.CLAUDE_CANDIDATES else ()))
+    argv = runner_argv(plugin, "design", model, case.effort, assignment, result, extra, user_requested=True)
     return argv, repo, result
 
 

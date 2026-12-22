@@ -24,15 +24,19 @@ SOL_CANDIDATES = ("gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna")
 LUNA_CANDIDATES = ("gpt-5.6-luna", "gpt-6-luna")
 ASTRA_CANDIDATES = ("gpt-6-astra", "gpt-6.2-astra", "gpt-6.3-astra")
 WORKER_CANDIDATES = tuple(dict.fromkeys(SOL_CANDIDATES + LUNA_CANDIDATES))
-ALL_CANDIDATES = WORKER_CANDIDATES + ASTRA_CANDIDATES
-EFFORTS = ("high", "xhigh", "max")
+CLAUDE_CANDIDATES = ("claude-haiku-5-5", "claude-sonnet-5-5", "claude-sonnet-5-6", "claude-opus-5-5", "claude-opus-5-6")
+ALL_CANDIDATES = WORKER_CANDIDATES + ASTRA_CANDIDATES + CLAUDE_CANDIDATES
+EFFORTS = ("medium", "high", "xhigh", "max")
 MAX_EFFORT_MODELS = (*ASTRA_CANDIDATES, "gpt-6.1-terra", "gpt-6.2-sol")
 EXTRA_RUNNER_MODELS = ALL_CANDIDATES
 RESULT_KEYS = ("role", "case", "model", "effort", "rep", "passed", "failures", "cost_usd", "wall_seconds", "rollout")
 
 
 def allowed_efforts(model: str) -> tuple[str, ...]:
-    return EFFORTS if model in MAX_EFFORT_MODELS else EFFORTS[:-1]
+    """Claude candidates also run at medium, the lowest effort the 5.6 comparison allows; GPT candidates start at high."""
+    if model in CLAUDE_CANDIDATES:
+        return EFFORTS[:-1]
+    return EFFORTS[1:] if model in MAX_EFFORT_MODELS else EFFORTS[1:-1]
 
 
 def plugin_copy(out: Path, ref: str = "HEAD", extra_models: tuple[str, ...] = EXTRA_RUNNER_MODELS) -> Path:
@@ -90,9 +94,39 @@ def read_events(path: Path) -> list[dict[str, Any]]:
     return events
 
 
+def claude_transcript_cost(path: Path, model: str) -> float:
+    """List-price cost of a Claude Code transcript: one usage per API message id. A message of another model is an error."""
+    usages: dict[str, dict[str, Any]] = {}
+    for event in read_events(path):
+        message = event.get("message") or {}
+        if event.get("type") != "assistant" or not message.get("usage") or not message.get("model"):
+            continue
+        if message["model"] not in (model, "<synthetic>"):
+            raise ValueError(f"{path} answered with {message['model']}, expected {model}")
+        if message["model"] == model:
+            usages[message.get("id") or event.get("uuid")] = message["usage"]
+    if not usages:
+        raise ValueError(f"{path} holds no priced assistant message")
+    total = 0.0
+    for used in usages.values():
+        cache = used.get("cache_creation") or {}
+        one_hour = int(cache.get("ephemeral_1h_input_tokens", 0))
+        written = int(used.get("cache_creation_input_tokens", 0))
+        price = pricing.claude_cost(model, {
+            "input": used.get("input_tokens", 0), "output": used.get("output_tokens", 0),
+            "cache_read": used.get("cache_read_input_tokens", 0), "cache_write_1h": one_hour,
+            "cache_write_5m": cache.get("ephemeral_5m_input_tokens", max(written - one_hour, 0))})
+        if price is None:
+            raise ValueError(f"{model} has no listed price in harness/pricing.py")
+        total += price
+    return round(total, 6)
+
+
 def rollout_cost(path: Path, model: str) -> float:
-    """List-price cost of every request in a Codex rollout. A request the rollout labels with another model, or a model
+    """List-price cost of every request in a Codex rollout, or of a Claude Code transcript for a Claude candidate. A request the rollout labels with another model, or a model
     without a listed price, is an error: the comparison never records a cost it cannot price."""
+    if model in CLAUDE_CANDIDATES:
+        return claude_transcript_cost(path, model)
     total = 0.0
     requests = usage.codex_requests(read_events(path))
     if not requests:

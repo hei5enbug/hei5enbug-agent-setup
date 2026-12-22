@@ -22,6 +22,7 @@ from harness.measure_lock import hold
 
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5")
+RUNNABLE = (*MODELS, "claude-sonnet-5-6", "claude-opus-5-6")
 CHECK = "python3 -m pytest -q -p no:cacheprovider"
 
 
@@ -51,8 +52,8 @@ def claude_cost(status: dict) -> float:
     return round(total, 6)
 
 
-def run(case: str, model: str, rep: int, out: Path) -> dict:
-    name = f"worker__{case}__{model}__high__r{rep}"
+def run(case: str, model: str, rep: int, out: Path, effort: str = "high") -> dict:
+    name = f"worker__{case}__{model}__{effort}__r{rep}"
     work = out / "work" / name
     result_path = out / "results" / f"{name}.json"
     if result_path.is_file():
@@ -62,13 +63,13 @@ def run(case: str, model: str, rep: int, out: Path) -> dict:
     repo.mkdir(exist_ok=True)
     base = gr_worker_cases.seed(case, repo)
     assignment = work / "assignment.md"
-    assignment.write_text(sol_migration_run.fielded_assignment(model, "high")(case)
+    assignment.write_text(sol_migration_run.fielded_assignment(model, effort)(case)
                           + f"\nRun the visible tests with exactly `{CHECK}`.\n", encoding="utf-8")
     plan = work / "remote-plan.json"
     plan.write_text(json.dumps({"placement": "local",
                                 "commands": [{"command": CHECK, "kind": "test", "placement": "local"}]}))
     argv = [sys.executable, str(ROOT / "scripts/role_runner.py"), "implementation", "--host", "claude",
-            "--user-requested", "--model", model, "--effort", "high", "--instructions", str(ROOT / "agents/worker.md"),
+            "--user-requested", "--model", model, "--effort", effort, "--instructions", str(ROOT / "agents/worker.md"),
             "--assignment", str(assignment), "--result", str(work / "result.md"), "--add-dir", str(repo),
             "--remote-plan", str(plan)]
     done, wall = gr_core.run_timed(argv, repo)
@@ -76,7 +77,7 @@ def run(case: str, model: str, rep: int, out: Path) -> dict:
     (work / "runner-stderr.txt").write_text(done.stderr, encoding="utf-8")
     status = json.loads(done.stdout.strip().splitlines()[-1]) if done.stdout.strip() else {}
     failures, _ = gr_worker_cases.grade(case, repo, base)
-    row = {"role": "worker", "case": case, "model": model, "effort": "high", "rep": rep,
+    row = {"role": "worker", "case": case, "model": model, "effort": effort, "rep": rep,
            "passed": not failures and status.get("exit") == 0 and status.get("verified") is True,
            "failures": failures, "runner_exit": status.get("exit"), "verified": status.get("verified"),
            "host_model": status.get("model"), "host_effort": status.get("effort"),
@@ -91,6 +92,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--models", default=",".join(MODELS))
     parser.add_argument("--cases", default=",".join(sol_migration_run.WORKER_CASES))
+    parser.add_argument("--effort", default="high", choices=("medium", "high", "xhigh"))
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--parallel", type=int, default=1)
     args = parser.parse_args()
@@ -104,7 +106,7 @@ def main() -> int:
     def one(unit: tuple[str, str, int]) -> None:
         case, model, rep = unit
         print(json.dumps({"starting": unit, "at": time.strftime("%H:%M:%S")}), flush=True)
-        row = run(case, model, rep, args.out)
+        row = run(case, model, rep, args.out, args.effort)
         print(json.dumps({k: row[k] for k in ("case", "model", "rep", "passed", "failures", "runner_exit",
                                                "host_model", "cost_usd", "wall_seconds")}, ensure_ascii=False),
               flush=True)

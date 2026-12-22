@@ -1,4 +1,7 @@
-"""Run one prompt on a model through its host CLI with plugins and tools off and effort high."""
+"""Run one prompt on a model through its host CLI with plugins and tools off and effort high.
+
+Hosts: `codex`, `claude`, `agy` (the Antigravity CLI, signed in beforehand), and `external`, whose drafts another tool
+writes into the drafts folder before the run; the runner never starts an external writer."""
 
 from __future__ import annotations
 
@@ -10,13 +13,13 @@ from pathlib import Path
 
 EFFORT = "high"
 PLUGIN_OFF_SETTINGS = {"enabledPlugins": {"hei5enbug-agent-setup@hei5enbug": False}}
-HOSTS = ("codex", "claude")
+HOSTS = ("codex", "claude", "agy", "external")
 
 
 def parse_spec(spec: str) -> tuple:
     host, _, model = spec.partition(":")
     if host not in HOSTS or not model:
-        raise ValueError(f"model spec must look like codex:<model id> or claude:<model id>, got {spec!r}")
+        raise ValueError(f"model spec must look like <host>:<model id> with host one of {', '.join(HOSTS)}, got {spec!r}")
     return host, model
 
 
@@ -78,7 +81,34 @@ def run_claude(model: str, prompt: str, out: Path, tag: str, timeout: int) -> di
             "cost": payload.get("total_cost_usd"), "model_ok": model in used, "model_usage_keys": used}
 
 
+def run_agy(model: str, prompt: str, out: Path, tag: str, timeout: int) -> dict:
+    """One headless Antigravity turn in the empty work folder; the model slug carries its effort, such as `-high`."""
+    command = ["agy", "-p", prompt, "--model", model, "--output-format", "json", "--print-timeout", f"{timeout}s",
+               "--disable-slash-commands"]
+    started = time.time()
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=timeout + 60, cwd=out / "work")
+    except (subprocess.TimeoutExpired, OSError) as error:
+        return {"ok": False, "err": repr(error), "secs": time.time() - started}
+    secs = time.time() - started
+    (out / "raw" / f"{tag}.json").write_text(done.stdout + "\n" + done.stderr, encoding="utf-8")
+    try:
+        payload = json.loads(done.stdout.strip().splitlines()[-1])
+    except (json.JSONDecodeError, IndexError):
+        return {"ok": False, "err": f"rc={done.returncode} unparsable {done.stderr[-300:]}", "secs": secs}
+    if payload.get("status") != "SUCCESS" or not str(payload.get("response") or "").strip():
+        return {"ok": False, "err": f"rc={done.returncode} {payload.get('status')} {str(payload.get('error'))[:300]}", "secs": secs}
+    return {"ok": True, "text": str(payload["response"]).strip(), "secs": secs, "usage": payload.get("usage"),
+            "cost": None, "model_ok": True}
+
+
+def run_external(model: str, prompt: str, out: Path, tag: str, timeout: int) -> dict:
+    return {"ok": False, "err": f"no draft from the external writer {model}; write it before the run", "secs": 0.0}
+
+
+RUNNERS = {"codex": run_codex, "claude": run_claude, "agy": run_agy, "external": run_external}
+
+
 def run_model(spec: str, prompt: str, out: Path, tag: str, timeout: int = 900) -> dict:
     host, model = parse_spec(spec)
-    runner = run_codex if host == "codex" else run_claude
-    return runner(model, prompt, out, tag, timeout)
+    return RUNNERS[host](model, prompt, out, tag, timeout)

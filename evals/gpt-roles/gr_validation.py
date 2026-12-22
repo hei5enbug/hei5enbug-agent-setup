@@ -107,7 +107,10 @@ def run_case(case: gr_cases.Case, model: str, work: Path, plugin: Path, rep: int
     if before != after:
         failures.append("original repository changed")
     if case.role == "qa":
-        calls = [event.get("payload", {}) for event in gr_core.read_events(rollout) if event.get("type") == "response_item"]
+        events = gr_core.read_events(rollout)
+        calls = [event.get("payload", {}) for event in events if event.get("type") == "response_item"]
+        calls += [{"type": "tool_call", "input": block.get("input")} for event in events if event.get("type") == "assistant"
+                  for block in (event.get("message") or {}).get("content") or [] if isinstance(block, dict) and block.get("type") == "tool_use"]
         if not any(str(call.get("type", "")).endswith("_call") and "pytest" in str(call.get("arguments", call.get("input", ""))) for call in calls):
             failures.append("no test command in the QA rollout")
     return gr_run.finish(case, model, rep, failures, gr_core.rollout_cost(rollout, model), wall,
