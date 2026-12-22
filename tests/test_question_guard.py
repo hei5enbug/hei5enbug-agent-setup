@@ -499,3 +499,31 @@ def test_작업_도중_사용자가_취소를_보내면_미응답_질문의_대�
 
     # Then
     assert output == ""
+
+
+@pytest.mark.parametrize(("questions", "recorded", "pending"), [
+    pytest.param('{header:"Scope",id:"demo_scope",question:"Remove demo-a?",options:[{label:"Remove",description:"Drop it"}]},'
+                 '{header:"Backup",id:"demo_backup",question:"Keep a backup?",options:[{label:"Keep",description:"Save it"}]}',
+                 ["Remove demo-a? Remove: Drop it"], "demo_backup", id="선택지 객체가 있는 두 질문 중 하나만 답함"),
+    pytest.param('{"id":"demo_a","question":"Remove it?","options":[]},{"id":"demo_b","question":"Remove it?","options":[]}',
+                 ["Remove it? Yes"], "demo_a|demo_b", id="따옴표 키와 같은 문구의 두 질문에 답 하나"),
+    pytest.param('{id:"demo_short",question:"Remove it?",options:[]},{id:"demo_long",question:"Remove it? Also the branch",options:[]}',
+                 ["Remove it? Also the branch Yes"], "demo_short", id="한 질문이 다른 질문의 앞부분"),
+])
+def test_확인된_답_하나는_감싼_질문_하나만_채운다(tmp_path, questions, recorded, pending):
+    """선택지 객체나 따옴표 키가 있어도 질문 객체를 읽고, 확인된 답 하나는 가장 길게 맞는 질문 하나만 채운다."""
+    # Given
+    tool = "request_user_input"
+    call = codex_item("custom_tool_call", name="exec", call_id="call_exec_1",
+                      input=f"text(await tools.message_user__request_user_input({{questions:[{questions}]}}));")
+    receipt = {"type": "retained_context", "payload": {
+        "type": "verified_answer", "turn_id": "demo-turn", "call_id": "exec-demo-1",
+        "questions": [{"question": text, "answer": "Yes"} for text in recorded],
+    }}
+
+    # When
+    output = stop(tmp_path, tool, [prompt(tool), call, receipt], "Done with demo-a.")
+
+    # Then
+    reason = stop_reason(tool, output)
+    assert any(f"`{item}`" in reason for item in pending.split("|"))

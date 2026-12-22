@@ -35,9 +35,9 @@ UNANSWERED_REASON = (
     "silence as consent."
 )
 WRAPPED_QUESTION = re.compile(r"\b(?:\w+__)?request_user_input\s*\(")
-WRAPPED_ID = re.compile(r"""\bid\s*:\s*["'`]([^"'`]+)["'`]""")
-WRAPPED_QUESTION_TEXT = re.compile(r"""\bquestion\s*:\s*(["'`])((?:\\.|(?!\1).)*)\1""")
-WRAPPED_OBJECT = re.compile(r"\{[^{}]*\}")
+WRAPPED_ID = re.compile(r"""(?<![\w$])["'`]?id["'`]?\s*:\s*["'`]([^"'`]+)["'`]""")
+WRAPPED_QUESTION_TEXT = re.compile(r"""(?<![\w$])["'`]?question["'`]?\s*:\s*(["'`])((?:\\.|(?!\1).)*)\1""")
+QUESTIONS_KEY = re.compile(r"""(?<![\w$])["'`]?questions["'`]?\s*:\s*\[""")
 RUNNING_CELL = re.compile(r"^Script running with cell ID (\S+)")
 TOOL_PREFIX = "message_user__"
 ASYNC_NOTE = "This call only sends the question. Use `request_user_input` for a decision the work waits on."
@@ -226,13 +226,42 @@ def verified_exec_answer(entry: dict) -> tuple[str, list[dict]] | None:
     return (call_id, answered) if answered else None
 
 
+def top_level_objects(source: str, start: int) -> list[str]:
+    """The objects directly inside the array that opens at `start`, skipping strings and nested brackets."""
+    objects, depth, quote, begin, index = [], 0, "", -1, start + 1
+    while index < len(source):
+        char = source[index]
+        if quote:
+            if char == "\\":
+                index += 1
+            elif char == quote:
+                quote = ""
+        elif char in "\"'`":
+            quote = char
+        elif char in "{[":
+            if depth == 0 and char == "{":
+                begin = index
+            depth += 1
+        elif char in "}]":
+            if depth == 0:
+                break
+            depth -= 1
+            if depth == 0 and char == "}" and begin >= 0:
+                objects.append(source[begin:index + 1])
+                begin = -1
+        index += 1
+    return objects
+
+
 def wrapped_questions(source: str) -> dict[str, str]:
-    """Map each question id in a code-mode cell's source to its question text, when the cell writes both."""
+    """Map each question id in a code-mode cell's `questions` array to its question text, or to an empty text when
+    the cell builds the text at run time."""
     found: dict[str, str] = {}
-    for block in WRAPPED_OBJECT.findall(source):
-        ids, texts = WRAPPED_ID.findall(block), WRAPPED_QUESTION_TEXT.findall(block)
-        if len(ids) == 1:
-            found[ids[0]] = texts[0][1] if len(texts) == 1 else ""
+    for key in QUESTIONS_KEY.finditer(source):
+        for block in top_level_objects(source, key.end() - 1):
+            ids, texts = WRAPPED_ID.findall(block), WRAPPED_QUESTION_TEXT.findall(block)
+            if ids:
+                found[ids[0]] = texts[0][1] if texts else ""
     return found
 
 
@@ -246,14 +275,20 @@ def source_text(raw: str) -> str:
 def verified_missing(asked: dict[str, str], answered: list[dict]) -> frozenset[str]:
     """The asked ids a verified answer record leaves without an answer. Codex records each answered question's text,
     sometimes followed by the chosen option, so a question counts as answered when a recorded text starts with it.
-    Without every question's literal text, only fewer answers than questions leaves them all pending."""
+    Each recorded answer settles one question, the longest that matches. Without every question's literal text,
+    only fewer answers than questions leaves them all pending."""
     texts = [item["question"].strip() for item in answered]
-    if not asked:
-        return frozenset()
     literal = {key: source_text(value) for key, value in asked.items()}
-    if all(literal.values()):
-        return frozenset(key for key, text in literal.items() if not any(item.startswith(text) for item in texts))
-    return frozenset(asked) if len(texts) < len(asked) else frozenset()
+    if not asked or not all(literal.values()):
+        return frozenset(asked) if len(texts) < len(asked) else frozenset()
+    unused, missing = list(texts), set()
+    for key, text in sorted(literal.items(), key=lambda item: -len(item[1])):
+        match = next((item for item in unused if item.startswith(text)), None)
+        if match is None:
+            missing.add(key)
+        else:
+            unused.remove(match)
+    return frozenset(missing)
 
 
 def real_user_message(entry: dict) -> bool:
@@ -295,8 +330,9 @@ def codex_state(entries: list[dict]) -> tuple[str | None, frozenset[str]]:
             wrapped = {}
             latest, outcome, asked = call_id, None, question_ids(payload.get("arguments"))
         elif kind == "custom_tool_call" and name == "exec" and WRAPPED_QUESTION.search(str(payload.get("input", ""))):
-            wrapped = wrapped_questions(str(payload.get("input")))
-            latest, outcome, asked = call_id, None, frozenset(WRAPPED_ID.findall(str(payload.get("input"))))
+            source = str(payload.get("input"))
+            wrapped = wrapped_questions(source) or dict.fromkeys(WRAPPED_ID.findall(source), "")
+            latest, outcome, asked = call_id, None, frozenset(wrapped)
         elif kind == "function_call" and name == "wait" and latest in cells.values():
             try:
                 cell = str(json.loads(payload.get("arguments") or "{}").get("cell_id"))
