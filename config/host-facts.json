@@ -523,7 +523,7 @@
       "quote": "Matches on tool names other than `EndConversation`: built-in tools such as `Bash`, ... `AskUserQuestion`, and `ExitPlanMode`",
       "verified_on": "2026-11-23",
       "lines": [
-        {"file": "hooks/hooks.json", "contains": "^(AskUserQuestion|request_user_input)$"},
+        {"file": "hooks/hooks.json", "contains": "^(AskUserQuestion|(message_user__)?request_user_input(_async)?)$"},
         {"file": "docs/guards.md", "contains": "for `AskUserQuestion` on Claude Code"}
       ]
     },
@@ -537,7 +537,7 @@
       "min_version": "0.171.0",
       "verified_on": "2026-11-23",
       "lines": [
-        {"file": "hooks/hooks.json", "contains": "^(AskUserQuestion|request_user_input)$"},
+        {"file": "hooks/hooks.json", "contains": "^(AskUserQuestion|(message_user__)?request_user_input(_async)?)$"},
         {"file": "docs/guards.md", "contains": "The recorded `probe-question-hook` run on Codex CLI 0.171.0"}
       ]
     },
@@ -551,7 +551,7 @@
       "verification_scope": "Installed 0.175.0, gpt-6.2-sol, isolated app-server thread: native request_user_input returned an empty answer map, then native request_user_input_async returned the guard's PreToolUse denial.",
       "verified_on": "2026-12-11",
       "lines": [
-        {"file": "hooks/hooks.json", "contains": "^request_user_input_async$"},
+        {"file": "hooks/hooks.json", "contains": "^(AskUserQuestion|(message_user__)?request_user_input(_async)?)$"},
         {"file": "scripts/question_guard.py", "contains": "The last blocking question returned without a user answer."}
       ]
     },
