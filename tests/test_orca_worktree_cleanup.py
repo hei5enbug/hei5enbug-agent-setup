@@ -1432,17 +1432,24 @@ def test_코덱스가_출력_글만_넘겨도_만든_작업트리를_기록하�
     assert world.result()["entries"]["1"]["state"] == "removed"
 
 
-def test_코덱스_출력_글만_있는_실패한_생성은_기록하지_않는다(world):
-    """실패한 생성은 출력 글만 넘어와도 Git 상태 확인에서 걸러져 기록되지 않는다."""
+def test_코덱스_출력_글에_실패가_보이면_다른_세션이_만든_작업트리를_기록하지_않는다(world):
+    """같은 경로와 브랜치를 다른 세션이 먼저 만들어 이 세션의 생성이 fatal로 실패하면, 출력 글만 넘어와도 그
+    작업트리를 이 세션 것으로 기록하지 않아 푸시 뒤에도 지우지 않는다."""
     # given
     taken = world.work / "demo-q"
-    taken.mkdir()
-    (taken / "keep.txt").write_text("demo\n", encoding="utf-8")
+    world.fire("PreToolUse", cwd=world.repo, env={"PLUGIN_ROOT": str(REPO_ROOT)}, tool_name="Bash",
+               tool_input={"command": shlex.join(["git", "worktree", "add", str(taken), "-b", "feature/demo-q", "main"])},
+               tool_use_id="git-race")
+    git(world.repo, "worktree", "add", str(taken), "-b", "feature/demo-q", "main")
     # when
-    done = world.git_tool("worktree", "add", str(taken), "-b", "feature/demo-q", "main", codex_text=True)
+    world.fire("PostToolUse", cwd=world.repo, env={"PLUGIN_ROOT": str(REPO_ROOT)}, tool_name="Bash",
+               tool_input={"command": shlex.join(["git", "worktree", "add", str(taken), "-b", "feature/demo-q", "main"])},
+               tool_use_id="git-race", tool_response="Preparing worktree (new branch 'feature/demo-q')\n"
+               "fatal: a branch named 'feature/demo-q' already exists\n")
+    assert world.git_tool("push", "origin", "main", codex_text=True).returncode == 0
+    world.wait_run()
     # then
-    assert done.returncode != 0
-    assert (taken / "keep.txt").exists()
+    assert taken.exists() and git(world.repo, "branch", "--list", "feature/demo-q")
 
 
 def test_같은_푸시_이벤트를_되풀이해도_두_번째는_아무것도_하지_않고_오류도_없다(world):

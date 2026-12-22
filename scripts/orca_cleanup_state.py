@@ -33,6 +33,7 @@ RUN_SCRIPT = Path(__file__).with_name("orca_cleanup_run.py")
 DONE_STATES = frozenset({"removed", "none", "gone"})
 RECHECK_SECONDS = 30 * 60
 ANALYSIS_SECONDS = RECHECK_SECONDS
+GIT_FAILURE = re.compile(r"(?m)^(?:fatal|error): ")
 STAGE_COMMANDS = frozenset({"merge", "push", "rebase", "cherry-pick", "pull"})
 
 
@@ -123,9 +124,9 @@ def successful_git_tool(event: dict, *, claude: bool) -> bool:
         header = re.split(r"\n(?:Final output|Output):\n", response, maxsplit=1)[0]
         return bool(re.search(r"(?m)^Process exited with code 0$", header))
     if not claude and isinstance(event.get("tool_response"), str):
-        # Codex 0.179.0 sends only the output text, with no exit code. The command counts as finished:
-        # confirm_git_creation checks the new worktree in Git, and the cleanup run checks every item again.
-        return True
+        # Codex 0.179.0 sends only the output text, with no exit code. Git reports a failure on a `fatal:` or
+        # `error:` line; otherwise the command counts as finished, and confirm_git_creation checks the new worktree.
+        return not GIT_FAILURE.search(event["tool_response"])
     return claude and isinstance(event.get("tool_response"), dict) and isinstance(
         event["tool_response"].get("stdout"), str)
 
