@@ -524,7 +524,7 @@ def _once_proof(host: str, event: Mapping, rows: list, label: str, target: str, 
                 pending = (call_id, questions) if isinstance(questions, list) and len(questions) == 1 else None
                 result = None
             elif pending and pending[0] == call_id:
-                if host == "codex" and codex_result(data) != "answered":
+                if host == "codex" and codex_result(data)[0] != "answered":
                     pending = None
                     continue
                 question = pending[1][0]
