@@ -1,4 +1,4 @@
-"""Encrypted disk images. The passphrase goes from a dialog on the user's screen to hdiutil through a pipe only."""
+"""Encrypted disk images. The passphrase reaches hdiutil through a pipe only."""
 
 from __future__ import annotations
 
@@ -11,11 +11,9 @@ from contextlib import contextmanager
 from typing import Iterator
 
 from data_common import InputError
+from data_passphrase import ask_passphrase, saved_passphrase
 
 HDIUTIL = "hdiutil"
-DIALOG = "osascript"
-MIN_PASSPHRASE = 12
-DIALOG_SECONDS = 600
 VOLUME_NAME = "session-records"
 IMAGE_TIMEOUT = 3600
 DETACH_TIMEOUT = 120
@@ -32,33 +30,6 @@ def images_available() -> bool:
 def require_images() -> None:
     if not images_available():
         raise InputError("an encrypted backup needs the macOS hdiutil command, so old session records stay where they are")
-
-
-def ask_passphrase(prompt: str) -> str:
-    script = [
-        "tell me to activate",
-        f'set answer to display dialog "{prompt}" default answer "" with hidden answer with title "Session record backup" '
-        f'buttons {{"Cancel", "OK"}} default button "OK" cancel button "Cancel" giving up after {DIALOG_SECONDS}',
-        'if gave up of answer then error "no answer"',
-        "text returned of answer",
-    ]
-    command = [DIALOG, *(part for line in script for part in ("-e", line))]
-    try:
-        done = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=DIALOG_SECONDS + 30)
-    except (OSError, subprocess.SubprocessError):
-        raise ImageError("the passphrase dialog could not be shown") from None
-    if done.returncode != 0:
-        raise ImageError("the passphrase dialog was cancelled or not answered")
-    return done.stdout.removesuffix("\n")
-
-
-def new_passphrase() -> str:
-    first = ask_passphrase(f"Choose a passphrase of at least {MIN_PASSPHRASE} characters. A lost passphrase makes the backup unreadable.")
-    if len(first) < MIN_PASSPHRASE:
-        raise ImageError(f"the passphrase has fewer than {MIN_PASSPHRASE} characters")
-    if ask_passphrase("Enter the same passphrase again.") != first:
-        raise ImageError("the two passphrases differ")
-    return first
 
 
 def run_hdiutil(arguments: list[str], timeout: int = IMAGE_TIMEOUT, passphrase: str | None = None) -> None:
@@ -104,12 +75,23 @@ def create_image(source: str, image: str, passphrase: str) -> None:
     os.chmod(image, 0o600)
 
 
+def attach_image(image: str, mount: str) -> None:
+    """Attach with the saved passphrase, and ask for one when none is saved or the image has a different one."""
+    command = ["attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, image]
+    saved = saved_passphrase()
+    if saved is not None:
+        try:
+            return run_hdiutil(command, passphrase=saved)
+        except ImageError:
+            detach_image(image)
+    run_hdiutil(command, passphrase=ask_passphrase("Enter the passphrase of the session record backup."))
+
+
 @contextmanager
 def opened_image(image: str) -> Iterator[str]:
-    passphrase = ask_passphrase("Enter the passphrase of the session record backup.")
     mount = tempfile.mkdtemp(prefix="session-records-")
     try:
-        run_hdiutil(["attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, image], passphrase=passphrase)
+        attach_image(image, mount)
         try:
             yield mount
         finally:

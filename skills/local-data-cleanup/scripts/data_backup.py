@@ -13,7 +13,8 @@ from typing import Any
 
 from data_common import Context, InputError, inside, real, within
 from data_git import GitProbe
-from data_image import ImageError, create_image, new_passphrase, opened_image, require_images
+from data_image import ImageError, create_image, opened_image, require_images
+from data_passphrase import PassphraseError, new_passphrase, save_passphrase, saved_passphrase
 from data_recheck import record_parts
 from data_records import KIND, files_under
 from data_system import take_snapshot
@@ -101,17 +102,21 @@ def run_backup(plan: dict[str, Any], out: str) -> tuple[dict[str, Any], int]:
             if not records:
                 raise InputError("the plan offers no old session records to back up")
             write_private(os.path.join(stage, MANIFEST), records)
-            create_image(stage, image, new_passphrase())
+            saved = saved_passphrase()
+            passphrase = saved or new_passphrase()
+            create_image(stage, image, passphrase)
+            is_saved = saved is not None or save_passphrase(passphrase)
         backup = {
             "command": "backup", "created_at": moment.isoformat(), "image": image, "image_size": os.path.getsize(image),
             "image_sha256": digest(image), "records": records, "verified_at": None,
         }
         write_private(os.path.join(out, BACKUP_FILE), backup)
-    except (OSError, ImageError) as error:
+    except (OSError, ImageError, PassphraseError) as error:
         return {"command": "backup", "error": str(error)}, 1
     summary = {key: value for key, value in backup.items() if key != "records"}
     size = sum(record["size"] for record in records)
-    return {**summary, "record_count": len(records), "record_size": size, "left_out": left_out}, 1 if left_out else 0
+    counts = {"record_count": len(records), "record_size": size, "left_out": left_out, "passphrase_saved": is_saved}
+    return {**summary, **counts}, 1 if left_out else 0
 
 
 def valid_records(records: Any) -> bool:
@@ -150,7 +155,7 @@ def find_problem(backup: dict[str, Any], downloaded: str) -> str | None:
                 stored = stored_record(mount, record)
                 if stored is None or digest(stored) != record["sha256"]:
                     return f"a record in the image is missing or differs: {record['root']}/{record['relative']}"
-    except (OSError, ImageError) as error:
+    except (OSError, ImageError, PassphraseError) as error:
         return str(error)
     return None
 

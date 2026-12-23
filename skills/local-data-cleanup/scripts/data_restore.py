@@ -9,6 +9,7 @@ from typing import Any
 from data_backup import digest, load_records, record_roots, stored_record
 from data_common import Context, InputError, inside, real
 from data_image import ImageError, opened_image, require_images
+from data_passphrase import PassphraseError
 
 
 def destination(roots: dict[str, str], record: dict[str, Any]) -> str:
@@ -56,7 +57,7 @@ def run_restore(ctx: Context, image: str, chosen: list[str], everything: bool) -
                     skipped.append({"record": name, "reason": problem})
                 else:
                     restored.append(name)
-    except (OSError, ImageError) as error:
+    except (OSError, ImageError, PassphraseError) as error:
         return {"command": "restore", "error": str(error), "restored": restored, "skipped": skipped}, 1
     clean = bool(restored) and not skipped
     return {"command": "restore", "restored": restored, "skipped": skipped}, 0 if clean else 1

@@ -37,6 +37,7 @@ class BackupCase(FixtureCase):
         self.age(self.claude / "projects")
         self.backup_dir = self.out / "backup"
         self.argument_log = self.root / "hdiutil-arguments"
+        self.keychain = self.root / "keychain"
         self.unlocked = self.with_passphrase(PASSPHRASE)
 
     def record(self, session: str) -> Path:
@@ -56,7 +57,40 @@ class BackupCase(FixtureCase):
         dialog.write_text(
             f"#!/bin/sh\necho \"$@\" >> {shlex.quote(str(self.argument_log))}\necho {shlex.quote(passphrase)}\n", encoding="utf-8")
         dialog.chmod(0o755)
+        keychain = script.with_name("security")
+        keychain.write_text(
+            f"#!/bin/sh\necho \"$@\" >> {shlex.quote(str(self.argument_log))}\nstore={shlex.quote(str(self.keychain))}\n"
+            "case \"$1\" in\n-i) sed 's/.* -X //' | xxd -r -p > \"$store\" ;;\n"
+            "find-generic-password) [ -s \"$store\" ] || exit 44; cat \"$store\"; echo ;;\n*) exit 2 ;;\nesac\n", encoding="utf-8")
+        keychain.chmod(0o755)
         return environment
+
+    def dialogs_shown(self) -> int:
+        return self.argument_log.read_text(encoding="utf-8").count("display dialog")
+
+    def test_saved_passphrase_is_asked_for_only_in_the_first_backup(self) -> None:
+        """첫 백업에서 정한 암호를 키체인에 저장해, 검증과 다음 백업에서는 다시 묻지 않는다."""
+        # given
+        first = self.back_up()
+        asked = self.dialogs_shown()
+        # when
+        verified = self.verify(self.downloaded(first))
+        shutil.rmtree(self.backup_dir)
+        second = self.verify(self.downloaded(self.back_up()))
+        # then
+        self.assertEqual((0, 0), (verified.code, second.code))
+        self.assertEqual((2, 2), (asked, self.dialogs_shown()))
+
+    def test_image_with_an_older_passphrase_is_opened_after_asking(self) -> None:
+        """저장된 암호로 열리지 않는 이미지는 대화 상자로 물어 연다."""
+        # given
+        copy = self.downloaded(self.back_up())
+        self.keychain.write_text("newer-passphrase", encoding="utf-8")
+        # when
+        verified = self.verify(copy)
+        # then
+        self.assertEqual(0, verified.code)
+        self.assertEqual("newer-passphrase", self.keychain.read_text(encoding="utf-8"))
 
     def test_image_left_attached_by_create_is_detached(self) -> None:
         """hdiutil create가 성공하고도 이미지를 연결해 두면 백업이 끝날 때 연결을 끊는다."""
@@ -142,6 +176,7 @@ class BackupCase(FixtureCase):
         content[len(content) // 2] ^= 1
         damaged.write_bytes(content)
         wrong = self.with_passphrase("another-passphrase")
+        self.keychain.unlink()
         for name, attempt in {
             "wrong passphrase": lambda: self.verify(copy, wrong),
             "changed byte": lambda: self.verify(damaged),
@@ -164,6 +199,7 @@ class BackupCase(FixtureCase):
             with self.subTest(name):
                 # given
                 self.assertEqual(0, self.verify(copy).code)
+                self.keychain.unlink(missing_ok=True)
                 # when
                 failed = self.verify(copy, environment)
                 deleted = self.delete_records("codex")
