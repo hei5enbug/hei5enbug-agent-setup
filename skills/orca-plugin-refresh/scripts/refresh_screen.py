@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Sequence
 
 
@@ -9,6 +10,7 @@ CODEX_PLACEHOLDERS = {"Ask Codex to do anything", "Ask a follow-up question"}
 CODEX_STARTING = "Waiting for startup"
 SEPARATOR = re.compile(r"^\s*─{8,}\s*$")
 TITLED_SEPARATOR = re.compile(r"^─{8,} \S.* ─+\s*$")
+FILLED_SEPARATOR = re.compile(r"^─{0,7} \S.* ─+\s*$")
 CODEX_FOOTER = re.compile(r"^\s{2}\S.* · ")
 PROMPT_CHARACTERS = "$%#>❯➜»"
 SPACED_PROMPT = re.compile(rf"[{re.escape(PROMPT_CHARACTERS)}](?=\s)")
@@ -66,6 +68,17 @@ def opening_rule(line: str) -> bool:
     return bool(SEPARATOR.match(line) or TITLED_SEPARATOR.match(line))
 
 
+def display_width(line: str) -> int:
+    """The terminal columns the line fills; a wide character fills two and a combining mark none."""
+    return sum(0 if unicodedata.combining(char) else 2 if unicodedata.east_asian_width(char) in "WF" else 1 for char in line.rstrip())
+
+
+def filled_rule(line: str, closing: str) -> bool:
+    """A top rule whose session name leaves fewer than eight leading rule characters. Only a line exactly as wide as the
+    composer's bottom rule counts, so a sentence that ends with a rule character does not."""
+    return bool(FILLED_SEPARATOR.match(line)) and display_width(line) == display_width(closing)
+
+
 def composer_bounds(lines: Sequence[str]) -> tuple[int, int] | None:
     """Find the composer, keeping indented draft rules inside its body."""
     for closing in range(len(lines) - 1, 0, -1):
@@ -73,14 +86,16 @@ def composer_bounds(lines: Sequence[str]) -> tuple[int, int] | None:
             continue
         bounds = None
         for opening in range(closing - 1, -1, -1):
-            if not opening_rule(lines[opening]):
+            filled = filled_rule(lines[opening], lines[closing])
+            if not filled and not opening_rule(lines[opening]):
                 continue
+            indented = lines[opening][:1].isspace() and not filled
             if closing - opening >= 2 and lines[opening + 1].strip().startswith("❯"):
                 bounds = opening, closing
                 # Prefer the enclosing composer over indented rules in its draft.
-                if not lines[opening][:1].isspace():
+                if not indented:
                     break
-            elif bounds is not None and not lines[opening][:1].isspace():
+            elif bounds is not None and not indented:
                 break
         return bounds
     return None

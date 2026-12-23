@@ -259,6 +259,26 @@ class ComposerBoundaryTest(unittest.TestCase):
         self.assertEqual("unknown", state)
         self.assertLessEqual(opening.call_count, len(lines))
 
+    def test_제목이_위쪽_테두리를_거의_채워도_아래_테두리와_폭이_같으면_입력창으로_본다(self):
+        """긴 세션 제목 때문에 앞쪽 선이 없거나 짧아도 입력 상태를 판단하고, 폭이 다른 문장은 테두리로 보지 않는다."""
+        # Given
+        rule = "─" * 40
+        mail = " " + "You have 1 orchestration message. Ru… " + "─"
+        korean = "─ " + "가" * 17 + "ab ─"
+        cases = [
+            [mail, "❯ ", rule],
+            [korean, "❯ ", rule],
+            [mail, "❯ 반쯤 쓴 질문", rule],
+            [rule, "❯ ", "  둘째 줄 ─", "  ❯ ", rule],
+            [" 짧은 문장 ─", "❯ ", rule],
+        ]
+
+        # When
+        observed = [(refresh.input_state("claude", lines), refresh.screen_host(lines)) for lines in cases]
+
+        # Then
+        self.assertEqual([("empty", "claude"), ("empty", "claude"), ("text", "claude"), ("text", "claude"), ("unknown", None)], observed)
+
     def test_초안의_구분선과_프롬프트를_입력창_테두리로_오인하지_않는다(self):
         """들여쓴 구분선이나 프롬프트가 초안에 있으면 작성 중으로 본다."""
         # Given
