@@ -8,7 +8,8 @@ from data_checks import evaluate
 from data_common import Context, iso_from_datetime, iso_from_ns
 from data_git import GitProbe
 from data_kinds import Only, claude_releases, codex_releases, codex_temp, plugin_versions, session_scratch
-from data_measure import measure, total_size
+from data_mac import discover_mac
+from data_measure import least_size, measure, total_size
 from data_model import Evaluation, Member, consequence_of, decision_of, what_of
 from data_records import claude_records, codex_records, other_entries
 from data_system import Snapshot, take_snapshot
@@ -18,6 +19,8 @@ CODEX_KINDS = (codex_releases, codex_temp)
 
 
 def discover(ctx: Context, snap: Snapshot, only: Only = None) -> tuple[list[Member], list[dict]]:
+    if ctx.scope == "mac":
+        return discover_mac(ctx, snap, only)
     members: list[Member] = []
     notes: list[dict] = []
     if ctx.uses("claude"):
@@ -49,8 +52,9 @@ def item_of(ctx: Context, evaluations: list[Evaluation]) -> dict[str, Any]:
         "kind": first.kind,
         "what": what_of(first.kind, first.host),
         "paths": paths,
-        "display": ctx.display_group(paths),
+        "display": ctx.display(first.label) if first.label else ctx.display_group(paths),
         "size": total_size(measures),
+        "size_min": least_size(measures),
         "newest_mtime": iso_from_ns(max(item.newest_ns for item in measures)),
         "identity": [list(item.identity) for item in measures],
         "verdict": verdict,

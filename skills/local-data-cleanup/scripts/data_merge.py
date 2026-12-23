@@ -5,6 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from data_common import InputError, reason
+from data_image import images_available
+from data_model import REGENERABLE_KINDS
+from data_records import KIND as RECORDS_KIND
 
 
 def unavailable_peer(why: str) -> dict[str, Any]:
@@ -12,6 +15,13 @@ def unavailable_peer(why: str) -> dict[str, Any]:
     if not why.strip():
         raise InputError("--peer-unavailable needs a reason")
     return {"host": None, "model": None, "unavailable": why.strip(), "verdicts": []}
+
+
+def rules_only(survey: dict[str, Any]) -> dict[str, Any]:
+    """Stand in for a peer file when a rule alone decides every candidate."""
+    if any(item["verdict"] == "candidate" and item["kind"] not in REGENERABLE_KINDS for item in survey["items"]):
+        raise InputError("a candidate needs the other host's verdict; pass --peer or --peer-unavailable")
+    return {"host": None, "model": None, "verdicts": []}
 
 
 def peer_decision(entry: dict[str, Any] | None) -> dict[str, str]:
@@ -23,6 +33,11 @@ def peer_decision(entry: dict[str, Any] | None) -> dict[str, str]:
 def merged_item(item: dict[str, Any], entry: dict[str, Any] | None, unavailable: str | None) -> dict[str, Any]:
     if item["verdict"] != "candidate":
         return dict(item)
+    if item["kind"] in REGENERABLE_KINDS:
+        return {**item, "verdict": "offer"}
+    if item["kind"] == RECORDS_KIND and not images_available():
+        detail = "an encrypted backup is unavailable without the macOS hdiutil command"
+        return {**item, "verdict": "report-only", "reasons": [*item["reasons"], reason("backup", detail)]}
     peer = peer_decision(entry)
     if peer["verdict"] == "delete":
         return {**item, "verdict": "offer", "peer": peer}

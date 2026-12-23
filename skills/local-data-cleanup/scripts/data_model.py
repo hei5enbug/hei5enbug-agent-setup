@@ -9,6 +9,9 @@ from data_measure import Measure
 
 
 SHIPPED_KINDS = frozenset({"superseded-release", "superseded-plugin-version"})
+REGENERABLE_KINDS = frozenset(
+    {"cargo-build-output", "go-module-cache", "npm-download-cache", "unused-rust-toolchain", "older-ide-cache"}
+)
 
 
 @dataclass(frozen=True)
@@ -20,6 +23,11 @@ class Member:
     group: str | None = None
     full_checks: bool = True
     measures: tuple[Measure, ...] | None = None
+    label: str | None = None
+
+    @property
+    def regenerable(self) -> bool:
+        return self.kind in REGENERABLE_KINDS
 
     @property
     def shipped(self) -> bool:
@@ -41,6 +49,12 @@ KIND_WHAT = {
     "stale-temp-entries": "Stale Codex temporary entries",
     "old-session-records": "Old {Host} session records",
     "other": "Other entry in the {Host} data folder",
+    "cargo-build-output": "Cargo build output, without packaged bundles; the next build creates it again",
+    "go-module-cache": "Go module cache; Go downloads it again",
+    "npm-download-cache": "npm download cache; npm downloads it again",
+    "unused-rust-toolchain": "Rust toolchain that no setting or project names; rustup installs it again",
+    "older-ide-cache": "Caches of an older JetBrains IDE version, without its history",
+    "large-folder": "Large folder of a kind no rule covers",
 }
 
 

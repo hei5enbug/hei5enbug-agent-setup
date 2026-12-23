@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shlex
@@ -89,6 +90,9 @@ class FixtureCase(unittest.TestCase):
                 encoding="utf-8",
             )
             script.chmod(0o755)
+        if missing != "hdiutil":
+            (commands / "hdiutil").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+            (commands / "hdiutil").chmod(0o755)
         environment = self.env()
         search_path = [str(commands)]
         if missing is None:
@@ -138,6 +142,19 @@ class FixtureCase(unittest.TestCase):
     def delete(self, *selected: str) -> Result:
         arguments = [value for number in selected for value in ("--select", number)]
         return self.run_script("delete", "--plan", str(self.out / "plan.json"), *arguments)
+
+    def verified_backup(self, *records: Path) -> Path:
+        """Write the file a verified backup of the given Claude Code records leaves."""
+        root = self.claude / "projects"
+        entries = [
+            {"root": "claude-projects", "relative": str(path.relative_to(root)), "size": path.stat().st_size,
+             "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+            for path in records
+        ]
+        backup = {"command": "backup", "image_sha256": "demo", "records": entries, "verified_at": "2026-01-01T00:00:00+00:00"}
+        path = self.out / "backup.json"
+        path.write_text(json.dumps(backup), encoding="utf-8")
+        return path
 
     def write(self, path: Path, size: int = 16384) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)

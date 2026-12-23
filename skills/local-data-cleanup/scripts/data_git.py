@@ -38,6 +38,24 @@ class GitProbe:
         return self.cache[key]
 
 
+def ignored_and_untracked(folder: str) -> str | None:
+    """Return None when Git ignores the folder and tracks nothing in it, otherwise a short reason."""
+    base = ["git", "-C", os.path.dirname(folder)]
+    name = os.path.basename(folder)
+    environment = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0"}
+    options = {"capture_output": True, "text": True, "errors": "replace", "env": environment, "timeout": GIT_TIMEOUT}
+    try:
+        ignored = subprocess.run([*base, "check-ignore", "-q", "--", name], **options)
+        tracked = subprocess.run([*base, "ls-files", "--", name], **options)
+    except (OSError, subprocess.SubprocessError) as error:
+        return f"unknown: git failed: {error}"
+    if ignored.returncode != 0:
+        return "Git does not ignore it"
+    if tracked.returncode != 0 or tracked.stdout.strip():
+        return "Git tracks files in it"
+    return None
+
+
 def enclosing_worktree(path: str) -> str | None:
     """Return the nearest ancestor folder that holds a .git entry."""
     parent = os.path.dirname(path)

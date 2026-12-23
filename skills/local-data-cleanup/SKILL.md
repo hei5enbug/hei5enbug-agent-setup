@@ -1,28 +1,38 @@
 ---
 name: local-data-cleanup
 description: >-
-  Find reclaimable local data that Claude Code and Codex leave on this machine, such as scratch folders of
-  ended sessions, superseded host and plugin releases, old session records, and stale temporary folders,
-  report it by size, and delete only the items the user selects after every safety check passes. Use only when
-  the user asks to find or free disk space used by Claude Code or Codex, such as "Claude랑 Codex가 쓰는 디스크
-  정리해줘" or "free up space the agents use", or when the user approves, in a later message, a one-line
-  recommendation to run it. Never start it automatically, and do not use it for general disk cleanup or for a
-  project's own build output.
+  Find reclaimable disk space, report it by size, and delete only the items the user selects after every safety
+  check passes: either the data Claude Code and Codex leave behind, with an encrypted backup of old session
+  records, or build output and caches across the whole Mac. Use only when the user asks to free disk space, such
+  as "맥북 용량 정리해줘", "Claude랑 Codex가 쓰는 디스크 정리해줘", or "back up and delete old sessions", or approves, in a
+  later message, a one-line recommendation to run it. Never start it automatically, and do not use it for one
+  project's build output or for files the current session made.
 compatibility: >-
-  Needs Python 3.12 or later, filesystem access to the hosts' data folders, and the `ps`, `lsof`, and `git`
-  commands; a missing command, or one that exits with a non-zero status, makes the checks that need it unknown,
-  so nothing they cover is offered. `lsof` runs without search terms, so no exit status means "no matches".
-  Without administrator rights, `lsof` sees only the current user's processes. The second verdict needs a
-  read-only agent on the other host.
+  Needs Python 3.12 or later, access to the scanned folders, and the `ps`, `lsof`, and `git` commands, plus `du` for
+  the whole Mac and macOS `hdiutil` for a backup. A check whose command is missing or exits with a non-zero status is
+  unknown, so nothing it covers is offered; `lsof` runs without search terms, so no exit status means "no matches".
+  Without administrator rights, `lsof` sees only the current user's processes. The second verdict needs a read-only
+  agent on the other host.
 ---
 
 # Local Data Cleanup
 
 Use this English `SKILL.md` and its English references as the only executable sources.
 
-Survey the local data of Claude Code and Codex read-only, check every candidate against fixed safety rules and
-an independent verdict from the other host, and delete only what the user selects. Every deletion is
+Survey local data read-only, check every candidate against fixed safety rules and, for the data of Claude Code and
+Codex, an independent verdict from the other host, and delete only what the user selects. Every deletion is
 irreversible, so the user always chooses the items; a size or an age alone never makes an item deletable.
+
+## Scopes
+
+| Scope | Use when the user asks about | Rules |
+|---|---|---|
+| `agents` (default) | data of Claude Code or Codex | this file |
+| `mac` | disk space of the machine in general | Before the survey, read `references/mac-scope.md`. |
+
+When a request covers both, run each scope as its own survey, plan, and table.
+
+Before backing up, deleting, or restoring old session records, read `references/record-backup.md`.
 
 ## Execution placement
 
@@ -38,9 +48,10 @@ irreversible, so the user always chooses the items; a size or an age alone never
 
 - Start only on the user's request, or after the user approves a one-line recommendation in a later message.
   Never start on your own because a disk looks full.
+- Leave the files the current session created to the host's end-of-task cleanup rules.
 - Steps 1 to 5 are read-only. They read sizes, modification times, link targets, process and open-file state,
   Git status, the host's installed-plugin list, and its live-session records. Read conversation transcripts and
-  session records only as metadata, never their contents.
+  session records only as metadata; only the bundled script reads their bytes, to back them up.
 - Delete only in step 6, only the items the user selected, and only through the bundled script. Never delete,
   move, or change the permissions of anything by hand.
 - Write the survey, verdict, and plan files only to the host's session temporary folder; without one, use a new
@@ -53,7 +64,7 @@ irreversible, so the user always chooses the items; a size or an age alone never
 Run the bundled script by its path relative to the directory that holds this `SKILL.md`:
 
 ```text
-python3 scripts/local_data.py <survey|merge|delete> ...
+python3 scripts/local_data.py <survey|merge|backup|verify-backup|delete|restore> ...
 ```
 
 Every subcommand prints one JSON object. Exit 0 means it finished, 1 means it finished with items it skipped or
@@ -88,8 +99,9 @@ Every other top-level entry of the Claude Code and Codex data folders is listed 
 state, such as a database, credential, configuration, or history, and report-only otherwise, so the user sees where
 the rest of the space goes. It is never offered.
 
-A size is the space on disk that deleting the item frees. A hard-linked file counts only when every one of its
-links lies inside the item, because a link elsewhere keeps its space in use.
+`size` is the most disk space that deleting the item frees, and `size_min` the least. They differ when files outside
+the item may share its blocks as APFS clones. A hard-linked file counts only when every one of its links lies inside
+the item, because a link elsewhere keeps its space in use.
 
 An item is a candidate only when every check passes; any failed or unknown check makes it report-only:
 
@@ -133,12 +145,13 @@ makes it report-only with the peer's reason. A peer file from the same host is r
 ### 5. Report
 
 Present, in the user's language, one table of the `offer` items sorted by size, largest first, with the number,
-size, path with its root shown as a placeholder such as `<codex>`, what it is, verdict, and reason. For an
-old-session-record item, mark it as the user's decision and state its consequence: the sessions it holds can no
-longer be resumed or reviewed. Then list the report-only and protected items, including `other` entries, separately,
+size, path with its root shown as a placeholder such as `<codex>`, what it is, verdict, and reason. Show a size range
+when `size_min` is lower than `size`. For an old-session-record item, mark it as the user's decision and state its
+consequence: a verified encrypted backup comes first, and the sessions it holds can be resumed or reviewed only after
+a restore. Then list the report-only and protected items, including `other` entries, separately,
 also by size, with the reason each was not offered, and every note the plan holds, such as a kind with nothing
-reclaimable. When the user wants old Claude Code conversation records kept for less time, name its
-`cleanupPeriodDays` setting as the lasting alternative to deleting them by hand. End with the total the offered
+reclaimable. When the report shows old session records, say that Claude Code itself deletes records older than its
+`cleanupPeriodDays` setting, so a longer value keeps them until a backup. End with the total the offered
 items would free and ask which numbers to delete, stating that deletion cannot be undone.
 
 ### 6. Delete the selected items
@@ -147,10 +160,11 @@ Run this only after the user names the items in a later message. When the user s
 delete nothing and say so.
 
 ```text
-python3 scripts/local_data.py delete --plan <plan.json> --select <id> [--select <id>]...
+python3 scripts/local_data.py delete --plan <plan.json> --select <id> [--select <id>]... [--backup <backup.json>]
 ```
 
-The script refuses an ID that is not `offer`, and deletes nothing when any selected ID is refused. It repeats
+The script refuses an ID that is not `offer`, and old session records without a verified `--backup`, and deletes
+nothing when any selected ID is refused. It repeats
 every check on each selected item first and skips an item whose state changed. Inside a selected item only, it
 adds owner permissions to folders that block removal; it never changes a permission outside the item.
 

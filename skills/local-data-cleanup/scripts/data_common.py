@@ -11,6 +11,8 @@ from typing import Any, Iterable, Mapping, Sequence
 
 HOSTS = ("claude", "codex")
 HOST_CHOICES = ("claude", "codex", "both")
+SCOPES = ("agents", "mac")
+DEFAULT_LARGE_MIN = 1024**3
 SIZE_PATTERN = re.compile(r"([0-9]+)([KMG]?)", re.IGNORECASE)
 SIZE_UNITS = {"": 1, "K": 1024, "M": 1024**2, "G": 1024**3}
 VERSION_PREFIX = re.compile(r"[0-9]+(?:\.[0-9]+)*")
@@ -106,9 +108,12 @@ class Context:
     codex_dir: str
     temp_roots: tuple[str, ...]
     protect: tuple[str, ...]
+    scope: str
+    home: str
+    large_min: int
 
     def uses(self, host: str) -> bool:
-        return self.host in (host, "both")
+        return self.scope == "agents" and self.host in (host, "both")
 
     def roots(self) -> list[tuple[str, str]]:
         found: list[tuple[str, str]] = []
@@ -121,7 +126,7 @@ class Context:
             found += [("claude-temp", path) for path in self.temp_roots]
         if self.uses("codex"):
             found.append(("codex", self.codex_dir))
-        return found
+        return found or [("home", self.home)]
 
     def root_records(self) -> list[dict[str, Any]]:
         return [
@@ -157,6 +162,9 @@ class Context:
             "codex_dir": self.codex_dir,
             "temp_roots": list(self.temp_roots),
             "protect": list(self.protect),
+            "scope": self.scope,
+            "home": self.home,
+            "large_min": self.large_min,
         }
 
     @classmethod
@@ -175,6 +183,10 @@ class Context:
             and finite_number(config.get("recent_hours"))
             and isinstance(config.get("min_size"), int)
         )
+        scope, home = config.get("scope", "agents"), config.get("home", absolute("~"))
+        large_min = config.get("large_min", DEFAULT_LARGE_MIN)
+        if scope not in SCOPES or not isinstance(home, str) or not os.path.isabs(home) or not isinstance(large_min, int):
+            raise InputError("the plan config has an invalid scope, home, or large_min")
         if config.get("host") not in HOST_CHOICES or not numbers_valid:
             raise InputError("the plan config has an invalid host, age_days, recent_hours, or min_size")
         return cls(
@@ -189,6 +201,9 @@ class Context:
             codex_dir=config["codex_dir"],
             temp_roots=tuple(config["temp_roots"]),
             protect=tuple(config["protect"]),
+            scope=scope,
+            home=home,
+            large_min=large_min,
         )
 
 
@@ -214,9 +229,11 @@ def resolve_context(args: Any, environ: Mapping[str, str]) -> Context:
     home = absolute("~")
     claude_dir = absolute(args.claude_dir or environ.get("CLAUDE_CONFIG_DIR") or os.path.join(home, ".claude"))
     default_cache = environ.get("CLAUDE_CODE_PLUGIN_CACHE_DIR") or os.path.join(claude_dir, "plugins", "cache")
+    if args.scope == "agents" and args.host is None:
+        raise InputError("--host is required for the agents scope")
     temp_roots = args.temp_root or list(default_temp_roots(temp_bases(environ), os.getuid()))
     return Context(
-        host=args.host,
+        host=args.host or "both",
         age_days=args.age_days,
         recent_hours=args.recent_hours,
         min_size=args.min_size,
@@ -227,4 +244,7 @@ def resolve_context(args: Any, environ: Mapping[str, str]) -> Context:
         codex_dir=absolute(args.codex_dir or environ.get("CODEX_HOME") or os.path.join(home, ".codex")),
         temp_roots=tuple(dict.fromkeys(absolute(path) for path in temp_roots)),
         protect=tuple(dict.fromkeys(absolute(path) for path in args.protect)),
+        scope=args.scope,
+        home=real(home),
+        large_min=args.large_min,
     )

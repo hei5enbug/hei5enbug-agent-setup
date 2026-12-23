@@ -8,10 +8,12 @@ import stat
 from dataclasses import dataclass
 from typing import Any
 
+from data_backup import digest, is_regular, known_records, locate
 from data_common import Context, InputError, reason, real, reason_of, within
 from data_git import GitProbe
-from data_measure import is_protected_name, is_sidecar, measure, total_size
-from data_survey import discover, evaluate_member
+from data_recheck import recheck, record_parts
+from data_records import KIND as RECORDS_KIND, files_under
+from data_measure import BLOCK_BYTES, is_protected_name, is_sidecar, measure, total_size
 from data_system import Snapshot, take_snapshot
 
 SCAN_DEPTH = 2
@@ -80,31 +82,6 @@ def take_baseline(ctx: Context, snap: Snapshot, plan: dict[str, Any]) -> Baselin
     return Baseline({info.link: info.target for info in snap.links}, tuple(existing))
 
 
-def recheck(ctx: Context, snap: Snapshot, git: GitProbe, item: dict[str, Any]) -> list[dict[str, str]]:
-    found: list[dict[str, str]] = []
-    for path, identity in zip(item["paths"], item["identity"]):
-        try:
-            info = os.lstat(path)
-        except OSError:
-            found.append(reason("identity", f"{ctx.display(path)} no longer exists"))
-            continue
-        if [info.st_dev, info.st_ino] != identity:
-            found.append(reason("identity", f"{ctx.display(path)} was replaced after the survey"))
-    if found:
-        return found
-    members, _ = discover(ctx, snap, frozenset(item["paths"]))
-    members = [m for m in members if m.kind == item["kind"] and m.host == item["host"]]
-    covered = {path for member in members for path in member.paths}
-    for path in item["paths"]:
-        if path not in covered:
-            found.append(reason("kind", f"{ctx.display(path)} no longer matches the rule that made it a candidate"))
-    for member in members:
-        result = evaluate_member(ctx, snap, git, member)
-        if result.verdict != "candidate":
-            found += list(result.reasons)
-    return list({(r["check"], r["detail"]): r for r in found}.values())
-
-
 def prepare_folders(top: str) -> None:
     root_info, root_real = os.lstat(top), real(top)
     stack = [top]
@@ -156,6 +133,81 @@ def verify(baseline: Baseline, ctx: Context) -> dict[str, Any]:
     return {"links_unchanged": links_ok, "protected_unchanged": protected_ok, "details": details}
 
 
+def file_stamp(path: str) -> tuple[int, int, int]:
+    info = os.lstat(path)
+    return info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def verified_stamps(
+    ctx: Context, known: dict[tuple[str, str], str], paths: tuple[str, ...]
+) -> tuple[dict[str, tuple[int, int, int]], str | None]:
+    """Return the state of each file when the backup held its content, or the first file the backup does not hold."""
+    stamps: dict[str, tuple[int, int, int]] = {}
+    for path in paths:
+        files = files_under(path)
+        if files is None:
+            return {}, path
+        for file in files:
+            if not is_regular(file):
+                return {}, file
+            stamps[file] = file_stamp(file)
+            if known.get(locate(ctx, file)) != digest(file):
+                return {}, file
+    return stamps, None
+
+
+def remove_empty_folders(paths: list[str]) -> None:
+    for path in paths:
+        if not os.path.isdir(path) or os.path.islink(path):
+            continue
+        for current, _, _ in os.walk(path, topdown=False):
+            if not os.listdir(current):
+                os.rmdir(current)
+
+
+def remove_files(stamps: dict[str, tuple[int, int, int]]) -> tuple[list[str], int, str | None]:
+    """Unlink each file that is still in its verified state; stop at the first one that is not."""
+    removed: list[str] = []
+    freed = 0
+    for file, stamp in stamps.items():
+        try:
+            if file_stamp(file) != stamp:
+                return removed, freed, file
+            freed += os.lstat(file).st_blocks * BLOCK_BYTES
+            os.unlink(file)
+        except OSError:
+            return removed, freed, file
+        removed.append(file)
+    return removed, freed, None
+
+
+def process_records(
+    ctx: Context, snap: Snapshot, git: GitProbe, item: dict[str, Any], report: dict[str, list], backup: dict[str, Any]
+) -> None:
+    known, removed, freed = known_records(backup), [], 0
+    for paths, problems in record_parts(ctx, snap, git, item):
+        if not problems:
+            stamps, unheld = verified_stamps(ctx, known, paths)
+            if unheld is None:
+                gone, size, unheld = remove_files(stamps)
+                removed, freed = removed + gone, freed + size
+            if unheld:
+                detail = f"the verified backup does not hold the current content of {ctx.display(unheld)}"
+                problems = [reason("backup", detail)]
+        if problems:
+            report["skipped"].append({"id": item["id"], "display": ctx.display_group(paths), "reasons": problems})
+    remove_empty_folders(item["paths"])
+    if removed:
+        report["deleted"].append(
+            {"id": item["id"], "display": item["display"], "paths": removed, "freed": freed, "gone": True}
+        )
+
+
+def require_verified(items: list[dict[str, Any]], backup: dict[str, Any] | None) -> None:
+    if any(item["kind"] == RECORDS_KIND for item in items) and not (backup and backup.get("verified_at")):
+        raise InputError("nothing was deleted; old session records need --backup with a verified backup")
+
+
 def process_item(
     ctx: Context, snap: Snapshot, git: GitProbe, item: dict[str, Any], report: dict[str, list]
 ) -> None:
@@ -173,17 +225,23 @@ def process_item(
         report["failed"].append({"id": item["id"], "display": item["display"], "reason": failure})
 
 
-def run_delete(plan: dict[str, Any], chosen: list[int]) -> tuple[dict[str, Any], int]:
+def run_delete(
+    plan: dict[str, Any], chosen: list[int], backup: dict[str, Any] | None = None
+) -> tuple[dict[str, Any], int]:
     if not chosen:
         note = "nothing selected; nothing was deleted"
         return {"command": "delete", "selected": [], "deleted": [], "note": note}, 0
     items = select_items(plan, chosen)
+    require_verified(items, backup)
     ctx = Context.from_config(plan["config"])
     snap, git = take_snapshot(ctx), GitProbe()
     baseline = take_baseline(ctx, snap, plan)
     report: dict[str, list] = {"deleted": [], "skipped": [], "failed": []}
     for item in items:
-        process_item(ctx, snap, git, item, report)
+        if item["kind"] == RECORDS_KIND and backup:
+            process_records(ctx, snap, git, item, report, backup)
+        else:
+            process_item(ctx, snap, git, item, report)
     verification = verify(baseline, ctx)
     freed_total = sum(entry["freed"] for entry in report["deleted"] if entry["gone"])
     output = {"command": "delete", "selected": chosen, **report, "freed_total": freed_total, "verification": verification}

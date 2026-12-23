@@ -13,13 +13,18 @@ from data_system import Snapshot
 Reasons = list[dict[str, str]]
 
 
-def protected_reasons(ctx: Context, snap: Snapshot, path: str, measure: Measure) -> Reasons:
+def named_reasons(ctx: Context, path: str, measure: Measure) -> Reasons:
     found: Reasons = []
     name = os.path.basename(path)
     if is_protected_name(name):
         found.append(reason("protected", f"{ctx.display(path)} is a protected name"))
     for inner in measure.protected:
         found.append(reason("protected", f"{ctx.display(inner)} is protected state, configuration, history, or memory"))
+    return found
+
+
+def protected_reasons(ctx: Context, snap: Snapshot, path: str) -> Reasons:
+    found: Reasons = []
     path_real = real(path)
     for protect, protect_real in zip(ctx.protect, snap.real_protect):
         covers = within(path_real, protect_real) or within(protect_real, path_real)
@@ -114,7 +119,8 @@ def evaluate(
 ) -> Evaluation:
     protected: Reasons = []
     for path, measured in zip(member.paths, measures):
-        protected += protected_reasons(ctx, snap, path, measured)
+        protected += [] if member.regenerable else named_reasons(ctx, path, measured)
+        protected += protected_reasons(ctx, snap, path)
     if protected:
         return Evaluation(member, measures, "protected", unique(protected))
     found: Reasons = list(member.reasons)

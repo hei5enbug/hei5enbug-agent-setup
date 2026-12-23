@@ -108,8 +108,10 @@ class OwnerAndOpenCase(FixtureCase):
         self.age(record)
         merged = self.offer_all(self.survey("--host", "claude"))
         self.write(self.claude / "sessions" / "100.json", 10).write_text('{"sessionId": "resumed-record"}')
+        backup = self.verified_backup(record)
         # when
-        result = self.delete(str(self.item(merged, "resumed-record")["id"]))
+        number = str(self.item(merged, "resumed-record")["id"])
+        result = self.run_script("delete", "--plan", str(self.out / "plan.json"), "--backup", str(backup), "--select", number)
         # then
         self.assertEqual(1, result.code)
         self.assertTrue(record.exists())

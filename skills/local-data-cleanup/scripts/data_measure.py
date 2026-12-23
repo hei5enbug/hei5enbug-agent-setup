@@ -7,6 +7,7 @@ import os
 import stat
 from dataclasses import dataclass
 
+from data_clone import MIN_CLONE_BYTES, clone_of
 from data_common import reason_of
 
 BLOCK_BYTES = 512
@@ -65,6 +66,8 @@ class Measure:
     identity: tuple[int, int] = (0, 0)
     blocks: int = 0
     linked: tuple[tuple[tuple[int, int], int, int, int], ...] = ()
+    clones: tuple[tuple[tuple[int, int], int], ...] = ()
+    clones_private: int = 0
     newest_ns: int = 0
     unreadable: tuple[str, ...] = ()
     protected: tuple[str, ...] = ()
@@ -76,20 +79,33 @@ class Walk:
     def __init__(self) -> None:
         self.blocks = 0
         self.linked: dict[tuple[int, int], tuple[int, int, int]] = {}
+        self.clones: dict[tuple[int, int], int] = {}
+        self.clones_private = 0
         self.newest = 0
         self.unreadable: list[str] = []
         self.protected: list[str] = []
         self.worktrees: list[str] = []
 
-    def record(self, info: os.stat_result) -> None:
+    def record(self, info: os.stat_result, path: str) -> None:
         self.newest = max(self.newest, info.st_mtime_ns)
         blocks = info.st_blocks * BLOCK_BYTES
         if info.st_nlink > 1 and not stat.S_ISDIR(info.st_mode):
             key = (info.st_dev, info.st_ino)
             seen = self.linked[key][2] if key in self.linked else 0
             self.linked[key] = (blocks, info.st_nlink, seen + 1)
-        else:
+        elif not self.record_clone(info, path, blocks):
             self.blocks += blocks
+
+    def record_clone(self, info: os.stat_result, path: str, blocks: int) -> bool:
+        if blocks < MIN_CLONE_BYTES or not stat.S_ISREG(info.st_mode):
+            return False
+        found = clone_of(path)
+        if found is None or found[1] >= blocks:
+            return False
+        key = (info.st_dev, found[0])
+        self.clones[key] = max(blocks, self.clones.get(key, 0))
+        self.clones_private += max(found[1], 0)
+        return True
 
     def visit(self, entry: os.DirEntry[str], directory: str, shipped: bool, stack: list[tuple[str, bool]]) -> None:
         if entry.name == ".git" and directory not in self.worktrees:
@@ -99,7 +115,7 @@ class Walk:
         except OSError as error:
             self.unreadable.append(f"{entry.path}: {reason_of(error)}")
             return
-        self.record(info)
+        self.record(info, entry.path)
         if is_state_or_credential(entry.name) or (not shipped and is_protected_name(entry.name)):
             self.protected.append(entry.path)
         if stat.S_ISDIR(info.st_mode):
@@ -126,7 +142,7 @@ def measure(path: str, shipped: bool = False) -> Measure:
     except OSError as error:
         return Measure(path, False, error=reason_of(error))
     walk = Walk()
-    walk.record(root)
+    walk.record(root, path)
     if stat.S_ISDIR(root.st_mode):
         walk.descend(path, shipped)
     return Measure(
@@ -136,6 +152,8 @@ def measure(path: str, shipped: bool = False) -> Measure:
         identity=(root.st_dev, root.st_ino),
         blocks=walk.blocks,
         linked=tuple((key, *value) for key, value in walk.linked.items()),
+        clones=tuple(walk.clones.items()),
+        clones_private=walk.clones_private,
         newest_ns=walk.newest,
         unreadable=tuple(walk.unreadable[:MAX_LISTED]),
         protected=tuple(walk.protected[:MAX_LISTED]),
@@ -144,6 +162,20 @@ def measure(path: str, shipped: bool = False) -> Measure:
 
 
 def total_size(measures: tuple[Measure, ...] | list[Measure]) -> int:
+    """Count each group of APFS clones once; the freed space is smaller when a clone outside the paths remains."""
+    clones: dict[tuple[int, int], int] = {}
+    for item in measures:
+        for key, blocks in item.clones:
+            clones[key] = max(blocks, clones.get(key, 0))
+    return exclusive_size(measures) + sum(clones.values())
+
+
+def least_size(measures: tuple[Measure, ...] | list[Measure]) -> int:
+    """Count only the blocks no clone shares, which deleting the paths frees in every case."""
+    return exclusive_size(measures) + sum(item.clones_private for item in measures)
+
+
+def exclusive_size(measures: tuple[Measure, ...] | list[Measure]) -> int:
     """Count a hard-linked file once, and only when every one of its links lies inside the measured paths."""
     linked: dict[tuple[int, int], tuple[int, int, int]] = {}
     total = 0
