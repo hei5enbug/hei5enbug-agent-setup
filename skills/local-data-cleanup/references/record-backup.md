@@ -6,14 +6,16 @@ content, and command output, so they leave this machine only encrypted.
 ## Rules
 
 - Back up only the records the merged plan offers. The age threshold and the session checks of `SKILL.md` apply.
-- Never ask for, read, repeat, or store the passphrase. macOS asks the user for it in its own dialog. When the user types
-  it in the conversation, say that it is exposed and ask for a different one in the dialog.
+- Never ask for, read, repeat, or store the passphrase. The script shows a dialog with a hidden field on the user's screen
+  and passes the answer to `hdiutil` through a pipe. When the user types it in the conversation, say that it is exposed
+  and ask for a different one in the dialog.
 - Never store an account name, a token, or a cloud address in a file or a setting.
 - Without macOS `hdiutil`, say that a backup is unavailable and leave the records where they are.
 
 ## Steps
 
-1. Tell the user the number and size of the records, that a passphrase dialog will appear, and that a lost passphrase
+1. Tell the user the number and size of the records, that a dialog will ask twice for a passphrase of at least 12
+   characters, and that a lost passphrase
    makes the backup unreadable. Suggest keeping the passphrase in a password manager, not only on this Mac.
 2. Create the image. The command waits for the dialog, so give it a long timeout.
 
@@ -25,7 +27,8 @@ content, and command output, so they leave this machine only encrypted.
    signed in to one. Read the signed-in account on the page and show it.
 4. Name the file, its size, and that account in one line, and upload after the user approves. Use the host's browser
    route when it can choose a file; otherwise ask the user to drop the file on the page.
-5. Download the uploaded file again into a new folder and verify that copy, never the local original:
+5. Download the uploaded file again into a new folder and verify that copy, never the local original. The dialog asks
+   for the passphrase once more:
 
    ```text
    python3 scripts/local_data.py verify-backup --backup <backup.json> --downloaded <file>

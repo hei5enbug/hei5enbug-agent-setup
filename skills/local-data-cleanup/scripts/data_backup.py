@@ -13,7 +13,7 @@ from typing import Any
 
 from data_common import Context, InputError, inside, real, within
 from data_git import GitProbe
-from data_image import ImageError, create_image, opened_image, require_images
+from data_image import ImageError, create_image, new_passphrase, opened_image, require_images
 from data_recheck import record_parts
 from data_records import KIND, files_under
 from data_system import take_snapshot
@@ -101,7 +101,7 @@ def run_backup(plan: dict[str, Any], out: str) -> tuple[dict[str, Any], int]:
             if not records:
                 raise InputError("the plan offers no old session records to back up")
             write_private(os.path.join(stage, MANIFEST), records)
-            create_image(stage, image)
+            create_image(stage, image, new_passphrase())
         backup = {
             "command": "backup", "created_at": moment.isoformat(), "image": image, "image_size": os.path.getsize(image),
             "image_sha256": digest(image), "records": records, "verified_at": None,

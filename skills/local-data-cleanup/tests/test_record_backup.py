@@ -13,7 +13,11 @@ import sys
 import unittest
 from pathlib import Path
 
-from data_fixture import FixtureCase, Result
+from data_fixture import SCRIPT_DIR, FixtureCase, Result
+
+sys.path.insert(0, str(SCRIPT_DIR))
+
+from data_image import detach_image  # noqa: E402
 
 PASSPHRASE = "demo-only-passphrase"
 SESSIONS = {
@@ -42,17 +46,48 @@ class BackupCase(FixtureCase):
         return path
 
     def with_passphrase(self, passphrase: str) -> dict[str, str]:
-        """Stand in for the macOS passphrase dialog: pass the text on standard input to the real hdiutil."""
+        """Answer the passphrase dialog in place of a person, and log the arguments of the real hdiutil."""
         environment = self.probe_environment()
         script = Path(environment["PATH"].split(os.pathsep)[0]) / "hdiutil"
         script.write_text(
-            f"#!/bin/sh\necho \"$@\" >> {shlex.quote(str(self.argument_log))}\ncase \"$1\" in\n"
-            f"create|attach) printf %s {shlex.quote(passphrase)} | {HDIUTIL} \"$@\" -stdinpass ;;\n"
-            f"*) exec {HDIUTIL} \"$@\" ;;\nesac\n",
-            encoding="utf-8",
-        )
+            f"#!/bin/sh\necho \"$@\" >> {shlex.quote(str(self.argument_log))}\nexec {HDIUTIL} \"$@\"\n", encoding="utf-8")
         script.chmod(0o755)
+        dialog = script.with_name("osascript")
+        dialog.write_text(
+            f"#!/bin/sh\necho \"$@\" >> {shlex.quote(str(self.argument_log))}\necho {shlex.quote(passphrase)}\n", encoding="utf-8")
+        dialog.chmod(0o755)
         return environment
+
+    def test_image_left_attached_by_create_is_detached(self) -> None:
+        """hdiutil create가 성공하고도 이미지를 연결해 두면 백업이 끝날 때 연결을 끊는다."""
+        # given
+        self.plan()
+        script = Path(self.unlocked["PATH"].split(os.pathsep)[0]) / "hdiutil"
+        script.write_text(
+            f"#!/bin/sh\n{HDIUTIL} \"$@\" || exit 1\n[ \"$1\" = create ] || exit 0\n"
+            f"printf %s {PASSPHRASE} | {HDIUTIL} attach -quiet -readonly -nomount -stdinpass {shlex.quote(str(self.backup_dir))}/*.dmg\n",
+            encoding="utf-8")
+        # when
+        result = self.run_script(
+            "backup", "--plan", str(self.out / "plan.json"), "--out", str(self.backup_dir), environment=self.unlocked)
+        # then
+        attached = subprocess.run([HDIUTIL, "info"], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(0, result.code)
+        self.assertNotIn(os.path.realpath(result.data["image"]), attached)
+
+    def test_cancelled_dialog_leaves_no_image(self) -> None:
+        """암호 창을 취소하면 백업이 실패하고 이미지도 임시 사본도 남지 않는다."""
+        # given
+        self.plan()
+        dialog = Path(self.unlocked["PATH"].split(os.pathsep)[0]) / "osascript"
+        dialog.write_text("#!/bin/sh\necho 'User canceled.' >&2\nexit 1\n", encoding="utf-8")
+        # when
+        result = self.run_script(
+            "backup", "--plan", str(self.out / "plan.json"), "--out", str(self.backup_dir), environment=self.unlocked)
+        # then
+        self.assertEqual(1, result.code)
+        self.assertIn("passphrase", result.data["error"])
+        self.assertEqual([], list(self.backup_dir.iterdir()))
 
     def plan(self) -> dict[str, dict]:
         merged = self.offer_all(self.survey())
@@ -162,6 +197,7 @@ class BackupCase(FixtureCase):
                      "sha256": hashlib.sha256(outside.read_bytes()).hexdigest()}]
         (source / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         image = self.root / "hostile.dmg"
+        self.addCleanup(detach_image, str(image))
         subprocess.run([HDIUTIL, "create", "-quiet", "-encryption", "AES-256", "-stdinpass", "-format", "ULFO", "-fs", "APFS",
                         "-srcfolder", str(source), str(image)], input=PASSPHRASE.encode(), check=True)
         # when
