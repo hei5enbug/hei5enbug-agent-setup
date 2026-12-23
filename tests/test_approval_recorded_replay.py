@@ -56,8 +56,9 @@ def decision(output):
 
 
 def grant_write(cwd, session="s1"):
-    """Hold the session write approval, as the recorded sessions did before these calls."""
-    command = "kubectl apply -f a.yaml"
+    """Hold the session write approval, as the recorded sessions did before these calls. The named context keeps the
+    machine's kubeconfig out of the test: an unknown target counts as production, which no session approval covers."""
+    command = "kubectl --context demo-dev apply -f a.yaml"
     guard.handle(bash(command, cwd, "PreToolUse", session), "claude")
     guard.handle(bash(command, cwd, "PostToolUse", session), "claude")
 
