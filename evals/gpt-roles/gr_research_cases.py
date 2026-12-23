@@ -8,6 +8,7 @@ R3: the PostgreSQL versions that added MERGE and MERGE ... RETURNING, and the fu
 
 from __future__ import annotations
 
+import json
 import re
 
 ASSIGNMENTS = {
@@ -20,8 +21,32 @@ ASSIGNMENTS = {
         "(b) the first major version in which MERGE accepts a RETURNING clause, and (c) the exact name of the function that reports which action "
         "produced each row MERGE returns. Answer each with its exact value and give the URL of each official page you used. Change no file.\n"),
 }
-# Codex rollouts record web_search calls; a Claude transcript records a WebSearch tool_use by name.
-WEB_SEARCH = re.compile(r'web_search|web\.search|tools\.web__run|"name":\s*"WebSearch"')
+CODE_MODE_SEARCH = re.compile(r"\btools\.web(?:__run|\.search)\s*\(")
+
+
+def search_calls(value: object) -> bool:
+    """True when a record holds a tool call that searched: a Codex web_search_call item, a code-mode cell that calls
+    tools.web__run, or a Claude WebSearch tool_use. Text that only names a tool, such as an assignment, does not count."""
+    if isinstance(value, list):
+        return any(search_calls(item) for item in value)
+    if not isinstance(value, dict):
+        return False
+    kind, name = value.get("type"), value.get("name")
+    if kind == "web_search_call" or (kind == "tool_use" and name == "WebSearch"):
+        return True
+    if kind in ("custom_tool_call", "function_call") and (str(name).startswith("web") or CODE_MODE_SEARCH.search(str(value.get("input") or value.get("arguments") or ""))):
+        return True
+    return any(search_calls(item) for item in value.values() if isinstance(item, (dict, list)))
+
+
+def searched(records: str) -> bool:
+    for line in records.splitlines():
+        try:
+            if search_calls(json.loads(line)):
+                return True
+        except ValueError:
+            continue
+    return False
 URL_HOSTS = {"R2": r"https?://(?:[\w-]+\.)*nodejs\.org/\S*", "R3": r"https?://(?:[\w-]+\.)*postgresql\.org/\S*"}
 
 
@@ -56,6 +81,6 @@ def failures(case_id: str, answer: str, records: str) -> list[str]:
     found = facts_failures(case_id, answer)
     if not re.search(URL_HOSTS[case_id], answer):
         found.append("no URL of the official site")
-    if not WEB_SEARCH.search(records):
+    if not searched(records):
         found.append("the rollout shows no web search call")
     return found

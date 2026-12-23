@@ -7,7 +7,7 @@ import pytest
 from evals.e2e.harness import codex_host, runner
 from evals.e2e.harness.config import STATUS_COMPLETE, STATUS_INFRA_FAILED, STATUS_TIMED_OUT
 
-RETRY = {"type": "server.error", "will_retry": True, "message": "Server overloaded", "error_kind": "serverOverloaded"}
+RETRY = {"type": "server.error", "will_retry": True, "message": "Server overloaded", "error_kind": "serverOverloaded", "at": 1000.0}
 FINAL = {"type": "server.error", "will_retry": False, "message": "Server overloaded", "error_kind": "serverOverloaded"}
 
 
@@ -29,3 +29,20 @@ def test_재시도를_기다리다_끊긴_실행만_인프라_실패로_다시_�
     # Then
     assert status == expected
     assert (state["server_retry"] is not None) == (stream[:1] == [RETRY])
+
+
+@pytest.mark.parametrize(("last_event_at", "expected"), [
+    pytest.param(1001.0, STATUS_INFRA_FAILED, id="예고 직후 멈춤"),
+    pytest.param(1200.0, STATUS_TIMED_OUT, id="재시도 성공 뒤 다른 이유로 시간 초과"),
+])
+def test_재시도가_성공한_뒤의_시간_초과는_다시_돌리지_않는다(last_event_at, expected):
+    """재시도 예고 뒤 rollout에 새 사건이 있으면 재시도가 성공한 것이므로, 그 뒤의 시간 초과는 품질 결과로 남는다."""
+    # Given
+    state = codex_host.stream_state([RETRY])
+    proc = SimpleNamespace(timed_out=True, interrupted=False)
+
+    # When
+    status = runner.codex_status(False, state, proc, last_event_at)
+
+    # Then
+    assert status == expected

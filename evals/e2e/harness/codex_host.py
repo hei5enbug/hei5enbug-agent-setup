@@ -362,7 +362,8 @@ def stream_state(events: list[dict[str, Any]]) -> dict[str, Any]:
     limit = next((text[:200] for text in errors if USAGE_LIMIT_PATTERN.search(text)), None)
     retries = [event for event in events if event.get("type") == "server.error" and event.get("will_retry")]
     retry = f"{retries[-1].get('error_kind') or 'server error'}: {retries[-1].get('message', '')}"[:200] if retries else None
-    return {"completed": completed, "errors": errors, "usage_limit": limit, "server_retry": retry}
+    return {"completed": completed, "errors": errors, "usage_limit": limit, "server_retry": retry,
+            "server_retry_at": retries[-1].get("at") if retries else None}
 
 
 def load_records(spec: RunSpec, run: dict[str, Any], expected_model: str) -> dict[str, Any]:

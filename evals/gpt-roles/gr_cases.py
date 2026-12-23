@@ -260,7 +260,7 @@ def researcher_failures(answer: str, records: str, case_id: str = "R1") -> list[
         found.append("the exact title is missing")
     if not re.search(r"https?://\S+", answer):
         found.append("no URL")
-    if not gr_research_cases.WEB_SEARCH.search(records):
+    if not gr_research_cases.searched(records):
         found.append("the rollout shows no web search call")
     return found
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 if __package__:
@@ -80,7 +81,7 @@ def drive(server_in, server_out, prompt: str, model: str, effort: str, sheet: sc
             # A model request error, such as server_overloaded; with willRetry the app-server waits and tries again.
             error = params.get("error") or {}
             event("server.error", will_retry=bool(params.get("willRetry")), message=str(error.get("message", "")),
-                  error_kind=str(error.get("codexErrorInfo") or ""))
+                  error_kind=str(error.get("codexErrorInfo") or ""), at=time.time())
         elif method == "item/completed" and params.get("threadId") == thread_id:
             item = params["item"]
             if item["type"] == "agentMessage" and item.get("delivery") != "async":

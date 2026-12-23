@@ -131,6 +131,8 @@ def test_서버_오류_알림을_스트림에_남기고_턴을_계속_기다린�
     # Then
     events = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert status == 0
-    assert {"type": "server.error", "will_retry": True, "message": "Server overloaded",
-            "error_kind": "serverOverloaded"} in events
+    errors = [event for event in events if event["type"] == "server.error"]
+    assert [{key: value for key, value in event.items() if key != "at"} for event in errors] == [
+        {"type": "server.error", "will_retry": True, "message": "Server overloaded", "error_kind": "serverOverloaded"}]
+    assert isinstance(errors[0]["at"], float)
     assert events[-1] == {"type": "turn.completed"}

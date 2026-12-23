@@ -50,10 +50,26 @@ def decide_status(
     return STATUS_COMPLETE if facts["has_result"] else STATUS_INFRA_FAILED
 
 
-def codex_status(answered: bool, state: dict[str, Any], proc: ProcessResult) -> str:
+RETRY_RECOVERY_SLACK_SECONDS = 5.0
+
+
+def last_rollout_time(rollouts: list[dict[str, Any]]) -> float | None:
+    """The time of the main rollout's last timestamped event, in seconds since the epoch."""
+    for event in reversed(rollouts[0]["events"] if rollouts else []):
+        try:
+            return datetime.fromisoformat(str(event.get("timestamp")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+    return None
+
+
+def codex_status(answered: bool, state: dict[str, Any], proc: ProcessResult, last_event_at: float | None = None) -> str:
     """A Codex run cut off by the deadline while the app-server waited to retry an overloaded or failed model request
-    is an infrastructure failure, not a quality result, so the campaign runs it again."""
-    if proc.timed_out and not answered and not proc.interrupted and state.get("server_retry"):
+    is an infrastructure failure, not a quality result, so the campaign runs it again. A rollout event written after
+    the retry notice shows that the retry succeeded, and a later timeout stays a timeout."""
+    retry_at = state.get("server_retry_at")
+    recovered = isinstance(retry_at, (int, float)) and last_event_at is not None and last_event_at > retry_at + RETRY_RECOVERY_SLACK_SECONDS
+    if proc.timed_out and not answered and not proc.interrupted and state.get("server_retry") and not recovered:
         return STATUS_INFRA_FAILED
     return decide_status({"has_result": answered}, state["usage_limit"], proc.timed_out, proc.interrupted)
 
@@ -379,7 +395,7 @@ def finish_codex_run(
     answered = state["completed"] or any(
         codex_host.payload_of(event).get("type") == "task_complete" for event in (rollouts[0]["events"] if rollouts else []))
     finished = {
-        **run, "status": codex_status(answered, state, proc), "server_retry": state["server_retry"],
+        **run, "status": codex_status(answered, state, proc, last_rollout_time(rollouts)), "server_retry": state["server_retry"],
         "returncode": proc.returncode, "timed_out": proc.timed_out, "interrupted": proc.interrupted,
         "wall_seconds": proc.wall_seconds,
         "started_at": proc.started_at.isoformat(), "ended_at": proc.ended_at.isoformat(), "session_id": None,

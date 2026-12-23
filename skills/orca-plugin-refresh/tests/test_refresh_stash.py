@@ -128,3 +128,18 @@ def test_보관된_글이_없다고_적힌_현재_기록만_Ctrl_S를_허용한�
 
     # Then
     assert verdicts == [False, False, False, True]
+
+
+def test_건너뛴_항목도_돌려받지_못하면_실패로_알린다():
+    """기한에 걸려 건너뛴 항목도 보관한 입력이 돌아오지 않으면 실패와 되찾는 방법을 남긴다."""
+    # Given
+    fake = FakeOrca([terminal(HANDLE, "claude")])
+    entry = {"handle": HANDLE, "host": "claude", "status": "skipped", "detail": "deadline_reached", "input_stashed": PASTED}
+
+    # When
+    with patch.object(refresh_stash, "STASH_RESTORE_SECONDS", 0):
+        waiting = refresh_stash.confirm_stash(fake, entry)
+
+    # Then
+    assert not waiting
+    assert (entry["status"], entry["detail"], entry["input"]) == ("failed", "input_stash_restore_unconfirmed", "stashed")

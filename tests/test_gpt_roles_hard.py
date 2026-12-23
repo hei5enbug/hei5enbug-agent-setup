@@ -170,7 +170,8 @@ class ClaudeSearchRecordTest(unittest.TestCase):
         """Claude 전사의 WebSearch 도구 호출은 검색 증거이고, 글에 도구 이름만 나온 기록은 아니다."""
         # Given
         called = '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"WebSearch","input":{"query":"RFC 2119"}}]}}'
-        echoed = '{"type":"user","message":{"content":"Use only the WebSearch tool."}}'
+        echoed = ('{"type":"user","message":{"content":"Use only the WebSearch tool; web_search and tools.web__run(...) are fine."}}\n'
+                  '{"type":"assistant","message":{"content":[{"type":"text","text":"I used web_search."}]}}')
 
         # When
         found = (gr_cases.researcher_failures(self.ANSWER, called), gr_cases.researcher_failures(self.ANSWER, echoed))

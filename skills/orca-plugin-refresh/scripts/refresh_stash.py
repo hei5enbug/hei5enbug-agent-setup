@@ -87,6 +87,6 @@ def confirm_stash(orca: Orca, entry: dict) -> bool:
     for key in ("input_stashed", "stash_check_started"):
         entry.pop(key, None)
     entry.update(input="stashed", note="press_ctrl_s_on_empty_input_to_restore")
-    if entry["status"] == "done":
+    if entry["status"] != "failed":
         entry.update(status="failed", detail="input_stash_restore_unconfirmed")
     return False
