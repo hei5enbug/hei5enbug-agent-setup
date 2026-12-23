@@ -12,7 +12,8 @@ if __package__ in (None, ""):
     sys.path[0] = str(Path(__file__).resolve().parents[1])
 
 from harness import (  # noqa: E402
-    campaign, combined_build, command, loop_record, measure_lock, plugin_export, records, role_records, rules_cli, summarize,
+    campaign, combined_build, command, loop_record, measure_lock, plugin_export, prune, records, role_records, rules_cli,
+    summarize,
 )
 from harness.config import (  # noqa: E402
     DEFAULT_PARALLEL, DEFAULT_RUN_ROOT, EXIT_FAILURE, EXIT_LOCK_HELD, HOST_CLAUDE, MEASURE_LOCK, HarnessConfig,
@@ -65,6 +66,9 @@ def build_parser() -> argparse.ArgumentParser:
     regrade.add_argument("--campaign", required=True)
     regrade.add_argument("--run-ids", help="comma-separated run ids; default all")
     regrade.add_argument("--recollect", action="store_true", help="copy the host records again before grading")
+    pruning = sub.add_parser("prune", help="list the plugin copies graded runs keep, and free them with --delete")
+    add_common(pruning)
+    pruning.add_argument("--delete", action="store_true", help="delete the listed plugin copies")
     export = sub.add_parser("export-plugin", help="export a plugin revision")
     add_common(export)
     add_review_stand_in(export)
@@ -226,6 +230,8 @@ def dispatch(args: argparse.Namespace) -> int:
         return campaign.regrade_campaign(
             cfg, args.campaign, frozenset(split(args.run_ids)), sys.stdout, recollect=args.recollect,
         )
+    if args.action == "prune":
+        return prune.prune(cfg.run_root, args.delete, sys.stdout)
     if args.action == "export-plugin":
         info = plugin_export.export_plugin(cfg.repo_root, cfg.run_root, args.ref, review_stand_in=cfg.review_stand_in)
         sys.stdout.write(f"{info['ref']} {info['sha']} {info['path']}\n")

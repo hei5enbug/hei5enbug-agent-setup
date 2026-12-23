@@ -26,12 +26,16 @@ without asking when it has no uncommitted change; otherwise list it with its cha
 ## Asking
 
 Remove without asking the items whose loss cannot matter: regenerable caches, such as `__pycache__` or
-`.pytest_cache`, and files in the session's own scratch or temporary folder that no reply presented as a result. Name
-them and the freed size in the report. For every other item, list it with its path, its size, and why it counts as
-this session's, such as the command that created it. Then ask once whether to remove them. This question is the approval that irreversible deletion needs. Delete only the
-items the user confirms. When the user declines or does not answer, keep everything and do not repeat the offer
-unprompted. A later question about ending the session, or the session's own recommendation to end it, reopens an
-item that is still unanswered, once, as "Answering whether the session can end" says.
+`.pytest_cache`, files in the session's own scratch or temporary folder that no reply presented as a result, and build
+output. Build output counts when a build command this session ran created the folder, the same command creates it
+again, Git ignores it and tracks nothing in it, and neither the request nor a reply treats the output as a result. A
+folder that existed before the session, or whose origin is unclear, is not this session's; leave it. Packaged output,
+such as an installer or an app bundle, goes into the question. Name the removed items and the freed size in the
+report. For every other item, list it with its path, its size, and why it counts as this session's, such as the
+command that created it. Then ask once whether to remove them. This question is the approval that irreversible
+deletion needs. Delete only the items the user confirms. When the user declines or does not answer, keep everything
+and do not repeat the offer unprompted. A later question about ending the session, or the session's own recommendation
+to end it, reopens an item that is still unanswered, once, as "Answering whether the session can end" says.
 
 ## Answering whether the session can end
 

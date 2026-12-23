@@ -43,7 +43,8 @@ repository README; only its unit tests are.
 
    Every run sets `CODEX_HOME` and `CLAUDE_CODE_PLUGIN_CACHE_DIR` to folders inside its result directory. Claude
    uses the current profile's existing login. The run's CLI launchers restore these paths if a wrapper replaces
-   them. Codex installs the evaluated plugin in its run directory and links the existing file-based login.
+   them. Codex installs the evaluated plugin in its run directory and links the existing file-based login. After
+   grading, the harness deletes that installed copy, `codex-home/plugins/cache`; `regrade` does not need it.
    Nested Claude sessions use the evaluated plugin directories and the same account-cache denial rules as the
    main Claude session. The harness copies their transcripts into the result directory for the cache audit.
 
@@ -227,6 +228,7 @@ Run every command from the repository root. The default run root is
 | Rerun finished runs | add `--only-rerun T03-baseline-r1,T03-baseline-r2` |
 | Grade again after a grader fix | `python3 evals/e2e/harness/cli.py regrade --campaign <name> [--run-ids ...]` |
 | Copy the records again, then grade | add `--recollect` to `regrade` |
+| List the plugin copies that graded runs from before 2026-12-24 keep, then free them | `python3 evals/e2e/harness/cli.py prune [--delete]` |
 | Resume after changing a task or variant | add `--allow-changed-inputs` to `run` |
 | Check the pilot facts per run, on both hosts; it fails when it checks no run | `python3 evals/e2e/harness/cli.py pilot-check --campaign <name>` |
 | Print tables | `python3 evals/e2e/harness/cli.py summarize --campaign <name> [--out file.md]` |

@@ -463,6 +463,70 @@ class FakeCodexRunTest(unittest.TestCase):
         self.assertEqual(run["status"], "complete")
         self.assertEqual(run["host"], "codex")
 
+    def plugin_copy(self) -> Path:
+        copy = self.spec.result_dir / "codex-home" / "plugins" / "cache"
+        (copy / "hei5enbug").mkdir(parents=True)
+        (copy / "hei5enbug" / "demo.md").write_text("demo", encoding="utf-8")
+        return copy
+
+    def results(self) -> dict[str, bytes]:
+        folder = self.spec.result_dir
+        return {str(path.relative_to(folder)): path.read_bytes() for path in folder.rglob("*")
+                if path.is_file() and not path.is_symlink() and "plugins" not in path.parts}
+
+    def test_끝난_실행은_플러그인_사본만_지우고_기록은_남겨_다시_채점해도_결과가_같다(self):
+        """채점까지 끝나면 codex-home의 플러그인 사본만 없어지고, 다시 채점한 결과는 처음과 같다."""
+        # given
+        copy = self.plugin_copy()
+        # when
+        run = self.execute()
+        grade = (self.spec.result_dir / "grade" / "grade.json").read_bytes()
+        again = runner.regrade_run(self.spec, self.task, self.cfg)
+        # then
+        self.assertEqual(run["status"], "complete")
+        self.assertFalse(copy.exists())
+        self.assertLessEqual({"run.json", "stream.jsonl", "env.json", "command.json"}, set(self.results()))
+        self.assertTrue(list((self.spec.result_dir / "codex").glob("rollout-*.jsonl")))
+        self.assertEqual(again["status"], "complete")
+        self.assertEqual((self.spec.result_dir / "grade" / "grade.json").read_bytes(), grade)
+
+    def test_prune은_표시만_하다가_delete를_주면_끝난_실행의_사본만_지운다(self):
+        """옵션이 없으면 목록만 보이고, --delete를 주면 끝난 실행의 사본만 지우며, 끝나지 않았거나 채점 중이거나 밖으로 이어진 폴더는 건너뛴다."""
+        # given
+        self.execute()
+        finished = self.plugin_copy()
+        unfinished = self.cfg.run_root / "c" / "results" / "T09" / "baseline" / "codex" / "rep1"
+        (unfinished / "codex-home" / "plugins" / "cache").mkdir(parents=True)
+        (unfinished / "run.json").write_text('{"run_id": "T09-baseline-codex-r1", "status": "interrupted"}', encoding="utf-8")
+        grading = unfinished.with_name("rep2")
+        (grading / "codex-home" / "plugins" / "cache").mkdir(parents=True)
+        (grading / "run.json").write_text('{"run_id": "T09-baseline-codex-r2", "status": "complete"}', encoding="utf-8")
+        shared = self.root / "shared-plugins"
+        (shared / "cache").mkdir(parents=True)
+        linked = unfinished.with_name("rep3")
+        (linked / "codex-home").mkdir(parents=True)
+        (linked / "codex-home" / "plugins").symlink_to(shared)
+        (linked / "grade").mkdir()
+        (linked / "grade" / "grade.json").write_text("{}", encoding="utf-8")
+        (linked / "run.json").write_text('{"run_id": "T09-baseline-codex-r3", "status": "complete"}', encoding="utf-8")
+        before = self.results()
+        # when
+        listed, deleted = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(listed):
+            self.assertEqual(cli.main(["prune", "--run-root", str(self.cfg.run_root)]), 0)
+        kept = finished.exists()
+        with contextlib.redirect_stdout(deleted):
+            self.assertEqual(cli.main(["prune", "--run-root", str(self.cfg.run_root), "--delete"]), 0)
+        # then
+        self.assertTrue(kept)
+        self.assertIn(str(self.spec.result_dir), listed.getvalue())
+        self.assertNotIn(str(unfinished), listed.getvalue() + deleted.getvalue())
+        self.assertFalse(finished.exists())
+        self.assertTrue((unfinished / "codex-home" / "plugins" / "cache").exists())
+        self.assertTrue((grading / "codex-home" / "plugins" / "cache").exists())
+        self.assertTrue((shared / "cache").exists())
+        self.assertEqual(self.results(), before)
+
     def test_Codex_실행의_에이전트_환경은_승인_가드를_두_변수_모두_false로_끈다(self):
         """Codex에는 ask를 대신 답하는 승인 도구가 없으므로 측정 실행은 변형이 정하지 않아도 가드를 끈 환경으로 시작한다."""
         # given / when

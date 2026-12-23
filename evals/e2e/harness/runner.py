@@ -22,6 +22,7 @@ from .config import (
 )
 from .matrix import RunSpec, prior_attempts, read_json, write_json
 from .process import GradingInterrupted, ProcessResult, run_agent
+from .prune import drop_plugin_copy
 
 AGENT_TMP_NAME = "tmp"
 ABORTED_REASON_PREFIX = "aborted"
@@ -378,6 +379,7 @@ def record_and_analyze(
     if result.get("cap_violation"):
         finished = {**finished, "cap_violation": result["cap_violation"]}
         write_json(spec.result_dir / "run.json", finished)
+    drop_plugin_copy(spec.result_dir, finished)
     return finished
 
 
