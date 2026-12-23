@@ -11,6 +11,7 @@ CODEX_STARTING = "Waiting for startup"
 SEPARATOR = re.compile(r"^\s*─{8,}\s*$")
 TITLED_SEPARATOR = re.compile(r"^─{8,} \S.* ─+\s*$")
 FILLED_SEPARATOR = re.compile(r"^─{0,7} \S.* ─+\s*$")
+EMOJI_SELECTOR = "\ufe0f"
 CODEX_FOOTER = re.compile(r"^\s{2}\S.* · ")
 PROMPT_CHARACTERS = "$%#>❯➜»"
 SPACED_PROMPT = re.compile(rf"[{re.escape(PROMPT_CHARACTERS)}](?=\s)")
@@ -69,8 +70,12 @@ def opening_rule(line: str) -> bool:
 
 
 def display_width(line: str) -> int:
-    """The terminal columns the line fills; a wide character fills two and a combining mark none."""
-    return sum(0 if unicodedata.combining(char) else 2 if unicodedata.east_asian_width(char) in "WF" else 1 for char in line.rstrip())
+    """The terminal columns the line fills: two for a wide character or one an emoji selector follows, none for a mark or
+    a format character, and one for any other."""
+    text = line.rstrip()
+    return sum(0 if unicodedata.category(char) in ("Mn", "Me", "Cf")
+               else 2 if following == EMOJI_SELECTOR or unicodedata.east_asian_width(char) in "WF" else 1
+               for char, following in zip(text, text[1:] + " "))
 
 
 def filled_rule(line: str, closing: str) -> bool:

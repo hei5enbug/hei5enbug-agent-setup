@@ -271,13 +271,17 @@ class ComposerBoundaryTest(unittest.TestCase):
             [mail, "❯ 반쯤 쓴 질문", rule],
             [rule, "❯ ", "  둘째 줄 ─", "  ❯ ", rule],
             [" 짧은 문장 ─", "❯ ", rule],
+            ["─ " + "a" * 34 + "☕️ ─", "❯ ", rule],
+            ["─ " + "a" * 34 + "⚠️ ─", "❯ ", rule],
+            ["─ " + "a" * 33 + "☕️ ─", "❯ ", rule],
         ]
 
         # When
         observed = [(refresh.input_state("claude", lines), refresh.screen_host(lines)) for lines in cases]
 
         # Then
-        self.assertEqual([("empty", "claude"), ("empty", "claude"), ("text", "claude"), ("text", "claude"), ("unknown", None)], observed)
+        self.assertEqual([("empty", "claude"), ("empty", "claude"), ("text", "claude"), ("text", "claude"), ("unknown", None),
+                          ("empty", "claude"), ("empty", "claude"), ("unknown", None)], observed)
 
     def test_초안의_구분선과_프롬프트를_입력창_테두리로_오인하지_않는다(self):
         """들여쓴 구분선이나 프롬프트가 초안에 있으면 작성 중으로 본다."""
