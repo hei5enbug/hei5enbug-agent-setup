@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -119,12 +119,12 @@ def test_고정된_날짜를_기준으로_검증일의_유효성을_판정한다
 
 @pytest.mark.parametrize("claim", [c for c in registry() if c["kind"] == "host-fact"], ids=lambda c: c["id"])
 def test_host_facts_are_reverified_within_thirty_days(claim):
-    """실제 오늘을 기준으로 검증일이 미래이거나 30일을 넘긴 기록을 찾아 다시 확인하도록 안내한다."""
+    """CI와 같은 UTC 날짜의 실제 오늘을 기준으로 검증일이 미래이거나 30일을 넘긴 기록을 찾아 다시 확인하도록 안내한다."""
     # given
-    today = date.today()
+    today = datetime.now(timezone.utc).date()
 
     # when
     issue = verification_issue(claim["verified_on"], today)
 
     # then
-    assert issue is None, f"{claim['id']} {issue}: re-check {claim['doc_url']} and update verified_on"
+    assert issue is None, f"{claim['id']} {issue}: re-check {claim['doc_url']} and set verified_on to the UTC date"

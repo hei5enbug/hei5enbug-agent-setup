@@ -263,7 +263,7 @@
       "statement": "On Claude Code the Stop event fires after every turn, so a goal or Stop hook continuation follows a Stop event and no prompt.",
       "doc_url": "https://code.claude.com/docs/en/goal.md",
       "quote": "`/goal` and a Stop hook both fire after every turn.",
-      "verified_on": "2026-12-24",
+      "verified_on": "2026-12-23",
       "lines": [
         {
           "file": "docs/guards.md",
@@ -278,7 +278,7 @@
       "statement": "Codex config has a `service_tier` key, and `fast` is a value of it.",
       "doc_url": "https://learn.chatgpt.com/docs/config-file/config-reference",
       "quote": "Preferred service tier for new turns. Use `fast` or another tier advertised by the active model; ... `fast` maps to the request value `priority`.",
-      "verified_on": "2026-12-24",
+      "verified_on": "2026-12-23",
       "lines": [
         {
           "file": "docs/configuration.md",
@@ -521,7 +521,7 @@
       "statement": "Claude Code fires PreToolUse for AskUserQuestion with questions in the tool input.",
       "doc_url": "https://code.claude.com/docs/en/hooks",
       "quote": "Matches on tool names other than `EndConversation`: built-in tools such as `Bash`, ... `AskUserQuestion`, and `ExitPlanMode`",
-      "verified_on": "2026-12-24",
+      "verified_on": "2026-12-23",
       "lines": [
         {"file": "hooks/hooks.json", "contains": "^(AskUserQuestion|(message_user__)?request_user_input(_async)?)$"},
         {"file": "docs/guards.md", "contains": "for `AskUserQuestion` on Claude Code"}
@@ -535,7 +535,7 @@
       "doc_url": "local evidence: probe-question-hook on Codex CLI 0.171.0 with features.default_mode_request_user_input=true",
       "quote": "verdict delivered-and-denied; question_calls 1; denial_in_rollout true; guard_tool_names [request_user_input]; received_tool_input_keys [questions]",
       "min_version": "0.171.0",
-      "verified_on": "2026-12-24",
+      "verified_on": "2026-12-23",
       "verification_scope": "Rechecked on Codex CLI 0.180.0 through the app-server with a denying PreToolUse hook: gpt-6.1-sol and gpt-6.1-terra called request_user_input, gpt-6-luna called request_user_input_async; each hook call received tool_input.questions, and each denial kept the dialog from the client and is in the rollout.",
       "lines": [
         {"file": "hooks/hooks.json", "contains": "^(AskUserQuestion|(message_user__)?request_user_input(_async)?)$"},
