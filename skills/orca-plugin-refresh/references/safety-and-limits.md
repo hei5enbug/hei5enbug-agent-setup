@@ -69,6 +69,12 @@
   Type one `x` and send one backspace only when it exactly replaced a suggestion or was inserted at
   the cursor. Confirm the original draft. When Orca omits `draft`, treat it as empty only when the screen shows an
   empty Claude Code input line. If the read fails, keep polling without typing.
+- When the session's composer record states `stash_possible: false`, the script sets typed input aside with Ctrl+S
+  instead, including several lines and paste or image placeholders, and sends the command once the line reads empty.
+  Claude Code gives stashed input back on the next submit, which the command is, so the script types nothing back. It
+  reports `restored` once the line shows the input again, or `failed` with `input_stash_restore_unconfirmed` and the
+  note `press_ctrl_s_on_empty_input_to_restore` after two minutes. Claude Code keeps one stash, so a record that
+  cannot rule out a stash of the user's, or a Ctrl+S that changes nothing, leaves the paths below in effect.
 - When the verdict is typed text of one line without a paste or image placeholder or a leading `-`, the script
   holds it in memory, clears it with backspaces, and sends the commands.
   It types the draft back without Enter after the last action is confirmed or fails, or before deferring the

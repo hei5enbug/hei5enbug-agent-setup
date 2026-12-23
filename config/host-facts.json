@@ -1724,6 +1724,25 @@
       ]
     },
     {
+      "id": "claude-prompt-stash",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "In Claude Code 2.1.354, Ctrl+S stashes the typed prompt and clears the input; the next submit, a slash command included, gives the stash back, and the stash holds one entry, so stashing again replaces it.",
+      "doc_url": "https://code.claude.com/docs/en/interactive-mode",
+      "quote": "“Ctrl+S | Stash or restore prompt | With text in the input, stashes it and clears the prompt. Pressed again on an empty prompt, restores the stashed text, cursor position, pasted content, and input mode.” Local evidence, Claude Code 2.1.354 in a disposable session: after Ctrl+S, both /reload-plugins and an ordinary prompt submit put the stashed text back in the input; stashing a second text and restoring it left nothing for a further Ctrl+S, and the composer mod's prompt.change fired with an empty input after each Ctrl+S.",
+      "verified_on": "2026-12-23",
+      "lines": [
+        {
+          "file": "hooks/mod/composer.js",
+          "contains": "Claude Code 2.1.354 gives a stash back"
+        },
+        {
+          "file": "skills/orca-plugin-refresh/scripts/refresh_stash.py",
+          "contains": "Its stash holds one entry"
+        }
+      ]
+    },
+    {
       "id": "claude-mod-composer-events",
       "host": "claude",
       "kind": "host-fact",

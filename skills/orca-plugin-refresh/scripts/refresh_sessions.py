@@ -3,12 +3,11 @@ from __future__ import annotations
 import json
 import os
 import time
-from pathlib import Path
 from typing import Callable, Sequence
 
 import refresh_claims as claims
 from refresh_composer import DRAFT_STABLE_SECONDS, UNRESTORABLE_INPUT, recorded_draft, restorable_text
-from refresh_core import FOLLOW_UP_SECONDS, HANDLE, RefreshError, parse_time, read_marker, run_path, save_json
+from refresh_core import FOLLOW_UP_SECONDS, HANDLE, RefreshError, parse_time, read_marker
 import refresh_codex_session as codex_session
 from refresh_dialog import answer_compact_dialog, dialog_open
 from refresh_host_record import COMMAND_RECORD_PREFIXES, TRANSCRIPT_TAIL_BYTES, background_pending, record_state
@@ -26,6 +25,8 @@ from refresh_process import ProcessOs, session_process_present, session_release
 from refresh_reload import judge_reload, reload_may_need_force, screen_report
 from refresh_session_rules import agent_host, compact_reason, leftover_of, typed_length
 from refresh_screen import input_state, codex_fresh, screen_host
+from refresh_held import HELD_INPUT, defer_held, drop_held, held_input_path
+from refresh_stash import confirm_stash, stash_input, stash_wanted
 
 
 CLEAR_TIMEOUT = 60.0
@@ -37,7 +38,6 @@ DELETE_KEY = "\x1b[3~"
 CLEAR_MARGIN = 8
 CLEAR_ROUNDS = 3
 RESTORE_WAIT_SECONDS = 120.0
-HELD_INPUT: dict[str, str] = {}
 POLL_SECONDS = 2.0
 FINAL_STATUSES = frozenset({"done", "skipped", "failed"})
 OPEN_STATUSES = frozenset({"pending", "sent", "restoring"})
@@ -289,31 +289,6 @@ def line_empty(orca: Orca, handle: str, probed: dict | None = None, sleep: Calla
     except RefreshError:
         return False, None
     return shown == "empty", draft
-
-
-def held_input_path(entry: dict) -> Path | None:
-    run_id = entry.get("held_input_run")
-    handle = entry.get("handle")
-    if run_id and isinstance(handle, str) and HANDLE.fullmatch(handle):
-        return run_path(run_id).with_suffix(".drafts") / f"{handle}.json"
-    return None
-
-
-def defer_held(entry: dict, run_id: str) -> None:
-    entry["held_input_run"] = run_id
-    save_json(held_input_path(entry), {"text": HELD_INPUT[entry["handle"]]})
-    HELD_INPUT.pop(entry["handle"])
-    entry.update(status="deferred", detail="input_restore_pending")
-
-
-def drop_held(entry: dict) -> None:
-    path = held_input_path(entry)
-    if path is not None:
-        path.unlink(missing_ok=True)
-        entry.pop("held_input_run")
-    HELD_INPUT.pop(entry["handle"], None)
-    entry.pop("line_probes", None)
-    entry["input_held"] = False
 
 
 def read_line(orca: Orca, handle: str) -> object:
@@ -686,15 +661,16 @@ def step(orca: Orca, entry: dict, target: dict, live: dict[str, dict]) -> None:
         if codex_fresh(screen):
             entry.update(status="done", detail="fresh_session_loads_on_first_turn", actions=[])
             return
-    typed = reason == "unsent_input" and entry.get("input_restorable") and not entry.get("input_held")
-    cleared = reason == "unsent_input" and not typed
+    stashing = reason == "unsent_input" and not queue and stash_wanted(entry)
+    typed = not stashing and reason == "unsent_input" and entry.get("input_restorable") and not entry.get("input_held")
+    cleared = not stashing and reason == "unsent_input" and not typed
     if cleared and entry.get("input_held"):
         entry.update(status="skipped", detail="input_changed", actions=[])
         return
     if cleared and entry.get("keep_unrestorable_input"):
         entry["detail"] = "input_not_restorable"
         return
-    if reason and not (typed or cleared):
+    if reason and not (typed or cleared or stashing):
         return
     if not claims.take(entry["handle"]):
         entry["detail"] = "session_claimed"
@@ -720,7 +696,12 @@ def step(orca: Orca, entry: dict, target: dict, live: dict[str, dict]) -> None:
 
     if moved():
         return
-    if typed:
+    if stashing:
+        entry["detail"] = stash_input(orca, entry)
+        if entry["detail"] or moved():
+            return
+        lines = orca.screen(entry["handle"])[0]
+    elif typed:
         entry["detail"] = None
         if hold_input(orca, entry):
             return
@@ -768,7 +749,7 @@ def drive(orca: Orca, sessions: list[dict], state: dict, deadline: float, sleep:
                 if entry["status"] == "pending":
                     expire_entry(entry, expire)
         active = [entry for entry in sessions if entry["status"] in OPEN_STATUSES
-                  or (entry.get("input_held") and not entry.get("held_input_run"))]
+                  or (entry.get("input_held") and not entry.get("held_input_run")) or entry.get("input_stashed") is not None]
         if not active:
             return
         try:
@@ -776,6 +757,8 @@ def drive(orca: Orca, sessions: list[dict], state: dict, deadline: float, sleep:
         except RefreshError:
             live = None
         for entry in active:
+            if confirm_stash(orca, entry):
+                continue
             if release_held(orca, entry, live):
                 if run_id and entry["status"] == "restoring" and time.time() >= entry["restore_started"] + RESTORE_WAIT_SECONDS:
                     defer_held(entry, run_id)

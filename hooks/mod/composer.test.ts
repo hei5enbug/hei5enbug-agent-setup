@@ -1,7 +1,7 @@
 import { expect, test } from "claude-code/testing";
 import { register } from "./register.js";
 
-function composer() {
+function composer(sessionId = "demo-session") {
   const handlers = new Map();
   const files = new Map();
   const handle = { catch() { return handle; } };
@@ -12,7 +12,7 @@ function composer() {
   let draft = "";
   const $ = {
     env: { get: async (name) => name === "XDG_STATE_HOME" ? "/tmp/demo-state" : undefined },
-    session: { id: async () => "demo-session" },
+    session: { id: async () => sessionId },
     prompt: { read: async () => ({ text: draft, cursor: draft.length }) },
     fs: {
       write: async (path, text) => { files.set(path, text); },
@@ -30,7 +30,7 @@ function composer() {
     };
     await (handlers.get(name) ?? []).reduceRight((inner, hook) => () => hook($, event, inner), next)();
   }
-  const path = "/tmp/demo-state/hei5enbug-agent-setup/composer/demo-session.json";
+  const path = `/tmp/demo-state/hei5enbug-agent-setup/composer/${sessionId}.json`;
   return { fire, raw: () => files.get(path), record: () => JSON.parse(files.get(path) ?? "null") };
 }
 
@@ -77,3 +77,32 @@ for (const event of ["prompt.edit", "prompt.change", "prompt.submit"]) {
     expect(raw()).not.toContain("demo-secret-text");
   });
 }
+
+test("제출 없이 비워진 입력은 보관된 글이 있을 수 있다고 기록하고 제출하면 지운다", async () => {
+  // given
+  const { fire, record } = composer("demo-stash-a");
+  await fire("prompt.change", {}, {}, "draft alpha line");
+
+  // when
+  await fire("prompt.change", {}, {}, "");
+  const emptied = record().stash_possible;
+  await fire("prompt.change", {}, {}, "second text");
+  const retyped = record().stash_possible;
+  await fire("prompt.submit", {}, {}, "");
+
+  // then
+  expect([emptied, retyped, record().stash_possible]).toEqual([true, true, false]);
+});
+
+test("입력을 쓰고 제출하기만 한 세션은 보관된 글이 없다고 기록한다", async () => {
+  // given
+  const { fire, record } = composer("demo-stash-b");
+
+  // when
+  await fire("prompt.change", {}, {}, "draft alpha line");
+  const typed = record().stash_possible;
+  await fire("prompt.submit", {}, {}, "");
+
+  // then
+  expect([typed, record().stash_possible]).toEqual([false, false]);
+});

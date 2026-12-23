@@ -23,11 +23,11 @@ export function register(on, options) {
   registerComposer(on);
   on("prompt.submit", async ($, e, next) => {
     const result = await (rolePinning ? rolePrompt($, e, next) : next(e));
-    await recordComposer($, null);
+    await recordComposer($, null, true);
     return result;
   }).catch(async ($, e, next) => {
     const result = await next(e);
-    await recordComposer($, null);
+    await recordComposer($, null, true);
     return result;
   });
   registerZshGuard(on);
