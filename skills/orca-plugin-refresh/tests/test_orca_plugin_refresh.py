@@ -1860,6 +1860,21 @@ class HostRecordTest(unittest.TestCase):
         # Then
         self.assertEqual([None, "busy"], states)
 
+    def test_한_차례가_꼬리_범위보다_길어도_앞부분의_종료_기록을_찾아_진행_중으로_본다(self):
+        """꼬리 범위가 모두 진행 중인 차례여도 그 앞에 차례 종료 기록이 있으면 busy이고, 파일 어디에도 없으면 None이다."""
+        # Given
+        long_turn = [user_record("질문"), *(result_record("x" * 2000) for _ in range(400)), assistant_record()]
+
+        # When
+        ended_before = self.state([*FINISHED_TURN, *long_turn])
+        tail_only = refresh_host_record.transcript_tail(str(self.path))[0]
+        refresh_host_record.EARLIER_SCANS.clear()
+        never_ended = self.state(long_turn)
+
+        # Then
+        self.assertNotIn("turn_duration", [record.get("subtype") for record in tail_only])
+        self.assertEqual(("busy", None), (ended_before, never_ended))
+
     def test_부가_기록과_메타_기록은_차례_판단에서_건너뛴다(self):
         """비용·제목 같은 부가 기록, 다른 종류의 system 기록, isMeta 사용자 기록은 끝난 차례 뒤에 있어도 idle을 바꾸지 않는다."""
         # Given

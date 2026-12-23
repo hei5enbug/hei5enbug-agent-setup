@@ -29,7 +29,8 @@ QUOTED_ID = re.compile(r"\(ID: |with ID: |Task ID: |\(task ")
 BACKGROUND_MENTION = re.compile(r"(?:\brun(?:s|ning)?|\bmoved)\b[^\n]{0,60}?\b(?:in|to) the background")
 NOTIFIED_ID = re.compile(r"<task-id>([\w-]+)</task-id>")
 STOPPED_ID = re.compile(r"Successfully stopped task: ([\w-]+)")
-SCAN_MARKERS = (b"background", b"Async agent", b"Monitor started", b"Task ID:", b"<task-id>", b"stopped task", b"ScheduleWakeup", b"CronCreate")
+SCAN_MARKERS = (b"background", b"Async agent", b"Monitor started", b"Task ID:", b"<task-id>", b"stopped task", b"ScheduleWakeup", b"CronCreate",
+                b"turn_duration")
 EARLIER_WAKEUP = "wakeup:scheduled"
 EARLIER_SCANS: dict[str, dict] = {}
 
@@ -165,9 +166,14 @@ def owes_notification(records: list[dict], now: float, earlier: set[str] | None 
     return bool(pending)
 
 
-def claude_state(records: list[dict], now: float | None = None, earlier: Callable[[], set[str]] | None = None, stale: bool = False) -> str | None:
+def turn_end(record: dict) -> bool:
+    return record.get("type") == "system" and record.get("subtype") == "turn_duration"
+
+
+def claude_state(records: list[dict], now: float | None = None, earlier: Callable[[], set[str]] | None = None, stale: bool = False,
+                 ended_earlier: Callable[[], bool] | None = None) -> str | None:
     """`idle`, `busy`, or None for the host's own Claude Code turn record, judged from the transcript tail."""
-    verdict = claude_turn(records, now, earlier, stale)
+    verdict = claude_turn(records, now, earlier, stale, ended_earlier)
     return None if verdict == "owing" else verdict
 
 
@@ -175,15 +181,17 @@ def settled(records: list[dict], now: float | None, earlier: Callable[[], set[st
     return "owing" if owes_notification(records, time.time() if now is None else now, earlier() if earlier else None) else "idle"
 
 
-def claude_turn(records: list[dict], now: float | None = None, earlier: Callable[[], set[str]] | None = None, stale: bool = False) -> str | None:
+def claude_turn(records: list[dict], now: float | None = None, earlier: Callable[[], set[str]] | None = None, stale: bool = False,
+                ended_earlier: Callable[[], bool] | None = None) -> str | None:
     """Like `claude_state`, but `owing` when the turn ended while a background task, subagent, or wakeup still owes a notification.
 
     `stale` marks a transcript file untouched for STALE_TRANSCRIPT_SECONDS; a finished slash command then ends a tail whose
-    earlier turns carry no end record."""
+    earlier turns carry no end record. `ended_earlier` tells whether the file holds a turn end before `records`, which one
+    long turn can fill alone."""
     if not records:
         return None
     kinds = [classify(record) for record in records]
-    has_duration = any(record.get("type") == "system" and record.get("subtype") == "turn_duration" for record in records)
+    has_duration = any(turn_end(record) for record in records)
     output_seen = False
     finished_commands: set[str] = set()
     for index in range(len(records) - 1, -1, -1):
@@ -199,7 +207,9 @@ def claude_turn(records: list[dict], now: float | None = None, earlier: Callable
         elif kind == "active" and typed_command(records[index]) not in finished_commands:
             if has_duration:
                 return "busy"
-            return settled(records, now, earlier) if finished_commands and stale else None
+            if finished_commands and stale:
+                return settled(records, now, earlier)
+            return "busy" if ended_earlier is not None and ended_earlier() else None
     return settled(records, now, earlier) if finished_commands else None
 
 
@@ -230,11 +240,17 @@ def transcript_tail(path: str) -> tuple[list[dict], int] | None:
 
 def earlier_pending(path: str, boundary: int) -> set[str]:
     """Background IDs still pending in the file before `boundary`, plus `EARLIER_WAKEUP` while a wakeup set there is still
-    to come, scanning only bytes not seen by an earlier call."""
+    to come."""
+    cached = earlier_scan(path, boundary)
+    return {*cached["pending"], *([EARLIER_WAKEUP] if cached["wakeup_due"] > time.time() else [])}
+
+
+def earlier_scan(path: str, boundary: int) -> dict:
+    """What the file before `boundary` holds, scanning only bytes not seen by an earlier call."""
     status = os.stat(path)
     cached = EARLIER_SCANS.get(path)
     if not cached or cached["inode"] != status.st_ino or cached["scanned"] > boundary or status.st_size < boundary:
-        cached = EARLIER_SCANS[path] = {"inode": status.st_ino, "scanned": 0, "pending": set(), "wakeup_due": 0.0}
+        cached = EARLIER_SCANS[path] = {"inode": status.st_ino, "scanned": 0, "pending": set(), "wakeup_due": 0.0, "ended": False}
     with open(path, "rb") as stream:
         stream.seek(cached["scanned"])
         while cached["scanned"] < boundary:
@@ -249,9 +265,10 @@ def earlier_pending(path: str, boundary: int) -> set[str]:
             except (UnicodeDecodeError, json.JSONDecodeError):
                 continue
             if isinstance(record, dict):
+                cached["ended"] = cached["ended"] or turn_end(record)
                 track_pending(record, cached["pending"])
                 cached["wakeup_due"] = max(cached["wakeup_due"], wakeup_due(record) or 0.0)
-    return {*cached["pending"], *([EARLIER_WAKEUP] if cached["wakeup_due"] > time.time() else [])}
+    return cached
 
 
 def record_state(host: str, path: object, now: float | None = None, detailed: bool = False) -> str | None:
@@ -268,9 +285,10 @@ def record_state(host: str, path: object, now: float | None = None, detailed: bo
             return None
         records, boundary = tail
         earlier = (lambda: earlier_pending(path, boundary)) if boundary else None
+        ended_earlier = (lambda: earlier_scan(path, boundary)["ended"]) if boundary else None
         age = (time.time() if now is None else now) - os.stat(path).st_mtime
         stale = age >= STALE_TRANSCRIPT_SECONDS
-        return claude_turn(records, now, earlier, stale) if detailed else claude_state(records, now, earlier, stale)
+        return (claude_turn if detailed else claude_state)(records, now, earlier, stale, ended_earlier)
     except OSError:
         return None
 
