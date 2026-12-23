@@ -44,7 +44,8 @@ repository README; only its unit tests are.
    Every run sets `CODEX_HOME` and `CLAUDE_CODE_PLUGIN_CACHE_DIR` to folders inside its result directory. Claude
    uses the current profile's existing login. The run's CLI launchers restore these paths if a wrapper replaces
    them. Codex installs the evaluated plugin in its run directory and links the existing file-based login. After
-   grading, the harness deletes that installed copy, `codex-home/plugins/cache`; `regrade` does not need it.
+   grading, the harness deletes that installed copy, `codex-home/plugins/cache`,
+   except the role declarations that a hook replay reads; `regrade` does not need it.
    Nested Claude sessions use the evaluated plugin directories and the same account-cache denial rules as the
    main Claude session. The harness copies their transcripts into the result directory for the cache audit.
 

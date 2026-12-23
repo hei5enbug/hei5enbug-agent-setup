@@ -123,7 +123,7 @@
   출력하지 않는다. `HARNESS_CODEX_AUTH_HOME`은 그 파일이 있는 다른 폴더를 가리킨다.
 - 플러그인은 내보낸 리비전에서만 불러온다. `codex plugin marketplace add <export>`가 내보낸 폴더를 로컬 마켓플레이스로
   등록하고, `codex plugin add hei5enbug-agent-setup@<marketplace>`가 그 `CODEX_HOME`에 설치한다. 설정 명령과 결과는
-  `codex-setup.json`에 있다. 채점이 끝나면 하네스가 설치된 사본 `codex-home/plugins/cache`를 지운다. `regrade`에는 필요 없다.
+  `codex-setup.json`에 있다. 채점이 끝나면 하네스가 설치된 사본 `codex-home/plugins/cache`를 지우고, 훅 재현이 읽는 역할 선언만 남긴다. `regrade`에는 필요 없다.
 - 하네스가 리비전을 직접 내보내고 검증하므로 `--dangerously-bypass-hook-trust`를 준다. 실행이 플러그인 훅의 신뢰를
   묻느라 멈추지 않는다. Codex 훅은 그대로 실행된다.
 - 설치 뒤 하네스가 `codex app-server`로 그 실행의 `CODEX_HOME`에서 내보낸 플러그인의 훅을 신뢰 처리한다. 그래야

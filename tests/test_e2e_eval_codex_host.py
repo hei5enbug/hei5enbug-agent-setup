@@ -463,10 +463,18 @@ class FakeCodexRunTest(unittest.TestCase):
         self.assertEqual(run["status"], "complete")
         self.assertEqual(run["host"], "codex")
 
+    ROLES = "hei5enbug/hei5enbug-agent-setup/1.0.0/.codex-plugin/model-roles.json"
+
+    def files_in(self, folder: Path) -> list[str]:
+        return [str(path.relative_to(folder)) for path in folder.rglob("*") if path.is_file()]
+
     def plugin_copy(self) -> Path:
         copy = self.spec.result_dir / "codex-home" / "plugins" / "cache"
         (copy / "hei5enbug").mkdir(parents=True)
         (copy / "hei5enbug" / "demo.md").write_text("demo", encoding="utf-8")
+        roles = copy / "hei5enbug" / "hei5enbug-agent-setup" / "1.0.0" / ".codex-plugin" / "model-roles.json"
+        roles.parent.mkdir(parents=True)
+        roles.write_text('{"agents": {}}', encoding="utf-8")
         return copy
 
     def results(self) -> dict[str, bytes]:
@@ -475,7 +483,7 @@ class FakeCodexRunTest(unittest.TestCase):
                 if path.is_file() and not path.is_symlink() and "plugins" not in path.parts}
 
     def test_끝난_실행은_플러그인_사본만_지우고_기록은_남겨_다시_채점해도_결과가_같다(self):
-        """채점까지 끝나면 codex-home의 플러그인 사본만 없어지고, 다시 채점한 결과는 처음과 같다."""
+        """채점까지 끝나면 codex-home의 플러그인 사본에서 역할 선언만 남고, 다시 채점한 결과는 처음과 같다."""
         # given
         copy = self.plugin_copy()
         # when
@@ -484,7 +492,7 @@ class FakeCodexRunTest(unittest.TestCase):
         again = runner.regrade_run(self.spec, self.task, self.cfg)
         # then
         self.assertEqual(run["status"], "complete")
-        self.assertFalse(copy.exists())
+        self.assertEqual(self.files_in(copy), [self.ROLES])
         self.assertLessEqual({"run.json", "stream.jsonl", "env.json", "command.json"}, set(self.results()))
         self.assertTrue(list((self.spec.result_dir / "codex").glob("rollout-*.jsonl")))
         self.assertEqual(again["status"], "complete")
@@ -514,14 +522,14 @@ class FakeCodexRunTest(unittest.TestCase):
         listed, deleted = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(listed):
             self.assertEqual(cli.main(["prune", "--run-root", str(self.cfg.run_root)]), 0)
-        kept = finished.exists()
+        kept = (finished / "hei5enbug" / "demo.md").exists()
         with contextlib.redirect_stdout(deleted):
             self.assertEqual(cli.main(["prune", "--run-root", str(self.cfg.run_root), "--delete"]), 0)
         # then
         self.assertTrue(kept)
         self.assertIn(str(self.spec.result_dir), listed.getvalue())
         self.assertNotIn(str(unfinished), listed.getvalue() + deleted.getvalue())
-        self.assertFalse(finished.exists())
+        self.assertEqual(self.files_in(finished), [self.ROLES])
         self.assertTrue((unfinished / "codex-home" / "plugins" / "cache").exists())
         self.assertTrue((grading / "codex-home" / "plugins" / "cache").exists())
         self.assertTrue((shared / "cache").exists())

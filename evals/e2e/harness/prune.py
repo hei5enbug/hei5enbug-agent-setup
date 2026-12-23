@@ -1,4 +1,6 @@
-"""Drop the plugin copy that Codex installs into each run's result folder once the run is graded."""
+"""Drop the plugin copy that Codex installs into each run's result folder once the run is graded.
+
+The role declarations stay, because `record --hook-facts` replays the hooks with the run's own CODEX_HOME."""
 
 from __future__ import annotations
 
@@ -12,6 +14,7 @@ from .config import FINISHED_STATUSES
 from .matrix import read_json
 
 BLOCK_BYTES = 512
+KEPT_FILE = "*/*/*/.codex-plugin/model-roles.json"
 
 
 def plugin_copy(result_dir: Path) -> Path:
@@ -30,12 +33,21 @@ def owns_plugin_copy(result_dir: Path) -> bool:
 
 def drop_plugin_copy(result_dir: Path, run: Mapping[str, Any]) -> None:
     if is_graded(run) and owns_plugin_copy(result_dir):
-        shutil.rmtree(plugin_copy(result_dir), ignore_errors=True)
+        copy = plugin_copy(result_dir)
+        kept = {path.relative_to(copy): path.read_bytes() for path in copy.glob(KEPT_FILE)}
+        shutil.rmtree(copy, ignore_errors=True)
+        for name, content in kept.items():
+            (copy / name).parent.mkdir(parents=True, exist_ok=True)
+            (copy / name).write_bytes(content)
 
 
-def disk_size(folder: Path) -> int:
-    return sum(os.lstat(os.path.join(current, name)).st_blocks * BLOCK_BYTES
-               for current, _, names in os.walk(folder) for name in names)
+def removable_files(copy: Path) -> list[Path]:
+    kept = set(copy.glob(KEPT_FILE))
+    return [path for current, _, names in os.walk(copy) for path in (Path(current) / name for name in names) if path not in kept]
+
+
+def disk_size(files: list[Path]) -> int:
+    return sum(os.lstat(path).st_blocks * BLOCK_BYTES for path in files)
 
 
 def graded_runs(run_root: Path) -> Iterator[tuple[Path, Mapping[str, Any]]]:
@@ -46,7 +58,7 @@ def graded_runs(run_root: Path) -> Iterator[tuple[Path, Mapping[str, Any]]]:
             folders.clear()
             run = read_json(Path(current) / "run.json")
             has_grade = (Path(current) / "grade" / "grade.json").is_file()
-            if has_grade and is_graded(run) and owns_plugin_copy(Path(current)):
+            if has_grade and is_graded(run) and owns_plugin_copy(Path(current)) and removable_files(plugin_copy(Path(current))):
                 yield Path(current), run
 
 
@@ -54,10 +66,10 @@ def prune(run_root: Path, delete: bool, out: IO[str]) -> int:
     """List the plugin copies of graded runs with their size, and delete them only when asked."""
     total = left = 0
     for result_dir, run in graded_runs(run_root):
-        size = disk_size(plugin_copy(result_dir))
+        size = disk_size(removable_files(plugin_copy(result_dir)))
         if delete:
             drop_plugin_copy(result_dir, run)
-        remains = delete and plugin_copy(result_dir).exists()
+        remains = delete and bool(removable_files(plugin_copy(result_dir)))
         left += remains
         total += 0 if remains else size
         out.write(f"{size / 1e6:8.1f} MB  {'failed ' if remains else ''}{result_dir}\n")
