@@ -28,7 +28,7 @@ main, asks the user, and accepts the result.
 | Workflow 1–3: genre, claims, protected strings, and ambiguity check, including any question | main |
 | Workflow 4–6: rewrite, fidelity self-check, and naturalness check | `language` |
 | Strict review | main |
-| Workflow 7: report, and approval before any repository file write | main |
+| Workflow 7: any repository file write, and the report | main |
 
 ## Authority and scope
 
@@ -216,8 +216,9 @@ Use this structure:
 - If no rewrite is needed, say so briefly and return the source unchanged.
 - For an agent draft, keep posting conventions literal: mentions, identity IDs, severity prefixes,
   signatures, and commit type prefixes.
-- For a repository file, show the change and get approval before writing. Rewrite prose and
-  comments only; leave code, commands, and configuration values untouched.
+- When the request names a repository file to rewrite, write the result to that file without asking, then report
+  the main changes and any passage left alone in place of the full text. Rewrite prose and comments only; leave
+  code, commands, and configuration values untouched. Write no file the request does not name.
 - Do not create run directories, reports, or metrics files unless the user asks for file output.
 - Do not fabricate a change rate, grade, detector score, or pass count. Report a numeric metric
   only when it was actually measured.
@@ -278,7 +279,7 @@ Ambiguity kept open:
 - [ ] Every ambiguous passage is either kept open or reported under "확인 필요".
 - [ ] The language, genre, register, and format family match the source.
 - [ ] No detector claim, fabricated metric, or unrequested file was produced.
-- [ ] A repository file was written only after the change was shown and approved.
+- [ ] Only a repository file that the request names was written.
 
 ## Runtime resource
 

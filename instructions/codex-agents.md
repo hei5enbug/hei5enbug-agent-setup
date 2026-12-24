@@ -158,7 +158,7 @@ request covers that work only. When the requested model or effort cannot run, re
 
 ## Fallback
 
-Except for the [advisor list](model-routing.md#advisor), a fallback uses the other model family; a fallback that needs the other host's model runs through the role runner, and
+Except for the [advisor list](model-routing.md#advisor) and the two open worker cells, a fallback uses the other model family; a fallback that needs the other host's model runs through the role runner, and
 one the current host can run in-host uses the named agent. For a fixed GPT worker, follow [Implementation](codex-agents.md#implementation).
 Other plugin agents' cross-family fallbacks run
 `python3 <Source directory>/scripts/role_runner.py agent --name <name> --fallback`, and a capability fallback with

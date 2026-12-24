@@ -144,6 +144,20 @@ class AgentsFileStaysADeltaTest(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertIn(rule, text)
 
+    def test_agents_leaves_the_implementation_owner_to_the_session_rules(self):
+        """저장소 지침은 세션 규칙이 정하는 구현 담당자를 다른 기본값으로 다시 정하지 않는다."""
+        # Given
+        common = " ".join(COMMON.read_text(encoding="utf-8").split())
+
+        # When
+        agents = " ".join(AGENTS.read_text(encoding="utf-8").split())
+
+        # Then
+        self.assertIn("Implement in the main session by default.", common)
+        self.assertNotRegex(agents, r"(?i)by default, repository implementation goes to")
+        self.assertIn("owner and the worker of repository implementation under the session delegation rules", agents)
+        self.assertNotIn("goes to a Claude Code plugin worker", agents)
+
     def test_release_rules_keep_the_tagged_install_rule(self):
         self.assertIn("Install only a tagged release", RELEASE_RULES.read_text(encoding="utf-8"))
 

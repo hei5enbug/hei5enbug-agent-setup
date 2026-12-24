@@ -544,7 +544,9 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         fallback = text.split("## Fallback", 1)[1].split("## Investigation", 1)[0]
 
         # Then
-        self.assertIn("Except for the [advisor list]", fallback)
+        codex_fallback = (REPO_ROOT / "instructions/codex-agents.md").read_text(encoding="utf-8").split("## Fallback", 1)[1]
+        for rule in (fallback, " ".join(codex_fallback.split())):
+            self.assertIn("Except for the [advisor list](model-routing.md#advisor) and the two open worker cells,", rule)
         self.assertIn(narrowed, routing)
         self.assertIn("Ordinary fallbacks use the other model family", delegation_doc)
         self.assertIn("`role_runner.py agent --name <name> --fallback`", fallback)
@@ -553,6 +555,35 @@ class ClaudeWorkerAdapterTest(unittest.TestCase):
         self.assertIn("A fixed worker stops and reports the cause.", implementation_section())
         self.assertNotIn("fallback pin", text)
         self.assertNotIn("is denied when there is none", text)
+
+    def test_디자인_작업의_담당은_모든_지침에서_세션_규칙과_같다(self):
+        """작은 UI 수정과 기술 설계 초안의 담당이 문서마다 달라 메인 세션이 디자인 경로를 건너뛰지 않는다."""
+        # Given
+        def read(name):
+            return " ".join((REPO_ROOT / "instructions" / name).read_text(encoding="utf-8").split())
+
+        # When
+        routing, execution, common = (
+            read("model-routing.md"), read("implementation-execution.md"), read("session/common.md")
+        )
+
+        # Then
+        self.assertIn("diagram work, however small, to the host's designer route", common)
+        self.assertNotIn("the main session may skip design", routing)
+        self.assertNotIn("design document the user requested also stays in the main session", execution)
+        self.assertIn("a technical design draft goes through the `design` capability", execution)
+
+    def test_회고_대상이_문맥으로_정해지지_않으면_세션을_찾기_전에_묻는다(self):
+        """회고 스킬은 모호한 저장소를 스스로 고르지 않고 공통 확인 규칙대로 먼저 묻는다."""
+        # Given
+        text = " ".join((REPO_ROOT / "skills/session-retro/SKILL.md").read_text(encoding="utf-8").split())
+
+        # When
+        target = text.split("### 1. Fix the target", 1)[1].split("### 2. List the sessions", 1)[0]
+
+        # Then
+        self.assertNotIn("state the reading you chose", target)
+        self.assertIn("ask which one before listing sessions", target)
 
 
 if __name__ == "__main__":

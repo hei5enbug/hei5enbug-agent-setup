@@ -102,6 +102,20 @@ class CommitRoutingTest(unittest.TestCase):
         self.assertIn("**Suggestion mode is read-only.** It never stages, commits, amends, pushes, or edits files.", constraints)
         self.assertIsNone(re.search(r"^- \*\*Read-only\.\*\*", text, re.MULTILINE))
 
+    def test_커밋_형식_분석은_1단계_스크립트가_준_필드만_읽는다(self):
+        """3단계는 1단계 스크립트가 이미 출력한 log와 convention 필드를 쓰고 같은 기록을 다시 조회하지 않는다."""
+        # Given
+        text = SKILL.read_text(encoding="utf-8")
+
+        # When
+        style = " ".join(section(text, "Step 3: Analyze Commit Style").split())
+
+        # Then
+        self.assertNotIn("git log", style)
+        self.assertNotIn("grep", style)
+        self.assertIn("`log` field", style)
+        self.assertIn("`convention` field", style)
+
     def test_Codex는_커밋_요청에서_스킬을_암시적으로_실행할_수_있다(self):
         """Codex 메타데이터가 암시적 실행을 막으면 커밋 요청에서 스킬이 불리지 않으므로 막지 않는다."""
         # Given

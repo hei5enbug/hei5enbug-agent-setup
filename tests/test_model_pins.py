@@ -660,6 +660,27 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class DevelopmentRulePinTest(unittest.TestCase):
+    def test_개발_규칙이_적은_디자인_대체와_scout_대체는_레지스트리와_같다(self):
+        """개발 규칙 문서가 적은 디자인 대체 모델과 Haiku scout의 effort는 레지스트리의 값과 같다."""
+        # Given
+        rules = REPO_ROOT / "docs" / "dev-rules"
+        pins_text = " ".join((rules / "model-pins.md").read_text(encoding="utf-8").split())
+        scout_row = next(
+            line for line in (rules / "delegation.md").read_text(encoding="utf-8").splitlines() if "`haiku_scout` |" in line
+        )
+        design = REGISTRY["capabilities"]["design"]["claude"]["fallback"]
+        scout = REGISTRY["codex_agents"]["scout"]["fallback"]
+
+        # When
+        name, effort = re.search(r"the design fallback uses `([^`]+)` at `([^`]+)`", pins_text).groups()
+        written_scout = re.findall(r"`([^`]+)`", scout_row)[-2:]
+
+        # Then
+        self.assertEqual((design["model"], design["effort"]), (PINS.get(name, name), effort))
+        self.assertEqual([scout["model"], scout["effort"]], written_scout)
+
+
 class SkillModelKeyTest(unittest.TestCase):
     def test_스킬은_frontmatter에_모델과_effort를_두지_않는다(self):
         """스킬 단계의 모델은 역량과 에이전트 고정값이 정하므로 어떤 SKILL.md도 model, effort 키를 두지 않는다."""

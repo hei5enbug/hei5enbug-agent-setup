@@ -48,7 +48,7 @@ GPT Luna는 `gpt-6-luna`와 `high` 또는 `xhigh`로만 명시적으로 고정�
 | Skill Builder 시험 실행 및 기타 비검토 참여자 | `gpt-6.1-sol`, `xhigh` | `claude-opus-5-6`, `high` |
 | 스킬 검토 역할 (검토 관점, 채점, 비교, 분석) | `role_runner.py review`에 `review_model` 설정 (기본값 `gpt-6.1-terra`), `high` (최대 `xhigh`); 대체는 `role_runner.py review --fallback`의 `claude-opus-5-6`, `high` (최대 `xhigh`) | `role_runner.py review`에 `review_model` 설정 (기본값 `gpt-6.1-terra`), `high` (최대 `xhigh`); 대체는 기능 표 참고 |
 
-단순한 설계 관련 수정은 메인 세션이 설계를 생략하거나 `design --model`로 `claude-sonnet-5-6`(`high`) 또는 `gpt-6.1-terra`(`xhigh`)를 선택할 수 있다.
+호스트 세션 파일이 메인 세션에 맡기지 않은 단순한 디자인 관련 수정은 `design --model`로 `claude-sonnet-5-6`(`high`) 또는 `gpt-6.1-terra`(`xhigh`)를 선택할 수 있다.
 
 결과를 신뢰하기 전에 호스트 기록과 관련된 비밀이 아닌 설정으로 역할의 실제 모델과 사고 강도를 확인하거나, 호스트
 에이전트 규칙이 정한 강제 장치(Mod의 역할 고정, 역할 실행기의 검증)에 의존한다. 요청한 값, 역할 이름, agent guard

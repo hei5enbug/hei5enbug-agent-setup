@@ -50,7 +50,8 @@ main, asks the user, and accepts the result.
 Settle from the request: the day (default today in the local time zone) or a time range with a start and an
 end (the end defaults to now), the repository whose sessions to read (default the current working directory)
 or all repositories, and the plugins the improvements are for. When the request is ambiguous, such as "this
-repository" while several repositories are in view, state the reading you chose.
+repository" while several repositories are in view, and the conversation does not settle it, ask which one before
+listing sessions.
 
 ### 2. List the sessions
 

@@ -109,7 +109,7 @@ amend, rebase, merge, revert, cherry-pick은 커밋 모드 밖에서 실행한�
 
 ## 3단계: 커밋 스타일 분석
 
-`git log --oneline -20`에서 다음 항목을 확인한다.
+1단계의 `log` 필드에서 다음 항목을 확인한다.
 
 - 접두사 스타일: `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:` 또는 자유 형식
 - 대소문자: 접두사 뒤의 소문자, 문장형 또는 제목형
@@ -124,7 +124,7 @@ amend, rebase, merge, revert, cherry-pick은 커밋 모드 밖에서 실행한�
 
 존재와 필수 여부는 문서화된 규칙으로 먼저 판단하고, 문서가 없을 때만 기록을 사용한다.
 
-- 1단계의 규칙 grep이 자리를 명시한 줄을 찾으면 필수다. `type: [TICKET] subject`든
+- 1단계의 `convention` 필드에 자리를 명시한 줄이 있으면 필수다. `type: [TICKET] subject`든
   `[TICKET] type: subject`든 순서와 무관하다.
 - 규칙 문서에 자리가 없으면 많은 커밋이 식별자를 사용해도 선택 사항이다.
 - 문서가 없으면 최근 20개 커밋의 거의 전부가 자리를 사용할 때 필수이며 그 밖에는 선택 사항이다.

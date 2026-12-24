@@ -18,7 +18,7 @@ GPT Luna는 소유자가 명시적으로 바꿀 때까지 `gpt-6-luna`를 유지
 2026-11-20 소유자의 교체 규칙에 따른 역할별 비교 기록으로만 바꾸므로, 2단계만으로 더 새로운 Sol 릴리스를 채택하지 않는다.
 닫힌 명세의 어려운 작업에는 `gpt-6.1-terra`를 `xhigh`로 쓴다. 열린 명세의 마지막 대체 모델과 QA 어려운 작업 고정값은
 `gpt-astra`(`gpt-6.3-astra`, `high`)이고, 열린 명세의 첫 대체 모델은 `claude-opus-5-6`의 `high`, QA 기본값은
-`gpt-sol`(`gpt-6.1-sol`, `high`)이며, 디자인 대체 모델은 `gpt-6.1-terra`의 `xhigh`이며,
+`gpt-sol`(`gpt-6.1-sol`, `high`)이며, 디자인 대체 모델은 `gpt-sol`의 `xhigh`이며,
 `text_review`는 `gpt-sol`(`gpt-6.1-sol`)을 유지한다. 열린 명세의 두 worker 칸과 Claude scout는
 `claude-haiku-5-5`의 `medium`을 기본으로 쓴다. 이 선택의 측정은 [이슈 214](https://github.com/hei5enbug/hei5enbug-agent-setup/issues/214)의 기록
 `evals/e2e/records/w3/214-*.json`에 있다. `214-claude-5-6.json`에는 2026-12-22에 Claude 역할 전반에서 Haiku 5.5,

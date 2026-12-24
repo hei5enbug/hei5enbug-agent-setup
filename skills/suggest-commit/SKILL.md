@@ -110,7 +110,7 @@ Avoid dumping a repository-wide diff unless the changes are small and the intent
 
 ## Step 3: Analyze Commit Style
 
-From `git log --oneline -20`, identify:
+From the `log` field of Step 1, identify:
 
 - **Prefix style**: common conventional commits (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`) or freeform
 - **Casing**: lowercase, sentence case, or title case after prefix
@@ -122,7 +122,7 @@ From `git log --oneline -20`, identify:
   Detect only whether the slot exists and whether it is required. Never detect where it sits: "Subject Order"
   in Step 5 fixes the position regardless of what the log or a convention doc shows.
   Decide with the documented convention first; fall back to the log only when nothing is documented.
-  - The Step 1 convention grep returned a line prescribing a slot, in either order — `type: [TICKET] subject`
+  - The `convention` field of Step 1 holds a line prescribing a slot, in either order — `type: [TICKET] subject`
     or `[TICKET] type: subject` → **required**.
   - A convention doc that prescribes no slot → **optional**, even if many commits happen to carry one.
   - Nothing documented → **required** when nearly every one of the 20 sampled commits carries a slot, otherwise **optional**.

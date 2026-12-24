@@ -82,9 +82,9 @@ Compare A and B based on (in priority order):
 
 1. **Primary**: Overall rubric score (content + structure)
 2. **Secondary**: Assertion pass rates (if applicable)
-3. **Tiebreaker**: If truly equal, declare a TIE
 
-Be decisive - ties should be rare. One output is usually better, even if marginally.
+Return `TIE` when no difference would change which output the person who asked for the task would choose.
+Otherwise name the better output, even when both fail.
 
 ### Step 7: Write Comparison Results
 
@@ -105,8 +105,6 @@ comparison inline. Do not guess the structure.
 
 - **Stay blind**: DO NOT try to infer which skill produced which output. Judge purely on output quality.
 - **Be specific**: Cite specific examples when explaining strengths and weaknesses.
-- **Be decisive**: Choose a winner unless outputs are genuinely equivalent.
 - **Output quality first**: Assertion scores are secondary to overall task completion.
 - **Be objective**: Don't favor outputs based on style preferences; focus on correctness and completeness.
 - **Explain your reasoning**: The reasoning field should make it clear why you chose the winner.
-- **Handle edge cases**: If both outputs fail, pick the one that fails less badly. If both are excellent, pick the one that's marginally better.

@@ -12,7 +12,7 @@
 
 | 역할 | 파일 | 모델 / 추론 강도 | 지정된 fallback | 모델 / 추론 강도 |
 |---|---|---|---|---|
-| 범위가 정해진 로컬 읽기 전용 근거 조사 | `scout.toml` | `gpt-6-luna` / `high` | `haiku_scout` | `claude-haiku-5-5` / `xhigh` |
+| 범위가 정해진 로컬 읽기 전용 근거 조사 | `scout.toml` | `gpt-6-luna` / `high` | `haiku_scout` | `claude-haiku-5-5` / `medium` |
 | 메인 세션 초안의 한국어 표현 개선과 문서 전체 검토 | `writer.toml` | `gpt-6.1-terra` / `high` | `haiku_writer` | `claude-haiku-5-5` / `xhigh` |
 | Aside Browser로 사실 한 가지를 읽기 전용으로 조회 | `browser-reader.toml` | `gpt-6-luna` / `high` | | |
 | 범위가 정해진 구현 또는 디버깅 | `worker.toml` | `gpt-6.1-terra` / `xhigh` | [구현 작업자](#구현-작업자) 참고 | |

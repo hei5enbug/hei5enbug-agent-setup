@@ -56,6 +56,18 @@ class SchemaSingleSourceTest(unittest.TestCase):
             with self.subTest(artifact=artifact, prompt=prompt.name):
                 self.assertRegex(prompt.read_text(encoding="utf-8"), r"(?i)unavailable|missing")
 
+    def test_the_grader_reads_metrics_and_timing_before_it_saves_the_result(self):
+        """채점자는 결과에 넣을 지표와 시간 파일을 결과를 저장하기 전 단계에서 읽는다."""
+        # Given
+        text = ARTIFACT_PROMPTS["grading.json"].read_text(encoding="utf-8")
+
+        # When
+        reads = [text.index(name) for name in ("{outputs_dir}/metrics.json", "{outputs_dir}/../timing.json")]
+        save = text.index("Save results to `{outputs_dir}/../grading.json`")
+
+        # Then
+        self.assertLess(max(reads), save)
+
     def test_the_schema_document_defines_each_declared_artifact(self):
         text = SCHEMAS.read_text(encoding="utf-8")
         for artifact in ARTIFACT_PROMPTS:

@@ -17,7 +17,7 @@ replaced the user selection of `gpt-5.6-luna` of 2026-10-20), until the owner ex
 release is not adopted by step 2 alone. The closed-hard worker uses `gpt-6.1-terra` at `xhigh`. The last fallback
 for open work and the QA hard pin use `gpt-astra` (`gpt-6.3-astra`, `high`), the first fallback for open work uses
 `claude-opus-5-6` at `high`, the QA default uses `gpt-sol` (`gpt-6.1-sol`, `high`), the design fallback uses
-`gpt-6.1-terra` at `xhigh`, and `text_review` keeps `gpt-sol` (`gpt-6.1-sol`). Both open worker cells and the
+`gpt-sol` at `xhigh`, and `text_review` keeps `gpt-sol` (`gpt-6.1-sol`). Both open worker cells and the
 Claude scout use `claude-haiku-5-5` at `medium` as their primary. The records of
 [issue 214](https://github.com/hei5enbug/hei5enbug-agent-setup/issues/214), `evals/e2e/records/w3/214-*.json`, hold
 the measurements behind these choices; `214-claude-5-6.json` holds the 2026-12-22 comparison of Haiku 5.5, Sonnet

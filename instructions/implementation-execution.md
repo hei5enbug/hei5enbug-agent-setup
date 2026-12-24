@@ -2,9 +2,10 @@
 
 Implementation means changes to code, tests, configuration, scripts, skills, instructions, and documentation
 that implement an agreed change, including integration fixes. The main session is the coordinator: it keeps
-requirements, investigation, planning, design, review, decisions, and the final report. Writing a plan or
-design document the user requested also stays in the main session. Choose main or worker ownership under the
-session delegation rules; main-owned implementation is allowed and uses the same acceptance checks.
+requirements, investigation, planning, design decisions, review, and the final report. Writing a plan the user
+requested also stays in the main session, and a technical design draft goes through the `design` capability. Choose
+main or worker ownership under the session delegation rules; main-owned implementation is allowed and uses the same
+acceptance checks.
 
 The session rules still own high-level reasoning, clarification, and permission decisions. Before delegating
 implementation, including UI or design work, to a worker or designer, also read

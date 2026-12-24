@@ -48,7 +48,7 @@ Use these production settings unless a separately approved comparison qualifies 
 | Skill Builder trial execution and other non-review participants | `gpt-6.1-sol`, `xhigh` | `claude-opus-5-6`, `high` |
 | Skill review role (review persona, grader, comparator, analyzer) | `role_runner.py review` with the `review_model` setting (default `gpt-6.1-terra`), `high` (up to `xhigh`); fallback `role_runner.py review --fallback` with `claude-opus-5-6`, `high` (up to `xhigh`) | `role_runner.py review` with the `review_model` setting (default `gpt-6.1-terra`), `high` (up to `xhigh`); see the capability table for fallback |
 
-For a simple design-related edit, the main session may skip design or run `design --model` with `claude-sonnet-5-6` (`high`) or `gpt-6.1-terra` (`xhigh`).
+For a simple design-related edit that the host session file does not assign to the main session, `design --model` may run with `claude-sonnet-5-6` (`high`) or `gpt-6.1-terra` (`xhigh`).
 
 Verify the role's effective model and effort from host records and relevant non-secret settings before relying
 on its result, or rely on the enforcement the host's agent rules name, such as the mod's role pinning or the role
