@@ -109,6 +109,19 @@ class BackupCase(FixtureCase):
         self.assertEqual(0, result.code)
         self.assertNotIn(os.path.realpath(result.data["image"]), attached)
 
+    def test_detach_that_works_but_reports_a_failure_is_accepted(self) -> None:
+        """hdiutil detach가 실제로 연결을 끊고도 실패를 보고하면, 남은 연결이 없으므로 검증이 통과한다."""
+        # given
+        copy = self.downloaded(self.back_up())
+        script = Path(self.unlocked["PATH"].split(os.pathsep)[0]) / "hdiutil"
+        script.write_text(f"#!/bin/sh\n{HDIUTIL} \"$@\" || exit 1\n[ \"$1\" != detach ]\n", encoding="utf-8")
+        # when
+        result = self.verify(copy)
+        # then
+        attached = subprocess.run([HDIUTIL, "info"], capture_output=True, text=True, check=True).stdout
+        self.assertEqual((0, True), (result.code, result.data["verified"]))
+        self.assertNotIn(os.path.realpath(copy), attached)
+
     def test_cancelled_dialog_leaves_no_image(self) -> None:
         """암호 창을 취소하면 백업이 실패하고 이미지도 임시 사본도 남지 않는다."""
         # given

@@ -59,9 +59,16 @@ def attached_devices(image: str) -> list[str]:
 
 
 def detach_image(image: str) -> None:
-    """Detach every attachment of the image: `hdiutil create` can report success and still leave it attached, unlocked."""
-    for device in attached_devices(image):
-        close_image(device)
+    """Detach every attachment of the image and judge by what is still attached, not by what hdiutil reports.
+
+    `hdiutil create` can succeed and leave the image attached and unlocked, and `hdiutil detach` can work and report a failure.
+    """
+    for options in ([], ["-force"]):
+        for device in attached_devices(image):
+            try:
+                run_hdiutil(["detach", *options, device], DETACH_TIMEOUT)
+            except ImageError:
+                continue
     if attached_devices(image):
         raise ImageError(f"{image} is still attached and unlocked; eject it in Disk Utility")
 
@@ -91,18 +98,11 @@ def attach_image(image: str, mount: str) -> None:
 def opened_image(image: str) -> Iterator[str]:
     mount = tempfile.mkdtemp(prefix="session-records-")
     try:
-        attach_image(image, mount)
         try:
+            attach_image(image, mount)
             yield mount
         finally:
-            close_image(mount)
+            detach_image(image)
     finally:
         if not os.path.ismount(mount):
             os.rmdir(mount)
-
-
-def close_image(target: str) -> None:
-    try:
-        run_hdiutil(["detach", target], DETACH_TIMEOUT)
-    except ImageError:
-        run_hdiutil(["detach", "-force", target], DETACH_TIMEOUT)
