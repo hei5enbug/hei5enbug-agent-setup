@@ -517,6 +517,11 @@ class FakeCodexRunTest(unittest.TestCase):
         (linked / "grade").mkdir()
         (linked / "grade" / "grade.json").write_text("{}", encoding="utf-8")
         (linked / "run.json").write_text('{"run_id": "T09-baseline-codex-r3", "status": "complete"}', encoding="utf-8")
+        secret = self.root / "outside.json"
+        secret.write_text("outside", encoding="utf-8")
+        link = finished / "demo" / "demo" / "1.0.0" / ".codex-plugin" / "model-roles.json"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(secret)
         before = self.results()
         # when
         listed, deleted = io.StringIO(), io.StringIO()

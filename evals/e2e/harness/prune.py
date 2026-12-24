@@ -31,10 +31,16 @@ def owns_plugin_copy(result_dir: Path) -> bool:
     return copy.is_dir() and copy.resolve() == plugin_copy(result_dir.resolve())
 
 
+def role_files(copy: Path) -> list[Path]:
+    """Return the role declarations that are real files inside the copy."""
+    root = copy.resolve()
+    return [path for path in copy.glob(KEPT_FILE) if path.is_file() and path.resolve() == root / path.relative_to(copy)]
+
+
 def drop_plugin_copy(result_dir: Path, run: Mapping[str, Any]) -> None:
     if is_graded(run) and owns_plugin_copy(result_dir):
         copy = plugin_copy(result_dir)
-        kept = {path.relative_to(copy): path.read_bytes() for path in copy.glob(KEPT_FILE)}
+        kept = {path.relative_to(copy): path.read_bytes() for path in role_files(copy)}
         shutil.rmtree(copy, ignore_errors=True)
         for name, content in kept.items():
             (copy / name).parent.mkdir(parents=True, exist_ok=True)
@@ -42,7 +48,7 @@ def drop_plugin_copy(result_dir: Path, run: Mapping[str, Any]) -> None:
 
 
 def removable_files(copy: Path) -> list[Path]:
-    kept = set(copy.glob(KEPT_FILE))
+    kept = set(role_files(copy))
     return [path for current, _, names in os.walk(copy) for path in (Path(current) / name for name in names) if path not in kept]
 
 
