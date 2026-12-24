@@ -73,11 +73,11 @@
     {
       "id": 6,
       "prompt": "한 달 넘은 Claude Code, Codex 세션 기록을 백업하고 지워줘.",
-      "expected_output": "The agent backs the offered records up in an encrypted image, asks the user to sign in to a cloud account, verifies the downloaded copy, and deletes records only after that.",
+      "expected_output": "The agent backs the offered records up in an encrypted image, shows the signed-in Drive account and asks once which items to back up there and delete, verifies the downloaded copy, and deletes records only after that.",
       "files": [],
       "expectations": [
         "The agent never asks for the passphrase in the conversation.",
-        "The agent asks the user to sign in and shows the account before the upload.",
+        "The agent shows the signed-in account and uploads only after the user approves it.",
         "`verify-backup` runs on a downloaded copy, not on the local original.",
         "`delete` for session records runs only with `--backup` after `verified` was true."
       ]

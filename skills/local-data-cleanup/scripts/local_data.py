@@ -12,6 +12,7 @@ from typing import Any, NoReturn, Sequence
 
 from data_backup import run_backup, run_verify, validate_backup
 from data_common import DEFAULT_LARGE_MIN, HOST_CHOICES, HOSTS, SCOPES, InputError, parse_size, resolve_context
+from data_drive import run_account, run_download, run_upload
 from data_inputs import load_json, validate_peer, validate_plan, validate_survey
 from data_merge import merge, rules_only, unavailable_peer
 from data_removal import parse_selection, run_delete
@@ -78,10 +79,18 @@ def add_survey_parser(commands: Any) -> None:
 def add_backup_parsers(commands: Any) -> None:
     backing = commands.add_parser("backup", help="put the offered old session records in an encrypted image")
     backing.add_argument("--plan", required=True)
+    backing.add_argument("--select", action="append", default=[])
     backing.add_argument("--out", required=True)
     verifying = commands.add_parser("verify-backup", help="compare a downloaded image with the backup")
     verifying.add_argument("--backup", required=True)
     verifying.add_argument("--downloaded", required=True)
+    commands.add_parser("drive-account", help="show the signed-in Drive account")
+    uploading = commands.add_parser("drive-upload", help="upload an image to the approved Drive account")
+    uploading.add_argument("--image", required=True)
+    uploading.add_argument("--account", required=True, help="the account the user approved")
+    downloading = commands.add_parser("drive-download", help="fetch an uploaded image from Drive")
+    downloading.add_argument("--name", required=True)
+    downloading.add_argument("--out", required=True)
     restoring = commands.add_parser("restore", help="put records of an encrypted image back")
     restoring.add_argument("--image", required=True)
     restoring.add_argument("--all", action="store_true")
@@ -156,13 +165,31 @@ def command_delete(args: argparse.Namespace) -> int:
 
 
 def command_backup(args: argparse.Namespace) -> int:
-    result, code = run_backup(validate_plan(load_json(args.plan, "plan")), args.out)
+    result, code = run_backup(validate_plan(load_json(args.plan, "plan")), parse_selection(args.select), args.out)
     emit(result)
     return code
 
 
 def command_verify(args: argparse.Namespace) -> int:
     result, code = run_verify(args.backup, validate_backup(load_json(args.backup, "backup")), args.downloaded)
+    emit(result)
+    return code
+
+
+def command_account(_: argparse.Namespace) -> int:
+    result, code = run_account()
+    emit(result)
+    return code
+
+
+def command_upload(args: argparse.Namespace) -> int:
+    result, code = run_upload(args.image, args.account)
+    emit(result)
+    return code
+
+
+def command_download(args: argparse.Namespace) -> int:
+    result, code = run_download(args.name, args.out)
     emit(result)
     return code
 
@@ -177,6 +204,9 @@ COMMANDS = {
     "survey": command_survey,
     "merge": command_merge,
     "backup": command_backup,
+    "drive-account": command_account,
+    "drive-upload": command_upload,
+    "drive-download": command_download,
     "verify-backup": command_verify,
     "delete": command_delete,
     "restore": command_restore,

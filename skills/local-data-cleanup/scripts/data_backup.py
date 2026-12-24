@@ -66,12 +66,19 @@ def locate(ctx: Context, path: str) -> tuple[str, str]:
     raise InputError(f"{path} is outside the session record folders")
 
 
-def stage_records(ctx: Context, plan: dict[str, Any], stage: str) -> tuple[list[dict[str, Any]], list[str]]:
+def selected_records(plan: dict[str, Any], chosen: list[int]) -> list[dict[str, Any]]:
+    offered = {item["id"]: item for item in plan["items"] if item["kind"] == KIND and item["verdict"] == "offer"}
+    refused = [number for number in chosen if number not in offered]
+    if refused or not chosen:
+        raise InputError(f"select old session records that the plan offers; refused: {refused}")
+    return [offered[number] for number in chosen]
+
+
+def stage_records(ctx: Context, items: list[dict[str, Any]], stage: str) -> tuple[list[dict[str, Any]], list[str]]:
     records: list[dict[str, Any]] = []
     left_out: list[str] = []
-    offered = [item for item in plan["items"] if item["kind"] == KIND and item["verdict"] == "offer"]
     snap, git = take_snapshot(ctx), GitProbe()
-    for paths, problems in (part for item in offered for part in record_parts(ctx, snap, git, item)):
+    for paths, problems in (part for item in items for part in record_parts(ctx, snap, git, item)):
         if problems:
             left_out.append(paths[0])
             continue
@@ -91,16 +98,17 @@ def write_private(path: str, data: Any) -> None:
         json.dump(data, handle, ensure_ascii=False, separators=(",", ":"))
 
 
-def run_backup(plan: dict[str, Any], out: str) -> tuple[dict[str, Any], int]:
+def run_backup(plan: dict[str, Any], chosen: list[int], out: str) -> tuple[dict[str, Any], int]:
     require_images()
+    items = selected_records(plan, chosen)
     ctx, moment = Context.from_config(plan["config"]), datetime.now(timezone.utc)
     os.makedirs(out, mode=0o700, exist_ok=True)
     image = os.path.join(os.path.abspath(out), f"session-records-{moment:%Y%m%d-%H%M%S}.dmg")
     try:
         with tempfile.TemporaryDirectory(prefix="stage-", dir=out) as stage:
-            records, left_out = stage_records(ctx, plan, stage)
+            records, left_out = stage_records(ctx, items, stage)
             if not records:
-                raise InputError("the plan offers no old session records to back up")
+                raise InputError("none of the selected session records can be backed up now")
             write_private(os.path.join(stage, MANIFEST), records)
             saved = saved_passphrase()
             passphrase = saved or new_passphrase()

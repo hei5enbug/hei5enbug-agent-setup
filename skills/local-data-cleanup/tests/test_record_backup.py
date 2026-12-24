@@ -103,7 +103,7 @@ class BackupCase(FixtureCase):
             encoding="utf-8")
         # when
         result = self.run_script(
-            "backup", "--plan", str(self.out / "plan.json"), "--out", str(self.backup_dir), environment=self.unlocked)
+            *self.backup_command(), environment=self.unlocked)
         # then
         attached = subprocess.run([HDIUTIL, "info"], capture_output=True, text=True, check=True).stdout
         self.assertEqual(0, result.code)
@@ -130,7 +130,7 @@ class BackupCase(FixtureCase):
         dialog.write_text("#!/bin/sh\necho 'User canceled.' >&2\nexit 1\n", encoding="utf-8")
         # when
         result = self.run_script(
-            "backup", "--plan", str(self.out / "plan.json"), "--out", str(self.backup_dir), environment=self.unlocked)
+            *self.backup_command(), environment=self.unlocked)
         # then
         self.assertEqual(1, result.code)
         self.assertIn("passphrase", result.data["error"])
@@ -140,10 +140,39 @@ class BackupCase(FixtureCase):
         merged = self.offer_all(self.survey())
         return {item["host"]: item for item in merged.data["items"] if item["kind"] == "old-session-records"}
 
+    def backup_command(self, *hosts: str) -> list[str]:
+        items = {item["host"]: item["id"] for item in json.loads((self.out / "plan.json").read_text(encoding="utf-8"))["items"]
+                 if item["kind"] == "old-session-records"}
+        selected = [value for host in hosts or items for value in ("--select", str(items[host]))]
+        return ["backup", "--plan", str(self.out / "plan.json"), "--out", str(self.backup_dir), *selected]
+
+    def test_backup_holds_only_the_selected_records(self) -> None:
+        """사용자가 고른 항목의 기록만 백업 이미지에 담는다."""
+        # given
+        self.plan()
+        # when
+        result = self.run_script(*self.backup_command("claude"), environment=self.unlocked)
+        # then
+        records = json.loads((self.backup_dir / "backup.json").read_text(encoding="utf-8"))["records"]
+        self.assertEqual((0, ["claude-projects"]), (result.code, [record["root"] for record in records]))
+
+    def test_image_is_detached_even_when_its_devices_cannot_be_listed(self) -> None:
+        """연결된 장치 목록을 읽지 못하면 마운트 위치로 연결을 끊고 실패를 알린다."""
+        # given
+        copy = self.downloaded(self.back_up())
+        script = Path(self.unlocked["PATH"].split(os.pathsep)[0]) / "hdiutil"
+        script.write_text(f"#!/bin/sh\n[ \"$1\" = info ] && exit 1\nexec {HDIUTIL} \"$@\"\n", encoding="utf-8")
+        # when
+        result = self.verify(copy)
+        # then
+        attached = subprocess.run([HDIUTIL, "info"], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(1, result.code)
+        self.assertNotIn(os.path.realpath(copy), attached)
+
     def back_up(self) -> Result:
         self.plan()
         result = self.run_script(
-            "backup", "--plan", str(self.out / "plan.json"), "--out", str(self.backup_dir), environment=self.unlocked)
+            *self.backup_command(), environment=self.unlocked)
         self.assertEqual(0, result.code, result.data)
         return result
 
@@ -228,7 +257,7 @@ class BackupCase(FixtureCase):
         self.records["second"].write_bytes(b"resumed")
         # when
         result = self.run_script(
-            "backup", "--plan", str(self.out / "plan.json"), "--out", str(self.backup_dir), environment=self.unlocked)
+            *self.backup_command(), environment=self.unlocked)
         # then
         self.assertEqual(1, result.code)
         self.assertEqual(2, result.data["record_count"])

@@ -52,7 +52,7 @@ def attached_devices(image: str) -> list[str]:
         done = subprocess.run([HDIUTIL, "info", "-plist"], stdin=subprocess.DEVNULL, capture_output=True, timeout=DETACH_TIMEOUT)
         images = plistlib.loads(done.stdout)["images"]
     except (OSError, subprocess.SubprocessError, plistlib.InvalidFileException, ValueError, KeyError) as error:
-        raise ImageError(f"hdiutil info failed: {type(error).__name__}") from None
+        raise ImageError(f"hdiutil info failed ({type(error).__name__}); check Disk Utility for an image that is still open") from None
     wanted = os.path.realpath(image)
     found = [entry for entry in images if os.path.realpath(entry.get("image-path", "")) == wanted]
     return [min((part["dev-entry"] for part in entry["system-entities"]), key=len) for entry in found if entry.get("system-entities")]
@@ -94,6 +94,15 @@ def attach_image(image: str, mount: str) -> None:
     run_hdiutil(command, passphrase=ask_passphrase("Enter the passphrase of the session record backup."))
 
 
+def close_image(image: str, mount: str) -> None:
+    try:
+        detach_image(image)
+    except ImageError:
+        if os.path.ismount(mount):
+            run_hdiutil(["detach", "-force", mount], DETACH_TIMEOUT)
+        raise
+
+
 @contextmanager
 def opened_image(image: str) -> Iterator[str]:
     mount = tempfile.mkdtemp(prefix="session-records-")
@@ -102,7 +111,7 @@ def opened_image(image: str) -> Iterator[str]:
             attach_image(image, mount)
             yield mount
         finally:
-            detach_image(image)
+            close_image(image, mount)
     finally:
         if not os.path.ismount(mount):
             os.rmdir(mount)
