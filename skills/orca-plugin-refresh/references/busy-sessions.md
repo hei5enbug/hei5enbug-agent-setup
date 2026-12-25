@@ -8,12 +8,18 @@ recheck, and a recheck that the turn is still running, it types `/reload-plugins
 instructions are stale, into the input line at once and types any held text back before it returns. The session is
 `deferred` with the detail `commands_queued` and the `queued` list. This session itself keeps `queued_after_turn`.
 
+A busy session whose turn did not come within the foreground time goes to the helper, which queues its commands the same
+way on its next pass, without waiting for the session to be idle. While a dialog is open or another check refuses, the
+helper types nothing, asks nothing, and tries again on each pass. It never deletes input it could not type back that it
+saw during the turn; it waits until the line is empty or restorable, and at the six-hour limit ends the session
+`skipped` with `input_not_restorable`.
+
 The helper confirms each queued command from transcript records after the queue offset, or a compaction from a marker
 rewritten after the queue time, and sends nothing more while a queued command has not run and the turn is busy. It
 goes back to the ordinary deferred path only after the turn ended and the reload or compact timeout passed without
 evidence, rechecking what is still needed, so each command is sent once. Before each queued command after the first, the
-screen and the input line are checked again; a dialog or new input stops the typing, and the commands not typed wait for
-the ordinary path after the turn. A session still waiting for its answer, or answered `skip`, is left alone by a later
+turn, the screen, and the input line are checked again; an ended turn, a dialog, or new input stops the typing, and the
+commands not typed wait for the ordinary path after the turn. A session still waiting for its answer, or answered `skip`, is left alone by a later
 `apply` of the same run. A reload that Claude Code answers with
 the MCP-tools refusal is `failed` with `reload_needs_force`. At the six-hour limit an unconfirmed entry is `skipped`
 with `queued_unconfirmed`; the commands may still run.
@@ -77,6 +83,7 @@ to the install question too.
 | Busy and stale session | Result |
 |---|---|
 | A Claude Code session that can take queued commands | The commands are queued at once as above, and the refresh never waits for the answer. A second question, reason `stale_session`, offers `end` and `keep`. |
+| A Claude Code session the foreground did not reach in time | The helper queues its commands as above, without a question. |
 | A session whose commands are not queued because of one of the five reasons | One question that keeps its reason and adds `end`. |
 | Any other session whose commands are not queued: a Codex session the Codex install holds back, or a Claude Code session another process claimed | One `stale_session` question with `wait`, `interrupt`, `end`, and `skip`. A Codex session on a replaced plugin folder is not marked for resume while the question is open. |
 | A Codex session the Codex install does not hold back, such as one on another profile | Refreshed as any busy session is, after its turn. A second question, reason `stale_session`, offers `end` and `keep`. |

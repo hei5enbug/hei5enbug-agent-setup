@@ -92,13 +92,18 @@ def hand_to_helper(state: dict, run_id: str, items: list[dict], spawn: Callable[
     return True, pid
 
 
+def unreached(entry: dict) -> bool:
+    """True for a Claude Code session whose turn never came before the deadline, so nothing has checked whether it can queue."""
+    return bool(entry.get("queueable")) and not entry.get("queued") and entry.get("detail") in (None, "busy", "deadline_reached")
+
+
 def follow_item(entry: dict, mode: str, handed: float) -> dict:
     """The saved form of a deferred session; one whose commands are queued is followed from the point it queued them."""
     queued = bool(entry.get("queued"))
     point = ({"handoff_transcript": entry.get("queue_transcript"), "handoff_offset": entry.get("queue_offset")}
              if queued else handoff_point(entry["handle"]))
-    retry_queue = (entry.get("queueable") and entry.get("turn_record") == "busy"
-                   and entry.get("detail") in (DRAFT_UNJUDGED, PROBE_UNJUDGED, PROBE_KEPT, "input_settling"))
+    retry_queue = unreached(entry) or (entry.get("queueable") and entry.get("turn_record") == "busy"
+                                       and entry.get("detail") in (DRAFT_UNJUDGED, PROBE_UNJUDGED, PROBE_KEPT, "input_settling"))
     draft = {key: entry[key] for key in ("held_input_run", "outcome", "restore_started")} if entry.get("held_input_run") else {}
     return ({key: entry.get(key) for key in ("handle", "host", "actions", "planned", "title", "worktree", "compact_reason", "detail", "probe_before",
                                              "screen_identified", "input", "ready_signal", "release", "host_release_outdated", "orphaned")}

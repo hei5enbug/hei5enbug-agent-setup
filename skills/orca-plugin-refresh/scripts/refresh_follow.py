@@ -251,8 +251,11 @@ def line_workable(orca: Orca, entry: dict) -> bool:
 
 
 def unask(entry: dict) -> None:
-    """Take back a question the ordinary pass raised for an entry whose user already answered `wait`."""
-    entry.update(status="pending", detail="waiting_for_idle")
+    """Take back a question the ordinary pass raised and keep waiting, without ever deleting input that cannot be typed back."""
+    kept = bool(entry.get("input_unrestorable"))
+    if kept:
+        entry["keep_unrestorable_input"] = True
+    entry.update(status="pending", detail="input_not_restorable" if kept else "waiting_for_idle")
     for key in ("ask", "background", "asked_transcript", "input_unrestorable"):
         entry.pop(key, None)
 
@@ -421,6 +424,7 @@ def follow_up(orca: Orca, entries: list[dict], state: dict, sleep: Callable[[flo
                             unask(entry)
                         elif queue_now and entry.get("queued") and entry["status"] == "deferred":
                             entry["status"] = "pending"
+                            entry.pop("retry_busy_queue", None)
                 except RefreshError as error:
                     if error.code in claims.TRANSIENT:
                         entry["detail"] = error.code

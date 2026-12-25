@@ -9,7 +9,7 @@ import refresh_process as processes
 import refresh_sessions as driver
 from refresh_codex_session import refreshable_now
 from refresh_core import RefreshError, load_run, update_run
-from refresh_handoff import public
+from refresh_handoff import public, unreached
 from refresh_host_record import background_pending, record_state
 from refresh_probe import DRAFT_UNJUDGED, has_pending_probe
 from refresh_questions import STALE_REASON, question_record, side_question_record
@@ -85,10 +85,11 @@ def mark(entries: Sequence[dict], system: processes.ProcessOs | None = None) -> 
 
 def settle(entries: Sequence[dict]) -> None:
     """After the ordinary path ran: a stale Claude Code session that could not queue its commands is asked. One that queued
-    them, or asked for one of the five reasons, is left to its own question."""
+    them, or asked for one of the five reasons, is left to its own question; one the pass never reached goes to the
+    helper, which queues its commands."""
     for entry in entries:
         if (entry.get("stale") and entry["host"] == "claude" and not entry.get("queued") and not entry.get("handled")
-                and entry["status"] in ("pending", "deferred") and not entry.get("input_held")
+                and entry["status"] in ("pending", "deferred") and not entry.get("input_held") and not unreached(entry)
                 and entry.get("detail") != DRAFT_UNJUDGED and not has_pending_probe(entry)):
             driver.ask(entry, STALE_REASON)
 
@@ -116,7 +117,7 @@ def ask_deferred(run_id: str, entry: dict, system: processes.ProcessOs | None = 
     """The helper's check on each pass: a busy session that became stale while deferred, and was not asked in this run, gets
     its question saved in the run state; a Codex session the install does not hold back gets the separate `end` or `keep`
     question and keeps its place. True when the entry now waits for its answer."""
-    if entry["status"] != "pending" or entry.get("queued") or not askable(entry):
+    if entry["status"] != "pending" or entry.get("queued") or entry.get("retry_busy_queue") or not askable(entry):
         return False
     now = clock()
     if now - entry.get("stale_checked", now - CHECK_SECONDS) < CHECK_SECONDS or question_for(load_run(run_id), entry["handle"]):

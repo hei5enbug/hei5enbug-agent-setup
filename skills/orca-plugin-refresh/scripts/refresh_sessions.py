@@ -588,7 +588,10 @@ def queue_gate(orca: Orca, entry: dict, target: dict) -> tuple[str | None, list[
 
 
 def queue_clear(orca: Orca, entry: dict) -> bool:
-    """True while no dialog is open and the input line holds nothing new, checked before each later queued command."""
+    """True while the turn still runs, no dialog is open, and the input line holds nothing new, checked before each later
+    queued command."""
+    if host_record(entry) != "busy":
+        return False
     try:
         lines, draft = orca.screen(entry["handle"])
     except RefreshError:
