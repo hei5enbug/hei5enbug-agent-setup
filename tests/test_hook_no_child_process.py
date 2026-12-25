@@ -47,10 +47,9 @@ def sandbox(tmp_path_factory):
     base = tmp_path_factory.mktemp("quiet")
     stubs = base / "stubs"
     stubs.mkdir()
-    calls = base / "calls.log"
     for name in (*PROGRAMS, "python3"):
         stub = stubs / name
-        stub.write_text(f'#!/bin/sh\necho "{name} $*" >> "{calls}"\nexit 1\n', encoding="utf-8")
+        stub.write_text(f'#!/bin/sh\necho "{name} $*" >> "$CALLS_LOG"\nexit 1\n', encoding="utf-8")
         stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
     guard = base / "guard"
     guard.mkdir()
@@ -61,20 +60,21 @@ def sandbox(tmp_path_factory):
     cache.write_text(f"{stubs / 'python3'}\n{REAL_PYTHON}\n", encoding="utf-8")
     cache.chmod(0o600)
     (folder / "verified").write_text("", encoding="utf-8")
-    return base, stubs, calls, guard
+    return base, stubs, guard
 
 
 @pytest.mark.parametrize(("script", "event"), sorted(set(registered_hooks())))
-def test_Bash_입력_ls_tmp_work은_어떤_훅도_실행_파일을_부르거나_네트워크에_연결하지_않는다(sandbox, script, event):
+def test_Bash_입력_ls_tmp_work은_어떤_훅도_실행_파일을_부르거나_네트워크에_연결하지_않는다(sandbox, tmp_path, script, event):
     # given
-    base, stubs, calls, guard = sandbox
+    base, stubs, guard = sandbox
+    calls = tmp_path / "calls.log"
     net = base / "net.log"
     calls.write_text("")
     net.write_text("")
     payload = json.dumps({"hook_event_name": event, "session_id": "s1", "cwd": "/tmp/work", "tool_name": "Bash",
                           "tool_use_id": "t1", "tool_input": {"command": "ls /tmp/work"}, "prompt": "ls /tmp/work"})
     environment = {"PATH": str(stubs), "HOME": str(base / "home"), "XDG_STATE_HOME": str(base / "state"),
-                   "PYTHONPATH": str(guard), "NET_LOG": str(net), "ORCA_TERMINAL_HANDLE": "term_demo"}
+                   "PYTHONPATH": str(guard), "NET_LOG": str(net), "CALLS_LOG": str(calls), "ORCA_TERMINAL_HANDLE": "term_demo"}
     # when
     result = subprocess.run(["/bin/sh", str(SCRIPTS / "hook_python.sh"), script], input=payload, text=True,
                             capture_output=True, env=environment, timeout=60, cwd=base)
@@ -99,7 +99,8 @@ def test_Bash_입력_ls_tmp_work은_어떤_훅도_실행_파일을_부르거나_
 def test_push_evidence_uses_only_local_git_reads(sandbox, checkout, tmp_path, tracking_matches, passed):
     """푸시 증거를 허용하거나 거부할 때 Git의 로컬 읽기 명령만 실행한다."""
     # given
-    base, stubs, calls, guard = sandbox
+    base, stubs, guard = sandbox
+    calls = tmp_path / "calls.log"
     net = base / "net.log"
     calls.write_text("")
     net.write_text("")
@@ -132,7 +133,7 @@ def test_push_evidence_uses_only_local_git_reads(sandbox, checkout, tmp_path, tr
                           "tool_input": {"command": "git push origin refs/heads/main:refs/heads/main"}})
     environment = {"PATH": os.pathsep.join((str(probe), str(stubs))), "HOME": str(base / "home"),
                    "XDG_STATE_HOME": str(tmp_path / "state"), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
-                   "PYTHONPATH": str(guard), "NET_LOG": str(net)}
+                   "PYTHONPATH": str(guard), "NET_LOG": str(net), "CALLS_LOG": str(calls)}
 
     # when
     result = subprocess.run([sys.executable, str(SCRIPTS / "required_checks_hook.py")], input=payload,
