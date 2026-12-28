@@ -66,7 +66,7 @@ same folder is retried at most every ten minutes. The re-trust records each hook
 content part of a two-part hash as Codex's own `/hooks` stores it, and confirms the result with `hooks/list`. The
 content part also covers the install's `.git` folder, so any later rewrite of the install changes it.
 Otherwise, including for a locally edited copy and for other plugins, trust the hooks again in `/hooks` after each
-update. Setting `auto_update = false` on the marketplace entry does not stop the reinstalls on Codex 0.172.0, so the
+update. Setting `auto_update = false` on the marketplace entry does not stop the reinstalls on Codex 0.180.0, so the
 plugin leaves that setting alone. The Claude Code mod is not a Codex hook, so this
 trust step does not apply to it. Restart Claude Code or start a new Codex session after updating. The hook does not
 bypass host trust settings or change an already running session to a new plugin version. The `orca-plugin-refresh` skill

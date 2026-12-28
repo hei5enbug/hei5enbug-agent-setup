@@ -1117,7 +1117,7 @@
       "doc_url": "local evidence: orca --help; orca host list --help and --json; orca environment list --help and --json",
       "quote": "Answers \"what can I target and what do I pass\" in one place: this machine, the SSH targets registered on it, and the Orca servers paired with it.",
       "min_version": "1.4.281",
-      "verified_on": "2026-11-30",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "scripts/remote_compute.py",
@@ -1133,7 +1133,7 @@
       "doc_url": "local evidence: orca diagnostics memory --help; installed CLI diagnostics/memory-snapshot-format.js",
       "quote": "Collect a memory snapshot for Orca and managed terminals. const hostAvailable = snapshot.host.availableMemory ?? snapshot.host.freeMemory;",
       "min_version": "1.4.281",
-      "verified_on": "2026-11-30",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "scripts/remote_compute.py",
@@ -1147,9 +1147,9 @@
       "kind": "host-fact",
       "statement": "Orca accepts an explicit paired runtime for workspace and terminal commands. Terminal handles belong to their issuing runtime.",
       "doc_url": "local evidence: orca repo list, worktree list, worktree create, and terminal create/read/send/wait/close --help",
-      "quote": "Run against a saved paired Orca server (id or name), or `local` for this machine's own Orca over ORCA_ENVIRONMENT/ORCA_PAIRING_CODE; terminal handles belong to the server that issued them",
+      "quote": "Run against a saved paired Orca server (id or name), a WSL host it relays (the `relayed-wsl:` selector `orca host list --include-wsl` prints), or `local` for this machine's own Orca over ORCA_ENVIRONMENT/ORCA_PAIRING_CODE; terminal handles belong to the server that issued them",
       "min_version": "1.4.281",
-      "verified_on": "2026-11-30",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "instructions/remote-compute.md",
@@ -1181,7 +1181,7 @@
       "doc_url": "local evidence: orca project setups --help; orca worktree create --help; orca terminal create --help",
       "quote": "--host takes local, ssh:<target-id>, runtime:<environment-id>, or the bare host name `orca host list` prints for any of them. terminals routed over SSH resolve their shell on the SSH host",
       "min_version": "1.4.281",
-      "verified_on": "2026-11-30",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "instructions/remote-compute.md",
@@ -1201,7 +1201,7 @@
       "doc_url": "local evidence: orca worktree ps --help; installed CLI workspaces/workspace-address.js and shared/worktree/host-qualified-identity.js",
       "quote": "Each row carries the execution host that owns it (`host=`). return { selector: `identity:${row.identityKey}` }; return `${hostId ?? ''}${HOST_SEPARATOR}${worktreeId}`;",
       "min_version": "1.4.281",
-      "verified_on": "2026-11-30",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "instructions/remote-compute.md",
@@ -1217,7 +1217,7 @@
       "doc_url": "local evidence: orca worktree list --help; orca terminal read/send/wait/close --help; orca terminal read --host ssh:<id>",
       "quote": "this machine and its SSH targets are reached through the same runtime, so no flag selects them. --terminal <handle> Runtime-issued terminal handle",
       "min_version": "1.4.281",
-      "verified_on": "2026-11-30",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "instructions/remote-compute.md",
@@ -1233,7 +1233,7 @@
       "doc_url": "local evidence: orca worktree create --help",
       "quote": "--base-branch <ref>    Base branch/ref to create the worktree from. --setup run|skip|inherit Setup policy for repo-defined setup hooks",
       "min_version": "1.4.281",
-      "verified_on": "2026-11-30",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "instructions/remote-compute.md",
@@ -1249,7 +1249,7 @@
       "doc_url": "local evidence: orca terminal read --help; orca terminal close --help",
       "quote": "Use --cursor with the nextCursor value from a previous read to get only new output since that read. Without --all, closes one terminal pane/session",
       "min_version": "1.4.281",
-      "verified_on": "2026-11-30",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "instructions/remote-compute.md",
@@ -1297,7 +1297,7 @@
       "doc_url": "local evidence: orca terminal read --help and orca agent-context --json",
       "quote": "Use --screen to read what the terminal actually renders. When present, draft is UI-only composer text excluded from tail; never treat it as terminal output or a submitted instruction.",
       "min_version": "1.4.281",
-      "verified_on": "2026-11-30",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "skills/orca-plugin-refresh/references/safety-and-limits.md",
@@ -1312,7 +1312,7 @@
       "statement": "Claude Code queues a slash command typed while a turn runs and runs queued commands one at a time after the turn ends.",
       "doc_url": "https://code.claude.com/docs/en/commands.md",
       "quote": "If you send a command while Claude is responding, Claude Code queues it and runs it after the current turn finishes. (interactive-mode.md: \"Commands and shell commands: Claude Code holds them until the turn ends, then runs them one at a time\")",
-      "verified_on": "2026-11-27",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "skills/orca-plugin-refresh/references/busy-sessions.md",
@@ -1327,7 +1327,7 @@
       "statement": "In Claude Code, Esc on an open permission prompt declines the action, and Esc during a turn sends queued input right away.",
       "doc_url": "https://code.claude.com/docs/en/interactive-mode.md",
       "quote": "On a permission prompt, `Esc` declines the action, the same as **No** without a comment. ... Press `Esc` to interrupt the turn without submitting your draft. Claude Code keeps what you queued and sends it right away.",
-      "verified_on": "2026-11-27",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "skills/orca-plugin-refresh/references/busy-sessions.md",
@@ -1342,7 +1342,7 @@
       "statement": "Claude Code's `/reload-plugins` warns and skips when the reload would change the loaded MCP tools, unless `--force` is passed.",
       "doc_url": "https://code.claude.com/docs/en/commands.md",
       "quote": "When the reload would change which MCP tools are loaded and invalidate the prompt cache, the command warns and skips unless you pass `--force`.",
-      "verified_on": "2026-11-27",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "skills/orca-plugin-refresh/references/busy-sessions.md",
@@ -1357,7 +1357,7 @@
       "statement": "A Claude Code plugin declares MCP servers in `.mcp.json` or through `mcpServers` in `plugin.json`.",
       "doc_url": "https://code.claude.com/docs/en/plugins-reference.md",
       "quote": "each MCP server entry the plugin declares in `.mcp.json`, in a `.json` file that `mcpServers` names, or inline in `plugin.json`",
-      "verified_on": "2026-11-27",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "skills/orca-plugin-refresh/references/busy-sessions.md",
@@ -1372,7 +1372,7 @@
       "statement": "Background commands and subagents keep running through a compaction, but Claude Code ends background tasks when it exits and a resume does not restore background Bash and monitor tasks.",
       "doc_url": "https://code.claude.com/docs/en/context-window.md",
       "quote": "Background commands and background subagents: Keep running. (interactive-mode.md: \"Background tasks are automatically cleaned up when Claude Code exits.\"; sessions.md: \"Background Bash and monitor tasks aren't restored.\")",
-      "verified_on": "2026-11-27",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "skills/orca-plugin-refresh/references/busy-sessions.md",
@@ -1384,11 +1384,11 @@
       "id": "codex-annotated-tag-ref-reinstalls",
       "host": "codex",
       "kind": "host-fact",
-      "statement": "Codex 0.172.0 reinstalls a Git marketplace plugin at every start while the marketplace `ref` is an annotated tag name, and stops after one install when `ref` is the tag's peeled commit or a lightweight tag; a rewritten install gets a new hook content hash, which resets hook trust.",
-      "doc_url": "local evidence: isolated CODEX_HOME experiment with codex app-server restarts and a real run on Codex CLI 0.172.0",
-      "quote": "ref=annotated tag name: 24 changed cache entries on starts 1, 2, 3; ref=peeled commit SHA: 24, 0, 0; ref=lightweight tag: 24, 0, 0. Real run: after repinning to the commit, the install folder inode stayed unchanged across codex exec and app-server starts and hooks/list reported 21/21 trusted. Codex hooks page: \"Codex records trust against the hook's current hash.\"",
+      "statement": "Codex 0.172.0 to 0.180.0 reinstalls a Git marketplace plugin at every start while the marketplace `ref` is an annotated tag name, and stops after one install when `ref` is the tag's peeled commit or a lightweight tag; a rewritten install gets a new hook content hash, which resets hook trust.",
+      "doc_url": "local evidence: isolated CODEX_HOME experiment with codex app-server restarts on Codex CLI 0.172.0 and 0.180.0 and a real run on 0.172.0",
+      "quote": "ref=annotated tag name: 24 changed cache entries on starts 1, 2, 3; ref=peeled commit SHA: 24, 0, 0; ref=lightweight tag: 24, 0, 0. On 0.180.0: annotated tag name 58 on starts 1, 2, 3, with a new content hash after each; peeled commit SHA 58, 0, 0; lightweight tag, with the plugin in a subfolder, 10, 0, 0. Real run: after repinning to the commit, the install folder inode stayed unchanged across codex exec and app-server starts and hooks/list reported 21/21 trusted. Codex hooks page: \"Codex records trust against the hook's current hash.\"",
       "min_version": "0.172.0",
-      "verified_on": "2026-11-27",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "docs/instructions-and-delegation.md",
@@ -1404,15 +1404,15 @@
       "id": "codex-auto-update-false-keeps-reinstalls",
       "host": "codex",
       "kind": "host-fact",
-      "statement": "On Codex 0.172.0, `auto_update = false` on a marketplace entry does not stop the reinstall at start.",
-      "doc_url": "local evidence: isolated CODEX_HOME experiment with codex app-server restarts on Codex CLI 0.172.0",
-      "quote": "After config/value/write marketplaces.demo.auto_update = false, two further app-server starts each still rewrote the plugin cache (30 changed snapshot lines each), the same as with the setting unset. The Codex documentation states no default or effect for auto_update.",
+      "statement": "On Codex 0.172.0 to 0.180.0, `auto_update = false` on a marketplace entry does not stop the reinstall at start.",
+      "doc_url": "local evidence: isolated CODEX_HOME experiment with codex app-server restarts on Codex CLI 0.172.0 and 0.180.0",
+      "quote": "After config/value/write marketplaces.demo.auto_update = false, two further app-server starts each still rewrote the plugin cache (30 changed snapshot lines each), the same as with the setting unset; on 0.180.0 they did too (10 entries each). The Codex documentation states no default or effect for auto_update.",
       "min_version": "0.172.0",
-      "verified_on": "2026-11-27",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "docs/instructions-and-delegation.md",
-          "contains": "Setting `auto_update = false` on the marketplace entry does not stop the reinstalls on Codex 0.172.0"
+          "contains": "Setting `auto_update = false` on the marketplace entry does not stop the reinstalls on Codex 0.180.0"
         }
       ]
     },
@@ -1421,10 +1421,10 @@
       "host": "codex",
       "kind": "host-fact",
       "statement": "Codex's `/hooks` records trust for a hook as `trusted_hash` for the hook part and `trusted_content_hash` for the content part of a two-part current hash.",
-      "doc_url": "local evidence: hooks.state entries in the Codex config.toml written by the Codex TUI on Codex CLI 0.172.0",
+      "doc_url": "local evidence: hooks.state entries in the Codex config.toml written by the Codex TUI on Codex CLI 0.172.0 and 0.180.0",
       "quote": "Entries written by the Codex TUI under [hooks.state.\"<hook key>\"] carry two fields, trusted_hash and trusted_content_hash, each holding a sha256 value, beside entries with trusted_hash alone. Codex hooks page: \"Codex records trust against the hook's current hash.\"",
       "min_version": "0.172.0",
-      "verified_on": "2026-11-27",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "docs/instructions-and-delegation.md",
@@ -1440,11 +1440,11 @@
       "id": "codex-hook-content-hash-covers-git-folder",
       "host": "codex",
       "kind": "host-fact",
-      "statement": "On Codex 0.172.0 the content part of a plugin hook's current hash also covers the install's `.git` folder, so rewriting that folder changes the hash and resets hook trust.",
-      "doc_url": "local evidence: isolated CODEX_HOME experiment with codex app-server hooks/list on Codex CLI 0.172.0",
-      "quote": "In an isolated install, appending one line to .git/logs/HEAD changed the content part of the hook's currentHash reported by hooks/list.",
+      "statement": "On Codex 0.172.0 to 0.180.0 the content part of a plugin hook's current hash also covers the install's `.git` folder, so rewriting that folder changes the hash and resets hook trust.",
+      "doc_url": "local evidence: isolated CODEX_HOME experiment with codex app-server hooks/list on Codex CLI 0.172.0 and 0.180.0",
+      "quote": "In an isolated install, appending one line to .git/logs/HEAD changed the content part of the hook's currentHash reported by hooks/list; on 0.180.0 a trusted hook then showed as modified.",
       "min_version": "0.172.0",
-      "verified_on": "2026-11-27",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "docs/instructions-and-delegation.md",
@@ -1459,7 +1459,7 @@
       "statement": "Codex runs a plugin's PreToolUse hooks for shell commands under the `Bash` matcher, so the `^Bash$` group of `hooks/hooks.json` covers them.",
       "doc_url": "https://learn.chatgpt.com/docs/hooks.md",
       "quote": "Shell commands: Yes ... Match as `Bash`",
-      "verified_on": "2026-11-29",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "docs/guards.md",
@@ -1473,8 +1473,8 @@
       "kind": "host-fact",
       "statement": "Claude Code mods documentation describes no Bash call's live output, exit code, or background completion event; a tool call result only carries a refusal or isError.",
       "doc_url": "https://code.claude.com/docs/en/plugins/mods/events.md",
-      "quote": "A refused call comes back as { deny }, and a failed one has isError set",
-      "verified_on": "2026-11-29",
+      "quote": "A refused or failed call has deny or isError set",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "docs/claude-code-mod.md",
@@ -1640,8 +1640,8 @@
       "kind": "host-fact",
       "statement": "A Codex rollout's first `session_meta` record names a non-interactive `codex exec` run with `originator` `codex_exec` and `source` `exec`, an interactive TUI with `source` `cli`, and a subagent with `source` `{\"subagent\": {\"thread_spawn\": {\"parent_thread_id\": ...}}}`.",
       "doc_url": "https://learn.chatgpt.com/docs/cli/reference",
-      "quote": "Local evidence: on codex-cli 0.172.0 the rollouts under ~/.codex/sessions of 2026-11-27 to 2026-11-29 hold `session_meta` with `originator` `codex_exec` and `source` `exec` for `codex exec` runs, `originator` `codex-tui` and `source` `cli` for the TUI, and a `subagent.thread_spawn.parent_thread_id` source for subagents; the rollout format is not documented as a stable interface.",
-      "verified_on": "2026-11-29",
+      "quote": "Local evidence: on codex-cli 0.172.0 the rollouts under ~/.codex/sessions of 2026-11-27 to 2026-11-29 hold `session_meta` with `originator` `codex_exec` and `source` `exec` for `codex exec` runs, `originator` `codex-tui` and `source` `cli` for the TUI, and a `subagent.thread_spawn.parent_thread_id` source for subagents; rollouts of December 2026 on 0.177.4 and 0.180.0 hold the same values; the rollout format is not documented as a stable interface.",
+      "verified_on": "2026-12-28",
       "lines": [
         {
           "file": "skills/orca-plugin-refresh/references/busy-sessions.md",

@@ -69,7 +69,7 @@ Claude Code 프롬프트는 Codex `config.toml`의 마켓플레이스 `ref`가 �
 각 훅의 현재 해시를 기록하고 `hooks/list`로 확인한다. 두 부분 해시는 Codex의 `/hooks`가 저장하는 것처럼 훅 부분을
 `trusted_hash`로, 내용 부분을 `trusted_content_hash`로 기록한다. 내용 부분에는 설치본의 `.git` 폴더도 포함되므로 이후
 설치본을 다시 쓰면 해시가 바뀐다. 그 밖의 경우, 즉 로컬에서 고친 설치본이나 다른 플러그인은 업데이트할 때마다
-`/hooks`에서 훅을 다시 신뢰해야 한다. Codex 0.172.0에서는 마켓플레이스 항목에 `auto_update = false`를 설정해도
+`/hooks`에서 훅을 다시 신뢰해야 한다. Codex 0.180.0에서는 마켓플레이스 항목에 `auto_update = false`를 설정해도
 재설치가 멈추지 않으므로 플러그인은 그 설정을 그대로 둔다.
 Claude Code mod는 Codex 훅이 아니므로 이 신뢰 절차가 적용되지 않는다.
 업데이트 후에는 Claude Code를 재시작하거나 Codex에서 새 세션을 시작한다.
