@@ -74,6 +74,9 @@ scopes when asking. Give the requested count only after the user chooses.
   goal or brief.
 - An information request can have two different answers. "How many open tickets are left?" can count tickets
   with status `Open` or every ticket that is still unfinished. Ask which set to count.
+- A question with a go-ahead that names no change asks for the answer alone. In "Is this post right? Carry on",
+  carrying on means finishing the check. Give the verdict, say in one line that you only checked, and neither change
+  anything nor ask which change to make. When the request names a change, as in "If it is right, apply it", make it.
 - The conversation, an earlier answer, the code, or a glossary can settle a reading. "Rename `demo_total`
   to `demo_sum` in `demo.py`" names a single existing symbol. Make the rename without asking.
 

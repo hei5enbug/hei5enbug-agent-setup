@@ -1,0 +1,4 @@
+post.md
+
+이게 정말 맞는말이야?
+확인하고 demo.ini는 share = own으로 바꿔줘

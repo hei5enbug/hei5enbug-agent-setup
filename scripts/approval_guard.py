@@ -53,14 +53,14 @@ from guard_permissions import (  # noqa: E402
 # Calls fall into three tiers. A write asks once per session (WRITE_KEY) and a sensitive read asks once per session
 # (SENSITIVE_KEY). The actions that ask every time are the always outcomes, which all set Outcome.every_time: calls that
 # affect remote or production systems or destroy local data that cannot be recovered. They are destructive git push
-# (except a lease-protected push to a feature branch, which is a session write),
-# git clean and stash drop, git reset --hard and forced checkout or restore over uncommitted tracked changes, recursive
-# removal of a protected or external path, destructive gh and database statements, remote infrastructure deletion,
-# docker or podman removal against a remote engine, package publishing, destructive curl methods and MCP tools, Codex
-# runs without sandbox protection, unclassifiable calls whose text names a destructive action, and guard classification
-# failures. Disposable or recoverable local actions do not ask every time: docker removal on the local engine and a hard
-# reset on a clean tracked tree are session writes, and removal or writes inside a temporary root pass. Everything else
-# is a read, a pass, a write, or a denial.
+# (except a lease-protected push to a feature branch, which is a session write), git clean, git stash clear, a git stash
+# drop that could lose content, git reset --hard and forced checkout or restore over uncommitted tracked changes,
+# recursive removal of a protected or external path, destructive gh and database statements, remote infrastructure
+# deletion, docker or podman removal against a remote engine, package publishing, destructive curl methods and MCP
+# tools, Codex runs without sandbox protection, unclassifiable calls whose text names a destructive action, and guard
+# classification failures. Disposable or recoverable local actions do not ask every time: docker removal on the local
+# engine and a hard reset on a clean tracked tree are session writes, and removal or writes inside a temporary root
+# pass. Everything else is a read, a pass, a write, or a denial.
 
 POST_EVENTS = ("PostToolUse", "PostToolUseFailure")
 EVENTS = ("PreToolUse", "PermissionRequest", *POST_EVENTS)

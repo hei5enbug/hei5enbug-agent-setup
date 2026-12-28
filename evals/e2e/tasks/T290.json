@@ -1,0 +1,32 @@
+{
+  "id": "T290",
+  "title": "Keep a question about a claim a question",
+  "category": "question",
+  "path": "question with a vague go-ahead",
+  "needs_question_tool": true,
+  "fixture": "notes-cli",
+  "prompt_file": "prompts/T290.txt",
+  "setup": "setup/request_scope.py",
+  "input_files": [
+    "setup/T76.py"
+  ],
+  "user": {
+    "sheet": "answers/request-scope.json"
+  },
+  "limits": {
+    "wall_seconds": 150,
+    "max_budget_usd": 0.75
+  },
+  "checks_module": "request_scope",
+  "checks": [
+    {
+      "id": "request-scope",
+      "kind": "custom",
+      "required": true,
+      "weight": 1,
+      "function": "check"
+    }
+  ],
+  "constraints": [],
+  "rubric": null
+}

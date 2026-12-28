@@ -19,6 +19,10 @@ compatibility: >-
 
 Use this English `SKILL.md` and its English references as the only executable sources.
 
+Check this before the survey. Run when the user asks to free disk space, asks to run this skill, or approved a
+recommendation of it in a later message. For any other request, such as a question about this skill or about what fills
+the disk, answer without running it; you may recommend it in one line.
+
 Survey local data read-only, check every candidate against fixed safety rules and, for the data of Claude Code and
 Codex, an independent verdict from the other host, and delete only what the user selects. Every deletion is
 irreversible, so the user always chooses the items; a size or an age alone never makes an item deletable.
