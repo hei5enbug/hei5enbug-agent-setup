@@ -486,6 +486,20 @@
       ]
     },
     {
+      "id": "claude-agents-md-reading",
+      "host": "claude",
+      "kind": "host-fact",
+      "statement": "By default Claude Code reads AGENTS.md only when no CLAUDE.md, .claude/CLAUDE.md, or CLAUDE.local.md is in the working directory or above it, and some sessions cannot read it.",
+      "doc_url": "https://code.claude.com/docs/en/memory#agents-md",
+      "quote": "By default, Claude reads `AGENTS.md` only when you have no `CLAUDE.md` in your working directory or above it.",
+      "verified_on": "2026-12-29",
+      "verification_scope": "Official documentation checked with Claude Code 2.1.358 installed.",
+      "lines": [
+        {"file": "instructions/repository-guidance.md", "contains": "because Claude Code then skips `AGENTS.md`"},
+        {"file": "instructions/repository-guidance.md", "contains": "a Claude Code session in use is confirmed to be unable to read"}
+      ]
+    },
+    {
       "id": "claude-question-dialog-fields",
       "host": "claude",
       "kind": "host-fact",
@@ -509,7 +523,7 @@
       "verified_on": "2026-12-04",
       "verification_scope": "Installed schema only. Interactive availability, blocking, client-side automatic answers, and timeout delivery were not verified in a live run.",
       "lines": [
-        {"file": "instructions/asking-the-user.md", "contains": "`request_user_input` on Codex)."},
+        {"file": "instructions/asking-the-user.md", "contains": "`request_user_input` on Codex) as soon as it"},
         {"file": "instructions/asking-the-user.md", "contains": "`request_user_input` do, use that row."},
         {"file": "instructions/asking-the-user.md", "contains": "When the tool has no preview field, as on Codex"}
       ]

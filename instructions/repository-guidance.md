@@ -54,8 +54,25 @@ a record or running `mistake-enforcer`.
 
 ## Placement
 
-- Write to the repository's agent instruction file, such as `AGENTS.md` or `CLAUDE.md`, following its own rules.
-  Keep in that file only rules that every task needs.
+- Write to one agent instruction file, the `AGENTS.md` of the folder the rule belongs to, such as the repository root,
+  following its own rules; a repository rule that requires a `CLAUDE.md` wins over the next three rules. Keep in that
+  file only rules that every task needs.
+- When that folder has no `CLAUDE.md` or `.claude/CLAUDE.md`, write to its `AGENTS.md`, create it when it is missing,
+  and neither create nor propose a `CLAUDE.md`, whether an import, a link, or a copy. Create no `CLAUDE.md` either when
+  a Claude Code session in use is confirmed to be unable to read `AGENTS.md`; tell the user the cause that the
+  [Claude Code memory documentation](https://code.claude.com/docs/en/memory#when-agents-md-support-is-unavailable) names
+  for that session and its fix, such as updating an old version, starting a new session after an upgrade, or changing
+  the setting or plugin state that turns the reading off.
+- When that folder has a `CLAUDE.md`, a `.claude/CLAUDE.md`, or both, propose once, in the same question that asks to
+  approve the rule, to move the instructions of each such file into that folder's `AGENTS.md` and delete the file. When
+  the file only imports or links to `AGENTS.md`, propose only its deletion. Leave the files of other folders out of the
+  proposal, and change no file before the user approves. When the user declines, create, move, and delete no instruction
+  file, add the rule to the existing `CLAUDE.md`, or to `AGENTS.md` when `CLAUDE.md` imports or links to it, and do not
+  propose the merge again in that session.
+- When a `CLAUDE.local.md` in that folder, or a `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` in a folder above
+  it, would remain, and Claude Code's **Project instructions** setting has its default value, name that file to the user,
+  because Claude Code then skips `AGENTS.md`, and name the value that loads both, `claude-md-and-agents-md`. Leave that
+  file unchanged. The user's own `~/.claude/CLAUDE.md` does not hide `AGENTS.md`; never name it.
 - Put a rule that only some tasks need in a reference file, and leave one entry line in the instruction file in the
   form "Before <task>, read <file>."
 - Record the decision as an ADR of at most 30 lines with the decision, its reason, and the options it rejected.

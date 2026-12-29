@@ -52,8 +52,23 @@
 
 ## 배치
 
-- `AGENTS.md`나 `CLAUDE.md` 같은 저장소의 에이전트 지침 파일에 그 파일의 규칙대로 쓴다. 그 파일에는 모든 작업에
-  필요한 규칙만 둔다.
+- 에이전트 지침 파일 하나, 곧 저장소 루트처럼 규칙이 속한 폴더의 `AGENTS.md`에 그 파일의 규칙대로 쓴다. 저장소 규칙이
+  `CLAUDE.md`를 요구하면 그 규칙이 아래 세 규칙보다 우선한다. 그 파일에는 모든 작업에 필요한 규칙만 둔다.
+- 그 폴더에 `CLAUDE.md`나 `.claude/CLAUDE.md`가 없으면 그 폴더의 `AGENTS.md`에 쓴다. 파일이 없으면 만든다. import, 링크,
+  복사본 등 어떤 형태로도 `CLAUDE.md`를 만들거나 제안하지 않는다. 사용 중인 Claude Code 세션이 `AGENTS.md`를 읽지
+  못한다고 확인된 때에도 `CLAUDE.md`를 만들지 않는다. 그 세션에 대해
+  [Claude Code 메모리 문서](https://code.claude.com/docs/en/memory#when-agents-md-support-is-unavailable)가 밝힌 원인과
+  해결 방법을 사용자에게 알린다. 오래된 버전 업데이트, 업그레이드 뒤 새 세션 시작, 읽기를 끄는 설정이나 플러그인 상태
+  변경이 그런 방법이다.
+- 그 폴더에 `CLAUDE.md`나 `.claude/CLAUDE.md`가 있거나 둘 다 있으면, 규칙 승인을 묻는 같은 질문에서 각 파일의 지침을 그
+  폴더의 `AGENTS.md`로 옮기고 그 파일을 지우자고 한 번 제안한다. 그 파일이 `AGENTS.md`를 import하거나 링크하기만 하면
+  삭제만 제안한다. 다른 폴더의 파일은 제안에 넣지 않으며, 사용자가 승인하기 전에는 어떤 파일도 바꾸지 않는다. 사용자가
+  거절하면 지침 파일을 만들거나 옮기거나 지우지 않는다. 규칙은 기존 `CLAUDE.md`에 추가하고, `CLAUDE.md`가 `AGENTS.md`를
+  import하거나 링크하면 `AGENTS.md`에 추가한다. 그 세션에서는 합치기를 다시 제안하지 않는다.
+- 그 폴더의 `CLAUDE.local.md`나 상위 폴더의 `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`가 남고 Claude Code의
+  **Project instructions** 설정이 기본값이면, Claude Code가 `AGENTS.md`를 건너뛰므로 그 파일의 이름을 사용자에게 알리고, 둘
+  다 읽는 값인 `claude-md-and-agents-md`도 알린다. 그 파일은 바꾸지 않는다. 사용자 자신의 `~/.claude/CLAUDE.md`는
+  `AGENTS.md`를 가리지 않으므로 언급하지 않는다.
 - 일부 작업에만 필요한 규칙은 참조 파일에 두고, 지침 파일에는 "Before <task>, read <file>." 형식의 진입 줄 하나만
   남긴다.
 - 결정은 결정, 이유, 버린 선택지를 담은 30줄 이하의 ADR로 남긴다. 저장소의 ADR 폴더에 두고, 없으면 `docs/adr/`에

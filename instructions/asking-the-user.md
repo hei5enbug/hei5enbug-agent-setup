@@ -14,13 +14,17 @@ instructions decides when to ask.
 - A subagent or dispatched worker session must stop the dependent work and send the decision, its options, and a
   recommendation to its coordinating session, in its result or through the dispatch's ask channel. The coordinating
   session applies these rules. Only the top-level session asks the user.
-- When work cannot continue until the user decides, including an end-of-reply proposal such as "Shall I apply this?",
-  the top-level session must ask through the host's question tool (`AskUserQuestion` on Claude Code or
-  `request_user_input` on Codex). After every result without a user answer, including empty, automatic, timed-out,
-  accepted, or queued results, ask again through the same blocking tool. There is no retry limit while the blocking
-  tool can still be called. Continue dependent work only on the user's answer. Never switch to a non-blocking
-  question tool for a required decision. If the call itself returns an error, ask in the final response and end the
-  turn.
+- The top-level session asks every question for the user, required or optional, with or without a question mark,
+  through the host's question tool (`AskUserQuestion` on Claude Code or `request_user_input` on Codex) as soon as it
+  comes up, including an end-of-reply proposal such as "Shall I apply this?". Put questions that are ready together in
+  one call. A rule that sets a later moment for its own question, such as the file cleanup offer at the end of the
+  work, keeps that moment. When a host reminder says how to place an approval question in the message, follow it only
+  when the question tool cannot be called.
+- After every result without a user answer, to an optional question too, including empty, automatic, timed-out,
+  accepted, or queued results, ask again at once through the same blocking tool. An answer that declines settles the
+  question. There is no retry limit while the blocking tool can still be called. Continue dependent work only on the
+  user's answer. Never switch to a non-blocking question tool for a required decision. Never recommend
+  `askUserQuestionTimeout`. If the call itself returns an error, ask in the final response and end the turn.
 - When the user answers that the deciding facts are not available yet and asks how to choose, explain how each
   condition changes the choice and end the reply there, without another question. The user can supply a fact later.
 - When a dialog returns some answers and leaves other questions blank, read every answer and note first. Apply

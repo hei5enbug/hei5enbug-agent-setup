@@ -24,9 +24,10 @@ REASON = (
     "The host already adds its own free-form row. Remove that option ({label!r}) and ask again with the remaining choices."
 )
 STOP_REASON = (
-    "Your last reply ended with a question in text. Continue if the conversation already settles the decision. "
-    "If the work still needs the user's decision, ask with `{tool}` and retry after each unanswered call. "
-    "Ask in the final reply and end the turn only if the blocking tool returns an error."
+    "Your last reply contains a question or a decision request in text. Continue if the conversation already settles the "
+    "decision. If it is for the user, ask it with `{tool}`, whether the work waits on it or it is optional, and retry after "
+    "each unanswered call. Ask in the final reply and end the turn only if the blocking tool returns an error. If it is not "
+    "for the user, restate it as a statement, or put text drafted for someone else in a code block or block quote."
 )
 UNANSWERED_REASON = (
     "The blocking question returned without the user's answer{which}. Continue if the conversation already settles the "
@@ -40,6 +41,16 @@ WRAPPED_QUESTION_TEXT = re.compile(r"""(?<![\w$])["'`]?question["'`]?\s*:\s*(["'
 QUESTIONS_KEY = re.compile(r"""(?<![\w$])["'`]?questions["'`]?\s*:\s*\[""")
 RUNNING_CELL = re.compile(r"^Script running with cell ID (\S+)")
 TOOL_PREFIX = "message_user__"
+TABLE_ROW = re.compile(r"^[ \t]*\|.*$", re.MULTILINE)
+LINK = re.compile(r"!?\[[^\]\n]*\]\([^)\n]*\)")
+QUOTED_WORDS = re.compile(r'"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』')
+DECISION_REQUEST = re.compile(
+    r"\b(?:tell me|let me know)\s+(?:which|whether|what|how)\b"
+    r"|\bplease\s+(?:choose|pick|decide|select|confirm\s+(?:whether|which))\b"
+    r"|(?<![가-힣])(?:골라|선택해|정해|결정해|승인해|답해)\s*(?:주세요|주십시오)"
+    r"|지\s+(?:알려|말씀해|확인해)\s*(?:주세요|주십시오)",
+    re.IGNORECASE,
+)
 ASYNC_NOTE = "This call only sends the question. Use `request_user_input` for a decision the work waits on."
 ASYNC_DENIAL = "The last blocking question returned without a user answer. Ask again with `request_user_input`."
 
@@ -383,6 +394,15 @@ def unanswered_reason(missing: frozenset[str]) -> str:
     return UNANSWERED_REASON.format(which=f" to {names}", target="only those questions")
 
 
+def asks_user(text: str) -> bool:
+    from language_guard import BLOCK_QUOTE, INLINE_CODE, URL, strip_fenced_code
+
+    prose = strip_fenced_code(text)
+    for pattern in (INLINE_CODE, BLOCK_QUOTE, TABLE_ROW, LINK, URL, QUOTED_WORDS):
+        prose = pattern.sub(" ", prose)
+    return "?" in prose or "？" in prose or DECISION_REQUEST.search(prose) is not None
+
+
 def handle_stop(event: dict) -> dict | None:
     if not hook_runtime.is_main_session(event):
         return None
@@ -390,7 +410,7 @@ def handle_stop(event: dict) -> dict | None:
     if not isinstance(path, str) or not path:
         return None
 
-    from language_guard import BLOCK_QUOTE, detect_host, last_assistant_text, strip_fenced_code
+    from language_guard import detect_host, last_assistant_text
 
     claude = detect_host() == "claude"
 
@@ -398,8 +418,7 @@ def handle_stop(event: dict) -> dict | None:
         outcome, missing = latest_state(path, claude=claude)
         if not claude and outcome == "unanswered":
             return {"decision": "block", "reason": unanswered_reason(missing)}
-        prose = BLOCK_QUOTE.sub("", strip_fenced_code(last_assistant_text(event)))
-        if not prose.rstrip().endswith(("?", "？")) or outcome == "error":
+        if outcome == "error" or not asks_user(last_assistant_text(event)):
             return None
     except OSError:
         return None

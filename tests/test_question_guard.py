@@ -220,22 +220,83 @@ def test_최상위_세션이_질문으로_끝나면_질문_도구를_안내한�
 
 
 @pytest.mark.parametrize("tool", TOOLS)
-@pytest.mark.parametrize("context", ["code", "quote", "statement", "subagent", "assigned", "parent"])
+@pytest.mark.parametrize("context", ["code", "quote", "subagent", "assigned", "parent", "statement in subagent",
+                                     "statement in assigned"])
 def test_질문_복구가_필요_없는_멈춤은_통과한다(tmp_path, tool, context):
-    """최상위 세션의 마지막 문장이 질문이 아니면 턴을 끝낸다."""
+    """코드나 인용 안의 질문과 위임받은 세션의 질문은 위치와 관계없이 턴을 끝낸다."""
     # Given
     entries = [prompt(tool)]
     text = {
         "code": f"Example\n```text\n{FINAL_QUESTION}\n```",
         "quote": f"Example\n> {FINAL_QUESTION}",
-        "statement": f"{FINAL_QUESTION} The fix is ready.",
-    }.get(context, FINAL_QUESTION)
+    }.get(context, f"{FINAL_QUESTION} The fix is ready." if context.startswith("statement") else FINAL_QUESTION)
+    context = context.removeprefix("statement in ")
     role_env = {"assigned": {"HEI5ENBUG_ASSIGNED_ROLE": "worker"},
                 "parent": {"HEI5ENBUG_PARENT_SESSION": "parent-session"}}.get(context)
 
     # When
     output = stop(tmp_path, tool, entries, text, role_env=role_env,
                   agent_id="agent-1" if context == "subagent" else None)
+
+    # Then
+    assert output == ""
+
+
+ASKING_REPLIES = (
+    "Done. Delete demo-a?",
+    "Delete demo-a? (Recommended: delete.)",
+    "Which one?\n\n1. `demo-a`\n2. `demo-b`\n3. Stop",
+    "Delete demo-a?\n\nThe tests passed.",
+    f"{FINAL_QUESTION} The fix is ready.",
+    "Tell me which key to use.",
+    "Please confirm whether demo-a can go.",
+    "어떤 키를 쓸지 알려 주세요.",
+    "demo-a를 지울지 정해 주세요.",
+    "둘 중 하나를 골라 주십시오. 테스트는 통과했습니다.",
+)
+SETTLED_REPLIES = (
+    'The dialog shows "Delete demo-a?" now.',
+    "The dialog shows “Delete demo-a?” now.",
+    "대화창에 「demo-a를 지울까요?」가 보입니다.",
+    "The label is `Delete demo-a?` now.",
+    "Example\n```text\nDelete demo-a?\n```\nDone.",
+    "Example\n> Delete demo-a?\n\nDone.",
+    "| Item | Text |\n|---|---|\n| Title | Delete demo-a? |",
+    "See [Delete demo-a?](https://example.com/a) for the text.",
+    'The note says "Tell me which key to use." already.',
+    "The page is https://example.com/a?b=1 now.",
+    "Let me know if you need more.",
+    "문제가 생기면 알려 주세요.",
+    "환경 변수를 설정해 주세요.",
+    "Deleted demo-a.",
+)
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+@pytest.mark.parametrize("text", ASKING_REPLIES)
+def test_답변_어디에_있든_질문이나_결정_요청이면_질문_도구를_안내한다(tmp_path, tool, text):
+    """질문 뒤에 다른 문장이 있거나 물음표 없이 결정을 요청해도 질문 도구로 묻게 한다."""
+    # Given
+    entries = [prompt(tool)]
+
+    # When
+    reason = stop_reason(tool, stop(tmp_path, tool, entries, text))
+
+    # Then
+    assert f"`{tool}`" in reason
+    assert "ended with" not in reason
+    assert all(part in reason for part in ("optional", "not for the user", "code block or block quote"))
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+@pytest.mark.parametrize("text", SETTLED_REPLIES)
+def test_인용한_질문과_열린_제안과_서술문은_통과한다(tmp_path, tool, text):
+    """따옴표, 코드, 표, 링크, 주소 안의 물음표와 결정을 요청하지 않는 문장에는 안내하지 않는다."""
+    # Given
+    entries = [prompt(tool)]
+
+    # When
+    output = stop(tmp_path, tool, entries, text)
 
     # Then
     assert output == ""
@@ -262,8 +323,9 @@ def test_멈춤_훅이_이미_안내한_턴에서도_다시_질문_도구를_안
 
 
 @pytest.mark.parametrize("tool", TOOLS)
+@pytest.mark.parametrize("text", [FINAL_QUESTION, f"{FINAL_QUESTION} The fix is ready."])
 @pytest.mark.parametrize("later_empty", [False, True])
-def test_질문_도구의_마지막_결과가_오류일_때만_본문_질문으로_끝낸다(tmp_path, tool, later_empty):
+def test_질문_도구의_마지막_결과가_오류일_때만_본문_질문으로_끝낸다(tmp_path, tool, later_empty, text):
     """같은 턴에 이미 오류가 나도 그 뒤 질문 도구가 빈 답을 주면 다시 도구로 묻게 한다."""
     # Given
     attempt, result = dialog(tool, 1)
@@ -274,7 +336,7 @@ def test_질문_도구의_마지막_결과가_오류일_때만_본문_질문으�
     entries = [prompt(tool), attempt, result, *(dialog(tool, 2) if later_empty else [])]
 
     # When
-    output = stop(tmp_path, tool, entries)
+    output = stop(tmp_path, tool, entries, text)
 
     # Then
     if later_empty:

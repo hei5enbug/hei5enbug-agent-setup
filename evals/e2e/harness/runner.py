@@ -210,7 +210,7 @@ def claude_records(spec: RunSpec, run: dict[str, Any]) -> dict[str, Any]:
 
 
 def question_stop_feedback(host: str, events: list[dict[str, Any]]) -> int:
-    marker = "Your last reply ended with a question in text."
+    marker = "Your last reply contains a question or a decision request in text."
     if host == HOST_CODEX:
         return sum(
             event.get("type") == "response_item" and payload.get("role") == "user"

@@ -80,13 +80,26 @@ placement rules are in [Asking the user](../instructions/asking-the-user.md).
 On Codex, trust this hook in `/hooks`. The recorded `probe-question-hook` run on Codex CLI 0.171.0 received
 `tool_input.questions` and confirmed that a denial stopped the question call.
 
-The same script runs at `Stop` on both hosts. It gives feedback each time the top-level session's reply ends
-with `?` or `？` outside code blocks and quotes, unless the latest question tool call in the turn returned an
-error. The feedback tells the session to use the question tool for a pending decision or resume work if the
-conversation already settles it. On Claude Code, the hook returns `additionalContext` with the feedback.
+The same script runs at `Stop` on both hosts. It gives feedback each time the top-level session's reply
+holds `?` or `？` at any position, or a sentence that asks the user to decide, unless the latest question tool call in
+the turn returned an error. It ignores code, block quotes, link text and targets, bare URLs, words in quotation marks,
+and table rows. A sentence asks the user to decide when it uses one of these fixed phrases:
+
+- English: "tell me" or "let me know" followed by which, whether, what, or how; "please" followed by choose, pick,
+  decide, select, or confirm whether or which.
+- Korean: 골라, 선택해, 정해, 결정해, 승인해, or 답해 followed by 주세요 or 주십시오; an indirect question ending in -지
+  followed by 알려, 말씀해, or 확인해 and 주세요 or 주십시오.
+
+An open offer such as "Let me know if you need more." passes. The check does not see a decision requested in other
+words, or in another language without a question mark, or a question to the user written only inside quotation marks or
+a table row; the rules in [Asking the user](../instructions/asking-the-user.md) still cover these.
+
+The feedback tells the session to ask a required or optional question with the question tool, to resume work if the
+conversation already settles it, and to restate or quote text that is not a question for the user.
+On Claude Code, the hook returns `additionalContext` with the feedback.
 On Codex, it returns `decision: "block"` to request a continuation. The reply may already be visible.
 
-On Codex, the `Stop` hook also blocks a reply that does not end in a question when the turn's latest blocking question
+On Codex, the `Stop` hook also blocks a reply without a question when the turn's latest blocking question
 returned without the user's answer: an empty, automatic, timed-out, accepted, or queued result, or a partial answer.
 It covers a direct `request_user_input` call and one wrapped in a code-mode `exec` cell, including the `wait` call that
 returns the cell's output. A wrapped call counts as answered only through Codex's verified answer record, because the

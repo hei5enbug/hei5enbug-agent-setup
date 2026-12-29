@@ -117,6 +117,26 @@ show each as done, or as not done with its reason. Never waive one by your own j
 Do not commit or push while one is not done unless the user agrees after seeing that list.
 Before each push, read [whole-suite evidence](push-evidence.md).
 
+For a change that can alter what a user sees, clicks, or types in a desktop, mobile, web, or terminal interface, or when
+the user asks for a check on the running program:
+
+- Operate each changed behavior in the running program the way a user would and capture the result
+  before reporting the work finished. When the user has the program open, or operating it could change the user's data,
+  use a separate copy with its own data. Without such a request, a change that cannot alter the interface, such as a
+  document or an internal cleanup, needs no such check.
+- When one way to operate the program is unavailable, use another that works, such as the project's own driver that
+  starts and operates the interface, a suitable browser or automation tool or library, or the operating system's input
+  and capture functions. Use a computer-use tool, such as the one of Codex, Orca, or the operating system, as the last
+  resort. Installing a tool or library follows the existing approval rules. A tool the user declined stays unused; the
+  others remain available. Pass a check to the user only when no way is left, and name each way and why it failed.
+- When a report says an interface behavior works, name only behaviors operated on the final build. List each changed
+  behavior that was not operated as not checked, with the reason. A test that starts the real program, operates its
+  interface, and captures what the interface shows counts as operating it; report any other passing test only as a test
+  result.
+- When the user named a product or a design as the reference for the interface, compare the captured result with that
+  product's real screen or that design before the report, and list the differences that remain. When its real screen
+  cannot be reached, say that the comparison was not made.
+
 ## Unfinished agreed items
 
 While an agreed item of the task's ticket or plan is not done, open every later report with it: the first sentence

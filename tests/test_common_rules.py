@@ -115,10 +115,15 @@ class CommonRulesTest(unittest.TestCase):
 
         # Then
         for rule in (
-            "When work cannot continue until the user decides, including an end-of-reply proposal",
-            "the top-level session must ask through the host's question tool",
-            "After every result without a user answer, including empty, automatic, timed-out, accepted, or queued "
-            "results, ask again through the same blocking tool.",
+            "The top-level session asks every question for the user, required or optional, with or without a question "
+            "mark, through the host's question tool",
+            "as soon as it comes up, including an end-of-reply proposal",
+            "Put questions that are ready together in one call.",
+            "When a host reminder says how to place an approval question in the message, follow it only when the "
+            "question tool cannot be called.",
+            "After every result without a user answer, to an optional question too, including empty, automatic, "
+            "timed-out, accepted, or queued results, ask again at once through the same blocking tool.",
+            "An answer that declines settles the question.",
             "There is no retry limit while the blocking tool can still be called.",
             "Continue dependent work only on the user's answer.",
             "Never switch to a non-blocking question tool for a required decision.",
@@ -306,6 +311,76 @@ class CommonRulesTest(unittest.TestCase):
         for rule in rules:
             with self.subTest(rule=rule):
                 self.assertIn(rule, guidance)
+
+    def test_세션_정리의_결정과_삭제_확인은_질문_도구로_묻고_거절해야만_제안을_끝낸다(self):
+        """세션 정리 지침은 결정과 삭제 확인을 답변 글이 아니라 질문 도구로 묻게 하고, 답이 없다고 제안을 접지 않는다."""
+        # Given
+        cleanup = " ".join((REPO_ROOT / "instructions/session-cleanup.md").read_text(encoding="utf-8").split())
+        asking, ending = (cleanup.split(f"## {name}")[1].split("## ")[0] for name in
+                          ("Asking", "Answering whether the session can end"))
+
+        # When
+        dropped = ("ask about it in that reply", "Then ask once whether to remove them", "declines or does not answer")
+
+        # Then
+        self.assertIn("Then ask through the host's question tool whether to remove them, following [asking the user]"
+                      "(asking-the-user.md).", asking)
+        self.assertIn("Delete nothing before the user confirms it", asking)
+        self.assertIn("Only an answer that declines ends the offer", asking)
+        self.assertIn("When it needs the user's decision or an approval, ask about it through the host's question tool, "
+                      "following [asking the user](asking-the-user.md), and do not say the session can end.", ending)
+        for phrase in dropped:
+            with self.subTest(phrase=phrase):
+                self.assertNotIn(phrase, cleanup)
+
+    def test_저장소_규칙은_AGENTS_md_하나에_쓰고_CLAUDE_md는_만들지_않으며_합치기는_승인받아_한_번만_제안한다(self):
+        """배치 규칙은 AGENTS.md만 만들고, 기존 CLAUDE.md는 승인받아 합치며, 거절하면 있던 파일에 쓰고, AGENTS.md를 가리는 파일을 알린다."""
+        # Given
+        guidance = (REPO_ROOT / "instructions/repository-guidance.md").read_text(encoding="utf-8")
+
+        # When
+        placement = " ".join(guidance.split("## Placement")[1].split())
+
+        # Then
+        for rule in (
+            "a repository rule that requires a `CLAUDE.md` wins over",
+            "create it when it is missing, and neither create nor propose a `CLAUDE.md`, whether an import, a link, or a copy.",
+            "Create no `CLAUDE.md` either when a Claude Code session in use is confirmed to be unable to read `AGENTS.md`;",
+            "propose once, in the same question that asks to approve the rule, to move the instructions of each such file "
+            "into that folder's `AGENTS.md` and delete the file.",
+            "change no file before the user approves.",
+            "When the user declines, create, move, and delete no instruction file, add the rule to the existing "
+            "`CLAUDE.md`, or to `AGENTS.md` when `CLAUDE.md` imports or links to it, and do not propose the merge again "
+            "in that session.",
+            "name that file to the user, because Claude Code then skips `AGENTS.md`,",
+            "`claude-md-and-agents-md`",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, placement)
+
+    def test_화면이_바뀌는_변경은_실행한_프로그램에서_직접_조작한_동작만_된다고_보고한다(self):
+        """수용 규칙은 바뀐 화면 조작, 다른 방법 시도, 조작한 동작만 보고, 기준 화면 비교를 요구한다."""
+        # Given
+        execution = (REPO_ROOT / "instructions/implementation-execution.md").read_text(encoding="utf-8")
+
+        # When
+        acceptance = " ".join(execution.split("## Acceptance")[1].split("\n## ")[0].split())
+
+        # Then
+        for rule in (
+            "Operate each changed behavior in the running program the way a user would and capture the result before "
+            "reporting the work finished.",
+            "use a separate copy with its own data",
+            "a change that cannot alter the interface, such as a document or an internal cleanup, needs no such check.",
+            "When one way to operate the program is unavailable, use another that works,",
+            "Pass a check to the user only when no way is left, and name each way and why it failed.",
+            "name only behaviors operated on the final build. List each changed behavior that was not operated as not "
+            "checked, with the reason.",
+            "compare the captured result with that product's real screen or that design before the report, and list the "
+            "differences that remain.",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, acceptance)
 
     def test_사용자가_직접_쓴_turbogoal이나_ulw는_빠른_모드를_켜고_품질과_승인_규칙은_그대로_둔다(self):
         """세션 문맥은 붙여 넣거나 인용한 글이 아닌 사용자 글의 키워드에만 빠른 모드 참조를 읽게 하고, 참조는 병렬 실행에 공용 위임 규칙을 적용하고 유지할 규칙을 정한다."""

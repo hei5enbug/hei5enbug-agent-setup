@@ -32,10 +32,12 @@ again, Git ignores it and tracks nothing in it, and neither the request nor a re
 folder that existed before the session, or whose origin is unclear, is not this session's; leave it. Packaged output,
 such as an installer or an app bundle, goes into the question. Name the removed items and the freed size in the
 report. For every other item, list it with its path, its size, and why it counts as this session's, such as the
-command that created it. Then ask once whether to remove them. This question is the approval that irreversible
-deletion needs. Delete only the items the user confirms. When the user declines or does not answer, keep everything
-and do not repeat the offer unprompted. A later question about ending the session, or the session's own recommendation
-to end it, reopens an item that is still unanswered, once, as "Answering whether the session can end" says.
+command that created it. Then ask through the host's question tool whether to remove them, following
+[asking the user](asking-the-user.md). This question is the approval that irreversible deletion needs. Delete nothing
+before the user confirms it, and then only the confirmed items. Only an answer that declines ends the offer: keep
+everything and do not repeat it unprompted. When the question tool returned an error, a later question about ending the
+session, or the session's own recommendation to end it, reopens an item that is still unanswered, as "Answering whether
+the session can end" says.
 
 ## Answering whether the session can end
 
@@ -54,8 +56,8 @@ act on each. A remaining item is one of:
 Handle each item:
 
 - When the session can finish it within the approvals it already holds, finish it before answering.
-- When it needs the user's decision or an approval, ask about it in that reply, once, and do not say the session can
-  end.
+- When it needs the user's decision or an approval, ask about it through the host's question tool, following
+  [asking the user](asking-the-user.md), and do not say the session can end.
 - When it is a result awaited from another session that still runs, or that has finished and whose result stays
   readable outside this session, such as in that session's tab or on the tracker, it does not block ending; name where
   to read the result.
