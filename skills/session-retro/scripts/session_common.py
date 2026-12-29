@@ -6,9 +6,14 @@ import argparse
 import json
 import os
 import re
+import sys
 from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+from herdr_core import without_messages  # noqa: E402
 
 DATE_FORMAT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 INSTANT_FORMAT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?")
@@ -136,14 +141,16 @@ def claude_typed_texts(record: dict[str, Any]) -> list[str]:
     message = record.get("message")
     content = message.get("content") if isinstance(message, dict) else None
     if isinstance(content, str):
-        return [content] if is_typed_text(content) else []
-    if not isinstance(content, list):
-        return []
-    return [
-        item["text"]
-        for item in content
-        if isinstance(item, dict) and item.get("type") == "text" and is_typed_text(item.get("text"))
-    ]
+        texts = [content] if is_typed_text(content) else []
+    elif isinstance(content, list):
+        texts = [
+            item["text"]
+            for item in content
+            if isinstance(item, dict) and item.get("type") == "text" and is_typed_text(item.get("text"))
+        ]
+    else:
+        texts = []
+    return [own for text in texts if (own := without_messages(text)) or not text]
 
 
 def is_claude_utterance(record: dict[str, Any]) -> bool:

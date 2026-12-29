@@ -1,6 +1,6 @@
 import { atom, read, update } from "claude-code";
 import { judgeCall } from "./call-gate.js";
-import { callEffortFor, claudeModelId, claudeRolePins, effortAllowed, mergeRequest, modelRegistry, requestedPin, userRequest, workerPolicy } from "./registry.js";
+import { callEffortFor, claudeModelId, claudeRolePins, effortAllowed, mergeRequest, modelRegistry, requestedPin, typedWordsAreTheUsers, userRequest, workerPolicy } from "./registry.js";
 
 const WORKER_AGENT = "hei5enbug-agent-setup:worker";
 const HIDDEN_AGENTS = /^(general-purpose|explore|plan|claude)$/i;
@@ -90,6 +90,7 @@ function isUnstampedPrompt(e) {
 }
 
 async function recordRequest($, e) {
+  if (!(await typedWordsAreTheUsers($))) return;
   const request = userRequest(await modelRegistry($), e.text);
   const earlier = await sessionRequest($);
   const unchanged = request.models.length === 0 && request.efforts.length === 0 && earlier === NO_REQUEST;

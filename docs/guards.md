@@ -354,6 +354,28 @@ Codex provides the patch in `tool_input.command` for `apply_patch`. The same che
 redirects to SQL files. It denies additions outside the supplied scope and names them for the coordinator.
 Assignments without a machine-readable scope still follow the [reuse check](../instructions/implementation-execution.md#reuse-check).
 
+## Herdr commands and messages
+
+Herdr runs terminals and agents through `hc` and its window through `herdr-app`. The checks read its commands as follows.
+
+| Command | Decision |
+|---|---|
+| `hc run` or `hc exec` with a command, as separate arguments or as one quoted string, and `herdr-app do` with `argv` | The approval guard and the reserved-model check decide as they do for the inner command. With `--on`, no file or folder of this machine counts as evidence for it. |
+| A push that is the whole `hc run` or `hc exec` call | The push evidence check decides as it does for the push itself. A push on another machine is denied, because its checkout and evidence cannot be read here. |
+| An option before the program that the guard does not know | Judged like an unreadable shell command. |
+| `hc file read`, `hc file write`, `hc file edit` | The path rules of the Read, Write, and Edit tools, also with `--on`. |
+| `hc send --force` | Denied: it types into a program that waits for a person. |
+| `hc keys` and `herdr-app do terminal.send_key` | Denied when the terminal's program reports a status or its status cannot be read. A key can answer a permission prompt that opens before it arrives. |
+| `hc send` inside a command that Herdr runs | Denied: the text arrives without a sender tag. |
+
+Herdr types an agent's message into the recipient's input as `<hc from="...">...</hc>`, so a transcript records it as a
+user prompt. Wherever the plugin looks for the user's words, it leaves out everything from the first opening tag to the
+last closing tag, because Herdr does not escape a closing tag inside a message. Text outside that range counts as the
+user's. With `notes = false` in the herdr-core configuration, messages carry no tag. In a Herdr terminal with that setting,
+only an answer in the host's question or permission UI approves a write or a reserved model. A typed refusal still counts.
+
+A check connects to the core's socket to learn whether a core runs, because an `hc` command would start a stopped one.
+
 ## Orca status
 
 For workspace and terminal management, `scripts/orca_status_hook.py` sets workspace names, tracks tab titles, and removes finished child
@@ -581,7 +603,7 @@ and answers on its own:
   so the agent's work continues.
 
 The Bash `PreToolUse` dispatcher, `scripts/bash_pretool_checks.py`, has a 40-second timeout. It runs the public
-boundary, required checks, Orca placement, Orca terminal send, and reserved CLI model checks in that order.
+boundary, required checks, Orca placement, Orca terminal send, Herdr send, and reserved CLI model checks in that order.
 Each runs within half of its declared timeout, or 2.5 seconds for the reserved CLI model check, counted from its own start
 except for the first, which counts from the launcher start. The first deny ends the run and is returned with the name
 of the check that denied. A check that raises or runs out of its budget uses its own failure or timeout behavior. If

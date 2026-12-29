@@ -29,6 +29,7 @@ from guard_reads import (
     _only_plain_environment_changes, _prints_no_content, _xargs_argv, _xargs_input_is_inert, _xargs_list_read,
 )
 import guard_temp
+import herdr_command
 from guard_temp import _redirects_write_only_inside_temporary_root, _temp_segment, _trace_command
 from guard_git import COMMAND_GIT_CONFIG, FILES_MAY_CHANGE, IN_EXEC, STASH_OWN_DROP, _DISCARD_CACHE, _git_gh
 from guard_production import changes_state  # noqa: E402
@@ -380,6 +381,41 @@ def _classify_script(words, cwd, depth, env, variables=None, choices=None, plain
     return Outcome("pass", [], [])
 
 
+def _herdr_place(words, cwd):
+    """The folder an `hc` call runs its command in: its own `--cwd`, or a folder that does not exist here when the command
+    runs on another machine, so nothing on this machine vouches for it. None when the words make no such call."""
+    program, _ = strip_prefix(words, herdr=False)
+    if not program or os.path.basename(program[0]) not in herdr_command.PROGRAMS:
+        return None
+    elsewhere, folder = herdr_command.runs_elsewhere(program)
+    if elsewhere:
+        return os.path.join(os.sep, "herdr-machine", (folder or "home").lstrip("/~"))
+    return os.path.abspath(os.path.join(cwd, os.path.expanduser(folder))) if folder else None
+
+
+def _herdr_line(words):
+    """The shell line that an `hc run` or `hc exec` segment runs, or None for any other segment."""
+    program, _ = strip_prefix(words, herdr=False)
+    return herdr_command.shell_line(program) if program else None
+
+
+def _herdr_outcome(words, cwd, command):
+    """An `hc` or `herdr-app` call that runs no readable command: a file read or write by its path, else a pass."""
+    if herdr_command.unreadable(words):
+        match = COVERED_WORD.search(command)
+        return _unclassified(match.group(0), command) if match else Outcome("pass", [], [])
+    call = herdr_command.parse(words)
+    if call.action != "file" or len(call.operands) < 2:
+        return Outcome("pass", [], [])
+    from guard_tools import classify_file_tool
+
+    tool = {"read": "Read", "write": "Write", "edit": "Edit"}.get(call.operands[0])
+    if tool is None:
+        return Outcome("pass", [], [])
+    base = os.path.expanduser(call.folder or ("~" if call.machine else cwd))
+    return classify_file_tool(tool, {"file_path": os.path.join(cwd, base, os.path.expanduser(call.operands[1]))}, cwd)
+
+
 def _classify_argv(words, heredoc, cwd, depth, command, inherited_env=None, variables=None, choices=None,
                    raw=None):
     slot = len(guard_temp._COMMAND_TRACE) if guard_temp._COMMAND_TRACE is not None else None
@@ -412,13 +448,16 @@ def _classify_words(words, heredoc, cwd, depth, command, inherited_env=None, var
         if names and all(not name.startswith("-") and not SECRET_NAME.search(name) for name in names):
             return _read()
         return _sensitive(command)
-    raw_args = raw[len(words) - len(stripped) + 1:] if raw is not None and len(raw) == len(words) else None
+    raw_args = (raw[len(words) - len(stripped) + 1:] if raw is not None and len(raw) == len(words)
+                and words[-1:] == stripped[-1:] and len(words) >= len(stripped) else None)
     if guard_temp._COMMAND_TRACE is not None:
         _trace_command(_command_trace_entry(cli, stripped[1:], raw_args, cwd, env, variables or {}, choices,
                                             assignments))
     policy = _execution_policy(cli, stripped[1:], cwd, env, variables or {}, command, choices, raw_args)
     if policy is not None:
         return policy
+    if cli in herdr_command.PROGRAMS:
+        return _herdr_outcome(stripped, cwd, command)
     if PYTHON.fullmatch(cli):
         code = _python_inline_code(stripped[1:])
         if code is None:
@@ -614,6 +653,9 @@ def classify_text(text, cwd, depth=0, env=None, variables=None, statics=None, ch
     for index, segment in enumerate(segments):
         flow.visit(segments, index, operators, current_env)
         command_cwd = pending_cd[0] if pending_cd and _chained_by_and(segments, operators, pending_cd[1], index) else cwd
+        place = _herdr_place(segment.words, command_cwd)
+        command_cwd = place or command_cwd
+        line = _herdr_line(segment.words)
         if segment.start in filtered_segments:
             filtered = filtered_segments[segment.start]
             if filtered is not None:
@@ -645,8 +687,8 @@ def classify_text(text, cwd, depth=0, env=None, variables=None, statics=None, ch
         scoped_env = current_env if files_stable else {**current_env, FILES_MAY_CHANGE: "1"}
         scoped_env = {key: value for key, value in scoped_env.items() if key != STASH_OWN_DROP}
         shell_script, shell_seed = _shell_c_seed(segment, _value_lookup(flow.choices(), {**current_env, **variables}))
-        for body in _indirect_regions(region, [segment]):
-            verdict = classify_text(body, cwd, depth + 1, {**scoped_env, **assignments}, None, None,
+        for body in _indirect_regions(region, [segment]) if line is None else ():
+            verdict = classify_text(body, place or cwd, depth + 1, {**scoped_env, **assignments}, None, None,
                                     shell_seed if body == shell_script else None)
             if verdict.kind in ("secret", "sensitive", "forbidden", "always"):
                 verdicts.append(verdict)
@@ -756,7 +798,8 @@ def classify_text(text, cwd, depth=0, env=None, variables=None, statics=None, ch
         argv = _xargs_argv(program[1:]) if name == "xargs" else None
         if argv:
             argv = [*segment.words[:len(segment.words) - len(program)], *argv]
-        verdict = (_unclassified(name, text) if dynamic_program and COVERED_WORD.search(region)
+        verdict = (classify_text(line, command_cwd, depth + 1, {**scoped_env, **assignments}) if line is not None
+                   else _unclassified(name, text) if dynamic_program and COVERED_WORD.search(region)
                    else _classify_argv(argv or segment.words, segment.heredoc and not argv, command_cwd, depth, text,
                                        {**{key: value for key, value in scoped_env.items() if key != SCRIPTS_STABLE},
                                         **({SCRIPTS_STABLE: "1"} if script_stable else {}),

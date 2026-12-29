@@ -176,8 +176,31 @@ def push_target_with_option_values(segment: Segment, target: Target) -> Target:
     return replace(target, options=options, positionals=without_redirects(positionals))
 
 
+def herdr_wrapped(command: str, cwd: Path) -> tuple[str, Path] | None:
+    """The command and folder of a call that is only `hc run` or `hc exec`, or None for any other command."""
+    import shlex
+
+    from guard_shell import ParseError, _expands, tokenize
+    from herdr_command import parse
+
+    try:
+        segments = tokenize(command)
+    except ParseError:
+        return None
+    if len(segments) != 1 or (call := parse(segments[0].words)) is None or not call.readable or call.command is None:
+        return None
+    if call.machine is not None:
+        raise PushResolutionError("Run the push on this machine, where its checkout and evidence can be read.")
+    if segments[0].redirects or call.values("--env") or any(_expands(raw) for raw in segments[0].raw):
+        raise PushResolutionError("Run the push from its checkout with a literal git command.")
+    inner = call.argv[0] if len(call.argv) == 1 else shlex.join(call.argv)
+    return inner, cwd / Path(call.folder).expanduser() if call.folder else cwd
+
+
 def push_command_denial(evidence: Evidence, command: str, cwd: Path) -> str | None:
     """Check a push whose source refs can be determined locally."""
+    if (wrapped := herdr_wrapped(command, cwd)) is not None:
+        return push_command_denial(evidence, *wrapped)
     prior_changes = False
     for segment, target in shell_targets(command):
         if target is None or target.tool != "git" or target.kind != "push":

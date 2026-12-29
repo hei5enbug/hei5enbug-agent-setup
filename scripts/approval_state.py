@@ -13,6 +13,7 @@ import re
 import secrets
 import time
 from pathlib import Path
+from herdr_core import typed_words_are_the_users, without_messages
 from approval_state_store import (
     Outcome, RETENTION_SECONDS, SESSION_ID, _cleanup, _empty, _locked, _read, _write, session_key, state_dir,
 )
@@ -693,9 +694,16 @@ def after_call(host: str, session_id, outcome: Outcome, tool_use_id=None, tool_n
     _mutate(host, session, change)
 
 
+UNTAGGED_TERMINAL = (
+    "This typed approval was not accepted: the session runs in a Herdr terminal whose configuration turns message tags off "
+    "(`notes = false`), so typed text can come from another agent. Ask for the approval in the host's question UI."
+)
+
+
 def approve_prompt(host, session, prompt):
     if parent_session() or not isinstance(prompt, str):
         return None
+    prompt = without_messages(prompt)
     pending = _load(host, session)["pending"]
     descriptions = [
         description for code in APPROVAL_TEXT.findall(prompt)
@@ -703,6 +711,8 @@ def approve_prompt(host, session, prompt):
     ]
     if prompt.strip().rstrip(".!。").strip().lower() in ("승인", "approve") and len(pending) == 1:
         descriptions = next(iter(pending.values())).get("descriptions", [])
+    if descriptions and not typed_words_are_the_users():
+        return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": UNTAGGED_TERMINAL}}
     keys = approve_text(host, session, prompt)
     if not keys:
         return None

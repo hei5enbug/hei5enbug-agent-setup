@@ -9,6 +9,7 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
+from herdr_core import typed_words_are_the_users
 from hook_runtime import HookTimeout, pretool_denial
 from orca_session_model import RESERVED, prompt_names, reserved_family, user_prompt_of
 
@@ -360,8 +361,11 @@ def consent_of(entries: Iterator[dict], reasons: dict[str, str] | None = None) -
     seen = False
     calls: dict[tuple[str, str], list[dict]] = {}
 
+    typed_approvals = typed_words_are_the_users()
+
     def apply(text: str) -> None:
         accepted, rejected = consent_changes(text)
+        accepted = accepted if typed_approvals else set()
         named.difference_update(rejected)
         revoked.difference_update(accepted)
         named.update(accepted)

@@ -23,6 +23,7 @@ from session_common import (
     add_range_arguments,
     check_range_arguments,
     claude_typed_texts,
+    without_messages,
     codex_payload,
     decode_record,
     resolve_zone,
@@ -182,7 +183,7 @@ def codex_file_change_events(item: dict[str, Any]) -> list[Event]:
 def codex_item_events(item: dict[str, Any]) -> list[Event]:
     kind = item.get("type")
     if kind == "UserMessage":
-        return [("user", as_text(item.get("content")))]
+        return [("user", without_messages(as_text(item.get("content"))))]
     if kind == "AgentMessage":
         return [("reply", as_text(item.get("content")))]
     if kind == "CommandExecution":
@@ -195,7 +196,7 @@ def codex_item_events(item: dict[str, Any]) -> list[Event]:
 def codex_event_msg_events(payload: dict[str, Any]) -> list[Event]:
     kind = payload.get("type")
     if kind == "user_message":
-        return [("user", as_text(payload.get("message")))]
+        return [("user", without_messages(as_text(payload.get("message"))))]
     if kind == "agent_message":
         return [("reply", as_text(payload.get("message")))]
     if kind == "item_completed" and isinstance(payload.get("item"), dict):

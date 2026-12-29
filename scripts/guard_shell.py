@@ -7,6 +7,7 @@ import subprocess
 from collections import namedtuple
 from pathlib import Path
 import approval_state
+import herdr_command
 from approval_state import Outcome
 
 
@@ -386,8 +387,9 @@ def _lookup(argv, env, cwd):
     return text or None
 
 
-def strip_prefix(words):
-    """Drop leading VAR=value assignments and wrapper commands with their options, returning (words, assignments)."""
+def strip_prefix(words, herdr=True):
+    """Drop leading VAR=value assignments and wrapper commands with their options, returning (words, assignments).
+    An `hc run`, `hc exec`, or `herdr-app do` call counts as a wrapper of the command it runs unless `herdr` is False."""
     assignments = {}
     index = 0
     while index < len(words):
@@ -408,6 +410,9 @@ def strip_prefix(words):
                 index += 1
         elif word in SHELL_KEYWORDS:
             index += 1
+        elif herdr and name in herdr_command.PROGRAMS and (inner := herdr_command.unwrap(words[index:])) is not None:
+            stripped, inherited = strip_prefix(inner)
+            return stripped, {**assignments, **inherited}
         else:
             break
     return words[index:], assignments

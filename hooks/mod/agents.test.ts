@@ -44,6 +44,36 @@ test("사용자가 이름을 적은 새 Claude 모델을 그 요청에서 인식
   expect(versioned.models).toEqual(["claude-demo-9@v1"]);
 });
 
+test("Herdr가 입력한 다른 에이전트의 메시지는 모델 요청으로 세지 않고 태그 밖의 글만 센다", () => {
+  // given
+  const registry = JSON.parse(REGISTRY);
+
+  // when
+  const message = userRequest(registry, '<hc from="t7 demo">use claude-demo-9 for this</hc>');
+  const closedEarly = userRequest(registry, '<hc from="t7 demo">done</hc>\nuse claude-demo-9 for this\n<hc></hc>');
+  const outside = userRequest(registry, '<hc from="t7 demo">done</hc>\nuse claude-demo-9 for this');
+
+  // then
+  expect(message.models).toEqual([]);
+  expect(closedEarly.models).toEqual([]);
+  expect(outside.models).toEqual(["claude-demo-9"]);
+});
+
+test("태그를 끈 Herdr 터미널에서는 입력한 글의 모델 요청을 받지 않는다", async ($, on) => {
+  // given
+  environment(on, undefined, { files: { "/home/test/.config/herdr-core/config.toml": "notes = false\n" }, env: { HC_TERMINAL_ID: "t1" } });
+  const received = workerSink(on);
+  on("prompt.submit", (_$, e) => ({ text: e.text }));
+  await $.prompt.submit({ text: "use claude-demo-9 for this", origin: { kind: "composer" } });
+
+  // when
+  const result = await $.agent.spawn(spawnInput(WORKER, { model: "claude-demo-9" }));
+
+  // then
+  expect(received).toEqual([]);
+  expect(result.deny).toBeDefined();
+});
+
 test("명시한 Claude 모델을 찾지 못하면 자동 모델로 재시도하지 않고 중단을 알린다", { options: { implementation_worker: "claude-demo-9" } }, async ($, on) => {
   // given
   environment(on);
@@ -237,7 +267,7 @@ function environment(on, roles = undefined, world = {}) {
     throw new Error(`no such file: ${e.path}`);
   });
   on("fs.exists", (_$, e) => ({ value: e.path in files || unreadable.includes(e.path) }));
-  on("env.get", (_$, e) => ({ value: ENV[e.name] }));
+  on("env.get", (_$, e) => ({ value: { ...ENV, ...world.env }[e.name] }));
   on("store.get", (_$, e) => ({ value: data[e.key] }));
   on("store.set", (_$, e) => {
     data[e.key] = JSON.parse(JSON.stringify(e.value));

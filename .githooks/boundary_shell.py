@@ -5,7 +5,9 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -240,9 +242,21 @@ def strip_prefix(tokens: list[str] | tuple[str, ...]) -> list[str]:
             words = words[1:]
             while words and head in OPTION_WRAPPERS and (words[0].startswith("-") or ASSIGNMENT.match(words[0])):
                 words = words[1:]
+        elif os.path.basename(head) in ("hc", "herdr-app") and (inner := herdr_command_of(words)) is not None:
+            words = inner
         else:
             break
     return words
+
+
+def herdr_command_of(words: list[str]) -> list[str] | None:
+    """The command that an `hc` or `herdr-app` call runs, or None when it runs none."""
+    scripts = str(Path(__file__).resolve().parents[1] / "scripts")
+    if scripts not in sys.path:
+        sys.path.append(scripts)
+    from herdr_command import unwrap
+
+    return unwrap(words)
 
 
 def shell_payload(tokens: list[str] | tuple[str, ...]) -> str | None:

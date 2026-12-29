@@ -12,6 +12,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+from herdr_core import without_messages  # noqa: E402
+
 KINDS = ("reminder", "stop", "denial", "user", "final")
 UNMATCHED_KINDS = ("reminder", "stop", "denial")
 STOP_PREFIX = "Stop hook feedback:"
@@ -93,7 +96,7 @@ def entry_signals(entry: dict) -> list[tuple[str, str]]:
         starts = isinstance(content, str) and content.startswith(STOP_PREFIX)
         return [("stop", content)] if starts else []
     found = [("denial", text) for text in denial_texts(content)]
-    text = content_text(content).strip()
+    text = without_messages(content_text(content)).strip()
     if not tool_result_blocks(content) and text and not text.startswith("<"):
         found.append(("user", text))
     return found

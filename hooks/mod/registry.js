@@ -224,6 +224,8 @@ export function resetClaudeRolePins() {
 
 const CLAUDE_PREFIX = "claude-";
 const QUOTED_TEXT = [
+  /<hc(?=[\s>])[\s\S]*<\/hc>/g,
+  /<hc(?=[\s>])[\s\S]*$/g,
   /<pasted_content\b[^>]*>[\s\S]*?<\/pasted_content>/gi,
   /<pasted_content\b[^>]*\/>/gi,
   /(?<!`)(`{3,})(?!`)[\s\S]*?(?:\1|$)/g,
@@ -252,6 +254,13 @@ export function claudeModelId(registry, value) {
 
 function namedIn(text, words, boundary) {
   return words.filter((word) => new RegExp(`${boundary.before}${escaped(word)}${boundary.after}`, "i").test(text));
+}
+
+export async function typedWordsAreTheUsers($) {
+  if (!(await $.env.get("HC_TERMINAL_ID"))) return true;
+  const base = (await $.env.get("XDG_CONFIG_HOME")) || `${(await $.env.get("HOME")) ?? ""}/.config`;
+  const settings = await $.fs.read(`${base}/herdr-core/config.toml`).catch(() => "");
+  return !/^\s*notes\s*=\s*false\b/m.test(settings);
 }
 
 const WORD_BOUNDARY = { before: "(?<![\\w-])", after: "(?![\\w-])" };

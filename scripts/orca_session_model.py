@@ -12,6 +12,8 @@ import json
 import re
 from pathlib import Path
 
+from herdr_core import without_messages
+
 REGISTRY_PATH = Path(__file__).resolve().parents[1] / "config" / "model-registry.json"
 RESERVED = ("fable", "astra")
 NOT_A_PROMPT = (
@@ -53,7 +55,7 @@ def real_prompt(text: str) -> bool:
 
 
 def user_prompt_of(entry: dict) -> str | None:
-    """Return the real user prompt from one Claude Code or Codex transcript entry, if present."""
+    """Return the real user prompt from one Claude Code or Codex transcript entry, without the messages Herdr typed."""
     if entry.get("type") == "user" and isinstance(entry.get("message"), dict):
         blocks = entry["message"].get("content")
         hidden = entry.get("isMeta") or entry.get("isSidechain") or entry.get("isCompactSummary")
@@ -67,6 +69,7 @@ def user_prompt_of(entry: dict) -> str | None:
         text = prompt_text(payload.get("content"))
     else:
         return None
+    text = without_messages(text)
     return text if real_prompt(text) else None
 
 
