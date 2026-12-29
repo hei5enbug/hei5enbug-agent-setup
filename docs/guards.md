@@ -355,6 +355,12 @@ Codex provides the patch in `tool_input.command` for `apply_patch`. The same che
 redirects to SQL files. It denies additions outside the supplied scope and names them for the coordinator.
 Assignments without a machine-readable scope still follow the [reuse check](../instructions/implementation-execution.md#reuse-check).
 
+## Detached commands
+
+In an Orca or Herdr terminal, a Bash command that detaches itself with `nohup`, `setsid`, `disown`, or inline Python that starts
+a new session is denied with the way to run it in its own terminal. A detached process reports no end, and nobody closes it.
+[Commands in their own terminal](../instructions/terminal-commands.md) holds the rules. Outside both apps it passes.
+
 ## Herdr commands and messages
 
 Herdr runs terminals and agents through `hc` and its window through `herdr-app`. The checks read its commands as follows.

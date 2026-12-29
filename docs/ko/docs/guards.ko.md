@@ -332,6 +332,12 @@ Claude Code 수신 세션은 자체 메일함 감시 훅이 깨우도록 둡니�
 추가는 차단하며 조정자에게 알릴 수 있도록 이름을 표시합니다. 기계가 읽을 수 있는 범위가 없는 할당에는
 [구조 재사용 확인](../instructions/implementation-execution.ko.md#구조-재사용-확인)을 적용합니다.
 
+## 분리한 명령
+
+Orca나 Herdr 터미널에서 `nohup`, `setsid`, `disown`이나 새 세션을 시작하는 인라인 Python으로 스스로 분리되는 Bash 명령은
+거부하고, 자기 터미널에서 실행하는 방법을 알려 준다. 분리된 프로세스는 끝을 알리지 않고 아무도 닫지 않는다. 규칙은
+[자기 터미널에서 실행하는 명령](../instructions/terminal-commands.ko.md)에 있다. 두 앱 밖에서는 통과한다.
+
 ## Herdr 명령과 메시지
 
 Herdr는 `hc`로 터미널과 에이전트를 실행하고 `herdr-app`으로 창을 조작합니다. 검사는 이 명령을 다음과 같이 읽습니다.

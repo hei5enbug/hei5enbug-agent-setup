@@ -31,8 +31,8 @@ Herdr 터미널에서 작업의 첫 파일 변경 전과 최종 보고 전에 �
 
 ## 메시지 보내기
 
-다른 에이전트에게 보내는 모든 메시지는 `python3 <Source directory>/scripts/herdr_message.py <terminal>`로 보내고 본문은 표준
-입력으로 전달한다. 스크립트는 받는 쪽의 상태와 화면을 읽고, 입력줄이 비어 있을 때만 보낸다. 사용자가 그 사이에 치기 시작한
+다른 에이전트에게 보내는 모든 메시지는 `python3 <Source directory>/scripts/herdr_message.py <terminal> <<'EOF'`로 보내고 본문은 그
+heredoc에 넣으며 파이프는 쓰지 않는다. 스크립트는 받는 쪽의 상태와 화면을 읽고, 입력줄이 비어 있을 때만 보낸다. 사용자가 그 사이에 치기 시작한
 글과 함께 제출되기 전에 전송을 멈추고, 그 뒤 화면을 확인한다. 에이전트에게 `hc send --force`나 `hc keys`를 쓰지 않는다.
 
 | 결과 | 할 일 |

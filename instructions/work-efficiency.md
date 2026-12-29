@@ -1,6 +1,8 @@
 # Work efficiency
 
-Apply these rules to substantial implementation. Short answers and known-file lookups need no additional workflow.
+Apply these rules to substantial implementation. Short answers and known-file lookups need no additional workflow. For a
+command that must outlive the session or whose end the host does not report, follow only
+[commands in their own terminal](terminal-commands.md).
 Use the session's delegation policy and the existing implementation assignments; add no scheduler or task database.
 
 ## Scope and completion
@@ -16,10 +18,6 @@ host's waiting facility to repeated status queries. Continue required user progr
 logs or worker status merely to produce an update. When starting a background wait or monitor, tell the user in
 one line what runs (a script or a model), against what, and the expected duration. When it finishes, report its result
 to the user in that same turn, before other work, even when nothing changed.
-
-Use the host's background command when the host reports its end and the command may end with the session. Before starting a
-command that must continue after the session exits or is resumed, or a long command whose end the host does not report, read
-[commands in their own terminal](terminal-commands.md).
 
 After 15 minutes without a new accepted result or actionable evidence, reassess the approach once and report
 the blocker and next bounded action. Productive implementation does not stop merely because it is long.

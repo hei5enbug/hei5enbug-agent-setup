@@ -31,7 +31,7 @@ find out whether Herdr runs.
 ## Sending a message
 
 Send every message to another agent with
-`python3 <Source directory>/scripts/herdr_message.py <terminal>` and the message on stdin. The script reads the recipient's
+`python3 <Source directory>/scripts/herdr_message.py <terminal> <<'EOF'` and the message in that heredoc, never through a pipe. The script reads the recipient's
 status and screen, sends only over an empty input line, stops a send before Herdr could submit it together with text the user
 starts to type, and then checks the screen. Never use `hc send --force` or `hc keys` for an agent.
 

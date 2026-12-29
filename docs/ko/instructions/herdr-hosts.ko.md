@@ -14,11 +14,12 @@ Herdr에 추가한 기기에 적용하는 [원격 연산](remote-compute.ko.md) 
   값을 읽을 수 없으면 뺀다. 스크립트가 주소를 비교한다.
 - **폴더와 파일 채널.** 표준 입력에 `{"machine": "<name>"}`을 넣어
   `python3 <Source directory>/scripts/remote_compute.py probe`를 실행한다. 기기에 임시 폴더를 열고 시험 파일을 왕복시킨다.
-  출력의 `workspace`와 `file_channel`을 근거로 넘기거나, 그 기기를 제외하는 `blocker`를 넘긴다. Orca 워크스페이스는 필요
+  출력의 `workspace`와 `file_channel`을 근거로 넘기거나, 그 기기를 제외하는 `blocker`를 넘긴다. `offer`의 입력은
+  `{"check": <check result>, "readings": {"<host id>": {"work": {"<command name>": {<evidence>}}}}}`이다. Orca 워크스페이스는 필요
   없다. 출력된 두 명령으로 파일을 옮기고 받은 파일마다 체크섬을 비교한다.
 - **준비.** "Route and prepare"의 단계를 그 기기에서 `hc exec --on <name> --cwd <folder> <command>`로 실행한다. 이 명령은
-  출력을 그대로 보여 주고 종료 코드를 돌려주며 최대 600초 뒤에 멈춘다. 저장소에서는 정확한 커밋의 worktree를 분리된 HEAD로
-  그 폴더 안에 추가하고, `clean` 전에 `git worktree remove`로 지운다.
+  출력을 그대로 보여 주고 종료 코드를 돌려주며 최대 600초 뒤에 멈춘다. 저장소에서는 그 폴더 안에 클론하거나,
+  분리된 HEAD의 worktree를 추가했다가 `clean` 전에 `git worktree remove`로 지우며, 정확한 커밋을 체크아웃한다.
 - **실행.** `hc run --bg --on <name> --cwd <folder> <command>`로 명령을 시작하고 돌려받은 주소를 보관한다.
   `hc wait <address>`로 기다린다. `exit_code`가 결과를 정한다. 0은 통과, 다른 값은 실패, 값이 없으면 시그널로 끝난 것이다.
   실패는 실패라고 종료 코드와 함께 보고한다. 출력은 `hc read <address> --lines 10000`으로 읽는다. 터미널은 긴 출력의 일부만

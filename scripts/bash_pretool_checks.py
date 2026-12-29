@@ -1,4 +1,4 @@
-"""PreToolUse hook for Bash: run public boundary, required checks, Orca placement, Orca send, Herdr send and reserved model checks.
+"""PreToolUse hook for Bash: run public boundary, required checks, Orca placement, Orca send, Herdr send, detached command and reserved model checks.
 
 Each check runs on the same input in that order, within half of the timeout it declares, the budget its own process
 has when it runs alone. The first deny ends the run and is returned with the name of the check that denied. A check
@@ -63,6 +63,12 @@ def names_herdr(raw: str) -> bool:
     return herdr_command.names_herdr(raw)
 
 
+def names_detaching(raw: str) -> bool:
+    from detached_command_hook import names_detaching as named
+
+    return named(raw)
+
+
 def could_place(raw: str) -> bool:
     return any(word in raw for word in ("orca", "EnterWorktree", "worktree")) or names_herdr(raw)
 
@@ -73,6 +79,7 @@ CHECKS = (
     Check("orca_placement_hook.py", "orca_placement_hook", prefilter=could_place),
     Check("orca_send_guard.py", "orca_send_guard", needs=("orca",)),
     Check("herdr_send_guard.py", "herdr_send_guard", needs=("hc", "herdr-app"), limit=5.0, prefilter=names_herdr),
+    Check("detached_command_hook.py", "detached_command_hook", limit=2.5, prefilter=names_detaching),
     Check("reserved_cli_model.py", "reserved_cli_model", needs=("claude", "codex"), limit=2.5,
           prefilter=names_reserved_model),
     Check("orca_status_hook.py", "orca_status_hook", needs=("git ",), limit=2.0, prefilter=could_create_git_item),

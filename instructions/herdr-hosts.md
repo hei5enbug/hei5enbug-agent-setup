@@ -11,11 +11,13 @@ a line here replaces it. In every command, `<name>` is the host's `name`.
   machine as one host. When a value cannot be read, leave it out; the script compares addresses.
 - **Folder and file channel.** Run `python3 <Source directory>/scripts/remote_compute.py probe` with `{"machine": "<name>"}`
   on stdin. It opens a temporary folder on the machine and sends a probe file there and back. Pass its `workspace` and
-  `file_channel` as the evidence, or its `blocker`, which rules the machine out. No Orca workspace is needed. Transfer files
+  `file_channel` as the evidence, or its `blocker`, which rules the machine out: `offer` takes
+  `{"check": <check result>, "readings": {"<host id>": {"work": {"<command name>": {<evidence>}}}}}`. No Orca workspace is needed. Transfer files
   with the two printed commands and compare the checksum of each received file.
 - **Prepare.** Run the steps of "Route and prepare" there with `hc exec --on <name> --cwd <folder> <command>`, which prints
-  the exact output, returns the exit code, and stops after at most 600 seconds. In a repository, add the worktree of the
-  exact commit inside the folder, detached, and remove it with `git worktree remove` before `clean`.
+  the exact output, returns the exit code, and stops after at most 600 seconds. In a repository, clone it inside the
+  folder, or add a detached worktree there and remove it with `git worktree remove` before `clean`, and check out the exact
+  commit.
 - **Run.** Start the command with `hc run --bg --on <name> --cwd <folder> <command>` and keep the returned address. Wait with
   `hc wait <address>`. Its `exit_code` decides the result: 0 passed, any other value failed, and none means that a signal
   ended it. Report a failure as failed with its exit code. Read the output with `hc read <address> --lines 10000`. A terminal

@@ -279,3 +279,29 @@ def test_Herdr_규칙은_Herdr_터미널의_세션에만_알린다(monkeypatch, 
     notices = session_context.herdr_notices(ROOT)
     # then
     assert any("herdr-sessions.md" in notice and "terminal t1" in notice for notice in notices) is shown
+
+
+@pytest.mark.parametrize(("app", "command", "route"), [
+    ("HC_TERMINAL_ID", "nohup ./slow-check.sh > /tmp/work/log 2>&1 &", "hc run --bg --outlive-parent"),
+    ("ORCA_TERMINAL_HANDLE", "DEMO=1 nohup ./slow-check.sh &", "orca terminal create"),
+    ("HC_TERMINAL_ID", "./slow-check.sh & disown", "hc run"),
+    ("HC_TERMINAL_ID", "python3 -I -c 'import subprocess; subprocess.Popen([\"./slow-check.sh\"], start_new_session=True)'", "hc run"),
+    ("HC_TERMINAL_ID", "rg nohup docs", None),
+    ("HC_TERMINAL_ID", "./slow-check.sh", None),
+    ("HC_TERMINAL_ID", "rg 'start_new_session=True' scripts", None),
+    (None, "nohup ./slow-check.sh &", None),
+])
+def test_분리한_명령은_자기_터미널로_안내한다(monkeypatch, app, command, route):
+    """분리한 프로세스는 끝을 알리지 않고 닫을 터미널도 없다. 두 앱 밖에서는 막지 않는다."""
+    # given
+    import bash_pretool_checks
+    for name in ("HC_TERMINAL_ID", "ORCA_TERMINAL_HANDLE"):
+        monkeypatch.delenv(name, raising=False)
+    if app:
+        monkeypatch.setenv(app, "t1")
+    checks = tuple(check for check in bash_pretool_checks.CHECKS if check.script == "detached_command_hook.py")
+    event = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}}).encode()
+    # when
+    _, message, code = bash_pretool_checks.run_checks(event, checks, start=time.time())
+    # then
+    assert code == (2 if route else 0) and (route or "") in message and ("terminal-commands.md" in message) is bool(route)
