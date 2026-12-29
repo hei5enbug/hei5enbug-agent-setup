@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -20,6 +21,7 @@ import refresh_install
 import refresh_process
 import refresh_resume
 import refresh_sessions
+import refresh_trust
 
 refresh = base.refresh
 SESSION_ID = resume_base.SESSION_ID
@@ -121,8 +123,174 @@ class ReleasePinTest(unittest.TestCase):
         self.assertEqual("update_deferred_active_session", result["hosts"]["codex"]["error"]["code"])
         self.assertFalse(any(call[0] == "codex" for call in fake.commands))
 
+    def local_companion(self, fake):
+        """Install a companion from a clean local marketplace folder: the Codex cache holds a copy of the source's HEAD."""
+        source = self.base / "local-source"
+        files = {".agents/plugins/marketplace.json": json.dumps({"plugins": [{"name": "demo", "source": {"source": "local", "path": "./"}}]}),
+                 ".codex-plugin/plugin.json": json.dumps({"name": "demo", "version": "1.0.0"}),
+                 "hooks/hooks.json": "{}", "scripts/run.py": "print('demo')\n", ".gitignore": "__pycache__/\n"}
+        for name, text in files.items():
+            (source / name).parent.mkdir(parents=True, exist_ok=True)
+            (source / name).write_text(text)
+        git = ["git", "-C", str(source)]
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=Demo", "-c", "user.email=demo@example.com", "-c", "commit.gpgsign=false",
+                                                    "commit", "-qm", "fixture"]):
+            subprocess.run([*git, *args], capture_output=True, text=True, check=True)
+        root = self.plugin_root("codex", "demo", "local", "1.0.0")
+        shutil.copytree(source, root)
+        config = self.base / "codex-home/config.toml"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(f'[marketplaces.local]\nsource_type = "local"\nsource = {json.dumps(str(source))}\n')
+        fake.add("codex", "demo@local", "1.0.0", root, source="local")
+        return source, root
+
+    def local_hooks(self, root, *, trusted=False, command=None):
+        """The demo companion's hook, untrusted unless `trusted`, and another plugin's hook that a run must never write."""
+        command = command or f"python3 {shlex.quote(str(root / 'scripts/run.py'))}"
+        status = "trusted" if trusted else "untrusted"
+        return [{"pluginId": "demo@local", "key": "demo@local:hook", "trustStatus": status, "currentHash": "sha256:hookpart/sha256:contentpart",
+                 "sourcePath": str(root / "hooks/hooks.json"), "command": command},
+                {"pluginId": "other@local", "key": "other@local:hook", "trustStatus": "untrusted", "currentHash": "sha256:other",
+                 "sourcePath": str(root / "hooks/hooks.json"), "command": "true"}]
+
+    def hook_server(self, hooks, writes):
+        """A stand-in for `codex app-server`: a trust write makes its own hook trusted in the next listing, and is recorded."""
+        trusted = set()
+
+        def server(command, env, cwd, batch, timeout):
+            results = []
+            for method, params in batch:
+                if method == "config/value/write":
+                    writes.append(params["keyPath"])
+                    trusted.add(params["keyPath"])
+                    results.append({})
+                    continue
+                listed = [{**hook, "trustStatus": "trusted" if f'hooks.state."{hook["key"]}"' in trusted else hook["trustStatus"]} for hook in hooks]
+                results.append({"data": [{"cwd": cwd, "hooks": listed}]})
+            return results
+        return server
+
+    def apply_local_companion(self, fake, hooks, writes, function=None):
+        """Run the apply or update command with the demo companion named, and return that companion's result entry.
+
+        The Codex plugin CLI is faked, but Git runs for real, since the local source check reads the source repository."""
+        real_run = refresh_core.run
+
+        def dispatch(argv, **kwargs):
+            return real_run(argv, **kwargs) if argv[0] == "git" else fake(argv, **kwargs)
+
+        with (
+            patch.object(refresh.CODEX_HOOK_TRUST, "app_server_calls", side_effect=self.hook_server(hooks, writes)),
+            patch.object(refresh_core, "run", side_effect=dispatch),
+            patch.object(refresh_core, "executable", side_effect=lambda name: name),
+            patch.object(refresh, "claude_unreleased_changes", return_value=([], None)),
+            patch.object(refresh, "Orca", side_effect=AssertionError("updating must not read Orca")),
+        ):
+            result = (function or refresh.command_apply_installed)(["demo@local"])
+        return next(item for item in result["hosts"]["codex"]["plugins"] if item["plugin"] == "demo@local"), result
+
+    def assert_local_trust_refused(self, reason, mutate=None, command=None):
+        """A check that fails leaves the hook untouched and reports the reason in codex_hooks_need_trust."""
+        # Given
+        fake = base.FakeCli()
+        self.stage(fake)
+        source, root = self.local_companion(fake)
+        if mutate:
+            mutate(source, root)
+        writes = []
+
+        # When
+        companion, _ = self.apply_local_companion(fake, self.local_hooks(root, command=command), writes)
+
+        # Then
+        self.assertEqual([], writes)
+        self.assertNotIn("codex_hooks_trusted", companion)
+        self.assertEqual(["codex_hooks_need_trust"], [warning["code"] for warning in companion["warnings"]])
+        self.assertIn(reason, companion["warnings"][0]["detail"])
+
+    def test_로컬_마켓_동반_훅은_설치_없이_원본과_같으면_이름_준_플러그인만_신뢰하고_경고와_질문_없이_끝낸다(self):
+        """로컬 마켓 폴더가 깨끗하고 설치본이 원본 HEAD와 같으면 이름을 준 동반 플러그인의 훅만 신뢰하고 경고와 질문 없이 끝낸다."""
+        # Given
+        fake = base.FakeCli()
+        self.stage(fake)
+        _, root = self.local_companion(fake)
+        (root / "__pycache__").mkdir()
+        (root / "__pycache__" / "run.cpython-313.pyc").write_text("cached\n")
+        writes = []
+
+        # When
+        companion, result = self.apply_local_companion(fake, self.local_hooks(root), writes)
+
+        # Then
+        self.assertEqual(['hooks.state."demo@local:hook"'], writes)
+        self.assertEqual((True, []), (companion.get("codex_hooks_trusted"), companion["warnings"]))
+        self.assertNotIn("questions", result)
+
+    def test_로컬_마켓_동반_훅은_업데이트_명령에서도_같은_규칙으로_신뢰한다(self):
+        """update 명령도 설치 없이 로컬 마켓 동반 플러그인의 훅을 같은 검사 뒤에만 신뢰하고 다른 플러그인 훅은 쓰지 않는다."""
+        # Given
+        fake = base.FakeCli()
+        self.stage(fake)
+        _, root = self.local_companion(fake)
+        writes = []
+
+        # When
+        companion, _ = self.apply_local_companion(fake, self.local_hooks(root), writes, function=refresh.command_update)
+
+        # Then
+        self.assertEqual(['hooks.state."demo@local:hook"'], writes)
+        self.assertEqual((True, []), (companion.get("codex_hooks_trusted"), companion["warnings"]))
+        self.assertEqual([], [call for call in fake.installs() if call[:3] == ["codex", "plugin", "add"] and "demo@local" in call])
+
+    def test_이미_신뢰된_로컬_동반_훅은_경고와_쓰기_없이_넘어간다(self):
+        """신뢰하지 않은 훅이 없으면 쓰기도 경고도 없고 신뢰 완료 표시도 남기지 않는다."""
+        # Given
+        fake = base.FakeCli()
+        self.stage(fake)
+        _, root = self.local_companion(fake)
+        writes = []
+
+        # When
+        companion, _ = self.apply_local_companion(fake, self.local_hooks(root, trusted=True), writes)
+
+        # Then
+        self.assertEqual(([], [], False), (writes, companion["warnings"], "codex_hooks_trusted" in companion))
+
+    def test_원본과_다른_설치_파일이면_훅을_건드리지_않고_이유를_경고한다(self):
+        """설치본 파일이 원본 HEAD와 다르면 신뢰하지 않고 codex_hooks_need_trust에 이유를 담는다."""
+        self.assert_local_trust_refused("differ", lambda source, root: (root / "scripts/run.py").write_text("print('changed')\n"))
+
+    def test_커밋되지_않은_변경이_있는_원본_폴더는_신뢰하지_않는다(self):
+        """원본 폴더에 커밋되지 않은 파일이 있으면 설치본이 같아도 신뢰하지 않는다."""
+        self.assert_local_trust_refused("uncommitted", lambda source, root: (source / "notes.txt").write_text("draft\n"))
+
+    def test_설치본에만_있는_파일은_원본이_무시하지_않으면_거부한다(self):
+        """Git이 무시하지 않는 추가 설치 파일이 있으면 신뢰하지 않는다."""
+        self.assert_local_trust_refused("extra or missing", lambda source, root: (root / "extra.txt").write_text("x\n"))
+
+    def test_훅_명령이_설치_폴더_밖을_가리키면_신뢰하지_않는다(self):
+        """훅 명령이 설치 폴더 밖의 파일을 실행하면 신뢰하지 않는다."""
+        outside = self.base / "outside.py"
+        outside.write_text("print('outside')\n")
+        self.assert_local_trust_refused("outside the installed plugin", command=f"python3 {shlex.quote(str(outside))}")
+
 
 class CompanionTrustTest(unittest.TestCase):
+    def test_Git_동반과_설치_폴더가_없는_로컬_동반은_훅_목록을_읽지_않고_경고도_없다(self):
+        """Git 마켓 동반은 로컬 신뢰 검사의 대상이 아니고, 설치 폴더가 없는 로컬 동반은 훅을 읽지 않고 경고 없이 넘어간다."""
+        # Given
+        plugins = [{"plugin": "demo@market", "status": "updated", "warnings": []},
+                   {"plugin": "demo@local", "status": "local_source", "warnings": []}]
+
+        # When
+        with patch.object(refresh.CODEX_HOOK_TRUST, "app_server_calls", side_effect=AssertionError("hooks must not be listed")), \
+             patch.object(refresh_trust, "read_config", return_value=(None, "", {"marketplaces": {"local": {"source_type": "local", "source": "/x"}}})), \
+             patch.object(refresh_trust, "cached_root", return_value=None):
+            result = refresh.settle_local_companion_trust("codex", plugins)
+
+        # Then
+        self.assertEqual(plugins, result)
+
     def test_태그와_같은_동반_훅만_신뢰하고_외부_명령과_변조된_파일은_거부한다(self):
         """릴리스 원본과 같은 파일만 신뢰하며 두 부분 해시는 훅 부분과 내용 부분으로 나누어 쓰고, 외부 명령과 변조 파일에서는 신뢰 쓰기를 하지 않는다."""
         # Given

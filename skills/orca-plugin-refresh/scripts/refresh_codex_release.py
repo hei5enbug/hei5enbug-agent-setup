@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import tomllib
 from pathlib import Path
+from typing import Callable
 
 import refresh_core as core
 from refresh_install import bundle_digest, codex_home, hooks_digest
@@ -144,6 +145,57 @@ def cached_root(plugin_id: str) -> str | None:
     return str(roots[0]) if len(roots) == 1 else None
 
 
+def catalog_relative(catalog: object, plugin: str) -> str:
+    plugins = catalog.get("plugins", []) if isinstance(catalog, dict) else []
+    sources = [item.get("source") for item in plugins if isinstance(item, dict) and item.get("name") == plugin]
+    source = sources[0] if len(sources) == 1 else None
+    relative = source.get("path") if isinstance(source, dict) and source.get("source") == "local" else None
+    if not isinstance(relative, str) or Path(relative).is_absolute() or ".." in Path(relative).parts:
+        raise core.CODEX_HOOK_TRUST.TrustError("the release has no supported local plugin source")
+    return relative
+
+
+def tree_spec(commit: str, relative: str) -> str:
+    return commit if relative in (".", "./", "") else f"{commit}:{relative.removeprefix('./').rstrip('/')}"
+
+
+def archive_tree(repo: str, tree: str) -> bytes:
+    git = core.executable("git")
+    try:
+        return subprocess.run([git, "-C", repo, "archive", tree], stdin=subprocess.DEVNULL,
+                              capture_output=True, timeout=120, check=True).stdout
+    except (OSError, subprocess.SubprocessError) as error:
+        raise core.CODEX_HOOK_TRUST.TrustError("the release files could not be read") from error
+
+
+def ignored_names(folder: Path, names: list[str]) -> set[str]:
+    completed = core.run([core.executable("git"), "-C", str(folder), "check-ignore", "--", *names], check=False)
+    if completed.returncode not in (0, 1):
+        raise core.CODEX_HOOK_TRUST.TrustError("the source ignore rules could not be read")
+    return set(completed.stdout.splitlines())
+
+
+def compare_tree(root: Path, archive: bytes, ignored: Callable[[list[str]], set[str]] = lambda names: set()) -> None:
+    expected = set()
+    with tarfile.open(fileobj=io.BytesIO(archive)) as bundle:
+        for member in bundle:
+            if member.isdir():
+                continue
+            target = root / member.name
+            if not member.isfile() or target.is_symlink() or not target.is_file() or not target.resolve().is_relative_to(root.resolve()):
+                raise core.CODEX_HOOK_TRUST.TrustError("the installed release contains an unsupported or missing file")
+            if target.read_bytes() != bundle.extractfile(member).read():
+                raise core.CODEX_HOOK_TRUST.TrustError("the installed files differ from the release")
+            if bool(target.stat().st_mode & 0o111) != bool(member.mode & 0o111):
+                raise core.CODEX_HOOK_TRUST.TrustError("an installed file has different executable permissions")
+            expected.add(member.name)
+    actual_files = {item.relative_to(root).as_posix() for item in root.rglob("*")
+                    if ".git" not in item.relative_to(root).parts and (item.is_file() or item.is_symlink())}
+    extra = sorted(actual_files - expected - {INSTALL_MARKER})
+    if (extra and not set(extra) <= ignored(extra)) or expected - actual_files:
+        raise core.CODEX_HOOK_TRUST.TrustError("the installed release has extra or missing files")
+
+
 def verify_files(root: Path, plugin: str, pin: dict) -> None:
     try:
         marker = json.loads((root / INSTALL_MARKER).read_text(encoding="utf-8"))
@@ -162,34 +214,20 @@ def verify_files(root: Path, plugin: str, pin: dict) -> None:
         if actual != pin["revision"]:
             raise core.CODEX_HOOK_TRUST.TrustError("the fetched release does not match the advertised revision")
         catalog = json.loads(core.run([git, "-C", str(repo), "show", f"{actual}:.agents/plugins/marketplace.json"]).stdout)
-        sources = [item.get("source") for item in catalog.get("plugins", []) if item.get("name") == plugin]
-        source = sources[0] if len(sources) == 1 else None
-        relative = source.get("path") if isinstance(source, dict) and source.get("source") == "local" else None
-        if not isinstance(relative, str) or Path(relative).is_absolute() or ".." in Path(relative).parts:
-            raise core.CODEX_HOOK_TRUST.TrustError("the release has no supported local plugin source")
-        tree = actual if relative in (".", "./", "") else f"{actual}:{relative.removeprefix('./').rstrip('/')}"
-        try:
-            archive = subprocess.run([git, "-C", str(repo), "archive", tree], stdin=subprocess.DEVNULL,
-                                     capture_output=True, timeout=120, check=True).stdout
-        except (OSError, subprocess.SubprocessError) as error:
-            raise core.CODEX_HOOK_TRUST.TrustError("the release files could not be read") from error
-        expected = set()
-        with tarfile.open(fileobj=io.BytesIO(archive)) as bundle:
-            for member in bundle:
-                if member.isdir():
-                    continue
-                target = root / member.name
-                if not member.isfile() or target.is_symlink() or not target.is_file() or not target.resolve().is_relative_to(root.resolve()):
-                    raise core.CODEX_HOOK_TRUST.TrustError("the installed release contains an unsupported or missing file")
-                if target.read_bytes() != bundle.extractfile(member).read():
-                    raise core.CODEX_HOOK_TRUST.TrustError("the installed files differ from the release")
-                if bool(target.stat().st_mode & 0o111) != bool(member.mode & 0o111):
-                    raise core.CODEX_HOOK_TRUST.TrustError("an installed file has different executable permissions")
-                expected.add(member.name)
-        actual_files = {item.relative_to(root).as_posix() for item in root.rglob("*")
-                        if ".git" not in item.relative_to(root).parts and (item.is_file() or item.is_symlink())}
-        if actual_files - {INSTALL_MARKER} != expected:
-            raise core.CODEX_HOOK_TRUST.TrustError("the installed release has extra or missing files")
+        compare_tree(root, archive_tree(str(repo), tree_spec(actual, catalog_relative(catalog, plugin))))
+
+
+def verify_source_files(root: Path, plugin: str, source: object) -> None:
+    if not isinstance(source, str) or not Path(source).is_absolute():
+        raise core.CODEX_HOOK_TRUST.TrustError("the local marketplace source is not an absolute folder")
+    git = core.executable("git")
+    if core.run([git, "-C", source, "status", "--porcelain"]).stdout.strip():
+        raise core.CODEX_HOOK_TRUST.TrustError("the source folder has uncommitted changes")
+    commit = core.run([git, "-C", source, "rev-parse", "--verify", "HEAD^{commit}"]).stdout.strip()
+    catalog = json.loads(core.run([git, "-C", source, "show", f"{commit}:.agents/plugins/marketplace.json"]).stdout)
+    relative = catalog_relative(catalog, plugin)
+    folder = Path(source) / relative.removeprefix("./")
+    compare_tree(root, archive_tree(source, tree_spec(commit, relative)), lambda names: ignored_names(folder, names))
 
 
 def verify_hook(hook: dict, plugin_id: str, root: Path) -> None:

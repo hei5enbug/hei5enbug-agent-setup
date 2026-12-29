@@ -16,8 +16,9 @@ instructions decides when to ask.
   session applies these rules. Only the top-level session asks the user.
 - The top-level session asks every question for the user, required or optional, with or without a question mark,
   through the host's question tool (`AskUserQuestion` on Claude Code or `request_user_input` on Codex) as soon as it
-  comes up, including an end-of-reply proposal such as "Shall I apply this?". Put questions that are ready together in
-  one call. A rule that sets a later moment for its own question, such as the file cleanup offer at the end of the
+  comes up, including an end-of-reply proposal such as "Shall I apply this?". Ask before the first file change of any
+  part of the work, also of a part that does not depend on the answer. Put questions that are ready together in one
+  call. A rule that sets a later moment for its own question, such as the file cleanup offer at the end of the
   work, keeps that moment. When a host reminder says how to place an approval question in the message, follow it only
   when the question tool cannot be called.
 - After every result without a user answer, to an optional question too, including empty, automatic, timed-out,

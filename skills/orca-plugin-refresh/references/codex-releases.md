@@ -18,8 +18,8 @@ commands for that run.
 
 `codex_hooks_need_trust` means hooks remain untrusted or could not be verified. This plugin retains its existing
 check of a clean official checkout before trusting its own hooks: HEAD must be advertised by the official remote
-for `main` or a `v*` tag, or contained in its current `main`. A companion's hooks are trusted without another
-question only when all of these checks pass:
+for `main` or a `v*` tag, or contained in its current `main`. A Git-marketplace companion's hooks are trusted without
+another question only when all of these checks pass:
 
 - Each hook identifies that companion, its source file is inside the installed folder, and its command points into
   that folder without shell chaining or mutable Git/install metadata.
@@ -27,6 +27,14 @@ question only when all of these checks pass:
   its revision equals the commit that the remote currently advertises for the pinned tag.
 - Every installed file matches that commit's plugin directory, with no extra files except Git metadata and the
   marketplace install marker. Symlinks and unsupported plugin sources are refused.
+
+A companion whose Codex marketplace has `source_type = "local"` is checked the same way against its source folder,
+whether or not it was installed in this run. Each hook must pass the first check above against the installed folder.
+The source folder must be an absolute path with a clean `git status --porcelain`, and every installed file must match
+the plugin directory at the source's HEAD commit. An installed file that the source's ignore rules match, such as
+`__pycache__`, may stay; any other extra or missing file, or any difference, is refused. A companion with no
+installed folder or no untrusted hook gets no warning and no write. Hooks of plugins not named for the run are never
+written.
 
 The script uses Codex's `config/value/write` to trust the current hashes and confirms them with `hooks/list`.
 Report `codex_hooks_trusted: true` on success. Otherwise report `codex_hooks_need_trust` with its reason and ask the

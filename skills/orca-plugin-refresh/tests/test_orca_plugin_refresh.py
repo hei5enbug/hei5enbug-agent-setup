@@ -1378,15 +1378,16 @@ class FollowUpTest(DriveTest):
         # Given
         fake = FakeOrca([terminal("term_a", "claude"), terminal("term_b", "codex")], busy={"term_a": 10**6, "term_b": 10**6}, on_send=self.simulate)
         fake.never_idle = {"term_b"}
-        handed = time.time() - refresh.FOLLOW_UP_SECONDS + 0.4
+        clock = SimulatedClock(self, refresh, refresh_sessions, refresh_follow)
+        handed = clock.time() - refresh.FOLLOW_UP_SECONDS + 0.4
         run_id = self.save_state(sessions={"term_a": {"status": "deferred"}, "term_b": {"status": "deferred"}},
-                                 follow_up=[{"handle": "term_a", "host": "claude", "actions": ["reload"], "detail": "busy", "deferred_at": time.time()},
+                                 follow_up=[{"handle": "term_a", "host": "claude", "actions": ["reload"], "detail": "busy", "deferred_at": clock.time()},
                                             {"handle": "term_b", "host": "codex", "actions": ["compact"], "detail": "busy", "deferred_at": handed}])
         snapshots = []
 
         def watch(seconds):
             snapshots.append({handle: item["status"] for handle, item in refresh.load_run(run_id)["sessions"].items()})
-            time.sleep(0.02)
+            clock.sleep(0.02)
 
         # When
         with patch.object(refresh, "Orca", return_value=fake):

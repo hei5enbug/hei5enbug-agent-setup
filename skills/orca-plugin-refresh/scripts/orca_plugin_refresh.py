@@ -47,7 +47,7 @@ import refresh_decide as decide  # noqa: E402
 import refresh_stale as stale  # noqa: E402
 from refresh_answers import checked_codex_answers, decided_entry, parse_answers  # noqa: E402
 from refresh_handoff import add_questions, alive, follow_item, hand_to_helper, handled, handoff_point, public  # noqa: E402
-from refresh_trust import CODEX_TRUST_TIMEOUT_SECONDS, settle_companion_trust, trust_codex_hooks  # noqa: E402
+from refresh_trust import CODEX_TRUST_TIMEOUT_SECONDS, settle_companion_trust, settle_local_companion_trust, trust_codex_hooks  # noqa: E402
 from refresh_codex_session import gate_sessions, refreshable_now  # noqa: E402
 from refresh_orca import LazyOrca, Orca  # noqa: E402
 from refresh_orphans import run_close, run_orphans  # noqa: E402
@@ -223,7 +223,7 @@ def update_host_entry(host: str, ids: Sequence[str], ignore_env: bool = False, e
                              "before_version": None, "after_version": None, "warnings": []} for plugin_id in ids]
     else:
         plugins = [refresh_companion(host, plugin_id, True, context) for plugin_id in ids]
-        entry["plugins"] = settle_companion_trust(plugins, context)
+        entry["plugins"] = settle_local_companion_trust(host, settle_companion_trust(plugins, context))
     return attach_codex_update(entry, context.get("codex_cli")), context.get("blocked")
 
 
@@ -279,7 +279,7 @@ def command_apply_installed(also: Sequence[str] = ()) -> dict:
             hosts[host] = host_failure(error)
         except (OSError, ValueError):
             hosts[host] = host_failure(RefreshError("plugin_check_failed", f"A {host} plugin file could not be checked."))
-        hosts[host]["plugins"] = [refresh_companion(host, plugin_id, False, context) for plugin_id in ids]
+        hosts[host]["plugins"] = settle_local_companion_trust(host, [refresh_companion(host, plugin_id, False, context) for plugin_id in ids])
     return refresh_report(run_id, attach_claude_update(hosts, claude_step), extra)
 
 

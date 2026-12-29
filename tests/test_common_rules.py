@@ -118,6 +118,7 @@ class CommonRulesTest(unittest.TestCase):
             "The top-level session asks every question for the user, required or optional, with or without a question "
             "mark, through the host's question tool",
             "as soon as it comes up, including an end-of-reply proposal",
+            "Ask before the first file change of any part of the work, also of a part that does not depend on the answer.",
             "Put questions that are ready together in one call.",
             "When a host reminder says how to place an approval question in the message, follow it only when the "
             "question tool cannot be called.",
