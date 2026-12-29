@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from git_content_check import FAIL, NOT_APPLICABLE, PASS, UNREADABLE, GitError, Repository, result  # noqa: E402
 
 INVENTORY_KEYS = ("git_worktrees", "prunable_worktrees", "local_branches")
+NOT_IN_ORCA = "not_in_orca"
 
 
 def worktree_records(data):
@@ -42,13 +43,15 @@ def missing(path):
     return False
 
 
-def inventory(runner, command, listed, warnings, scope=()):
+def inventory(runner, command, listed, warnings, scope=(), repos=None):
+    """The Git worktrees and branches of Orca's repositories, or of `repos` when Orca was not read."""
     data = {key: [] for key in INVENTORY_KEYS}
     managed = {}
     if listed is None:
         return data, managed
     try:
-        repos = overview.read_result(runner, command, ["repo", "list"]).get("repos")
+        if repos is None:
+            repos = overview.read_result(runner, command, ["repo", "list"]).get("repos")
         if not isinstance(repos, list):
             raise overview.OverviewError("orca repo list returned an unsupported repository list")
     except overview.OverviewError as error:
@@ -163,14 +166,17 @@ def selector(kind, row):
 
 def approval_resolves(kind, checks):
     blocked = {name for name, check in checks.items() if check["status"] in (FAIL, UNREADABLE)}
+    if NOT_IN_ORCA in blocked and not (blocked := blocked - {NOT_IN_ORCA}):
+        return True
     return (kind == "prunable_worktrees" and blocked == {"unlocked"}) or (
         blocked == {"content"} and checks["content"]["status"] == FAIL and checks["pushed"]["status"] == PASS
     )
 
 
 class Cleanup:
-    def __init__(self, runner, command, env, data):
+    def __init__(self, runner, command, env, data, orca_unread=None):
         self.runner, self.command, self.env, self.data = runner, command, env, data
+        self.orca_unread = orca_unread
         self.repos = {}
 
     def repository(self, path):
@@ -273,6 +279,8 @@ class Cleanup:
             if kind != "local_branches":
                 path = row["path"]
                 checks.update(ignored_check(self.runner, path))
+                if self.orca_unread:
+                    checks[NOT_IN_ORCA] = result(UNREADABLE, self.orca_unread)
                 checks["not_current"] = result(FAIL if inside(os.getcwd(), os.path.realpath(path)) else PASS)
                 allowed = set()
                 if orca is not None:

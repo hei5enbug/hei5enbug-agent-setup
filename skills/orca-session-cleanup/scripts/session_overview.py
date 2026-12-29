@@ -7,7 +7,9 @@ main worktree only while it still has a live terminal.
 `renamed_main_worktrees` lists every main worktree that `worktree list` reports with a display name mode that is present
 and not `automatic` and a name other than `<repository folder> \u00b7 <current branch>`, each with that name as
 `recommended_name`, empty when the clone has no branch; when the read fails it is empty and a warning says so.
-Overview exit 0 on success, 2 with a one-line stderr reason when Orca is unreachable or a required read fails.
+The sessions of a running Herdr core join the same `sessions[]`, and each row names its `app`. `apps` says which app was read.
+Overview exit 0 on success, 2 with a one-line stderr reason when a required Orca read fails and neither Herdr nor a named
+repository can be read.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -246,6 +249,7 @@ def build_overview(runner: Runner, now_ms: int, env: dict[str, str], *, include_
                 warnings.append(f"memory not matched for {base['display_name'] or base['repo']} ({pane})")
             sessions.append(
                 {
+                    "app": "orca",
                     **base,
                     "parent_worktree_id": worktree.get("parentWorktreeId"),
                     "child_count": len(worktree.get("childWorktreeIds") or []),
@@ -318,6 +322,46 @@ def build_overview(runner: Runner, now_ms: int, env: dict[str, str], *, include_
     return data
 
 
+def without_orca(runner: Runner, env: dict[str, str], reason: str, herdr: dict, repos: list[str] | None, targets: list[str] | None,
+                 approvals: list[list[str]] | None) -> dict:
+    """The overview when Orca cannot be read: only the Git part, for the named repositories or those of the Herdr sessions."""
+    from worktree_cleanup import INVENTORY_KEYS, Cleanup, inventory
+
+    warnings = [f"Orca was not read: {reason}"]
+    data = {"host_total_mb": None, "host_available_mb": available_memory(), "current_terminal_handle": env.get("HC_TERMINAL_ID") or None,
+            "sessions": [], "worktrees_without_agent": [], "shells_without_agent": [], "renamed_main_worktrees": [], "warnings": warnings}
+    named = [*(repos or []), *(item[1] for item in approvals or ())]
+    paths = dict.fromkeys(named or [row["repo_path"] for row in herdr["sessions"] if row["repo_path"]])
+    found, managed = inventory(runner, orca_command(env), [], warnings, repos=[{"path": os.path.abspath(path)} for path in paths])
+    if not herdr["app"].get("read") and not any(repository_reads(runner, path) for path in paths):
+        raise OverviewError(reason)
+    data.update({key: found[key] for key in INVENTORY_KEYS})
+    if repos is not None or approvals:
+        # A repository of an installed Orca can hold worktrees that Orca manages, which only Orca can tell.
+        unread = "Orca was not read, so it is unknown whether Orca manages this worktree" if shutil.which(orca_command(env)[0]) else None
+        data["cleanup"] = Cleanup(runner, orca_command(env), env, data, unread).run(managed, repos or [], targets or [], approvals)
+    return data
+
+
+def repository_reads(runner: Runner, path: str) -> bool:
+    return runner(["git", "-C", path, "rev-parse", "--git-dir"])[0] == 0
+
+
+def available_memory() -> int | None:
+    import session_memory
+
+    return session_memory.available_mb()
+
+
+def with_herdr(data: dict, herdr: dict, orca: dict) -> dict:
+    """One overview of both apps; a session that Herdr runs is listed beside those of Orca."""
+    data = {**data, "apps": {"orca": orca, "herdr": herdr["app"]}}
+    if not herdr["app"]["running"]:
+        return data
+    return {**data, "sessions": [*data["sessions"], *herdr["sessions"]], "warnings": [*data["warnings"], *herdr["warnings"]],
+            "herdr_finished": {"count": len(herdr["finished"]), "terminals": herdr["finished"]}, "herdr_sleeping": herdr["sleeping"]}
+
+
 def expand_terminal_list(result: dict, read: Callable[[list[str]], dict | None]) -> dict:
     rows = result.get("terminals")
     if not isinstance(rows, list):
@@ -362,9 +406,19 @@ def main(
         cleanup_repos, cleanup_targets, approvals = selected.repo, selected.target, selected.cleanup_approved
     elif args:
         return action(args, runner, env)
+    from herdr_sessions import read as read_herdr
+
+    now_ms = int(time.time() * 1000) if now_ms is None else now_ms
+    herdr = read_herdr(runner, now_ms, env, lambda text: keep_tail(text, MESSAGE_LIMIT))
     try:
-        overview = build_overview(runner, int(time.time() * 1000) if now_ms is None else now_ms, env,
-                                  cleanup_repos=cleanup_repos, cleanup_targets=cleanup_targets, approvals=approvals)
+        try:
+            overview, orca = build_overview(runner, now_ms, env, cleanup_repos=cleanup_repos, cleanup_targets=cleanup_targets,
+                                            approvals=approvals), {"read": True}
+        except OverviewError as error:
+            if not herdr["app"].get("read") and not cleanup_repos and not approvals:
+                raise
+            overview, orca = without_orca(runner, env, str(error), herdr, cleanup_repos, cleanup_targets, approvals), {"read": False, "reason": str(error)}
+        overview = with_herdr(overview, herdr, orca)
     except OverviewError as error:
         print(str(error), file=sys.stderr)
         return 2

@@ -1,21 +1,22 @@
 ---
 name: orca-session-cleanup
 description: >-
-  Show and sort Orca sessions by state. On a cleanup request, remove verified Git and Orca worktrees, prunable
+  Show and sort agent sessions in Orca and Herdr by state. On a cleanup request, remove verified Git and Orca worktrees, prunable
   records, and merged local branches without asking. End a specified session and close its tab on explicit
   request. Ask before other exits, nudges, standalone shell closures, or tab renames. Use for "세션 정리해줘", "남은 터미널 정리해줘",
-  "Orca 보드에 남은 워크스페이스 정리해줘", and "free memory used by my agent sessions". Plugin updates and session reloads
+  "Orca 보드에 남은 워크스페이스 정리해줘", "Herdr 세션 정리해줘", "clean up my Herdr sessions",
+  and "free memory used by my agent sessions". Plugin updates and session reloads
   use orca-plugin-refresh. Disk cleanup uses local-data-cleanup.
 compatibility: >-
-  Needs Python 3.12 or later and the `orca` CLI reaching a running Orca (`ORCA_CLI_COMMAND` overrides the
-  executable). `git` is needed only for clean-up checks.
+  Needs Python 3.12 or later and a running Orca reached by the `orca` CLI (`ORCA_CLI_COMMAND` overrides the
+  executable) or a running Herdr with `hc`. `git` is needed only for clean-up checks.
 ---
 
 # Orca Session Cleanup
 
 Use this English `SKILL.md` as the only executable source.
 
-Give the user a compact view of Orca sessions, worktrees, local branches, and leftover terminals. Carry out verified
+Give the user a compact view of agent sessions, worktrees, local branches, and leftover terminals. Carry out verified
 cleanup within the requested scope, then ask once about uncertain cleanup and other proposed actions.
 
 ## Boundaries
@@ -45,9 +46,11 @@ branch. A branch target requires `--repo`. Honor requests to show results first 
 The overview includes sessions, agent-free worktrees, shells, main-clone names, host memory, and warnings. It also
 lists `git_worktrees[]`, `prunable_worktrees[]`, and `local_branches[]` for Git-only worktrees, missing worktree records,
 and unchecked-out local branches. `--cleanup-safe` adds `cleanup[]` with the result and the checks for each item.
-Exit 2 means Orca was unreachable or a required read failed; report its one-line reason and stop. Show every
+Exit 2 means that no app and no named repository could be read; report its one-line reason and stop. Show every
 warning that affects a row. A `null` memory or terminal handle means that value is unknown, never zero.
 
+Before using a row whose `app` is `herdr`, `herdr_finished`, `herdr_sleeping`, or an app with `read: false` in `apps`, read
+[Herdr sessions](references/herdr.md).
 Before handling a specified session exit or leftover shells, read [Leftover shell terminals](references/leftover-shells.md).
 Before reporting or offering removal of a worktree kept for uncommitted or unmerged changes, read
 [Retained changes](references/retained-changes.md).

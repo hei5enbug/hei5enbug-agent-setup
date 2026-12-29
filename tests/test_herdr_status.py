@@ -330,7 +330,7 @@ def test_끝난_세션은_빈_입력줄에서만_종료하고_종료를_확인�
     arguments = ["--handoff-owned"] if case == "shell_handoff" else []
     # when
     done = subprocess.run([sys.executable, "-B", "-c", (
-        f"import sys; sys.path.insert(0, {str(SCRIPTS)!r}); import herdr_session_exit as e; e.IDLE_SECONDS = 3; "
+        f"import sys; sys.path.insert(0, {str(SCRIPTS)!r}); import herdr_session_exit as e; e.IDLE_SECONDS = {3 if case in ('draft', 'dialog') else 30}; "
         f"sys.exit(0 if e.exit_agent('t1', {bool(arguments)}) else 1)")],
         env={**os.environ, **world.env}, capture_output=True, text=True, timeout=40)
     # then

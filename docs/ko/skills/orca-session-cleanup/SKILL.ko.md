@@ -3,18 +3,18 @@
 > 영어 원본: [SKILL.md](../../../../skills/orca-session-cleanup/SKILL.md)
 > 이 문서는 사람을 위한 비권위 한국어 번역본이다. 에이전트 실행 시 읽거나 사용하지 않는다.
 
-Orca 세션을 상태별로 정리해 보여 준다. 정리 요청이 있으면 검증한 Git과 Orca worktree, 정리 가능한 worktree 기록,
+Orca와 Herdr의 에이전트 세션을 상태별로 정리해 보여 준다. 정리 요청이 있으면 검증한 Git과 Orca worktree, 정리 가능한 worktree 기록,
 병합된 로컬 브랜치를 묻지 않고 삭제한다. 지정한 세션을 종료하고 정리해 달라고 명시하면 에이전트를 종료하고 탭을 닫는다.
 그 밖의 세션 종료, 멈춘 세션에 지시 보내기, 독립 셸 닫기, 탭 이름 변경은 먼저 묻는다.
-"세션 정리해줘", "남은 터미널 정리해줘", "Orca 보드에 남은 워크스페이스 정리해줘", "free memory used by my agent sessions"에
-사용한다. 플러그인 업데이트와 세션 다시 불러오기는 `orca-plugin-refresh`, 디스크 정리는 `local-data-cleanup`을 사용한다.
+"세션 정리해줘", "남은 터미널 정리해줘", "Orca 보드에 남은 워크스페이스 정리해줘", "Herdr 세션 정리해줘", "clean up my Herdr
+sessions", "free memory used by my agent sessions"에 사용한다. 플러그인 업데이트와 세션 다시 불러오기는 `orca-plugin-refresh`, 디스크 정리는 `local-data-cleanup`을 사용한다.
 
-Python 3.12 이상과 실행 중인 Orca에 접근할 수 있는 `orca` CLI가 필요하다. `ORCA_CLI_COMMAND`로 실행 파일을
-바꿀 수 있다. `git`은 정리 검사에만 필요하다.
+Python 3.12 이상과, `orca` CLI로 접근할 수 있는 실행 중인 Orca나 `hc`를 쓸 수 있는 실행 중인 Herdr가 필요하다.
+`ORCA_CLI_COMMAND`로 Orca 실행 파일을 바꿀 수 있다. `git`은 정리 검사에만 필요하다.
 
 이 영어 `SKILL.md`만 실행 원본으로 사용한다.
 
-Orca 세션, worktree, 로컬 브랜치, 남은 터미널을 한눈에 보여 준다. 요청 범위 안에서 검증을 통과한 정리는 실행하고,
+에이전트 세션, worktree, 로컬 브랜치, 남은 터미널을 한눈에 보여 준다. 요청 범위 안에서 검증을 통과한 정리는 실행하고,
 확실하지 않은 정리와 다른 제안 조치는 그다음 한 번에 묻는다.
 
 ## 경계
@@ -43,9 +43,11 @@ python3 scripts/session_overview.py --cleanup-safe [--repo <repository path>] [-
 개요에는 세션, 에이전트가 없는 worktree, 셸, 주 클론 이름, 호스트 메모리, 경고가 들어 있다. Git에만 있는 worktree, 폴더가
 사라진 worktree 기록, 체크아웃되지 않은 로컬 브랜치는 각각 `git_worktrees[]`, `prunable_worktrees[]`, `local_branches[]`에
 나열한다. `--cleanup-safe`는 항목마다 결과와 검사를 담은 `cleanup[]`을 덧붙인다.
-종료 코드 2는 Orca에 접근할 수 없거나 필수 조회가 실패했다는 뜻이다. 한 줄짜리 이유를 보고하고 멈춘다. 행에 영향을 주는
+종료 코드 2는 앱도, 지정한 저장소도 읽을 수 없었다는 뜻이다. 한 줄짜리 이유를 보고하고 멈춘다. 행에 영향을 주는
 경고를 모두 보여 준다. 메모리나 터미널 핸들이 `null`이면 그 값을 모른다는 뜻이며, 절대 0이 아니다.
 
+`app`이 `herdr`인 행, `herdr_finished`, `herdr_sleeping`, 또는 `apps`에서 `read: false`인 앱을 다루기 전에
+[Herdr 세션](references/herdr.ko.md)을 읽는다.
 지정한 세션의 종료나 남은 셸을 처리하기 전에 [남은 셸 터미널](references/leftover-shells.ko.md)을 읽는다.
 커밋하지 않았거나 병합되지 않은 변경 때문에 남긴 worktree를 보고하거나 제거를 제안하기 전에
 [남겨 둔 변경](references/retained-changes.ko.md)을 읽는다.

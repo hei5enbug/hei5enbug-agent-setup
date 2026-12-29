@@ -26,5 +26,8 @@
   {"query": "update the plugin and reload my sessions", "should_trigger": false},
   {"query": "플러그인 업데이트하고 세션에 적용해줘", "should_trigger": false},
   {"query": "Claude랑 Codex가 쓰는 디스크 정리해줘", "should_trigger": false},
-  {"query": "이 워크스페이스 상태를 완료로 바꿔줘", "should_trigger": false}
+  {"query": "이 워크스페이스 상태를 완료로 바꿔줘", "should_trigger": false},
+  {"query": "Herdr 세션 정리해줘", "should_trigger": true},
+  {"query": "clean up my Herdr sessions", "should_trigger": true},
+  {"query": "Herdr 터미널에서 codex 하나 새로 띄워줘", "should_trigger": false}
 ]

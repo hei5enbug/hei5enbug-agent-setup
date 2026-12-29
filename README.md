@@ -86,9 +86,9 @@ See [configuration](docs/configuration.md) for defaults and [updates](docs/updat
 | [`mistake-enforcer`](skills/mistake-enforcer/SKILL.md) | Turn recurring repository mistakes into checks proven on past cases, when requested. [한국어](docs/ko/skills/mistake-enforcer/SKILL.ko.md) |
 | [`skill-issue-creator`](skills/skill-issue-creator/SKILL.md) | File a skill or instruction gap at its declared tracker, checking a public draft for private names first. [한국어](docs/ko/skills/skill-issue-creator/SKILL.ko.md) |
 | [`session-retro`](skills/session-retro/SKILL.md) | Review session history for evidence-backed skill improvements and requested plans. [한국어](docs/ko/skills/session-retro/SKILL.ko.md) |
-| [`orca-session-cleanup`](skills/orca-session-cleanup/SKILL.md) | Review Orca agent sessions, leftover shell terminals, and worktrees, then act on the items you approve. [한국어](docs/ko/skills/orca-session-cleanup/SKILL.ko.md) |
+| [`orca-session-cleanup`](skills/orca-session-cleanup/SKILL.md) | Review agent sessions in Orca and Herdr, leftover shell terminals, and worktrees, then act on the items you approve. [한국어](docs/ko/skills/orca-session-cleanup/SKILL.ko.md) |
 | [`skill-builder`](skills/skill-builder/SKILL.md) | Create, evaluate, improve, and package agent skills. [한국어](docs/ko/skills/skill-builder/SKILL.ko.md) |
-| [`orca-plugin-refresh`](skills/orca-plugin-refresh/SKILL.md) | Update plugins and apply them to running Orca sessions, resuming sessions on an older Claude Code release. [한국어](docs/ko/skills/orca-plugin-refresh/SKILL.ko.md) |
+| [`orca-plugin-refresh`](skills/orca-plugin-refresh/SKILL.md) | Update plugins and apply them to running Orca and Herdr sessions, resuming sessions on an older Claude Code release. [한국어](docs/ko/skills/orca-plugin-refresh/SKILL.ko.md) |
 | [`suggest-commit`](skills/suggest-commit/SKILL.md) | Suggest five repository-style commit messages, or commit when asked. [한국어](docs/ko/skills/suggest-commit/SKILL.ko.md) |
 | [`technical-design-writer`](skills/technical-design-writer/SKILL.md) | Write and review technical design documents and RFCs, separate from implementation planning. [한국어](docs/ko/skills/technical-design-writer/SKILL.ko.md) |
 
