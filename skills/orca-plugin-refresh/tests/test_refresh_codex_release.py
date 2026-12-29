@@ -132,7 +132,7 @@ class ReleasePinTest(unittest.TestCase):
         for name, text in files.items():
             (source / name).parent.mkdir(parents=True, exist_ok=True)
             (source / name).write_text(text)
-        git = ["git", "-C", str(source)]
+        git = ["git", "-c", "maintenance.auto=false", "-C", str(source)]
         for args in (["init", "-q"], ["add", "."], ["-c", "user.name=Demo", "-c", "user.email=demo@example.com", "-c", "commit.gpgsign=false",
                                                     "commit", "-qm", "fixture"]):
             subprocess.run([*git, *args], capture_output=True, text=True, check=True)
