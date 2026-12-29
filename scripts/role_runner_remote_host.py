@@ -14,6 +14,7 @@ import time
 import uuid
 from pathlib import Path
 
+import herdr_machines
 import remote_compute
 from role_runner_config import RunnerError
 from role_runner_scratch import listed_sources
@@ -25,6 +26,7 @@ READ_SECONDS = 1.0
 READ_LIMIT = 500
 OUTPUT_LIMIT = 200_000
 FAILURE_DETAIL = 500
+HERDR_WAIT_SECONDS = "5"
 
 
 class RemoteFailure(Exception):
@@ -160,6 +162,40 @@ def start_terminal(host: dict, workspace: str) -> str:
     return handle
 
 
+def run_on_herdr(name: str, archive: Path, relative: str, command: str, nonce: str, lines: list[str], until: float,
+                 stop: threading.Event, outcome: dict) -> None:
+    """Send the snapshot to a checked folder on a Herdr machine, run the command there in a terminal, fill `lines` with its
+    output, and remove the terminal and the folder. The output goes to a file, because a terminal keeps only part of a long one."""
+    opened = herdr_machines.open_folder(name)
+    if "blocker" in opened:
+        raise RemoteFailure(opened["blocker"])
+    folder, address = opened["workspace"], None
+    try:
+        herdr_machines.hc("file", "write", "--on", name, f"{folder}/{archive.name}", data=archive.read_bytes(), timeout=SEND_TIMEOUT_SECONDS)
+        channel = {"receive": f"cp {shlex.quote(folder)}/{{name}} {{folder}}/{{name}}"}
+        script = remote_script(channel, archive.name, relative, command, nonce).replace("${TMPDIR:-/tmp}", folder)
+        started = json.loads(herdr_machines.hc("run", "--bg", "--on", name, "--cwd", folder, "--no-notify", "--json", "--",
+                                               "/bin/sh", "-c", f"exec > {folder}/output 2>&1; {script}"))
+        address = started["address"]
+        while not json.loads(herdr_machines.hc("wait", address, "--timeout", HERDR_WAIT_SECONDS, "--json")).get("ended"):
+            if stop.is_set() or time.monotonic() > until:
+                raise RemoteFailure("the run ended before the remote command finished")
+    except (herdr_machines.MachineFailure, ValueError, KeyError) as error:
+        raise RemoteFailure(str(error)) from error
+    finally:
+        if address is not None:
+            try:
+                herdr_machines.hc("kill", address)
+                outcome["terminal"] = "closed"
+            except herdr_machines.MachineFailure as error:
+                outcome["terminal"] = {"open": address, "reason": str(error)}
+            try:
+                lines[:] = herdr_machines.on_machine(name, "cat", f"{folder}/output").decode(errors="replace").splitlines()
+            except herdr_machines.MachineFailure as error:
+                outcome["output_unread"] = str(error)
+        outcome["machine_cleanup"] = herdr_machines.clean(name, folder)
+
+
 def run_on_host(placement: dict, command: str, relative: str, root: Path,
                 sources: tuple[list[str], list[str]] | None, until: float,
                 stop: threading.Event) -> dict:
@@ -180,6 +216,10 @@ def run_on_host(placement: dict, command: str, relative: str, root: Path,
         finally:
             if skipped:
                 outcome["skipped_hard_links"] = sorted(set(skipped))
+        if host["kind"] == "herdr":
+            run_on_herdr(host["name"], staging / archive, relative, command, nonce, lines, until, stop, outcome)
+            outcome.update(parsed_outcome(lines, nonce))
+            return outcome
         send_archive(channel, staging / archive)
         handle = start_terminal(host, placement["workspace"])
         cursor = read_cursor(host, handle)
@@ -201,6 +241,9 @@ def run_on_host(placement: dict, command: str, relative: str, root: Path,
         outcome["error"] = str(error)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+        if "machine_cleanup" in outcome:
+            done = outcome.pop("machine_cleanup")
+            outcome["cleanup"] = "removed" if "removed" in done else {"kept": done["kept"], "reason": done["reason"]}
         if handle is not None:
             outcome["terminal"] = close_terminal(host, handle)
     return outcome

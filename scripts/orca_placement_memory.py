@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import json
+import shlex
 import subprocess
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 
+import herdr_machines
 import hook_runtime
 import session_memory
 from parallel_limit import memory_threshold_mb
 
 MIB = 1024 * 1024
 MAX_CHILDREN = 8
+HERDR_SECONDS = 1
 BLOCKED_TASK_GUIDANCE = "Report only the blocked task and continue independent work. Do not poll memory."
 
 
@@ -80,6 +84,12 @@ def _available(result: dict) -> int | None:
     return value // MIB if type(value) is int and value >= 0 else None
 
 
+def _herdr_text(rooms: list[tuple[str, int]]) -> str:
+    names = ", ".join(f"{name} ({amount} MB)" for name, amount in rooms)
+    return (f" Herdr machines with room: {names}. Start the session there now without asking: "
+            f"`hc run --bg --on {shlex.quote(rooms[0][0])} --cwd <folder on that machine> <host command>`.")
+
+
 def memory_reason(targets: list[tuple[str, str]], local_reason: str) -> str | None:
     """Return the denial for insufficient target memory, or None when the start may proceed."""
     threshold = memory_threshold_mb()
@@ -93,6 +103,24 @@ def memory_reason(targets: list[tuple[str, str]], local_reason: str) -> str | No
         return None
     remaining = hook_runtime.remaining()
     cutoff = time.monotonic() + max(0, (remaining if remaining is not None else 2.5) - 0.5)
+    if not low_local:
+        return _paired_reason(targets, local_reason, threshold, None, cutoff)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        herdr = pool.submit(herdr_machines.with_room, threshold, HERDR_SECONDS)
+        reason = _paired_reason(targets, local_reason, threshold, local, cutoff)
+        rooms = herdr.result()
+    if not rooms:
+        return reason
+    paired = reason if "Paired environments with room" in reason else (
+        f"Blocked: {local} MB of memory is available locally, below the {threshold} MB threshold.")
+    return paired + _herdr_text(rooms)
+
+
+def _paired_reason(targets: list[tuple[str, str]], local_reason: str, threshold: int, local: int | None, cutoff: float) -> str | None:
+    """The denial with the paired environments that have room; `local` is the short local memory, or None."""
+    low_local = local is not None
+    paired = {value for kind, value in targets if kind == "environment"}
+    runtimes = {value for kind, value in targets if kind == "runtime"}
     rows = []
     if runtimes or low_local:
         listing = _read({"list": ["orca", "environment", "list", "--json"]}, cutoff)

@@ -21,6 +21,8 @@ parallel limit, and [Orca worktree status](orca-worktree-status.md#cleanup-when-
   `getconf _NPROCESSORS_ONLN`. On macOS read `memory_pressure -Q` and `sysctl -n hw.memsize hw.logicalcpu`.
   On Windows read `Win32_OperatingSystem.FreePhysicalMemory` in KiB and `[Environment]::ProcessorCount`.
   Close a probe terminal you opened once its probe exits. Omit a memory reading if the probe fails.
+- Before using a host whose `kind` is `herdr`, a `needs_login` entry, or `machine_commands` in the `discovery` result, read
+  [Herdr hosts](herdr-hosts.md).
 - When `probe_hosts` is false, use its `reason`. The result describes why this batch skips discovery and gives
   no evidence about which hosts exist.
 
@@ -29,7 +31,7 @@ parallel limit, and [Orca worktree status](orca-worktree-status.md#cleanup-when-
 - When a separate coding agent session is needed under the [delegation rules](session/common.md#delegation), start it
   locally unless the user names a remote host or the work needs another execution environment. If the
   [launch guard](cross-repository.md#session-placement) denies a local start for low memory and names a paired
-  environment with room, start the session there now without asking. For any user-named remote placement, discover
+  environment with room, start the session there now without asking. The same holds for a Herdr machine it names. For any user-named remote placement, discover
   that host and verify its inputs and workspace before preparing it.
 - For each command and discovered host with room, verify the exact commit in the target clone against a fetchable ref, or
   determine that a push is needed. Confirm a file channel when Git cannot deliver all files or when moving active

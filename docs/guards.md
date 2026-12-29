@@ -317,7 +317,8 @@ here-document body checks only such substitutions. On Codex, trust the hook in `
   Local memory comes from the macOS memory-pressure free percentage times physical memory, or Linux `MemAvailable`;
   an unreadable local reading allows the start. When local memory is low, the hook checks paired environments and
   names those with room, most memory first, and directs the agent to start there without asking: `--on "<name>"` for
-  `worker-start`, or `--environment "<name>"` for other commands. If none reports enough memory, the agent reports
+  `worker-start`, or `--environment "<name>"` for other commands. It also names the connected machines of a running Herdr core with room and the
+  `hc run --bg --on <name>` start. If none reports enough memory, the agent reports
   the blocked task and continues independent work without polling. It checks a paired target's available memory instead of local memory, denying only a readable result
   below the threshold and naming the environment and amount. An unresolved or unreadable target passes; SSH targets
   pass without a memory check. It reads paired targets concurrently, retains finished results, and stops waiting

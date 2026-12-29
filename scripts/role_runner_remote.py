@@ -225,6 +225,8 @@ class RemoteService:
         for entry in self.plan["hosts"]:
             evidence = {key: entry[key] for key in HOST_FIELDS if key in entry}
             evidence.update(entry.get("work", {}).get(command, {}))
+            if str(host_id(entry)).startswith("herdr:"):
+                evidence["file_channel"] = "hc file, checked with a probe file before the command starts"
             readings[host_id(entry)] = {
                 "available_mib": entry.get("available_mib"), "cpu_count": entry.get("cpu_count"), "work": {name: evidence},
             }

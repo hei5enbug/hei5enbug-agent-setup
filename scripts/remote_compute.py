@@ -12,6 +12,7 @@ import tarfile
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
+import herdr_machines
 import machine_load
 import parallel_limit
 from guard_paths import _protected_path
@@ -73,6 +74,11 @@ def paired_memory(host_id: str) -> dict:
 
 
 def discover_hosts() -> dict:
+    """Orca's hosts, and the machines of a Herdr core that already runs. A failure of one app does not hide the other."""
+    return herdr_machines.extend(orca_hosts())
+
+
+def orca_hosts() -> dict:
     try:
         rows = orca_result("host", "list").get("hosts")
         if not isinstance(rows, list) or any(
@@ -148,6 +154,8 @@ def host_selector(host: dict) -> tuple[str, str]:
         return flag, value
     if host["kind"] == "ssh" and flag == "--host" and value.startswith("ssh:") and len(value) > 4:
         return flag, value
+    if host["kind"] == "herdr" and flag == "--on" and value:
+        return flag, value
     raise ValueError("expected a remote selector from Orca host list")
 
 
@@ -156,6 +164,8 @@ def route(host: dict, command: list[str]) -> list[str]:
     if any(arg.partition("=")[0] in {"--environment", "--host", "--pairing-code", "--json"} for arg in command):
         raise ValueError("pass Orca command arguments without routing or output flags")
     flag, value = host_selector(host)
+    if host["kind"] == "herdr":
+        raise ValueError("a Herdr host takes `hc` commands with `--on`, not Orca commands")
     if flag == "--environment":
         return ["orca", *command, flag, value, "--json"]
     operation = command[:2]
@@ -173,7 +183,7 @@ def route(host: dict, command: list[str]) -> list[str]:
     return ["orca", *command, "--environment", "local", "--json"]
 
 
-def blocked_reason(work: dict, evidence: dict) -> str | None:
+def blocked_reason(work: dict, evidence: dict, kind: str) -> str | None:
     if evidence.get("blocker"):
         return evidence["blocker"]
     files = work.get("extra_files", [])
@@ -188,13 +198,13 @@ def blocked_reason(work: dict, evidence: dict) -> str | None:
         return "the required commit has no confirmed route to this host"
     if evidence.get("protected_values_ready") is not True:
         return "required protected values on this host are unconfirmed"
-    if not evidence.get("workspace"):
+    if not evidence.get("workspace") and kind != "herdr":
         return "no confirmed execution workspace"
     return None
 
 
 def discovered_state(host: dict, available: int | None, error: str | None) -> str:
-    if host["kind"] == "environment":
+    if host["kind"] in ("environment", "herdr"):
         if available is not None:
             return f"reachable with {available} MiB available"
         return f"reachability unconfirmed: {error or 'available memory could not be confirmed'}"
@@ -207,6 +217,35 @@ def discovered_state(host: dict, available: int | None, error: str | None) -> st
     return f"{memory}; {state}"
 
 
+def same_machine(first: dict, second: dict, addresses: dict) -> bool:
+    """Whether two rows are one machine: by the stable value read on both, else by a shared address."""
+    if first["machine"] and second["machine"]:
+        return first["machine"] == second["machine"]
+    return bool(set(addresses.get(first["host"]["id"], ())) & set(addresses.get(second["host"]["id"], ())))
+
+
+def merged(options: list[dict], addresses: dict, app: str | None) -> list[dict]:
+    """One option per machine. A machine that both apps list keeps the row whose app has evidence for the work, else the
+    row of the app the session runs in, and its memory is reserved once for both rows."""
+    herdr = [option for option in options if option["host"]["kind"] == "herdr"]
+    result = [option for option in options if option["host"]["kind"] != "herdr"]
+    for option in herdr:
+        other = next((row for row in result if row["host"]["kind"] != "herdr" and same_machine(row, option, addresses)), None)
+        if other is None:
+            result.append(option)
+            continue
+        first, second = (option, other) if app == "herdr" else (other, option)
+        if not first["reading"].get("work") and second["reading"].get("work"):
+            first, second = second, first
+        available = first["available_mib"] if first["available_mib"] is not None else second["available_mib"]
+        reserved = sum(row["available_mib"] - row["remaining"] for row in (first, second) if row["available_mib"] is not None)
+        result[result.index(other)] = {
+            **first, "available_mib": available, "remaining": None if available is None else available - reserved,
+            "names": first["names"] | second["names"], "state": f"{first['state']}; the same machine as {second['host']['name']}",
+        }
+    return result
+
+
 def remote_hosts(discovery: dict, readings: dict, reserved: dict) -> list[dict]:
     options = []
     for host in discovery.get("hosts", []):
@@ -216,7 +255,7 @@ def remote_hosts(discovery: dict, readings: dict, reserved: dict) -> list[dict]:
         except (AttributeError, KeyError, ValueError):
             routable = False
         reading = readings.get(host["id"], {})
-        probe = discovery["paired_memory"].get(host["id"], {})
+        probe = discovery["paired_memory"].get(host["id"]) or discovery.get("herdr_memory", {}).get(host["id"], {})
         available = reading.get("available_mib") if host["kind"] == "ssh" else probe.get("available_mib")
         if type(available) is not int:
             available = None
@@ -224,7 +263,9 @@ def remote_hosts(discovery: dict, readings: dict, reserved: dict) -> list[dict]:
             "host": host, "reading": reading, "available_mib": available,
             "remaining": None if available is None else available - reserved.get(host["id"], 0),
             "state": discovered_state(host, available, probe.get("error")), "routable": routable,
+            "machine": reading.get("machine") or probe.get("machine"), "names": {host["id"], host["name"]},
         })
+    options = merged(options, discovery.get("addresses", {}), discovery.get("session_app"))
     return sorted(options, key=lambda option: option["host"]["name"])
 
 
@@ -258,7 +299,7 @@ def remote_candidates(work: dict, hosts: list[dict]) -> tuple[list, list, list]:
         elif remaining is not None:
             if remaining < work["estimated_mib"]:
                 details.append(f"{remaining} MiB remains, below the {work['estimated_mib']} MiB estimate")
-            elif reason := blocked_reason(work, evidence):
+            elif reason := blocked_reason(work, evidence, host["kind"]):
                 details.append(reason)
             elif approval:
                 approvals.append((option, approval))
@@ -291,8 +332,7 @@ def offer(plan: dict, readings: dict, parallel: dict | None = None, *, reserved:
         ):
             local_remaining -= work["estimated_mib"]
         for option in remote:
-            if (work["placement"] in (option["host"]["name"], option["host"]["id"])
-                    and type(option["remaining"]) is int):
+            if work["placement"] in option["names"] and type(option["remaining"]) is int:
                 option["remaining"] -= work["estimated_mib"]
     selected, blocked_work, decisions = [], [], []
     for work in plan["work"]:
@@ -328,14 +368,15 @@ def offer(plan: dict, readings: dict, parallel: dict | None = None, *, reserved:
             best["remaining"] -= memory
             selected.append({
                 "name": name, "placement": best["host"]["name"], "host": best["host"],
-                "workspace": evidence["workspace"], "file_channel": evidence.get("file_channel"),
+                "workspace": evidence.get("workspace"), "file_channel": evidence.get("file_channel"),
                 "preparation": evidence.get("preparation", []),
                 "action": "move_unfinished" if running else "run",
                 "line": placement_line(work, local, best, reason or "more memory remains on this host"),
             })
             continue
         if not remote and plan["probe_hosts"]:
-            causes.append({"host": "remote", "reason": discovery.get("error") or "no remote host is listed"})
+            errors = [discovery[key] for key in ("error", "herdr_error") if discovery.get(key)]
+            causes.append({"host": "remote", "reason": "; ".join(errors) or "no remote host is listed"})
         details = "; ".join(f"{cause['host']}: {cause['reason']}" for cause in causes)
         killed = work["state"] == "killed"
         if killed:
@@ -421,7 +462,7 @@ def archive_inputs(root: Path, files: list[str], output: Path, skipped_hard_link
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "offer", "route", "archive"))
+    parser.add_argument("action", choices=("check", "offer", "route", "probe", "clean", "archive"))
     args = parser.parse_args()
     try:
         data = json.load(sys.stdin)
@@ -431,6 +472,10 @@ def main() -> int:
             result = offer(data["check"], data.get("readings", {}), data.get("parallel"))
         elif args.action == "route":
             result = route(data["host"], data["command"])
+        elif args.action == "probe":
+            result = herdr_machines.open_folder(data["machine"])
+        elif args.action == "clean":
+            result = herdr_machines.clean(data["machine"], data["workspace"])
         else:
             result = archive_inputs(Path(data["cwd"]), data["files"], Path(data["archive"]))
     except (KeyError, OSError, TypeError, ValueError) as error:
