@@ -43,6 +43,15 @@ def mcp_tool_part(tool):
     return tool[second + 2:]
 
 
+def attached_for_review(tool):
+    """Whether the authoring session attached this tool's server to the current `qa` run, which operates a separate copy."""
+    if os.environ.get("HEI5ENBUG_ASSIGNED_ROLE") != "qa" or mcp_tool_part(tool) is None:
+        return False
+    server = tool.split("__", 2)[1].replace("-", "_")
+    names = os.environ.get("HEI5ENBUG_QA_MCP_SERVERS", "").split(",")
+    return server in {name.replace("-", "_") for name in names if name}
+
+
 SQL_FIELDS = ("sql", "statement", "queryText")
 SQL_LEAD = re.compile(
     r"^\s*(?:--[^\n]*\n\s*|/\*.*?\*/\s*)*\(?\s*(?:select|with|insert|update|delete|merge|upsert|replace|create|alter|"

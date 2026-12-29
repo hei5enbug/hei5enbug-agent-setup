@@ -269,7 +269,9 @@ SQL이 없으면 읽기 동작은 읽기, 쓰기 동작은 쓰기입니다.
 이 입력이 없으면 읽기 동사로 시작하는 이름은 뒤에 쓰기 단어가 있어도 읽기이고, `getjiraissue`처럼 소문자 한 덩어리로 쓴 이름은
 읽기 동사로 시작하고 뒤에 쓰기·삭제 단어가 없으면 읽기입니다.
 그 밖에는 쓰기 단어가 읽기 단어보다 우선하고, 아는 동사가 없으면 쓰기입니다.
-세션 쓰기 승인 하나로 DataGrip과 tabularis 쓰기를 포함한 해당 세션의 모든 비파괴적 MCP 쓰기가 허용됩니다.
+세션 쓰기 승인 하나로 DataGrip과 tabularis 쓰기를 포함한 해당 세션의 모든 비파괴적 MCP 쓰기가 허용됩니다. `qa` 실행에서는
+작성 세션이 `--qa-mcp`로 붙인 서버의 비파괴 호출에 승인이 필요 없습니다. 이 서버는 프로그램의 별도 사본을 조작하기
+때문입니다. 역할 실행기가 이 서버들의 이름을 `HEI5ENBUG_QA_MCP_SERVERS`에 적습니다.
 
 `mcp__tabularis__run_query`의 `connection_id`는 tabularis의 `connections.json`에서 ID나 이름으로 찾습니다.
 설정 폴더는 macOS의 `~/Library/Application Support/tabularis`, Linux의 `$XDG_CONFIG_HOME/tabularis` 또는

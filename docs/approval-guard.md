@@ -270,7 +270,9 @@ take precedence over other actions. Without SQL, a read action is a read and a w
 input, a name starting with a read verb is a read even if a later word names a write, and a name written as one
 lowercase run, such as `getjiraissue`, is a read when a read verb leads and no write or delete word follows; otherwise a
 write word takes precedence over read words. Names with no known verb are writes. The session write approval covers
-every non-destructive MCP write for that session, including DataGrip and tabularis writes.
+every non-destructive MCP write for that session, including DataGrip and tabularis writes. In a `qa` run, a
+non-destructive call to a server that the authoring session attached with `--qa-mcp` needs no approval, because it
+operates a separate copy of the program; the role runner names these servers in `HEI5ENBUG_QA_MCP_SERVERS`.
 
 For `mcp__tabularis__run_query`, `connection_id` resolves an ID or name from tabularis' `connections.json`. The config
 directory is `~/Library/Application Support/tabularis` on macOS, `$XDG_CONFIG_HOME/tabularis` or `~/.config/tabularis`

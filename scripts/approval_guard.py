@@ -182,6 +182,8 @@ def handle(event, host):
             outcome = _merge("always", [outcome, limits]) if outcome.kind == "always" else limits
     elif tool.startswith("mcp__"):
         outcome = _classify_safely(lambda: guard_tools.classify_mcp(tool, tool_input, _cwd(event), host, session), tool)
+        if outcome.kind == "write" and guard_tools.attached_for_review(tool):
+            return None
     elif tool in FILE_TOOLS:
         outcome = _classify_safely(lambda: classify_file_tool(tool, tool_input, _cwd(event)), tool)
     else:

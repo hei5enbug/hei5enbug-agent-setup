@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from role_runner_config import UsageError
+from role_runner_config import QA_SERVERS_ENV, UsageError
 
 SERVER_NAME = re.compile(r"[A-Za-z0-9_-]+")
 ENTRY_KEYS = frozenset({"command", "args", "url"})
@@ -46,6 +46,13 @@ def server_definition(name: object, entry: object) -> dict:
 
 def server_names(servers: tuple[dict, ...]) -> list[str]:
     return [server["name"] for server in servers]
+
+
+def review_environment(servers: tuple[dict, ...], keywords: dict) -> dict:
+    """Add the names of the attached servers to run_child's environment keyword, for the child's approval guard."""
+    if not servers:
+        return keywords
+    return {**keywords, "extra_env": {**(keywords.get("extra_env") or {}), QA_SERVERS_ENV: ",".join(server_names(servers))}}
 
 
 def codex_server_flags(servers: tuple[dict, ...]) -> list[str]:

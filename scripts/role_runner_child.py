@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from plugin_toggles import OFF_VALUES, variable_name
-from role_runner_config import ASSIGNED_ROLE_ENV, EXIT_RUN, MCP_SERVER_NAME, PARENT_SESSION_ENV, REMOTE_MAILBOX_ENV, RunnerError
+from role_runner_config import ASSIGNED_ROLE_ENV, EXIT_RUN, MCP_SERVER_NAME, PARENT_SESSION_ENV, QA_SERVERS_ENV, REMOTE_MAILBOX_ENV, RunnerError
 from role_runner_remote_client import KILL_GRACE_SECONDS, group_exists, launch_lock
 from role_runner_scratch import scratch_environment
 
@@ -57,7 +57,7 @@ def guard_switch_off(host: str, environment) -> tuple[str, str] | None:
 def child_environment(marker: str, scratch: Path | None = None, extra: dict | None = None) -> dict:
     """Return the environment of a child: this one without the approval guard switches, so the guard runs in every child,
     and without this session's Orca terminal handle, so the child never acts on the parent's tab."""
-    inherited = {key: value for key, value in os.environ.items() if key not in (*GUARD_SWITCHES, TERMINAL_HANDLE)}
+    inherited = {key: value for key, value in os.environ.items() if key not in (*GUARD_SWITCHES, TERMINAL_HANDLE, QA_SERVERS_ENV)}
     environment = {**inherited, **(scratch_environment(scratch) if scratch is not None else {}), **(extra or {})}
     environment[ASSIGNED_ROLE_ENV] = marker
     parent = parent_session(environment)

@@ -10,6 +10,7 @@ from pathlib import Path
 ASSIGNED_ROLE_ENV = "HEI5ENBUG_ASSIGNED_ROLE"
 REVIEW_MODEL_ENV = "HEI5ENBUG_REVIEW_MODEL"
 PARENT_SESSION_ENV = "HEI5ENBUG_PARENT_SESSION"
+QA_SERVERS_ENV = "HEI5ENBUG_QA_MCP_SERVERS"
 REGISTRY_PATH = Path(__file__).resolve().parents[1] / "config" / "model-registry.json"
 REGISTRY = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
 ADVISOR_AGENT = "hei5enbug-agent-setup:advisor"

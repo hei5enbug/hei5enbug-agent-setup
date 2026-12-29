@@ -780,6 +780,30 @@ def test_codex_mixed_every_time_calls_keep_only_the_shared_write_approval_after_
     assert list(state_mod._load("codex", "s1")["pending"].values())[0]["session_keys"] == []
 
 
+@pytest.mark.parametrize("host", ["claude", "codex"])
+@pytest.mark.parametrize(("role", "tool", "expected"), [
+    ("qa", "mcp__demo_ui__press_keys", None),
+    ("qa", "mcp__demo-ui__press_keys", None),
+    ("qa", "mcp__demo-ui__delete_item", "deny"),
+    ("qa", "mcp__demo-other__press_keys", "deny"),
+    ("scout", "mcp__demo-ui__press_keys", "deny"),
+])
+def test_qa에_붙인_서버의_일반_호출만_승인_없이_통과한다(state, monkeypatch, host, role, tool, expected):
+    """작성 세션이 qa 실행에 이름 붙인 서버의 도구는 묻지 않고, 파괴적인 도구와 다른 서버와 다른 역할은 그대로 막는다."""
+    # given
+    monkeypatch.setenv("HEI5ENBUG_PARENT_SESSION", "claude:parent-session")
+    monkeypatch.setenv("HEI5ENBUG_ASSIGNED_ROLE", role)
+    monkeypatch.setenv("HEI5ENBUG_QA_MCP_SERVERS", "demo-ui")
+    event = {"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": tool, "tool_use_id": "t1",
+             "tool_input": {"keys": ["down"]}, "cwd": str(state)}
+
+    # when
+    output = guard.handle(event, host)
+
+    # then
+    assert decision(output) == expected
+
+
 @pytest.mark.parametrize(("arguments", "description"), [
     ({"title": "t"}, "MCP write: mcp__provider__update_record"),
     ({"query": "UPDATE t SET a=1"}, "MCP SQL write via mcp__provider__update_record"),

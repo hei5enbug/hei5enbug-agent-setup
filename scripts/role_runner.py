@@ -33,7 +33,7 @@ from role_runner_evidence import (  # noqa: E402
 )
 from role_runner_hooks import exchange_hooks, guard_ready, heal_hooks, hooks_for_cwd, is_guard_hook  # noqa: E402
 from role_runner_prompt import capability_sentence, compose, compose_capability_prompt, compose_prompt  # noqa: E402
-from role_runner_qa_mcp import codex_server_flags, load_qa_servers, server_names  # noqa: E402
+from role_runner_qa_mcp import codex_server_flags, load_qa_servers, review_environment, server_names  # noqa: E402
 from role_runner_remote import load_plan, mailbox_environment, serving, worker_mailbox  # noqa: E402
 from role_runner_scratch import scratch_folder, snapshot_sources  # noqa: E402
 from role_runner_status import KIND_RUN, JobStatus, assignment_purpose  # noqa: E402
@@ -213,7 +213,7 @@ def run_codex(
         mailbox = scratch_mailbox(run, scratch)
         with serving(run, mailbox, scratch / "repo", sources, args.timeout) as service:
             stdout = run_child(run.target, command, prompt, cwd, args.timeout, scratch, getattr(args, "on_line", None),
-                               **mailbox_environment(mailbox))
+                               **review_environment(run.qa_servers, mailbox_environment(mailbox)))
         evidence = verify_codex(stdout, run.model, run.effort, sandbox_for(run), scratch, since_turn)
         return {**evidence, **(service.evidence() if service else {})}
 
@@ -269,7 +269,7 @@ def run_claude(args: argparse.Namespace, run: Run, prompt: str, cwd: str, mailbo
         mailbox = scratch_mailbox(run, scratch)
         with serving(run, mailbox, scratch / "repo", sources, args.timeout) as service:
             stdout = run_child(run.target, command, prompt, scratch.as_posix(), args.timeout, scratch,
-                               getattr(args, "on_line", None), **mailbox_environment(mailbox))
+                               getattr(args, "on_line", None), **review_environment(run.qa_servers, mailbox_environment(mailbox)))
         result, evidence = claude_outcome(run, stdout, command, claude_init(stdout), scratch, session)
         return result, {**evidence, **(service.evidence() if service else {})}
 

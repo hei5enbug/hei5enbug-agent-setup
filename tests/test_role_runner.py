@@ -87,6 +87,7 @@ with open(os.environ["FAKE_LOG"], "a") as log:
         "guard_env": {{name: os.environ.get(name) for name in ("HEI5ENBUG_APPROVAL_GUARD", "CLAUDE_PLUGIN_OPTION_APPROVAL_GUARD")}},
         "sql_additions": os.environ.get("HEI5ENBUG_SQL_ADDITIONS"),
         "passed": os.environ.get("DEMO_PASSTHROUGH"),
+        "qa_servers": os.environ.get("HEI5ENBUG_QA_MCP_SERVERS"),
         "source_copy": {{file.name: file.read_text() for file in source_copy.glob("demo*.txt")}} if source_copy else {{}},
     }}) + "\\n")
 
@@ -4515,6 +4516,7 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertNotIn("mcp_servers.demo-ui.enabled=false", argv)
         self.assertIn('default_permissions="role-runner-scratch"', argv)
         self.assertEqual(["demo-ui"], self.status(codex)["qa_mcp"])
+        self.assertEqual("demo-ui", self.logged()["qa_servers"])
 
         # Given
         self.log.unlink(missing_ok=True)
@@ -4539,6 +4541,18 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertIn("mcp__demo-ui__*", rules)
         self.assertNotIn("mcp__*", rules)
         self.assertEqual(["demo-ui"], self.status(claude)["qa_mcp"])
+        self.assertEqual("demo-ui", self.logged()["qa_servers"])
+
+        # Given
+        self.log.unlink(missing_ok=True)
+
+        # When
+        plain = self.run_runner("scout", config={"turns": [{"model": "gpt-6-luna", "effort": "high"}]},
+                                extra_env={"HEI5ENBUG_QA_MCP_SERVERS": "demo-ui"})
+
+        # Then
+        self.assertEqual(0, plain.returncode, plain.stderr)
+        self.assertIsNone(self.logged()["qa_servers"])
 
     def test_qa_mcp는_qa가_아닌_역할과_기능을_종료_코드_2로_거부하고_qa를_가리킨다(self):
         """--qa-mcp를 qa 밖의 역할이나 기능에 주면 자식을 시작하지 않고 종료 코드 2로 끝나며, 메시지가 qa를 가리킨다."""
