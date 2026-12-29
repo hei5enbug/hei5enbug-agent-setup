@@ -11,7 +11,7 @@ from refresh_process import process_started_at
 CLAIMS_WAIT_SECONDS = 10.0
 START_TOLERANCE_SECONDS = 2.0
 START_TICK_SECONDS = 0.01
-TRANSIENT = frozenset({"already_running", "session_claimed"})
+TRANSIENT = frozenset({"already_running", "session_claimed", "agent_blocked", "herdr_send_stopped"})
 CURRENT_RUN: dict[str, str | None] = {"id": None}
 IDENTITY: dict = {}
 PINNED: dict[str, int] = {}

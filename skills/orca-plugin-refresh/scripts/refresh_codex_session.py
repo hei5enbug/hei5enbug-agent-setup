@@ -10,7 +10,7 @@ from typing import Mapping, Sequence
 
 import refresh_origin as origin
 import refresh_process as processes
-from refresh_core import HANDLE, SESSION_CONTEXT, RefreshError
+from refresh_core import HANDLE, HERDR, SESSION_CONTEXT, RefreshError, handle_in, herdr_marker_folder
 from refresh_install import CODEX_TURN_ENV, codex_home
 from refresh_orca import Orca
 from refresh_process import ProcessOs, find_session_process
@@ -180,23 +180,22 @@ def rollout_cwd(path: str) -> str | None:
 
 
 def marker_handles() -> dict[str, str]:
-    """Each Codex session marker's rollout path mapped to the Orca terminal handle that wrote it."""
+    """Each Codex session marker's rollout path mapped to the handle of the terminal that wrote it."""
     directory = SESSION_CONTEXT.marker_directory()
     found: dict[str, str] = {}
-    if directory is None:
-        return found
     try:
-        files = sorted(directory.glob("*.json"))
+        files = [(file, file.stem) for file in sorted(directory.glob("*.json"))] if directory is not None else []
+        files += [(file, HERDR + file.stem.replace("-", ":")) for file in sorted(herdr_marker_folder().glob("*.json"))]
     except OSError:
         return found
-    for file in files:
+    for file, handle in files:
         try:
             marker = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         path = marker.get("transcript_path") if isinstance(marker, dict) else None
-        if isinstance(marker, dict) and marker.get("host") == "codex" and isinstance(path, str) and HANDLE.fullmatch(file.stem):
-            found[path] = file.stem
+        if isinstance(marker, dict) and marker.get("host") == "codex" and isinstance(path, str) and HANDLE.fullmatch(handle):
+            found[path] = handle
     return found
 
 
@@ -266,7 +265,7 @@ def gate_sessions(error: RefreshError, environ: Mapping[str, str] = os.environ, 
     sessions: list[dict] = []
     own_rollout = None
     if error.code == "update_deferred_active_session":
-        handle = environ.get("ORCA_TERMINAL_HANDLE")
+        handle = handle_in(environ)
         handle = handle if isinstance(handle, str) and HANDLE.fullmatch(handle) else None
         thread = next((environ[name] for name in CODEX_TURN_ENV if environ.get(name)), None)
         own_rollout = next((path for path in rollouts if thread and Path(path).name.endswith(f"-{thread}.jsonl")), None)

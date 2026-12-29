@@ -2,16 +2,16 @@
 name: orca-plugin-refresh
 description: >-
   Update hei5enbug-agent-setup and any plugins the user names in Claude Code and Codex, then apply the installed
-  versions to running Orca agent sessions: reload or compact idle ones, queue commands into busy Claude Code ones
-  and ask where applying could disturb work, resume ones on an older CLI release or a replaced Codex plugin
+  versions to running agent sessions in Orca and Herdr: reload or compact idle ones, queue commands into busy Claude
+  Code ones and ask where applying could disturb work, resume ones on an older CLI release or a replaced Codex plugin
   folder, and ask about busy Codex sessions that hold back the Codex update. Use for requests to refresh or restart
-  running Orca sessions on a newer CLI release or to apply an installed update to them, even without the
+  running Orca or Herdr sessions on a newer CLI release or to apply an installed update to them, even without the
   skill's name; use apply-installed when installation is already done. Not for creating worktrees, reading
   terminals, or Orca browser work.
 compatibility: >-
   Requires macOS or Linux, Python 3.12+, and the user-scope hei5enbug-agent-setup plugin from the hei5enbug
   marketplace. The claude and codex CLIs read installed versions and update the installs. Applying to
-  sessions requires an Orca terminal and the Orca CLI.
+  sessions requires a running Orca with its CLI, or a running Herdr with `hc`.
 ---
 
 # Orca Plugin Refresh
@@ -19,7 +19,7 @@ compatibility: >-
 Use this English `SKILL.md` as the only executable source.
 
 This skill updates `hei5enbug-agent-setup` and the other plugins the user chose, then applies the installed
-versions to running Orca sessions without ending them. It never restarts a session or replaces a conversation,
+versions to running Orca and Herdr sessions without ending them. It never restarts a session or replaces a conversation,
 except for sessions eligible for automatic resume (step 3) and sessions the user approves (step 6).
 
 ## How an update reaches a running session
@@ -29,7 +29,7 @@ except for sessions eligible for automatic resume (step 3) and sessions the user
 | Skills, agents, and hooks | `/reload-plugins` reloads every plugin | A session with a replaced plugin folder is resumed |
 | Session instructions | `/compact` | `/compact`; the session loads them on its next turn |
 
-The plugin's session-start hook writes one marker per Orca terminal with the host, plugin directory, transcript
+The plugin's session-start hook writes one marker per Orca or Herdr terminal with the host, plugin directory, transcript
 path, and a digest of the executable instructions. Only the terminal's interactive session writes it; a child
 `claude -p` or `codex exec` started inside that terminal does not. When Orca's terminal record names no agent, the
 script treats the terminal as the marker's host only while that host's input line ends the screen, so a shell left
@@ -106,7 +106,8 @@ Before asking a question the script returns in `questions`, or running `decide`,
    the question tool as soon as the script returns, before any other report, then run `decide`. An `already_running` error means another process kept the typing lock for 30 seconds; run `apply` again. A host with an update error stays blocked while successful hosts
    can proceed. Before sending commands, `apply` resumes eligible sessions on older CLI releases or replaced Codex
    plugin folders. Before reporting an attempted resume, read `references/resume.md`.
-4. **Report every session.** Show the terminal suffix, host, worktree, status, completed actions, and detail:
+4. **Report every session.** Before reporting a session whose `app` is `herdr`, or an `apps` entry with `read: false`, read
+   `references/herdr.md`. Show the app, terminal, host, worktree, status, completed actions, and detail:
    - `done`: every needed action is confirmed. `already_current` means nothing was needed, and
      `fresh_session_loads_on_first_turn` marks a Codex session that never ran a turn. The note
      `empty_session_cleared` marks an empty Claude Code session that got `/clear`, and
@@ -177,7 +178,7 @@ Before asking a question the script returns in `questions`, or running `decide`,
 
 `--compact` defaults to `auto`, which compacts only stale sessions. Pass `--compact always` or `--compact never`
 only when the user explicitly asks for it. `plan` and `self-apply` are internal subcommands that the script uses
-itself; never run them by hand. Never send commands to Orca terminals by hand, except to finish a session the script
+itself; never run them by hand. Never send commands to terminals by hand, except to finish a session the script
 skipped: only with the user's approval for that session and after the checks in `references/manual-finish.md`
 (read it first), and record every result with `record-manual`. Never end a session except through `resume`, for one
 the user approved in this request, through the resume in `apply` or in the Codex install `decide` starts, through `decide` with the interrupt or the `end` answer, or by hand as `references/manual-finish.md`

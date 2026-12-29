@@ -2,7 +2,8 @@
 
 Read this before the first file change of a task in a session that runs in an Orca terminal, which
 `ORCA_TERMINAL_HANDLE` marks, and again before that task's final report. Keep the session's Orca worktree and tab
-named for its task, and remove the finished child worktrees it leaves behind.
+named for its task, and remove the finished child worktrees it leaves behind. In a Herdr terminal, follow "Tab title and
+cleanup" in [Herdr sessions](herdr-sessions.md#tab-title-and-cleanup), which names the parts of this file it uses.
 
 No hook or session writes a board status, a worktree comment, or the unread flag on its own; the user sets them, or
 approves such a write in a request, such as the resume note of `orca-session-cleanup`. The one exception is `completed` in "Cleanup when the task ends". Orca itself notifies the user when a session asks a question.

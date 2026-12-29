@@ -558,6 +558,7 @@ class Run:
         if branch == proof["target"]:
             raise Keep("base-branch", "it is the base branch", done=True)
         if path:
+            self.release(path)
             confirm_quiet({"path": path})
             check_contents(checkout)
             if not checkout_matches(checkout, oid, ref, common, identity):
@@ -567,11 +568,18 @@ class Run:
                                            "birth": item["birth"]}
                 self.save()
             repo.read("worktree", "remove", "--", path)
+            self.after_removal(path)
         if item.get("branch"):
             self.remove_branch(repo, branch, oid, proof, entry)
             entry.pop("branch_pending", None)
         entry.update(state="removed", done=True, reason=None, check=None)
         self.notice(entry, "removed", f"Removed {label}. Its work is in `{proof['base']}` at `{proof['commit']}`.")
+
+    def release(self, path: str) -> None:
+        """Free a Git worktree from the terminals an app shows in it, or keep it. Orca lists none for a Git-only worktree."""
+
+    def after_removal(self, path: str) -> None:
+        """Tidy what an app still shows for a removed Git worktree."""
 
     def scope(self, rows: list[dict]) -> set[str]:
         current = max((row for row in rows if row.get("path") and self.protects_cwd(row["path"])),
@@ -704,7 +712,10 @@ def main(argv: list[str]) -> int:
         return 1
     arm_watchdog(lock)
     try:
-        run = Run(state_path, time.monotonic() + shared.run_seconds() * 0.8, args.target)
+        kind = Run
+        if hook.runs_in_herdr():
+            from herdr_cleanup import HerdrRun as kind
+        run = kind(state_path, time.monotonic() + shared.run_seconds() * 0.8, args.target)
         run.run(close_terminals=args.close_terminals, discover_idle=args.discover_idle)
         if shared.retry_at(run.results) is not None:
             shared.schedule_recheck(state_path)

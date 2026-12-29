@@ -1,7 +1,8 @@
 # Orca worktree groups
 
 Read this before starting work in Orca on a task that changes more than one repository, and before a later session
-joins such a task. A group is every Orca worktree created for one ticket or issue, identified by its key or link, or
+joins such a task. When the app is Herdr, follow "Groups" in [Herdr sessions](herdr-sessions.md#groups) in place of the
+Orca commands here. A group is every Orca worktree created for one ticket or issue, identified by its key or link, or
 for the current request when there is none. Every worktree sits under its own repository's workspace, or under the Orca
 folder workspace the user names for the ticket, never under another repository's worktree; the ticket ties the group
 together, not Orca's lineage. A single-repository task follows [cross-repository work](cross-repository.md) alone.

@@ -94,7 +94,7 @@ JSON 객체 하나를 출력한다.
 
 매니페스트의 `repository`나 `homepage` 필드, 현재 저장소의 원격 주소, 기억에서 트래커를 가져오지 않는다.
 
-초안을 쓰기 전에 `orca status --json`이 접근 가능한 런타임을 보고하고 이 세션이 담당 플러그인의 저장소에서
+[어느 앱을 쓸지](../../instructions/cross-repository.ko.md#어느-앱을-쓸지)에 따라 Orca나 Herdr가 실행 중이고 이 세션이 담당 플러그인의 저장소에서
 작업 중이 아니면 [위임](references/delegation.ko.md)을 읽는다.
 이 참조는 2단계와 4~9단계를 그 저장소의 세션에 넘기거나, 이 세션으로 되돌린다.
 

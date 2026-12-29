@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Sequence
 
-from refresh_core import RefreshError
+from refresh_core import RefreshError, runs_in
 
 CTL_KERN = 1
 KERN_PROCARGS2 = 49
@@ -253,7 +253,7 @@ def scan_session_processes(handle: str, system: ProcessOs | None = None, host: s
             unreadable.append(pid)
             continue
         argv, env = args
-        if env.get("ORCA_TERMINAL_HANDLE") != handle or not interactive_agent(host, argv, env):
+        if not runs_in(env, handle) or not interactive_agent(host, argv, env):
             continue
         exe = system.exe_path(pid) or system.lsof_path(pid)
         found.append(SessionProcess(pid, tuple(argv), env, exe, host))
@@ -261,7 +261,7 @@ def scan_session_processes(handle: str, system: ProcessOs | None = None, host: s
 
 
 def find_session_process(handle: str, system: ProcessOs | None = None, host: str = "claude") -> SessionProcess | None:
-    """The interactive Claude Code process of an Orca terminal, matched on `ORCA_TERMINAL_HANDLE` in its own environment.
+    """The interactive Claude Code process of a terminal, matched on the terminal that its own environment names.
 
     A child started inside the terminal inherits the handle. It is ignored when its start-up environment names another entry
     point or when it runs in print mode, whose start-up environment still carries the parent's `cli`. More than one match is

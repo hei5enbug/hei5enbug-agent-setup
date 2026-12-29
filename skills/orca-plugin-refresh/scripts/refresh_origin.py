@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Callable, Iterator, Mapping
 
 import refresh_process as processes
-from refresh_core import HANDLE, SESSION_CONTEXT, RefreshError
+from refresh_core import HANDLE, RefreshError, handle_in, read_marker
 
 STALE_SECONDS = 24 * 3600
 START_TOLERANCE_SECONDS = 2.0
@@ -130,12 +130,7 @@ def last_prompt_at(path: str | Path | None, host: str) -> float | None:
 
 
 def marker_for(handle: str) -> dict | None:
-    directory = SESSION_CONTEXT.marker_directory()
-    try:
-        marker = json.loads((directory / f"{handle}.json").read_text(encoding="utf-8")) if directory else None
-    except (OSError, ValueError):
-        return None
-    return marker if isinstance(marker, dict) else None
+    return read_marker(handle)
 
 
 def sole_process(path: str, held: Mapping[str, list[int]], system: processes.ProcessOs) -> dict | None:
@@ -160,7 +155,7 @@ def agent_origin(pid: int, system: processes.ProcessOs, names: Mapping[int, str]
     for ancestor in processes.ancestor_pids(system, pid):
         host = Path(names.get(ancestor, "")).name
         args = system.read_args(ancestor) if host in ("claude", "codex") else None
-        handle = args[1].get("ORCA_TERMINAL_HANDLE") if args else None
+        handle = handle_in(args[1]) if args else None
         if args and isinstance(handle, str) and HANDLE.fullmatch(handle) and processes.interactive_agent(host, args[0], args[1]):
             return {"handle": handle, "host": host, "via": "process_chain", "pid": ancestor}
     return None

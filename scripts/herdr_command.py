@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Iterator, Sequence
 from typing import NamedTuple
+
+from herdr_core import template_command
 
 PROGRAMS = frozenset({"hc", "herdr-app"})
 VALUE_OPTIONS = {
@@ -20,11 +23,17 @@ FLAGS = {
     "exec": frozenset({"--json", "-i", "--stdin", "-h", "--help"}),
 }
 RUNNERS = frozenset(FLAGS)
+NAMED = re.compile(r"(?<![\w-])(?:hc|herdr-app)(?![\w-])")
+
+
+def names_herdr(text: str) -> bool:
+    return NAMED.search(text) is not None
 
 
 class Call(NamedTuple):
     """One `hc` or `herdr-app do` call. `argv` is the program it starts, or None when it starts none; `readable` is False
-    when an option before the program is not known, so the program cannot be told."""
+    when an option before the program is not known or a template names no readable command, so the program cannot be told.
+    `line` marks an `argv` that is one quoted shell command."""
 
     program: str
     action: str
@@ -32,6 +41,7 @@ class Call(NamedTuple):
     operands: tuple[str, ...] = ()
     argv: tuple[str, ...] | None = None
     readable: bool = True
+    line: bool = False
 
     def values(self, name: str) -> list[str]:
         return [value for key, value in self.options if key == name and value is not None]
@@ -56,9 +66,7 @@ class Call(NamedTuple):
         """The words that run: a single quoted string is a shell command."""
         if not self.argv:
             return None
-        if self.program == "hc" and len(self.argv) == 1:
-            return ("sh", "-c", self.argv[0])
-        return self.argv
+        return ("sh", "-c", self.argv[0]) if self.line else self.argv
 
 
 def _options(words: Sequence[str], action: str, leading: bool) -> tuple[list, list[str], bool]:
@@ -125,7 +133,15 @@ def _app_call(words: Sequence[str]) -> Call:
         argv, readable = None, False
     options = tuple((f"--{key}", value if isinstance(value, str) else json.dumps(value))
                     for key, value in fields.items() if key != "argv")
-    return Call("herdr-app", action, options, (), tuple(argv) if argv else None, readable)
+    return from_template(Call("herdr-app", action, options, (), tuple(argv) if argv else None, readable))
+
+
+def from_template(call: Call) -> Call:
+    """The call with the command of the template it names in place of the name and its task."""
+    command = template_command(call.argv[0]) if call.argv and call.readable else None
+    if command is None:
+        return call
+    return call._replace(argv=tuple(command) or None, readable=bool(command), line=False)
 
 
 def parse(words: Sequence[str]) -> Call | None:
@@ -143,7 +159,8 @@ def parse(words: Sequence[str]) -> Call | None:
     action = words[index]
     options, operands, readable = _options(words[index + 1:], action, action in RUNNERS)
     if action in RUNNERS:
-        return Call(program, action, tuple(options), (), tuple(operands) if operands else None, readable)
+        call = Call(program, action, tuple(options), (), tuple(operands) if operands else None, readable, len(operands) == 1)
+        return from_template(call) if action == "run" else call
     return Call(program, action, tuple(options), tuple(operands))
 
 
@@ -159,9 +176,7 @@ def unwrap(words: Sequence[str]) -> list[str] | None:
 def shell_line(words: Sequence[str]) -> str | None:
     """The one quoted string that `hc run` or `hc exec` hands to a shell, or None for any other call."""
     call = parse(words)
-    if call is None or call.program != "hc" or not call.readable or not call.argv or len(call.argv) != 1:
-        return None
-    return call.argv[0]
+    return call.argv[0] if call is not None and call.readable and call.argv and call.line else None
 
 
 def unreadable(words: Sequence[str]) -> bool:

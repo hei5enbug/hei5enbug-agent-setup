@@ -193,7 +193,7 @@ def herdr_wrapped(command: str, cwd: Path) -> tuple[str, Path] | None:
         raise PushResolutionError("Run the push on this machine, where its checkout and evidence can be read.")
     if segments[0].redirects or call.values("--env") or any(_expands(raw) for raw in segments[0].raw):
         raise PushResolutionError("Run the push from its checkout with a literal git command.")
-    inner = call.argv[0] if len(call.argv) == 1 else shlex.join(call.argv)
+    inner = call.argv[0] if call.line else shlex.join(call.argv)
     return inner, cwd / Path(call.folder).expanduser() if call.folder else cwd
 
 

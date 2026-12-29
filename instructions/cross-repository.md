@@ -1,16 +1,29 @@
 # Cross-repository work
 
 Read this before changing files in a Git repository other than the working repository, the one that holds the
-session's working directory, before starting an agent session in Orca, and before messaging another agent session.
+session's working directory, before starting an agent session, and before messaging another agent session.
 Reading another repository needs none of it.
 
 Make the change in a worktree of the target repository on this task's branch, never in a checkout on another branch,
 such as a main clone on the default branch, which may hold other work. Whoever makes the change follows the target
 repository's instructions, hooks, and branch rules.
 
+## Which app
+
+Start, message, and hand off to sessions in the app this session runs in, also when the other app is open. An app the user
+names wins.
+
+| Environment | App |
+|---|---|
+| Only `ORCA_TERMINAL_HANDLE` is set | Orca |
+| Only `HC_TERMINAL_ID` is set | Herdr |
+| Both or neither | The `app` that `python3 <Source directory>/scripts/session_app.py` prints. `null` means neither runs: follow "Without Orca or Herdr". |
+
+When the app is Herdr, read [Herdr sessions](herdr-sessions.md) and use its commands in place of every `orca` command below.
+
 ## Orca worktree
 
-Use the Orca CLI when `orca status --json` reports a reachable runtime. For a flag this file does not give, run
+Use the Orca CLI when the app is Orca. For a flag this file does not give, run
 `orca skills get orca-cli` once. Before starting work in Orca on a task that changes more than one repository, or
 joining such a task, read [Orca worktree groups](orca-groups.md).
 
@@ -203,9 +216,9 @@ repository's worktree, also in a task that changes several repositories; the tic
   `text` or `unknown`, leave the input untouched and report it. A suggestion is never consent or proof of completion.
 - Judge a reply by its last message and status line, never by its task list, which can stay stale.
 
-## Without Orca
+## Without Orca or Herdr
 
-When the Orca CLI or runtime is unavailable, ask once whether to use a plain Git worktree. On approval, choose the
+When neither Orca nor Herdr is available, ask once whether to use a plain Git worktree. On approval, choose the
 branch as in step 2, and pick a path outside every existing checkout. Run
 `git -C <target> worktree add -b <branch> <path> <base>` for a new branch, or
 `git -C <target> worktree add <path> <branch>` for one that exists locally or on `origin`. Read the target's

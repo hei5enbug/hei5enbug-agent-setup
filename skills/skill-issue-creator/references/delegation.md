@@ -1,8 +1,11 @@
 # Delegation
 
-Rules for handing the issue to a session in the owning plugin's repository. Read this before drafting when
-`orca status --json` reports a reachable runtime and this session is not working in that repository. The handoff
-sends drafting, the duplicate search, filing, and verification away, so the original session returns to its task.
+Rules for handing the issue to a session in the owning plugin's repository. Read this before drafting when Orca or Herdr
+runs and this session is not working in that repository. The handoff sends drafting, the duplicate search, filing, and
+verification away, so the original session returns to its task.
+
+Take the app from [Which app](../../../instructions/cross-repository.md#which-app). When it is Herdr, apply the table in
+"In Herdr" at the end of this file in place of each Orca command below.
 
 ## Decide
 
@@ -63,6 +66,18 @@ When you receive the report, relay the issue result and the details of any kept 
 
 Run `skill-issue-creator` from step 2 on, with the transcript file as the source of user messages. Ask the user in this
 session. When the workflow ends, follow "Report back".
+
+## In Herdr
+
+Start, message, and report as [Herdr sessions](../../../instructions/herdr-sessions.md) says.
+
+| Orca step | In Herdr |
+|---|---|
+| The owning repository and its workspace | A clone that holds a manifest naming the plugin: the `cwd` of a live terminal in `hc ls --json`, or a clone this session already knows. When neither gives one, file the issue in this session. |
+| The first agent terminal of `<host>` in the workspace | The first terminal in `hc ls --json` whose `agent` is `<host>` and whose `cwd` is in that clone or one of its worktrees |
+| The marker's `transcript_path` and the original terminal handle | `transcript_path` and `terminal` from `python3 <Source directory>/scripts/session_app.py` |
+| A queued message | A delivered message. When it is not delivered, file the issue in this session. |
+| Waiting for the report in the mailbox | Continue working; the report arrives as input |
 
 ## Report back
 

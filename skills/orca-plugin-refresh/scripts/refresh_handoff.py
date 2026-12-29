@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from typing import Callable
 
-from refresh_core import now
+from refresh_core import is_herdr, now, shown_terminal
 from refresh_probe import DRAFT_UNJUDGED, PROBE_KEPT, PROBE_LEFT, PROBE_UNJUDGED
 from refresh_questions import question_record
 from refresh_sessions import held_input_path, read_marker, transcript_size
@@ -13,11 +13,12 @@ from refresh_sessions import held_input_path, read_marker, transcript_size
 def public(entry: dict) -> dict:
     keys = ("host", "title", "worktree", "status", "detail", "completed", "actions", "planned", "compact_reason", "note", "initiator",
             "ready_signal", "input", "release", "host_release_outdated", "plugin_load", "orphaned", "resume_check",
-            "exit_late", "exit_state", "terminal_handle", "resume_line", "probe_position", "queued", "continue_prompt")
+            "exit_late", "exit_state", "terminal_handle", "resume_line", "probe_position", "queued", "continue_prompt", "previous_terminal")
     view = {key: entry.get(key) for key in keys if entry.get(key) not in (None, [], False)}
     if entry.get("detail") in {"plugin_load_error", "codex_plugin_folder_replaced"} or entry.get("host_release_outdated"):
         view["resume_approval_needed"] = True
-    view["terminal"] = f"…{entry['handle'][-6:]}"
+    view["terminal"] = shown_terminal(entry["handle"])
+    view["app"] = "herdr" if is_herdr(entry["handle"]) else "orca"
     if entry.get("detail") in {DRAFT_UNJUDGED, PROBE_LEFT, PROBE_UNJUDGED}:
         view["terminal_handle"] = entry["handle"]
     return view
@@ -107,7 +108,7 @@ def follow_item(entry: dict, mode: str, handed: float) -> dict:
     draft = {key: entry[key] for key in ("held_input_run", "outcome", "restore_started")} if entry.get("held_input_run") else {}
     return ({key: entry.get(key) for key in ("handle", "host", "actions", "planned", "title", "worktree", "compact_reason", "detail", "probe_before",
                                              "screen_identified", "input", "ready_signal", "release", "host_release_outdated", "orphaned")}
-            | {key: entry[key] for key in ("completed", "note", "compact_after_resume", "probe_position", "queued", "queued_at", "queue_transcript", "queue_offset",
+            | {key: entry[key] for key in ("completed", "note", "compact_after_resume", "probe_position", "queued", "queued_at", "queue_transcript", "queue_offset", "previous_terminal",
                                            "keep_unrestorable_input", "owes_continue", "compact_while_owing", "probe_cleanup_failure") if entry.get(key)}
             | ({"retry_busy_queue": True} if retry_queue else {})
             | {"compact_mode": mode, "deferred_at": handed, **point, **draft})

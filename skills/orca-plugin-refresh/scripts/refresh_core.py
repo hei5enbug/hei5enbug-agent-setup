@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
+import importlib
 import importlib.util
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from contextlib import contextmanager
@@ -28,6 +31,7 @@ SESSIONS_LOCK_WAIT_SECONDS = 30.0
 HOST_COMMAND_TIMEOUT = 180.0
 FOLLOW_UP_SECONDS = 6 * 60 * 60
 SUBCOMMAND_WORDS = 3
+HERDR = "herdr:"
 
 
 class RefreshError(Exception):
@@ -69,12 +73,67 @@ SESSION_CONTEXT = load_plugin_script("session_context")
 CODEX_HOOK_TRUST = load_plugin_script("codex_hook_trust")
 
 
-def read_marker(handle: str) -> dict | None:
+def load_shared(name: str):
+    """A module of the plugin's `scripts` folder, imported under its own name."""
+    folder = str(PLUGIN_ROOT / "scripts")
+    if folder not in sys.path:
+        sys.path.append(folder)
+    return importlib.import_module(name)
+
+
+def is_herdr(handle: object) -> bool:
+    return isinstance(handle, str) and handle.startswith(HERDR)
+
+
+def herdr_address(handle: str) -> str:
+    """The terminal address in a Herdr handle, `herdr:<core>:<address>:<creation time>`."""
+    return handle.split(":")[2]
+
+
+def shown_terminal(handle: str) -> str:
+    """The terminal as reports name it: the suffix of an Orca handle, the address of a Herdr one."""
+    return herdr_address(handle) if is_herdr(handle) else f"…{handle[-6:]}"
+
+
+def herdr_marker_folder() -> Path:
+    return plugin_state_path() / "herdr-terminals"
+
+
+def handle_in(env: dict[str, str]) -> str | None:
+    """The handle of the terminal that a process environment names: the Orca one, else the newest Herdr marker's."""
+    handle = env.get("ORCA_TERMINAL_HANDLE")
+    if handle or not env.get("HC_TERMINAL_ID"):
+        return handle
+    found = sorted(herdr_marker_folder().glob(f"{herdr_core_key(env)}-{env['HC_TERMINAL_ID']}-*.json"), key=lambda path: path.stat().st_mtime)
+    return HERDR + found[-1].stem.replace("-", ":") if found else None
+
+
+def herdr_core_key(env: dict[str, str]) -> str:
+    return hashlib.sha256(str(Path(env.get("HC_TERMINAL_SOCKET", "")).resolve()).encode()).hexdigest()[:16]
+
+
+def runs_in(env: dict[str, str], handle: str) -> bool:
+    """Whether a process environment names the terminal of the handle."""
+    if not is_herdr(handle):
+        return env.get("ORCA_TERMINAL_HANDLE") == handle
+    return env.get("HC_TERMINAL_ID") == herdr_address(handle) and herdr_core_key(env) == handle.split(":")[1]
+
+
+def marker_file(handle: str) -> Path | None:
+    if not HANDLE.fullmatch(handle):
+        return None
+    if is_herdr(handle):
+        return herdr_marker_folder() / f"{handle.removeprefix(HERDR).replace(':', '-')}.json"
     directory = SESSION_CONTEXT.marker_directory()
-    if directory is None or not HANDLE.fullmatch(handle):
+    return directory / f"{handle}.json" if directory is not None else None
+
+
+def read_marker(handle: str) -> dict | None:
+    path = marker_file(handle)
+    if path is None:
         return None
     try:
-        payload = json.loads((directory / f"{handle}.json").read_text(encoding="utf-8"))
+        payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
     return payload if isinstance(payload, dict) else None
@@ -103,9 +162,10 @@ def command_name(argv: Sequence[str]) -> str:
     return " ".join(words)
 
 
-def run(argv: Sequence[str], *, timeout: float = 60.0, check: bool = True, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+def run(argv: Sequence[str], *, timeout: float = 60.0, check: bool = True, cwd: Path | None = None,
+        env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     try:
-        result = subprocess.run(list(argv), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout, check=False, cwd=cwd)
+        result = subprocess.run(list(argv), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout, check=False, cwd=cwd, **({"env": env} if env is not None else {}))
     except subprocess.TimeoutExpired as error:
         raise RefreshError("command_timeout", f"{command_name(argv)} did not finish in {int(timeout)} seconds.") from error
     except OSError as error:

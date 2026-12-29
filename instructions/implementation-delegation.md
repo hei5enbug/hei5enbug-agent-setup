@@ -106,8 +106,8 @@ calls before every edit.
 An assigned worker executes its task directly and never acts as a coordinator.
 
 - Reuse persistent structures that fit, including generic tables and JSON fields for data or record links. If none fits
-  and the assignment names no addition, ask the coordinator before editing. Explain why each candidate falls short,
-  propose a new design (kind, location, and type), and await the decision. Use `orca orchestration ask` in Orca.
+  and the assignment names no addition, ask the coordinator before editing. Say why each candidate falls short,
+  propose a new design (kind, location, and type), and await the decision. Use `orca orchestration ask` or a Herdr message.
   Before a named addition (identifier or kind, location, and type), read the [Reuse check](implementation-execution.md).
 - Never prepare a plan, start a planning or design workflow, request plan review or independent validation, or
   start another agent.

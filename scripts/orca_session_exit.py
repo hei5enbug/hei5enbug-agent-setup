@@ -119,12 +119,22 @@ def clean_finished_goal(handle: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="End the agent in the current Orca terminal after its turn.")
+    parser = argparse.ArgumentParser(description="End the agent in the current Orca or Herdr terminal after its turn.")
     parser.add_argument("--handoff-owned", action="store_true")
     parser.add_argument("--goal-finished", action="store_true")
     parser.add_argument("--run", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     handle = os.environ.get("ORCA_TERMINAL_HANDLE")
+    if os.environ.get("HC_TERMINAL_ID"):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import session_app
+
+        if session_app.current() == "herdr":
+            handle = os.environ["HC_TERMINAL_ID"]
+            if args.run:
+                from herdr_session_exit import exit_agent as exit_herdr_agent
+
+                return 0 if exit_herdr_agent(handle, args.handoff_owned) else 1
     if handle and args.run:
         if exit_agent(handle, args.handoff_owned and not args.goal_finished):
             if args.goal_finished:

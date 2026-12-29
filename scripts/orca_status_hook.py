@@ -1,6 +1,7 @@
 """Handle held Orca mail, workspace names, tab title reminders, and cleanup.
 
-Workspace and terminal management runs only in an Orca terminal, for the main session.
+Workspace and terminal management runs only in an Orca terminal, for the main session. In a Herdr terminal,
+`herdr_status.py` handles the same events with the same state file.
 
 - At the session's first prompt (UserPromptSubmit), it closes never-used shell terminals beside its own terminal.
 - After a session's Bash command that creates a worktree (`orca worktree create`, `orca orchestration worker-start`) or
@@ -25,7 +26,8 @@ import os
 import sys
 
 if (__name__ == "__main__" and len(sys.argv) == 1
-        and not (os.environ.get("ORCA_TERMINAL_HANDLE") or os.environ.get("ORCA_CLI_COMMAND"))):
+        and not (os.environ.get("ORCA_TERMINAL_HANDLE") or os.environ.get("ORCA_CLI_COMMAND")
+                 or os.environ.get("HC_TERMINAL_ID"))):
     raise SystemExit(0)
 
 import json
@@ -46,6 +48,7 @@ import hook_runtime  # noqa: E402
 import language_guard  # noqa: E402
 import orca_cleanup_state  # noqa: E402
 import orca_terminal_cleanup  # noqa: E402
+import session_app  # noqa: E402
 from orca_cleanup_state import option_values  # noqa: E402
 from orca_workspace_name import repository_label  # noqa: E402
 from orca_placement_hook import NAME_SEPARATOR, branch_name, orca_arguments  # noqa: E402
@@ -129,6 +132,7 @@ class State:
     git_stage: int = 0
     agents: list[dict] = field(default_factory=list)
     terminals: list[dict] = field(default_factory=list)
+    spaces: list[dict] = field(default_factory=list)
     cwd: str | None = None
     checked_workspace: list[str] | None = None
     checked_path: str | None = None
@@ -156,7 +160,7 @@ class State:
         state.fired = {item for item in fired if isinstance(item, str)} if isinstance(fired, list) else set()
         if isinstance(data.get("tab_title"), str):
             state.tab_title = data["tab_title"]
-        for name in ("creates", "agents", "terminals", "git_items"):
+        for name in ("creates", "agents", "terminals", "spaces", "git_items"):
             if isinstance(data.get(name), list):
                 setattr(state, name, [item for item in data[name] if isinstance(item, dict)])
         if isinstance(data.get("cwd"), str):
@@ -190,6 +194,7 @@ class State:
             "git_stage": self.git_stage,
             "agents": self.agents,
             "terminals": self.terminals,
+            "spaces": self.spaces,
             "cwd": self.cwd,
             "checked_workspace": self.checked_workspace,
             "checked_path": self.checked_path,
@@ -419,8 +424,12 @@ def evaluate(turns: list[Turn], state: State, cwd: object) -> str | None:
     return None
 
 
+def runs_in_herdr() -> bool:
+    return bool(os.environ.get("HC_TERMINAL_ID")) and session_app.current() == "herdr"
+
+
 def applies(event: object) -> bool:
-    if not os.environ.get("ORCA_TERMINAL_HANDLE"):
+    if not os.environ.get("ORCA_TERMINAL_HANDLE") and not os.environ.get("HC_TERMINAL_ID"):
         return False
     if os.environ.get("HEI5ENBUG_ASSIGNED_ROLE") or os.environ.get("HEI5ENBUG_PARENT_SESSION"):
         return False
@@ -546,13 +555,27 @@ def name_created_worktree(event: dict, state: State, recorded: tuple[str, list[d
     return update_name(worktree, run) if state.save() else None
 
 
-def cleanup_step(name: str, event: dict, state: State, stage_ended: bool = False) -> tuple[str | None, str | None]:
+def json_objects(text: str) -> list[dict]:
+    """Each JSON object that a command printed on a line of its own, or as its whole output."""
+    found = []
+    for part in [text, *text.splitlines()]:
+        try:
+            value = json.loads(part)
+        except ValueError:
+            continue
+        if isinstance(value, dict):
+            found.append(value)
+    return found
+
+
+def cleanup_step(name: str, event: dict, state: State, stage_ended: bool = False,
+                 herdr: bool = False) -> tuple[str | None, str | None]:
     """Start due worktree or shell cleanup and return the worktree notices for the user and the next prompt.
 
     A run also starts at once after a successful stage-ending Git command, without waiting for the turn to end.
     """
     close_terminals = name == "Stop" and any(not row.get("keep") for row in state.terminals)
-    discover_idle = name == "Stop" and bool(event.get("session_id"))
+    discover_idle = name == "Stop" and bool(event.get("session_id")) and not herdr
     if state.path is None or not (state.creates or state.git_items or discover_idle or close_terminals):
         return None, None
     cwd = event.get("cwd")
@@ -563,7 +586,7 @@ def cleanup_step(name: str, event: dict, state: State, stage_ended: bool = False
     items = state.creates + [item for item in state.git_items if item["seq"] <= state.git_stage]
     if (
         (name in ("Stop", "UserPromptSubmit") or stage_ended)
-        and os.environ.get(ORCA_TERMINAL_MARKER)
+        and (herdr or os.environ.get(ORCA_TERMINAL_MARKER))
         and (discover_idle or close_terminals or orca_cleanup_state.needs_run(items, len(state.agents), results))
     ):
         orca_cleanup_state.start_run(state.path, close_terminals=close_terminals, discover_idle=discover_idle)
@@ -576,8 +599,8 @@ def cleanup_step(name: str, event: dict, state: State, stage_ended: bool = False
     if user or context:
         state.save()
     return (
-        orca_cleanup_state.notice_line(user) if user else None,
-        orca_cleanup_state.notice_line(context) if context else None,
+        orca_cleanup_state.notice_line(user, herdr) if user else None,
+        orca_cleanup_state.notice_line(context, herdr) if context else None,
     )
 
 
@@ -598,8 +621,10 @@ def handle_stop(event: dict, state: State) -> dict | None:
     if not turns:
         return None
     reason = evaluate(turns, state, event.get("cwd"))
-    if not reason:
-        return None
+    return stop_output(reason) if reason else None
+
+
+def stop_output(reason: str) -> dict:
     if language_guard.detect_host() == "claude":
         return {"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": reason}}
     return {"decision": "block", "reason": reason}
@@ -647,11 +672,16 @@ def handle(event: object) -> dict | None:
     name = event.get("hook_event_name")
     if name not in ("Stop", "PreToolUse", "PostToolUse", "UserPromptSubmit"):
         return None
+    handler = handle_event
+    if runs_in_herdr():
+        import herdr_status
+
+        handler = herdr_status.handle_event
     path = status_path(event.get("session_id"))
     if path is None:
-        return handle_event(name, event, State(None))
+        return handler(name, event, State(None))
     with orca_cleanup_state.status_lock(path):
-        return handle_event(name, event, State.read(path))
+        return handler(name, event, State.read(path))
 
 
 def handle_event(name: str, event: dict, state: State) -> dict | None:
@@ -691,13 +721,18 @@ def terminal_action(verb: str, target: str) -> int:
     if not session:
         return stopped(verb, "this shell has no session link, so no terminal record can be matched to a session")
     if not applies({}):
-        return stopped(verb, "the Orca status hook is not active in this environment")
+        return stopped(verb, "the worktree status hook is not active in this environment")
     path = status_path(session.partition(":")[2])
     if path is None:
         return stopped(verb, "the session has no status file")
     with orca_cleanup_state.status_lock(path):
         state = State.read(path)
         first = verb == "close-first"
+        if runs_in_herdr():
+            import herdr_status
+
+            reason = herdr_status.terminal_action(verb, target, state)
+            return 0 if reason is None else stopped(verb, reason)
         record = owned_record(state, target, first)
         if record is None:
             if first:

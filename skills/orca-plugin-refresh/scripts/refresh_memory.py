@@ -22,6 +22,7 @@ import refresh_sessions as sessions
 from refresh_composer import read_claude_draft
 from refresh_core import HANDLE, RefreshError, claude_session_id, exclusive, now, plugin_state_path, read_marker, run, state_root
 from refresh_dialog import dialog_open
+from refresh_herdr import Apps, connect, own_handle
 from refresh_host_record import message_content, plain_text, record_state
 from refresh_orca import Orca
 from refresh_mcp import mcp_commands, safe_resume_line
@@ -489,11 +490,12 @@ def command_memory_sweep(mode: str, initiator: str, origin_session: str, *, lock
                 return
             fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with exclusive("memory-sweep") if lock_fd is None else nullcontext():
-            orca = orca if orca is not None else Orca()
+            orca = orca if orca is not None else connect(Orca)
+            own = own_handle()
             candidates = []
             for terminal in orca.terminals():
                 handle = terminal.get("handle")
-                if not isinstance(handle, str) or not HANDLE.fullmatch(handle) or handle == initiator:
+                if not isinstance(handle, str) or not HANDLE.fullmatch(handle) or handle in (initiator, own):
                     continue
                 if ((sessions.marker_host(terminal) or sessions.agent_host(terminal)) == "claude"
                         and claude_session_id(read_marker(handle)) != origin_session):
@@ -505,6 +507,8 @@ def command_memory_sweep(mode: str, initiator: str, origin_session: str, *, lock
                 rows = orca_agent_rows(orca) if check is None else {}
             except RefreshError:
                 rows = {}
+            if isinstance(orca, Apps):
+                rows = {**rows, **orca.agent_rows()}
             try:
                 children = process_children() if measurements is None else {}
             except RefreshError:

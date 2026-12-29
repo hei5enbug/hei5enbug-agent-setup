@@ -173,10 +173,14 @@ def test_예약_모델_승인은_Herdr_실행에도_적용하고_다른_에이�
     ("hc run hc send t3 done", True),
     ('sh -c "hc send --force t3 yes"', True),
     ('hc send t3 "done"', False),
+    ("hc send t1 approve", True),
+    ("hc send $HC_TERMINAL_ID approve", True),
+    ("env -u HC_TERMINAL_ID hc send t3 approve", True),
+    ("HC_TERMINAL_ID= hc send t3 approve", True),
     ('hc send t3 "run hc keys t3 enter"', False),
 ])
 def test_다른_에이전트의_확인_창에_답할_수_있는_전송은_막는다(herdr, command, denied):
-    """상태를 보고하는 터미널의 키 입력, 강제 전송, 보낸 이를 숨기는 전송은 막고 일반 전송은 통과시킨다."""
+    """상태를 보고하는 터미널의 키 입력, 강제 전송, 자기 자신에게 보내거나 보낸 이를 숨기는 전송은 막고 일반 전송은 통과시킨다."""
     # given / when
     reason = herdr_send_guard.denial(command)
     # then

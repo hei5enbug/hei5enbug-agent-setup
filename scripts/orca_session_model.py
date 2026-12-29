@@ -31,6 +31,11 @@ REASON = (
     "`--model <id> --effort <level>` to the `claude` command, and "
     "`-m <id> -c model_reasoning_effort=\"<level>\"` to the `codex` command."
 )
+ORCA_OPTIONS = REASON.index("Pass `--model")
+HERDR_OPTIONS = (
+    "In `hc run`, in `argv` of `herdr-app do`, and in a Herdr template's `command`, pass `--model <id> --effort <level>` to "
+    "`claude` and `-m <id> -c model_reasoning_effort=\"<level>\"` to `codex`."
+)
 
 
 def reserved_family(model: str) -> str | None:
@@ -86,21 +91,21 @@ def codex_worker_text(registry: dict) -> str:
     )
 
 
-def reason(problem: str) -> str:
+def reason(problem: str, herdr: bool = False) -> str:
     registry = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
     pins = registry["pins"]
-    return REASON.format(
+    return (REASON[:ORCA_OPTIONS] + HERDR_OPTIONS if herdr else REASON).format(
         problem=problem, claude_worker=pins["claude-sonnet"], codex_worker=codex_worker_text(registry),
         claude_other=pins["claude-opus"], codex_other=pins["gpt-sol"],
     )
 
 
-def denial(models: list[str | None], event: dict) -> str | None:
+def denial(models: list[str | None], event: dict, herdr: bool = False) -> str | None:
     """Return why a session start may not run, given the model each start names (None for none), or None when it may."""
     approved: list[set[str]] = []
     for model in models:
         if model is None:
-            return reason("names no model")
+            return reason("names no model", herdr)
         family = reserved_family(model)
         if family is None:
             continue
@@ -109,5 +114,5 @@ def denial(models: list[str | None], event: dict) -> str | None:
 
             approved.append(approvals(event))
         if family not in approved[0]:
-            return reason(f"names `{model}`, which no explicit user request or verified answer approves")
+            return reason(f"names `{model}`, which no explicit user request or verified answer approves", herdr)
     return None

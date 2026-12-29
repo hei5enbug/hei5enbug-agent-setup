@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 import sys
 
 import herdr_command
@@ -19,9 +21,26 @@ KEYS = (
     "user which terminal waits and what it asks."
 )
 NESTED = (
-    "`hc send` inside a command that Herdr runs arrives without a sender tag, so the recipient cannot tell it from the "
-    "user's words. Run `hc send` directly from your own terminal."
+    "`hc send` inside a command that Herdr runs, or without `HC_TERMINAL_ID`, arrives without a sender tag, so the recipient "
+    "cannot tell it from the user's words. Run `hc send` directly from your own terminal."
 )
+
+
+SELF = (
+    "`hc send` to this session's own terminal arrives as if the user had typed it. Only the user types there."
+)
+UNTAGGED = re.compile(r"-u\s*HC_TERMINAL_ID\b|\bunset\s+(?:-v\s+)?HC_TERMINAL_ID\b|\bHC_TERMINAL_ID=|\benv\b[^|;&\n]*\s(?:-i|-|--ignore-environment)\s")
+OWN = frozenset({"$HC_TERMINAL_ID", "${HC_TERMINAL_ID}"})
+
+
+def own_terminal(target: str) -> bool:
+    address = os.environ.get("HC_TERMINAL_ID")
+    if not address:
+        return False
+    if target in OWN or target == address:
+        return True
+    record = None if re.fullmatch(r"t[0-9a-z]+", target) or "/" in target else herdr_core.terminal(target)
+    return record is not None and record.get("address") == address
 
 
 def reports_status(address: str | None) -> bool:
@@ -39,8 +58,10 @@ def denial(command: str) -> str | None:
         if call.program == "hc" and call.action == "send":
             if call.has("--force"):
                 return FORCED
-            if inside:
+            if inside or UNTAGGED.search(command):
                 return NESTED
+            if call.operands and own_terminal(call.operands[0]):
+                return SELF
         keys_to = None
         if call.program == "hc" and call.action == "keys":
             keys_to = call.operands[0] if call.operands else ""

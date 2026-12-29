@@ -39,7 +39,9 @@ import hook_runtime
 import orca_placement_memory
 import orca_reuse_guard
 import orca_session_model
+from herdr_core import in_terminal
 from orca_workspace_name import repository_label
+from herdr_command import names_herdr
 from required_checks_hook import ASSIGNMENT, WRAPPERS, command_of, segments_of
 from worktree_creation_form import (  # noqa: F401  (orca_arguments is imported from here by other hooks)
     git_worktree_add as recordable_git_add, is_worktree_create, orca_arguments, standalone_orca_create, workspace_need,
@@ -81,7 +83,7 @@ ENTER_REASON = (
     "Blocked: a worktree made with EnterWorktree is one the hooks never record, so the cleanup never finds it. "
     "Create it alone, with literal values: `git -C <repo> worktree add <path outside every checkout> -b <branch> "
     "<base>`, then work in that path. Use `orca worktree create ... --agent <host> --model <id> --effort <level> "
-    "--json` instead only when an agent session will run there. To continue in an existing worktree, call "
+    "--json` instead only when an agent session will run there in Orca; in Herdr, start it in that path. To continue in an existing worktree, call "
     "EnterWorktree with its `path`."
 )
 MAIN_CLONE_REASON = (
@@ -178,11 +180,20 @@ def started_models(arguments: list[str], pair: list[str]) -> list[str | None]:
     return [agent_command_model(words) for words in segments_of(command) if runs_agent_program(words)]
 
 
-def runs_agent_program(tokens: list[str]) -> bool:
+def agent_index(tokens: list[str]) -> int | None:
+    """Where a command line names the `claude` or `codex` it runs, or None when it runs neither."""
     index = 0
     while index < len(tokens) and (ASSIGNMENT.match(tokens[index]) or tokens[index] in WRAPPERS):
         index += 1
-    return index < len(tokens) and os.path.basename(tokens[index]) in AGENT_PROGRAMS
+    return index if index < len(tokens) and os.path.basename(tokens[index]) in AGENT_PROGRAMS else None
+
+
+def runs_agent_program(tokens: list[str]) -> bool:
+    return agent_index(tokens) is not None
+
+
+def in_app_terminal() -> bool:
+    return bool(os.environ.get("ORCA_TERMINAL_HANDLE")) or in_terminal()
 
 
 def routing_value(arguments: list[str], name: str) -> str:
@@ -502,8 +513,8 @@ def main_clone_rename_denial(tokens: list[str], cwd: str) -> str | None:
 
 
 def creates_worktree_through_host(raw: str) -> bool:
-    """Report whether `raw` is an EnterWorktree call, inside an Orca terminal, that creates a worktree."""
-    if not os.environ.get("ORCA_TERMINAL_HANDLE"):
+    """Report whether `raw` is an EnterWorktree call, inside an Orca or Herdr terminal, that creates a worktree."""
+    if not in_app_terminal():
         return False
     try:
         event = json.loads(raw)
@@ -700,9 +711,17 @@ def main() -> int:
     if "EnterWorktree" in raw and creates_worktree_through_host(raw):
         deny(ENTER_REASON)
         return 0
-    if "worktree" in raw and "add" in raw and os.environ.get("ORCA_TERMINAL_HANDLE"):
+    if "worktree" in raw and "add" in raw and in_app_terminal():
         command = command_of(raw)
         reason = command and git_add_denial(command, event_cwd(raw))
+        if reason:
+            deny(reason)
+            return 0
+    if names_herdr(raw):
+        import herdr_placement
+
+        command = command_of(raw)
+        reason = command and herdr_placement.denial(command, event_of(raw), MEMORY_REASON)
         if reason:
             deny(reason)
             return 0

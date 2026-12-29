@@ -12,7 +12,6 @@ from __future__ import annotations
 import importlib
 import json
 import os
-import re
 import sys
 import time
 from collections.abc import Callable
@@ -53,18 +52,25 @@ def names_reserved_model(raw: str) -> bool:
 
 
 def could_create_git_item(raw: str) -> bool:
-    return bool(os.environ.get("ORCA_USER_DATA_PATH") and os.environ.get("ORCA_TERMINAL_HANDLE")
+    return bool((os.environ.get("ORCA_USER_DATA_PATH") and os.environ.get("ORCA_TERMINAL_HANDLE")
+                 or os.environ.get("HC_TERMINAL_ID"))
                 and any(word in raw for word in ("worktree", "branch", "checkout", "switch")))
 
 
 def names_herdr(raw: str) -> bool:
-    return re.search(r"(?<![\w-])(?:hc|herdr-app)(?![\w-])", raw) is not None
+    import herdr_command
+
+    return herdr_command.names_herdr(raw)
+
+
+def could_place(raw: str) -> bool:
+    return any(word in raw for word in ("orca", "EnterWorktree", "worktree")) or names_herdr(raw)
 
 
 CHECKS = (
     Check("public_boundary_hook.py", "public_boundary_hook"),
     Check("required_checks_hook.py", "required_checks_hook"),
-    Check("orca_placement_hook.py", "orca_placement_hook", needs=("orca", "EnterWorktree", "worktree")),
+    Check("orca_placement_hook.py", "orca_placement_hook", prefilter=could_place),
     Check("orca_send_guard.py", "orca_send_guard", needs=("orca",)),
     Check("herdr_send_guard.py", "herdr_send_guard", needs=("hc", "herdr-app"), limit=5.0, prefilter=names_herdr),
     Check("reserved_cli_model.py", "reserved_cli_model", needs=("claude", "codex"), limit=2.5,

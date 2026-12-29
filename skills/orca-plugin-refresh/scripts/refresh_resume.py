@@ -7,7 +7,8 @@ from typing import Callable, Sequence
 import refresh_claims as claims
 import refresh_sessions as driver
 import refresh_codex_session as codex_session
-from refresh_core import HANDLE, RefreshError, claude_session_id, load_run, parse_time, update_run
+from refresh_core import HANDLE, RefreshError, claude_session_id, is_herdr, load_run, parse_time, shown_terminal, update_run
+from refresh_herdr import connect
 from refresh_host_record import record_state
 from refresh_orca import Orca
 from refresh_screen import codex_update_prompt, screen_host, screen_shape, shell_prompt_empty
@@ -51,7 +52,7 @@ def not_ready_reason(orca: Orca, entry: dict, live: dict[str, dict], sleep: Call
         sleep(driver.POLL_SECONDS)
     if reason:
         return reason
-    if entry["host"] == "codex":
+    if entry["host"] == "codex" or is_herdr(entry["handle"]):
         return None
     empty, _ = driver.line_empty(orca, entry["handle"], sleep=sleep)
     return None if empty else "unsent_input"
@@ -182,6 +183,8 @@ def end_and_resume(orca: Orca, entry: dict, state: dict, process: SessionProcess
     reason = not_ready_reason(orca, entry, live, sleep) if readiness is None else readiness(live)
     if reason:
         return {"status": "skipped", "detail": reason}
+    if is_herdr(handle) and orca.first_process(handle, process.pid):
+        return restart_in_herdr(orca, entry, state, process, line, session_id, system, sleep, reload)
     orca.send(handle, "/exit")
     late: dict = {}
 
@@ -198,6 +201,31 @@ def end_and_resume(orca: Orca, entry: dict, state: dict, process: SessionProcess
         return {**late, **confirm_codex_resume(orca, handle, process, session_id, system, sleep)}
     snapshot, sent_at = driver.read_marker(handle), time.time()
     orca.send(handle, line)
+    return confirm_claude_resume(orca, entry, state, process, session_id, system, sleep, reload, snapshot, sent_at, late)
+
+
+def restart_in_herdr(orca: Orca, entry: dict, state: dict, process: SessionProcess, line: str, session_id: str,
+                     system: ProcessOs | None, sleep: Callable[[float], None], reload: bool) -> dict:
+    """End an agent that is its Herdr terminal's first process, then resume it in a new terminal, which the entry names
+    from then on. The old terminal stays in Herdr's list as finished."""
+    old = entry["handle"]
+    orca.send(old, "/exit")
+    if not wait_for(lambda: orca.ended(old), EXIT_TIMEOUT + LATE_EXIT_TIMEOUT, sleep):
+        return {"status": "failed", "detail": "exit_timeout", "exit_state": "still_running", "terminal_handle": old, "resume_line": line}
+    sent_at = time.time()
+    try:
+        entry["handle"] = orca.restart(old, line)
+    except RefreshError as error:
+        return {"status": "failed", "detail": error.code, "terminal_handle": old, "resume_line": line}
+    moved = {"previous_terminal": shown_terminal(old)}
+    if entry["host"] == "codex":
+        return {**moved, **confirm_codex_resume(orca, entry["handle"], process, session_id, system, sleep)}
+    return confirm_claude_resume(orca, entry, state, process, session_id, system, sleep, reload, None, sent_at, moved)
+
+
+def confirm_claude_resume(orca: Orca, entry: dict, state: dict, process: SessionProcess, session_id: str, system: ProcessOs | None,
+                          sleep: Callable[[float], None], reload: bool, snapshot: dict | None, sent_at: float, late: dict) -> dict:
+    handle = entry["handle"]
     marker: dict | None = None
 
     def rewritten() -> bool:
@@ -206,15 +234,15 @@ def end_and_resume(orca: Orca, entry: dict, state: dict, process: SessionProcess
         return marker is not None
 
     if not wait_for(rewritten, MARKER_TIMEOUT, sleep):
-        return {"status": "failed", "detail": "resume_marker_missing"}
+        return {**late, "status": "failed", "detail": "resume_marker_missing"}
     if marker.get("source") != "resume" or session_id_of(marker) != session_id:
-        return {"status": "failed", "detail": "resume_session_mismatch"}
+        return {**late, "status": "failed", "detail": "resume_session_mismatch"}
     try:
         started = find_session_process(handle, system, entry["host"])
     except RefreshError:
         started = None
     if started is None:
-        return {"status": "failed", "detail": "resumed_process_missing"}
+        return {**late, "status": "failed", "detail": "resumed_process_missing"}
     after = {"release_after": release_of(started.exe), **late}
     if started.config_dir != process.config_dir:
         return finished(after, "failed", "config_dir_mismatch")
@@ -265,11 +293,11 @@ def resume_checked(orca: Orca, entry: dict, state: dict, live: dict[str, dict], 
 
 
 def resume_view(handle: str, entry: dict | None, result: dict) -> dict:
-    view = {"terminal": f"…{handle[-6:]}", "host": (entry or {}).get("host"), "worktree": (entry or {}).get("worktree"), **result}
+    view = {"terminal": shown_terminal(handle), "host": (entry or {}).get("host"), "worktree": (entry or {}).get("worktree"), **result}
     return {key: value for key, value in view.items() if value not in (None, [], False)}
 
 
-RESUME_CARRIED = ("note", "exit_late", "exit_state", "terminal_handle", "resume_line", "prompt_shape", "probe_position")
+RESUME_CARRIED = ("previous_terminal", "note", "exit_late", "exit_state", "terminal_handle", "resume_line", "prompt_shape", "probe_position")
 
 
 def record_resume(entry: dict, result: dict) -> None:
@@ -335,7 +363,7 @@ def resume_outdated(orca: Orca, sessions: Sequence[dict], state: dict, run_id: s
 
 WAITING_REASONS = frozenset({"busy", "background_task", "host_record_unavailable", "unsent_input", "input_unknown", "input_line_unreadable",
                              "probe_kept_interrupted", "probe_interrupted_check_input", "session_claimed",
-                             "terminal_orphaned", "terminal_unavailable", "orchestration_mail_pending"})
+                             "terminal_orphaned", "terminal_unavailable", "orchestration_mail_pending", "agent_blocked", "herdr_send_stopped"})
 
 
 def resume_deferred(orca: Orca, entry: dict, state: dict, system: ProcessOs | None, sleep: Callable[[float], None]) -> None:
@@ -368,7 +396,7 @@ def run_resume(run_id: str, handles: Sequence[str], orca: Orca | None = None, sy
         raise RefreshError("terminal_invalid", "Name each approved session with a valid --terminal handle.")
     claims.use_run(run_id)
     state = load_run(run_id)
-    orca = orca or Orca()
+    orca = orca or connect(Orca)
     requested = list(dict.fromkeys(handles))
     entries = {entry["handle"]: entry for entry in driver.plan_sessions(orca, state, "never", requested, system)}
     live = {item.get("handle"): item for item in orca.terminals()}
@@ -384,10 +412,12 @@ def run_resume(run_id: str, handles: Sequence[str], orca: Orca | None = None, sy
                 result = resume_session(orca, entry, state, live, system, sleep)
             except RefreshError as error:
                 result = {"status": "failed", "detail": error.code}
-        views.append((handle, resume_view(handle, entry, result)))
+        views.append(((entry or {}).get("handle", handle), resume_view((entry or {}).get("handle", handle), entry, result)))
 
     def save_results(saved: dict) -> dict:
         saved["resumed"] = {**saved.get("resumed", {}), **dict(views)}
+        for old in {*requested} - {handle for handle, _ in views}:
+            saved.get("sessions", {}).pop(old, None)
         for handle, view in views:
             if view["status"] == "done" and view.get("host") == "codex":
                 saved.setdefault("sessions", {})[handle] = {**view, "completed": ["resumed"]}

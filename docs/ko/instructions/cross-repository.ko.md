@@ -3,7 +3,7 @@
 > 영어 원본: [cross-repository.md](../../../instructions/cross-repository.md)
 > 이 문서는 사람을 위한 비권위 한국어 번역본이다. 에이전트 실행 시 읽거나 사용하지 않는다.
 
-현재 세션의 작업 디렉터리가 속한 작업 저장소가 아닌 다른 Git 저장소의 파일을 변경하기 전, Orca에서 에이전트
+현재 세션의 작업 디렉터리가 속한 작업 저장소가 아닌 다른 Git 저장소의 파일을 변경하기 전, 에이전트
 세션을 시작하기 전, 다른 에이전트 세션에 메시지를 보내기 전에 이 문서를 읽는다.
 다른 저장소를 읽기만 할 때는 이 절차가 필요 없다.
 
@@ -11,9 +11,22 @@
 사용하는 체크아웃에는 다른 작업이 있을 수 있으므로 그곳에서 변경하지 않는다.
 변경을 맡은 주체는 대상 저장소의 지침, 훅, 브랜치 규칙을 따른다.
 
+## 어느 앱을 쓸지
+
+다른 앱이 열려 있어도 이 세션이 실행되는 앱에서 세션을 시작하고, 메시지를 보내고, 일을 넘긴다. 사용자가 앱을 정하면 그
+앱을 쓴다.
+
+| 환경 | 앱 |
+|---|---|
+| `ORCA_TERMINAL_HANDLE`만 있음 | Orca |
+| `HC_TERMINAL_ID`만 있음 | Herdr |
+| 둘 다 있거나 둘 다 없음 | `python3 <Source directory>/scripts/session_app.py`가 출력하는 `app`. `null`이면 둘 다 실행 중이 아니므로 "Orca와 Herdr가 없을 때"를 따른다. |
+
+앱이 Herdr이면 [Herdr 세션](herdr-sessions.ko.md)을 읽고, 아래의 모든 `orca` 명령 대신 그 문서의 명령을 쓴다.
+
 ## Orca worktree
 
-`orca status --json`이 접근 가능한 런타임을 보고하면 Orca CLI를 사용한다. 이 파일에 없는 플래그가 필요하면
+앱이 Orca이면 Orca CLI를 사용한다. 이 파일에 없는 플래그가 필요하면
 `orca skills get orca-cli`를 한 번 실행한다. Orca에서 저장소를 둘 이상 변경하는 작업을 시작하거나 그런 작업에
 참여하기 전에 [Orca worktree 그룹](orca-groups.ko.md)을 읽는다.
 
@@ -201,9 +214,9 @@
   완료의 증거가 아니다.
 - 답은 마지막 메시지와 상태 줄로 판단하고, 늦게 갱신될 수 있는 작업 목록으로 판단하지 않는다.
 
-## Orca가 없을 때
+## Orca와 Herdr가 없을 때
 
-Orca CLI나 런타임을 사용할 수 없으면 일반 Git worktree를 사용할지 한 번 묻는다. 승인받으면 2단계와 같은 방식으로
+Orca와 Herdr를 모두 사용할 수 없으면 일반 Git worktree를 사용할지 한 번 묻는다. 승인받으면 2단계와 같은 방식으로
 브랜치를 정하고, 기존 모든 체크아웃 밖의 경로를 고른다. 새 브랜치이면
 `git -C <target> worktree add -b <branch> <path> <base>`를 실행하고, 로컬이나 `origin`에 이미 있는 브랜치이면
 `git -C <target> worktree add <path> <branch>`를 실행한다. 대상의 `AGENTS.md` 또는 `CLAUDE.md`를 읽고

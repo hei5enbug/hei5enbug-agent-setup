@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import socket
 import subprocess
@@ -60,6 +61,26 @@ def without_messages(text: str) -> str:
     end = text.rfind(MESSAGE_END)
     rest = text[end + len(MESSAGE_END):] if end >= start.end() else ""
     return (text[:start.start()] + "\n" + rest).strip()
+
+
+def template_command(name: str, env: Mapping[str, str] | None = None) -> list[str] | None:
+    """The command of the template with this name, empty when it cannot be read; None when no such template exists.
+    Herdr looks for a template before a program."""
+    env = os.environ if env is None else env
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+        return None
+    base = env.get("XDG_CONFIG_HOME") or os.path.join(env.get("HOME") or str(Path.home()), ".config")
+    path = Path(base, "herdr-core", "templates", f"{name}.md")
+    if not path.is_file():
+        return None
+    try:
+        header = path.read_text(encoding="utf-8").split("---", 2)[1]
+        value = re.search(r"(?m)^command:[ \t]*(\S.*?)[ \t]*$", header)
+        words = json.loads(value[1]) if value and value[1].startswith("[") else shlex.split(value[1]) if value else []
+        words = shlex.split(words[0]) if len(words) == 1 else words
+    except (OSError, ValueError, IndexError):
+        return []
+    return words if isinstance(words, list) and all(isinstance(word, str) for word in words) else []
 
 
 def socket_path(env: Mapping[str, str] | None = None) -> Path:

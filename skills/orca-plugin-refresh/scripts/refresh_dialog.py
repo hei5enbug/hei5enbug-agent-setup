@@ -4,6 +4,7 @@ import re
 import time
 from typing import Callable, Sequence
 
+from refresh_core import is_herdr
 from refresh_orca import Orca
 from refresh_screen import screen_host
 
@@ -73,9 +74,9 @@ def answer_compact_dialog(orca: Orca, entry: dict, lines: Sequence[str], sleep: 
     kind, selected = classify(lines)
     if kind == "none":
         return "none"
-    if kind == "other":
-        return FAILED
     handle = entry["handle"]
+    if kind == "other" or is_herdr(handle):
+        return FAILED
     if selected == "run":
         if not entry.get("dialog_confirmed"):
             entry["dialog_confirmed"] = True

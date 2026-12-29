@@ -7,8 +7,9 @@ from typing import Callable, Sequence
 
 import refresh_claims as claims
 from refresh_composer import DRAFT_STABLE_SECONDS, UNRESTORABLE_INPUT, recorded_draft, restorable_text
-from refresh_core import FOLLOW_UP_SECONDS, HANDLE, RefreshError, parse_time, read_marker
+from refresh_core import FOLLOW_UP_SECONDS, HANDLE, RefreshError, is_herdr, parse_time, read_marker
 import refresh_codex_session as codex_session
+import refresh_herdr as herdr
 from refresh_dialog import answer_compact_dialog, dialog_open
 from refresh_host_record import COMMAND_RECORD_PREFIXES, TRANSCRIPT_TAIL_BYTES, background_pending, record_state
 from refresh_orca import Orca
@@ -92,7 +93,7 @@ def host_record(entry: dict, actions: list[str] | None = None) -> str | None:
 
 
 def plan_sessions(orca: Orca, state: dict, mode: str, only: Sequence[str], system: ProcessOs | None = None) -> list[dict]:
-    initiator = os.environ.get("ORCA_TERMINAL_HANDLE")
+    initiator = herdr.own_handle()
     sessions: list[dict] = []
     releases: dict[str, str | None] = {}
     for terminal in orca.terminals():
@@ -150,6 +151,8 @@ def unsent_input(entry: dict, draft: object, lines: list[str]) -> tuple[str, lis
 def input_ready(orca: Orca, entry: dict, known_text: bool = False, recovery_only: bool = False) -> tuple[str | None, list[str]]:
     """`known_text` lets a paste or image placeholder on the line count as typed text without the probe character, which a
     session that is about to be asked about its input must not receive."""
+    if is_herdr(entry["handle"]):
+        return herdr.input_ready(orca, entry)
     if orca.mail_pending(entry["handle"]):
         return "orchestration_mail_pending", []
     try:
@@ -227,6 +230,8 @@ def terminal_block(entry: dict, live: dict[str, dict]) -> str | None:
     terminal = live[entry["handle"]]
     if terminal.get("connected") is not True or terminal.get("writable") is not True:
         return "terminal_orphaned" if terminal.get("orphaned") is True else "terminal_unavailable"
+    if terminal.get("agentStatus") in herdr.WAITING_FOR_A_PERSON:
+        return "agent_blocked"
     if claims.holder(entry["handle"]):
         return "session_claimed"
     return None
@@ -551,7 +556,7 @@ def ask(entry: dict, reason: str) -> None:
 
 
 def queue_mode(entry: dict) -> bool:
-    return bool(entry.get("queueable")) and entry["host"] == "claude" and "clear" not in entry["actions"]
+    return bool(entry.get("queueable")) and entry["host"] == "claude" and "clear" not in entry["actions"] and not is_herdr(entry["handle"])
 
 
 def asked(orca: Orca, entry: dict, reason: str, lines: list[str]) -> tuple[str, list[str]]:
@@ -656,6 +661,8 @@ def step(orca: Orca, entry: dict, target: dict, live: dict[str, dict]) -> None:
         if reason == "awaiting_answer":
             return
     entry["detail"] = reason
+    if reason == "unsent_input" and is_herdr(entry["handle"]):
+        return
     if reason in ("terminal_gone", "terminal_orphaned"):
         entry.update(status="skipped", actions=[])
         return

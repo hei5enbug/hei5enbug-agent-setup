@@ -29,7 +29,7 @@ from refresh_codex_release import cached_root, install_time, prepare_marketplace
 from refresh_codex_update import attach_codex_update, update_context  # noqa: E402
 from refresh_core import (  # noqa: E402
     CODEX_HOOK_TRUST, FOLLOW_UP_SECONDS, HANDLE, HOSTS, MARKETPLACE, PLUGIN, PLUGIN_ID, PLUGIN_ROOT, RUN_ID, SESSION_CONTEXT, RefreshError,
-    exclusive, executable, load_plugin_script, load_run, now, parse_time, run, run_json, run_path, save_json, state_root, update_run,
+    exclusive, executable, is_herdr, load_plugin_script, load_run, now, parse_time, run, run_json, run_path, save_json, state_root, update_run,
 )
 from refresh_feed import RunFeed  # noqa: E402
 from refresh_follow import (  # noqa: E402
@@ -57,6 +57,7 @@ from refresh_manual import ACTIONS as MANUAL_ACTIONS, RESULTS as MANUAL_RESULTS,
 from refresh_questions import (  # noqa: E402
     CHOICES, CODEX_INSTALL, codex_question_record, merge_reasons, origin_view, question_record, question_view, reuse_answers,
 )
+from refresh_herdr import Apps, connect  # noqa: E402
 from refresh_process import ProcessOs  # noqa: E402
 from refresh_resume import resume_outdated, run_resume  # noqa: E402
 from refresh_plugins import (  # noqa: E402
@@ -310,7 +311,7 @@ def spawn_self_apply(run_id: str) -> int:
 
 def command_plan(run_id: str, mode: str, only: Sequence[str]) -> dict:
     state = load_run(run_id)
-    sessions = plan_sessions(Orca(), state, mode, only)
+    sessions = plan_sessions(connect(Orca), state, mode, only)
     return {"ok": True, "run_id": run_id, "sessions": [public(entry) for entry in sessions]}
 
 
@@ -363,7 +364,7 @@ def command_apply(run_id: str, mode: str, only: Sequence[str], seconds: int, spa
     with exclusive("sessions", wait_seconds=core.SESSIONS_LOCK_WAIT_SECONDS):
         pass
     state = load_run(run_id)
-    orca = Orca()
+    orca = connect(Orca)
     sessions = plan_sessions(orca, state, mode, only, system)
     drafts = {item["handle"]: item for item in state.get("follow_up", [])
               if isinstance(item, dict) and (path := held_input_path(item)) is not None and path.is_file()}
@@ -377,8 +378,8 @@ def command_apply(run_id: str, mode: str, only: Sequence[str], seconds: int, spa
             entry.update(status="skipped", detail="ended_by_user", actions=[], handled=True)
     others = [entry for entry in sessions if not entry["initiator"] and not entry.get("handled")]
     for entry in others:
-        entry["queueable"] = entry["host"] == "claude"
-    stale.mark(others, system)
+        entry["queueable"] = entry["host"] == "claude" and not is_herdr(entry["handle"])
+    stale.mark([entry for entry in others if not is_herdr(entry["handle"])], system)
     resume_outdated(orca, others, state, run_id, system, sleep)
     drive(orca, others, state, time.time() + seconds, sleep, expire="deferred")
     stale.settle(others)
@@ -387,7 +388,8 @@ def command_apply(run_id: str, mode: str, only: Sequence[str], seconds: int, spa
     summary = {status: sum(1 for entry in sessions if entry["status"] == status) for status in {entry["status"] for entry in sessions}}
     return {"ok": all(entry["status"] in {"done", "queued_after_turn", "deferred", "awaiting_answer"} or entry.get("detail") in decide.SKIPPED_BY_USER
                       for entry in sessions), "run_id": run_id,
-            "summary": summary, "sessions": [public(entry) for entry in sessions], "questions": [question_view(item) for item in questions]}
+            "summary": summary, "sessions": [public(entry) for entry in sessions], "questions": [question_view(item) for item in questions],
+            **({"apps": orca.report()} if isinstance(orca, Apps) else {})}
 
 
 def apply_codex_sessions(run_id: str, orca: Orca, interrupted: set[str], spawn: Callable[[str], int], system: ProcessOs | None,
@@ -519,7 +521,7 @@ def decide_codex(run_id: str, known: dict, parsed: list[tuple[str, str]], orca: 
 
 def command_decide(run_id: str, answers: Sequence[str], spawn: Callable[[str], int] = spawn_self_apply, system: ProcessOs | None = None,
                    sleep: Callable[[float], None] = time.sleep) -> dict:
-    return decide.command_decide(run_id, answers, spawn, system, sleep, decide_codex, lambda: Orca())
+    return decide.command_decide(run_id, answers, spawn, system, sleep, decide_codex, lambda: connect(Orca))
 
 
 def refresh_steps(run_id: str, mode: str, apply: bool, pending: bool) -> dict:
@@ -625,7 +627,7 @@ def command_self_apply(run_id: str, sleep: Callable[[float], None] = time.sleep,
     state = load_run(run_id)
     if not entries and not codex_job.pending(state):
         return 0
-    orca = Orca()
+    orca = connect(Orca)
 
     def record(finished: list[dict]) -> None:
         def change(saved: dict) -> dict:
@@ -654,7 +656,7 @@ def command_self_apply(run_id: str, sleep: Callable[[float], None] = time.sleep,
     follow_up(orca, entries, state, sleep=sleep, waiters=waiters, progress=record, system=system,
               incoming=lambda closing: feed.close(codex_job.pending) if closing else feed.poll(), job=job,
               answers=lambda active, idle: decide.consume_answers(orca, run_id, active, idle, system, sleep),
-              stale_check=lambda entry: stale.ask_deferred(run_id, entry, system))
+              stale_check=lambda entry: not is_herdr(entry["handle"]) and stale.ask_deferred(run_id, entry, system))
     own_entry = next((entry for entry in entries if entry["initiator"]), None)
     finished = now()
 

@@ -97,8 +97,8 @@ for `declared` or `undeclared`, 1 for `invalid`, and 2 for a usage error.
 Never take a tracker from a manifest's `repository` or `homepage` field, from the current repository's remote,
 or from memory.
 
-Before drafting, when `orca status --json` reports a reachable runtime and this session is not working in the
-owning plugin's repository, read [delegation](references/delegation.md); it hands steps 2 and 4 to 9 to a session
+Before drafting, when Orca or Herdr runs, by [Which app](../../instructions/cross-repository.md#which-app), and this
+session is not working in the owning plugin's repository, read [delegation](references/delegation.md); it hands steps 2 and 4 to 9 to a session
 there, or returns here.
 
 ### 4. Read the sources

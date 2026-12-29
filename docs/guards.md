@@ -374,6 +374,18 @@ last closing tag, because Herdr does not escape a closing tag inside a message. 
 user's. With `notes = false` in the herdr-core configuration, messages carry no tag. In a Herdr terminal with that setting,
 only an answer in the host's question or permission UI approves a write or a reserved model. A typed refusal still counts.
 
+A command that starts `claude` or `codex` through `hc run`, through `argv` of `herdr-app do`, or through a Herdr template is
+checked like an Orca session start. It is denied when it names no model or no effort, when it names Fable or Astra without
+approval, when the template's command cannot be read, and when available memory is below `session_memory_min_mb`. Version,
+help, and management commands such as `claude plugin validate` pass. In a Herdr terminal, the rules for `git worktree add`
+and `EnterWorktree` above apply too. A session in a Herdr terminal gets one more line at its start, which names the terminal
+and points to the [Herdr session rules](../instructions/herdr-sessions.md). A child run of the role runner gets neither the
+Orca handle nor the Herdr terminal ID.
+
+`scripts/herdr_message.py` sends a message to an agent in Herdr. It reads the recipient's status and screen and sends only
+over an empty input line. Herdr holds a send after the last key for `draft_wait` seconds, 60 by default, so the script stops
+the send earlier and reads the screen to learn whether the text arrived. It returns an undelivered message with the reason.
+
 A check connects to the core's socket to learn whether a core runs, because an `hc` command would start a stopped one.
 
 ## Orca status
@@ -381,7 +393,7 @@ A check connects to the core's socket to learn whether a core runs, because an `
 For workspace and terminal management, `scripts/orca_status_hook.py` sets workspace names, tracks tab titles, and removes finished child
 worktrees the session created. Board status, worktree comments, and unread flags stay under user control. Orca
 notifies the user when a session asks a question. The hook
-runs only when `ORCA_TERMINAL_HANDLE` is set, never in a subagent or an assigned worker, and any failed read of Orca, Git, or the
+runs only when `ORCA_TERMINAL_HANDLE` or `HC_TERMINAL_ID` is set, never in a subagent or an assigned worker, and any failed read of Orca, Git, or the
 transcript lets the event pass. It reads Claude Code transcripts and Codex rollouts, and `hooks/hooks.json` gives both hosts
 this hook. A Codex rollout records each tool call as a `function_call` or `custom_tool_call` whose script or argument text
 holds the command, so there the hook finds `git commit`, `git checkout`, `git switch`, and `git branch` by their text and
@@ -474,6 +486,25 @@ if it can be quoted as one shell command. The check and write use no model call.
 At Stop, the first turn that used a tool gets one tab title reminder if the hook has no recorded title and finds no
 rename in the transcript. A turn with no tool use gets none. When a naming write fails at the same Stop, the reminder
 carries both commands. The tab title context line and reminders are the model-facing output from these checks.
+
+### In a Herdr terminal
+
+The same hook handles the same events with the same state file, and runs no `orca` command. It reads Herdr through `hc` and
+`herdr-app` and differs in these points:
+
+- It records a terminal from a standalone `hc run --bg` with its address, process ID, and creation time, because Herdr can give
+  an address to a new terminal. It closes a recorded terminal only when these values still match, its own shell is in front at
+  an empty prompt, and the reply did not name it for the user.
+- It removes a recorded worktree or branch by the checks above. In place of Orca's terminal list, `hc ls` must show no live
+  terminal in the worktree except the session's own idle shells. When `hc ls` cannot be read, the worktree stays.
+- It closes an empty Herdr space that this session opened for the removed worktree.
+- It asks once for a tab name, `herdr-app do tab.rename`, and only while a Herdr window shows this terminal. It sets no
+  workspace name and no board status.
+- `orca_session_exit.py` ends the agent after two readings a moment apart show an ended turn and an empty input line, and
+  when its transcript shows no pending background work. A finished terminal or the shell prompt confirms the exit.
+
+The layout that `herdr-app ls` prints was read from its documentation on 2026-12-30, not from an open window. The hook skips
+the title and the space when it finds no matching tab or space.
 
 ## Final report review
 
@@ -627,7 +658,7 @@ The reminder and notice text of the checks that pass is merged into one answer.
 
 The Orca placement hook keeps its own registration for `EnterWorktree`,
 and `scripts/hook_python.sh` exits 0 for `orca_status_hook.py` before choosing an interpreter when
-`ORCA_TERMINAL_HANDLE` is unset or empty.
+`ORCA_TERMINAL_HANDLE` and `HC_TERMINAL_ID` are both unset or empty.
 
 The `orca` and `git` calls of the Orca placement hook have no fixed limit of their own, so a stalled call ends in that
 denial. A failure that reaches the agent or the user, such as a non-zero exit, text on stderr, or a denial, names the

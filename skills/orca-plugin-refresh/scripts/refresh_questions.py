@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from refresh_core import is_herdr, shown_terminal
+
 CHOICES = ("wait", "interrupt", "end", "keep", "skip")
 STALE_REASON = "stale_session"
 REASONS = ("dialog_open", "input_not_restorable", "reload_needs_force", "orchestration_mail_pending", "state_unreadable")
 CODEX_INSTALL = "codex_install"
 CODEX_FLAGS = ("outside_orca", "own_session", "origin_unknown", "stale")
-OPTIONAL_KEYS = ("origin", "last_prompt")
+OPTIONAL_KEYS = ("origin", "last_prompt", "app")
 QUESTION_KEYS = ("id", "terminal", "host", "worktree", "title", "reason", "background", "options")
 COMMAND_NAMES = {"reload": "/reload-plugins", "compact": "/compact", "clear": "/clear"}
 
@@ -79,18 +81,19 @@ def serves_install(question: dict) -> bool:
 
 def codex_options(session: dict) -> list[dict]:
     """The answers to a Codex install question. The session running the skill gets `wait` and `skip` only, and a session
-    outside Orca no `interrupt`, because no Esc reaches them. `end` goes to a stale session that is not the one running the
+    outside Orca or in Herdr no `interrupt`, because the script sends no Esc there. `end` goes to a stale session that is not the one running the
     skill, and only when the one live process that holds the rollout was found."""
     subject = "this session" if session["own"] else "the session"
     options = [{"choice": "wait", "effect": (
         f"Nothing is sent now. The helper installs the Codex update once {subject} and every other session answered wait has "
         "ended its turn, then resumes the Codex sessions on replaced plugin folders, within six hours.")}]
-    if not (session["own"] or session["outside_orca"]):
+    herdr = is_herdr(session["handle"])
+    if not (session["own"] or session["outside_orca"] or herdr):
         options.append({"choice": "interrupt", "effect": (
             "Once every session answered wait has ended its turn, press Esc once in the session and confirm its turn aborted, install the "
             "Codex update, resume the session, and ask it to continue the work it was doing. When no turn abort is recorded within "
             "15 seconds, nothing more is sent to it and the update waits for its turn to end.")})
-    if session.get("stale") and not session["own"] and session.get("process"):
+    if session.get("stale") and not session["own"] and not herdr and session.get("process"):
         options.append({"choice": "end", "effect": (
             "Once every session answered wait has ended its turn, press Esc once in the session, confirm its turn aborted, send /exit, "
             "and confirm the process ended; it is never resumed and gets no continue prompt, and the install counts it idle. "
@@ -106,17 +109,17 @@ def codex_question_record(question_id: str, session: dict) -> dict:
     """The saved question for one busy Codex session that holds back the Codex install; `handle`, `rollout`, `rollouts`, and
     `process` stay in the run state only."""
     handle = session["handle"]
-    return {"id": question_id, "handle": handle, "terminal": f"…{handle[-6:]}" if handle else None, "host": "codex",
+    return {"id": question_id, "handle": handle, "terminal": shown_terminal(handle) if handle else None, "host": "codex",
             "worktree": session.get("worktree"), "title": None, "reason": CODEX_INSTALL, "reasons": [CODEX_INSTALL], "background": None,
             "options": codex_options(session), "answer": None, "rollout": session.get("rollout"),
             "rollouts": session.get("rollouts") or [], "process": session.get("process"),
             "outside_orca": session["outside_orca"], "own_session": session["own"], "stale": bool(session.get("stale")),
             "origin": origin_view(session.get("origin")), "origin_unknown": bool(session.get("origin_unknown")),
-            "last_prompt": session.get("last_prompt")}
+            "last_prompt": session.get("last_prompt"), **({"app": "herdr"} if is_herdr(handle) else {})}
 
 
 def origin_view(origin: dict | None) -> dict | None:
-    return {"terminal": f"…{origin['handle'][-6:]}", "host": origin["host"], "via": origin["via"]} if origin else None
+    return {"terminal": shown_terminal(origin["handle"]), "host": origin["host"], "via": origin["via"]} if origin else None
 
 
 def merge_reasons(state: dict, entries: list[dict]) -> None:

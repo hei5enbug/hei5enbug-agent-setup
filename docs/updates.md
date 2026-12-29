@@ -1,6 +1,6 @@
 # Plugin updates
 
-This page explains how to release and update the plugin, including applying updates to running Orca sessions.
+This page explains how to release and update the plugin, including applying updates to running Orca and Herdr sessions.
 
 ## Release and update
 
@@ -31,12 +31,12 @@ claude plugin update hei5enbug-agent-setup@hei5enbug
 
 Start a new Codex thread or restart Claude Code after updating so the host loads the new skills and instructions.
 
-## Apply an update to running Orca sessions
+## Apply an update to running Orca and Herdr sessions
 
 Ask for `orca-plugin-refresh` after a release to update this plugin, and any other plugins you name, and apply the
-installed versions to idle Orca-managed sessions without restarting them, except for a Claude Code session on an older
+installed versions to idle sessions in Orca and Herdr without restarting them, except for a Claude Code session on an older
 release, which it resumes as described below, or an approved Codex session whose plugin folder was replaced. Ask for it by name or in plain words, such as restarting the running Orca
-sessions on a newer Claude Code release. The skill runs only when you ask for it.
+or Herdr sessions on a newer Claude Code release. The skill runs only when you ask for it.
 `update --json` installs the new version in Claude Code and Codex. Add `--also <plugin@marketplace>` for each other
 plugin; without it, the `HEI5ENBUG_REFRESH_PLUGINS` environment variable (comma-separated IDs) and then the saved
 `refresh_plugins` option name them, and the first non-empty source wins. Each companion is updated and validated per
@@ -72,5 +72,7 @@ skill ends it. If the old process has not ended after 60 seconds, the skill keep
 sends the resume line once the terminal shows an empty shell prompt; otherwise it gives you the terminal and the exact
 line to run. When the script skips a session by mistake, the agent can finish it by hand with your approval for that
 session and record the result in the run. The session that runs the skill is
-handled last by a detached helper after its turn ends. Outside Orca, use `/reload-plugins` or `/compact` by hand; restart or resume Codex when its loaded plugin folder
+handled last by a detached helper after its turn ends. In Herdr, the skill never touches typed text and queues nothing
+into a busy session: it waits until the turn ends and the input line is empty. An agent that Herdr started directly resumes
+in a new terminal with the same name and labels. Outside both apps, use `/reload-plugins` or `/compact` by hand; restart or resume Codex when its loaded plugin folder
 was replaced. The skill supports macOS and Linux user-scope installations from the `hei5enbug` marketplace.

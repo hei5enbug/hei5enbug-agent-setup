@@ -400,8 +400,8 @@ def unseen_notices(results: dict, seen: int) -> list[dict]:
             and isinstance(item.get("text"), str)]
 
 
-def notice_line(notices: list[dict]) -> str:
-    return "Orca cleanup: " + " ".join(item["text"] for item in notices)
+def notice_line(notices: list[dict], herdr: bool = False) -> str:
+    return ("Herdr cleanup: " if herdr else "Orca cleanup: ") + " ".join(item["text"] for item in notices)
 
 
 def inventory_hash(checkout: Repository) -> str:

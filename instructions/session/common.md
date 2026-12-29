@@ -47,7 +47,7 @@ Before selecting by status, resolving ambiguity, asking, or proposing a wait, re
 - Before command retries, repeated failure diagnosis, plugin maintenance, or handling your own mistake, read
   [failure and maintenance rules](../failure-and-maintenance.md).
 - Before the first implementation change, read [implementation execution rules](../implementation-execution.md).
-- Before editing another repository or starting or messaging an Orca session, read [cross-repository work](../cross-repository.md).
+- Before editing another repository or starting or messaging an agent session, read [cross-repository work](../cross-repository.md).
 - Before a task's first file change and its final report, read [Orca worktree status](../orca-worktree-status.md).
 - Before answering whether the session can end, recommending ending it, or
   sending the final report of a finished request, read [session cleanup](../session-cleanup.md).

@@ -78,7 +78,7 @@ remains; with none remaining, say that it can and ask nothing. The recommendatio
   is no next step to take. Give the report first, then ask in the available host question UI, following
   [asking the user](asking-the-user.md). If the UI is unavailable, put the question at the end of the report.
 - If the user names more work, continue with it. If the user chooses to end, stop the agent and leave its terminal
-  open. In an Orca terminal, run `python3 <plugin-root>/scripts/orca_session_exit.py` once and end the turn.
+  open. In an Orca or Herdr terminal, run `python3 <plugin-root>/scripts/orca_session_exit.py` once and end the turn.
   The detached helper waits for the turn to finish and the terminal to be idle, sends `/exit` at an empty agent
   prompt, and checks the screen for a shell prompt. In the reply, tell the user to type `/exit` if the agent is
   still open after a minute. If the helper fails to start or the session is outside Orca, tell the user to type
