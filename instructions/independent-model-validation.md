@@ -56,6 +56,11 @@ untracked files, the accepted scope, full diff, check commands and results, rele
 changed contracts, and relevant baseline measurements.
 The authoring session keeps all final decisions.
 
+When an implementation change can alter what a user sees, clicks, or types in a user interface, or the user asks for it,
+give `qa` tools to operate the program and to run each required check that its sandbox blocks. Write a JSON file with one
+`mcpServers` map that names only those servers, each with `command` and optional `args`, or `url`, and no other key, and
+pass it with `--qa-mcp <file>`. Every other MCP server stays off.
+
 ## Review checks
 
 Zero findings is a valid result. Report only findings you are confident are real, each backed by evidence, for every
@@ -100,6 +105,15 @@ another configuration or present author inspection as independent review. A role
 means the same. Finish work that does not depend on the reviewer and report that independent validation was
 not performed and why.
 
+An attached tool acts only on a separate copy of the program built from the final sources, with its own data, and never
+on a program or data the user has open. A server you write or configure accepts only that copy as its target. For a tool
+that cannot be limited this way, such as a general computer-use tool, name the copy in the assignment as the only allowed
+target, and check the run's recorded calls before accepting the result. The assignment names the copy, the tools, and the
+behaviors to operate. When one tool is unavailable, attach another that works, such as the project's own driver that
+starts and operates the interface, a suitable automation tool or library, or the operating system's input and capture
+functions; a computer-use tool is the last resort. Installing one follows the approval rules, and a tool the user declined
+stays unused.
+
 ## Finalization
 
 The authoring session checks every finding against the frozen scope and authoritative evidence and sorts it
@@ -114,3 +128,7 @@ of the review result, such as the reviewer's result file or the comment that hol
 finding left unresolved. Give no reviewer model, effort, pass count, finding categories, or safety proof. For a hard
 Astra run, the only exception is one line with the actual model, effort, and reason for the hard classification.
 When validation could not run or the user declined it, state that, and why, in one line.
+
+When no working tool could be attached for operating the program, or none for running its blocked tests, or the reviewer
+left a check undone for another reason, the first lines of the final report name what was missing, each check that was not
+done, and the reason, before any result of the review. This is an exception to the one-line statement above.

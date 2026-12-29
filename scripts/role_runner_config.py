@@ -170,6 +170,7 @@ class Run:
     remote_plan: dict | None = None
     sql_additions: str = ""
     images: tuple[str, ...] = ()
+    qa_servers: tuple[dict, ...] = ()
 
     @property
     def remote_eligible(self) -> bool:
@@ -195,6 +196,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--resume")
     parser.add_argument("--name")
     parser.add_argument("--mcp", action="store_true")
+    parser.add_argument("--qa-mcp", dest="qa_mcp")
     parser.add_argument("--user-requested", action="store_true", dest="user_requested")
     parser.add_argument("--author-family", choices=("claude", "gpt"))
     parser.add_argument("--hard", action="store_true")

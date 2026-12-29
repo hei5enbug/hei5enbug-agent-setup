@@ -7,6 +7,7 @@ from role_runner_config import (
     CLAUDE_SKILLS_OFF, CODEX_NETWORK_ON, CODEX_SKILLS_OFF, MCP_TOOL_RULE, READ_SHELL_RULES, SCRATCH_PROFILE,
     SKIP_GIT_REPO_CHECK, VALIDATION_PACKAGE_HOSTS, Run,
 )
+from role_runner_qa_mcp import claude_servers_config
 
 
 def sandbox_for(run: Run) -> str:
@@ -83,6 +84,7 @@ def claude_rules(run: Run) -> list[str]:
         rules += ["Bash"]
     if run.mcp:
         rules += [MCP_TOOL_RULE]
+    rules += [f"mcp__{server['name']}__*" for server in run.qa_servers]
     return rules
 
 
@@ -91,7 +93,7 @@ def claude_tools(rules: list[str]) -> list[str]:
     names: list[str] = []
     for rule in rules:
         name = rule.split("(", 1)[0]
-        if name != MCP_TOOL_RULE and name not in names:
+        if not name.startswith("mcp__") and name not in names:
             names.append(name)
     if "Edit" in names:
         names.append("Write")
@@ -142,6 +144,8 @@ def claude_command(run: Run, scratch: Path | None = None, session: str | None = 
     command += ["--tools", *tools]
     if not run.mcp:
         command += ["--strict-mcp-config"]
+    if run.qa_servers:
+        command += ["--mcp-config", claude_servers_config(run.qa_servers)]
     command += ["--permission-mode", mode, "--allowedTools", *allowed]
     for directory in dict.fromkeys((*run.add_dirs, *(Path(image).parent.as_posix() for image in run.images))):
         command += ["--add-dir", directory]

@@ -33,6 +33,7 @@ from role_runner_evidence import (  # noqa: E402
 )
 from role_runner_hooks import exchange_hooks, guard_ready, heal_hooks, hooks_for_cwd, is_guard_hook  # noqa: E402
 from role_runner_prompt import capability_sentence, compose, compose_capability_prompt, compose_prompt  # noqa: E402
+from role_runner_qa_mcp import codex_server_flags, load_qa_servers, server_names  # noqa: E402
 from role_runner_remote import load_plan, mailbox_environment, serving, worker_mailbox  # noqa: E402
 from role_runner_scratch import scratch_folder, snapshot_sources  # noqa: E402
 from role_runner_status import KIND_RUN, JobStatus, assignment_purpose  # noqa: E402
@@ -222,7 +223,8 @@ def execute_codex(args: argparse.Namespace, run: Run, prompt: str, cwd: str, mai
     implementation run's mailbox joins its writable folders."""
     if mailbox is not None:
         run = replace(run, add_dirs=(*run.add_dirs, mailbox.as_posix()))
-    mcp_off = [] if run.mcp else codex_mcp_off(run.target, cwd, args.timeout)
+    mcp_off = [] if run.mcp else codex_mcp_off(run.target, cwd, args.timeout, tuple(server_names(run.qa_servers)))
+    mcp_off += codex_server_flags(run.qa_servers)
     if run.writing:
         run = preflight_healing(run, cwd, mcp_off, args.timeout)
     else:
@@ -319,6 +321,7 @@ def status(run: Run | None, verified: bool, evidence: dict, code: int) -> str:
             **({"user_requested": True} if run and run.user_requested else {}),
             **({"validation": True} if run and run.validation else {}),
             **({"service_tier": run.service_tier} if run and run.service_tier else {}),
+            **({"qa_mcp": server_names(run.qa_servers)} if run and run.qa_servers else {}),
         },
         ensure_ascii=False,
     )
@@ -560,7 +563,8 @@ def _model_refusals() -> set[str]:
 def plan(args: argparse.Namespace) -> Run:
     validate(args)
     run = replace(resolve(args), user_requested=args.user_requested,
-                  images=tuple(Path(image).resolve().as_posix() for image in args.images))
+                  images=tuple(Path(image).resolve().as_posix() for image in args.images),
+                  qa_servers=load_qa_servers(args.qa_mcp) if args.qa_mcp is not None else ())
     alias = REGISTRY["pins"].get(f"claude-{run.model}")
     if alias:
         run = replace(run, model=alias)

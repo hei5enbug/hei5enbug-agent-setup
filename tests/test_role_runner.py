@@ -4482,6 +4482,117 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertEqual([2] * len(cases), [result.returncode for result in results])
         self.assertFalse(self.log.exists())
 
+    def write_qa_mcp(self, servers):
+        """Write the server definition file that --qa-mcp names, and return its path."""
+        path = self.base / "qa-mcp.json"
+        path.write_text(json.dumps({"mcpServers": servers}), encoding="utf-8")
+        return str(path)
+
+    def test_qa_mcp_파일의_서버만_붙이고_나머지는_끄며_상태_줄에_이름을_보인다(self):
+        """qa에 --qa-mcp 파일을 주면 Codex는 설정된 다른 서버를 끄고 지정 서버만 켜며, Claude는 strict 설정에 지정 서버 정의만 싣고 그 서버 도구 규칙만 허용하며, 두 경로 모두 상태 줄에 서버 이름을 남긴다."""
+        # Given
+        git = shutil.which("git")
+        (self.bin / "git").symlink_to(git)
+        subprocess.run([git, "init", "-q", str(self.workspace)], check=True)
+        path = self.write_qa_mcp({"demo-ui": {"command": "demo-ui-mcp", "args": ["--port", "0"]}})
+        listing = json.dumps([
+            {"name": "demo-ui", "enabled": True, "transport": {"type": "stdio", "command": "demo-ui-mcp"}},
+            {"name": "demo-other", "enabled": True, "transport": {"type": "streamable_http", "url": "https://example.com/mcp"}},
+        ])
+
+        # When
+        codex = self.run_runner("qa", "--qa-mcp", path, config={
+            "mcp_list": listing, "mcp_stays_enabled": ["demo-ui"], "turns": [{"model": "gpt-6.1-sol", "effort": "high"}],
+        })
+
+        # Then
+        self.assertEqual(0, codex.returncode, codex.stderr)
+        argv = self.logged()["argv"]
+        for item in ('mcp_servers.demo-ui.enabled=true', 'mcp_servers.demo-ui.command="demo-ui-mcp"',
+                     'mcp_servers.demo-ui.args=["--port", "0"]', 'mcp_servers.demo-ui.default_tools_approval_mode="approve"',
+                     'mcp_servers.demo-other.enabled=false'):
+            self.assertIn(item, argv)
+        self.assertNotIn("mcp_servers.demo-ui.enabled=false", argv)
+        self.assertIn('default_permissions="role-runner-scratch"', argv)
+        self.assertEqual(["demo-ui"], self.status(codex)["qa_mcp"])
+
+        # Given
+        self.log.unlink(missing_ok=True)
+        runner_tmpdir = self.system_temp()
+        sandbox_tmpdir = self.base / "claude-sandbox" / "tmp"
+        sandbox_tmpdir.mkdir(parents=True)
+
+        # When
+        claude = self.run_runner("qa", "--author-family", "gpt", "--qa-mcp", path,
+                                 config={"sandbox_tmpdir": str(sandbox_tmpdir), "turns": [{"model": "claude-opus-5-6", "effort": "high"}]},
+                                 extra_env={"TMPDIR": str(runner_tmpdir)})
+
+        # Then
+        self.assertEqual(0, claude.returncode, claude.stderr)
+        argv = self.logged()["argv"]
+        self.assertEqual({"mcpServers": {"demo-ui": {"type": "stdio", "command": "demo-ui-mcp", "args": ["--port", "0"]}}},
+                         json.loads(argv[argv.index("--mcp-config") + 1]))
+        self.assertIn("--strict-mcp-config", argv)
+        tools = argv[argv.index("--tools") + 1:argv.index("--strict-mcp-config")]
+        self.assertFalse([tool for tool in tools if tool.startswith("mcp__")])
+        rules = allowed_rules(argv)
+        self.assertIn("mcp__demo-ui__*", rules)
+        self.assertNotIn("mcp__*", rules)
+        self.assertEqual(["demo-ui"], self.status(claude)["qa_mcp"])
+
+    def test_qa_mcp는_qa가_아닌_역할과_기능을_종료_코드_2로_거부하고_qa를_가리킨다(self):
+        """--qa-mcp를 qa 밖의 역할이나 기능에 주면 자식을 시작하지 않고 종료 코드 2로 끝나며, 메시지가 qa를 가리킨다."""
+        # Given
+        path = self.write_qa_mcp({"demo-ui": {"command": "demo-ui-mcp"}})
+        cases = (
+            ["scout", "--qa-mcp", path],
+            ["challenger", "--qa-mcp", path],
+            ["design", "--instructions", str(self.instructions), "--qa-mcp", path],
+        )
+
+        # When
+        results = [self.run_runner(*arguments) for arguments in cases]
+
+        # Then
+        self.assertEqual([2] * len(cases), [result.returncode for result in results])
+        for result in results:
+            self.assertIn("--qa-mcp is allowed only for the qa role", result.stderr)
+        self.assertFalse(self.log.exists())
+
+    def test_qa_mcp_파일이_잘못되면_자식을_시작하기_전에_종료_코드_2로_거부하고_비밀을_출력하지_않는다(self):
+        """읽을 수 없는 파일, JSON이 아닌 내용, 빈 목록, 허용되지 않은 이름, env와 headers 같은 다른 키, 명령과 주소를 함께 준 항목은 자식을 시작하지 않고 종료 코드 2로 거부하며, 값을 오류 메시지에 싣지 않는다."""
+        # Given
+        secret = "demo-secret-value"
+        cases = {
+            "unreadable": None,
+            "not json": "not json",
+            "empty": {},
+            "bad name": {"demo.ui": {"command": "demo-ui-mcp"}},
+            "env": {"demo-ui": {"command": "demo-ui-mcp", "env": {"TOKEN": secret}}},
+            "headers": {"demo-ui": {"url": "https://example.com/mcp", "headers": {"Authorization": secret}}},
+            "both": {"demo-ui": {"command": "demo-ui-mcp", "url": "https://example.com/mcp"}},
+        }
+
+        for label, content in cases.items():
+            with self.subTest(case=label):
+                self.log.unlink(missing_ok=True)
+                path = self.base / "qa-mcp-case.json"
+                if content is None:
+                    path = self.base / "missing.json"
+                elif isinstance(content, str):
+                    path.write_text(content, encoding="utf-8")
+                else:
+                    path.write_text(json.dumps({"mcpServers": content}), encoding="utf-8")
+
+                # When
+                completed = self.run_runner("qa", "--qa-mcp", str(path))
+
+                # Then
+                self.assertEqual(2, completed.returncode)
+                self.assertIn("--qa-mcp file", completed.stderr)
+                self.assertNotIn(secret, completed.stderr + completed.stdout)
+                self.assertFalse(self.log.exists())
+
     def test_읽기_전용_Claude_실행은_scratch_폴더에서_시작하고_샌드박스_설정으로_쓰기를_가둔다(self):
         """reviewer를 Claude로 실행하면 작업 폴더가 scratch이고, 명령이 scratch만 쓰는 샌드박스 설정을 싣고, 환경 변수가 그 안을 가리킨다."""
         # Given

@@ -136,7 +136,7 @@ to a file and runs `python3 <plugin>/scripts/role_runner.py <role-or-capability>
 <plugin>/scripts/role_runner.py
 agent --name <name> --fallback`, both with `--assignment <file> --result <file>`, from the session folder. It adds
 `--model <id>` for `reviewer` and for a GPT worker's model by difficulty, `--add-dir <dir>` for `worker`, a writing capability, or a `write` agent, `--mcp` for a
-capability or agent that needs MCP tools or network, `--host claude|codex` to pick a capability's host entry,
+capability or agent that needs MCP tools or network, `--qa-mcp <file>` for `qa` to attach only the servers that a definition file names, `--host claude|codex` to pick a capability's host entry,
 `--fallback` for its fallback entry, and `--resume <session_id>` to continue a run from the `evidence.session` in its
 status line. `--effort <level>` raises a run within its entry's range, whose lower bound is the default.
 `--user-requested` marks a model or effort the user named for that work: with it, `--model <id>` is allowed for every
@@ -155,7 +155,7 @@ Codex child gets `-c mcp_servers.<name>.enabled=false` for every server `codex m
 placeholder `command` for a stdio server or `url` for a streamable HTTP server, because Codex rejects a disabled
 plugin server that has no transport in the configuration file. The runner lists the servers again under those
 overrides and starts no child unless every server is disabled; an unsupported transport, a failed listing, or a server
-that stays enabled stops the run without printing the listing. A Claude child keeps `--strict-mcp-config`. A Claude child that may edit also receives `Bash` in `--tools` and `--allowedTools`;
+that stays enabled stops the run without printing the listing. A Claude child keeps `--strict-mcp-config`. With `--qa-mcp`, a Codex child turns off every other listed server and turns each named server on with its definition, and a Claude child adds `--mcp-config` with only those servers and allows only their `mcp__<name>__*` rules. A Claude child that may edit also receives `Bash` in `--tools` and `--allowedTools`;
 the guard denies writes the main session has not approved and every irreversible action. Each child receives
 `HEI5ENBUG_PARENT_SESSION` so it can use the main session's approvals. Before a read-only Codex run, the runner asks
 `codex app-server` for the folder's hooks (`hooks/list`). It requires an approval guard `PreToolUse` hook that is

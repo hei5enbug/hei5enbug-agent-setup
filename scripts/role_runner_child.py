@@ -241,17 +241,22 @@ def mcp_off_flags(server: object) -> list[str]:
     return ["-c", f"mcp_servers.{name}.enabled=false", "-c", f'mcp_servers.{name}.{key}="{value}"']
 
 
-def codex_mcp_off(marker: str, cwd: str, timeout: int) -> list[str]:
-    """List the Codex MCP servers with the child's environment, return overrides that disable each one, and check
-    under the same overrides that every listed server is disabled before any child starts."""
+def is_kept(server: object, keep: tuple[str, ...]) -> bool:
+    return isinstance(server, dict) and server.get("name") in keep
+
+
+def codex_mcp_off(marker: str, cwd: str, timeout: int, keep: tuple[str, ...] = ()) -> list[str]:
+    """List the Codex MCP servers with the child's environment, return overrides that disable each one except the kept
+    names, and check under the same overrides that every listed server not kept is disabled before any child starts."""
     servers = mcp_listing(marker, [], cwd, timeout)
-    flags = [flag for server in servers for flag in mcp_off_flags(server)]
+    off = [server for server in servers if not is_kept(server, keep)]
+    flags = [flag for server in off for flag in mcp_off_flags(server)]
     if not flags:
         return flags
-    names = {server["name"] for server in servers}
+    names = {server["name"] for server in off}
     checked = mcp_listing(marker, flags, cwd, timeout)
-    if any(not isinstance(server, dict) or server.get("enabled") is not False for server in checked) or not names <= {
-        server.get("name") for server in checked
-    }:
+    still_on = any(not isinstance(server, dict) or server.get("enabled") is not False for server in checked
+                   if not is_kept(server, keep))
+    if still_on or not names <= {server.get("name") for server in checked}:
         raise RunnerError(EXIT_RUN, "A Codex MCP server stays enabled under the disabling overrides")
     return flags

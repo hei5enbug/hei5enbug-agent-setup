@@ -61,6 +61,8 @@ def validate(args: argparse.Namespace) -> None:
         raise UsageError("agent mode needs --name")
     if is_role and args.mcp:
         raise UsageError("--mcp is allowed only for a capability or agent")
+    if args.qa_mcp is not None and target != "qa":
+        raise UsageError("--qa-mcp is allowed only for the qa role")
     if is_role and args.instructions is not None:
         raise UsageError("--instructions is allowed only for a capability")
     if is_agent and args.instructions is not None:

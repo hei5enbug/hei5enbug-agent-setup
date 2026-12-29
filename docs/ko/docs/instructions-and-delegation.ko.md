@@ -132,7 +132,7 @@ Claude Code에서는 `scripts/role_runner.py`가 scout, researcher, reviewer, Co
 `python3 <plugin>/scripts/role_runner.py <role-or-capability>` 또는
 `python3 <plugin>/scripts/role_runner.py agent --name <name> --fallback` 을
 `--assignment <file> --result <file>`과 함께 실행합니다. `reviewer`와 난이도별 worker 모델에는 `--model <id>`, `worker`, 쓰기 기능, 쓰기 접근 에이전트에는
-`--add-dir <dir>`, MCP 도구나 네트워크가 필요한 기능이나 에이전트에는 `--mcp`, 기능의 호스트 항목을 고르려면 `--host claude|codex`,
+`--add-dir <dir>`, MCP 도구나 네트워크가 필요한 기능이나 에이전트에는 `--mcp`, `qa`에는 `--qa-mcp <file>`로 정의 파일이 이름 붙인 서버만 붙이며, 기능의 호스트 항목을 고르려면 `--host claude|codex`,
 대체 항목에는 `--fallback`, 실행을 이어 가려면 상태 줄의 `evidence.session`으로 `--resume <session_id>`를 더할 수 있습니다.
 `--effort <level>`은 항목에 지정된 범위 안에서 사고 강도를 높이며, 하한이 기본값입니다. `--user-requested`는 사용자가 그
 작업에 지정한 모델이나 사고 강도를 표시합니다. 이 플래그가 있으면 `--model <id>`를 모든 역할, 기능, 에이전트 모드에 쓸 수 있고, `via: runner`가 아닌 기능 항목도 그 항목의 모델로
@@ -149,7 +149,7 @@ Claude에는 `--disable-slash-commands`를 넘깁니다. 읽기 전용 Codex 자
 `command`를, streamable HTTP 서버에는 자리표시 `url`을 함께 넘깁니다. 설정 파일에 전송 방식이 없는 플러그인 서버를
 끄기만 하면 Codex가 설정을 거부하기 때문입니다. 실행기는 같은 설정으로 서버 목록을 다시 조회해 모든 서버가 꺼졌을
 때만 자식을 시작합니다. 지원하지 않는 전송 방식, 목록 조회 실패, 꺼지지 않은 서버가 있으면 목록 내용을 출력하지 않고
-실행을 멈춥니다. Claude 자식은 `--strict-mcp-config`를 유지합니다. 편집 가능한 Claude 자식은 `--tools`와 `--allowedTools`에 `Bash`도 받습니다.
+실행을 멈춥니다. Claude 자식은 `--strict-mcp-config`를 유지합니다. `--qa-mcp`를 주면 Codex 자식은 나머지 나열된 서버를 끄고 지정한 서버만 정의와 함께 켜며, Claude 자식은 그 서버만 담은 `--mcp-config`를 더하고 `mcp__<name>__*` 규칙만 허용합니다. 편집 가능한 Claude 자식은 `--tools`와 `--allowedTools`에 `Bash`도 받습니다.
 가드는 메인 세션이 승인하지 않은 쓰기와 모든 되돌릴 수 없는 작업을 거부합니다.
 자식마다 `HEI5ENBUG_PARENT_SESSION`을 넘겨 메인 세션의 승인을 쓰게 합니다. 읽기 전용 Codex 실행 전에는
 `codex app-server`에 그 폴더의 훅 목록(`hooks/list`)을 묻습니다. 켜져 있고, 동기 실행이며, 신뢰되었거나 관리형이고,
