@@ -243,6 +243,7 @@ def test_질문_복구가_필요_없는_멈춤은_통과한다(tmp_path, tool, c
 
 
 ASKING_REPLIES = (
+    "Item | Text\n--- | ---\nTitle | demo-a\n\nDelete demo-a?",
     "Done. Delete demo-a?",
     "Delete demo-a? (Recommended: delete.)",
     "Which one?\n\n1. `demo-a`\n2. `demo-b`\n3. Stop",
@@ -262,6 +263,7 @@ SETTLED_REPLIES = (
     "Example\n```text\nDelete demo-a?\n```\nDone.",
     "Example\n> Delete demo-a?\n\nDone.",
     "| Item | Text |\n|---|---|\n| Title | Delete demo-a? |",
+    "Item | Text\n--- | ---\nTitle | Delete demo-a?\n\nDone.",
     "See [Delete demo-a?](https://example.com/a) for the text.",
     'The note says "Tell me which key to use." already.',
     "The page is https://example.com/a?b=1 now.",

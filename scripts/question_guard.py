@@ -42,6 +42,7 @@ QUESTIONS_KEY = re.compile(r"""(?<![\w$])["'`]?questions["'`]?\s*:\s*\[""")
 RUNNING_CELL = re.compile(r"^Script running with cell ID (\S+)")
 TOOL_PREFIX = "message_user__"
 TABLE_ROW = re.compile(r"^[ \t]*\|.*$", re.MULTILINE)
+OPEN_TABLE = re.compile(r"^(?=.*\|).*\n[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)+$(?:\n(?=.*\|).*)*", re.MULTILINE)
 LINK = re.compile(r"!?\[[^\]\n]*\]\([^)\n]*\)")
 QUOTED_WORDS = re.compile(r'"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』')
 DECISION_REQUEST = re.compile(
@@ -398,7 +399,7 @@ def asks_user(text: str) -> bool:
     from language_guard import BLOCK_QUOTE, INLINE_CODE, URL, strip_fenced_code
 
     prose = strip_fenced_code(text)
-    for pattern in (INLINE_CODE, BLOCK_QUOTE, TABLE_ROW, LINK, URL, QUOTED_WORDS):
+    for pattern in (INLINE_CODE, BLOCK_QUOTE, OPEN_TABLE, TABLE_ROW, LINK, URL, QUOTED_WORDS):
         prose = pattern.sub(" ", prose)
     return "?" in prose or "？" in prose or DECISION_REQUEST.search(prose) is not None
 

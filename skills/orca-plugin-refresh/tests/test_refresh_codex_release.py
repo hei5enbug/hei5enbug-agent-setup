@@ -216,6 +216,8 @@ class ReleasePinTest(unittest.TestCase):
         _, root = self.local_companion(fake)
         (root / "__pycache__").mkdir()
         (root / "__pycache__" / "run.cpython-313.pyc").write_text("cached\n")
+        (root / "demo.egg-info").mkdir()
+        (root / "demo.egg-info" / "PKG-INFO").write_text("Name: demo\n")
         writes = []
 
         # When
@@ -267,6 +269,15 @@ class ReleasePinTest(unittest.TestCase):
     def test_설치본에만_있는_파일은_원본이_무시하지_않으면_거부한다(self):
         """Git이 무시하지 않는 추가 설치 파일이 있으면 신뢰하지 않는다."""
         self.assert_local_trust_refused("extra or missing", lambda source, root: (root / "extra.txt").write_text("x\n"))
+
+    def test_원본이_무시하는_실행_파일이_설치본에_있으면_이름을_알리고_거부한다(self):
+        """Git이 무시해 비교할 수 없는 코드가 설치본에 있으면 커밋되지 않은 코드이므로 신뢰하지 않는다."""
+        def add_ignored_code(source, root):
+            for folder in (source, root):
+                (folder / "__pycache__").mkdir()
+                (folder / "__pycache__/hook.py").write_text(f"print({folder.name!r})\n")
+
+        self.assert_local_trust_refused("__pycache__/hook.py", add_ignored_code)
 
     def test_훅_명령이_설치_폴더_밖을_가리키면_신뢰하지_않는다(self):
         """훅 명령이 설치 폴더 밖의 파일을 실행하면 신뢰하지 않는다."""

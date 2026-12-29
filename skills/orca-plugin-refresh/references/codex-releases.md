@@ -31,10 +31,10 @@ another question only when all of these checks pass:
 A companion whose Codex marketplace has `source_type = "local"` is checked the same way against its source folder,
 whether or not it was installed in this run. Each hook must pass the first check above against the installed folder.
 The source folder must be an absolute path with a clean `git status --porcelain`, and every installed file must match
-the plugin directory at the source's HEAD commit. An installed file that the source's ignore rules match, such as
-`__pycache__`, may stay; any other extra or missing file, or any difference, is refused. A companion with no
-installed folder or no untrusted hook gets no warning and no write. Hooks of plugins not named for the run are never
-written.
+the plugin directory at the source's HEAD commit. Only files that Python generates may stay as extras: `.pyc` files in
+`__pycache__` and the text files of an `.egg-info` folder. Any other extra or missing file, also one that Git ignores,
+or any difference is refused. A companion with no installed folder or no untrusted hook gets no warning and no write.
+Hooks of plugins not named for the run are never written.
 
 The script uses Codex's `config/value/write` to trust the current hashes and confirms them with `hooks/list`.
 Report `codex_hooks_trusted: true` on success. Otherwise report `codex_hooks_need_trust` with its reason and ask the

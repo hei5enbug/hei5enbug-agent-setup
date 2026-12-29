@@ -12,13 +12,13 @@ import tarfile
 import tempfile
 import tomllib
 from pathlib import Path
-from typing import Callable
 
 import refresh_core as core
 from refresh_install import bundle_digest, codex_home, hooks_digest
 
 TAG = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 INSTALL_MARKER = ".codex-marketplace-install.json"
+GENERATED_FILE = re.compile(r"(?:.*/)?(?:__pycache__/[^/]+\.pyc|[^/]+\.egg-info/(?:PKG-INFO|[^/]+\.txt))")
 UNTAGGED = "codex_marketplace_untagged"
 
 
@@ -168,14 +168,7 @@ def archive_tree(repo: str, tree: str) -> bytes:
         raise core.CODEX_HOOK_TRUST.TrustError("the release files could not be read") from error
 
 
-def ignored_names(folder: Path, names: list[str]) -> set[str]:
-    completed = core.run([core.executable("git"), "-C", str(folder), "check-ignore", "--", *names], check=False)
-    if completed.returncode not in (0, 1):
-        raise core.CODEX_HOOK_TRUST.TrustError("the source ignore rules could not be read")
-    return set(completed.stdout.splitlines())
-
-
-def compare_tree(root: Path, archive: bytes, ignored: Callable[[list[str]], set[str]] = lambda names: set()) -> None:
+def compare_tree(root: Path, archive: bytes, *, allow_generated: bool = False) -> None:
     expected = set()
     with tarfile.open(fileobj=io.BytesIO(archive)) as bundle:
         for member in bundle:
@@ -191,9 +184,10 @@ def compare_tree(root: Path, archive: bytes, ignored: Callable[[list[str]], set[
             expected.add(member.name)
     actual_files = {item.relative_to(root).as_posix() for item in root.rglob("*")
                     if ".git" not in item.relative_to(root).parts and (item.is_file() or item.is_symlink())}
-    extra = sorted(actual_files - expected - {INSTALL_MARKER})
-    if (extra and not set(extra) <= ignored(extra)) or expected - actual_files:
-        raise core.CODEX_HOOK_TRUST.TrustError("the installed release has extra or missing files")
+    different = sorted(name for name in (actual_files - {INSTALL_MARKER}) ^ expected
+                       if not (allow_generated and GENERATED_FILE.fullmatch(name)))
+    if different:
+        raise core.CODEX_HOOK_TRUST.TrustError(f"the installed release has extra or missing files, such as {different[0]}")
 
 
 def verify_files(root: Path, plugin: str, pin: dict) -> None:
@@ -226,8 +220,7 @@ def verify_source_files(root: Path, plugin: str, source: object) -> None:
     commit = core.run([git, "-C", source, "rev-parse", "--verify", "HEAD^{commit}"]).stdout.strip()
     catalog = json.loads(core.run([git, "-C", source, "show", f"{commit}:.agents/plugins/marketplace.json"]).stdout)
     relative = catalog_relative(catalog, plugin)
-    folder = Path(source) / relative.removeprefix("./")
-    compare_tree(root, archive_tree(source, tree_spec(commit, relative)), lambda names: ignored_names(folder, names))
+    compare_tree(root, archive_tree(source, tree_spec(commit, relative)), allow_generated=True)
 
 
 def verify_hook(hook: dict, plugin_id: str, root: Path) -> None:
