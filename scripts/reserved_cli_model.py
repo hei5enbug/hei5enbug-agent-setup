@@ -15,8 +15,8 @@ from orca_session_model import RESERVED, prompt_names, reserved_family, user_pro
 PROGRAMS = ("claude", "codex")
 SENTENCES = re.compile(r"(?:[.!?](?!\w)|[。！？\n])")
 KOREAN_NOT = (
-    r"(?<![가-힣])안\s|(?:면|[해써]서|절대|사용|이용|실행|호출|진행|승인|허용)안\s+(?=[하해함할합돼되됨될됩써쓰씀])|"
-    r"(?<![초제])안(?:돼|됨|되)"
+    r"(?<![가-힣])안\s|(?<=면)안\s|(?<![초제])안(?:돼|됨|되)|"
+    r"(?<=[가-힣])(?<![초제방보동])안\s+(?=해|함|한다|할|합|하지|돼|되|됨|될|됩|된|써|쓰|쓸|씀|시켜|좋)"
 )
 NEGATION = re.compile(
     r"\b(?:no|not|never|without|avoid(?:ed)?|decline|deny|reject|refuse|skip|unapproved|forbid(?:den)?|"
@@ -36,20 +36,24 @@ WITHDRAWAL = re.compile(r"취소|철회|중단|금지|거절|말고|대신|말�
                         r"disallow(?:ed)?|cannot|stop(?:ped)?|revoke[ds]?|withdrawn?|cancel(?:led|ed)?|instead of|rather than)\b|n['’]t\b", re.I)
 DIRECT_REQUEST = re.compile(
     r"\b(?:use|run|launch|start|select|choose|approve|invoke)\s+(?:the\s+)?(?:claude-|gpt-[\d.]+-)?$", re.I)
-ENGLISH_TASK = re.compile(r"\b(?:to|for|with|without|on|and(?!\s+(?:never|not|no|stop|do\s+not|don['’]t)\b))\b", re.I)
-KOREAN_TASK = re.compile(r"(?<=[받하리쓰키기]고)\s+(?=(?!싶|있|나서|그거|그것|그런|이거|이것|이런)[가-힣A-Za-z]+(?:은|는|을|를)\s)")
-GIVEN = r"(?:(?:i|i've|i have|already)\s+)*(?:already\s+)?approved(?:\s+(?:it|that|this|already))*"
+ENGLISH_TASK = re.compile(r"\b(?:to|for|with|without)\b(?!\s+(?:never|not|no|nothing)\b)", re.I)
+KOREAN_TASK = re.compile(
+    r"(?<=[받하리쓰키기]고)\s+(?=(?!싶|있|나서|그거|그것|그런|이거|이것|이런|모델|사용|실행|호출|승인|검토|검증)"
+    r"[가-힣A-Za-z]*[가-힣A-Za-z](?<![에로터제더])(?:은|는|을|를)\s)")
+GIVEN = r"(?:(?:i|i've|i have|already)\s+)*approved(?:\s+(?:it|that|this|already))*"
 GIVEN_KO = (r"(?:아니[,\s]+)?(?:(?:내가|제가|이미|아까|벌써|방금|전에|분명히)\s*)*(?:승인|허용|허락)"
             r"(?:했(?:어|어요|잖아|잖아요|다|다고|다니까|습니다|는데|는데요)|한다고|한다니까)")
+GO = r"(?:approve|go ahead|do it|proceed|(?:use|run)(?:\s+it)?)"
+GO_KO = (r"(?:승인|허용|허락|진행|사용|실행)(?:해|해요|함|할게|할게요|합니다|하세요|하자|\s*부탁(?:해|해요|드려요|드립니다)|"
+         r"해\s*(?:줘|줘요|주세요|주십시오))?")
 AFFIRMATIVE = re.compile(
-    rf"(?:(?:yes|okay|ok|sure)[,\s]*)?(?:{GIVEN}|approve(?:\s+it)?|go ahead|(?:use|run)(?:\s+it)?)|yes|okay|ok|sure|"
-    rf"(?:(?:예|네|넵|응)[,\s]*)?(?:{GIVEN_KO}|(?:승인|허용|진행|사용|실행)(?:해|해요|해줘|해주세요|하세요|함|할게|할게요|합니다)?)|"
-    r"예|네|넵|응", re.I)
+    rf"(?:(?:yes|yeah|yep|okay|ok|sure)(?:[,\s]+|$))?(?:{GIVEN}|{GO})?(?:[,\s]*\bplease(?:\s+do)?)?|"
+    rf"(?:(?:예|네|넵|응|그래|그래요|좋아|좋아요|좋습니다)(?:[,\s]+|$))?(?:{GIVEN_KO}|{GO_KO})?", re.I)
 INSISTS = re.compile(rf"{GIVEN_KO}(?<=잖아|는데|니까|아요|데요)")
-ASKING = re.compile(r"(?:묻|물어보)지\s*(?:말|마|않)\S*|\b(?:do not|don['’]t|stop)\s+ask(?:ing)?\b", re.I)
-CONDITION = re.compile(
-    r"\b(?:only|but|first|after|before|if|unless|until|instead|opus|sonnet|haiku|gemini|gpt)\b|(?:^|\s)단[,\s]|다만|먼저|전에|후에|뒤에|하지만|그런데|조건|"
-    r"면(?:\s|$)", re.I)
+ASKED_AGAIN = re.compile(
+    rf"(?:(?:그런데|근데|도대체|대체|왜|자꾸|또|계속|다시|그만|이제|좀)\s*)*(?:묻지|물어보지|묻는|물어봐|물어보는|물어)"
+    rf"(?:요|\s*(?:거야|거예요|건데|말고|말아\s*줘|말아|마|마세요|않아도\s*돼))?(?:\s*(?:그냥|바로|빨리)?\s*{GO_KO})?|"
+    rf"(?:(?:please\s+)?(?:do not|don['’]t|stop)\s+ask(?:ing)?|why (?:do you keep|are you) asking)(?:\s+(?:me|again))*", re.I)
 RECOMMENDED = re.compile(r"\s*\((?:recommended|권장|추천)\)\s*$", re.I)
 APPROVAL_QUESTION = re.compile(r"\b(?:use|run|approve)\b|승인|사용|실행", re.I)
 ALTERNATIVE = re.compile(r"\b(?:or|versus|vs)\b|아니면|또는", re.I)
@@ -329,19 +333,17 @@ def approvals_from_dialog(questions: list[dict], output: dict, host: str) -> set
 
 
 def affirms(answer: str) -> bool:
-    """Whether the first sentence of the answer approves and the rest adds no refusal, condition, or model."""
-    answer = RECOMMENDED.sub("", unquoted(answer).strip())
-    first, ending, rest = (re.split(f"({SENTENCES.pattern})", answer, maxsplit=1) + ["", ""])[:3]
-    rest = ASKING.sub(" ", rest)
-    pattern = INSISTS if ending in {"?", "？"} else AFFIRMATIVE
-    return bool(pattern.fullmatch(first.strip())) and not (
-        WITHDRAWAL.search(rest) or CONDITION.search(rest) or any(prompt_names(rest, family) for family in RESERVED))
+    """Whether the first sentence of the answer approves and every other one only objects to being asked again."""
+    parts = re.split(f"({SENTENCES.pattern})", RECOMMENDED.sub("", unquoted(answer).strip()))
+    first, *others = (part.strip() for part in parts[::2])
+    pattern = INSISTS if len(parts) > 1 and parts[1] in {"?", "？"} else AFFIRMATIVE
+    return bool(first and pattern.fullmatch(first)) and all(not other or ASKED_AGAIN.fullmatch(other) for other in others)
 
 
 def approved_answer(question: str, answer: str, *, selected: bool = False) -> set[str]:
     wanted = question_names(question)
     asked = asking_part(question)
-    if affirms(answer) and APPROVAL_QUESTION.search(asked) and not ALTERNATIVE.search(asked) and len(wanted) == 1:
+    if affirms(answer) and APPROVAL_QUESTION.search(asked) and not ALTERNATIVE.search(question) and len(wanted) == 1:
         return wanted
     result = approved_names(answer)
     if selected and APPROVAL_QUESTION.search(asked):

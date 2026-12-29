@@ -133,6 +133,10 @@ class CodexWorkerRowTest(unittest.TestCase):
             (["Use of Astra to review is forbidden"], set(), {"astra"}),
             (["Astra 쓰고 그거는 하지 마"], set(), {"astra"}),
             (["Use Astra and never again"], set(), {"astra"}),
+            (["Use Astra on no account"], set(), {"astra"}),
+            (["Use Astra", "Astra로는안 돼"], set(), {"astra"}),
+            (["Astra 검증 받고 이번에는 쓰지 마"], set(), {"astra"}),
+            (["Astra로 도는 동안 보안 문서 정리해줘"], set(), set()),
         ]
         path = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "transcript.jsonl"
         for prompts, expected, revoked in cases:
@@ -239,7 +243,9 @@ class CodexWorkerRowTest(unittest.TestCase):
             (asked, "이미 승인했어"),
             (asked, "아니 이미 승인했잖아"),
             (asked, "이미 승인했다니까. 묻지 말고 실행해"),
+            (asked, "네, 진행해 주세요."),
             ("Run gpt-6.3-astra once?", "Yes, go ahead"),
+            ("Run gpt-6.3-astra once?", "Yes, please."),
             ("Run gpt-6.3-astra once?", "I already approved it"),
         ]
         for question, answer in cases:
@@ -262,6 +268,10 @@ class CodexWorkerRowTest(unittest.TestCase):
             (asked, "네?"),
             (asked, "승인했다고?"),
             (asked, "OK. Use Sonnet instead"),
+            (asked, "Yes. Provided the tests pass"),
+            (asked, "Yes. Hold off for now."),
+            (asked, "승인. 아직 실행하지는 마"),
+            (f"{asked}\n아니면 Fable로 실행할까요?", "승인"),
             (asked, "Yes, but only after the tests pass"),
             ("gpt-6.3-astra 사용을 금지할까요?", "네"),
             ("Astra와 Fable 중 하나를 실행할까요?", "승인"),
