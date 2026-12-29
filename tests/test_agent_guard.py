@@ -506,20 +506,21 @@ class AgentGuardTest(unittest.TestCase):
         )
 
     def test_고정한_Fable도_사용자가_금지하면_시작하지_않는다(self):
-        """사용자 금지는 지정한 Fable 작업자보다 우선한다."""
+        """사용자 금지는 지정한 Fable 작업자보다 우선하고 거부 사유가 금지로 읽은 문장을 보여 준다."""
         # Given
         self.transcript = self.base / "history.jsonl"
         self.write(self.transcript, json.dumps({"type": "user", "message": {"role": "user", "content": "Do not use Fable."}}))
         call = {"subagent_type": "hei5enbug-agent-setup:worker", "model": "claude-fable-5-2"}
 
         # When
-        decisions = [self.decide("claude", call),
-                     self.decide("claude", {"subagent_type": "hei5enbug-agent-setup:advisor"}),
-                     self.decide("claude", {"subagent_type": "hei5enbug-agent-setup:worker"},
-                                 CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER="claude-fable-5-2")]
+        outputs = [self.output("claude", call),
+                   self.output("claude", {"subagent_type": "hei5enbug-agent-setup:advisor"}),
+                   self.output("claude", {"subagent_type": "hei5enbug-agent-setup:worker"},
+                               CLAUDE_PLUGIN_OPTION_IMPLEMENTATION_WORKER="claude-fable-5-2")]
 
         # Then
-        self.assertEqual(["deny"] * 3, decisions)
+        self.assertEqual(["deny"] * 3, [output["permissionDecision"] for output in outputs])
+        self.assertIn('"Do not use Fable."', outputs[0]["permissionDecisionReason"])
 
     def test_Claude에서는_worker_설정_값과_무관하게_훅이_출력하지_않는다(self):
         """Codex worker 설정이 auto여도 Claude 호스트의 에이전트 호출에는 훅 출력이 없다."""

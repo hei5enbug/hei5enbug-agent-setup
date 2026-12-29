@@ -595,6 +595,10 @@ The reminder and notice text of the checks that pass is merged into one answer.
   that select another model or have no model option. The plugin's `role_runner.py` keeps its own approval checks.
   A direct call or new session requires an explicit user request or verified approval for the model.
   A question about a model grants nothing. A refusal overrides earlier permission until the user allows it again.
+  A word counts as a refusal only when it applies to the model, not when it only looks like a negation or applies to
+  another part of the task. Choosing the approving option, a short approving answer, or saying that approval was already
+  given approves the one model the question asks about and lifts an earlier refusal. An answer with a condition does not.
+  A denial after a refusal quotes the sentence that was read as the refusal, as the role runner and the agent guard do.
   A denial gives the
   work routes in `instructions/model-routing.md` and asks for the model, number of runs, and expected cost in
   the host question UI.

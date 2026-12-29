@@ -250,10 +250,11 @@ def unusable_denial(name: str, unusable: list[str]) -> str:
 
 def _reserved_denial(event: dict, model: object) -> str | None:
     if isinstance(model, str) and any(name in model.casefold() for name in ("astra", "fable")):
-        from reserved_cli_model import revoked_families
+        from reserved_cli_model import refusals
 
-        if any(family in model.casefold() for family in revoked_families(event)):
-            return "The user prohibited this model. Stop this assignment until the user explicitly permits it."
+        refused = refusals(event)
+        if sentence := next((refused[family] for family in refused if family in model.casefold()), None):
+            return f'The user prohibited this model with "{sentence}". Stop this assignment until the user explicitly permits it.'
     return None
 
 

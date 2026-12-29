@@ -542,22 +542,22 @@ def chosen_service_tier(args: argparse.Namespace, run: Run) -> str | None:
         raise UsageError(str(error)) from error
 
 
-def _model_refusals() -> set[str]:
+def _model_refusals() -> dict[str, str]:
     from approval_state_store import session_key
-    from reserved_cli_model import revoked_families
+    from reserved_cli_model import refusals
     from role_runner_child import parent_session
     from role_runner_evidence import claude_home, find_rollout
 
     host, _, session = (parent_session(os.environ) or "").partition(":")
     if not session_key(session):
-        return set()
+        return {}
     if host == "codex":
         path = find_rollout(session)
     elif host == "claude":
         path = next((claude_home() / "projects").glob(f"*/{session}.jsonl"), None)
     else:
         path = None
-    return revoked_families({"transcript_path": str(path)}) if path else set()
+    return refusals({"transcript_path": str(path)}) if path else {}
 
 
 def plan(args: argparse.Namespace) -> Run:
@@ -570,8 +570,8 @@ def plan(args: argparse.Namespace) -> Run:
         run = replace(run, model=alias)
     if premium(run.model) or any(premium(entry["model"]) for entry in run.alternatives):
         refused = _model_refusals()
-        if any(family in run.model for family in refused):
-            raise UsageError(f"The user prohibited {run.model}. Stop until the user permits it again.")
+        if sentence := next((refused[family] for family in refused if family in run.model), None):
+            raise UsageError(f'The user prohibited {run.model} with "{sentence}". Stop until the user permits it again.')
         if refused:
             run = replace(run, alternatives=tuple(entry for entry in run.alternatives
                                                  if not any(family in entry["model"] for family in refused)))

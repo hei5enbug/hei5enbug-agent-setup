@@ -120,6 +120,19 @@ class CodexWorkerRowTest(unittest.TestCase):
             (["Use Fable", "Fable 승인 취소"], set(), {"fable"}),
             (["Use Fable", "Fable 승인 취소", "Use Fable again"], {"fable"}, set()),
             (['"Use Fable" is an example'], set(), set()),
+            (["Astra 검증도 받고 초안 다시 정리해줘"], set(), set()),
+            (["Astra로 실행해서 제안 정리해줘"], {"astra"}, set()),
+            (["Astra 검증도 받고 숫자는 빼고 정리해줘"], set(), set()),
+            (["Use Astra to review the draft without the extra numbers"], {"astra"}, set()),
+            (["Use Astra", "Astra는 빼고 진행해줘"], set(), {"astra"}),
+            (["Astra 쓰면안돼"], set(), {"astra"}),
+            (["Astra 사용안 함"], set(), {"astra"}),
+            (["Astra 안 써도 돼"], set(), {"astra"}),
+            (["Astra 사용하고 싶지 않아"], set(), {"astra"}),
+            (["Review the draft without Astra"], set(), {"astra"}),
+            (["Use of Astra to review is forbidden"], set(), {"astra"}),
+            (["Astra 쓰고 그거는 하지 마"], set(), {"astra"}),
+            (["Use Astra and never again"], set(), {"astra"}),
         ]
         path = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "transcript.jsonl"
         for prompts, expected, revoked in cases:
@@ -200,6 +213,66 @@ class CodexWorkerRowTest(unittest.TestCase):
         self.assertEqual(declined, {"astra"})
         self.assertEqual(reapproved, set())
         self.assertEqual(reserved_cli_model.approvals_of(entries)[0], {"astra"})
+
+    def answered(self, question: str, answer: str, options: tuple[str, ...] = ()) -> tuple[set[str], set[str]]:
+        entries = [
+            {"type": "user", "message": {"content": "Astra 승인 취소"}},
+            {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "q", "name": "AskUserQuestion",
+                "input": {"questions": [{"question": question, "options": [{"label": label} for label in options]}]}}]}},
+            {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "q"}]},
+             "toolUseResult": {"answers": {question: answer}}},
+        ]
+        approved, _, refused = reserved_cli_model.consent_of(iter(entries))
+        return approved, refused
+
+    def test_승인_질문에_승인으로_답하면_이전_거절을_풀고_다시_묻지_않는다(self):
+        """질문의 다른 낱말이나 답의 표현과 관계없이 승인한 모델은 허용 상태가 된다."""
+        # Given
+        asked = "gpt-6.3-astra 실행을 승인하시나요?"
+        cases = [
+            ("gpt-6.3-astra로 초안 검토를 실행할까요?", "승인"),
+            (f"{asked} 앞 문장을 astra 거절로 잘못 읽어 실행이 막혔습니다.", "승인"),
+            (asked, "승인 (Recommended)"),
+            (asked, "네, 승인합니다"),
+            (asked, "내가 승인했잖아"),
+            (asked, "내가 승인했잖아? 왜 또 물어봐"),
+            (asked, "이미 승인했어"),
+            (asked, "아니 이미 승인했잖아"),
+            (asked, "이미 승인했다니까. 묻지 말고 실행해"),
+            ("Run gpt-6.3-astra once?", "Yes, go ahead"),
+            ("Run gpt-6.3-astra once?", "I already approved it"),
+        ]
+        for question, answer in cases:
+            with self.subTest(question=question, answer=answer):
+                # When
+                result = self.answered(question, answer, ("승인", "승인 (Recommended)", "거절"))
+                # Then
+                self.assertEqual(result, ({"astra"}, set()))
+
+    def test_승인이_아닌_답은_이전_거절을_풀지_않는다(self):
+        """거절, 조건, 되물음, 다른 모델을 고른 답은 모델 실행을 허용하지 않는다."""
+        # Given
+        asked = "gpt-6.3-astra 실행을 승인하시나요?"
+        cases = [
+            (asked, "거절"),
+            (asked, "승인 안 함"),
+            (asked, "승인한 적 없어"),
+            (asked, "승인했지만 취소할게"),
+            (asked, "승인. 다만 비용을 먼저 알려줘"),
+            (asked, "네?"),
+            (asked, "승인했다고?"),
+            (asked, "OK. Use Sonnet instead"),
+            (asked, "Yes, but only after the tests pass"),
+            ("gpt-6.3-astra 사용을 금지할까요?", "네"),
+            ("Astra와 Fable 중 하나를 실행할까요?", "승인"),
+            ("gpt-6.3-astra로 실행할까요? 아니면 다른 모델을 사용할까요?", "승인"),
+        ]
+        for question, answer in cases:
+            with self.subTest(question=question, answer=answer):
+                # When
+                approved, refused = self.answered(question, answer)
+                # Then
+                self.assertEqual((approved, refused), (set(), {"astra"}))
 
     def test_auto만_난이도별_모델을_알리고_고정_모델은_그_모델만_알린다(self):
         """자동 설정만 작업별 후보를 안내하고 고정한 Claude 모델 대신 GPT를 제안하지 않는다."""

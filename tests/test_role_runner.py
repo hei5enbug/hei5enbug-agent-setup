@@ -327,7 +327,7 @@ class RoleRunnerTest(unittest.TestCase):
         self.assertEqual([True, True, False, False], results)
 
     def test_고정한_검토_모델에도_사용자의_최신_금지가_우선한다(self):
-        """고정 모델은 바로 쓰되 같은 세션에서 금지한 뒤에는 다시 허용할 때까지 실행하지 않는다."""
+        """고정 모델은 바로 쓰되 같은 세션에서 금지한 뒤에는 근거 문장을 보이며 다시 허용할 때까지 실행하지 않는다."""
         # Given
         model = "claude-fable-5-2"
         args = role_runner.build_parser().parse_args([
@@ -349,7 +349,7 @@ class RoleRunnerTest(unittest.TestCase):
                 try:
                     results.append(role_runner.plan(args).model)
                 except role_runner.UsageError as error:
-                    results.append("blocked" if "prohibited" in str(error) else str(error))
+                    results.append("blocked" if "prohibited" in str(error) and f'"{prompt}"' in str(error) else str(error))
 
         # Then
         self.assertEqual([model, "blocked", model], results)

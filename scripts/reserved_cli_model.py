@@ -14,10 +14,14 @@ from orca_session_model import RESERVED, prompt_names, reserved_family, user_pro
 
 PROGRAMS = ("claude", "codex")
 SENTENCES = re.compile(r"(?:[.!?](?!\w)|[。！？\n])")
+KOREAN_NOT = (
+    r"(?<![가-힣])안\s|(?:면|[해써]서|절대|사용|이용|실행|호출|진행|승인|허용)안\s+(?=[하해함할합돼되됨될됩써쓰씀])|"
+    r"(?<![초제])안(?:돼|됨|되)"
+)
 NEGATION = re.compile(
     r"\b(?:no|not|never|without|avoid(?:ed)?|decline|deny|reject|refuse|skip|unapproved|forbid(?:den)?|"
     r"disallow(?:ed)?|cannot|stop|except|instead of)\b|n['’]t\b|"
-    r"않|아니|안(?:\s|돼|됨|되)|말(?:아|고|라|자|기|것)|마(?:세요|십시오|시오|\b)|금지|빼(?:고|줘|세요)|제외|거절",
+    r"않|아니|말(?:아|고|라|자|기|것)|마(?:세요|십시오|시오|\b)|금지|빼(?:고|줘|세요)|제외|거절|" + KOREAN_NOT,
     re.IGNORECASE,
 )
 REQUEST = re.compile(
@@ -27,10 +31,26 @@ REQUEST = re.compile(
 )
 QUESTION_REQUEST = re.compile(r"\b(?:can|could|would|will) you\b", re.IGNORECASE)
 EXPLANATION = re.compile(r"\b(?:what|why|how|explain|describe|meaning|whether)\b|무엇|뭐야|뭐죠|어떤|알려|설명", re.IGNORECASE)
-WITHDRAWAL = re.compile(r"취소|철회|중단|금지|거절|말고|대신|말아|마세요|(?:쓰|하|되)지\s*마|않|아니|빼(?:고|줘|세요)|제외|안(?:\s|돼|됨|되)|"
+WITHDRAWAL = re.compile(r"취소|철회|중단|금지|거절|말고|대신|말아|마세요|(?:쓰|하|되)지\s*마|않|아니|빼(?:고|줘|세요)|제외|" + KOREAN_NOT + "|"
                         r"\b(?:no|not|never|without|avoid(?:ed)?|declin(?:e|ed)|den(?:y|ied)|reject(?:ed)?|refus(?:e|ed)|skip(?:ped)?|forbid|forbidden|unapproved|"
                         r"disallow(?:ed)?|cannot|stop(?:ped)?|revoke[ds]?|withdrawn?|cancel(?:led|ed)?|instead of|rather than)\b|n['’]t\b", re.I)
-AFFIRMATIVE = re.compile(r"^(?:yes|okay|ok|approved|approve|go ahead|use|run)\b|^(?:예|네|승인|진행|사용)", re.I)
+DIRECT_REQUEST = re.compile(
+    r"\b(?:use|run|launch|start|select|choose|approve|invoke)\s+(?:the\s+)?(?:claude-|gpt-[\d.]+-)?$", re.I)
+ENGLISH_TASK = re.compile(r"\b(?:to|for|with|without|on|and(?!\s+(?:never|not|no|stop|do\s+not|don['’]t)\b))\b", re.I)
+KOREAN_TASK = re.compile(r"(?<=[받하리쓰키기]고)\s+(?=(?!싶|있|나서|그거|그것|그런|이거|이것|이런)[가-힣A-Za-z]+(?:은|는|을|를)\s)")
+GIVEN = r"(?:(?:i|i've|i have|already)\s+)*(?:already\s+)?approved(?:\s+(?:it|that|this|already))*"
+GIVEN_KO = (r"(?:아니[,\s]+)?(?:(?:내가|제가|이미|아까|벌써|방금|전에|분명히)\s*)*(?:승인|허용|허락)"
+            r"(?:했(?:어|어요|잖아|잖아요|다|다고|다니까|습니다|는데|는데요)|한다고|한다니까)")
+AFFIRMATIVE = re.compile(
+    rf"(?:(?:yes|okay|ok|sure)[,\s]*)?(?:{GIVEN}|approve(?:\s+it)?|go ahead|(?:use|run)(?:\s+it)?)|yes|okay|ok|sure|"
+    rf"(?:(?:예|네|넵|응)[,\s]*)?(?:{GIVEN_KO}|(?:승인|허용|진행|사용|실행)(?:해|해요|해줘|해주세요|하세요|함|할게|할게요|합니다)?)|"
+    r"예|네|넵|응", re.I)
+INSISTS = re.compile(rf"{GIVEN_KO}(?<=잖아|는데|니까|아요|데요)")
+ASKING = re.compile(r"(?:묻|물어보)지\s*(?:말|마|않)\S*|\b(?:do not|don['’]t|stop)\s+ask(?:ing)?\b", re.I)
+CONDITION = re.compile(
+    r"\b(?:only|but|first|after|before|if|unless|until|instead|opus|sonnet|haiku|gemini|gpt)\b|(?:^|\s)단[,\s]|다만|먼저|전에|후에|뒤에|하지만|그런데|조건|"
+    r"면(?:\s|$)", re.I)
+RECOMMENDED = re.compile(r"\s*\((?:recommended|권장|추천)\)\s*$", re.I)
 APPROVAL_QUESTION = re.compile(r"\b(?:use|run|approve)\b|승인|사용|실행", re.I)
 ALTERNATIVE = re.compile(r"\b(?:or|versus|vs)\b|아니면|또는", re.I)
 INJECTED_CONTEXT = re.compile(r"<(?:hook_prompt|environment_context|system-reminder|user_instructions)\b")
@@ -195,6 +215,9 @@ def consent_changes(text: str) -> tuple[set[str], set[str]]:
             suffix = sentence[match.end():end]
             prefix = re.split(r",|;|\bbut\b|그리고|그런데|말고|대신|빼고", prefix, flags=re.I)[-1]
             suffix = re.split(r",|;|\bbut\b|\binstead of\b|\brather than\b|그리고|그런데", suffix, flags=re.I)[0]
+            if DIRECT_REQUEST.search(prefix) and not WITHDRAWAL.search(prefix):
+                suffix = ENGLISH_TASK.split(suffix, maxsplit=1)[0]
+            suffix = KOREAN_TASK.split(suffix, maxsplit=1)[0]
             denied = bool(WITHDRAWAL.search(prefix) or WITHDRAWAL.search(suffix))
             if index and prior_denied and re.fullmatch(r"\s*(?:or|nor|또는|과|와|,|and)\s*", prefix, re.I):
                 denied = True
@@ -224,8 +247,23 @@ def approved_names(text: str) -> set[str]:
     return consent_changes(text)[0]
 
 
-def question_names(text: str) -> set[str]:
+def refusal_sentence(text: str, family: str) -> str:
+    """Return the sentence of a prompt or an answer that `consent_changes` reads as the refusal of the family."""
+    parts = re.split(f"({SENTENCES.pattern})", unquoted(text))
+    sentences = [body.strip() + ending.strip() for body, ending in zip(parts[::2], [*parts[1::2], ""])]
+    return next((item for item in reversed(sentences) if family in consent_changes(item)[1]), text.strip())
+
+
+def asking_part(text: str) -> str:
+    """Return the sentences of a question that ask, so its explanation decides nothing."""
     text = unquoted(text.partition("\n")[0])
+    parts = re.split(f"({SENTENCES.pattern})", text)
+    asking = [body + ending for body, ending in zip(parts[::2], parts[1::2]) if ending in {"?", "？"}]
+    return "".join(asking) or text
+
+
+def question_names(text: str) -> set[str]:
+    text = asking_part(text)
     if re.search(r"어떻게|조건|정책|규칙|방식|판단|\b(?:policy|rules?|when|how|what)\b", text, re.I):
         return set()
     _, denied = consent_changes(text)
@@ -290,20 +328,31 @@ def approvals_from_dialog(questions: list[dict], output: dict, host: str) -> set
     return approved if responded else None
 
 
+def affirms(answer: str) -> bool:
+    """Whether the first sentence of the answer approves and the rest adds no refusal, condition, or model."""
+    answer = RECOMMENDED.sub("", unquoted(answer).strip())
+    first, ending, rest = (re.split(f"({SENTENCES.pattern})", answer, maxsplit=1) + ["", ""])[:3]
+    rest = ASKING.sub(" ", rest)
+    pattern = INSISTS if ending in {"?", "？"} else AFFIRMATIVE
+    return bool(pattern.fullmatch(first.strip())) and not (
+        WITHDRAWAL.search(rest) or CONDITION.search(rest) or any(prompt_names(rest, family) for family in RESERVED))
+
+
 def approved_answer(question: str, answer: str, *, selected: bool = False) -> set[str]:
     wanted = question_names(question)
-    if (AFFIRMATIVE.fullmatch(answer.strip(".!。")) and APPROVAL_QUESTION.search(question)
-            and not ALTERNATIVE.search(question) and len(wanted) == 1):
+    asked = asking_part(question)
+    if affirms(answer) and APPROVAL_QUESTION.search(asked) and not ALTERNATIVE.search(asked) and len(wanted) == 1:
         return wanted
     result = approved_names(answer)
-    if selected and APPROVAL_QUESTION.search(question):
+    if selected and APPROVAL_QUESTION.search(asked):
         result |= {family for family in wanted if prompt_names(unquoted(answer), family)
                    and family not in consent_changes(answer)[1]}
     return result
 
 
-def consent_of(entries: Iterator[dict]) -> tuple[set[str], bool, set[str]]:
+def consent_of(entries: Iterator[dict], reasons: dict[str, str] | None = None) -> tuple[set[str], bool, set[str]]:
     prompt_turn = None
+    reasons = {} if reasons is None else reasons
     named: set[str] = set()
     revoked: set[str] = set()
     seen = False
@@ -315,18 +364,21 @@ def consent_of(entries: Iterator[dict]) -> tuple[set[str], bool, set[str]]:
         revoked.difference_update(accepted)
         named.update(accepted)
         revoked.update(rejected)
+        reasons.update({family: refusal_sentence(text, family) for family in rejected})
 
     def answer_question(question: str, answer: str, *, selected: bool = False) -> None:
         accepted = approved_answer(question, answer, selected=selected)
-        asked = question_names(question) if APPROVAL_QUESTION.search(question) else set()
+        asked = question_names(question) if APPROVAL_QUESTION.search(asking_part(question)) else set()
         named.difference_update(asked)
         if re.match(r"^(?:no\b|deny\b|decline\b|reject\b|아니|거절|금지|취소|사용하지|실행하지)", answer, re.I):
             revoked.update(asked - accepted)
+            reasons.update({family: f"{question.partition(chr(10))[0]} -> {answer}" for family in asked - accepted})
         revoked.difference_update(accepted)
         named.update(accepted)
         _, rejected = consent_changes(answer)
         named.difference_update(rejected)
         revoked.update(rejected)
+        reasons.update({family: refusal_sentence(answer, family) for family in rejected})
 
     for entry in entries:
         if text := user_prompt_of(entry):
@@ -374,7 +426,7 @@ def approvals_of(entries: list[dict]) -> tuple[set[str], bool]:
     return named, seen
 
 
-def transcript_consent(event: dict) -> tuple[set[str], bool, set[str]]:
+def transcript_consent(event: dict, reasons: dict[str, str] | None = None) -> tuple[set[str], bool, set[str]]:
     try:
         path = event.get("transcript_path")
         if not isinstance(path, str) or not path:
@@ -388,7 +440,7 @@ def transcript_consent(event: dict) -> tuple[set[str], bool, set[str]]:
                         continue
                     if isinstance(entry, dict):
                         yield entry
-        return consent_of(entries())
+        return consent_of(entries(), reasons)
     except (HookTimeout, OSError, ValueError):
         return set(), False, set()
 
@@ -399,6 +451,18 @@ def approvals(event: dict) -> set[str]:
 
 def revoked_families(event: dict) -> set[str]:
     return transcript_consent(event)[2]
+
+
+def refusals(event: dict) -> dict[str, str]:
+    """Return each family the user refused with the sentence that was read as the refusal."""
+    reasons: dict[str, str] = {}
+    revoked = transcript_consent(event, reasons)[2]
+    return {family: shown_sentence(reasons[family]) for family in sorted(revoked)}
+
+
+def shown_sentence(text: str) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= 200 else text[:199] + "…"
 
 
 HANDLE_CLEARED = re.compile(r"\benv\b[^|;&\n]*\s-u\s+ORCA_TERMINAL_HANDLE\b|\bunset\s+ORCA_TERMINAL_HANDLE\b")
@@ -421,12 +485,14 @@ def main() -> int:
     if not isinstance(command, str) or not any(program in command for program in PROGRAMS) or not reserved_family(command):
         return 0
     approved = None
+    reasons: dict[str, str] = {}
     for program, model, family in invocations(command):
         if approved is None:
-            approved = approvals(event)
+            approved, _, revoked = transcript_consent(event, reasons)
         if family not in approved:
             display = model if re.fullmatch(r"[\w.:-]+", model) else family
-            print(json.dumps(pretool_denial(REASON.format(program=program, model=display)), ensure_ascii=False))
+            refused = f' The user refused `{family}` with "{shown_sentence(reasons[family])}".' if family in revoked else ""
+            print(json.dumps(pretool_denial(REASON.format(program=program, model=display) + refused), ensure_ascii=False))
             break
         if os.environ.get("ORCA_TERMINAL_HANDLE") and not handle_cleared(command, program):
             print(json.dumps(pretool_denial(HANDLE_REASON.format(program=program)), ensure_ascii=False))

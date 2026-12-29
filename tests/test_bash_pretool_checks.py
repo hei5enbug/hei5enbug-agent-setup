@@ -378,13 +378,13 @@ def test_등록된_배시_훅은_예약_모델을_사용하지_않는_명령을_
     ("Do not use Sonnet. Run this once on Fable.", True),
 ])
 def test_최신_프롬프트는_같은_문장에서_모델_사용을_부정하지_않아야_승인으로_인정한다(registered_bash, prompt, allowed):
-    """최신 프롬프트가 Fable을 지정하면 통과하고, 같은 문장에서 Fable 사용을 부정하면 승인을 다시 요청한다."""
+    """최신 프롬프트가 Fable을 지정하면 통과하고, 같은 문장에서 Fable 사용을 부정하면 그 문장을 보이며 승인을 다시 요청한다."""
     # Given
     host, run = registered_bash
     # When
     reasons = run(RESERVED_CLAUDE, [reserved_prompt(host, prompt)])
     # Then
-    assert not reasons if allowed else reasons and "expected cost" in reasons[0]
+    assert not reasons if allowed else reasons and "expected cost" in reasons[0] and f'"{prompt}"' in reasons[0]
 
 
 @pytest.mark.parametrize(("answer", "question", "later_prompt", "allowed"), [
