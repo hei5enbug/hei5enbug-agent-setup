@@ -2,7 +2,7 @@
 name: orca-plugin-refresh
 description: >-
   Update hei5enbug-agent-setup and any plugins the user names in Claude Code and Codex, then apply the installed
-  versions to running agent sessions in Orca and Herdr: reload or compact idle ones, queue commands into busy Claude
+  versions to running Orca and Herdr sessions: reload or compact idle ones, queue commands into busy Claude
   Code ones and ask where applying could disturb work, resume ones on an older CLI release or a replaced Codex plugin
   folder, and ask about busy Codex sessions that hold back the Codex update. Use for requests to refresh or restart
   running Orca or Herdr sessions on a newer CLI release or to apply an installed update to them, even without the
