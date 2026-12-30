@@ -29,7 +29,7 @@ class RecordingRunner:
 
     def list_timeouts(self, host: str) -> list[float | None]:
         return [timeout for argv, timeout in self.calls
-                if argv[0].endswith(host) and argv[1:] == ["plugin", "list", "--json"]]
+                if argv[0].endswith(host) and argv[1:4] == ["plugin", "list", "--json"]]
 
 
 def fake_executable(name: str) -> str:
@@ -50,6 +50,24 @@ class PluginListTimeoutTest(unittest.TestCase):
         # then
         for host in refresh_core.HOSTS:
             self.assertEqual([PLUGIN_LIST_TIMEOUT, PLUGIN_LIST_TIMEOUT], runner.list_timeouts(host), host)
+
+
+class PluginListScopeTest(unittest.TestCase):
+    def test_codex_plugin_list는_읽을_플러그인의_marketplace만_조회한다(self):
+        """범위를 정하지 않은 목록은 OpenAI 원격 카탈로그의 응답을 기다리므로, 카탈로그가 멈추면 설치 뒤 단계도 멈춘다."""
+        # given
+        runner = RecordingRunner()
+        own_marketplace = refresh_core.PLUGIN_ID.partition("@")[2]
+        # when
+        with patch.object(refresh_core, "executable", fake_executable), patch.object(refresh_core.subprocess, "run", runner):
+            with self.assertRaises(refresh_core.RefreshError):
+                refresh_install.installed("codex")
+            refresh_plugins.describe_plugin("codex", "demo@example", {})
+            refresh_plugins.describe_plugin("claude", "demo@example", {})
+        # then
+        self.assertEqual([["/x/codex", "plugin", "list", "--json", "--marketplace", own_marketplace],
+                          ["/x/codex", "plugin", "list", "--json", "--marketplace", "example"],
+                          ["/x/claude", "plugin", "list", "--json"]], [argv for argv, _ in runner.calls])
 
 
 class CommandTimeoutMessageTest(unittest.TestCase):

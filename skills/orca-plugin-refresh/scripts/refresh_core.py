@@ -184,6 +184,13 @@ def run_json(argv: Sequence[str], *, timeout: float = 60.0) -> object:
         raise RefreshError("invalid_json", f"{Path(argv[0]).name} returned unreadable JSON.") from error
 
 
+def plugin_list(host: str, marketplace: str) -> object:
+    """The host's plugin list. Codex reads one marketplace only: without that filter it also waits for OpenAI's remote
+    catalog, and a catalog that does not answer would stop a run between the install and the resume of its sessions."""
+    scope = ["--marketplace", marketplace] if host == "codex" else []
+    return run_json([executable(host), "plugin", "list", "--json", *scope], timeout=HOST_COMMAND_TIMEOUT)
+
+
 def plugin_state_path() -> Path:
     base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
     return base / PLUGIN

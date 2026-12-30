@@ -3173,7 +3173,7 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual("1.2.3", state["hosts"]["claude"]["after_version"])
         self.assertEqual(result["run_id"], applied["run_id"])
         self.assertEqual(
-            [["claude", "plugin", "list", "--json"], ["codex", "plugin", "list", "--json"]],
+            [["claude", "plugin", "list", "--json"], ["codex", "plugin", "list", "--json", "--marketplace", "hei5enbug"]],
             commands,
         )
 
@@ -4297,7 +4297,7 @@ class FakeCli:
         argv = list(argv)
         self.commands.append(argv)
         host, rest = argv[0], argv[1:]
-        if rest == ["plugin", "list", "--json"]:
+        if rest[:3] == ["plugin", "list", "--json"]:
             payload = self.listing(host)
         elif rest == ["plugin", "marketplace", "list", "--json"]:
             payload = self.marketplaces

@@ -112,7 +112,7 @@ def effective_claude_record(records: list[dict], *, allow_drift: bool = False) -
 
 def installed(host: str, *, allow_drift: bool = False) -> dict:
     if host == "claude":
-        payload = run_json([core.executable("claude"), "plugin", "list", "--json"], timeout=core.HOST_COMMAND_TIMEOUT)
+        payload = core.plugin_list("claude", MARKETPLACE)
         records = [item for item in payload if isinstance(item, dict) and item.get("id") == PLUGIN_ID] if isinstance(payload, list) else []
         record, merged = effective_claude_record(records, allow_drift=allow_drift)
         if record is None or record.get("enabled") is not True:
@@ -121,7 +121,7 @@ def installed(host: str, *, allow_drift: bool = False) -> dict:
         root = Path(str(record.get("installPath") or ""))
     else:
         merged = False
-        payload = run_json([core.executable("codex"), "plugin", "list", "--json"], timeout=core.HOST_COMMAND_TIMEOUT)
+        payload = core.plugin_list("codex", MARKETPLACE)
         items = payload.get("installed") if isinstance(payload, dict) else None
         matches = [item for item in items if isinstance(item, dict) and item.get("pluginId") == PLUGIN_ID] if isinstance(items, list) else []
         if len(matches) != 1 or matches[0].get("enabled") is not True:
