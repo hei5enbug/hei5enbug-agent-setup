@@ -74,14 +74,17 @@ def herdr(tmp_path, monkeypatch):
     ('hc run "git status"', "git status"),
 ])
 def test_Herdr가_실행하는_명령은_직접_실행할_때와_같은_판정을_받는다(tmp_path, wrapped, direct):
-    """따로 쓴 인자, 따옴표로 묶은 명령, 다른 기기의 명령 모두 안쪽 명령의 판정과 설명을 그대로 쓴다."""
+    """따로 쓴 인자, 따옴표로 묶은 명령, 다른 기기의 명령 모두 안쪽 명령의 판정과 대상을 그대로 쓴다."""
     # given
     expected = guard.classify_text(direct, str(tmp_path))
     # when
     outcome = guard.classify_text(wrapped, str(tmp_path))
     # then
-    assert (outcome.kind, outcome.descriptions, outcome.every_time) == (
-        expected.kind, expected.descriptions, expected.every_time)
+    def described(verdict):
+        """대상을 읽을 수 없으면 가드가 `: ` 뒤에 사용자가 볼 원래 명령을 붙이는데, 이 부분은 감싼 명령에서 다른 것이 맞다."""
+        return [text.partition(": ")[0] for text in verdict.descriptions]
+
+    assert (outcome.kind, described(outcome), outcome.every_time) == (expected.kind, described(expected), expected.every_time)
 
 
 @pytest.mark.parametrize("command", ["hc ls", "hc get t1", "hc read t1", 'hc run "git status"', "hc run", "hc machine ls --json"])
