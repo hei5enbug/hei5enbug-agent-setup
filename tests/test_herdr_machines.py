@@ -58,12 +58,15 @@ elif args[0] == "run":
     words = args[args.index("--") + 1:]
     done = subprocess.run(words, capture_output=True, text=True, cwd=option("--cwd"), env=remote)
     address = f"{{option('--on')}}/t{{len(terminals) + 1}}"
-    terminals.append({{"address": address, "state": "finished", "cwd": option("--cwd"), "text": done.stdout, "exit_code": done.returncode}})
+    terminals.append({{"address": address, "state": "finished", "cwd": option("--cwd"), "exit_code": done.returncode,
+                      "labels": dict([option("--label").split("=", 1)]) if option("--label") else {{}}}})
     print(json.dumps({{"address": address}}))
 elif args[0] == "wait":
     print(json.dumps({{"ended": True, "exit_code": find(args[1])["exit_code"]}}))
 elif args[0] == "ls":
-    print(json.dumps({{"terminals": terminals}}))
+    print(json.dumps({{"terminals": [{{key: item[key] for key in ("address", "state", "cwd")}} for item in terminals]}}))
+elif args[0] == "get":
+    print(json.dumps(find(args[1])))
 elif args[0] == "rm":
     terminals.remove(find(args[1]))
 elif args[0] != "kill":
@@ -179,21 +182,23 @@ def test_시험_파일이_그대로_돌아와야_폴더를_쓴다(herdr, monkeyp
 
 
 def test_정리는_이_작업의_터미널과_폴더만_지운다(herdr):
-    """전부터 있던 터미널은 남고, 아직 실행 중인 터미널이 있으면 아무것도 지우지 않는다."""
+    """전부터 있던 터미널과 사용자가 그 폴더에서 연 터미널은 남고, 아직 실행 중인 터미널이 있으면 아무것도 지우지 않는다."""
     # given
     folder = herdr_machines.open_folder("demo-box")["workspace"]
+    label = {"remote-compute": Path(folder).name}
     before = {"address": "demo-box/t1", "state": "live", "cwd": "/home/test"}
-    own = {"address": "demo-box/t2", "state": "live", "cwd": folder}
+    theirs = {"address": "demo-box/t3", "state": "finished", "cwd": folder, "labels": {}}
+    own = {"address": "demo-box/t2", "state": "live", "cwd": folder, "labels": label}
     table = herdr / "terminals.json"
-    table.write_text(json.dumps([before, own]))
+    table.write_text(json.dumps([before, theirs, own]))
     # when
     running = herdr_machines.clean("demo-box", folder)
-    table.write_text(json.dumps([before, {**own, "state": "finished"}]))
+    table.write_text(json.dumps([before, theirs, {**own, "state": "finished"}]))
     done = herdr_machines.clean("demo-box", folder)
     # then
     assert running == {"kept": folder, "reason": "still running: demo-box/t2"}
     assert done == {"removed": folder, "terminals": ["demo-box/t2"]}
-    assert json.loads(table.read_text()) == [before] and not Path(folder).exists()
+    assert json.loads(table.read_text()) == [before, theirs] and not Path(folder).exists()
 
 
 @pytest.mark.parametrize("folder", ["/", "/home/test", "/tmp/remote-compute.ab/..", "remote-compute.abcdef"])

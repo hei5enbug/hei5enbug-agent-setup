@@ -176,6 +176,13 @@ def push_target_with_option_values(segment: Segment, target: Target) -> Target:
     return replace(target, options=options, positionals=without_redirects(positionals))
 
 
+def pushes(command: str) -> bool:
+    """Whether a command line runs `git push`; a line that cannot be read counts as one that does."""
+    from required_checks_hook import runs_push
+
+    return runs_push(command)
+
+
 def herdr_wrapped(command: str, cwd: Path) -> tuple[str, Path] | None:
     """The command and folder of a call that is only `hc run` or `hc exec`, or None for any other command."""
     import shlex
@@ -189,11 +196,12 @@ def herdr_wrapped(command: str, cwd: Path) -> tuple[str, Path] | None:
         return None
     if len(segments) != 1 or (call := parse(segments[0].words)) is None or not call.readable or call.command is None:
         return None
-    if call.machine is not None:
-        raise PushResolutionError("Run the push on this machine, where its checkout and evidence can be read.")
-    if segments[0].redirects or call.values("--env") or any(_expands(raw) for raw in segments[0].raw):
-        raise PushResolutionError("Run the push from its checkout with a literal git command.")
     inner = call.argv[0] if call.line else shlex.join(call.argv)
+    if pushes(inner):
+        if call.machine is not None:
+            raise PushResolutionError("Run the push on this machine, where its checkout and evidence can be read.")
+        if segments[0].redirects or call.values("--env") or any(_expands(raw) for raw in segments[0].raw):
+            raise PushResolutionError("Run the push from its checkout with a literal git command.")
     return inner, cwd / Path(call.folder).expanduser() if call.folder else cwd
 
 

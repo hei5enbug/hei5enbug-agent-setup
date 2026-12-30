@@ -72,6 +72,7 @@ DENY_STYLES = {
     "approval_guard.py": "json",
     "datagrip_guard.py": "json",
     "orca_placement_hook.py": "json",
+    "herdr_send_guard.py": "json",
     "agent_guard.py": "json",
     "request_budget_hook.py": "json",
     "question_guard.py": "json",

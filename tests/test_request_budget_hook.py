@@ -498,3 +498,19 @@ def test_이전_요청의_백그라운드_실행은_새_요청의_멈춤_초기�
 
     # then
     assert after is None
+
+
+@pytest.mark.parametrize(("prompt", "kept"), [
+    ('<hc from="t7 demo">done</hc>', True),
+    ("<hc>t2 build exited (exit 3). Read: hc read t2</hc>", True),
+    ('<hc from="t7 demo">done</hc>\n다음 작업 시작해', False),
+])
+def test_Herdr_메시지는_사용자의_새_요청이_아니어서_횟수를_이어_간다(monkeypatch, prompt, kept):
+    """다른 세션의 글이나 종료 알림은 같은 요청의 계속이고, 사용자가 함께 쓴 글이 있으면 새 요청이다."""
+    # given
+    resets = []
+    monkeypatch.setattr(budget, "reset", lambda who, new_prompt=False: resets.append(new_prompt))
+    # when
+    hook.handle(event("UserPromptSubmit", prompt=prompt))
+    # then
+    assert resets == ([] if kept else [True])

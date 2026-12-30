@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 import herdr_command
 import orca_session_model
 
@@ -56,6 +58,20 @@ def launches(command: str) -> tuple[list[tuple[str | None, str | None, str | Non
     return found, unreadable
 
 
+def remote_memory_denial(machines: Iterable[str]) -> str | None:
+    """Why a session may not start on another machine; a machine whose memory cannot be read passes, as a paired environment does."""
+    import herdr_machines
+    import orca_placement_memory
+
+    threshold = orca_placement_memory.memory_threshold_mb()
+    for machine in machines if threshold else ():
+        available = herdr_machines.reading(machine, seconds=orca_placement_memory.HERDR_SECONDS).get("available_mib")
+        if available is not None and available < threshold:
+            return (f"Blocked: {machine} has {available} MB of memory available, below the {threshold} MB threshold. "
+                    f"{orca_placement_memory.BLOCKED_TASK_GUIDANCE}")
+    return None
+
+
 def denial(command: str, event: dict, low_memory: str) -> str | None:
     import orca_placement_memory
 
@@ -68,4 +84,6 @@ def denial(command: str, event: dict, low_memory: str) -> str | None:
         return reason
     if any(effort is None for _, _, effort in found):
         return orca_session_model.reason("names no effort", herdr=True)
+    if reason := remote_memory_denial(dict.fromkeys(machine for machine, _, _ in found if machine is not None)):
+        return reason
     return orca_placement_memory.memory_reason([("local", "")] if any(machine is None for machine, _, _ in found) else [], low_memory)

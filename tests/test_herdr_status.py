@@ -81,6 +81,9 @@ class HerdrWorld(World):
             program = self.work / "fake-bin" / name
             program.write_text(text.format(python=sys.executable, path=str(self.herdr)))
             program.chmod(0o755)
+            # macOS checks a new program file on its first run, which can outlast the hook's limit on a busy machine.
+            subprocess.run([str(program), "ls"], capture_output=True, check=False)
+        Path(f"{self.herdr}.calls").unlink()
         self.env = {key: value for key, value in self.env.items() if not key.startswith("ORCA_")}
         self.env |= {"ORCA_TERMINAL_HANDLE": "", "HC_TERMINAL_ID": "t1", "HC_TERMINAL_SOCKET": str(self.sockets / "core.sock")}
 

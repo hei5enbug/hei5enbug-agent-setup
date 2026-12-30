@@ -150,7 +150,7 @@ def read(runner, now_ms: int, env: dict, tail) -> dict:
     if not isinstance(items, list):
         return {**empty, "app": {"running": True, "read": False, "reason": "Herdr did not list its terminals"}}
     local = [item["address"] for item in items if isinstance(item, dict) and isinstance(item.get("address"), str) and "/" not in item["address"]]
-    records = [(address, herdr_core.terminal(address)) for address in local]
+    records = [(address, herdr_core.terminal(address, timeout=herdr_core.PATIENT_SECONDS)) for address in local]
     warnings = [f"Herdr did not describe terminal {address}" for address, shown in records if shown is None]
     if len(local) < len(items):
         warnings.append(f"{len(items) - len(local)} Herdr terminals on other machines were not read")
@@ -177,7 +177,7 @@ def resume_command(shown: dict) -> str:
 
 
 def same(address: str, created_ms: int) -> dict | None:
-    shown = herdr_core.terminal(address)
+    shown = herdr_core.terminal(address, timeout=herdr_core.PATIENT_SECONDS)
     return shown if shown is not None and shown.get("created_ms") == created_ms else None
 
 

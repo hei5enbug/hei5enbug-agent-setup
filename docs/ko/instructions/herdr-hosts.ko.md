@@ -20,12 +20,13 @@ Herdr에 추가한 기기에 적용하는 [원격 연산](remote-compute.ko.md) 
 - **준비.** "Route and prepare"의 단계를 그 기기에서 `hc exec --on <name> --cwd <folder> <command>`로 실행한다. 이 명령은
   출력을 그대로 보여 주고 종료 코드를 돌려주며 최대 600초 뒤에 멈춘다. 저장소에서는 그 폴더 안에 클론하거나,
   분리된 HEAD의 worktree를 추가했다가 `clean` 전에 `git worktree remove`로 지우며, 정확한 커밋을 체크아웃한다.
-- **실행.** `hc run --bg --on <name> --cwd <folder> <command>`로 명령을 시작하고 돌려받은 주소를 보관한다.
+- **실행.** `probe`가 출력한 `run` 뒤에 명령을 붙여 시작하고 돌려받은 주소를 보관한다. 여기 든 라벨은 `clean`에게 이 실행의
+  터미널임을 알려 준다.
   `hc wait <address>`로 기다린다. `exit_code`가 결과를 정한다. 0은 통과, 다른 값은 실패, 값이 없으면 시그널로 끝난 것이다.
   실패는 실패라고 종료 코드와 함께 보고한다. 출력은 `hc read <address> --lines 10000`으로 읽는다. 터미널은 긴 출력의 일부만
   보관하므로(`--json`에서 `"complete": false`), 긴 출력은 폴더 안의 파일로 보내고 그 파일을 가져온다.
 - **에이전트 세션.** [Herdr 세션](herdr-sessions.ko.md)의 시작 규칙에 따라 `hc run --bg --on <name>`으로 시작한다.
-- **정리.** 결과를 모은 뒤 `{"machine": "<name>", "workspace": "<folder>"}`로 `remote_compute.py clean`을 실행한다. 그 폴더에서
-  실행하고 끝난 터미널을 지운 다음 폴더를 지우며, 다른 것은 건드리지 않는다. `kept`가 나오면 경로와 이유를 보고한다.
+- **정리.** 결과를 모은 뒤 `{"machine": "<name>", "workspace": "<folder>"}`로 `remote_compute.py clean`을 실행한다. 그 라벨이
+  있고 끝난 터미널을 지운 다음 폴더를 지우며, 다른 것은 건드리지 않는다. `kept`가 나오면 경로와 이유를 보고한다.
 - **자식 실행.** Herdr 호스트의 `--remote-plan` 항목에서는 `workspace`, `file_channel`, `available_mib`를 뺀다. runner가 폴더를
   열고, 시험 파일로 확인하고, 명령을 실행하고, 정리한다.

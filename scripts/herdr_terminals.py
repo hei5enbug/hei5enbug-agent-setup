@@ -53,7 +53,7 @@ def record_terminal(event: dict, state: State, output: str) -> None:
     address = created_address(output) if len(calls) == 1 and calls[0].has("--bg") else None
     if address is None or address == os.environ.get("HC_TERMINAL_ID"):
         return
-    shown = herdr_core.terminal(address)
+    shown = herdr_core.terminal(address, timeout=herdr_core.PATIENT_SECONDS)
     if shown is None or any(type(shown.get(key)) is not int for key in IDENTITY):
         return
     row = {"app": APP, "handle": address, "name": shown.get("name"), "sessionId": state.path.stem if state.path else None,
@@ -96,7 +96,7 @@ def unclosed_reason(state: State, record: dict, finished: bool = False) -> str |
     `finished` also removes a terminal whose program ended, with its output."""
     if record.get("keep"):
         return "the terminal was kept open for the user"
-    shown = herdr_core.terminal(record["handle"])
+    shown = herdr_core.terminal(record["handle"], timeout=herdr_core.PATIENT_SECONDS)
     if shown is None:
         return "Herdr could not read the terminal"
     if not same_terminal(record, shown):

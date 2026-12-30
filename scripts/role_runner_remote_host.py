@@ -174,7 +174,8 @@ def run_on_herdr(name: str, archive: Path, relative: str, command: str, nonce: s
         herdr_machines.hc("file", "write", "--on", name, f"{folder}/{archive.name}", data=archive.read_bytes(), timeout=SEND_TIMEOUT_SECONDS)
         channel = {"receive": f"cp {shlex.quote(folder)}/{{name}} {{folder}}/{{name}}"}
         script = remote_script(channel, archive.name, relative, command, nonce).replace("${TMPDIR:-/tmp}", folder)
-        started = json.loads(herdr_machines.hc("run", "--bg", "--on", name, "--cwd", folder, "--no-notify", "--json", "--",
+        started = json.loads(herdr_machines.hc("run", "--bg", "--on", name, "--cwd", folder, "--label",
+                                               herdr_machines.run_label(folder), "--no-notify", "--json", "--",
                                                "/bin/sh", "-c", f"exec > {folder}/output 2>&1; {script}"))
         address = started["address"]
         while not json.loads(herdr_machines.hc("wait", address, "--timeout", HERDR_WAIT_SECONDS, "--json")).get("ended"):

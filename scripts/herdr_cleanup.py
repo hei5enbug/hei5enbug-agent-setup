@@ -34,7 +34,7 @@ class HerdrRun(cleanup.Run):
         for row in rows:
             if row.get("state") != "live" or "/" in row["address"]:
                 continue
-            shown = herdr_core.terminal(row["address"])
+            shown = herdr_core.terminal(row["address"], timeout=herdr_core.PATIENT_SECONDS)
             if shown is None:
                 raise cleanup.Keep("herdr", "a Herdr terminal could not be read")
             front = shown.get("foreground")

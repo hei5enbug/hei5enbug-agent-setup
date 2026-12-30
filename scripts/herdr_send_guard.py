@@ -54,14 +54,16 @@ def reports_status(address: str | None) -> bool:
 
 
 def denial(command: str) -> str | None:
-    for call, inside in herdr_command.calls(command):
-        if call.program == "hc" and call.action == "send":
-            if call.has("--force"):
-                return FORCED
-            if inside or UNTAGGED.search(command):
-                return NESTED
-            if call.operands and own_terminal(call.operands[0]):
-                return SELF
+    """The first reason to refuse a call. What the text alone decides comes first, so that no slow lookup can delay it."""
+    calls = list(herdr_command.calls(command))
+    sends = [(call, inside) for call, inside in calls if call.program == "hc" and call.action == "send"]
+    if any(call.has("--force") for call, _ in sends):
+        return FORCED
+    if any(inside or UNTAGGED.search(command) for _, inside in sends):
+        return NESTED
+    if any(call.operands and own_terminal(call.operands[0]) for call, _ in sends):
+        return SELF
+    for call, _ in calls:
         keys_to = None
         if call.program == "hc" and call.action == "keys":
             keys_to = call.operands[0] if call.operands else ""

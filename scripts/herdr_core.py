@@ -16,6 +16,8 @@ MESSAGE_START = re.compile(r"<hc(?=[\s>])")
 MESSAGE_END = "</hc>"
 CONNECT_SECONDS = 0.5
 READ_SECONDS = 1.5
+# For a hook that records or cleans up, or a detached helper: a slow answer must not look like a lost terminal.
+PATIENT_SECONDS = 5.0
 
 
 def in_terminal(env: Mapping[str, str] | None = None) -> bool:
@@ -125,8 +127,8 @@ def read_json(*arguments: str, env: Mapping[str, str] | None = None, timeout: fl
     return value if isinstance(value, dict) else None
 
 
-def terminal(address: str, env: Mapping[str, str] | None = None) -> dict | None:
-    return read_json("get", address, env=env)
+def terminal(address: str, env: Mapping[str, str] | None = None, timeout: float | None = None) -> dict | None:
+    return read_json("get", address, env=env, timeout=READ_SECONDS if timeout is None else timeout)
 
 
 def status_of(record: Mapping) -> str | None:

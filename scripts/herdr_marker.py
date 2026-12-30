@@ -39,7 +39,7 @@ def path_of(key: Mapping) -> Path:
 
 def own_identity() -> dict | None:
     terminal = os.environ.get("HC_TERMINAL_ID")
-    return identity(herdr_core.terminal(terminal)) if terminal else None
+    return identity(herdr_core.terminal(terminal, timeout=herdr_core.PATIENT_SECONDS)) if terminal else None
 
 
 def read(key: Mapping | None) -> dict | None:

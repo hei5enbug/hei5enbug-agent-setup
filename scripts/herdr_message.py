@@ -81,7 +81,7 @@ def tagged(message: str) -> str:
     """Herdr tags only what the terminal of an agent that reports a status sends. Any other sender marks its words itself, so that the recipient does
     not read them as the user's."""
     sender = os.environ.get("HC_TERMINAL_ID")
-    own = herdr_core.terminal(sender) if sender and herdr_core.settings().get("notes") is not False else None
+    own = herdr_core.terminal(sender, timeout=herdr_core.PATIENT_SECONDS) if sender and herdr_core.settings().get("notes") is not False else None
     if own is not None and herdr_core.status_of(own) is not None:
         return message
     return f'<hc from="another agent session">{message}</hc>'

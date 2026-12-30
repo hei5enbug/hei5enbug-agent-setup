@@ -43,7 +43,7 @@ def handle_for(shown: dict | None) -> str | None:
 def own_handle() -> str | None:
     """The handle of the session that runs the refresh, in the app it runs in."""
     if os.environ.get("HC_TERMINAL_ID") and core.load_shared("session_app").current() == "herdr":
-        return handle_for(herdr_core.terminal(os.environ["HC_TERMINAL_ID"]))
+        return handle_for(herdr_core.terminal(os.environ["HC_TERMINAL_ID"], timeout=herdr_core.PATIENT_SECONDS))
     return os.environ.get("ORCA_TERMINAL_HANDLE")
 
 
@@ -59,7 +59,7 @@ class Herdr:
 
     def shown(self, handle: str) -> dict:
         """The terminal's record; an error when the address now names another terminal or cannot be read."""
-        record = herdr_core.terminal(core.herdr_address(handle))
+        record = herdr_core.terminal(core.herdr_address(handle), timeout=herdr_core.PATIENT_SECONDS)
         if record is None or handle_for(record) != handle:
             raise RefreshError("terminal_gone", "Herdr no longer has this terminal, or it could not be read.")
         return record
@@ -73,7 +73,7 @@ class Herdr:
         for item in items:
             if item.get("state") != "live" or "/" in item["address"]:
                 continue
-            record = herdr_core.terminal(item["address"])
+            record = herdr_core.terminal(item["address"], timeout=herdr_core.PATIENT_SECONDS)
             handle = handle_for(record)
             if handle is None:
                 raise RefreshError("herdr_unreadable", "Herdr did not describe one of its terminals.")
@@ -183,7 +183,7 @@ class Herdr:
             result = core.run(["hc", "--json", "run", "--bg", *options, *parent, "--", *words], check=False, env=untagged())
             if result.returncode == 0:
                 address = herdr_core_address(result.stdout)
-                new = handle_for(herdr_core.terminal(address)) if address else None
+                new = handle_for(herdr_core.terminal(address, timeout=herdr_core.PATIENT_SECONDS)) if address else None
                 if new:
                     return new
                 break

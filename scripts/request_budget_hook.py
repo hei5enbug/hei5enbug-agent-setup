@@ -10,6 +10,7 @@ import sys
 import uuid
 from pathlib import Path
 
+import herdr_core
 import hook_runtime
 import parallel_limit
 import plugin_toggles
@@ -93,8 +94,9 @@ NOTIFICATION_PREFIX = "<task-notification"
 def on_prompt(event: dict, who: tuple[str, str]) -> dict | None:
     if event.get("agent_id") or request_budget.approval_state.parent_session() is not None:
         return None
-    # A background run's completion notice continues the same request, so it keeps that request's counts.
-    if not str(event.get("prompt") or "").lstrip().startswith(NOTIFICATION_PREFIX):
+    # A completion notice, and text that only Herdr typed for another session, continue the same request and its counts.
+    prompt = str(event.get("prompt") or "").strip()
+    if not prompt.startswith(NOTIFICATION_PREFIX) and (not prompt or herdr_core.without_messages(prompt)):
         request_budget.reset(who, new_prompt=True)
     runs, reason, counters, available, pressure = parallel_limit.measure_memory_guidance(event.get("cwd") or ".")
     if pressure is not None and pressure >= parallel_limit.PRESSURE_WARNING:

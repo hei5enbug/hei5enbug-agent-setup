@@ -18,14 +18,14 @@ a line here replaces it. In every command, `<name>` is the host's `name`.
   the exact output, returns the exit code, and stops after at most 600 seconds. In a repository, clone it inside the
   folder, or add a detached worktree there and remove it with `git worktree remove` before `clean`, and check out the exact
   commit.
-- **Run.** Start the command with `hc run --bg --on <name> --cwd <folder> <command>` and keep the returned address. Wait with
-  `hc wait <address>`. Its `exit_code` decides the result: 0 passed, any other value failed, and none means that a signal
+- **Run.** Start the command with the `run` text that `probe` printed, followed by the command, and keep the returned address.
+  Its label marks the terminal as this run's for `clean`. Wait with `hc wait <address>`. Its `exit_code` decides the result: 0 passed, any other value failed, and none means that a signal
   ended it. Report a failure as failed with its exit code. Read the output with `hc read <address> --lines 10000`. A terminal
   keeps only part of a long output (`"complete": false` with `--json`), so for a long one redirect the output to a file in
   the folder and fetch that file.
 - **Agent session.** Start it with `hc run --bg --on <name>` under the start rules of [Herdr sessions](herdr-sessions.md).
 - **Clean up.** After collecting the results, run `remote_compute.py clean` with `{"machine": "<name>", "workspace": "<folder>"}`.
-  It removes the finished terminals that ran in the folder and then the folder, and nothing else. With `kept`, report the
+  It removes the finished terminals with that label and then the folder, and nothing else. With `kept`, report the
   path and the reason.
 - **Child runs.** In a `--remote-plan` entry for a Herdr host, leave out `workspace`, `file_channel`, and `available_mib`. The
   runner opens the folder, checks it with a probe file, runs the command, and cleans up.

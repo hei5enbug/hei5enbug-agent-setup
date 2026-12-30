@@ -21,6 +21,8 @@ import approval_state  # noqa: E402
 import herdr_command  # noqa: E402
 import herdr_core  # noqa: E402
 import herdr_send_guard  # noqa: E402
+import hook_runtime  # noqa: E402
+import required_checks  # noqa: E402
 import reserved_cli_model  # noqa: E402
 from test_required_checks import PYTHON_SUITE, checkout, evidence, record  # noqa: E402,F401
 from required_checks import PushResolutionError, push_command_denial  # noqa: E402
@@ -45,10 +47,9 @@ def herdr(tmp_path, monkeypatch):
     binary.mkdir()
     program = binary / "hc"
     program.write_text(
-        f"#!{sys.executable}\nimport json, sys\n"
-        "status = {'t3': {'state': 'idle'}, 't4': None}\n"
-        "if sys.argv[2] not in status: sys.exit(3)\n"
-        "print(json.dumps({'address': sys.argv[2], 'status': status[sys.argv[2]]}))\n")
+        "#!/bin/sh\n"
+        """case "$2" in t3) status='{"state": "idle"}';; t4) status=null;; *) exit 3;; esac\n"""
+        """printf '{"address": "%s", "status": %s}' "$2" "$status"\n""")
     program.chmod(0o755)
     config = tmp_path / "config" / "herdr-core"
     config.mkdir(parents=True)
@@ -56,6 +57,7 @@ def herdr(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(config.parent))
     monkeypatch.setenv("HC_TERMINAL_ID", "t1")
     monkeypatch.setenv("HC_TERMINAL_SOCKET", str(path))
+    monkeypatch.setattr(herdr_core, "READ_SECONDS", 10)
     yield config / "config.toml"
     core.close()
     shutil.rmtree(folder)
@@ -264,3 +266,35 @@ def test_명령줄에서_실행할_프로그램과_기기와_폴더를_읽는다
     # then
     assert (call.machine, call.folder, call.command) == ("demo-box", "/srv/app", ("claude", "--model", "demo"))
     assert herdr_command.unwrap(["hc", "exec", "--env", "A=1", "git status"]) == ["A=1", "sh", "-c", "git status"]
+
+
+def test_보내기_검사가_시간을_넘기면_통과시키지_않는다(monkeypatch):
+    """느린 조회가 시간을 다 써도 강제 전송은 먼저 거부하고, 나머지는 확인하지 못했다고 거부한다."""
+    # given
+    looked_up = []
+    monkeypatch.setenv("HC_TERMINAL_ID", "t1")
+    monkeypatch.setattr(herdr_send_guard.herdr_core, "terminal", lambda address, env=None, timeout=None: looked_up.append(address))
+    helpers = "; ".join(f"hc send helper{number} done" for number in range(4))
+    # when
+    reason = herdr_send_guard.denial(f"hc send t3 --force yes; {helpers}")
+    late = hook_runtime.timeout_result("herdr_send_guard.py", "PreToolUse", 5.0, b"{}")
+    # then
+    assert reason == herdr_send_guard.FORCED and looked_up == []
+    assert json.loads(late[0])["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+@pytest.mark.parametrize(("command", "denied"), [
+    ('hc exec --on demo-box "git log --oneline --grep=push"', False),
+    ('hc exec "git log --grep=push" > /tmp/work/log', False),
+    ('hc exec --on demo-box "git push origin main"', True),
+    ('hc exec --on demo-box "git log && git push origin main"', True),
+])
+def test_다른_기기에서_push라는_단어를_찾는_읽기는_막지_않는다(tmp_path, command, denied):
+    """안쪽 명령이 실제로 push할 때만 이 기기에서 실행하라고 한다."""
+    # given / when
+    try:
+        reason = required_checks.herdr_wrapped(command, tmp_path) and None
+    except required_checks.PushResolutionError as error:
+        reason = str(error)
+    # then
+    assert bool(reason) is denied

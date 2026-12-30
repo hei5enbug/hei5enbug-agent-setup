@@ -19,6 +19,7 @@ LIST_SECONDS = 5.0
 EXEC_SECONDS = 20
 SEND_SECONDS = 600
 PROBE_BYTES = 64 * 1024
+LABEL = "remote-compute"
 FOLDER = re.compile(r"/(?:[\w.+@%-]+/)*remote-compute\.[A-Za-z0-9]{6,}")
 OPEN_FOLDER = 'cd "$(mktemp -d "${TMPDIR:-/tmp}/remote-compute.XXXXXX")" && pwd -P'
 MACHINE_COMMANDS = {
@@ -192,7 +193,7 @@ def open_folder(name: str) -> dict:
         left = clean(name, folder) if folder and FOLDER.fullmatch(folder) else {}
         return {"blocker": str(error), **({"cleanup": left} if left else {})}
     machine = shlex.quote(name)
-    return {"workspace": folder, "file_channel": {
+    return {"workspace": folder, "run": f"hc run --bg --on {machine} --cwd {folder} --label {run_label(folder)}", "file_channel": {
         "to_host": f"hc file write --on {machine} {folder}/<name> < <local file>",
         "from_host": f"hc exec --on {machine} cat {folder}/<name> > <local file>",
     }}
@@ -202,9 +203,20 @@ def inside(path: object, folder: str) -> bool:
     return isinstance(path, str) and (path == folder or path.startswith(folder + "/"))
 
 
+def run_label(folder: str) -> str:
+    """The label that marks a terminal as one this run started in the folder."""
+    return f"{LABEL}={os.path.basename(folder)}"
+
+
+def labeled(address: str, folder: str) -> bool:
+    shown = herdr_core.read_json("get", address, timeout=LIST_SECONDS)
+    labels = shown.get("labels") if shown else None
+    return isinstance(labels, dict) and labels.get(LABEL) == os.path.basename(folder)
+
+
 def clean(name: str, folder: str) -> dict:
-    """Remove the finished terminals that ran in a folder of `open_folder`, then the folder. A running terminal or another
-    process there keeps both; nothing else on the machine is touched."""
+    """Remove the finished terminals that this run started in a folder of `open_folder`, which its label proves, then the
+    folder. A running terminal or another process there keeps both; nothing else on the machine is touched."""
     if not FOLDER.fullmatch(folder):
         raise ValueError("only a folder that `probe` opened can be cleaned")
     if not herdr_core.running():
@@ -212,9 +224,10 @@ def clean(name: str, folder: str) -> dict:
     listing = herdr_core.read_json("ls", "--all", timeout=LIST_SECONDS)
     if listing is None or not isinstance(listing.get("terminals"), list):
         return {"kept": folder, "reason": "Herdr did not list its terminals"}
-    own = [item for item in listing["terminals"] if str(item.get("address", "")).startswith(f"{name}/") and inside(item.get("cwd"), folder)]
-    if live := [item["address"] for item in own if item.get("state") != "finished"]:
+    there = [item for item in listing["terminals"] if str(item.get("address", "")).startswith(f"{name}/") and inside(item.get("cwd"), folder)]
+    if live := [item["address"] for item in there if item.get("state") != "finished"]:
         return {"kept": folder, "reason": f"still running: {', '.join(live)}"}
+    own = [item for item in there if labeled(item["address"], folder)]
     try:
         for item in own:
             hc("rm", item["address"])

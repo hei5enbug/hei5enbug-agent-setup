@@ -17,6 +17,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import herdr_command  # noqa: E402
 import herdr_message  # noqa: E402
+import herdr_placement  # noqa: E402
 import role_runner_child  # noqa: E402
 import session_app  # noqa: E402
 import session_context  # noqa: E402
@@ -305,3 +306,16 @@ def test_분리한_명령은_자기_터미널로_안내한다(monkeypatch, app, 
     _, message, code = bash_pretool_checks.run_checks(event, checks, start=time.time())
     # then
     assert code == (2 if route else 0) and (route or "") in message and ("terminal-commands.md" in message) is bool(route)
+
+
+@pytest.mark.parametrize(("available", "denied"), [(500, True), (8000, False), (None, False)])
+def test_다른_기기에서_시작하는_세션도_그_기기의_메모리를_확인한다(monkeypatch, available, denied):
+    """읽은 값이 기준보다 작을 때만 거부하고, 읽지 못하면 페어링한 환경처럼 통과시킨다."""
+    # given
+    import herdr_machines
+    monkeypatch.setenv("HEI5ENBUG_AVAILABLE_MEMORY_MB_FOR_TESTS", "9000")
+    monkeypatch.setattr(herdr_machines, "reading", lambda name, seconds=0: {} if available is None else {"available_mib": available})
+    # when
+    reason = herdr_placement.denial('hc run --bg --on demo-box claude --model claude-sonnet-5-6 --effort high "fix it"', {}, "low {available}")
+    # then
+    assert bool(reason) is denied and (not denied or "demo-box has 500 MB" in reason)
