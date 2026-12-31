@@ -29,6 +29,9 @@ def folder(home):  # noqa: F811
 @pytest.mark.parametrize("command", [
     "python3 deletes.py", "python3 deletes.py" + QUOTED, "python3 deletes.py <<EOF\ntext\nEOF", "python3 -u deletes.py" + QUOTED,
     "env A=1 python3 deletes.py" + QUOTED, "echo hi; python3 deletes.py x" + QUOTED + "\nls",
+    "0<<'EOF' python3 deletes.py\ntext\nEOF", "python3 0<<'EOF' deletes.py\ntext\nEOF", "python3 deletes.py 3<<'EOF'\ntext\nEOF",
+    "echo hi;0<<'EOF' python3 deletes.py\ntext\nEOF", "python3 <<'EOF' deletes.py\ntext\nEOF",
+    "python3 deletes.py <<'A' <<'B'\ntext\nA\ntext\nB", "python3 \\\n  deletes.py <<'EOF'\ntext\nEOF",
 ])
 def test_파괴적_스크립트는_heredoc을_붙여도_매번_묻는다(folder, command):
     # given
@@ -54,6 +57,15 @@ def test_값을_받는_옵션이_있어도_heredoc_없이_실행할_때와_같�
     kinds = [guard.classify_text(command + tail, str(folder)).kind for tail in ("", QUOTED)]
     # then
     assert kinds[0] == kinds[1] != "pass"
+
+
+@pytest.mark.parametrize("command", ["python3 0<<'EOF' prints.py\ntext\nEOF", "python3 prints.py x0 <<'EOF'\ntext\nEOF"])
+def test_파일_번호를_붙인_heredoc도_스크립트_파일을_바르게_찾는다(folder, command):
+    # given
+    # when
+    outcome = guard.classify_text(command, str(folder))
+    # then
+    assert outcome.kind in ("pass", "read")
 
 
 @pytest.mark.parametrize("script", ["scripts/herdr_message.py", "scripts/remote_compute.py"])

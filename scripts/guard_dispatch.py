@@ -49,7 +49,7 @@ from guard_scripts import (
 from guard_own import (
     BLOCK_CLOSERS, BLOCK_OPENERS, REDIRECTED, SCRIPTS_STABLE, _ARCHIVE_COPIES, _archive_fill, _confined_python_writes,
     _in_archive, _keeps_archive, _may_write_own_path, _own_export_run, _own_node_check, _own_repo_script,
-    _judged_script, _only_prints, _own_stash_drops, _stdin_filter,
+    _judged_script, _only_prints, _own_stash_drops, _redirect_start, _stdin_filter,
 )
 
 
@@ -531,7 +531,7 @@ def _python_documents(text, cwd, depth, env):
             for start, stop in _expansion_regions(text, match.end(), body_end):
                 for _, _, body in _substitution_spans(text[start:stop]):
                     verdicts.append(classify_text(body, cwd, depth + 1, env))
-        spans.append((match.end(1) if judged else match.start() + segment.start, match.end(3) + len(match[2])))
+        spans.append((_redirect_start(match) if judged else match.start() + segment.start, match.end(3) + len(match[2])))
         spans.append((match.end(), match.end() + end.end()))
     return _blank(text, spans), verdicts, quiet
 

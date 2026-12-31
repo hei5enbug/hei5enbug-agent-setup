@@ -297,6 +297,12 @@ def _judged_script(args, assignments):
             or path.resolve() not in {PLUGIN_ROOT / name for name in STDIN_SCRIPTS})
 
 
+def _redirect_start(match):
+    """Where the heredoc redirect of a matched line starts, with the file number that may stand right before `<<`."""
+    number = re.search(r"(?<![^\s;&|()])\d+$", match[1])
+    return match.start(1) + number.start() if number else match.end(1)
+
+
 def _stdin_filter(verdict, program):
     """Whether a segment is one of the guard's filter programs (`grep`, `tail`, `cut`, and the others) without an option
     that writes a file or runs a program."""
