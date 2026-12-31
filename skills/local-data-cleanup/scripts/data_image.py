@@ -7,6 +7,7 @@ import plistlib
 import shutil
 import subprocess
 import tempfile
+import time
 from contextlib import contextmanager
 from typing import Iterator
 
@@ -17,10 +18,17 @@ HDIUTIL = "hdiutil"
 VOLUME_NAME = "session-records"
 IMAGE_TIMEOUT = 3600
 DETACH_TIMEOUT = 120
+CREATE_ATTEMPTS = 3
+ATTACH_ATTEMPTS = 2
+RETRY_SECONDS = 1.0
 
 
 class ImageError(Exception):
     """macOS could not create or open the encrypted image."""
+
+
+class HdiutilRefused(ImageError):
+    """hdiutil ended with a failure status, which a busy volume causes for a moment."""
 
 
 def images_available() -> bool:
@@ -43,7 +51,7 @@ def run_hdiutil(arguments: list[str], timeout: int = IMAGE_TIMEOUT, passphrase: 
         raise ImageError(f"hdiutil {arguments[0]} failed: {type(error).__name__}") from None
     if done.returncode != 0:
         detail = (done.stderr.strip().splitlines() or ["no error message"])[-1]
-        raise ImageError(f"hdiutil {arguments[0]} failed: {detail}")
+        raise HdiutilRefused(f"hdiutil {arguments[0]} failed: {detail}")
 
 
 def attached_devices(image: str) -> list[str]:
@@ -73,13 +81,44 @@ def detach_image(image: str) -> None:
         raise ImageError(f"{image} is still attached and unlocked; eject it in Disk Utility")
 
 
-def create_image(source: str, image: str, passphrase: str) -> None:
+def create_once(source: str, image: str, passphrase: str) -> None:
+    """Create the image, and leave neither an attachment nor a partial file behind when hdiutil refuses."""
     options = ["-encryption", "AES-256", "-format", "ULFO", "-fs", "APFS", "-volname", VOLUME_NAME]
     try:
         run_hdiutil(["create", *options, "-srcfolder", source, image], passphrase=passphrase)
-    finally:
+    except ImageError:
         detach_image(image)
+        if os.path.lexists(image):
+            os.remove(image)
+        raise
+    detach_image(image)
+
+
+def create_image(source: str, image: str, passphrase: str) -> None:
+    """Create the image, and repeat a refused attempt because a busy Mac makes `hdiutil create` fail for a moment."""
+    if os.path.lexists(image):
+        raise ImageError(f"{image} already exists")
+    for left in reversed(range(CREATE_ATTEMPTS)):
+        try:
+            create_once(source, image, passphrase)
+            break
+        except HdiutilRefused:
+            if not left:
+                raise
+            time.sleep(RETRY_SECONDS)
     os.chmod(image, 0o600)
+
+
+def attach_with(command: list[str], image: str, passphrase: str) -> None:
+    """Attach with one passphrase. hdiutil gives a busy volume and a wrong passphrase the same status, so repeat once."""
+    for left in reversed(range(ATTACH_ATTEMPTS)):
+        try:
+            return run_hdiutil(command, passphrase=passphrase)
+        except HdiutilRefused:
+            detach_image(image)
+            if not left:
+                raise
+            time.sleep(RETRY_SECONDS)
 
 
 def attach_image(image: str, mount: str) -> None:
@@ -88,10 +127,10 @@ def attach_image(image: str, mount: str) -> None:
     saved = saved_passphrase()
     if saved is not None:
         try:
-            return run_hdiutil(command, passphrase=saved)
+            return attach_with(command, image, saved)
         except ImageError:
             detach_image(image)
-    run_hdiutil(command, passphrase=ask_passphrase("Enter the passphrase of the session record backup."))
+    attach_with(command, image, ask_passphrase("Enter the passphrase of the session record backup."))
 
 
 def close_image(image: str, mount: str) -> None:

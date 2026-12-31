@@ -106,8 +106,52 @@ class BackupCase(FixtureCase):
             *self.backup_command(), environment=self.unlocked)
         # then
         attached = subprocess.run([HDIUTIL, "info"], capture_output=True, text=True, check=True).stdout
-        self.assertEqual(0, result.code)
+        self.assertEqual(0, result.code, result.data)
         self.assertNotIn(os.path.realpath(result.data["image"]), attached)
+
+    def refuse_first(self, action: str, times: int) -> Path:
+        """Make the first `times` calls of one hdiutil action fail the way a busy volume does, and log every action."""
+        log = self.root / "hdiutil-actions"
+        script = Path(self.unlocked["PATH"].split(os.pathsep)[0]) / "hdiutil"
+        script.write_text(
+            f"#!/bin/sh\nlog={shlex.quote(str(log))}\necho \"$1\" >> \"$log\"\n"
+            f"if [ \"$1\" = {action} ] && [ \"$(grep -c '^{action}$' \"$log\")\" -le {times} ]; then\n"
+            f"  [ {action} != create ] || for last; do case $last in *.dmg) echo partial > \"$last\" ;; esac; done\n"
+            f"  echo 'hdiutil: {action} failed - Resource busy' >&2; exit 1\nfi\nexec {HDIUTIL} \"$@\"\n", encoding="utf-8")
+        return log
+
+    def test_create_that_is_busy_for_a_moment_is_repeated(self) -> None:
+        """hdiutil create가 잠깐 바쁘다고 실패하면 남은 조각을 치우고 다시 만들어 백업을 끝낸다."""
+        # given
+        log = self.refuse_first("create", 2)
+        # when
+        verified = self.verify(self.downloaded(self.back_up()))
+        # then
+        self.assertEqual(0, verified.code, verified.data)
+        self.assertEqual(3, log.read_text(encoding="utf-8").split().count("create"))
+
+    def test_create_that_stays_busy_fails_without_an_image(self) -> None:
+        """hdiutil create가 계속 실패하면 세 번 만에 멈추고 이미지를 남기지 않는다."""
+        # given
+        self.plan()
+        log = self.refuse_first("create", 9)
+        # when
+        result = self.run_script(*self.backup_command(), environment=self.unlocked)
+        # then
+        self.assertEqual((1, 3), (result.code, log.read_text(encoding="utf-8").split().count("create")))
+        self.assertIn("Resource busy", result.data["error"])
+        self.assertEqual([], list(self.backup_dir.iterdir()))
+
+    def test_attach_that_is_busy_for_a_moment_does_not_ask_for_the_passphrase(self) -> None:
+        """이미지를 여는 명령이 잠깐 실패해도 저장된 암호로 다시 열고 암호 창을 띄우지 않는다."""
+        # given
+        copy = self.downloaded(self.back_up())
+        asked = self.dialogs_shown()
+        self.refuse_first("attach", 1)
+        # when
+        verified = self.verify(copy)
+        # then
+        self.assertEqual((0, asked), (verified.code, self.dialogs_shown()), verified.data)
 
     def test_detach_that_works_but_reports_a_failure_is_accepted(self) -> None:
         """hdiutil detach가 실제로 연결을 끊고도 실패를 보고하면, 남은 연결이 없으므로 검증이 통과한다."""
@@ -240,7 +284,8 @@ class BackupCase(FixtureCase):
         for name, environment in {"passphrase": self.with_passphrase("another-passphrase"), "no hdiutil": without_tool}.items():
             with self.subTest(name):
                 # given
-                self.assertEqual(0, self.verify(copy).code)
+                verified = self.verify(copy)
+                self.assertEqual(0, verified.code, verified.data)
                 self.keychain.unlink(missing_ok=True)
                 # when
                 failed = self.verify(copy, environment)
