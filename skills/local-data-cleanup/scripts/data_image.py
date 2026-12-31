@@ -82,16 +82,16 @@ def detach_image(image: str) -> None:
 
 
 def create_once(source: str, image: str, passphrase: str) -> None:
-    """Create the image, and leave neither an attachment nor a partial file behind when hdiutil refuses."""
+    """Create the image. Always detach it, also after an interruption, and remove the partial file of a failed attempt."""
     options = ["-encryption", "AES-256", "-format", "ULFO", "-fs", "APFS", "-volname", VOLUME_NAME]
+    created = False
     try:
         run_hdiutil(["create", *options, "-srcfolder", source, image], passphrase=passphrase)
-    except ImageError:
+        created = True
+    finally:
         detach_image(image)
-        if os.path.lexists(image):
+        if not created and os.path.lexists(image):
             os.remove(image)
-        raise
-    detach_image(image)
 
 
 def create_image(source: str, image: str, passphrase: str) -> None:

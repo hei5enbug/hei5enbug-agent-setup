@@ -12,11 +12,13 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from data_fixture import SCRIPT_DIR, FixtureCase, Result
 
 sys.path.insert(0, str(SCRIPT_DIR))
 
+import data_image  # noqa: E402
 from data_image import detach_image  # noqa: E402
 
 PASSPHRASE = "demo-only-passphrase"
@@ -141,6 +143,19 @@ class BackupCase(FixtureCase):
         self.assertEqual((1, 3), (result.code, log.read_text(encoding="utf-8").split().count("create")))
         self.assertIn("Resource busy", result.data["error"])
         self.assertEqual([], list(self.backup_dir.iterdir()))
+
+    def test_interrupted_create_still_detaches_the_image(self) -> None:
+        """이미지를 만드는 도중 사용자가 중단해도 연결을 끊고, 다시 시도하지 않는다."""
+        # given
+        image = str(self.root / "interrupted.dmg")
+        with mock.patch.object(data_image, "run_hdiutil", side_effect=KeyboardInterrupt) as run, \
+                mock.patch.object(data_image, "detach_image") as detach:
+            # when
+            with self.assertRaises(KeyboardInterrupt):
+                data_image.create_image(str(self.root), image, PASSPHRASE)
+        # then
+        self.assertEqual(1, run.call_count)
+        detach.assert_called_once_with(image)
 
     def test_attach_that_is_busy_for_a_moment_does_not_ask_for_the_passphrase(self) -> None:
         """이미지를 여는 명령이 잠깐 실패해도 저장된 암호로 다시 열고 암호 창을 띄우지 않는다."""
