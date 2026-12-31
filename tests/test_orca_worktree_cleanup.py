@@ -1088,6 +1088,19 @@ def test_브랜치를_만드는_git_워크트리는_오르카_작업공간_없�
     assert not created.exists() and not git(world.repo, "branch", "--list", "feature/ABC-1")
 
 
+def test_git이_느려도_명령_실행_전_기록을_마쳐_만든_워크트리를_남긴다(world):
+    # given
+    created, stub = world.work / "demo-a-slow", world.work / "slow-bin"
+    stub.mkdir()
+    (stub / "git").write_text(f'#!/bin/sh\nsleep 0.7\nexec {shlex.quote(shutil.which("git"))} "$@"\n', encoding="utf-8")
+    (stub / "git").chmod(0o755)
+    tool = {"tool_name": "Bash", "tool_input": {"command": f"git worktree add {created} -b feature/ABC-1 main"}, "tool_use_id": "slow"}
+    # when
+    world.fire("PreToolUse", registered=True, env={"PATH": f"{stub}:{world.env['PATH']}"}, **tool)
+    # then
+    assert [item["path"] for item in orca_status_hook.State.read(world.hook_state_path()).git_pre.values()] == [str(created)]
+
+
 @pytest.mark.parametrize("options", [("-q", "-B", "feature/ABC-1"), ("--track", "-b", "feature/ABC-1"),
                                      ("--quiet", "-b", "feature/ABC-1", "--no-track")])
 def test_다른_유효한_옵션을_쓴_git_워크트리_추가도_기록하고_새_브랜치만_지운다(world, options):
