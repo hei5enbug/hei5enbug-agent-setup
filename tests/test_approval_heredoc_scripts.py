@@ -31,11 +31,20 @@ def folder(home):  # noqa: F811
     "env A=1 python3 deletes.py" + QUOTED, "echo hi; python3 deletes.py x" + QUOTED + "\nls",
 ])
 def test_파괴적_스크립트는_heredoc을_붙여도_매번_묻는다(folder, command):
-    assert guard.classify_text(command, str(folder)).kind == "always"
+    # given
+    # when
+    outcome = guard.classify_text(command, str(folder))
+    # then
+    assert outcome.kind == "always"
 
 
 def test_표준_입력만_출력하는_스크립트는_heredoc을_붙여도_묻지_않는다(folder):
-    assert guard.classify_text("python3 prints.py" + QUOTED, str(folder)).kind in ("pass", "read")
+    # given
+    command = "python3 prints.py" + QUOTED
+    # when
+    outcome = guard.classify_text(command, str(folder))
+    # then
+    assert outcome.kind in ("pass", "read")
 
 
 def test_값을_받는_옵션이_있어도_heredoc_없이_실행할_때와_같게_분류한다(folder):
@@ -64,7 +73,12 @@ def test_입력을_받는_자체_스크립트는_실행_중인_플러그인의_�
 
 
 def test_작업_트리의_바뀌지_않은_자체_스크립트는_파이썬이_아닌_글을_받아도_묻지_않는다(tree):  # noqa: F811
-    assert guard.classify_text("python3 scripts/demo.py" + QUOTED, str(tree)).kind == "pass"
+    # given
+    command = "python3 scripts/demo.py" + QUOTED
+    # when
+    outcome = guard.classify_text(command, str(tree))
+    # then
+    assert outcome.kind == "pass"
 
 
 @pytest.mark.parametrize(("command", "kind"), [
@@ -73,4 +87,8 @@ def test_작업_트리의_바뀌지_않은_자체_스크립트는_파이썬이_�
     ("python3 - <<'EOF'\n" + DELETES + "EOF", "always"),
 ])
 def test_코드를_heredoc으로_받는_호출과_모듈_실행은_그대로_분류한다(folder, command, kind):
-    assert guard.classify_text(command, str(folder)).kind == kind
+    # given
+    # when
+    outcome = guard.classify_text(command, str(folder))
+    # then
+    assert outcome.kind == kind

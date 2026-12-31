@@ -34,7 +34,12 @@ def state(tmp_path, records) -> str | None:
     ({"cron": "0 9 1 3 *", "recurring": True}, LONG_AGO, None),
 ])
 def test_시각이_지난_일회성_예약만_끝난_것으로_본다(tmp_path, arguments, created, expected):
-    assert state(tmp_path, cron_turn(created or datetime.now(), **arguments)) == expected
+    # given
+    records = cron_turn(created or datetime.now(), **arguments)
+    # when
+    found = state(tmp_path, records)
+    # then
+    assert found == expected
 
 
 def test_읽는_꼬리보다_앞에_있는_일회성_예약도_같은_규칙으로_본다(tmp_path, monkeypatch):
@@ -61,9 +66,12 @@ def test_읽는_꼬리보다_앞에_있는_일회성_예약도_같은_규칙으�
     ("0 9 29 2 *", datetime(2026, 3, 1, 0, 0), datetime(2028, 2, 29, 9, 0)),
 ])
 def test_다음에_맞는_분은_목록_범위_간격_일요일_7과_날짜_요일_둘_다_쓴_식을_따른다(expression, after, expected):
+    # given
     import refresh_schedule
-
-    assert refresh_schedule.next_match(expression, after) == expected
+    # when
+    found = refresh_schedule.next_match(expression, after)
+    # then
+    assert found == expected
 
 
 def test_서머타임으로_건너뛰는_시각은_다음에_실제로_오는_날로_본다(monkeypatch):

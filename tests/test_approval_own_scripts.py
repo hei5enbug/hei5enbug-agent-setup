@@ -34,7 +34,11 @@ def tree(home):  # noqa: F811
     RUN, f"echo hi | {RUN}", f"printf '%s' hi | {RUN}", f"cat /tmp/work/a.txt | {RUN}", f"echo hi && {RUN}", f"echo hi; {RUN}",
 ])
 def test_출력만_하는_명령_뒤의_바뀌지_않은_자체_스크립트는_묻지_않는다(tree, command):
-    assert guard.classify_text(command, str(tree)).kind == "pass"
+    # given
+    # when
+    outcome = guard.classify_text(command, str(tree))
+    # then
+    assert outcome.kind == "pass"
 
 
 @pytest.mark.parametrize("command", [
@@ -45,7 +49,11 @@ def test_출력만_하는_명령_뒤의_바뀌지_않은_자체_스크립트는_
     f"PATH=/tmp/work cat x; {RUN}",
 ])
 def test_스크립트를_바꿀_수_있는_앞_명령이_있으면_계속_쓰기로_분류한다(tree, command):
-    assert guard.classify_text(command, str(tree)).kind != "pass"
+    # given
+    # when
+    outcome = guard.classify_text(command, str(tree))
+    # then
+    assert outcome.kind != "pass"
 
 
 def test_커밋하지_않은_변경이_있는_스크립트는_출력_명령_뒤에서도_쓰기로_분류한다(tree):
