@@ -240,3 +240,15 @@ class ClosedSessionTest(InstallCase):
         # then
         self.assertIsNone(unread)
         self.assertEqual({}, lenient)
+
+    def test_실행_중인_Codex_프로세스의_인자를_읽지_못해도_모른다고_본다(self):
+        # given
+        self.add_session(SESSION)
+        system = replace(self.system, read_args=lambda pid: None)
+        # when
+        with patch.object(refresh_install.processes, "ProcessOs", lambda: system):
+            unread = refresh_install.held_rollouts(all_profiles=True, strict=True)
+            lenient = refresh_install.held_rollouts(all_profiles=True)
+        # then
+        self.assertIsNone(unread)
+        self.assertEqual({}, lenient)

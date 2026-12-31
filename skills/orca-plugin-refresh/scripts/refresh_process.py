@@ -402,22 +402,25 @@ def session_release(handle: str, system: ProcessOs | None = None) -> dict:
     return release_report(process, system) if process else {}
 
 
-def agent_processes(system: ProcessOs, host: str) -> list[tuple[int, list[str], dict[str, str]]]:
-    """(pid, argv, environment) of every readable process named `host`; a failed process listing raises `RefreshError`."""
+def agent_processes(system: ProcessOs, host: str, *, strict: bool = False) -> list[tuple[int, list[str], dict[str, str]]]:
+    """(pid, argv, environment) of every readable process named `host`; a failed process listing raises `RefreshError`, and
+    with `strict` so does an unreadable process of that name."""
     found = []
     for pid, name in system.list_processes():
         args = system.read_args(pid) if Path(name).name == host else None
         if args is not None:
             found.append((pid, *args))
+        elif strict and Path(name).name == host:
+            raise RefreshError("process_unreadable", f"A live {host} process could not be read.")
     return found
 
 
 def open_rollouts(system: ProcessOs, sessions_root: Path, *, all_profiles: bool = False, strict: bool = False) -> dict[str, list[int]]:
     """Open rollout files under `sessions_root`, plus each holder's own sessions folder when `all_profiles` is set. With
-    `strict`, a live process whose open files are unreadable raises `RefreshError` instead of counting as holding none."""
+    `strict`, a live process that is unreadable, or whose open files are, raises `RefreshError` instead of counting as holding none."""
     held: dict[str, list[int]] = {}
     root = Path(os.path.realpath(sessions_root))
-    for pid, _, env in agent_processes(system, "codex"):
+    for pid, _, env in agent_processes(system, "codex", strict=strict):
         roots = [root]
         if all_profiles:
             home = Path(env.get("CODEX_HOME") or Path(env.get("HOME") or Path.home()) / ".codex")

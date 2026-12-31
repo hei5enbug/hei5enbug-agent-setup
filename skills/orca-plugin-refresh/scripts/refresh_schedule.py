@@ -24,7 +24,8 @@ def field_values(text: str, low: int, high: int) -> frozenset[int]:
 def next_match(expression: str, after: datetime) -> datetime | None:
     """The first minute after `after` that a five-field cron expression matches, or None when there is none in eight years.
 
-    A day matches either day field when both are restricted, as cron does. Raises ValueError for an unreadable expression."""
+    A day matches either day field when both are restricted, as cron does. A minute that the local clock skips when daylight
+    saving time starts never comes, so it is passed over. Raises ValueError for an unreadable expression."""
     fields = expression.split()
     if len(fields) != len(FIELD_RANGES):
         raise ValueError("a cron expression has five fields")
@@ -40,7 +41,7 @@ def next_match(expression: str, after: datetime) -> datetime | None:
         for hour in sorted(hours):
             for minute in sorted(minutes):
                 moment = datetime(day.year, day.month, day.day, hour, minute)
-                if moment >= start:
+                if moment >= start and datetime.fromtimestamp(moment.timestamp()) == moment:
                     return moment
     return None
 

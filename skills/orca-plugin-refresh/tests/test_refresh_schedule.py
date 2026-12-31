@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from datetime import datetime
 
 import pytest
@@ -63,3 +64,19 @@ def test_다음에_맞는_분은_목록_범위_간격_일요일_7과_날짜_요�
     import refresh_schedule
 
     assert refresh_schedule.next_match(expression, after) == expected
+
+
+def test_서머타임으로_건너뛰는_시각은_다음에_실제로_오는_날로_본다(monkeypatch):
+    # given
+    import refresh_schedule
+
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        # when
+        found = refresh_schedule.next_match("30 2 * * *", datetime(2027, 3, 13, 3, 0))
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+    # then
+    assert found == datetime(2027, 3, 15, 2, 30)
