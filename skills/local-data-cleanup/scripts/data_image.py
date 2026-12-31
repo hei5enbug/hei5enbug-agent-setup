@@ -20,6 +20,7 @@ IMAGE_TIMEOUT = 3600
 DETACH_TIMEOUT = 120
 CREATE_ATTEMPTS = 3
 ATTACH_ATTEMPTS = 2
+DETACH_ATTEMPTS = 6
 RETRY_SECONDS = 1.0
 
 
@@ -70,11 +71,17 @@ def detach_image(image: str) -> None:
     """Detach every attachment of the image and judge by what is still attached, not by what hdiutil reports.
 
     `hdiutil create` can succeed and leave the image attached and unlocked, and `hdiutil detach` can work and report a failure.
+    A busy Mac refuses `hdiutil detach` for a moment, also with -force, so wait before each attempt after the first two.
     """
-    for options in ([], ["-force"]):
-        for device in attached_devices(image):
+    for attempt in range(DETACH_ATTEMPTS):
+        devices = attached_devices(image)
+        if not devices:
+            return
+        if attempt > 1:
+            time.sleep(RETRY_SECONDS)
+        for device in devices:
             try:
-                run_hdiutil(["detach", *options, device], DETACH_TIMEOUT)
+                run_hdiutil(["detach", *(["-force"] if attempt else []), device], DETACH_TIMEOUT)
             except ImageError:
                 continue
     if attached_devices(image):

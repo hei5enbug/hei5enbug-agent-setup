@@ -109,6 +109,8 @@ class FixtureCase(unittest.TestCase):
             env=environment if environment is not None else self.script_environment,
             timeout=300,
         )
+        if done.returncode:
+            print(f"{args[0]} ended with {done.returncode}: {done.stdout[-1000:]}{done.stderr[-1000:]}")
         data = json.loads(done.stdout) if done.stdout.strip() else None
         return Result(done.returncode, data, done.stderr)
 

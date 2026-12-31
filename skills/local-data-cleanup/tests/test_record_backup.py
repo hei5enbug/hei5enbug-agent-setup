@@ -144,6 +144,18 @@ class BackupCase(FixtureCase):
         self.assertIn("Resource busy", result.data["error"])
         self.assertEqual([], list(self.backup_dir.iterdir()))
 
+    def test_detach_that_stays_busy_for_a_moment_is_repeated(self) -> None:
+        """연결 해제와 강제 해제가 모두 잠깐 거부돼도 기다렸다 다시 끊어 검증을 끝낸다."""
+        # given
+        copy = self.downloaded(self.back_up())
+        self.refuse_first("detach", 2)
+        # when
+        verified = self.verify(copy)
+        # then
+        attached = subprocess.run([HDIUTIL, "info"], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(0, verified.code, verified.data)
+        self.assertNotIn(os.path.realpath(copy), attached)
+
     def test_interrupted_create_still_detaches_the_image(self) -> None:
         """이미지를 만드는 도중 사용자가 중단해도 연결을 끊고, 다시 시도하지 않는다."""
         # given
