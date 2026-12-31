@@ -49,7 +49,7 @@ from guard_scripts import (
 from guard_own import (
     BLOCK_CLOSERS, BLOCK_OPENERS, REDIRECTED, SCRIPTS_STABLE, _ARCHIVE_COPIES, _archive_fill, _confined_python_writes,
     _in_archive, _keeps_archive, _may_write_own_path, _own_export_run, _own_node_check, _own_repo_script,
-    _own_stash_drops, _stdin_filter,
+    _only_prints, _own_stash_drops, _stdin_filter,
 )
 
 
@@ -783,8 +783,8 @@ def classify_text(text, cwd, depth=0, env=None, variables=None, statics=None, ch
         header = verdict.kind == "pass" and name == "for" and not substitutions
         files_stable = files_stable and (verdict.kind == "read" or inert) and _redirects_allowed([segment])
         script_stable = script_stable and (verdict.kind == "read" or inert or header or _stdin_filter(verdict, program)
-                                           or not assignments and _own_node_check(program, command_cwd, current_env)
-                                           ) and _redirects_allowed([segment])
+                                           or not substitutions and _only_prints(verdict, program, assignments)
+                                           or not assignments and _own_node_check(program, command_cwd, current_env)) and _redirects_allowed([segment])
         output = name in ("echo", "printf") and (substitutions or any(
             re.search(r"\$(?:" + re.escape(key) + r"\b|\{" + re.escape(key) + r"\})", region)
             for key in substitution_names

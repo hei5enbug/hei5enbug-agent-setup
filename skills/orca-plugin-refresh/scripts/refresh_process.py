@@ -412,8 +412,9 @@ def agent_processes(system: ProcessOs, host: str) -> list[tuple[int, list[str], 
     return found
 
 
-def open_rollouts(system: ProcessOs, sessions_root: Path, *, all_profiles: bool = False) -> dict[str, list[int]]:
-    """Open rollout files under `sessions_root`, plus each holder's own sessions folder when `all_profiles` is set."""
+def open_rollouts(system: ProcessOs, sessions_root: Path, *, all_profiles: bool = False, strict: bool = False) -> dict[str, list[int]]:
+    """Open rollout files under `sessions_root`, plus each holder's own sessions folder when `all_profiles` is set. With
+    `strict`, a live process whose open files are unreadable raises `RefreshError` instead of counting as holding none."""
     held: dict[str, list[int]] = {}
     root = Path(os.path.realpath(sessions_root))
     for pid, _, env in agent_processes(system, "codex"):
@@ -424,7 +425,10 @@ def open_rollouts(system: ProcessOs, sessions_root: Path, *, all_profiles: bool 
                 home = Path(cwd) / home
             if home.is_absolute():
                 roots.append(Path(os.path.realpath(home / "sessions")))
-        for name in system.open_files(pid):
+        names = system.open_files(pid)
+        if strict and not names:
+            raise RefreshError("open_files_unreadable", "The open files of a live Codex process could not be read.")
+        for name in names:
             path = Path(os.path.realpath(name))
             if path.name.startswith("rollout-") and path.suffix == ".jsonl" and any(path.is_relative_to(folder) for folder in roots):
                 pids = held.setdefault(str(path), [])

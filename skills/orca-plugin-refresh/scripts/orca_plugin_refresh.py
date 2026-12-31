@@ -25,7 +25,7 @@ import refresh_core as core  # noqa: E402
 import refresh_install as installs  # noqa: E402
 import refresh_sessions as driver  # noqa: E402
 from refresh_claude_update import attach_claude_update, run_claude_update  # noqa: E402
-from refresh_codex_release import cached_root, install_time, prepare_marketplaces, verify_files, verify_hook  # noqa: E402
+from refresh_codex_release import cached_root, install_time, prepare_marketplaces, settled_install, unlisted_warning, verify_files, verify_hook  # noqa: E402
 from refresh_codex_update import attach_codex_update, update_context  # noqa: E402
 from refresh_core import (  # noqa: E402
     CODEX_HOOK_TRUST, FOLLOW_UP_SECONDS, HANDLE, HOSTS, MARKETPLACE, PLUGIN, PLUGIN_ID, PLUGIN_ROOT, RUN_ID, SESSION_CONTEXT, RefreshError,
@@ -122,11 +122,11 @@ def update_host(host: str, context: dict | None = None) -> dict:
             result["note"] = local["note"]
         return result
     before_bundle = saved["bundle"] if saved else bundle_digest(Path(before["root"])) if host == "codex" else None
-    blocked = run_install(host, PLUGIN_ID, context, home_project_record=home_project_record)
+    after, blocked, unlisted = settled_install(
+        host, PLUGIN_ID, lambda: run_install(host, PLUGIN_ID, context, home_project_record=home_project_record), lambda: installs.installed(host))
     if blocked:
         blocked.details.update(root=before["root"], recovery_command=recovery_command(before["root"], context.get("ids", ())))
         raise blocked
-    after = installs.installed(host)
     if home_project_record and not after.get("home_project_record"):
         raise RefreshError("claude_plugin_missing", "The Claude Code user and home-folder project records are not both present after the update.")
     after_snapshot = validate_install(host, after)
@@ -138,7 +138,7 @@ def update_host(host: str, context: dict | None = None) -> dict:
         "digest": after_snapshot["digest"],
         "instructions_changed": before_snapshot["digest"] != after_snapshot["digest"],
         **({"installed_at": install_time(Path(after["root"]))} if host == "codex" else {}),
-        "warnings": [dict(HOME_RECORD_WARNING)] if before.get("home_project_record") or after.get("home_project_record") else [],
+        "warnings": [unlisted_warning(unlisted)] if unlisted else [dict(HOME_RECORD_WARNING)] if home_project_record or after.get("home_project_record") else [],
     }
     if host == "claude":
         pending, unknown = claude_unreleased_changes()

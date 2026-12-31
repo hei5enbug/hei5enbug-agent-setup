@@ -12,7 +12,7 @@ from refresh_codex_update import attach_codex_update
 from refresh_core import RefreshError, load_run, now, update_run
 from refresh_end import aborted
 from refresh_handoff import public
-from refresh_install import live_rollouts, rollout_busy, rollout_open
+from refresh_install import live_rollouts, rollout_busy, unfinished_rollouts
 from refresh_orca import Orca
 from refresh_process import ProcessOs
 
@@ -60,8 +60,8 @@ def finish_install(run_id: str, entry: dict, continuation: Callable[[dict[str, d
 
 
 def waiting_on(job: dict) -> list[str]:
-    """The rollouts of the sessions the install still waits for that have not ended their turn."""
-    return [path for path in job.get("waits", []) if rollout_open(Path(path))]
+    """The rollouts of the sessions the install still waits for that have not ended their turn and were not closed during it."""
+    return unfinished_rollouts(job.get("waits", []))
 
 
 def claim(run_id: str) -> str:

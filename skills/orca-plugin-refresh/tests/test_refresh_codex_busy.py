@@ -596,7 +596,8 @@ class InstallJobReviewTest(InstallCase):
         # When
         with patch.dict(os.environ, {"CODEX_THREAD_ID": "thread-demo", "ORCA_TERMINAL_HANDLE": SESSION}):
             update = self.update()
-            with patch.object(refresh, "FOLLOW_UP_SECONDS", 0.3):
+            with patch.object(refresh, "FOLLOW_UP_SECONDS", 0.3), patch.object(
+                    refresh_install, "held_rollouts", return_value={os.path.realpath(own): [101]}):
                 self.decide(f"{update['questions'][0]['id']}=wait")
                 status = self.helper()
 

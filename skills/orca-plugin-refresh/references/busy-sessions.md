@@ -191,7 +191,9 @@ Run `decide` once for all Codex answers: every unanswered `codex_install` questi
 The install job, in this order:
 
 1. Wait until every `wait` session's rollouts, and every waited-for run's, have recorded the end of their turns in their
-   own records, however long ago they were written. The session running the skill counts with the rollout found from its
+   own records, however long ago they were written. A session closed in the middle of its turn never records that end:
+   stop waiting for it once no live Codex process holds its rollout open and its last write is more than 30 minutes old,
+   and keep waiting while the processes or their open files cannot be read. The session running the skill counts with the rollout found from its
    thread id; when none is found, `decide` refuses a `wait` or `interrupt` answer with `rollout_unknown`, and `skip` still
    works.
 2. Send one Esc to each `interrupt` session that is still busy and still runs the conversation its question named, and

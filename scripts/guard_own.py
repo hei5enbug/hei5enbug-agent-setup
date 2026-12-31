@@ -277,6 +277,15 @@ def _stdin_filter(verdict, program):
             and not _filter_may_write(verdict.exe, program[1:]))
 
 
+PRINTERS = frozenset({"echo", "printf", "cat"})
+
+
+def _only_prints(verdict, program, assignments):
+    """Whether a segment is a plain-name call of a program that only prints, with no assignment in front of it. The caller
+    judges its redirects and substitutions."""
+    return verdict.kind == "pass" and not assignments and bool(program) and program[0] in PRINTERS
+
+
 NODE_VERSION_FLAGS = frozenset({"--version", "-v"})
 
 

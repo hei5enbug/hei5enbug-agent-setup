@@ -49,7 +49,8 @@
   earlier turn with no end record, means idle, even when no record follows the handoff, except that a turn ended
   with only a background task, subagent, or wakeup owing a notification means idle only for the session's next action
   when that is `/reload-plugins`, which keeps the process and its tasks, and `/compact` or `/clear` remaining after it
-  waits. When the next action is `/compact` or `/clear`, or the step is `resume`, which ends the tasks, the session is
+  waits. A one-time `CronCreate` schedule owes nothing once its first matching minute has passed; a recurring or unreadable
+  one always does. When the next action is `/compact` or `/clear`, or the step is `resume`, which ends the tasks, the session is
   not ready (`background_task`), and Orca's `tui-idle` never overrides that; it is sent once a turn ends with nothing
   owed. A session still waiting for that reason at the six-hour deadline ends as `not_idle_before_deadline`. A turn
   in progress means busy. A Codex rollout uses the same turn boundaries as the install gate. When the record is missing,

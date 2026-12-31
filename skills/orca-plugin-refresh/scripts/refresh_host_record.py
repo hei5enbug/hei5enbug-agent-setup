@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Callable
 
 from refresh_install import rollout_turn_state
+from refresh_schedule import one_time_due
 
 
 TRANSCRIPT_TAIL_BYTES = 512 * 1024
@@ -111,7 +112,7 @@ def launched_ids(text: str) -> tuple[list[str], bool]:
 
 
 def wakeup_due(record: dict) -> float | None:
-    """When the latest wakeup or recurring schedule a record sets falls due (infinity for one with no end), else None."""
+    """When the latest wakeup or schedule a record sets falls due (infinity for one with no end), else None."""
     if record.get("type") != "assistant":
         return None
     due: float | None = None
@@ -119,15 +120,16 @@ def wakeup_due(record: dict) -> float | None:
     for part in content if isinstance(content, list) else []:
         if not (isinstance(part, dict) and part.get("type") == "tool_use"):
             continue
-        if part.get("name") == "CronCreate":
-            return float("inf")
         arguments = part.get("input") if isinstance(part.get("input"), dict) else {}
-        if part.get("name") == "ScheduleWakeup" and arguments.get("stop") is not True:
-            try:
-                at = datetime.fromisoformat(record.get("timestamp").replace("Z", "+00:00")).timestamp() + float(arguments.get("delaySeconds"))
-            except (AttributeError, ValueError, TypeError):
-                return float("inf")
-            due = at if due is None else max(due, at)
+        scheduled = part.get("name") == "CronCreate"
+        if not scheduled and (part.get("name") != "ScheduleWakeup" or arguments.get("stop") is True):
+            continue
+        try:
+            created = datetime.fromisoformat(record.get("timestamp").replace("Z", "+00:00")).timestamp()
+            at = one_time_due(arguments, created) if scheduled else created + float(arguments.get("delaySeconds"))
+        except (AttributeError, ValueError, TypeError):
+            return float("inf")
+        due = at if due is None else max(due, at)
     return due
 
 

@@ -40,6 +40,13 @@ The script uses Codex's `config/value/write` to trust the current hashes and con
 Report `codex_hooks_trusted: true` on success. Otherwise report `codex_hooks_need_trust` with its reason and ask the
 user to review the remaining hooks in `/hooks`; Codex skips them until trusted.
 
+## A command that gives no answer after the install
+
+When `codex plugin add` or the `codex plugin list` after it times out, fails, or returns unreadable output, the script reads
+the installed folder from disk. If this run replaced the folder and it passes the usual file checks, the update counts as installed
+with the warning `codex_install_unlisted`, and hook trust and the session resumes go on. Report that warning. If the folder
+did not change, fails a check, or Codex answers that the plugin is missing or disabled, the update ends with its error.
+
 ## CLI update
 
 The Codex install gate also controls `codex update`. Run it once before the first plugin install, under the

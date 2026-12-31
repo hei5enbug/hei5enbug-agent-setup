@@ -12,14 +12,16 @@ import tarfile
 import tempfile
 import tomllib
 from pathlib import Path
+from typing import Callable
 
 import refresh_core as core
-from refresh_install import bundle_digest, codex_home, hooks_digest
+from refresh_install import bundle_digest, codex_home, hooks_digest, validate_install
 
 TAG = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 INSTALL_MARKER = ".codex-marketplace-install.json"
 GENERATED_FILE = re.compile(r"(?:.*/)?(?:__pycache__/[^/]+\.pyc|[^/]+\.egg-info/(?:PKG-INFO|[^/]+\.txt))")
 UNTAGGED = "codex_marketplace_untagged"
+UNANSWERED = frozenset({"command_timeout", "command_failed", "invalid_json"})
 
 
 def read_config() -> tuple[Path, str, dict]:
@@ -143,6 +145,44 @@ def cached_root(plugin_id: str) -> str | None:
     except OSError:
         return None
     return str(roots[0]) if len(roots) == 1 else None
+
+
+def disk_install(plugin_id: str) -> dict | None:
+    """The plugin's one installed folder as Codex left it on disk, with its install time; None without exactly one."""
+    root = cached_root(plugin_id)
+    installed_at = install_time(Path(root)) if root else None
+    return {"version": Path(root).name, "root": Path(root).resolve().as_posix(), "installed_at": installed_at} if installed_at else None
+
+
+def settled_install(host: str, plugin_id: str, install: Callable[[], core.RefreshError | None],
+                    listed: Callable[[], dict | None]) -> tuple[dict | None, core.RefreshError | None, core.RefreshError | None]:
+    """Run `install` and then `listed`: the installed plugin, the gate that held the install back, and the unanswered command.
+
+    A Codex command that gives no answer after the plugin folder was replaced must not end the update, because every open
+    session of the old folder then stays blocked. The new folder on disk stands in for the listing; the caller still checks
+    its files. The error is raised as before when the folder did not change or when Codex did answer."""
+    before = disk_install(plugin_id) if host == "codex" else None
+    try:
+        blocked = install()
+        return (None if blocked else listed()), blocked, None
+    except core.RefreshError as error:
+        found = disk_install(plugin_id) if host == "codex" and error.code in UNANSWERED else None
+        if found is None or found == before:
+            raise
+        return found, None, error
+
+
+def unlisted_warning(error: core.RefreshError) -> dict:
+    return {"code": "codex_install_unlisted", "message": f"The new plugin folder is installed and passed the file checks, but Codex did not confirm it: {error.message}"}
+
+
+def disk_matches(target: dict, error: core.RefreshError) -> bool:
+    """Whether the installed folder on disk is still the run's target, for a listing that gave no answer."""
+    found = disk_install(core.PLUGIN_ID) if error.code in UNANSWERED else None
+    try:
+        return found is not None and found["root"] == target.get("root") and validate_install("codex", found)["digest"] == target.get("digest")
+    except core.RefreshError:
+        return False
 
 
 def catalog_relative(catalog: object, plugin: str) -> str:

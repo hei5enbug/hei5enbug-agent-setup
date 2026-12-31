@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Sequence
 
 import refresh_core as core
-from refresh_codex_release import install_time
+from refresh_codex_release import install_time, settled_install, unlisted_warning
 from refresh_core import PLUGIN_ID, RefreshError, load_plugin_script, run_json
 from refresh_install import (HOME_RECORD_WARNING, HOOKS_TRUST_WARNING, bundle_digest, check_hooks, codex_home, codex_trust_reset,
                              effective_claude_record, hooks_digest, inside, read_manifest, run_install)
@@ -150,17 +150,22 @@ def refresh_companion(host: str, plugin_id: str, update: bool, context: dict) ->
             previous_root, before_hooks, before_bundle = saved["root"], saved["hooks"], saved["bundle"]
             result["before_version"] = saved["version"]
         if update:
-            blocked = run_install(host, plugin_id, context, home_project_record=home_project_record)
+            found, blocked, unlisted = settled_install(
+                host, plugin_id, lambda: run_install(host, plugin_id, context, home_project_record=home_project_record),
+                lambda: describe_plugin(host, plugin_id, context))
             if blocked:
                 result.update(status="deferred", code=blocked.code, message=blocked.message)
                 return result
-            found = describe_plugin(host, plugin_id, context)
+            if unlisted:
+                found = {**found, "root": Path(found["root"]), "local": False, "home_project_record": False}
             if found is None or found["local"]:
                 raise RefreshError(f"{host}_plugin_missing", f"The {host} plugin is not installed and enabled exactly once after the update.")
             if home_project_record and not found["home_project_record"]:
                 raise RefreshError("claude_plugin_missing", "The Claude Code user and home-folder project records are not both present after the update.")
             result["after_version"] = found["version"]
         after_hooks = validate_companion(host, plugin_id, found)
+        if update and unlisted:
+            result["warnings"].append(unlisted_warning(unlisted))
         result.update(root=str(found["root"]), previous_root=previous_root)
         if host == "codex":
             result["installed_at"] = install_time(found["root"])

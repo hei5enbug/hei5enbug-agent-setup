@@ -8,6 +8,7 @@ from typing import Callable
 import refresh_claims as claims
 import refresh_install as installs
 import refresh_sessions as driver
+from refresh_codex_release import disk_matches
 from refresh_core import RefreshError, parse_time
 from refresh_dialog import answer_compact_dialog, dialog_open
 from refresh_host_record import record_state
@@ -115,8 +116,8 @@ def install_current(host: str, target: dict, cache: dict[str, tuple[float, bool]
         current = installs.installed(host)
         snapshot = validate_install(host, current)
         same = current["root"] == target.get("root") and snapshot["digest"] == target.get("digest")
-    except RefreshError:
-        same = False
+    except RefreshError as error:
+        same = host == "codex" and disk_matches(target, error)
     cache[host] = (time.time(), same)
     return same
 

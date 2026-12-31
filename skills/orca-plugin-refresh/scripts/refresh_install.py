@@ -7,7 +7,7 @@ import re
 import shlex
 import time
 from pathlib import Path
-from typing import Container
+from typing import Container, Sequence
 
 import refresh_core as core
 import refresh_process as processes
@@ -369,10 +369,11 @@ def rollout_idle(path: Path) -> bool:
     return rollout_turn_state(path) in ("idle", "aborted")
 
 
-def held_rollouts(*, all_profiles: bool = False) -> dict[str, list[int]] | None:
-    """The rollout files a live Codex process holds open, whatever their age; None when the process list is unreadable."""
+def held_rollouts(*, all_profiles: bool = False, strict: bool = False) -> dict[str, list[int]] | None:
+    """The rollout files a live Codex process holds open, whatever their age; None when the process list is unreadable, and
+    with `strict` also when the open files of a live Codex process are."""
     try:
-        return processes.open_rollouts(processes.ProcessOs(), codex_home() / "sessions", all_profiles=all_profiles)
+        return processes.open_rollouts(processes.ProcessOs(), codex_home() / "sessions", all_profiles=all_profiles, strict=strict)
     except core.RefreshError:
         return None
 
@@ -421,6 +422,19 @@ def rollout_open(path: Path) -> bool:
         return not rollout_idle(path)
     except OSError:
         return False
+
+
+def unfinished_rollouts(paths: Sequence[str]) -> list[str]:
+    """The rollouts among `paths` whose turn may still be running. One whose session was closed in the middle of its turn
+    never records an end, so it is dropped once no live process holds it open and its last write is older than
+    ROLLOUT_RECENT_SECONDS, the rule of the install gate; while what the live processes hold is unknown, it stays. The
+    processes are read only when no rollout was written recently, because the job asks on every pass."""
+    open_paths = [path for path in paths if rollout_open(Path(path))]
+    recent = [path for path in open_paths if rollout_busy(Path(path))]
+    if recent or not open_paths:
+        return recent
+    held = held_rollouts(all_profiles=True, strict=True)
+    return open_paths if held is None else [path for path in open_paths if rollout_busy(Path(path), held)]
 
 
 def install_gate(host: str, ignore_env: bool = False, ended: Container[str] = ()) -> RefreshError | None:
