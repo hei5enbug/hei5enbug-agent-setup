@@ -270,6 +270,33 @@ def _own_repo_script(script, plain, env):
     return bool(committed) and committed == current
 
 
+PLUGIN_ROOT = Path(__file__).resolve().parents[1]
+STDIN_SCRIPTS = frozenset({"scripts/herdr_message.py", "scripts/remote_compute.py"})
+PYTHON_VALUE_OPTIONS = frozenset({"-W", "-X", "--check-hash-based-pycs"})
+
+
+def _script_operand(args):
+    """The script file that a Python call names, or None when it reads its code from standard input or runs a module."""
+    index = 0
+    while index < len(args) and args[index].startswith("-") and args[index] != "-":
+        if args[index] == "-m":
+            return None
+        index += 2 if args[index] in PYTHON_VALUE_OPTIONS else 1
+    return args[index] if index < len(args) and args[index] != "-" else None
+
+
+def _judged_script(args, assignments):
+    """Whether a Python call with a heredoc names a script file that must be judged. The running plugin's STDIN_SCRIPTS are
+    not when a plain call names one by its absolute path: the instructions feed them text on standard input, and they
+    carry out fixed actions on it, never as a command."""
+    operand = _script_operand(args)
+    if operand is None:
+        return False
+    path = Path(os.path.expanduser(operand))
+    return (bool(assignments) or operand != args[0] or not path.is_absolute()
+            or path.resolve() not in {PLUGIN_ROOT / name for name in STDIN_SCRIPTS})
+
+
 def _stdin_filter(verdict, program):
     """Whether a segment is one of the guard's filter programs (`grep`, `tail`, `cut`, and the others) without an option
     that writes a file or runs a program."""

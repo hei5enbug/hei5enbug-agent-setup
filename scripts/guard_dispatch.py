@@ -49,7 +49,7 @@ from guard_scripts import (
 from guard_own import (
     BLOCK_CLOSERS, BLOCK_OPENERS, REDIRECTED, SCRIPTS_STABLE, _ARCHIVE_COPIES, _archive_fill, _confined_python_writes,
     _in_archive, _keeps_archive, _may_write_own_path, _own_export_run, _own_node_check, _own_repo_script,
-    _only_prints, _own_stash_drops, _stdin_filter,
+    _judged_script, _only_prints, _own_stash_drops, _stdin_filter,
 )
 
 
@@ -490,7 +490,7 @@ def _process_substitutions(text, cwd, depth, env, variables):
 
 def _python_documents(text, cwd, depth, env):
     """Blank the heredoc bodies that a plain `python3` reads and return the verdicts for them, plus those among them that
-    can change only Markdown files in temporary space."""
+    can change only Markdown files in temporary space. A call that names a script file stays in the text to be judged."""
     verdicts, spans, quiet = [], [], []
     pattern = re.compile(r"(?m)^([^\n]*?)<<[ \t]*(['\"]?)([A-Za-z_][\w]*)\2[^\n]*\n")
     for match in pattern.finditer(text):
@@ -500,7 +500,7 @@ def _python_documents(text, cwd, depth, env):
             segments = tokenize(match[0])
             heredoc = match.end(1) - match.start()
             segment = next(item for item in segments if item.start <= heredoc < item.end)
-            words, _ = strip_prefix(segment.words)
+            words, assignments = strip_prefix(segment.words)
         except (ParseError, StopIteration):
             continue
         if (not words or not PYTHON.fullmatch(os.path.basename(words[0])) or "-c" in words
@@ -518,7 +518,8 @@ def _python_documents(text, cwd, depth, env):
             quiet.append(verdict)
         if verdict.kind in ("pass", "read") and "--execute" in words:
             verdict = Outcome("write", ["python:execute"], ["Python execution with --execute"])
-        verdicts.append(verdict)
+        judged = _judged_script(words[1:], assignments)
+        verdicts.extend(() if judged and verdict.kind in ("pass", "read") else (verdict,))
         tokens = _lex(match[0])
         following = next((token for token in tokens if token[0] == "op" and token[2] >= segment.end), None)
         receiver = next((item for item in segments if item.start > segment.end), None)
@@ -530,7 +531,7 @@ def _python_documents(text, cwd, depth, env):
             for start, stop in _expansion_regions(text, match.end(), body_end):
                 for _, _, body in _substitution_spans(text[start:stop]):
                     verdicts.append(classify_text(body, cwd, depth + 1, env))
-        spans.append((match.start() + segment.start, match.end(3) + len(match[2])))
+        spans.append((match.end(1) if judged else match.start() + segment.start, match.end(3) + len(match[2])))
         spans.append((match.end(), match.end() + end.end()))
     return _blank(text, spans), verdicts, quiet
 
@@ -780,10 +781,9 @@ def classify_text(text, cwd, depth=0, env=None, variables=None, statics=None, ch
                 argv, program, segment, command_cwd, variables, text, current_env):
             verdict = _sensitive(text)
         inert = verdict.kind == "pass" and (not name or name in FILE_INERT) and flow.outside_loop_header()
-        header = verdict.kind == "pass" and name == "for" and not substitutions
+        header = not substitutions and (verdict.kind == "pass" and name == "for" or _only_prints(verdict, program, assignments))
         files_stable = files_stable and (verdict.kind == "read" or inert) and _redirects_allowed([segment])
         script_stable = script_stable and (verdict.kind == "read" or inert or header or _stdin_filter(verdict, program)
-                                           or not substitutions and _only_prints(verdict, program, assignments)
                                            or not assignments and _own_node_check(program, command_cwd, current_env)) and _redirects_allowed([segment])
         output = name in ("echo", "printf") and (substitutions or any(
             re.search(r"\$(?:" + re.escape(key) + r"\b|\{" + re.escape(key) + r"\})", region)
